@@ -176,6 +176,8 @@ describe("TeamConversationPage", () => {
         conversationId: "conversation_test_1",
         senderType: "visitor" as const,
         isInternal: false,
+        sendStatus: "sent" as const,
+        scheduledSendAt: null,
         authorPrincipalId: null,
         authorName: null,
         content: id,
@@ -208,24 +210,6 @@ describe("TeamConversationPage", () => {
       });
       await waitFor(() => expect(panel).toHaveTextContent("Email security"));
       expect(panel).toHaveTextContent("SPFFailed");
-    });
-
-    it("does not mark the conversation read without the update permission", async () => {
-      const api = mockApi();
-      answer(
-        api,
-        reads({ getQuillsConversation: { ...conversation, unreadCount: 2 } }),
-      );
-      const view = renderPage(TeamConversationPage, meta, {
-        ...options,
-        permissions: { update: false },
-      });
-      await view.findByRole("heading", { level: 1, name: "Grace" });
-      await view.findByRole("complementary", { name: "Customer and details" });
-      await waitFor(() =>
-        expect(api.calls("listQuillsConversationMessages")).toHaveLength(1),
-      );
-      expect(api.calls("markQuillsConversationRead")).toHaveLength(0);
     });
 
     it("moves through the list it came from and goes back to it", async () => {

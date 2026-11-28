@@ -1,7 +1,10 @@
+import { generateId } from "@kaneo/ids";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { loadMailAttachments } from "./mail-attachments";
 
 const file = (name: string, size: number) => ({
+  id: generateId("file"),
+  family: "document",
   storageKey: `key/${name}`,
   name,
   contentType: "application/pdf",

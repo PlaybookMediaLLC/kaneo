@@ -72,7 +72,7 @@ describe.skipIf(!url)("Quills undo send & scheduled send (#323)", () => {
 
   it("holds a reply during the undo window, hides it from customers, recalls cleanly and writes audit_log", async () => {
     const env = contractEnv();
-    const ids = await seedConversation(env);
+    const ids = await seedConversation(env, env.owner);
 
     // Enable 15s workspace undo-send delay.
     const setting = await send("PUT", `/quills/${env.a}/support/undo-send`, {
@@ -179,7 +179,7 @@ describe.skipIf(!url)("Quills undo send & scheduled send (#323)", () => {
 
   it("delivers a scheduled reply when due and rejects recall with 409 afterward", async () => {
     const env = contractEnv();
-    const ids = await seedConversation(env);
+    const ids = await seedConversation(env, env.owner);
     const future = new Date(Date.now() + 60_000).toISOString();
 
     const scheduled = await send(

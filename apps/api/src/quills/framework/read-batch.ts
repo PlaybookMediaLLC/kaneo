@@ -60,7 +60,9 @@ export async function runRead(
   // Async, as the route's validator parses it.
   const query = await d.query?.safeParseAsync(read.query ?? {});
   if (query && !query.success) return refused(400);
-  if (!caller.actions.has(d.action)) return refused(403);
+  const actionOptions = typeof d.action === "string" ? [d.action] : d.action;
+  if (!actionOptions.some((action) => caller.actions.has(action)))
+    return refused(403);
   try {
     const result = await db.transaction(async (savepoint) =>
       d.response.parse(

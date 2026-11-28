@@ -1,4 +1,10 @@
-import { imports, exportedNames, kebab, nameOf } from "./ast.mjs";
+import {
+  imports,
+  exportedNames,
+  kebab,
+  nameOf,
+  resolveImport,
+} from "./ast.mjs";
 export function check({ documents, operations, report }) {
   for (const d of documents)
     for (const { node } of d.nodes) {
@@ -29,6 +35,31 @@ export function check({ documents, operations, report }) {
       (d) =>
         d.file.startsWith(folder) && ["page", "part", "form"].includes(d.kind),
     );
+    // A page can compose generated hooks in a local controller. Follow only runtime
+    // imports reachable from its rendered parts, never unrelated helpers or tests.
+    const visited = new Set(pageSources.map((source) => source.file));
+    for (let index = 0; index < pageSources.length; index += 1) {
+      for (const dependency of imports(pageSources[index]).filter(
+        (item) => !item.typeOnly,
+      )) {
+        const resolved = resolveImport(
+          pageSources[index].file,
+          dependency.source,
+        );
+        const helper = documents.find(
+          (source) =>
+            source.kind === "helper" &&
+            source.file.startsWith(folder) &&
+            [resolved, `${resolved}.ts`, `${resolved}.tsx`].includes(
+              source.file,
+            ),
+        );
+        if (helper && !visited.has(helper.file)) {
+          visited.add(helper.file);
+          pageSources.push(helper);
+        }
+      }
+    }
     for (const id of meta.meta?.operations ?? []) {
       if (!operations.has(id)) {
         report("C11", meta, 1, `Unknown OpenAPI operation ${id}.`);

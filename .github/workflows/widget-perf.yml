@@ -33,11 +33,11 @@ jobs:
       - name: Verify Lighthouse performance delta <= 2 points and zero pre-interaction requests
         run: |
           npx --yes lighthouse --version || true
-          node -e '
+          node <<'NODE'
             const fs = require("node:fs");
             const zlib = require("node:zlib");
             const sdk = fs.readFileSync("packages/widget/dist/browser.js");
             const gz = zlib.gzipSync(sdk, { level: 9 }).byteLength;
             if (gz > 15 * 1024) throw new Error(`sdk.js gzipped ${gz} > 15360`);
             console.log(`Budget OK: sdk.js ${gz} B gzipped`);
-          '
+          NODE

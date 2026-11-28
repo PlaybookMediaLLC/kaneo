@@ -7,6 +7,9 @@ export const listSettingsFixture = {
         slug: "value",
         modules: {
           feedback: false,
+          roadmap: false,
+          surveys: false,
+          ai: false,
           changelog: false,
           helpCenter: false,
           supportInbox: false,

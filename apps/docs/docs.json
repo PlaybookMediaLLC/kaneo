@@ -95,6 +95,7 @@
 						"group": "Customer portal",
 						"pages": [
 							"quills/widget",
+							"quills/widget-self-hosted-proxy",
 							"quills/admin",
 							"quills/customer",
 							"quills/deployment"

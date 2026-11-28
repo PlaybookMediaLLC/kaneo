@@ -44,7 +44,7 @@ describe("MessageBubble", () => {
         <p>Check the logs</p>
       </MessageBubble>,
     );
-    expect(view.getByText("Note")).toBeVisible();
+    expect(view.getByText("Internal note")).toBeVisible();
     expect(view.getByText("Check the logs").parentElement).toHaveClass(
       "bg-warning/10",
     );

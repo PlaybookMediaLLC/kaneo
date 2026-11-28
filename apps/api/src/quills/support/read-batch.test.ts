@@ -1,3 +1,6 @@
+import { generateId } from "@kaneo/ids";
+import { z } from "../../openapi";
+import { grant } from "../framework/contract-probe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -13,9 +16,8 @@ import {
   removeMembers,
   restrictedMember,
 } from "../feedback/taxonomy-harness.fixture";
-import { batchable } from "../framework/read-batch";
+import { batchable, runRead } from "../framework/read-batch";
 import { registry } from "../framework/registry";
-import { sharedRows } from "./customer/seed.fixture";
 
 let pool: Pool;
 vi.mock("../../database/index", () => ({
@@ -96,27 +98,15 @@ describe.skipIf(!url)("Quills read batch", () => {
 
   it("gives each read the status and answer that its own route gives the same caller", async () => {
     const env = contractEnv();
-    const foreignTicket = (await sharedRows(env)).foreignTicket.ticketId;
     const reads: (Read & { path: string })[] = [
       { operationId: "getQuillsOfficeHours", path: "/support/office-hours" },
       { operationId: "listQuillsTicketStatuses", path: "/ticket-statuses" },
-      // Workspace B's ticket as a cursor: the route answers 404, and so must the batch.
-      {
-        operationId: "listQuillsTickets",
-        path: "/tickets",
-        query: { cursor: foreignTicket },
-      },
-      {
-        operationId: "listQuillsTickets",
-        path: "/tickets",
-        query: { limit: "1000" },
-      },
     ];
     const callers: [string, Caller, number[]][] = [
       [
         "member without manage_settings",
         { user: await restrictedMember(env, [], "member") },
-        [403, 200, 404, 400],
+        [403, 200],
       ],
       [
         "owner with a read-only API key",
@@ -124,9 +114,9 @@ describe.skipIf(!url)("Quills read batch", () => {
           user: env.owner,
           scope: { workspace: ["read"], quills: ["read"] },
         },
-        [403, 200, 404, 400],
+        [403, 200],
       ],
-      ["owner", { user: env.owner }, [200, 200, 404, 400]],
+      ["owner", { user: env.owner }, [200, 200]],
     ];
     for (const [name, caller, expected] of callers) {
       const together = await batch(
@@ -159,6 +149,8 @@ describe.skipIf(!url)("Quills read batch", () => {
     const refused = [
       "setQuillsOfficeHours",
       "getQuillsTicket",
+      // Requires callerActions for team visibility, so cannot share the batch actor.
+      "listQuillsTickets",
       "listQuillsLinks",
       "readQuillsTogether",
       "getQuillsConversationPresence",
@@ -203,5 +195,73 @@ describe.skipIf(!url)("Quills read batch", () => {
         ])
       ).status,
     ).toBe(400);
+  });
+});
+
+describe("alternative read permissions", () => {
+  it("accepts either declared action, denies neither, and validates before authorization", async () => {
+    const template = [...registry.keys()].find(
+      (route) => route.operationId === "listQuillsTicketStatuses",
+    )!;
+    const handler = vi.fn(async () => ({ ok: true }));
+    const route = {
+      ...template,
+      operationId: "testAlternativeRead",
+      action: ["read", "comment_internal"] as const,
+      query: z.object({ limit: z.coerce.number().max(10).default(1) }),
+      response: z.object({ ok: z.boolean() }),
+      handler,
+    };
+    registry.set(route, undefined);
+    const transaction = vi.fn(async (work: (db: unknown) => Promise<unknown>) =>
+      work({}),
+    );
+    const db = { transaction } as unknown as Parameters<typeof runRead>[0];
+    const actor = {
+      principalId: generateId("principal"),
+      userId: "user_test",
+      workspaceId: "workspace_test",
+    };
+    try {
+      for (const action of route.action) {
+        expect(
+          (
+            await runRead(
+              db,
+              {
+                actor,
+                workspaceId: actor.workspaceId,
+                actions: new Set([action]),
+              },
+              { operationId: route.operationId },
+            )
+          ).status,
+        ).toBe(200);
+      }
+      expect(
+        (
+          await runRead(
+            db,
+            { actor, workspaceId: actor.workspaceId, actions: new Set() },
+            { operationId: route.operationId },
+          )
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await runRead(
+            db,
+            { actor, workspaceId: actor.workspaceId, actions: new Set() },
+            { operationId: route.operationId, query: { limit: "1000" } },
+          )
+        ).status,
+      ).toBe(400);
+      expect(handler).toHaveBeenCalledTimes(2);
+      expect(grant(route, true).quills).toEqual(["read", "comment_internal"]);
+      expect(grant(route, false).quills).not.toContain("read");
+      expect(grant(route, false).quills).not.toContain("comment_internal");
+    } finally {
+      registry.delete(route);
+    }
   });
 });

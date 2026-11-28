@@ -48,12 +48,14 @@ jobs:
         run: bash -n scripts/kaneo-ctl.sh
 
       - name: Check new migrations are expand-only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            FILES=$(git diff --name-only --diff-filter=A "origin/${{ github.base_ref }}...HEAD" -- 'apps/api/drizzle/*.sql' 'apps/api/drizzle/quills/*.sql')
-            if [ -n "$FILES" ]; then
-              node scripts/ci/check-expand-only.mjs $FILES
-            fi
+          git diff --name-only --diff-filter=A -z "origin/$BASE_REF...HEAD" -- 'apps/api/drizzle/*.sql' 'apps/api/drizzle/quills/*.sql' > "$RUNNER_TEMP/migrations"
+          mapfile -d '' -t files < "$RUNNER_TEMP/migrations"
+          if [ "${#files[@]}" -gt 0 ]; then
+            node scripts/ci/check-expand-only.mjs "${files[@]}"
           fi
 
       - name: Install dependencies

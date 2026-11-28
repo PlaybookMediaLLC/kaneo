@@ -81,6 +81,7 @@ export const portalPathPatterns = [
     id: "conversation",
     pattern: "/portal/$workspaceId/conversations/$conversationId",
   },
+  { id: "requestLink", pattern: "/portal/$workspaceId/r/$token" },
   { id: "invite", pattern: "/portal/$workspaceId/invite/$inviteId" },
   { id: "csat", pattern: "/portal/$workspaceId/csat" },
   { id: "unsubscribe", pattern: "/portal/$workspaceId/unsubscribe" },

@@ -84,15 +84,20 @@ describe.skipIf(!url)(
         "wave4-test-enc-key-0123456789abcdef",
       );
       pool = new Pool({ connectionString: url });
-      const world = await startContract(pool, url!);
-      const env = contractEnv(world);
+      await startContract(pool, url!);
+      const env = contractEnv();
       wsA = env.a;
       ownerUserId = env.owner;
 
       await withQuillsSystemWorkspace(wsA, async (db) => {
         await db
           .update(settings)
-          .set({ widgetConfig: { enabled: true, messengerEnabled: true } })
+          .set({
+            widgetConfig: JSON.stringify({
+              enabled: true,
+              messengerEnabled: true,
+            }),
+          })
           .where(eq(settings.workspaceId, wsA));
       });
 
@@ -115,7 +120,7 @@ describe.skipIf(!url)(
     afterAll(async () => {
       clearWidgetHostCache();
       vi.unstubAllEnvs();
-      await stopContract(pool);
+      await stopContract();
     });
 
     it("#318 resolves verified custom widget domain with zero cookies and CORS", async () => {

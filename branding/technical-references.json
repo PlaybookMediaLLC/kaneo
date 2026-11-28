@@ -6627,5 +6627,17 @@
 		"file": "apps/web/src/quills/pages/desktop-sign-in/device-flow.ts",
 		"value": "kaneo-cli",
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/transfer/full-export.post.responses.200.content.application/json.schema.properties.manifest.properties.format.enum.0: \"kaneo-workspace-zip\"",
+		"term": "kaneo",
+		"reason": "Existing workspace archive format identifier; preserve compatibility with exported archives and import validation."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/transfer/export-schedule.put.requestBody.content.application/json.schema.properties.prefix.default: \"kaneo-backups/\"",
+		"term": "kaneo",
+		"reason": "Existing scheduled backup object prefix; preserve storage paths for self-hosted installations."
 	}
 ]

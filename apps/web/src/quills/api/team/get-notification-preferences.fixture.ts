@@ -7,6 +7,7 @@ export const getNotificationPreferencesFixture = {
         emailNewComment: true,
         emailMuted: false,
         matrix: [],
+        digestFrequency: "off",
       },
       ...overrides,
     }) satisfies GetNotificationPreferencesResponse,

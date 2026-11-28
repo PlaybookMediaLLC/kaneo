@@ -1,7 +1,7 @@
 import { Lock, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { InternalContentCheck } from "../../core/reply-safety";
-import type { ThreadViewer } from "../../hooks/team/use-thread-presence";
+import type { ThreadViewer } from "../../core/thread-viewer.type";
 import { Button } from "../upstream";
 
 export interface ReplyGuardrailBannerProps {

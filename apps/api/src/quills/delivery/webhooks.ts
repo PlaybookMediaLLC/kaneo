@@ -658,7 +658,7 @@ const listEvents = defineQuillsRoute({
     const commentIds = page
       .filter((row) => row.entityType === "comment")
       .flatMap((row) => {
-        const parsed = flexibleToTypeIdSchema("comment").safeParse(
+        const parsed = flexibleToTypeIdSchema("post_comment").safeParse(
           row.entityId,
         );
         return parsed.success ? [parsed.data] : [];

@@ -158,6 +158,7 @@ export async function runNotificationJob(
           "https://slack.com/api/chat.postMessage",
           {
             method: "POST",
+            signal: AbortSignal.timeout(5000),
             headers: {
               "content-type": "application/json",
               authorization: `Bearer ${effects.slack.botToken}`,
@@ -167,7 +168,7 @@ export async function runNotificationJob(
               text: safeBody ? `*${safeTitle}*\n${safeBody}` : safeTitle,
             }),
           },
-          5000,
+          /^slack\.com$/,
         );
       } catch {
         // Non-fatal: in-app notification already succeeded.
@@ -180,7 +181,6 @@ export async function runNotificationJob(
           await sendOutboundRequest(
             pushGateway,
             {
-              method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 token: device.token,

@@ -1,26 +1,25 @@
+import { useRecallScheduledMessage } from "../../../hooks/team/use-recall-scheduled-message";
+import { useSendScheduledMessageNow } from "../../../hooks/team/use-send-scheduled-message-now";
+import { ScheduledMessageActions } from "./scheduled-message-actions";
+import { ConversationMessage } from "./conversation-message";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ShieldAlert } from "lucide-react";
+
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { redactConversationMessage } from "@/fetchers/quills/privacy";
+import { redactConversationMessage } from "../../../ui/upstream";
 import type { ListConversationMessagesResponse } from "../../../api/team/list-conversation-messages";
 import { useGetConversationTyping } from "../../../hooks/team/use-get-conversation-typing";
-import {
-  useRecallScheduledMessage,
-  useSendScheduledMessageNow,
-} from "../../../hooks/team/use-scheduled-send";
+
 import { useTeamRuntime } from "../../../team/runtime";
-import { teamHref } from "../../../team/team-href";
+
 import { DateSeparator } from "../../../ui/inbox/date-separator";
-import { MessageBubble } from "../../../ui/inbox/message-bubble";
-import { ScheduledSendFooter } from "../../../ui/inbox/scheduled-send-footer";
+
 import { SystemEvent } from "../../../ui/inbox/system-event";
 import { arrivedClass, useArrived } from "../../../ui/inbox/use-arrived";
-import { PageContext } from "../../../ui/page-context";
+
 import { cn, ConfirmDialog, toast } from "../../../ui/upstream";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { AttachmentLink } from "./attachment-link";
+
 import { eventIcons } from "../event-icons";
 
 type Message = ListConversationMessagesResponse["items"][number];
@@ -59,10 +58,10 @@ export function MessageList(props: MessageListProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const queryClient = useQueryClient();
-  const [redactTarget, setRedactTarget] = useState<string | null>(null);
-  const [redacting, setRedacting] = useState(false);
   const recall = useRecallScheduledMessage(team.viewer);
   const sendNow = useSendScheduledMessageNow(team.viewer);
+  const [redactTarget, setRedactTarget] = useState<string | null>(null);
+  const [redacting, setRedacting] = useState(false);
   const typing = useGetConversationTyping(
     {
       param: {
@@ -145,135 +144,24 @@ export function MessageList(props: MessageListProps) {
                 {eventText(message)}
               </SystemEvent>
             ) : (
-              <MessageBubble
-                kind={
-                  message.isInternal
-                    ? "note"
-                    : message.senderType === "agent"
-                      ? "self"
-                      : "other"
-                }
-                author={
-                  message.senderType === "visitor"
-                    ? {
-                        name: props.customerName,
-                        avatarUrl: props.customerAvatarUrl,
-                      }
-                    : {
-                        name:
-                          message.authorName ??
-                          t("team-conversations.teammate"),
-                        avatarUrl: avatar(message.authorPrincipalId),
-                      }
-                }
-                time={message.createdAt}
+              <ConversationMessage
+                message={message}
+                workspaceId={props.workspaceId}
+                customerName={props.customerName}
+                customerAvatarUrl={props.customerAvatarUrl}
+                authorAvatarUrl={avatar(message.authorPrincipalId)}
                 footer={
-                  message.sendStatus === "scheduled" &&
-                  message.scheduledSendAt ? (
-                    <ScheduledSendFooter
-                      scheduledSendAt={message.scheduledSendAt}
-                      recalling={
-                        recall.isPending &&
-                        recall.variables?.param.messageId === message.id
-                      }
-                      sendingNow={
-                        sendNow.isPending &&
-                        sendNow.variables?.param.messageId === message.id
-                      }
-                      canManage={
-                        team.permissions.update &&
-                        (message.authorPrincipalId === me?.id ||
-                          team.permissions.manageSettings)
-                      }
-                      error={
-                        (recall.error &&
-                          recall.variables?.param.messageId === message.id) ||
-                        (sendNow.error &&
-                          sendNow.variables?.param.messageId === message.id)
-                          ? t("core.problem.failed")
-                          : null
-                      }
-                      onUndo={() => {
-                        recall.reset();
-                        sendNow.reset();
-                        recall.mutate(
-                          {
-                            param: {
-                              workspaceId: props.workspaceId,
-                              messageId: message.id,
-                            },
-                          },
-                          {
-                            onSuccess: (res) =>
-                              props.onRestoreDraft?.(res.content),
-                          },
-                        );
-                      }}
-                      onSendNow={() => {
-                        recall.reset();
-                        sendNow.reset();
-                        sendNow.mutate({
-                          param: {
-                            workspaceId: props.workspaceId,
-                            messageId: message.id,
-                          },
-                        });
-                      }}
-                    />
-                  ) : null
-                }
-              >
-                {message.content ? (
-                  <p className="whitespace-pre-wrap">{message.content}</p>
-                ) : null}
-                {/* A request shared from the right panel is an embed with no text. */}
-                {message.embeds
-                  .filter((embed) => embed.kind === "post")
-                  .map((embed) => (
-                    <Link
-                      key={`${message.id}:${embed.id}`}
-                      to={teamHref(props.workspaceId, `/posts/${embed.id}`)}
-                      className="block underline underline-offset-4"
-                    >
-                      {t("team-conversations.sharedRequest")}
-                    </Link>
-                  ))}
-                {message.attachments.map((file, index) => (
-                  <AttachmentLink
-                    key={file.fileId ?? `${message.id}:${index}`}
+                  <ScheduledMessageActions
+                    message={message}
                     workspaceId={props.workspaceId}
-                    fileId={file.fileId}
-                    name={file.name}
+                    myPrincipalId={me?.id}
+                    onRestoreDraft={props.onRestoreDraft}
+                    recall={recall}
+                    sendNow={sendNow}
                   />
-                ))}
-                {message.redactedAt ? (
-                  <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    <ShieldAlert className="size-3.5" aria-hidden="true" />
-                    {t("team-conversations.redactedBadge", {
-                      name:
-                        message.redactedByName ??
-                        t("team-conversations.teammate"),
-                      date: new Date(message.redactedAt).toLocaleDateString(),
-                    })}
-                  </p>
-                ) : team.permissions.update ? (
-                  <div className="mt-1 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setRedactTarget(message.id)}
-                      className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                    >
-                      {t("team-conversations.redactAction")}
-                    </button>
-                  </div>
-                ) : null}
-                {message.senderType === "visitor" ? (
-                  <PageContext
-                    context={message.widgetMetadata}
-                    className="mt-1 opacity-80"
-                  />
-                ) : null}
-              </MessageBubble>
+                }
+                onRedact={setRedactTarget}
+              />
             )}
           </li>
         ))}

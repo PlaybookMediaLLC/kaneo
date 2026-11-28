@@ -147,8 +147,16 @@ export const grant = (
   ...(native && d.native),
   workspace: [...((native && d.native?.workspace) || []), "read"],
   quills: allowed
-    ? [d.action, ...(d.alsoRequires ?? [])]
-    : statement.quills.filter((action) => action !== d.action),
+    ? [
+        ...(typeof d.action === "string" ? [d.action] : d.action),
+        ...(d.alsoRequires ?? []),
+      ]
+    : statement.quills.filter(
+        (action) =>
+          !(typeof d.action === "string" ? [d.action] : d.action).includes(
+            action,
+          ),
+      ),
 });
 
 export const setRole = (permission: PermissionMap) =>

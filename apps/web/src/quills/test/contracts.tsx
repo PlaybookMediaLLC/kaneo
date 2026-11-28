@@ -47,6 +47,7 @@ export function describeOperationContract(input: {
   method: string;
   path: string;
   statuses: number[];
+  credentials?: RequestCredentials;
   statusProblems?: Partial<Record<number, PortalProblemKind>>;
 }) {
   it("sends the documented method, path and input", async () => {
@@ -68,7 +69,7 @@ export function describeOperationContract(input: {
           .map(([key, value]) => [key, String(value)]),
       ),
     );
-    expect(request.credentials).toBe("include");
+    expect(request.credentials).toBe(input.credentials ?? "include");
     if (expected.json !== undefined)
       await expect(request.clone().json()).resolves.toEqual(expected.json);
     else expect(await request.clone().text()).toBe("");

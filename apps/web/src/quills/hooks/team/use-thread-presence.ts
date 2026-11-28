@@ -6,15 +6,10 @@ import { setConversationViewer } from "../../api/team/set-conversation-viewer";
 import { listTicketViewersQuery } from "../../api/team/list-ticket-viewers";
 import { setTicketViewer } from "../../api/team/set-ticket-viewer";
 
-export type ThreadViewerState = "viewing" | "replying";
-
-export interface ThreadViewer {
-  principalId: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-  state: ThreadViewerState;
-  updatedAt: string;
-}
+import type {
+  ThreadViewer,
+  ThreadViewerState,
+} from "../../core/thread-viewer.type";
 
 const HEARTBEAT_MS = 12_000;
 const POLL_MS = 5_000;

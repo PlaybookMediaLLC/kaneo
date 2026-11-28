@@ -4,6 +4,16 @@ export const getWidgetSettingsFixture = {
     ({
       ...{
         enabled: false,
+        allowedOrigins: [],
+        antiSpam: {
+          rateLimits: {
+            conversationsPerIp10m: 5,
+            sessionsPerIpHour: 30,
+            workspaceConversationsPer10m: 100,
+          },
+          challengeMode: "off",
+          challengeProvider: "pow",
+        },
         defaultBoard: null,
         position: "value",
         launcherGreeting: "value",

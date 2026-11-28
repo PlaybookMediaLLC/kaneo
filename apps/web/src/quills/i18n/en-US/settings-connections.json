@@ -23,7 +23,8 @@
 			"sendTest": "Send test",
 			"text": "Inspect recent webhook attempts, send a signed test event, or replay failed deliveries.",
 			"title": "Webhook deliveries",
-			"viewDeliveries": "View deliveries"
+			"viewDeliveries": "View deliveries",
+			"deliveryStatus": "· {{status}}"
 		}
 	},
 	"data": {

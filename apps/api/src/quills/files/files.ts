@@ -187,7 +187,7 @@ async function assertFileVisible(
       assertTeamVisible(allowedTeams, conv?.assignedTeamId ?? null, "File");
     } else if (msg.ticketId) {
       const [ticket] = await db
-        .select({ assignedTeamId: tickets.assignedTeamId })
+        .select({ assignedTeamId: tickets.assigneeTeamId })
         .from(tickets)
         .where(eq(tickets.id, msg.ticketId))
         .limit(1);

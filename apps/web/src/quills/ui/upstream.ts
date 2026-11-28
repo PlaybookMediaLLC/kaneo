@@ -210,3 +210,16 @@ export { TabsPanel } from "@/components/ui/tabs";
 export { Skeleton } from "@/components/ui/skeleton";
 // Portal realtime support updates over the user-scoped WebSocket.
 export { getUserWsUrl } from "@/hooks/use-user-websocket";
+
+export {
+  deleteRetentionPolicy,
+  downloadPrivacyAccessRequest,
+  listPrivacyRequests,
+  listRetentionPolicies,
+  upsertRetentionPolicy,
+  type RetentionAction,
+  type RetentionChannel,
+  redactConversationMessage,
+  createPrivacyAccessRequest,
+  eraseCustomerData,
+} from "@/fetchers/quills/privacy";

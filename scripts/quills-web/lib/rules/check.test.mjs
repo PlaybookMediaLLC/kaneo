@@ -326,6 +326,28 @@ export function TeamReadyPage() { const items = useTeamItems(); return <PageFram
     "apps/web/src/quills/ui/token-classes.tsx",
     `export function TokenClasses() { return <div className={\`kaneo-comment-editor-prose text-xs text-warning-foreground sm:inline \${tone}\`}/>; }`,
   );
+  for (const [name, imported] of [
+    ["controller", true],
+    ["unused-controller", false],
+  ]) {
+    const folder = `apps/web/src/quills/pages/${name}`;
+    await write(
+      `${folder}/meta.ts`,
+      'export const meta = { token:"none", operations:["listQuillsItems"] };',
+    );
+    await write(
+      `${folder}/${name}-page.tsx`,
+      `${imported ? 'import {useController} from "./use-controller";' : ""} export function Page(){${imported ? "useController();" : ""} return <PageFrame/>;}`,
+    );
+    await write(
+      `${folder}/use-controller.ts`,
+      'import {useListItems} from "../../hooks/items/use-list-items"; import {cycle} from "./cycle"; export function useController(){ return useListItems(); }',
+    );
+    await write(
+      `${folder}/cycle.ts`,
+      'import {useController} from "./use-controller"; export const cycle = useController;',
+    );
+  }
   documents = await readDocuments(root);
 });
 after(async () => {
@@ -513,4 +535,16 @@ it("permits local token-page selection but gates mutations", async () => {
       d.file.endsWith("pages/token/selection.tsx"),
   );
   assert.deepEqual(await inspectDocuments(root, selected, "C9"), []);
+});
+
+it("follows reachable page controllers for operation coverage without counting unused helpers", async () => {
+  const findings = await inspectDocuments(root, documents, "C11");
+  assert.ok(
+    !findings.some((finding) => finding.file.endsWith("/controller/meta.ts")),
+  );
+  assert.ok(
+    findings.some((finding) =>
+      finding.file.endsWith("/unused-controller/meta.ts"),
+    ),
+  );
 });

@@ -94,7 +94,7 @@ describe.skipIf(!url)(
 
     it("excludes 50 added collaborators and viewers from billable seat counts", async () => {
       const env = contractEnv();
-      const before = await countWorkspaceSeats(env.a, env.db);
+      const before = await countWorkspaceSeats(env.a);
 
       const now = new Date();
       const users = Array.from({ length: 50 }, (_, index) => {
@@ -117,14 +117,14 @@ describe.skipIf(!url)(
         })),
       );
 
-      const after = await countWorkspaceSeats(env.a, env.db);
+      const after = await countWorkspaceSeats(env.a);
       expect(after.billableSeats).toBe(before.billableSeats);
       expect(after.freeSeats).toBe(before.freeSeats + 50);
     });
 
     it("allows collaborators to post internal notes and blocks all customer-visible replies and comments", async () => {
       const env = contractEnv();
-      const convIds = await seedConversation(env);
+      const convIds = await seedConversation(env, env.owner);
       const ticketIds = await seedTicketSide(env, env.a, env.owner);
       const feedbackIds = await seedFeedbackSide(env, env.a);
 
@@ -210,18 +210,16 @@ describe.skipIf(!url)(
       const { eq } = await import("drizzle-orm");
 
       // Create two teams and assign the collaborator to Team A only.
-      const convIds = await seedConversation(env);
-      let teamBId!: string;
+      const convIds = await seedConversation(env, env.owner);
       await withQuillsSystemWorkspace(env.a, async (db) => {
         const [teamA] = await db
           .insert(teams)
-          .values({ name: "Team Alpha", slug: `alpha-${Date.now()}` })
+          .values({ name: "Team Alpha" })
           .returning({ id: teams.id });
         const [teamB] = await db
           .insert(teams)
-          .values({ name: "Team Beta", slug: `beta-${Date.now()}` })
+          .values({ name: "Team Beta" })
           .returning({ id: teams.id });
-        teamBId = teamB!.id;
         const [collabPrincipal] = await db
           .select({ id: principal.id })
           .from(principal)
@@ -234,7 +232,7 @@ describe.skipIf(!url)(
         await db
           .update(conversations)
           .set({
-            assignedTeamId: teamBId,
+            assignedTeamId: teamB!.id,
             subject: "SecretBetaConversationUniqueToken",
           })
           .where(eq(conversations.id, convIds.a.conversationId as never));

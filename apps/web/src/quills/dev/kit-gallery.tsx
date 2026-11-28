@@ -1,3 +1,7 @@
+import { ThreadViewersAvatars } from "../ui/inbox/thread-viewers-avatars";
+import { ScheduledSendFooter } from "../ui/inbox/scheduled-send-footer";
+import { ScheduleSendMenu } from "../ui/inbox/schedule-send-menu";
+import { ReplyGuardrailBanner } from "../ui/inbox/reply-guardrail-banner";
 import { AttachmentPicker } from "../ui/attachment-picker";
 import { BoardSelect } from "../ui/post/board-select";
 import { CommentReactions } from "../ui/post/comment-reactions";
@@ -189,7 +193,47 @@ export function KitGallery() {
         headerDisplayName: null,
       }}
     >
-      <PageFrame titleKey="core.gallery.title">
+      <PageFrame titleKey="core.gallery.title" landmark={false}>
+        <ThreadViewersAvatars
+          viewers={
+            empty
+              ? []
+              : [
+                  {
+                    principalId: "gallery",
+                    displayName: demo,
+                    avatarUrl: null,
+                    state: "replying",
+                    updatedAt: new Date().toISOString(),
+                  },
+                ]
+          }
+        />
+        <ReplyGuardrailBanner
+          internalWarning={
+            empty
+              ? null
+              : { flagged: true, reason: "mention", matchedMentions: ["@demo"] }
+          }
+          confirmingSend={confirmed}
+          sending={pending}
+          replyingTeammates={[]}
+          canSwitchToNote
+          onSwitchToNote={() => setMode("note")}
+          onConfirmSendAnyway={() => setConfirmed(false)}
+        />
+        <ScheduleSendMenu
+          disabled={pending}
+          onSchedule={() => setConfirmed(true)}
+        />
+        <ScheduledSendFooter
+          scheduledSendAt={new Date(Date.now() + 3600000).toISOString()}
+          canManage
+          recalling={pending}
+          sendingNow={pending}
+          onUndo={() => setConfirmed(false)}
+          onSendNow={() => setConfirmed(true)}
+        />
         <div className="grid gap-8">
           <section className="grid gap-4" aria-labelledby="gallery-states">
             <h2 id="gallery-states">{t("core.gallery.states")}</h2>
