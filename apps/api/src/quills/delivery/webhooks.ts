@@ -1,4 +1,3 @@
-import { changeSchema } from "../events";
 import {
   and,
   asc,
@@ -28,6 +27,7 @@ import {
 } from "../../database/quills/schema/webhooks";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
+  eventPayload,
   newSigningSecret,
   sendTestWebhook,
   validateWebhookUrl,
@@ -635,7 +635,7 @@ const listEvents = defineQuillsRoute({
         type: z.string(),
         entityType: z.string(),
         entityId: z.string(),
-        payload: changeSchema.shape.payload,
+        payload: eventPayload,
         occurredAt: z.string(),
       }),
     ),
@@ -707,7 +707,7 @@ const listEvents = defineQuillsRoute({
         type: row.type,
         entityType: row.entityType,
         entityId: row.entityId,
-        payload: changeSchema.shape.payload.parse(row.payload ?? {}),
+        payload: eventPayload.parse(row.payload ?? {}),
         occurredAt: row.occurredAt.toISOString(),
       })),
       nextCursor: hasMore && page.length > 0 ? String(page.at(-1)!.id) : null,

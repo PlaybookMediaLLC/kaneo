@@ -125,6 +125,8 @@ const INTERNAL_WEBHOOK_EXCLUDED = new Set<string>([
   "notification.digest_sent",
 ]);
 
+export const eventPayload = changeSchema.shape.payload;
+
 /** The event catalogue a webhook may subscribe to. */
 export const webhookEvent = changeSchema.shape.type.refine(
   (eventType) => !INTERNAL_WEBHOOK_EXCLUDED.has(eventType),

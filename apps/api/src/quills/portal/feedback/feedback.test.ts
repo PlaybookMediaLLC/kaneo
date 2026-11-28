@@ -23,6 +23,7 @@ import {
 import type { AnyQuillsRoute } from "../../framework/define-route";
 import { registry } from "../../framework/registry";
 import * as portalFixtures from "../index.fixture";
+import * as privacyFixtures from "../../privacy/index.fixture";
 import * as contentPublicFixtures from "../../content/public/index.fixture";
 import { enableWidget } from "../../widget/seed.fixture";
 import { publicUrl } from "./feeds";
@@ -144,6 +145,7 @@ describe.skipIf(!url)("Quills customer feedback", () => {
     const fixtures = {
       ...portalFixtures,
       ...contentPublicFixtures,
+      ...privacyFixtures,
     } as Record<string, Fixture>;
     // Widget routes follow the widget's own flag (paths under /widget). An unsubscribe link in a
     // sent mail must keep working while the portal is off (teammates get the same mail), so the

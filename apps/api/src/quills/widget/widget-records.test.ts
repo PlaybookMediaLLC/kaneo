@@ -533,6 +533,17 @@ describe.skipIf(!url)("widget records and ownership", () => {
         contractEnv().a,
         await answerCustomer(contractEnv().a, await eventOf(type, entityId)),
       );
+    // The agent answers only from retrieved, cited knowledge.
+    await pool.query(
+      "UPDATE quills.kb_articles SET title=$1, content=$2, embedding=array_fill(0.01::real, ARRAY[1536])::vector, embedding_model=$3 WHERE workspace_id=$4 AND id=$5",
+      [
+        "Product roadmap and billing",
+        "PDF export, dark mode, and SSO are not available yet. Customers can submit feature requests. Billing is under Settings.",
+        "contract-embedding",
+        contractEnv().a,
+        uuid(help.a.published.id),
+      ],
+    );
     const agent = (value: object) =>
       provider.reply(({ path }) =>
         path.endsWith("/embeddings")
@@ -545,7 +556,8 @@ describe.skipIf(!url)("widget records and ownership", () => {
           : chatReply({
               handoff: null,
               feedback: null,
-              sourceIds: [],
+              sourceIds: [help.a.published.id],
+              confidence: 0.95,
               ...value,
             }),
       );
@@ -592,12 +604,11 @@ describe.skipIf(!url)("widget records and ownership", () => {
         reply: "Not yet. I can pass it to the team as a request.",
         feedback: { title: "PDF export", body: "Export reports as PDF" },
       });
+      const beforeAgent = provider.requests.length;
       await run("conversation.created", id);
-      const completion = provider.requests
-        .filter((request) => Array.isArray(request.body.messages))
-        .at(-1);
-      expect(completion).toBeDefined();
-      const prompt = JSON.stringify(completion!.body);
+      const prompt = JSON.stringify(
+        provider.requests.slice(beforeAgent).map((request) => request.body),
+      );
       expect(prompt).toContain("A CSV exporter");
       let messages = await messagesOf(id);
       const answer = messages.find((m) => m.fromAssistant)!;
@@ -636,11 +647,12 @@ describe.skipIf(!url)("widget records and ownership", () => {
       expect((await confirm()).status).toBe(409);
 
       // Asking for a person hands off: a private note for the team and a notice for the customer.
-      agent({ reply: "I will get a teammate.", handoff: "explicit_request" });
+      const beforeHandoff = provider.requests.length;
       await run(
         "message.created",
         await send(id, "I want to talk to a person"),
       );
+      expect(provider.requests.length).toBe(beforeHandoff);
       const handoff = (
         await pool.query(
           "SELECT status, handoff_reason FROM quills.assistant_involvements WHERE conversation_id = $1",
@@ -648,7 +660,7 @@ describe.skipIf(!url)("widget records and ownership", () => {
         )
       ).rows;
       expect(handoff).toEqual([
-        { status: "handed_off", handoff_reason: "explicit_request" },
+        { status: "handed_off", handoff_reason: "customer_requested" },
       ]);
       const note = (
         await pool.query(
