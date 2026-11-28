@@ -3,6 +3,7 @@ export const confirmMyConversationResolutionFixture = {
   ok: (overrides: Partial<ConfirmMyConversationResolutionResponse> = {}) =>
     ({
       ...{
+        changed: true,
         conversation: {
           id: "id_test_1",
           status: "open",

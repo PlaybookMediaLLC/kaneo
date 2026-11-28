@@ -1,3 +1,4 @@
+import { changeSchema } from "../events";
 import {
   and,
   asc,
@@ -462,7 +463,12 @@ const replayDelivery = defineQuillsRoute({
     404: "Webhook or delivery not found",
     409: "Webhook is disabled",
   },
-  event: { none: "Queues a replay job in quills.job_queue." },
+  event: ({ params }, result) => ({
+    type: "webhook.replay_requested",
+    entityType: "webhook",
+    entityId: params.webhookId,
+    payload: { deliveryId: params.deliveryId, jobId: result.jobId },
+  }),
   handler: async ({ db, params }) => {
     const [hook] = await db
       .select({ id: webhooks.id, status: webhooks.status })
@@ -524,7 +530,12 @@ const replayFailed = defineQuillsRoute({
   response: z.object({ queuedCount: z.number() }),
   responseDescription: "Number of failed events re-queued",
   errors: { ...errors, 409: "Webhook is disabled" },
-  event: { none: "Queues replay jobs in quills.job_queue." },
+  event: ({ params }, result) => ({
+    type: "webhook.replay_requested",
+    entityType: "webhook",
+    entityId: params.webhookId,
+    payload: { queuedCount: String(result.queuedCount) },
+  }),
   handler: async ({ db, params }) => {
     const [hook] = await db
       .select({ id: webhooks.id, status: webhooks.status })
@@ -588,6 +599,7 @@ const INTERNAL_EVENT_TYPES = [
   "user.contact_email_code_requested",
   "webhook.secret_rotated",
   "webhook.failing",
+  "webhook.replay_requested",
   "notification.digest_sent",
   "message.send_scheduled",
   "message.send_recalled",
@@ -604,8 +616,14 @@ const listEvents = defineQuillsRoute({
     "Lets webhook consumers catch up after downtime by polling deliverable non-private events strictly after a timestamp (`since`) or numeric cursor (`afterId`).",
   action: "manage_settings",
   query: z.object({
-    since: z.iso.datetime().optional(),
-    afterId: z.coerce.bigint().min(0n).optional(),
+    since: z.iso.datetime().max(64).optional(),
+    afterId: z
+      .string()
+      .max(19)
+      .regex(/^\d+$/)
+      .transform(BigInt)
+      .pipe(z.bigint().min(0n).max(9223372036854775807n))
+      .optional(),
     type: z.string().min(1).max(100).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   }),
@@ -617,7 +635,7 @@ const listEvents = defineQuillsRoute({
         type: z.string(),
         entityType: z.string(),
         entityId: z.string(),
-        payload: z.record(z.string(), z.unknown()),
+        payload: changeSchema.shape.payload,
         occurredAt: z.string(),
       }),
     ),
@@ -689,7 +707,7 @@ const listEvents = defineQuillsRoute({
         type: row.type,
         entityType: row.entityType,
         entityId: row.entityId,
-        payload: (row.payload ?? {}) as Record<string, unknown>,
+        payload: changeSchema.shape.payload.parse(row.payload ?? {}),
         occurredAt: row.occurredAt.toISOString(),
       })),
       nextCursor: hasMore && page.length > 0 ? String(page.at(-1)!.id) : null,

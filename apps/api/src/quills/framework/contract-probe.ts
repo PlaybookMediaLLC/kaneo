@@ -192,11 +192,11 @@ export function badInputs(d: AnyQuillsRoute, input: ContractInput) {
   if (d.query?.shape.limit)
     bad.push({ ...input, query: { ...input.query, limit: "1000000000" } });
   // A signed body is checked against its signature before its schema: a changed body is a forgery (401).
-  if (d.body && d.audience !== "signed")
-    bad.push(
-      { ...input, body: "not an object" },
-      { ...input, body: undefined },
-    );
+  if (d.body && d.audience !== "signed") {
+    bad.push({ ...input, body: "not an object" });
+    // Routes apply empty-body defaults; only a schema requiring fields rejects an omitted body.
+    if (!d.body.safeParse({}).success) bad.push({ ...input, body: undefined });
+  }
   return bad;
 }
 
@@ -213,6 +213,11 @@ function looseness(schema: z.ZodType, value: unknown, path = "$"): string[] {
     return value.flatMap((item, index) =>
       looseness(schema.element as z.ZodType, item, `${path}[${index}]`),
     );
+  // Explicit string maps (for example event metadata) have typed values, never arbitrary JSON.
+  if (schema instanceof z.ZodRecord && schema.valueType instanceof z.ZodString)
+    return schema.safeParse(value).success
+      ? []
+      : [`${path} is not a valid string map`];
   const catchall = schema instanceof z.ZodObject && schema.def.catchall;
   if (
     !(schema instanceof z.ZodObject) ||
@@ -284,7 +289,8 @@ export async function outboxIssues(
       (SELECT count(*) FROM quills.audit_log l LEFT JOIN quills.principal p ON p.id=l.actor_principal_id AND p.workspace_id=l.workspace_id
         WHERE l.workspace_id=$1 AND l.occurred_at>=$2::timestamptz AND l.event_type=$3 AND l.target_id=$4
         AND CASE WHEN $6::boolean THEN p.kaneo_user_id=$5 ELSE l.actor_principal_id IS NOT DISTINCT FROM $7::uuid END)::int AS "matchingAudit",
-      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz)::int AS jobs`,
+      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz)::int AS jobs,
+      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz AND queue='quills.event')::int AS "eventJobs"`,
     [
       env.a,
       since,
@@ -318,9 +324,9 @@ export async function outboxIssues(
       : [
           `expected ${expected} audit rows with ${change.type} by the caller, found ${n.audit}`,
         ]),
-    ...(n.jobs === expected
+    ...(n.eventJobs === expected
       ? []
-      : [`expected ${expected} jobs, found ${n.jobs}`]),
+      : [`expected ${expected} event jobs, found ${n.eventJobs}`]),
   ];
 }
 

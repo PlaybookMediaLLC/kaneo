@@ -33056,10 +33056,14 @@
                         "csatRating",
                         "csatSubmittedAt"
                       ]
+                    },
+                    "changed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "conversation"
+                    "conversation",
+                    "changed"
                   ]
                 }
               }
@@ -37826,10 +37830,14 @@
                         "csatRating",
                         "csatSubmittedAt"
                       ]
+                    },
+                    "changed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "conversation"
+                    "conversation",
+                    "changed"
                   ]
                 }
               }
@@ -87163,6 +87171,7 @@
                         "settings.notification_defaults_updated",
                         "csat.low",
                         "webhook.failing",
+                        "webhook.replay_requested",
                         "brand.created",
                         "brand.updated",
                         "brand.deleted",
@@ -87803,6 +87812,7 @@
                         "settings.notification_defaults_updated",
                         "csat.low",
                         "webhook.failing",
+                        "webhook.replay_requested",
                         "brand.created",
                         "brand.updated",
                         "brand.deleted",
@@ -88896,6 +88906,7 @@
           {
             "schema": {
               "type": "string",
+              "maxLength": 64,
               "format": "date-time"
             },
             "required": false,
@@ -88905,6 +88916,7 @@
           {
             "schema": {
               "type": "string",
+              "maxLength": 19,
               "pattern": "^\\d+$"
             },
             "required": false,
@@ -88963,7 +88975,11 @@
                           },
                           "payload": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "default": {}
                           },
                           "occurredAt": {
                             "type": "string"
@@ -88975,7 +88991,6 @@
                           "type",
                           "entityType",
                           "entityId",
-                          "payload",
                           "occurredAt"
                         ]
                       }
@@ -113728,6 +113743,7 @@
                   },
                   "scheduledAt": {
                     "type": "string",
+                    "maxLength": 64,
                     "format": "date-time"
                   },
                   "delaySeconds": {
@@ -128483,6 +128499,7 @@
                   },
                   "scheduledAt": {
                     "type": "string",
+                    "maxLength": 64,
                     "format": "date-time"
                   },
                   "delaySeconds": {
@@ -167533,6 +167550,7 @@
                             "settings.notification_defaults_updated",
                             "csat.low",
                             "webhook.failing",
+                            "webhook.replay_requested",
                             "brand.created",
                             "brand.updated",
                             "brand.deleted",
@@ -168575,6 +168593,7 @@
                             "settings.notification_defaults_updated",
                             "csat.low",
                             "webhook.failing",
+                            "webhook.replay_requested",
                             "brand.created",
                             "brand.updated",
                             "brand.deleted",
@@ -178519,8 +178538,8 @@
         "tags": [
           "Quills"
         ],
-        "summary": "Get customer demand context for a Kaneo task",
-        "description": "Returns linked feedback posts visible to the caller, unique requesters (no emails), and companies. Enforces both Kaneo task project access and quills:read; MRR is null without quills:view_revenue.",
+        "summary": "Get customer demand context for a task",
+        "description": "Returns linked feedback posts visible to the caller, unique requesters (no emails), and companies. Enforces both task project access and quills:read; MRR is null without quills:view_revenue.",
         "parameters": [
           {
             "schema": {

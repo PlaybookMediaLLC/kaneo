@@ -22,7 +22,7 @@ export const setQuillsExportSchedule = fixture({
       cadence: "weekly" as const,
       destinationEndpoint: "https://s3.us-east-1.amazonaws.com",
       bucket: "acme-backups",
-      prefix: "kaneo/",
+      prefix: "acme/",
       region: "us-east-1",
       accessKey: "AKIAIOSFODNN7EXAMPLE",
       secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
@@ -40,7 +40,7 @@ export const deleteQuillsExportSchedule = fixture({
           cadence: "weekly",
           destinationEndpoint: "https://s3.us-east-1.amazonaws.com",
           bucket: "acme-backups",
-          prefix: "kaneo/",
+          prefix: "acme/",
           region: "us-east-1",
           sealedCredentials: sealCredentials({
             accessKeyId: "AKIAIOSFODNN7EXAMPLE",

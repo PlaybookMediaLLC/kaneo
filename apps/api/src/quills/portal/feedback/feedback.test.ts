@@ -154,6 +154,11 @@ describe.skipIf(!url)("Quills customer feedback", () => {
     // An uploaded avatar also shows in the widget and to teammates, so its image ignores the portal.
     const alwaysOn = new Set([
       "getQuillsAvatarImage",
+      // Support email links and their attachments work without a public portal.
+      "getQuillsPublicMedia",
+      "getQuillsRequestByMagicLink",
+      "replyQuillsRequestByMagicLink",
+      "downloadQuillsRequestLinkFile",
       "previewQuillsUnsubscribeToken",
       "createQuillsUnsubscribe",
       "processQuillsUnsubscribeToken",

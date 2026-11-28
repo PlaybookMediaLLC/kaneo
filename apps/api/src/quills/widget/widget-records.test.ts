@@ -593,7 +593,11 @@ describe.skipIf(!url)("widget records and ownership", () => {
         feedback: { title: "PDF export", body: "Export reports as PDF" },
       });
       await run("conversation.created", id);
-      const prompt = JSON.stringify(provider.requests.at(-1)!.body);
+      const completion = provider.requests
+        .filter((request) => Array.isArray(request.body.messages))
+        .at(-1);
+      expect(completion).toBeDefined();
+      const prompt = JSON.stringify(completion!.body);
       expect(prompt).toContain("A CSV exporter");
       let messages = await messagesOf(id);
       const answer = messages.find((m) => m.fromAssistant)!;

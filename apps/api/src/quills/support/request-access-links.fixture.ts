@@ -7,7 +7,6 @@ export const listQuillsConversationAccessLinks = onConversation();
 export const createQuillsConversationAccessLink = onConversation(() => ({
   body: { ttlDays: 30 },
 }));
-export const revokeAllQuillsConversationAccessLinks = onConversation();
 
 const seedLink = async (
   env: Parameters<ReturnType<typeof seeded>>[0],
@@ -55,4 +54,10 @@ export const revokeQuillsAccessLink = fixture({
   foreign: (ids: Ids & { linkA: string; linkB: string }) => ({
     linkId: ids.linkB,
   }),
+});
+
+export const revokeAllQuillsConversationAccessLinks = fixture({
+  seed: seedLink,
+  valid: (ids) => ({ params: { conversationId: ids.a.conversationId } }),
+  foreign: (ids) => ({ conversationId: ids.b.conversationId }),
 });

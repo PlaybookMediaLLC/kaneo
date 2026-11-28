@@ -303,7 +303,7 @@ export function registerQuillsTools(
     "get_task_customer_context",
     {
       description:
-        "Get customer demand context for a Kaneo task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both Kaneo task project visibility and Quills permissions; MRR is omitted without quills:view_revenue.",
+        "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Quills permissions; MRR is omitted without quills:view_revenue.",
       inputSchema: z.object({
         workspaceId,
         taskId: id("Task"),

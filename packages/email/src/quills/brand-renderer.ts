@@ -1,3 +1,5 @@
+import { brandText } from "@kaneo/branding";
+
 /**
  * Multi-brand visual block & sanitized HTML email renderer (#332).
  *
@@ -413,7 +415,7 @@ export function renderBrandedEmail(
     textParts.push(input.brand.footerText);
   }
   if (!input.brand.hidePoweredBy) {
-    footerBits.push("Powered by Kaneo");
+    footerBits.push(escapeHtml(brandText("Powered by Kaneo")));
   }
   const footerRow = footerBits.length
     ? `<tr><td align="center" style="padding:16px 28px 24px 28px;font-size:12px;line-height:18px;color:#6b7280;" class="brand-muted">${footerBits.join(" &middot; ")}</td></tr>`

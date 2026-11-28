@@ -68,6 +68,7 @@ export const changeSchema = z.object({
     "settings.notification_defaults_updated",
     "csat.low",
     "webhook.failing",
+    "webhook.replay_requested",
     "brand.created",
     "brand.updated",
     "brand.deleted",
