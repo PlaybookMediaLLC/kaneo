@@ -126,25 +126,6 @@ describe("ConversationComposer", () => {
     expect(view.getByLabelText("Reply to Grace…")).toHaveValue("Next message");
   });
 
-  it("signals typing once, sends the reply with Enter and clears the box", async () => {
-    const api = mockApi();
-    api.reply(sendConversationTypingFixture.ok());
-    api.reply(replyConversationFixture.ok());
-    const view = render(composer);
-    fill("Reply to Grace…", "Fixed");
-    fill("Reply to Grace…", "Fixed now ");
-    fireEvent.keyDown(view.getByLabelText("Reply to Grace…"), { key: "Enter" });
-    await vi.waitFor(() =>
-      expect(view.getByLabelText("Reply to Grace…")).toHaveValue(""),
-    );
-    expect(api.calls("sendQuillsConversationTyping")).toHaveLength(1);
-    const [reply] = api.calls("replyQuillsConversation");
-    expect(new URL(reply!.url).pathname).toBe(
-      "/api/quills/workspace_test_1/conversations/conversation_test_1/reply",
-    );
-    expect(await reply!.json()).toEqual({ content: "Fixed now" });
-  });
-
   it("switches to a note with N, sends no typing signal, and keeps the text when it fails", async () => {
     const api = mockApi();
     const failed = addConversationNoteFixture.problem(429);

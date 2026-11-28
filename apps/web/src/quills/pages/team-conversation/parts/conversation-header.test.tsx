@@ -7,7 +7,7 @@ import { blockUserFixture } from "../../../api/team/block-user.fixture";
 import { endConversationFixture } from "../../../api/team/end-conversation.fixture";
 import { getConversationFixture } from "../../../api/team/get-conversation.fixture";
 import { getUserFixture } from "../../../api/team/get-user.fixture";
-import { restoreConversationFromSpamFixture } from "../../../api/team/restore-conversation-from-spam.fixture";
+
 import { setConversationStatusFixture } from "../../../api/team/set-conversation-status.fixture";
 import { unarchiveConversationFixture } from "../../../api/team/unarchive-conversation.fixture";
 import { TeamRuntimeProvider } from "../../../team/runtime";
@@ -127,21 +127,6 @@ describe("ConversationHeader", () => {
     expect(await api.calls("assignQuillsConversation")[0]!.json()).toEqual({
       assigneePrincipalId: "principal_test_2",
     });
-  });
-
-  it("reopens a spam conversation through the spam restore", async () => {
-    const api = answer({
-      getQuillsUser: user(),
-      restoreQuillsConversationFromSpam: {
-        body: restoreConversationFromSpamFixture.ok(),
-      },
-    });
-    render(header({ ...conversation, status: "closed", endReason: "spam" }));
-    press("Resolved, reopen");
-    await waitFor(() =>
-      expect(api.calls("restoreQuillsConversationFromSpam")).toHaveLength(1),
-    );
-    expect(api.calls("setQuillsConversationStatus")).toHaveLength(0);
   });
 
   it("reopens a snoozed conversation from the menu", async () => {

@@ -20,9 +20,12 @@ type Def = { type: string } & Record<string, any>;
 const def = (schema: z.ZodType) => schema._zod.def as Def;
 /** A declared maximum check: `.max()` on an array or a number. An integer's safe range is not one. */
 const hasMax = (schema: z.ZodType) =>
-  (def(schema).checks ?? []).some((check: z.ZodType) =>
-    ["max_length", "less_than"].includes(def(check).check),
-  );
+  (def(schema).checks ?? []).some((check: z.ZodType) => {
+    const constraint = def(check);
+    return constraint.check === "max_length"
+      ? Number.isFinite(constraint.maximum)
+      : constraint.check === "less_than" && Number.isFinite(constraint.value);
+  });
 /** The input type that a chain of pipes starts from. */
 const source = (schema: z.ZodType): z.ZodType =>
   def(schema).type === "pipe" ? source(def(schema).in) : schema;
@@ -66,7 +69,8 @@ export function unbounded(schema: z.ZodType, path: string): string[] {
       if (def(source(schema)).type !== "string") return unbounded(d.in, path);
     // falls through: a pipe from a string is probed as a whole.
     case "string":
-      return probes.some((probe) => schema.safeParse(probe).success)
+      return !hasMax(schema) &&
+        probes.some((probe) => schema.safeParse(probe).success)
         ? [`${path} accepts a string of ${LONG} characters`]
         : [];
     case "record": {

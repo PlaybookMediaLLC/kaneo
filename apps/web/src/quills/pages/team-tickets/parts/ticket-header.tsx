@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { GetTicketResponse } from "../../../api/team/get-ticket";
-import type { ThreadViewer } from "../../../hooks/team/use-thread-presence";
+import type { ThreadViewer } from "../../../core/thread-viewer.type";
 import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";

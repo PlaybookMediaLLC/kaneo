@@ -371,3 +371,10 @@ const publicMessenger = fixture({
 });
 export const getQuillsWidgetPresence = publicMessenger;
 export const listQuillsWidgetTeamAvatars = publicMessenger;
+
+export const [
+  confirmQuillsWidgetConversationResolution,
+  confirmQuillsMyConversationResolution,
+] = both((audience) => onConversation(audience));
+
+export * from "./magic-link.fixture";

@@ -3189,7 +3189,7 @@
 	},
 	{
 		"file": "apps/docs/core/installation/migration.mdx",
-		"value": "Check the probes as well as their key names: current probes use `/api/health` and the named port `kaneo`. Keep your PostgreSQL PVC and existing credential secrets. The application image defaults to the chart’s `appVersion` when `kaneo.image.tag` is empty.",
+		"value": "Check the probes as well as their key names: current probes use `/api/health` and the named port `kaneo`. Keep your PostgreSQL PVC and existing credential secrets. The application image defaults to the chart\u2019s `appVersion` when `kaneo.image.tag` is empty.",
 		"term": "kaneo",
 		"reason": "Inline command, file path, service name, client ID, or chart key; preserve compatibility."
 	},
@@ -3273,7 +3273,7 @@
 	},
 	{
 		"file": "apps/docs/core/integrations/mcp-stateless.mdx",
-		"value": "HTTP MCP tools reach {{productName}}’s API through `KANEO_INTERNAL_API_URL`, which defaults to `http://127.0.0.1:1337`. This is a server-side address, separate from the public URL used for discovery and sign-in. Set it only when that loopback address does not reach the API from its own process.",
+		"value": "HTTP MCP tools reach {{productName}}\u2019s API through `KANEO_INTERNAL_API_URL`, which defaults to `http://127.0.0.1:1337`. This is a server-side address, separate from the public URL used for discovery and sign-in. Set it only when that loopback address does not reach the API from its own process.",
 		"term": "KANEO",
 		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
 	},
@@ -4059,7 +4059,7 @@
 	},
 	{
 		"file": "packages/mcp/README.md",
-		"value": "| `KANEO_API_KEY` | **Optional.** A {{productName}} API key (create one under Settings → Account → Developer). When set, the server authenticates with it as a Bearer token and skips the interactive device flow. Use this for headless/Docker setups. |",
+		"value": "| `KANEO_API_KEY` | **Optional.** A {{productName}} API key (create one under Settings \u2192 Account \u2192 Developer). When set, the server authenticates with it as a Bearer token and skips the interactive device flow. Use this for headless/Docker setups. |",
 		"term": "KANEO",
 		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
 	},
@@ -4095,7 +4095,7 @@
 	},
 	{
 		"file": "packages/mcp/README.md",
-		"value": "For headless or sandboxed environments where opening a browser is impractical, set `KANEO_API_KEY` to a key created under Settings → Account → Developer. The server sends it as a Bearer token on every request and skips the device flow entirely, so no token is cached to disk.",
+		"value": "For headless or sandboxed environments where opening a browser is impractical, set `KANEO_API_KEY` to a key created under Settings \u2192 Account \u2192 Developer. The server sends it as a Bearer token on every request and skips the device flow entirely, so no token is cached to disk.",
 		"term": "KANEO",
 		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
 	},
@@ -6021,7 +6021,7 @@
 	},
 	{
 		"file": "i18n/az-AZ.json",
-		"value": "mobile.signIn.invalidClient: \"Bu server cihazla girişə icazə vermir. İnzibatçıdan DEVICE_AUTH_CLIENT_IDS parametrinə “kaneo-cli” əlavə etməsini istəyin və ya parol və ya API açarı ilə daxil olun.\"",
+		"value": "mobile.signIn.invalidClient: \"Bu server cihazla giri\u015f\u0259 icaz\u0259 vermir. \u0130nzibat\u00e7\u0131dan DEVICE_AUTH_CLIENT_IDS parametrin\u0259 \u201ckaneo-cli\u201d \u0259lav\u0259 etm\u0259sini ist\u0259yin v\u0259 ya parol v\u0259 ya API a\u00e7ar\u0131 il\u0259 daxil olun.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6033,7 +6033,7 @@
 	},
 	{
 		"file": "i18n/de-DE.json",
-		"value": "mobile.signIn.invalidClient: \"Dieser Server erlaubt keine Geräteanmeldung. Bitte die Administration, „kaneo-cli“ zu DEVICE_AUTH_CLIENT_IDS hinzuzufügen, oder melde dich mit Passwort oder API-Schlüssel an.\"",
+		"value": "mobile.signIn.invalidClient: \"Dieser Server erlaubt keine Ger\u00e4teanmeldung. Bitte die Administration, \u201ekaneo-cli\u201c zu DEVICE_AUTH_CLIENT_IDS hinzuzuf\u00fcgen, oder melde dich mit Passwort oder API-Schl\u00fcssel an.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6045,7 +6045,7 @@
 	},
 	{
 		"file": "i18n/el-GR.json",
-		"value": "mobile.signIn.invalidClient: \"Αυτός ο διακομιστής δεν επιτρέπει σύνδεση συσκευής. Ζητήστε από τον διαχειριστή να προσθέσει το «kaneo-cli» στο DEVICE_AUTH_CLIENT_IDS ή συνδεθείτε με κωδικό πρόσβασης ή κλειδί API.\"",
+		"value": "mobile.signIn.invalidClient: \"\u0391\u03c5\u03c4\u03cc\u03c2 \u03bf \u03b4\u03b9\u03b1\u03ba\u03bf\u03bc\u03b9\u03c3\u03c4\u03ae\u03c2 \u03b4\u03b5\u03bd \u03b5\u03c0\u03b9\u03c4\u03c1\u03ad\u03c0\u03b5\u03b9 \u03c3\u03cd\u03bd\u03b4\u03b5\u03c3\u03b7 \u03c3\u03c5\u03c3\u03ba\u03b5\u03c5\u03ae\u03c2. \u0396\u03b7\u03c4\u03ae\u03c3\u03c4\u03b5 \u03b1\u03c0\u03cc \u03c4\u03bf\u03bd \u03b4\u03b9\u03b1\u03c7\u03b5\u03b9\u03c1\u03b9\u03c3\u03c4\u03ae \u03bd\u03b1 \u03c0\u03c1\u03bf\u03c3\u03b8\u03ad\u03c3\u03b5\u03b9 \u03c4\u03bf \u00abkaneo-cli\u00bb \u03c3\u03c4\u03bf DEVICE_AUTH_CLIENT_IDS \u03ae \u03c3\u03c5\u03bd\u03b4\u03b5\u03b8\u03b5\u03af\u03c4\u03b5 \u03bc\u03b5 \u03ba\u03c9\u03b4\u03b9\u03ba\u03cc \u03c0\u03c1\u03cc\u03c3\u03b2\u03b1\u03c3\u03b7\u03c2 \u03ae \u03ba\u03bb\u03b5\u03b9\u03b4\u03af API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6057,7 +6057,7 @@
 	},
 	{
 		"file": "i18n/en-US.json",
-		"value": "mobile.signIn.invalidClient: \"This server doesn’t allow device sign-in. Ask its admin to add “kaneo-cli” to DEVICE_AUTH_CLIENT_IDS, or sign in with a password or API key.\"",
+		"value": "mobile.signIn.invalidClient: \"This server doesn\u2019t allow device sign-in. Ask its admin to add \u201ckaneo-cli\u201d to DEVICE_AUTH_CLIENT_IDS, or sign in with a password or API key.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6069,7 +6069,7 @@
 	},
 	{
 		"file": "i18n/es-ES.json",
-		"value": "mobile.signIn.invalidClient: \"Este servidor no permite iniciar sesión con dispositivos. Pide a su administrador que añada «kaneo-cli» a DEVICE_AUTH_CLIENT_IDS, o inicia sesión con contraseña o clave de API.\"",
+		"value": "mobile.signIn.invalidClient: \"Este servidor no permite iniciar sesi\u00f3n con dispositivos. Pide a su administrador que a\u00f1ada \u00abkaneo-cli\u00bb a DEVICE_AUTH_CLIENT_IDS, o inicia sesi\u00f3n con contrase\u00f1a o clave de API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6081,7 +6081,7 @@
 	},
 	{
 		"file": "i18n/fr-FR.json",
-		"value": "mobile.signIn.invalidClient: \"Ce serveur n'autorise pas la connexion par appareil. Demandez à son administrateur d'ajouter « kaneo-cli » à DEVICE_AUTH_CLIENT_IDS, ou connectez-vous avec un mot de passe ou une clé API.\"",
+		"value": "mobile.signIn.invalidClient: \"Ce serveur n'autorise pas la connexion par appareil. Demandez \u00e0 son administrateur d'ajouter \u00ab\u00a0kaneo-cli\u00a0\u00bb \u00e0 DEVICE_AUTH_CLIENT_IDS, ou connectez-vous avec un mot de passe ou une cl\u00e9 API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6093,7 +6093,7 @@
 	},
 	{
 		"file": "i18n/hi-IN.json",
-		"value": "mobile.signIn.invalidClient: \"यह सर्वर डिवाइस साइन-इन की अनुमति नहीं देता। इसके एडमिन से DEVICE_AUTH_CLIENT_IDS में “kaneo-cli” जोड़ने को कहें, या पासवर्ड या API कुंजी से साइन इन करें।\"",
+		"value": "mobile.signIn.invalidClient: \"\u092f\u0939 \u0938\u0930\u094d\u0935\u0930 \u0921\u093f\u0935\u093e\u0907\u0938 \u0938\u093e\u0907\u0928-\u0907\u0928 \u0915\u0940 \u0905\u0928\u0941\u092e\u0924\u093f \u0928\u0939\u0940\u0902 \u0926\u0947\u0924\u093e\u0964 \u0907\u0938\u0915\u0947 \u090f\u0921\u092e\u093f\u0928 \u0938\u0947 DEVICE_AUTH_CLIENT_IDS \u092e\u0947\u0902 \u201ckaneo-cli\u201d \u091c\u094b\u0921\u093c\u0928\u0947 \u0915\u094b \u0915\u0939\u0947\u0902, \u092f\u093e \u092a\u093e\u0938\u0935\u0930\u094d\u0921 \u092f\u093e API \u0915\u0941\u0902\u091c\u0940 \u0938\u0947 \u0938\u093e\u0907\u0928 \u0907\u0928 \u0915\u0930\u0947\u0902\u0964\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6105,7 +6105,7 @@
 	},
 	{
 		"file": "i18n/id-ID.json",
-		"value": "mobile.signIn.invalidClient: \"Server ini tidak mengizinkan masuk dengan perangkat. Minta admin menambahkan “kaneo-cli” ke DEVICE_AUTH_CLIENT_IDS, atau masuk dengan kata sandi atau API key.\"",
+		"value": "mobile.signIn.invalidClient: \"Server ini tidak mengizinkan masuk dengan perangkat. Minta admin menambahkan \u201ckaneo-cli\u201d ke DEVICE_AUTH_CLIENT_IDS, atau masuk dengan kata sandi atau API key.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6117,7 +6117,7 @@
 	},
 	{
 		"file": "i18n/it-IT.json",
-		"value": "mobile.signIn.invalidClient: \"Questo server non consente l'accesso tramite dispositivo. Chiedi all'amministratore di aggiungere “kaneo-cli” a DEVICE_AUTH_CLIENT_IDS, oppure accedi con password o chiave API.\"",
+		"value": "mobile.signIn.invalidClient: \"Questo server non consente l'accesso tramite dispositivo. Chiedi all'amministratore di aggiungere \u201ckaneo-cli\u201d a DEVICE_AUTH_CLIENT_IDS, oppure accedi con password o chiave API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6129,7 +6129,7 @@
 	},
 	{
 		"file": "i18n/ja-JP.json",
-		"value": "mobile.signIn.invalidClient: \"このサーバーではデバイスでのサインインが許可されていません。管理者に DEVICE_AUTH_CLIENT_IDS への「kaneo-cli」の追加を依頼するか、パスワードまたは API キーでサインインしてください。\"",
+		"value": "mobile.signIn.invalidClient: \"\u3053\u306e\u30b5\u30fc\u30d0\u30fc\u3067\u306f\u30c7\u30d0\u30a4\u30b9\u3067\u306e\u30b5\u30a4\u30f3\u30a4\u30f3\u304c\u8a31\u53ef\u3055\u308c\u3066\u3044\u307e\u305b\u3093\u3002\u7ba1\u7406\u8005\u306b DEVICE_AUTH_CLIENT_IDS \u3078\u306e\u300ckaneo-cli\u300d\u306e\u8ffd\u52a0\u3092\u4f9d\u983c\u3059\u308b\u304b\u3001\u30d1\u30b9\u30ef\u30fc\u30c9\u307e\u305f\u306f API \u30ad\u30fc\u3067\u30b5\u30a4\u30f3\u30a4\u30f3\u3057\u3066\u304f\u3060\u3055\u3044\u3002\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6141,7 +6141,7 @@
 	},
 	{
 		"file": "i18n/ko-KR.json",
-		"value": "mobile.signIn.invalidClient: \"이 서버는 기기 로그인을 허용하지 않습니다. 관리자에게 DEVICE_AUTH_CLIENT_IDS에 “kaneo-cli”를 추가하도록 요청하거나 비밀번호 또는 API 키로 로그인하세요.\"",
+		"value": "mobile.signIn.invalidClient: \"\uc774 \uc11c\ubc84\ub294 \uae30\uae30 \ub85c\uadf8\uc778\uc744 \ud5c8\uc6a9\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4. \uad00\ub9ac\uc790\uc5d0\uac8c DEVICE_AUTH_CLIENT_IDS\uc5d0 \u201ckaneo-cli\u201d\ub97c \ucd94\uac00\ud558\ub3c4\ub85d \uc694\uccad\ud558\uac70\ub098 \ube44\ubc00\ubc88\ud638 \ub610\ub294 API \ud0a4\ub85c \ub85c\uadf8\uc778\ud558\uc138\uc694.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6153,7 +6153,7 @@
 	},
 	{
 		"file": "i18n/mk-MK.json",
-		"value": "mobile.signIn.invalidClient: \"Овој сервер не дозволува најава преку уред. Побарај од администраторот да додаде „kaneo-cli“ во DEVICE_AUTH_CLIENT_IDS или најави се со лозинка или API клуч.\"",
+		"value": "mobile.signIn.invalidClient: \"\u041e\u0432\u043e\u0458 \u0441\u0435\u0440\u0432\u0435\u0440 \u043d\u0435 \u0434\u043e\u0437\u0432\u043e\u043b\u0443\u0432\u0430 \u043d\u0430\u0458\u0430\u0432\u0430 \u043f\u0440\u0435\u043a\u0443 \u0443\u0440\u0435\u0434. \u041f\u043e\u0431\u0430\u0440\u0430\u0458 \u043e\u0434 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u043e\u0442 \u0434\u0430 \u0434\u043e\u0434\u0430\u0434\u0435 \u201ekaneo-cli\u201c \u0432\u043e DEVICE_AUTH_CLIENT_IDS \u0438\u043b\u0438 \u043d\u0430\u0458\u0430\u0432\u0438 \u0441\u0435 \u0441\u043e \u043b\u043e\u0437\u0438\u043d\u043a\u0430 \u0438\u043b\u0438 API \u043a\u043b\u0443\u0447.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6165,7 +6165,7 @@
 	},
 	{
 		"file": "i18n/nl-NL.json",
-		"value": "mobile.signIn.invalidClient: \"Deze server staat inloggen via apparaten niet toe. Vraag de beheerder om ‘kaneo-cli’ aan DEVICE_AUTH_CLIENT_IDS toe te voegen, of log in met een wachtwoord of API-sleutel.\"",
+		"value": "mobile.signIn.invalidClient: \"Deze server staat inloggen via apparaten niet toe. Vraag de beheerder om \u2018kaneo-cli\u2019 aan DEVICE_AUTH_CLIENT_IDS toe te voegen, of log in met een wachtwoord of API-sleutel.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6177,7 +6177,7 @@
 	},
 	{
 		"file": "i18n/pl-PL.json",
-		"value": "mobile.signIn.invalidClient: \"Ten serwer nie pozwala na logowanie urządzenia. Poproś administratora o dodanie „kaneo-cli” do DEVICE_AUTH_CLIENT_IDS albo zaloguj się hasłem lub kluczem API.\"",
+		"value": "mobile.signIn.invalidClient: \"Ten serwer nie pozwala na logowanie urz\u0105dzenia. Popro\u015b administratora o dodanie \u201ekaneo-cli\u201d do DEVICE_AUTH_CLIENT_IDS albo zaloguj si\u0119 has\u0142em lub kluczem API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6189,7 +6189,7 @@
 	},
 	{
 		"file": "i18n/pt-BR.json",
-		"value": "mobile.signIn.invalidClient: \"Este servidor não permite o acesso por dispositivo. Peça ao administrador para adicionar “kaneo-cli” a DEVICE_AUTH_CLIENT_IDS ou entre com senha ou chave de API.\"",
+		"value": "mobile.signIn.invalidClient: \"Este servidor n\u00e3o permite o acesso por dispositivo. Pe\u00e7a ao administrador para adicionar \u201ckaneo-cli\u201d a DEVICE_AUTH_CLIENT_IDS ou entre com senha ou chave de API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6201,7 +6201,7 @@
 	},
 	{
 		"file": "i18n/ru-RU.json",
-		"value": "mobile.signIn.invalidClient: \"Этот сервер не разрешает вход с устройства. Попросите администратора добавить «kaneo-cli» в DEVICE_AUTH_CLIENT_IDS или войдите с паролем или API-ключом.\"",
+		"value": "mobile.signIn.invalidClient: \"\u042d\u0442\u043e\u0442 \u0441\u0435\u0440\u0432\u0435\u0440 \u043d\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0430\u0435\u0442 \u0432\u0445\u043e\u0434 \u0441 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430. \u041f\u043e\u043f\u0440\u043e\u0441\u0438\u0442\u0435 \u0430\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u0430 \u0434\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u00abkaneo-cli\u00bb \u0432 DEVICE_AUTH_CLIENT_IDS \u0438\u043b\u0438 \u0432\u043e\u0439\u0434\u0438\u0442\u0435 \u0441 \u043f\u0430\u0440\u043e\u043b\u0435\u043c \u0438\u043b\u0438 API-\u043a\u043b\u044e\u0447\u043e\u043c.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6213,7 +6213,7 @@
 	},
 	{
 		"file": "i18n/tr-TR.json",
-		"value": "mobile.signIn.invalidClient: \"Bu sunucu cihazla girişe izin vermiyor. Yöneticisinden DEVICE_AUTH_CLIENT_IDS içine “kaneo-cli” eklemesini isteyin veya parola ya da API anahtarıyla giriş yapın.\"",
+		"value": "mobile.signIn.invalidClient: \"Bu sunucu cihazla giri\u015fe izin vermiyor. Y\u00f6neticisinden DEVICE_AUTH_CLIENT_IDS i\u00e7ine \u201ckaneo-cli\u201d eklemesini isteyin veya parola ya da API anahtar\u0131yla giri\u015f yap\u0131n.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6225,7 +6225,7 @@
 	},
 	{
 		"file": "i18n/uk-UA.json",
-		"value": "mobile.signIn.invalidClient: \"Цей сервер не дозволяє вхід із пристрою. Попросіть адміністратора додати «kaneo-cli» до DEVICE_AUTH_CLIENT_IDS або увійдіть за паролем чи API-ключем.\"",
+		"value": "mobile.signIn.invalidClient: \"\u0426\u0435\u0439 \u0441\u0435\u0440\u0432\u0435\u0440 \u043d\u0435 \u0434\u043e\u0437\u0432\u043e\u043b\u044f\u0454 \u0432\u0445\u0456\u0434 \u0456\u0437 \u043f\u0440\u0438\u0441\u0442\u0440\u043e\u044e. \u041f\u043e\u043f\u0440\u043e\u0441\u0456\u0442\u044c \u0430\u0434\u043c\u0456\u043d\u0456\u0441\u0442\u0440\u0430\u0442\u043e\u0440\u0430 \u0434\u043e\u0434\u0430\u0442\u0438 \u00abkaneo-cli\u00bb \u0434\u043e DEVICE_AUTH_CLIENT_IDS \u0430\u0431\u043e \u0443\u0432\u0456\u0439\u0434\u0456\u0442\u044c \u0437\u0430 \u043f\u0430\u0440\u043e\u043b\u0435\u043c \u0447\u0438 API-\u043a\u043b\u044e\u0447\u0435\u043c.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6237,7 +6237,7 @@
 	},
 	{
 		"file": "i18n/vi-VN.json",
-		"value": "mobile.signIn.invalidClient: \"Máy chủ này không cho phép đăng nhập bằng thiết bị. Hãy nhờ quản trị viên thêm “kaneo-cli” vào DEVICE_AUTH_CLIENT_IDS, hoặc đăng nhập bằng mật khẩu hay khóa API.\"",
+		"value": "mobile.signIn.invalidClient: \"M\u00e1y ch\u1ee7 n\u00e0y kh\u00f4ng cho ph\u00e9p \u0111\u0103ng nh\u1eadp b\u1eb1ng thi\u1ebft b\u1ecb. H\u00e3y nh\u1edd qu\u1ea3n tr\u1ecb vi\u00ean th\u00eam \u201ckaneo-cli\u201d v\u00e0o DEVICE_AUTH_CLIENT_IDS, ho\u1eb7c \u0111\u0103ng nh\u1eadp b\u1eb1ng m\u1eadt kh\u1ea9u hay kh\u00f3a API.\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6249,7 +6249,7 @@
 	},
 	{
 		"file": "i18n/zh-CN.json",
-		"value": "mobile.signIn.invalidClient: \"此服务器不允许设备登录。请让管理员在 DEVICE_AUTH_CLIENT_IDS 中添加“kaneo-cli”，或使用密码或 API 密钥登录。\"",
+		"value": "mobile.signIn.invalidClient: \"\u6b64\u670d\u52a1\u5668\u4e0d\u5141\u8bb8\u8bbe\u5907\u767b\u5f55\u3002\u8bf7\u8ba9\u7ba1\u7406\u5458\u5728 DEVICE_AUTH_CLIENT_IDS \u4e2d\u6dfb\u52a0\u201ckaneo-cli\u201d\uff0c\u6216\u4f7f\u7528\u5bc6\u7801\u6216 API \u5bc6\u94a5\u767b\u5f55\u3002\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6261,7 +6261,7 @@
 	},
 	{
 		"file": "i18n/zh-TW.json",
-		"value": "mobile.signIn.invalidClient: \"此伺服器不允許裝置登入。請管理員將「kaneo-cli」加入 DEVICE_AUTH_CLIENT_IDS，或使用密碼或 API 金鑰登入。\"",
+		"value": "mobile.signIn.invalidClient: \"\u6b64\u4f3a\u670d\u5668\u4e0d\u5141\u8a31\u88dd\u7f6e\u767b\u5165\u3002\u8acb\u7ba1\u7406\u54e1\u5c07\u300ckaneo-cli\u300d\u52a0\u5165 DEVICE_AUTH_CLIENT_IDS\uff0c\u6216\u4f7f\u7528\u5bc6\u78bc\u6216 API \u91d1\u9470\u767b\u5165\u3002\"",
 		"term": "kaneo",
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
@@ -6577,7 +6577,7 @@
 	},
 	{
 		"file": "apps/api/src/quills/framework/contract-probe.ts",
-		"value": "SELECT\n      (SELECT count(*) FROM quills.events WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz)::int AS events,\n      (SELECT count(*) FROM quills.events WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz AND type=$3 AND entity_id=$4)::int AS \"matchingEvents\",\n      (SELECT count(*) FROM quills.audit_log WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz)::int AS audit,\n      (SELECT count(*) FROM quills.audit_log l LEFT JOIN quills.principal p ON p.id=l.actor_principal_id AND p.workspace_id=l.workspace_id\n        WHERE l.workspace_id=$1 AND l.occurred_at>=$2::timestamptz AND l.event_type=$3 AND l.target_id=$4\n        AND CASE WHEN $6::boolean THEN p.kaneo_user_id=$5 ELSE l.actor_principal_id IS NOT DISTINCT FROM $7::uuid END)::int AS \"matchingAudit\",\n      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz)::int AS jobs",
+		"value": "SELECT\n      (SELECT count(*) FROM quills.events WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz)::int AS events,\n      (SELECT count(*) FROM quills.events WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz AND type=$3 AND entity_id=$4)::int AS \"matchingEvents\",\n      (SELECT count(*) FROM quills.audit_log WHERE workspace_id=$1 AND occurred_at>=$2::timestamptz)::int AS audit,\n      (SELECT count(*) FROM quills.audit_log l LEFT JOIN quills.principal p ON p.id=l.actor_principal_id AND p.workspace_id=l.workspace_id\n        WHERE l.workspace_id=$1 AND l.occurred_at>=$2::timestamptz AND l.event_type=$3 AND l.target_id=$4\n        AND CASE WHEN $6::boolean THEN p.kaneo_user_id=$5 ELSE l.actor_principal_id IS NOT DISTINCT FROM $7::uuid END)::int AS \"matchingAudit\",\n      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz)::int AS jobs,\n      (SELECT count(*) FROM quills.job_queue WHERE workspace_id=$1 AND created_at>=$2::timestamptz AND queue='quills.event')::int AS \"eventJobs\"",
 		"term": "kaneo",
 		"reason": "Existing quills kaneo_user_id column and its mapped property; a storage identifier, not product copy."
 	},
@@ -6627,5 +6627,52 @@
 		"file": "apps/web/src/quills/pages/desktop-sign-in/device-flow.ts",
 		"value": "kaneo-cli",
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/transfer/full-export.post.responses.200.content.application/json.schema.properties.manifest.properties.format.enum.0: \"kaneo-workspace-zip\"",
+		"term": "kaneo",
+		"reason": "Existing workspace archive format identifier; preserve compatibility with exported archives and import validation."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/transfer/export-schedule.put.requestBody.content.application/json.schema.properties.prefix.default: \"kaneo-backups/\"",
+		"term": "kaneo",
+		"reason": "Existing scheduled backup object prefix; preserve storage paths for self-hosted installations."
+	},
+	{
+		"file": "apps/api/src/database/quills/schema/export-runs.ts",
+		"value": "kaneo-backups/",
+		"reason": "Persisted scheduled backup prefix; retain the existing database default."
+	},
+	{
+		"file": "apps/api/src/plugins/github/utils/format.ts",
+		"value": "<!-- kaneo:customer-context:start -->",
+		"reason": "Existing GitHub body marker used to replace customer context and prevent synchronization loops."
+	},
+	{
+		"file": "apps/api/src/plugins/github/utils/format.ts",
+		"value": "<!-- kaneo:customer-context:end -->",
+		"reason": "Existing GitHub body marker used to replace customer context and prevent synchronization loops."
+	},
+	{
+		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"value": "kaneo-workspace-zip",
+		"reason": "Versioned archive format discriminator; existing exports must remain importable."
+	},
+	{
+		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"value": "kaneo-backups/",
+		"reason": "Persisted scheduled backup prefix; retain the existing API default."
+	},
+	{
+		"file": "apps/api/src/quills/transfer/zip-bundle.ts",
+		"value": "kaneo-workspace-zip",
+		"reason": "Versioned archive format discriminator; existing exports must remain importable."
+	},
+	{
+		"file": "apps/api/src/quills/transfer/zip-bundle.ts",
+		"value": "kaneo",
+		"reason": "Legacy archive origin used when importing a manifest without an origin."
 	}
 ]

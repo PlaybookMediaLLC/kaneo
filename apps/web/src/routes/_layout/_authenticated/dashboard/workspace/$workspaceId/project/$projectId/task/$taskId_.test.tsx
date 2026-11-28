@@ -181,6 +181,7 @@ vi.mock("@/hooks/mutations/comment/use-create-comment", () => ({
 }));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
+    canReadQuills: () => false,
     canUpdateTasks: () => true,
     canUpdateProjects: () => false,
     canUpdateLabels: () => true,

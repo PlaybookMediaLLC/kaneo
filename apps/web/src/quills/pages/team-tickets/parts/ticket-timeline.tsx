@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
-import {
-  useRecallScheduledMessage,
-  useSendScheduledMessageNow,
-} from "../../../hooks/team/use-scheduled-send";
+import { useRecallScheduledMessage } from "../../../hooks/team/use-recall-scheduled-message";
+import { useSendScheduledMessageNow } from "../../../hooks/team/use-send-scheduled-message-now";
 import { useTeamRuntime } from "../../../team/runtime";
 import { DateSeparator } from "../../../ui/inbox/date-separator";
 import type { InboxPerson } from "../../../ui/inbox/inbox-types";

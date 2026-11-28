@@ -639,11 +639,14 @@ export function conversationRoutes(audience: Customer) {
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams,
-    response: z.object({ conversation: customerConversationSchema }),
+    response: z.object({
+      conversation: customerConversationSchema,
+      changed: z.boolean(),
+    }),
     responseDescription: "The closed conversation",
     errors,
-    event: ({ params }, _result, raw) =>
-      Boolean((raw as { changed?: boolean } | null)?.changed) && {
+    event: ({ params }, result) =>
+      result.changed && {
         type: "conversation.status_changed",
         entityType: "conversation",
         entityId: params.conversationId,

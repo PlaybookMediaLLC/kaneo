@@ -21,6 +21,8 @@ import {
   sendCsatRequestEmail,
   sendNoteMentionEmail,
   sendRawEmail,
+  getEmailFrom,
+  isEmailConfigured,
   type EmailAttachment,
   type SealedEmail,
   type SendingIdentity,
@@ -1765,19 +1767,19 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
           { id: "digest-summary", type: "text", content: summaryLines },
         ],
       });
-      const from = (process.env.EMAIL_FROM?.trim() ||
-        "noreply@kaneo.app") as SendingIdentity;
       return {
         type: "notification_digest",
         emailType: "TeammateDigestEmail",
         send: (to) =>
-          sendRawEmail({
-            from,
-            to,
-            subject: rendered.subject,
-            html: rendered.html,
-            text: rendered.text,
-          }),
+          !isEmailConfigured()
+            ? Promise.resolve({ sent: false, reason: "no_provider" as const })
+            : sendRawEmail({
+                from: getEmailFrom() as SendingIdentity,
+                to,
+                subject: rendered.subject,
+                html: rendered.html,
+                text: rendered.text,
+              }),
       };
     },
   },

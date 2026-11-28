@@ -2,7 +2,7 @@ import type { SearchPublicHelpCenterResponse } from "./search-public-help-center
 export const searchPublicHelpCenterFixture = {
   ok: (overrides: Partial<SearchPublicHelpCenterResponse> = {}) =>
     ({
-      ...{ locale: "value", articles: [] },
+      ...{ locale: "value", queryId: null, articles: [] },
       ...overrides,
     }) satisfies SearchPublicHelpCenterResponse,
   problem: (status: 403 | 404 | 429) => ({

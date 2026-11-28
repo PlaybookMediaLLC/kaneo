@@ -106,7 +106,7 @@ const fullExportZip = defineQuillsRoute({
       throw err;
     }
     const { zip, manifest } = bundle;
-    const fileName = `kaneo-export-${slug}-${new Date().toISOString().slice(0, 10)}.zip`;
+    const fileName = `workspace-export-${slug}-${new Date().toISOString().slice(0, 10)}.zip`;
     const now = new Date();
     const [run] = await db
       .insert(exportRuns)

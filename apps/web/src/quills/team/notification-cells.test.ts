@@ -5,8 +5,20 @@ const prefs = {
   emailStatusChange: false,
   emailNewComment: true,
   matrix: [
-    { type: "post_status_changed", inApp: false, email: null, push: null },
-    { type: "weekly_digest", inApp: null, email: false, push: null },
+    {
+      type: "post_status_changed",
+      inApp: false,
+      email: null,
+      push: null,
+      slackDm: null,
+    },
+    {
+      type: "weekly_digest",
+      inApp: null,
+      email: false,
+      push: null,
+      slackDm: null,
+    },
   ],
 };
 

@@ -12,16 +12,16 @@ import { seesRevenue } from "./schemas";
 import { loadProjects, visiblePost } from "./visibility";
 
 // Task customer context (#305): surfaces linked feedback posts, unique requesters, and
-// companies for a Kaneo task. Enforces BOTH Kaneo project read access (private projects return
+// companies for a task. Enforces BOTH Kaneo project read access (private projects return
 // 403 to non-members via the route `project:` guard) AND quills:read, and strictly gates MRR/revenue behind quills:view_revenue.
 
 const getTaskCustomerContext = defineQuillsRoute({
   method: "get",
   path: "/tasks/{taskId}/customer-context",
   operationId: "getQuillsTaskCustomerContext",
-  summary: "Get customer demand context for a Kaneo task",
+  summary: "Get customer demand context for a task",
   description:
-    "Returns linked feedback posts visible to the caller, unique requesters (no emails), and companies. Enforces both Kaneo task project access and quills:read; MRR is null without quills:view_revenue.",
+    "Returns linked feedback posts visible to the caller, unique requesters (no emails), and companies. Enforces both task project access and quills:read; MRR is null without quills:view_revenue.",
   action: "read",
   native: { project: ["read"] },
   callerActions: true,

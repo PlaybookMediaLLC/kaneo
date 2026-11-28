@@ -104,11 +104,11 @@ describe.skipIf(!url)(
       vi.stubEnv("EMAIL_INBOUND_PROVIDER", "resend");
 
       pool = new Pool({ connectionString: url });
-      const world = await startContract(pool, url!);
-      const env = contractEnv(world);
+      await startContract(pool, url!);
+      const env = contractEnv();
       wsA = env.a;
       adminUserId = env.owner;
-      ids = await seedConversation(env);
+      ids = await seedConversation(env, env.owner);
 
       // Enable portal/widget support surface and read existing workspace slug
       await withQuillsSystemWorkspace(wsA, async (db) => {
@@ -120,8 +120,14 @@ describe.skipIf(!url)(
         await db
           .update(settings)
           .set({
-            widgetConfig: { enabled: true, messengerEnabled: true },
-            portalConfig: { enabled: true, supportEnabled: true },
+            widgetConfig: JSON.stringify({
+              enabled: true,
+              messengerEnabled: true,
+            }),
+            portalConfig: JSON.stringify({
+              enabled: true,
+              supportEnabled: true,
+            }),
           })
           .where(eq(settings.workspaceId, wsA));
       });
@@ -129,7 +135,7 @@ describe.skipIf(!url)(
 
     afterAll(async () => {
       vi.unstubAllEnvs();
-      await stopContract(pool);
+      await stopContract();
     });
 
     it("#333 computes rolling wait time in team-presence and sends breach update once", async () => {

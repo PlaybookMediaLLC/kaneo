@@ -234,7 +234,7 @@ const searchers: Record<Kind, (db: Database, s: Search) => Promise<Row[]>> = {
           sql`not ${testRequester}`,
           or(title.where, isNotNull(best.parentId)),
           ...(s.allowedTeamIds !== null
-            ? [inArray(tickets.assignedTeamId, s.allowedTeamIds)]
+            ? [inArray(tickets.assigneeTeamId, s.allowedTeamIds)]
             : []),
         ),
       )

@@ -82,6 +82,8 @@ export type Fixture<T = any> = {
   valid: (ids: T) => ContractInput;
   /** Workspace B values, keyed by the param, query or body field they replace. */
   foreign?: (ids: T) => Record<string, string>;
+  /** Names scoped by another path ID, such as an email template key within a brand. */
+  sharedParams?: readonly string[];
   /** Non-teammate: values that no response may contain (private, secret or workspace B data). */
   hidden?: (ids: T) => string[];
   /**

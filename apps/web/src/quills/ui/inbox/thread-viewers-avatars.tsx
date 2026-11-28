@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { ThreadViewer } from "../../hooks/team/use-thread-presence";
+import type { ThreadViewer } from "../../core/thread-viewer.type";
 import { PersonAvatar } from "../person-avatar";
 
 export interface ThreadViewersAvatarsProps {
@@ -29,8 +29,8 @@ export function ThreadViewersAvatars({ viewers }: ThreadViewersAvatarsProps) {
             avatarUrl={viewer.avatarUrl}
             className={
               viewer.state === "replying"
-                ? "size-6 text-[10px] ring-2 ring-warning"
-                : "size-6 text-[10px] ring-2 ring-background"
+                ? "size-6 text-xs ring-2 ring-warning"
+                : "size-6 text-xs ring-2 ring-background"
             }
           />
         ))}

@@ -121,8 +121,11 @@ export async function sendTestWebhook(hook: {
 /** Internal-only events that external webhooks may not subscribe to. */
 const INTERNAL_WEBHOOK_EXCLUDED = new Set<string>([
   "webhook.failing",
+  "webhook.replay_requested",
   "notification.digest_sent",
 ]);
+
+export const eventPayload = changeSchema.shape.payload;
 
 /** The event catalogue a webhook may subscribe to. */
 export const webhookEvent = changeSchema.shape.type.refine(

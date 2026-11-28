@@ -23,9 +23,27 @@ const stored = getNotificationPreferencesFixture.ok({
   emailStatusChange: false,
   emailNewComment: false,
   matrix: [
-    { type: "post_status_changed", inApp: null, email: true, push: null },
-    { type: "comment_created", inApp: false, email: null, push: null },
-    { type: "weekly_digest", inApp: null, email: false, push: null },
+    {
+      type: "post_status_changed",
+      inApp: null,
+      email: true,
+      push: null,
+      slackDm: null,
+    },
+    {
+      type: "comment_created",
+      inApp: false,
+      email: null,
+      push: null,
+      slackDm: null,
+    },
+    {
+      type: "weekly_digest",
+      inApp: null,
+      email: false,
+      push: null,
+      slackDm: null,
+    },
   ],
 });
 const STATUS = "Status changes on requests you follow";
@@ -88,7 +106,13 @@ describe("NotificationSettings", () => {
       ...stored,
       matrix: [
         stored.matrix[0],
-        { type: "comment_created", inApp: false, email: true, push: null },
+        {
+          type: "comment_created",
+          inApp: false,
+          email: true,
+          push: null,
+          slackDm: null,
+        },
         stored.matrix[2],
       ],
     };

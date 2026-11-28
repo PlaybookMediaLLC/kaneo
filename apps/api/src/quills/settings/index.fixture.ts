@@ -9,3 +9,5 @@ export * from "./receipts.fixture";
 export * from "./widget.fixture";
 
 export const listQuillsSettings = empty;
+export * from "./brands.fixture";
+export * from "./notification-defaults.fixture";

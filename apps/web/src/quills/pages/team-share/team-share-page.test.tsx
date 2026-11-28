@@ -25,6 +25,9 @@ const settings = listSettingsFixture.ok({
   slug: "acme",
   modules: {
     feedback: true,
+    roadmap: false,
+    surveys: false,
+    ai: false,
     changelog: true,
     helpCenter: false,
     supportInbox: false,

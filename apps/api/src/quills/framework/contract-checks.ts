@@ -184,7 +184,7 @@ export async function checkRoute(
     ...(typeof input.body === "object" ? input.body : {}),
   }).filter((key) => key.endsWith("Id"));
   for (const key of [...Object.keys(input.params ?? {}), ...fields])
-    if (!(key in foreign))
+    if (!(key in foreign) && !f.sharedParams?.includes(key))
       fail("foreign-ids", `${key}: the fixture has no workspace B value`);
   for (const [key, value] of Object.entries(foreign)) {
     const before = `${await fingerprint(env.a)}${await fingerprint(env.b)}`;
@@ -652,7 +652,7 @@ async function checkAudienceRoute(
     ...(typeof input.body === "object" ? input.body : {}),
   }).filter((key) => key.endsWith("Id"));
   for (const key of [...Object.keys(input.params ?? {}), ...fields])
-    if (!(key in foreign))
+    if (!(key in foreign) && !f.sharedParams?.includes(key))
       fail("foreign-ids", `${key}: the fixture has no workspace B value`);
   for (const [key, value] of Object.entries(foreign)) {
     const before = await both();

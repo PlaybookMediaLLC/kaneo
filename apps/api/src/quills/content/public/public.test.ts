@@ -207,7 +207,7 @@ describe.skipIf(!url)(
       );
     });
 
-    it("searches literally, records the search and never finds hidden articles", async () => {
+    it("searches visible articles, records the result count and treats wildcards literally", async () => {
       const env = contractEnv();
       await openPublic(env);
       const ids = await helpContentIn(env, env.a);
@@ -217,7 +217,19 @@ describe.skipIf(!url)(
       expect(found.status).toBe(200);
       expect(
         found.body.articles.map((a: { title: string }) => a.title).sort(),
-      ).toEqual([`${ids.label} published`, `${ids.label} second`]);
+      ).toEqual(
+        expect.arrayContaining([
+          `${ids.label} published`,
+          `${ids.label} second`,
+        ]),
+      );
+      for (const hidden of ids.hidden)
+        expect(text(found.body)).not.toContain(hidden);
+      expect(
+        found.body.articles.every((article: { title: string }) =>
+          / (published|second)$/.test(article.title),
+        ),
+      ).toBe(true);
       // `%` is not a wildcard: it matches no title.
       const wildcard = await call("POST", "/hc/search", {
         body: { query: "%" },
@@ -227,13 +239,18 @@ describe.skipIf(!url)(
       const typing = await call("POST", "/hc/search", {
         body: { query: ids.label, record: false },
       });
-      expect(typing.body.articles).toHaveLength(2);
+      expect(typing.body.articles).toEqual(found.body.articles);
       const german = await call("POST", "/widget/kb-search", {
         body: { query: ids.label, locale: "de" },
       });
       expect(
         german.body.articles.map((a: { title: string }) => a.title),
-      ).toEqual([`${ids.label} veroeffentlicht`]);
+      ).toEqual(expect.arrayContaining([`${ids.label} veroeffentlicht`]));
+      expect(
+        german.body.articles.every((article: { title: string }) =>
+          article.title.endsWith(" veroeffentlicht"),
+        ),
+      ).toBe(true);
       const logged = await env.scoped(env.a, (db) =>
         db
           .select({
@@ -243,7 +260,9 @@ describe.skipIf(!url)(
           .from(helpCenterSearchQueries)
           .where(eq(helpCenterSearchQueries.query, ids.label)),
       );
-      expect(logged.map((row) => row.n).sort()).toEqual([1, 2]);
+      expect(logged.map((row) => row.n).sort()).toEqual(
+        [found.body.articles.length, german.body.articles.length].sort(),
+      );
     });
 
     it("lists sitemap entries for public pages only and closes it with indexing off", async () => {

@@ -18,6 +18,7 @@ export const assignConversationTeamFixture = {
         visitorAvatarUrl: null,
         visitorEmail: null,
         isTest: false,
+        forwardParseFailed: false,
         assignedAgentPrincipalId: null,
         assignedTeamId: null,
         unreadCount: 0,

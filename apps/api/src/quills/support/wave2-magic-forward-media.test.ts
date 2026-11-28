@@ -93,9 +93,9 @@ describe.skipIf(!url)(
       vi.stubEnv("EMAIL_INBOUND_DOMAIN", "inbound.kaneo.test");
       vi.stubEnv("EMAIL_INBOUND_AUTHSERV_ID", "mx.kaneo.test");
       pool = new Pool({ connectionString: url });
-      const world = await startContract(pool, url!);
-      env = contractEnv(world);
-      seeded = await seedConversation(env);
+      await startContract(pool, url!);
+      env = contractEnv();
+      seeded = await seedConversation(env, env.owner);
       const [ws] = await env.scoped(env.a, (db) =>
         db.select({ slug: settings.slug }).from(settings).limit(1),
       );
@@ -104,7 +104,7 @@ describe.skipIf(!url)(
 
     afterAll(async () => {
       vi.unstubAllEnvs();
-      await stopContract(pool);
+      await stopContract();
     });
 
     it("issues single-conversation magic links, isolates internal notes & other threads, allows reply, and revokes immediately (#313)", async () => {
