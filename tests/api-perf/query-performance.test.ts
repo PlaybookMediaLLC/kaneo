@@ -38,6 +38,10 @@ const REQUIRED_PUBLIC_INDEXES = [
   "task_relation_target_idx",
   "workspace_member_workspaceId_idx",
   "workspace_member_userId_idx",
+  "workspace_member_project_userId_idx",
+  "tangled_task_ownership_integration_id_idx",
+  "import_run_user_id_idx",
+  "user_admin_role_idx",
 ];
 
 type SeededScaleState = {

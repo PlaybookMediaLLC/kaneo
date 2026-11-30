@@ -1,15 +1,17 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import db, { schema } from "../database";
 import { instanceAdminRoleSql } from "./instance-admin-role";
 
 export const nonAnonymousUser = sql`${schema.userTable.isAnonymous} IS NOT TRUE`;
 
 export async function hasRegisteredUsers(): Promise<boolean> {
+  // LIMIT 1, not count(): stops at the first registered user instead of reading every row.
   const [row] = await db
-    .select({ value: count() })
+    .select({ id: schema.userTable.id })
     .from(schema.userTable)
-    .where(nonAnonymousUser);
-  return (row?.value ?? 0) > 0;
+    .where(nonAnonymousUser)
+    .limit(1);
+  return row !== undefined;
 }
 
 export async function promoteInitialAdministrator(
