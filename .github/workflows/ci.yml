@@ -137,6 +137,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -158,6 +159,13 @@ jobs:
         timeout-minutes: 15
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm lint
+
+      - name: Run static and migration guardrails
+        timeout-minutes: 10
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GUARDRAILS_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
+        run: pnpm guardrails:all
 
       - name: Check locale files against en-US
         timeout-minutes: 15
@@ -216,7 +224,7 @@ jobs:
         if: matrix.tests == 'packages'
         run: |
           docker pull nginx:1.30.6-alpine
-          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs scripts/pr-video-evidence/*.test.mjs
+          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs scripts/pr-video-evidence/*.test.mjs scripts/guardrails/*.test.mjs
 
       - name: Run unit tests
         if: matrix.tests == 'packages'

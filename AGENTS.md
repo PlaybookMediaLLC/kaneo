@@ -73,6 +73,14 @@ The common mistake is finishing one path while leaving another stale. Check the 
 
 Use the smallest proof that covers the behavior. Focused tests and the affected package's typecheck usually suffice; use integration tests for routing, authorization, PostgreSQL, and migrations. For realtime changes, check the event-to-WebSocket-to-cache path. Use a real browser for user-visible flows when requested or when it is the only meaningful proof. Run repo-wide checks for broad cross-package changes or before a requested commit or pull request. Report what ran.
 
+### Automated guardrails and performance budgets
+
+Run `pnpm guardrails` (changed files) or `pnpm ship-check` before committing or opening a PR; see [docs/guardrails.md](docs/guardrails.md).
+
+- **Static & migration cage**: `pnpm guardrails` enforces complexity/size limits, bug anti-patterns (empty `catch`, DB queries in loops, unbounded hot queries, `as any`, lint/TS suppressions, committed `.only`/`.skip`, Quills RLS escapes), and Kaneo/Quills migration integrity. **Fix violations — never** add entries to `scripts/guardrails/baseline.json` or relax `scripts/guardrails/budgets.json` to silence a failing check.
+- **Speed & query performance**: `pnpm perf:bundle` guards gzipped web and widget bundle sizes; `pnpm perf:queries` enforces PostgreSQL `pg_indexes`, `EXPLAIN (ANALYZE, BUFFERS)` plans (no unexpected `Seq Scan`), and O(1) SQL query counts (N+1 detection); `pnpm perf:api` enforces endpoint p95 latencies and concurrent burst stability.
+- **End-to-end & frontend speed**: `pnpm test:e2e` verifies core workflows, realtime sync, cross-workspace isolation, warm load speed, bounded API request counts, and zero browser runtime/console/5xx errors.
+
 ## Mandatory independent review and narrated PR video evidence
 
 Every implementation thread, across every model, MUST automatically execute the `pr-video-evidence` skill ([`.agents/skills/pr-video-evidence/SKILL.md`](.agents/skills/pr-video-evidence/SKILL.md)) before declaring substantive implementation work complete or marking a pull request ready for review.
