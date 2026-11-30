@@ -49,6 +49,7 @@ describe("CustomerSection", () => {
           externalId: null,
           plan: "Pro",
           mrrCents: 120000,
+          churnRisk: false,
           size: null,
           website: null,
           industry: null,

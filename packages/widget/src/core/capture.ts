@@ -72,71 +72,72 @@ export async function capturePage(
   own: (element: Element) => boolean,
   captureScriptUrl?: string,
 ): Promise<Blob> {
-  if (process.env.QUILLS_BROWSER_IIFE === "true") {
-    if (!captureScriptUrl) {
-      throw new Error("Screenshot capture URL is not configured.");
-    }
-    const helper = await loadCaptureScript(captureScriptUrl);
-    return helper.capturePage!(own);
+  // The build-time branch lets sdk.js drop eager capture code and its imports.
+  if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+    const toCanvas =
+      window.__QUILLS_CAPTURE__?.toCanvas ??
+      (await import("html-to-image")).toCanvas;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const ratio = Math.min(
+      window.devicePixelRatio || 1,
+      MAX_SIDE / Math.max(width, height, 1),
+    );
+    // Read the private areas before rendering: these are the page coordinates the visitor sees.
+    const masks = Array.from(document.querySelectorAll(PRIVATE_FIELDS))
+      .filter((element) => !own(element))
+      .map((element) => element.getBoundingClientRect())
+      .filter(
+        (box) =>
+          box.width > 0 &&
+          box.height > 0 &&
+          box.right > 0 &&
+          box.bottom > 0 &&
+          box.left < width &&
+          box.top < height,
+      );
+    // ponytail: the copy keeps fixed and normal elements in place, but a sticky element or an
+    // inner scroll area shows at its unscrolled position. Use a browser capture API if that matters.
+    const canvas = await toCanvas(document.documentElement, {
+      width,
+      height,
+      pixelRatio: ratio,
+      backgroundColor: pageBackground(),
+      // Moves the copy of the page to the current scroll position. Margins keep fixed elements in
+      // place; "relative" moves absolute elements with the page (checked in Chromium).
+      style: {
+        position: "relative",
+        marginTop: `${-window.scrollY}px`,
+        marginLeft: `${-window.scrollX}px`,
+      },
+      filter: (node: Node) =>
+        !(node instanceof Element) ||
+        !(own(node) || node.matches(PRIVATE_FIELDS)),
+      imagePlaceholder: TRANSPARENT_PIXEL,
+    });
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not draw the screenshot.");
+    context.fillStyle = MASK;
+    for (const box of masks)
+      context.fillRect(
+        box.left * ratio,
+        box.top * ratio,
+        box.width * ratio,
+        box.height * ratio,
+      );
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (blob) =>
+          blob
+            ? resolve(blob)
+            : reject(new Error("Could not save the screenshot.")),
+        "image/png",
+      ),
+    );
   }
-  const toCanvas =
-    window.__QUILLS_CAPTURE__?.toCanvas ??
-    (await import("html-to-image")).toCanvas;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const ratio = Math.min(
-    window.devicePixelRatio || 1,
-    MAX_SIDE / Math.max(width, height, 1),
-  );
-  // Read the private areas before rendering: these are the page coordinates the visitor sees.
-  const masks = Array.from(document.querySelectorAll(PRIVATE_FIELDS))
-    .filter((element) => !own(element))
-    .map((element) => element.getBoundingClientRect())
-    .filter(
-      (box) =>
-        box.width > 0 &&
-        box.height > 0 &&
-        box.right > 0 &&
-        box.bottom > 0 &&
-        box.left < width &&
-        box.top < height,
-    );
-  // ponytail: the copy keeps fixed and normal elements in place, but a sticky element or an
-  // inner scroll area shows at its unscrolled position. Use a browser capture API if that matters.
-  const canvas = await toCanvas(document.documentElement, {
-    width,
-    height,
-    pixelRatio: ratio,
-    backgroundColor: pageBackground(),
-    // Moves the copy of the page to the current scroll position. Margins keep fixed elements in
-    // place; "relative" moves absolute elements with the page (checked in Chromium).
-    style: {
-      position: "relative",
-      marginTop: `${-window.scrollY}px`,
-      marginLeft: `${-window.scrollX}px`,
-    },
-    filter: (node: Node) =>
-      !(node instanceof Element) ||
-      !(own(node) || node.matches(PRIVATE_FIELDS)),
-    imagePlaceholder: TRANSPARENT_PIXEL,
-  });
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Could not draw the screenshot.");
-  context.fillStyle = MASK;
-  for (const box of masks)
-    context.fillRect(
-      box.left * ratio,
-      box.top * ratio,
-      box.width * ratio,
-      box.height * ratio,
-    );
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob
-          ? resolve(blob)
-          : reject(new Error("Could not save the screenshot.")),
-      "image/png",
-    ),
-  );
+  if (!captureScriptUrl) {
+    throw new Error("Screenshot capture URL is not configured.");
+  }
+  const helper = await loadCaptureScript(captureScriptUrl);
+  return helper.capturePage!(own);
 }

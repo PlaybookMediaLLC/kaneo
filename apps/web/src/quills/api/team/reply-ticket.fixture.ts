@@ -8,6 +8,8 @@ export const replyTicketFixture = {
         conversationId: null,
         senderType: "visitor",
         isInternal: false,
+        sendStatus: "sent",
+        scheduledSendAt: null,
         author: null,
         content: "value",
         systemEvent: null,

@@ -34,7 +34,11 @@ function buildSnippet(
   }
 }
 
-export function WidgetProxySnippets({ workspaceId }: { workspaceId: string }) {
+export interface WidgetProxySnippetsProps {
+  workspaceId: string;
+}
+
+export function WidgetProxySnippets({ workspaceId }: WidgetProxySnippetsProps) {
   const { t } = useTranslation("quills");
   const [target, setTarget] = useState<ProxyTarget>("nginx");
   const origin =

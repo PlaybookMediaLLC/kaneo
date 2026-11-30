@@ -51,7 +51,7 @@ describe("CommentBox", () => {
       view.getByRole("textbox", { name: "Write a comment…" }),
     ).toHaveFocus();
     expect(
-      view.getByRole("button", { name: "Mode: Private note" }),
+      view.getByRole("tab", { name: "Private note", selected: true }),
     ).toBeVisible();
   });
 

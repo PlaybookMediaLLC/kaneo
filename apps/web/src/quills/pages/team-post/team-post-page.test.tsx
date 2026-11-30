@@ -147,7 +147,7 @@ describe("TeamPostPage", () => {
     expect(
       view.getByText("Two enterprise accounts ask for this."),
     ).toBeVisible();
-    expect(view.getByText("Private note")).toBeVisible();
+    expect(view.getByText("Private note", { selector: "p" })).toBeVisible();
     expect(view.getByRole("button", { name: "Back to Ideas" })).toBeVisible();
     const panel = view.getByRole("complementary", {
       name: "Request properties",
@@ -246,10 +246,7 @@ describe("TeamPostPage", () => {
     );
     const view = render();
     await loaded(view);
-    press("Mode: Public");
-    fireEvent.click(
-      await view.findByRole("menuitemradio", { name: "Private note" }),
-    );
+    fireEvent.click(await view.findByRole("tab", { name: "Private note" }));
     comment(view, "Call them on Monday.");
     await waitFor(() =>
       expect(api.calls("createQuillsComment")).toHaveLength(1),

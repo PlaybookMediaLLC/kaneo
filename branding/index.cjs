@@ -66,7 +66,7 @@ function brandText(value) {
         /pnpm[^\n]*--filter|workspace:\*/.test(line)
           ? line
           : line.replace(
-              /@kaneo\/(mcp|cli|planka-import)\b/g,
+              /@kaneo\/(mcp|cli|planka-import|plugin-sdk|config)\b/g,
               (_match, name) => `@${brand.npmScope}/${name}`,
             ),
       )

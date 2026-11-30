@@ -1425,6 +1425,14 @@ describe.skipIf(!url)("Quills customer support routes and delivery", () => {
         .where(eq(conversations.id, thread.conversationId)),
     )) as [{ address: string }];
     const teammate = { user: env.owner, teammate: true };
+    expect(
+      (
+        await call("PUT", "/support/csat-settings", {
+          ...teammate,
+          body: { delayMinutes: 0 },
+        })
+      ).status,
+    ).toBe(200);
     const status = (value: string) =>
       call("POST", `/conversations/${thread.conversationId}/status`, {
         ...teammate,
@@ -2090,6 +2098,6 @@ describe.skipIf(!url)("Quills customer support routes and delivery", () => {
         { enabled: true, timezone: "Nowhere/Zone" },
         new Date(),
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

@@ -291,7 +291,7 @@ const reply = defineQuillsRoute({
   body: z.object({
     content,
     replyAll: z.boolean().default(false),
-    scheduledAt: z.iso.datetime().optional(),
+    scheduledAt: z.iso.datetime().max(64).optional(),
     delaySeconds: delaySecondsSchema,
   }),
   response: messageSchema,

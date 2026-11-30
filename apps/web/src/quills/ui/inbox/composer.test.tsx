@@ -59,16 +59,12 @@ describe("Composer", () => {
     const onModeChange = vi.fn();
     const { view } = renderComposer({ modes, mode: "note", onModeChange });
     expect(view.getByRole("textbox").closest("div")).toHaveClass(
-      "bg-warning/5",
+      "bg-warning/10",
     );
-    press("Mode: Note");
-    // Each choice shows its icon, as the trigger does.
-    expect(
-      (await view.findByRole("menuitemradio", { name: "Note" })).querySelector(
-        ".lucide-lock",
-      ),
-    ).not.toBeNull();
-    fireEvent.click(view.getByRole("menuitemradio", { name: "Reply" }));
+    const noteTab = view.getByRole("tab", { name: "Note" });
+    expect(noteTab).toHaveAttribute("aria-selected", "true");
+    expect(noteTab.querySelector(".lucide-lock")).not.toBeNull();
+    fireEvent.click(view.getByRole("tab", { name: "Reply" }));
     expect(onModeChange).toHaveBeenCalledWith("reply");
   });
 

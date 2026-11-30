@@ -12,7 +12,7 @@ import {
   SettingsNote,
   SettingsSection,
 } from "../../ui/upstream";
-import { WebhookDeliveriesSection } from "./parts/webhook-deliveries-panel";
+import { WebhookDeliveriesSection } from "./parts/webhook-deliveries-section";
 
 export interface SettingsApiPageProps {
   workspaceId: string;

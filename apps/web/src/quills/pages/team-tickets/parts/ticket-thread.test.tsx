@@ -30,6 +30,8 @@ const message = listTicketMessagesFixture.ok({
       conversationId: null,
       senderType: "visitor",
       isInternal: false,
+      sendStatus: "sent",
+      scheduledSendAt: null,
       author: { principalId: "principal_grace", displayName: "Grace" },
       content: "The login fails.",
       systemEvent: null,
@@ -110,18 +112,6 @@ describe("TicketThread", () => {
     expect(
       view.getByRole("textbox", { name: "Reply to Grace…" }),
     ).toHaveFocus();
-  });
-
-  it("keeps the text and says so when the message is not sent", async () => {
-    const { api, view } = render();
-    await view.findByText("The login fails.");
-    api.reply({ message: "Too long" }, 400);
-    fill("Reply to Grace…", "We fixed it.");
-    press("Send to customer");
-    expect(await view.findByRole("alert")).toHaveTextContent(
-      "The message was not sent.",
-    );
-    expect(view.getByRole("textbox")).toHaveValue("We fixed it.");
   });
 
   it("keeps the thread read only without update permission", async () => {

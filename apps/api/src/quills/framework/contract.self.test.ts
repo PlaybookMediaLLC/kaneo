@@ -677,6 +677,24 @@ describe.skipIf(!url)("Quills route contract self-test", () => {
   }, 120000);
   afterAll(() => stopContract());
 
+  it("a shared local name does not exempt its parent ID from foreign-workspace probes", async () => {
+    const found = await checks(
+      noPermission,
+      fixture({
+        seed: async () => ({}),
+        valid: () => ({
+          params: { brandId: "brand-a", templateKey: "receipt" },
+        }),
+        sharedParams: ["templateKey"],
+      }),
+    );
+    expect(found).toContain(
+      "foreign-ids: brandId: the fixture has no workspace B value",
+    );
+    expect(found).not.toContain(
+      "foreign-ids: templateKey: the fixture has no workspace B value",
+    );
+  });
   it("reports a route without a permission check", async () => {
     // The others are the broken raw-response routes and the broken internal route below.
     expect(unregisteredRoutes(app)).toEqual([
@@ -1014,7 +1032,7 @@ describe.skipIf(!url)("Quills route contract self-test", () => {
       userAgent: "x".repeat(512),
       country: "DE",
       doNotTrack: true,
-      keys: ["country", "doNotTrack", "ip", "userAgent"],
+      keys: ["challenge", "country", "doNotTrack", "ip", "userAgent"],
     });
     const unknown = await app.request(
       `/quills-public/${env.a}/probe/request-meta`,
@@ -1444,6 +1462,8 @@ describe("bounded-inputs schema rules", () => {
       id: flexibleToTypeIdSchema("board"),
       owner: z.union([z.literal("none"), flexibleToTypeIdSchema("principal")]),
       limit: pagingNumber(1, 100, 20),
+      html: z.string().max(300_000),
+      attachment: z.string().max(14_000_000),
       when: z.iso.date().optional(),
       at: z.iso.datetime({ offset: true }).max(64).optional(),
       tags: z.array(z.string().max(20)).max(10),
@@ -1457,6 +1477,7 @@ describe("bounded-inputs schema rules", () => {
   it("reports each unbounded string, array, record and page size", () => {
     const loose = z.object({
       name: z.string().min(1),
+      infinite: z.string().max(Infinity),
       email: z.email(),
       slug: z.string().regex(/^[a-z]+$/),
       at: z.iso.datetime({ offset: true }),
@@ -1468,6 +1489,7 @@ describe("bounded-inputs schema rules", () => {
     });
     expect(unbounded(loose, "body")).toEqual([
       "body.name accepts a string of 100001 characters",
+      "body.infinite accepts a string of 100001 characters",
       "body.email accepts a string of 100001 characters",
       "body.slug accepts a string of 100001 characters",
       "body.at accepts a string of 100001 characters",

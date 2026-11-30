@@ -9,6 +9,7 @@ export const updateCompanyFixture = {
         externalId: null,
         plan: null,
         mrrCents: null,
+        churnRisk: false,
         size: null,
         website: null,
         industry: null,

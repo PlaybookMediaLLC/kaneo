@@ -100,6 +100,7 @@ const createAccessLink = defineQuillsRoute({
     url: z.string(),
   }),
   responseDescription: "The newly minted magic link (token is returned once)",
+  allowKeys: ["token"],
   errors,
   event: {
     none: "Ephemeral magic-link token creation; revocations emit request_link.revoked",

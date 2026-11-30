@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { describe, expect, it } from "vite-plus/test";
 import {
   renderBrandedEmail,
@@ -61,7 +62,7 @@ describe("Multi-brand email renderer (#332)", () => {
     expect(brandA.subject).toBe("Re: Billing question");
     expect(brandA.html).toContain("#2563eb");
     expect(brandA.html).toContain("Acme Cloud Inc.");
-    expect(brandA.html).not.toContain("Powered by Kaneo");
+    expect(brandA.html).not.toContain(brandText("Powered by Kaneo"));
     expect(brandA.html).toContain("prefers-color-scheme: dark");
     expect(brandA.html).toContain("<!--[if mso]>");
 
@@ -69,7 +70,7 @@ describe("Multi-brand email renderer (#332)", () => {
     expect(brandB.html).not.toBe(brandA.html);
     expect(brandB.html).toContain("#dc2626");
     expect(brandB.html).toContain("Beta Studio LLC");
-    expect(brandB.html).toContain("Powered by Kaneo");
+    expect(brandB.html).toContain(brandText("Powered by Kaneo"));
   });
 
   it("sanitizes raw HTML templates against scripts, styles, SVG, nested tags, dangerous CSS, entity-encoded javascript URLs, and CRLF subject injection", () => {

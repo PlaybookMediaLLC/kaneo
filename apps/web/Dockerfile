@@ -13,7 +13,7 @@ ENV SENTRY_PROJECT=$SENTRY_PROJECT
 # Install build dependencies in a single layer
 RUN apk add --no-cache python3 make g++ && \
   corepack enable && \
-  corepack prepare pnpm@12.15.0 --activate
+  corepack prepare pnpm@12.18.0 --activate
 
 WORKDIR /app
 
@@ -28,6 +28,7 @@ COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/libs/package.json ./packages/libs/
 COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/editor/package.json ./packages/editor/
+COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
 
 # Install dependencies
 RUN pnpm install --frozen-lockfile
@@ -37,6 +38,7 @@ COPY packages/typescript-config ./packages/typescript-config
 COPY packages/libs ./packages/libs
 COPY packages/permissions ./packages/permissions
 COPY packages/editor ./packages/editor
+COPY packages/plugin-sdk ./packages/plugin-sdk
 COPY i18n ./i18n
 COPY apps/web ./apps/web
 
@@ -45,6 +47,9 @@ WORKDIR /app/packages/permissions
 RUN pnpm run build
 
 WORKDIR /app/packages/editor
+RUN pnpm run build
+
+WORKDIR /app/packages/plugin-sdk
 RUN pnpm run build
 
 # Build the application

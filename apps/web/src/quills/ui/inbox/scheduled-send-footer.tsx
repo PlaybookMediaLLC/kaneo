@@ -95,7 +95,7 @@ export function ScheduledSendFooter({
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-[11px] text-destructive-foreground">
+        <p role="alert" className="text-xs text-destructive-foreground">
           {error}
         </p>
       ) : null}

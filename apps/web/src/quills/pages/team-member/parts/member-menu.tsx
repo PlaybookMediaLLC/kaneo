@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   createPrivacyAccessRequest,
   eraseCustomerData,
-} from "@/fetchers/quills/privacy";
+} from "../../../ui/upstream";
 import type { PortalProblem } from "../../../core/types";
 import { useBlockUser } from "../../../hooks/team/use-block-user";
 import { useDeleteUser } from "../../../hooks/team/use-delete-user";

@@ -56,6 +56,7 @@ Key facts:
 
 - [Kaneo](${SITE}): product overview.
 - [Pricing](${SITE}/pricing): Kaneo Cloud plans and managed instances.
+- [Plugins](${SITE}/plugins): community plugins for self-hosted Kaneo, and how to build and list one.
 - [Documentation](${SITE}/docs): installation, configuration, and functional guides.
 - [Installation guide](${SITE}/docs/core/installation): Docker Compose and environment variables.
 - [Interactive API reference](${SITE}/api-reference): explore every REST endpoint interactively.

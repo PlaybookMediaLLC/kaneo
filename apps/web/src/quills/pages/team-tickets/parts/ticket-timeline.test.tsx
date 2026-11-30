@@ -30,6 +30,8 @@ const message = (
   conversationId: null,
   senderType: "visitor",
   isInternal: false,
+  sendStatus: "sent",
+  scheduledSendAt: null,
   author: null,
   content: "The login fails.",
   systemEvent: null,

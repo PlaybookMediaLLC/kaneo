@@ -1279,6 +1279,8 @@ export interface ConversationMessageMetadata {
 
   /** The channel this message arrived through, when not the in-app messenger. */
   source?: "email" | "github" | "magic_link" | "email_forward_preamble";
+  /** Inbound automated mail must not trigger an auto-acknowledgement. */
+  automated?: boolean;
   /** Structured kind for system timeline notices (follow-up, CSAT, solution lifecycle, breach update). */
   systemKind?: string;
   /** Source conversation ID when a closed conversation spawns a follow-up thread (#311). */

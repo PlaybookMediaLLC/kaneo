@@ -895,7 +895,7 @@ export async function downloadResendAttachment(
   }
   if (!targetUrl || targetUrl.protocol !== "https:") return null;
   try {
-    await assertPublicDestination(targetUrl, "Attachment");
+    await assertPublicDestination(targetUrl.toString(), "Attachment");
   } catch {
     return null;
   }

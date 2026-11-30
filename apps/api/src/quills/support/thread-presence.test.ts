@@ -83,7 +83,7 @@ describe.skipIf(!url)(
 
     it("reports another teammate replying on a conversation while hiding the caller and isolating workspaces", async () => {
       const env = contractEnv();
-      const ids = await seedConversation(env);
+      const ids = await seedConversation(env, env.owner);
 
       // Owner marks replying on workspace A's conversation.
       const put = await send(

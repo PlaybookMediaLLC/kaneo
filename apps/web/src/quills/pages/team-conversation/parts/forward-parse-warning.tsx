@@ -1,100 +1,80 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { apiOrigin } from "../../../core/api-origin";
+import { z } from "zod";
+import type { PortalProblem } from "../../../core/types";
+import { useSetConversationRequester } from "../../../hooks/team/use-set-conversation-requester";
 import { useTeamRuntime } from "../../../team/runtime";
-import { Button, Input } from "../../../ui/upstream";
+import { PortalForm } from "../../../ui/portal-form";
+import { Input } from "../../../ui/upstream";
 
+const schema = z.object({
+  email: z.string().trim().pipe(z.email()),
+  name: z.string().trim(),
+});
 export interface ForwardParseWarningProps {
   workspaceId: string;
   conversationId: string;
 }
-
-/**
- * Shown when a teammate-forwarded email had its original sender address stripped
- * (e.g. Outlook Web) so the agent can set the real customer requester before replying (#325).
- */
 export function ForwardParseWarning({
   workspaceId,
   conversationId,
 }: ForwardParseWarningProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const qc = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-
-  const updateRequester = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(
-        `${apiOrigin()}/api/quills/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/requester`,
-        {
-          method: "PATCH",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            email: email.trim(),
-            ...(name.trim() ? { name: name.trim() } : {}),
-          }),
-        },
-      );
-      if (!res.ok) throw new Error(String(res.status));
-      return res.json();
-    },
-    onSuccess: () => {
-      setEmail("");
-      setName("");
-      void qc.invalidateQueries({ queryKey: ["quills"] });
-    },
-  });
-
+  const update = useSetConversationRequester(team.viewer);
   return (
     <section
       role="alert"
-      className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+      className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs"
     >
-      <div className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+      <div className="flex items-start gap-2 text-warning-foreground">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>{t("inbox.forwardParseWarning")}</p>
       </div>
       {team.permissions.update ? (
-        <form
-          className="flex flex-col gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!email.trim() || updateRequester.isPending) return;
-            updateRequester.mutate();
+        <PortalForm
+          schema={schema}
+          defaultValues={{ email: "", name: "" }}
+          submitKey="inbox.setRequester"
+          onSubmit={async ({ email, name }) => {
+            try {
+              await update.mutateAsync({
+                param: { workspaceId, conversationId },
+                json: { email, ...(name ? { name } : {}) },
+              });
+            } catch (problem) {
+              return problem as PortalProblem;
+            }
           }}
         >
-          <Input
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder={t("inbox.requesterEmailPlaceholder")}
-            aria-label={t("inbox.requesterEmailPlaceholder")}
-          />
-          <Input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t("inbox.requesterNamePlaceholder")}
-            aria-label={t("inbox.requesterNamePlaceholder")}
-          />
-          {updateRequester.isError ? (
-            <p role="alert" className="text-xs text-destructive">
-              {t("core.problem.failed")}
-            </p>
-          ) : null}
-          <Button
-            type="submit"
-            size="xs"
-            disabled={!email.trim() || updateRequester.isPending}
-          >
-            {t("inbox.setRequester")}
-          </Button>
-        </form>
+          {(form) => (
+            <>
+              <Input
+                type="email"
+                required
+                aria-label={t("inbox.requesterEmailPlaceholder")}
+                placeholder={t("inbox.requesterEmailPlaceholder")}
+                aria-invalid={Boolean(form.formState.errors.email)}
+                aria-describedby={
+                  form.formState.errors.email
+                    ? "requester-email-error"
+                    : undefined
+                }
+                {...form.register("email")}
+              />
+              {form.formState.errors.email?.message ? (
+                <p id="requester-email-error" role="alert">
+                  {String(form.formState.errors.email.message)}
+                </p>
+              ) : null}
+              <Input
+                aria-label={t("inbox.requesterNamePlaceholder")}
+                placeholder={t("inbox.requesterNamePlaceholder")}
+                {...form.register("name")}
+              />
+            </>
+          )}
+        </PortalForm>
       ) : null}
     </section>
   );

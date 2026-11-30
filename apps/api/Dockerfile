@@ -26,6 +26,11 @@ COPY packages/importers/package.json ./packages/importers/
 COPY packages/mcp/package.json ./packages/mcp/
 COPY packages/widget/package.json ./packages/widget/
 COPY packages/quills-ai/package.json ./packages/quills-ai/
+COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
+COPY packages/plugin-sdk/bin ./packages/plugin-sdk/bin
+COPY packages/plugin-loader/package.json ./packages/plugin-loader/
+COPY packages/cli/package.json ./packages/cli/
+COPY plugins/gantt/package.json ./plugins/gantt/
 COPY apps/api/package.json ./apps/api/
 
 # Install dependencies
@@ -42,6 +47,10 @@ COPY packages/importers ./packages/importers
 COPY packages/mcp ./packages/mcp
 COPY packages/widget ./packages/widget
 COPY packages/quills-ai ./packages/quills-ai
+COPY packages/plugin-sdk ./packages/plugin-sdk
+COPY packages/plugin-loader ./packages/plugin-loader
+COPY packages/cli ./packages/cli
+COPY plugins/gantt ./plugins/gantt
 COPY i18n ./i18n
 COPY apps/api ./apps/api
 
@@ -63,6 +72,18 @@ RUN pnpm exec tsup
 
 # Build the Quills AI building blocks that the API loads at runtime
 WORKDIR /app/packages/quills-ai
+RUN pnpm run build
+
+WORKDIR /app/packages/plugin-sdk
+RUN pnpm run build
+
+WORKDIR /app/packages/plugin-loader
+RUN pnpm run build
+
+WORKDIR /app/plugins/gantt
+RUN pnpm run build
+
+WORKDIR /app/packages/cli
 RUN pnpm run build
 
 # Fix TypeScript config and build API
@@ -95,6 +116,9 @@ COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/importers/package.json ./packages/importers/
 COPY packages/mcp/package.json ./packages/mcp/
 COPY packages/quills-ai/package.json ./packages/quills-ai/
+COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
+COPY packages/plugin-loader/package.json ./packages/plugin-loader/
+COPY plugins/gantt/package.json ./plugins/gantt/
 COPY apps/api/package.json ./apps/api/
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store sed -i 's/"prepare": "husky"/"prepare": ""/g' package.json && \
@@ -116,7 +140,6 @@ ENV NODE_ENV=production
 COPY --from=prod-deps --chown=appuser:appuser /app ./
 
 # Built application and workspace packages
-COPY --from=builder /app/branding ./branding
 COPY --from=builder --chown=appuser:appuser /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=appuser:appuser /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder --chown=appuser:appuser /app/packages/email ./packages/email
@@ -127,10 +150,18 @@ COPY --from=builder --chown=appuser:appuser /app/packages/importers/dist ./packa
 COPY --from=builder --chown=appuser:appuser /app/packages/mcp/dist ./packages/mcp/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/widget/dist ./packages/widget/dist
 COPY --from=builder --chown=appuser:appuser /app/packages/quills-ai/dist ./packages/quills-ai/dist
+COPY --from=builder --chown=appuser:appuser /app/packages/plugin-sdk/dist ./packages/plugin-sdk/dist
+COPY --from=builder --chown=appuser:appuser /app/plugins/gantt/dist ./plugins/gantt/dist
+COPY --from=builder --chown=appuser:appuser /app/packages/plugin-loader/dist ./packages/plugin-loader/dist
+COPY --from=builder --chown=appuser:appuser /app/packages/cli/dist ./packages/cli/dist
 
 # Fail the build early if the runtime dependency layout is broken on the target architecture
-RUN cd /app/apps/api && node -e "const fs=require('fs');for(const m of ['bcryptjs','hono','pg','drizzle-orm','better-auth','ioredis','valibot','octokit','@modelcontextprotocol/sdk']){fs.accessSync('node_modules/'+m+'/package.json')}for(const m of ['email','permissions','importers']){fs.accessSync('node_modules/@kaneo/'+m+'/dist/index.js')}fs.accessSync('node_modules/@quills/ai/dist/learning/index.js')" && \
+RUN cd /app/apps/api && node -e "const fs=require('fs');for(const m of ['bcryptjs','hono','pg','drizzle-orm','better-auth','ioredis','valibot','octokit','@modelcontextprotocol/sdk']){fs.accessSync('node_modules/'+m+'/package.json')}for(const m of ['email','permissions','importers','plugin-sdk','plugin-loader','gantt']){fs.accessSync('node_modules/@kaneo/'+m+'/dist/index.js')}fs.accessSync('node_modules/@kaneo/gantt/dist/web/index.js');fs.accessSync('/app/packages/cli/dist/kaneo.mjs');fs.accessSync('node_modules/@quills/ai/dist/learning/index.js')" && \
+  node -e "require.resolve('semver')" && \
   node --input-type=module -e "import { registerTools } from '@kaneo/mcp/tools'; if (typeof registerTools !== 'function') process.exit(1)"
+
+COPY --chown=appuser:appuser deploy/kaneo-cli.sh /usr/local/bin/kaneo
+RUN chmod +x /usr/local/bin/kaneo
 
 # Switch to non-root user
 USER appuser

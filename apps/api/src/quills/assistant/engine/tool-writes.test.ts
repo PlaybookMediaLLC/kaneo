@@ -173,16 +173,19 @@ describe.skipIf(!url)("auto write tools", () => {
     expect((await state(conversationId)).priority).toBe("none");
   });
 
-  it("adds a private note without approval, seen only by the team", async () => {
+  it("adds a private note with explicit auto-write opt-in, seen only by the team", async () => {
     const { conversationId, actor } = await seed();
-    expect(addPrivateNote.approval).toBe("auto");
+    expect(addPrivateNote.approval).toBe("required");
     await h.system(h.a, (db) =>
       applyAutoWrites(db, {
         workspaceId: h.a,
         principalId: actor,
         conversationId,
         writes: [
-          { tool: addPrivateNote, args: { content: "Refund approved." } },
+          {
+            tool: { ...addPrivateNote, approval: "auto" },
+            args: { content: "Refund approved." },
+          },
         ],
       }),
     );

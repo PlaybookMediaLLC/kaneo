@@ -67,7 +67,7 @@ const getLinks = defineQuillsRoute({
       actions,
     );
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeams, ticket.assignedTeamId, "Ticket");
+    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
     if (ticket.type === "tracker") {
       const rows = await db
         .select()
@@ -79,7 +79,7 @@ const getLinks = defineQuillsRoute({
             tracked,
             isNull(tickets.deletedAt),
             ...(allowedTeams !== null && allowedTeams.length > 0
-              ? [inArray(tickets.assignedTeamId, allowedTeams)]
+              ? [inArray(tickets.assigneeTeamId, allowedTeams)]
               : []),
           ),
         )
@@ -104,7 +104,7 @@ const getLinks = defineQuillsRoute({
           tracked,
           isNull(tickets.deletedAt),
           ...(allowedTeams !== null && allowedTeams.length > 0
-            ? [inArray(tickets.assignedTeamId, allowedTeams)]
+            ? [inArray(tickets.assigneeTeamId, allowedTeams)]
             : []),
         ),
       );
@@ -337,7 +337,7 @@ const listConversations = defineQuillsRoute({
       actions,
     );
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeams, ticket.assignedTeamId, "Ticket");
+    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
     const provenance = await db
       .select({ id: ticketConversations.conversationId })
       .from(ticketConversations)

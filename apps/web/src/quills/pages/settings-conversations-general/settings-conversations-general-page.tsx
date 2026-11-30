@@ -8,10 +8,8 @@ import { useGetPortalSettings } from "../../hooks/team/use-get-portal-settings";
 import { useGetWorkflowAbandonedAutoClose } from "../../hooks/team/use-get-workflow-abandoned-auto-close";
 import { useGetWorkflowCloseSpam } from "../../hooks/team/use-get-workflow-close-spam";
 import { useListSlaPolicyOptions } from "../../hooks/team/use-list-sla-policy-options";
-import {
-  useGetUndoSendSettings,
-  useSetUndoSendSettings,
-} from "../../hooks/team/use-scheduled-send";
+import { useGetUndoSendSettings } from "../../hooks/team/use-get-undo-send-settings";
+import { useSetUndoSendSettings } from "../../hooks/team/use-set-undo-send-settings";
 import { useSetDefaultSlaPolicy } from "../../hooks/team/use-set-default-sla-policy";
 import { useUpdatePortalSettings } from "../../hooks/team/use-update-portal-settings";
 import { useTeamRuntime } from "../../team/runtime";

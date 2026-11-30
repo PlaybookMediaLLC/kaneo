@@ -49,6 +49,8 @@ const messages = listTicketMessagesFixture.ok({
       conversationId: null,
       senderType: "visitor",
       isInternal: false,
+      sendStatus: "sent",
+      scheduledSendAt: null,
       author: { principalId: "principal_grace", displayName: "Grace" },
       content: "I cannot sign in.",
       systemEvent: null,

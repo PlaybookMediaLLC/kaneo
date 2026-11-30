@@ -449,7 +449,13 @@ const renderInputSchema = z.object({
   mode: z.enum(["blocks", "html"]).default("blocks"),
   blocksJson: z.array(blockSchema).max(40).default([]),
   htmlBody: z.string().max(100_000).nullable().optional(),
-  variables: z.record(z.string(), z.string().max(1000)).default({}),
+  variables: z
+    .record(z.string().min(1).max(100), z.string().max(1000))
+    .refine(
+      (value) => Object.keys(value).length <= 100,
+      "At most 100 template variables",
+    )
+    .default({}),
 });
 
 const previewTemplate = defineQuillsRoute({

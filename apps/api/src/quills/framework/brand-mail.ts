@@ -1,4 +1,6 @@
 import {
+  getEmailFrom,
+  isEmailConfigured,
   renderBrandedEmail,
   sendRawEmail,
   type BrandStyleInput,
@@ -31,9 +33,8 @@ export async function sendBrandedTestEmail(params: {
   fromDisplayName?: string | null;
   rendered: RenderedBrandedEmail;
 }): Promise<{ sent: boolean; reason?: string }> {
-  const from = (params.fromEmail?.trim() ||
-    process.env.EMAIL_FROM?.trim() ||
-    "noreply@kaneo.app") as SendingIdentity;
+  if (!isEmailConfigured()) return { sent: false, reason: "no_provider" };
+  const from = (params.fromEmail?.trim() || getEmailFrom()) as SendingIdentity;
   const result = await sendRawEmail({
     from,
     ...(params.fromDisplayName?.trim()

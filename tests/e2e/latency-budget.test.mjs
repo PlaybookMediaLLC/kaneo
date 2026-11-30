@@ -1,16 +1,15 @@
 /**
  * Lean latency-budget verification (#307).
  *
- * Runs against a running Kaneo API base URL (KANEO_API_URL, default http://127.0.0.1:1337)
+ * Runs against a running Kaneo API base URL (KANEO_API_URL, default http://localhost:18173)
  * and asserts p95 latency stays within strict interactive budgets.
  */
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
-const BASE_URL = (process.env.KANEO_API_URL || "http://127.0.0.1:1337").replace(
-  /\/$/,
-  "",
-);
+const BASE_URL = (
+  process.env.KANEO_API_URL || "http://localhost:18173"
+).replace(/\/$/, "");
 const P95_BUDGET_MS = Number(process.env.KANEO_LATENCY_P95_MS || 250);
 const SAMPLES = Number(process.env.KANEO_LATENCY_SAMPLES || 10);
 

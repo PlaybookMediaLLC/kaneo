@@ -155,7 +155,7 @@ const list = defineQuillsRoute({
       actions,
     );
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeams, ticket.assignedTeamId, "Ticket");
+    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
     const rows = await db
       .select(linkColumns)
       .from(links)

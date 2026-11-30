@@ -95,6 +95,7 @@
 						"group": "Customer portal",
 						"pages": [
 							"quills/widget",
+							"quills/widget-self-hosted-proxy",
 							"quills/admin",
 							"quills/customer",
 							"quills/deployment"
@@ -135,6 +136,10 @@
 						]
 					},
 					{
+						"group": "Plugins",
+						"pages": ["core/plugins/index"]
+					},
+					{
 						"group": "Keep it running",
 						"pages": [
 							"core/operations/administration",
@@ -167,7 +172,8 @@
 							"core/integrations/github/configuration",
 							"core/integrations/github/troubleshooting",
 							"core/integrations/gitea/setup",
-							"core/integrations/gitlab/setup"
+							"core/integrations/gitlab/setup",
+							"core/integrations/tangled/setup"
 						]
 					},
 					{
@@ -216,6 +222,10 @@
 							"cli/scripting",
 							"cli/reference"
 						]
+					},
+					{
+						"group": "Plugins",
+						"pages": ["core/plugins/writing-plugins", "core/plugins/reference"]
 					},
 					{
 						"group": "Endpoint reference",

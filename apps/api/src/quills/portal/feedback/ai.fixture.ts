@@ -1,3 +1,4 @@
+import { settings } from "../../../database/quills/schema/auth";
 import {
   chatReply,
   fallback,
@@ -16,11 +17,15 @@ export const portalAiReply = (request: Parameters<typeof fallback>[0]) => {
   return fallback(request);
 };
 /** A customer scene with the portal AI answers installed: other fixtures replace the shared reply. */
-const aiSceneFor = (
+const aiSceneFor = async (
   env: Parameters<typeof scene>[0],
   who: Parameters<typeof scene>[1],
 ) => {
   provider.reply(portalAiReply);
+  // Budget-setting contracts share this workspace; these fixtures exercise an unlimited suggestion.
+  await env.scoped(env.a, (db) =>
+    db.update(settings).set({ assistantBudgetConfig: {} }),
+  );
   return scene(env, who);
 };
 export const aiScene = (env: Parameters<typeof scene>[0]) =>

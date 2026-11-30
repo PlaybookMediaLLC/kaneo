@@ -96,9 +96,10 @@ async function editTask(browser, page, title, updated) {
     const node = document.querySelector('[placeholder="Click to add a title"]');
     return node && !node.disabled && !node.readOnly;
   });
+  await fill(page, input, updated);
   await browser
     .monitor(page)
-    .response(/^\/api\/task\/title\//, "PUT", () => fill(page, input, updated));
+    .response(/^\/api\/task\/title\//, "PUT", () => page.keyPress("Enter"));
 }
 
 test(

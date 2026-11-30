@@ -27,7 +27,7 @@ export const client: ReturnType<typeof hc<AppType>> = hc<AppType>(apiUrl, {
         "Content-Type": "application/json",
         [windowIdHeader]: windowId,
       },
-      credentials: "include",
+      credentials: init?.credentials ?? "include",
     }).catch((error) => {
       if (error instanceof TypeError && error.message.includes("fetch")) {
         throw new Error(
