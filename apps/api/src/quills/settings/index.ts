@@ -46,7 +46,7 @@ const overview = defineQuillsRoute({
       })
       .from(settings)
       .limit(1);
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     return {
       name: row.name,
       slug: row.slug,

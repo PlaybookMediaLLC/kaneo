@@ -99,7 +99,7 @@ describe("likePattern", () => {
 });
 
 describe.skipIf(!url)(
-  "Quills public help center, status page and widget help",
+  "Albus public help center, status page and widget help",
   () => {
     beforeAll(async () => {
       pool = new Pool({ connectionString: url, max: 5 });

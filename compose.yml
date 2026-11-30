@@ -30,7 +30,7 @@ services:
     volumes:
       - uploads_data:/data/uploads
       # Plugins: mount a project with kaneo.config.ts and its node_modules.
-      # See https://quills-site.playbookmedia.io/docs/core/plugins
+      # See https://docs.usealbus.app/core/plugins
       # - ./my-kaneo:/kaneo:ro
     read_only: true
     tmpfs:

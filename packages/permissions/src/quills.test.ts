@@ -8,7 +8,7 @@ import {
   isFreeSeatRole,
 } from "./index";
 
-describe("Quills workspace permissions", () => {
+describe("Albus workspace permissions", () => {
   it("keeps viewers read-only and requires an administrator for destructive or settings actions", () => {
     expect(viewer.authorize({ quills: ["read"] }).success).toBe(true);
     expect(viewer.authorize({ quills: ["create"] }).success).toBe(false);

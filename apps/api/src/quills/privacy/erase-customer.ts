@@ -591,7 +591,7 @@ const eraseCustomerRoute = defineQuillsRoute({
   method: "post",
   path: "/privacy/erasure",
   operationId: "eraseQuillsCustomer",
-  summary: "Erase a customer's personal data across Quills",
+  summary: "Erase a customer's personal data across Albus",
   description:
     "Requires quills:manage_settings. Removes the customer's PII, attachments, embeddings, logs, and sessions in one transaction, returning a non-PII compliance receipt.",
   action: "manage_settings",

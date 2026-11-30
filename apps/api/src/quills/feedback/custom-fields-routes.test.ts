@@ -76,7 +76,7 @@ const fields = [
   { key: "mrr", label: "Internal revenue", type: "number", internal: true },
 ];
 
-describe.skipIf(!url)("Quills board custom fields", () => {
+describe.skipIf(!url)("Albus board custom fields", () => {
   let s: Scene;
   let env: ReturnType<typeof contractEnv>;
   let member: string;

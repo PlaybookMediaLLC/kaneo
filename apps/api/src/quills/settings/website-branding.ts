@@ -98,7 +98,7 @@ const unavailable = () =>
 const readRow = async (db: Database, lock = false) => {
   const query = db.select().from(settings).limit(1);
   const [row] = await (lock ? query.for("update") : query);
-  if (!row) throw new Error("Quills settings were not initialized");
+  if (!row) throw new Error("Albus settings were not initialized");
   return row;
 };
 
@@ -395,7 +395,7 @@ const start = defineQuillsRoute({
   operationId: "startQuillsAutomaticWebsiteBranding",
   summary: "Look up the caller's company website once",
   description:
-    "Uses the domain of the caller's work email. Runs once for each workspace, in the first 14 days after Quills was set up, and only while file storage is configured. A workspace with a logo records the lookup as skipped.",
+    "Uses the domain of the caller's work email. Runs once for each workspace, in the first 14 days after Albus was set up, and only while file storage is configured. A workspace with a logo records the lookup as skipped.",
   action: "manage_settings",
   response: response.extend({
     started: z.boolean().openapi({

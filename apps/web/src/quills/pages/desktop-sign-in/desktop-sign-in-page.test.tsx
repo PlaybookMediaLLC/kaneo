@@ -80,7 +80,7 @@ describe("DesktopSignInPage", () => {
       expect(
         view.queryByRole("button", { name: /link google/i }),
       ).not.toBeInTheDocument();
-      press(/back to quills/i);
+      press(/back to albus/i);
       await waitFor(() =>
         expect(view.router.state.location.pathname).toBe("/dashboard"),
       );

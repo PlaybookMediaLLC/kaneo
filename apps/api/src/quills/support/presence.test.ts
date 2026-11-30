@@ -76,7 +76,7 @@ const clearHeartbeats = () => {
   );
 };
 
-describe.skipIf(!url)("Quills agent presence", () => {
+describe.skipIf(!url)("Albus agent presence", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

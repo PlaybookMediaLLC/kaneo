@@ -95,8 +95,8 @@ describe("global unauthorized handling", () => {
   });
 });
 
-describe("Quills query defaults", () => {
-  it("refetches an invalidated Quills view when it opens again, and only then", () => {
+describe("Albus query defaults", () => {
+  it("refetches an invalidated Albus view when it opens again, and only then", () => {
     const refetchOnMount = queryClient.getQueryDefaults([
       "quills",
       "workspace",
@@ -111,7 +111,7 @@ describe("Quills query defaults", () => {
     );
   });
 
-  it("asks once for a Quills answer that a retry cannot change, and retries a failed request", async () => {
+  it("asks once for an Albus answer that a retry cannot change, and retries a failed request", async () => {
     const calls = async (kind: string) => {
       const queryFn = vi.fn(() => Promise.reject({ kind }));
       await queryClient

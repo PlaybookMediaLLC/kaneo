@@ -46,8 +46,8 @@ const ok = (body: unknown) => () => Response.json(body);
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Quills MCP tools", () => {
-  it("registers the Quills tools", () => {
+describe("Albus MCP tools", () => {
+  it("registers the Albus tools", () => {
     const { tools } = setup(ok({}));
     expect(
       [...tools.keys()].filter((name) => name.startsWith("quills_")),

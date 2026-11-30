@@ -164,7 +164,7 @@ const links = (postId: string) =>
       .where(eq(postTasks.postId, postId as never)),
   );
 
-describe.skipIf(!url)("Quills board task rule", () => {
+describe.skipIf(!url)("Albus board task rule", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

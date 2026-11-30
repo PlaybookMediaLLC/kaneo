@@ -33,7 +33,7 @@ const handoff = defineQuillsRoute({
     403: "Widget sign-in is off, or the visitor is not identified",
     404: "The portal is off",
   },
-  event: { none: "Issues a link; the sign-in records nothing in Quills" },
+  event: { none: "Issues a link; the sign-in records nothing in Albus" },
   handler: async ({ db, caller, body, workspaceId }) => {
     await requirePortal(db);
     if (!(await portalSignIn(db)).widgetSignIn)

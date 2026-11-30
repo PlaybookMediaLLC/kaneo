@@ -109,7 +109,7 @@ const setPortal = (config: object) =>
     db.update(settings).set({ portalConfig: JSON.stringify(config) }),
   );
 
-describe.skipIf(!url)("Quills portal invites and customer routes", () => {
+describe.skipIf(!url)("Albus portal invites and customer routes", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);

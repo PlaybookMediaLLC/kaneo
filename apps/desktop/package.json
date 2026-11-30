@@ -2,7 +2,7 @@
   "name": "@quills/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "The Quills desktop app: a Tauri shell for the Quills web app. See README.md.",
+  "description": "The Albus desktop app: a Tauri shell for the Albus web app. See README.md.",
   "type": "module",
   "scripts": {
     "tauri": "tauri",

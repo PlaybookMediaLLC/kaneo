@@ -1,6 +1,6 @@
 # @quills/widget
 
-The official SDK for embedding the Quills feedback widget of [Kaneo](https://github.com/PlaybookMediaLLC/kaneo) in your app. Ships with TypeScript types and a React adapter. Runtime boundary validation uses Zod (the browser bundle uses Zod Mini); this is not a zero-runtime-dependency package. React remains an optional peer dependency and is loaded only by the `/react` and `/ui` entries.
+The official SDK for embedding the Albus feedback widget of [Kaneo](https://github.com/PlaybookMediaLLC/kaneo) in your app. Ships with TypeScript types and a React adapter. Runtime boundary validation uses Zod (the browser bundle uses Zod Mini); this is not a zero-runtime-dependency package. React remains an optional peer dependency and is loaded only by the `/react` and `/ui` entries.
 
 > Renamed from `@quackback/widget`. The old names still work and are deprecated: the `Quackback` export, `useQuackbackInit`, `useQuackback`, `useQuackbackEvent`, and `window.Quackback` in script-tag snippets. The SDK is based on the MIT-licensed Quackback widget; see `LICENSE`.
 
@@ -54,7 +54,7 @@ function FeedbackButton() {
 }
 ```
 
-No provider needed — Quills is a singleton and the hooks wrap its lifecycle. The root entry and React adapter share one SDK within ESM and within CommonJS. Use one `useQuillsInit` owner per page.
+No provider needed — the `Quills` SDK object is a singleton and the hooks wrap its lifecycle. The root entry and React adapter share one SDK within ESM and within CommonJS. Use one `useQuillsInit` owner per page.
 
 Changing `identity` to `undefined` switches to anonymous mode. Delayed startup uses the latest options and does not send identity until initialization. Changing `instanceUrl`, `workspace`, `shouldInitialize`, or `initializeDelay` restarts that lifecycle; other options apply at the next initialization. Unmounting cancels pending startup and destroys the owned instance, including during React Strict Mode cleanup.
 
@@ -296,7 +296,7 @@ Data and asynchronous actions belong to the embedding application. Resolve a cal
 
 Home resumes an unread or recent conversation and highlights a supplied unread update. Navigation and the Storybook launcher show unread indicators. Feedback can be sorted by supplied order, votes, or title, or viewed as a grouped Roadmap. Optional update reactions use `UpdateEntry.reactions` and `onReactToUpdate(entryId, emoji)`; `onShareUpdate(entry)` owns sharing. Those controls disable while pending/offline and show errors on rejection. Update the supplied counts after success. This view does not authenticate visitors, upload to a server, or fetch content. The view's copy follows the `locale` prop (see Languages below); suggestion stop words are English. `dir` lays the panel out right to left; without it the direction follows `locale`. The host page sets it from the SDK `locale` (else the browser language), so Arabic, Hebrew, Persian and Urdu read right to left. The stylesheet uses logical properties only, and the back, chevron, arrow and external icons mirror; a left-to-right language renders as before. The SDK `locale` also picks a teammate's changelog version in that language.
 
-Full help and update readers call `onExpandedChange(true)`; Back and unmount request `false`. The host must apply the size or forward the existing `quackback:expand` protocol. The SDK desktop expansion is 480 × 860 px, viewport constrained. Readers and requests hide bottom navigation; new conversations retain the Quills footer. An article's optional HTTP(S) `url` opens with `noopener noreferrer`.
+Full help and update readers call `onExpandedChange(true)`; Back and unmount request `false`. The host must apply the size or forward the existing `quackback:expand` protocol. The SDK desktop expansion is 480 × 860 px, viewport constrained. Readers and requests hide bottom navigation; new conversations retain the Albus footer. An article's optional HTTP(S) `url` opens with `noopener noreferrer`.
 
 `FeedbackPost.comments` supplies the discussion. `onCommentFeedback(postId, body, {idempotencyKey, parentId?})` posts a root comment or reply; `onVoteComment(postId, commentId, voted)` sets the desired vote state. Failed comment/reply drafts survive navigation; the adapter must update comments and counts through props. `voters`, author metadata, and verified flags are optional authorized server data. `UpdateEntry.blocks`, `authorRole`, `relatedPostIds`, and `requesterCount` support the full update reader.
 

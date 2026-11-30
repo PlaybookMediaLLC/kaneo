@@ -325,7 +325,7 @@ async function lockedSettings(db: Db) {
     .from(settings)
     .limit(1)
     .for("update");
-  if (!row) throw new Error("Quills settings were not initialized");
+  if (!row) throw new Error("Albus settings were not initialized");
   return row;
 }
 

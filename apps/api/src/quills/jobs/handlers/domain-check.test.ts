@@ -133,7 +133,7 @@ describe("checkVerificationRecord", () => {
   });
 });
 
-describe.skipIf(!url)("Quills custom domain check job", () => {
+describe.skipIf(!url)("Albus custom domain check job", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);
@@ -253,7 +253,7 @@ describe.skipIf(!url)("Quills custom domain check job", () => {
         .where(eq(jobQueue.id, job!.id)),
     );
     await expect(runDomainCheckJob(h.a, job!)).rejects.toThrow(
-      "Quills job lease lost",
+      "Albus job lease lost",
     );
     expect(await row()).toMatchObject({ verifiedAt: null, checkResult: null });
 

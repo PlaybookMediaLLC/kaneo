@@ -1,19 +1,19 @@
 {
-  "name": "quills",
-  "short_name": "quills",
+  "name": "albus",
+  "short_name": "albus",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#171717",
   "background_color": "#171717",
   "icons": [
     {
-      "src": "/web-app-manifest-192x192.png?brand=7b87a473265d9d01a69c9de29c8b9ce96eae842d2ddfb5c0da68b2dc127dc146",
+      "src": "/web-app-manifest-192x192.png?brand=9ddad093be0c7e20334aeba389e1904f536d2658adfd1a8885f559bd9accd6de",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/web-app-manifest-512x512.png?brand=4b6f0b563c91525daf6e02b21a3a67d1e2d86ab463e4d21d04fe0a4e95554122",
+      "src": "/web-app-manifest-512x512.png?brand=50791b1569b4c322ef2e7a136de1e7bce3d8fcf54d2829970499a7ca8d7d8af1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

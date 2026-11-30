@@ -84,7 +84,7 @@ export function settingsArea<
   const read = async (db: Db, lock: boolean) => {
     const query = db.select().from(settings).limit(1);
     const [row] = await (lock ? query.for("update") : query);
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     return row;
   };
   const get = defineQuillsRoute({

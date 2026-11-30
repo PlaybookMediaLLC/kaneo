@@ -37,7 +37,7 @@ const setDelivery = defineQuillsRoute({
   operationId: "setQuillsBoardDelivery",
   summary: "Set a board's delivery project and task rule",
   description:
-    "The caller needs Quills manage_settings and task:create in the project, which must be a live project of this workspace. It does not change who sees the board. With a trigger status, a teammate who moves a request of the board to that status gets a task created as them.",
+    "The caller needs Albus manage_settings and task:create in the project, which must be a live project of this workspace. It does not change who sees the board. With a trigger status, a teammate who moves a request of the board to that status gets a task created as them.",
   action: "manage_settings",
   native: { task: ["create"] },
   params,

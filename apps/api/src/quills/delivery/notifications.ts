@@ -42,7 +42,7 @@ const listNotifications = defineQuillsRoute({
   method: "get",
   path: "/notifications",
   operationId: "listQuillsNotifications",
-  summary: "List the caller's Quills notifications",
+  summary: "List the caller's Albus notifications",
   description:
     "A notification about a post the caller can no longer see keeps its row but hides its text and links.",
   action: "read",
@@ -127,7 +127,7 @@ const unreadCount = defineQuillsRoute({
   method: "get",
   path: "/notifications/unread-count",
   operationId: "getQuillsNotificationUnreadCount",
-  summary: "Count the caller's unread Quills notifications",
+  summary: "Count the caller's unread Albus notifications",
   action: "read",
   response: counted,
   responseDescription: "Unread notifications that are not archived",
@@ -184,20 +184,20 @@ const markRead = setOne(
   "readAt",
   "markQuillsNotificationRead",
   "/notifications/{notificationId}/read",
-  "Mark one of the caller's Quills notifications as read",
+  "Mark one of the caller's Albus notifications as read",
 );
 const archive = setOne(
   "archivedAt",
   "archiveQuillsNotification",
   "/notifications/{notificationId}/archive",
-  "Archive one of the caller's Quills notifications",
+  "Archive one of the caller's Albus notifications",
 );
 
 const markAllRead = defineQuillsRoute({
   method: "post",
   path: "/notifications/read-all",
   operationId: "markQuillsAllNotificationsRead",
-  summary: "Mark all of the caller's Quills notifications as read",
+  summary: "Mark all of the caller's Albus notifications as read",
   action: "read",
   response: counted,
   responseDescription: "Notifications marked as read",
@@ -220,7 +220,7 @@ const archiveRead = defineQuillsRoute({
   method: "post",
   path: "/notifications/archive-read",
   operationId: "archiveQuillsReadNotifications",
-  summary: "Archive the caller's read Quills notifications",
+  summary: "Archive the caller's read Albus notifications",
   action: "read",
   response: counted,
   responseDescription: "Notifications archived",

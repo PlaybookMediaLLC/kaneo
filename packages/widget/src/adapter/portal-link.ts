@@ -30,7 +30,7 @@ export async function openPortalSignedIn(api: Api, base: string, next = "") {
 /** `{api}/quills-public/{workspace}` → `{api}/auth/quills/portal-sign-in?…`. */
 function startPath(base: string) {
   const match = /^(.*)\/quills-public\/([^/?#]+)\/?$/.exec(base);
-  if (!match) throw new Error("The widget base is not a Quills workspace path");
+  if (!match) throw new Error("The widget base is not an Albus workspace path");
   return `${match[1]}/auth/quills/portal-sign-in?${new URLSearchParams({
     via: "widget",
     workspace: decodeURIComponent(match[2]!),

@@ -83,7 +83,7 @@ const createApp = defineQuillsRoute({
   operationId: "createQuillsAppRegistration",
   summary: "Register a sidebar app and create its API key",
   description:
-    "Needs a user session, as API key management does. Creates an API key for the caller with workspace:read and the Quills actions that the scopes need, and binds it to the new app. The caller must hold those actions. `secret` is the key: it is shown only in this response. In this workspace's Quills API the key works only on the app routes; it keeps workspace:read on the other platform routes, and its scope in the caller's other workspaces.",
+    "Needs a user session, as API key management does. Creates an API key for the caller with workspace:read and the Albus actions that the scopes need, and binds it to the new app. The caller must hold those actions. `secret` is the key: it is shown only in this response. In this workspace's Albus API the key works only on the app routes; it keeps workspace:read on the other platform routes, and its scope in the caller's other workspaces.",
   action: "manage_settings",
   // A key must not mint a key that outlives it.
   sessionOnly: true,
@@ -132,7 +132,7 @@ const updateApp = defineQuillsRoute({
   operationId: "updateQuillsAppRegistration",
   summary: "Rename, rescope, disable or enable a sidebar app",
   description:
-    "Needs a user session. A disabled app's key is refused at once on the app routes and stays refused on this workspace's other Quills routes. The key itself stays enabled: delete it in the API key settings to revoke it everywhere. New scopes also set the key's scope; the caller must hold their Quills actions.",
+    "Needs a user session. A disabled app's key is refused at once on the app routes and stays refused on this workspace's other Albus routes. The key itself stays enabled: delete it in the API key settings to revoke it everywhere. New scopes also set the key's scope; the caller must hold their Albus actions.",
   action: "manage_settings",
   // It changes an API key's scope.
   sessionOnly: true,

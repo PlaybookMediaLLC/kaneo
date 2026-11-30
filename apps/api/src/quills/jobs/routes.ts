@@ -9,7 +9,7 @@ const listJobs = defineQuillsRoute({
   method: "get",
   path: "/jobs",
   operationId: "listQuillsJobs",
-  summary: "List recent Quills jobs",
+  summary: "List recent Albus jobs",
   action: "manage_settings",
   query: z.object({
     before: z
@@ -62,7 +62,7 @@ const retryJob = defineQuillsRoute({
   method: "post",
   path: "/jobs/{jobId}/retry",
   operationId: "retryQuillsJob",
-  summary: "Retry a failed Quills job",
+  summary: "Retry a failed Albus job",
   action: "manage_settings",
   params: z.object({ jobId: z.string().min(1).max(200) }),
   response: z.object({ retried: z.boolean() }),

@@ -63,7 +63,7 @@ const getPreferences = defineQuillsRoute({
   method: "get",
   path: "/notification-preferences",
   operationId: "getQuillsNotificationPreferences",
-  summary: "Get the caller's Quills notification preferences",
+  summary: "Get the caller's Albus notification preferences",
   description:
     "Quiet defaults and workspace defaults apply until the caller saves personal preferences.",
   action: "read",
@@ -97,7 +97,7 @@ const updatePreferences = defineQuillsRoute({
   method: "patch",
   path: "/notification-preferences",
   operationId: "updateQuillsNotificationPreferences",
-  summary: "Update the caller's Quills notification preferences",
+  summary: "Update the caller's Albus notification preferences",
   description:
     "`matrix` replaces the stored overrides: send every type and channel override. Supports inApp, email, push, slackDm, and digestFrequency (#321).",
   action: "read",

@@ -17,7 +17,7 @@ test("finds stale route and operation manifests", async () => {
   const document = {
     paths: {
       "/quills-public/{workspace}/status": {
-        get: { operationId: "getQuillsPublicStatusPage", tags: ["Quills"] },
+        get: { operationId: "getQuillsPublicStatusPage", tags: ["Albus"] },
       },
     },
   };

@@ -72,7 +72,7 @@ const undo = defineQuillsRoute({
   handler: async ({ db, params, workspaceId }) => {
     // Every settings write locks this row too, so writes and undos run one at a time.
     const [row] = await db.select().from(settings).limit(1).for("update");
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     const [entry] = await db
       .select({
         eventType: auditLog.eventType,

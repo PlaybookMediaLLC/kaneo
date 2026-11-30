@@ -20,7 +20,7 @@ const listAuditEvents = defineQuillsRoute({
   method: "get",
   path: "/audit-events",
   operationId: "listQuillsAuditEvents",
-  summary: "List Quills audit events, newest first",
+  summary: "List Albus audit events, newest first",
   action: "manage_settings",
   query: z.object({
     eventType: eventType.optional(),

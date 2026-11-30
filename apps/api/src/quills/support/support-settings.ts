@@ -354,7 +354,7 @@ const setSpam = defineQuillsRoute({
       .select({ id: settings.id, text: settings.spamFilterConfig })
       .from(settings)
       .for("update");
-    if (!row) throw new Error("Quills workspace was not initialized");
+    if (!row) throw new Error("Albus workspace was not initialized");
     const current = readSpam(row.text);
     const next = {
       trustedSenders: body.trustedSenders

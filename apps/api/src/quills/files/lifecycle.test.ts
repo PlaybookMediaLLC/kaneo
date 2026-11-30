@@ -162,7 +162,7 @@ const failingApp = (operationId: string) => {
   );
 };
 
-describe.skipIf(!url)("Quills file lifecycle", () => {
+describe.skipIf(!url)("Albus file lifecycle", () => {
   beforeAll(async () => {
     // Presigning is local; these values never reach a network.
     vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9");
@@ -362,7 +362,7 @@ describe.skipIf(!url)("Quills file lifecycle", () => {
     expect(await fileRows(key)).toBe(0);
   });
 
-  it("removes Quills upload leases that expired an hour ago and nothing else", async () => {
+  it("removes Albus upload leases that expired an hour ago and nothing else", async () => {
     const old = new Date(Date.now() - 2 * 3_600_000),
       recent = new Date(Date.now() - 60_000);
     const names = {

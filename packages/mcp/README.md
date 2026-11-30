@@ -124,7 +124,7 @@ For headless or sandboxed environments where opening a browser is impractical, s
 - Comments: `list_task_comments`, `create_task_comment`, `update_task_comment`, `delete_task_comment`
 - Labels: `list_workspace_labels`, `create_label`, `attach_label_to_task`, `detach_label_from_task`, `delete_label`
 - Task relations: `create_task_relation`, `get_task_relations`, `delete_task_relation`
-- Quills feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_list_feedback_signals`, `quills_draft_changelog`
+- Albus feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_list_feedback_signals`, `quills_draft_changelog`
 
 Call `list_project_columns` before setting a status: the column slugs it
 returns are the values `create_task` and `update_task_status` accept.
@@ -138,12 +138,12 @@ Call `list_project_custom_fields` for the field IDs and options
 `set_task_custom_field_value` expects. Pass multiselect values as an array of
 options, dates as `YYYY-MM-DD`, and `null` to clear a value.
 
-### Quills feedback tools
+### Albus feedback tools
 
-The `quills_*` tools call the Quills teammate API (`/api/quills/{workspaceId}/...`) with your own
+The `quills_*` tools call the Albus teammate API (`/api/quills/{workspaceId}/...`) with your own
 credential. They add no server permission:
 
-1. The API checks your workspace membership and your Quills permission (`read`, `create`,
+1. The API checks your workspace membership and your Albus permission (`read`, `create`,
    `update`). A Kaneo API key must also have the matching `quills` scope.
 2. A refused or failed call returns `{ "error": "..." }` with the API's message. The credential is
    never part of the result.

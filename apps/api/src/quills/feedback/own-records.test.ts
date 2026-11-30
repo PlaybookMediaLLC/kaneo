@@ -70,7 +70,7 @@ const viewDeleted = async (id: PostViewId) =>
     return row!.deletedAt !== null;
   });
 
-describe.skipIf(!url)("Quills own-record actions", () => {
+describe.skipIf(!url)("Albus own-record actions", () => {
   let member: string;
   let admin: string | undefined;
   let postId: string;

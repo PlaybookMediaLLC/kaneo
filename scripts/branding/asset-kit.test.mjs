@@ -24,7 +24,7 @@ const directory = path.join(root, "branding/assets/quills/public");
 
 test("exports require the exact user-approved master, even for another valid 3:1 PNG", async () => {
   const bytes = await readFile(
-    path.join(root, "branding/assets/quills-logo-v1.png"),
+    path.join(root, "branding/assets/albus-logo-v1.png"),
   );
   assert.doesNotThrow(() => assertApprovedMaster(bytes));
   const image = PNG.sync.read(bytes);

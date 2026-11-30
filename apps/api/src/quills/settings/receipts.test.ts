@@ -101,7 +101,7 @@ const receiptRow = (id: string) =>
       .where(eq(auditLog.id, id as never)),
   );
 
-describe.skipIf(!url)("Quills settings receipts and undo", () => {
+describe.skipIf(!url)("Albus settings receipts and undo", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

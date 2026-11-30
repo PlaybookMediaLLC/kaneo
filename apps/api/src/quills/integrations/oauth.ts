@@ -382,7 +382,7 @@ const callback = defineQuillsRoute({
   responseDescription: "The connection without its tokens",
   errors: {
     400: "The provider did not grant access, or rejected the code",
-    403: "The account no longer manages Quills settings",
+    403: "The account no longer manages Albus settings",
     409: "No OAuth app credentials, or the provider rejected the credentials",
     502: "The provider could not be reached",
   },
@@ -462,7 +462,7 @@ const fragmentCallback = defineQuillsRoute({
   responseDescription: "The connection without its tokens",
   errors: {
     400: "The body is not a valid token, or the provider rejected the token",
-    403: "The account no longer manages Quills settings",
+    403: "The account no longer manages Albus settings",
     409: "No OAuth app credentials, or the provider rejected the credentials",
     502: "The provider could not be reached",
   },

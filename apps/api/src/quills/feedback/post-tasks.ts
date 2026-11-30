@@ -28,7 +28,7 @@ const createTask = defineQuillsRoute({
   operationId: "createQuillsPostTask",
   summary: "Create a task from a post and link it",
   description:
-    "Creates the task as the caller through the task controller, then links it to the post. The caller needs Quills update, task:create and access to the project. The task gets the post title, a description with the post text, a link back and the demand counts (no customer names), the post's target date, the post owner as assignee when the project allows it, and the board's delivery priority (default medium).",
+    "Creates the task as the caller through the task controller, then links it to the post. The caller needs Albus update, task:create and access to the project. The task gets the post title, a description with the post text, a link back and the demand counts (no customer names), the post's target date, the post owner as assignee when the project allows it, and the board's delivery priority (default medium).",
   action: "update",
   native: { task: ["create"] },
   params,

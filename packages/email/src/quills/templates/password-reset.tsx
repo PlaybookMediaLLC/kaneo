@@ -14,7 +14,7 @@ export function PasswordResetEmail({
   logoUrl,
 }: PasswordResetEmailProps) {
   return (
-    <EmailLayout preview="Reset your Quills password" logoUrl={logoUrl}>
+    <EmailLayout preview="Reset your Albus password" logoUrl={logoUrl}>
       <EmailIntro
         title="Reset your password"
         subtitle="Use the button below to choose a new password for your account. This link expires in 24 hours."

@@ -60,7 +60,7 @@ const updateSignIn = defineQuillsRoute({
       .from(settings)
       .limit(1)
       .for("update");
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     const config = parseJson(row.portalConfig);
     const signIn = {
       mode: body.mode,

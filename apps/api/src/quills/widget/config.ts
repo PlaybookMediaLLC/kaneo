@@ -145,7 +145,7 @@ const capabilities = defineQuillsRoute({
   path: "/widget/capabilities",
   operationId: "getQuillsWidgetCapabilities",
   summary: "Get the widget's realtime capabilities",
-  description: "Kaneo has no Quills chat stream yet, so the widget polls.",
+  description: "Kaneo has no Albus chat stream yet, so the widget polls.",
   action: "read",
   cacheControl: "public, max-age=300, stale-while-revalidate=600",
   response: z.object({

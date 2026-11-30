@@ -122,7 +122,7 @@ function oauthClient(secrets: Secrets, redirectUrl: string, state?: string) {
   const provider: OAuthClientProvider = {
     redirectUrl,
     clientMetadata: {
-      client_name: "Quills",
+      client_name: "Albus",
       redirect_uris: [redirectUrl],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

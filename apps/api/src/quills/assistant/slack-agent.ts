@@ -36,7 +36,7 @@ async function read(db: Database) {
     })
     .from(settings)
     .limit(1);
-  if (!row) throw new Error("Quills workspace was not initialized");
+  if (!row) throw new Error("Albus workspace was not initialized");
   const [slack] = await db
     .select({
       id: integrations.id,

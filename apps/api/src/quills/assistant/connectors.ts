@@ -657,7 +657,7 @@ const completeOAuth = defineQuillsRoute({
   allowKeys: ["hasSecret"],
   errors: {
     400: "Access was not granted, or the authorization server rejected the code",
-    403: "The account no longer manages Quills settings",
+    403: "The account no longer manages Albus settings",
     404: "Connector not found",
     409: "No authorization is in progress, or the connector changed during the request",
     502: "The authorization server could not be reached",

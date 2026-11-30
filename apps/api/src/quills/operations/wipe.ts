@@ -11,9 +11,9 @@ const wipe = defineQuillsRoute({
   method: "post",
   path: "/operations/wipe",
   operationId: "wipeQuillsWorkspaceData",
-  summary: "Wipe the workspace's Quills data",
+  summary: "Wipe the workspace's Albus data",
   description:
-    "`confirm` must equal the workspace slug, or the request returns 400. A background job then deletes all of the workspace's Quills data and cannot be undone: feedback, support, help center, status page and customer data, and also Quills configuration such as webhooks, integrations, Quills API keys and OAuth clients, Quills teams (with their workspace team bindings), sending domains, workflows, macros, SLA policies and ticket types. It keeps the workspace and its members, teammate actors, Quills settings, the default statuses and roles, custom domains and the audit history.",
+    "`confirm` must equal the workspace slug, or the request returns 400. A background job then deletes all of the workspace's Albus data and cannot be undone: feedback, support, help center, status page and customer data, and also Albus configuration such as webhooks, integrations, Albus API keys and OAuth clients, Albus teams (with their workspace team bindings), sending domains, workflows, macros, SLA policies and ticket types. It keeps the workspace and its members, teammate actors, Albus settings, the default statuses and roles, custom domains and the audit history.",
   action: "manage_settings",
   body: z.object({ confirm: z.string().min(1).max(200) }),
   response: z.object({ queued: z.boolean() }),
@@ -29,7 +29,7 @@ const wipe = defineQuillsRoute({
       .select({ slug: settings.slug })
       .from(settings)
       .where(eq(settings.workspaceId, workspaceId));
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     if (body.confirm !== row.slug)
       throw new HTTPException(400, {
         message: "Type the workspace slug to confirm",

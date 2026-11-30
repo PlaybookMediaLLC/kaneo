@@ -54,7 +54,7 @@ export function registerQuillsTools(
     "quills_list_boards",
     {
       description:
-        "List the Quills feedback boards that you can see in a workspace, with their IDs.",
+        "List the Albus feedback boards that you can see in a workspace, with their IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -65,7 +65,7 @@ export function registerQuillsTools(
     "quills_list_statuses",
     {
       description:
-        "List the Quills post statuses of a workspace, with their IDs. quills_set_post_status takes one of these IDs.",
+        "List the Albus post statuses of a workspace, with their IDs. quills_set_post_status takes one of these IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -78,7 +78,7 @@ export function registerQuillsTools(
     "quills_list_posts",
     {
       description:
-        "List or search Quills feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by votes, revenue (mrr), RICE or team score. Merged and test-customer posts are left out.",
+        "List or search Albus feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by votes, revenue (mrr), RICE or team score. Merged and test-customer posts are left out.",
       inputSchema: z.object({
         workspaceId,
         boardId: id("Board").optional(),
@@ -119,7 +119,7 @@ export function registerQuillsTools(
     "quills_get_post",
     {
       description:
-        "Get one Quills feedback post, with its tags, its custom field values (internal ones included), whether you voted, and the page and browser that the widget sent with it.",
+        "Get one Albus feedback post, with its tags, its custom field values (internal ones included), whether you voted, and the page and browser that the widget sent with it.",
       inputSchema: z.object({ workspaceId, postId: id("Post") }),
     },
     async ({ workspaceId: ws, postId }) =>
@@ -130,7 +130,7 @@ export function registerQuillsTools(
     "quills_create_post",
     {
       description:
-        "Create a Quills feedback post on a board. You are the author and its first voter, or authorPrincipalId makes a customer the author and first voter (for example after a sales call; that needs the update permission), with source recorded in the post history. Without statusId the post gets the default status. customFields holds the board's custom field values, keyed by field key; each required field needs a value. Read the fields with the board settings route.",
+        "Create an Albus feedback post on a board. You are the author and its first voter, or authorPrincipalId makes a customer the author and first voter (for example after a sales call; that needs the update permission), with source recorded in the post history. Without statusId the post gets the default status. customFields holds the board's custom field values, keyed by field key; each required field needs a value. Read the fields with the board settings route.",
       inputSchema: z.object({
         workspaceId,
         boardId: id("Board"),
@@ -190,7 +190,7 @@ export function registerQuillsTools(
     "quills_add_proxy_vote",
     {
       description:
-        "Vote on a Quills post on behalf of a person, for example a customer who asked for it in a call. Idempotent: a person has one vote per post. The vote records you as the teammate who added it, and source. It does not subscribe the person.",
+        "Vote on an Albus post on behalf of a person, for example a customer who asked for it in a call. Idempotent: a person has one vote per post. The vote records you as the teammate who added it, and source. It does not subscribe the person.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -215,7 +215,7 @@ export function registerQuillsTools(
     "quills_add_comment",
     {
       description:
-        "Comment on a Quills post as yourself. isPrivate is required: true keeps the comment inside the team, false shows it to every customer who can see the post.",
+        "Comment on an Albus post as yourself. isPrivate is required: true keeps the comment inside the team, false shows it to every customer who can see the post.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -241,7 +241,7 @@ export function registerQuillsTools(
     "quills_set_post_status",
     {
       description:
-        "Set the status of a Quills post. Get the status IDs with quills_list_statuses. Followers and voters get the usual status notifications.",
+        "Set the status of an Albus post. Get the status IDs with quills_list_statuses. Followers and voters get the usual status notifications.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -261,7 +261,7 @@ export function registerQuillsTools(
     "quills_list_feedback_signals",
     {
       description:
-        "List the feature requests and bug reports that the Quills autopilot found in closed conversations and resolved tickets, newest first. Pending signals wait for a teammate decision.",
+        "List the feature requests and bug reports that the Albus autopilot found in closed conversations and resolved tickets, newest first. Pending signals wait for a teammate decision.",
       inputSchema: z.object({
         workspaceId,
         status: z.enum(["pending", "accepted", "dismissed"]).optional(),
@@ -277,7 +277,7 @@ export function registerQuillsTools(
     "quills_draft_changelog",
     {
       description:
-        "Draft a changelog entry (a title and a Markdown body) from shipped Quills posts with AI. It saves and publishes nothing: review the draft first. Fails when the workspace has no AI provider.",
+        "Draft a changelog entry (a title and a Markdown body) from shipped Albus posts with AI. It saves and publishes nothing: review the draft first. Fails when the workspace has no AI provider.",
       inputSchema: z.object({
         workspaceId,
         postIds: z
@@ -303,7 +303,7 @@ export function registerQuillsTools(
     "get_task_customer_context",
     {
       description:
-        "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Quills permissions; MRR is omitted without quills:view_revenue.",
+        "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Albus permissions; MRR is omitted without quills:view_revenue.",
       inputSchema: z.object({
         workspaceId,
         taskId: id("Task"),

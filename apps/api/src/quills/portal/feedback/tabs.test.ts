@@ -88,7 +88,7 @@ const link = (label: string, url: string, extra = {}) => ({
 const config = async () => JSON.parse((await call("/portal/config")).text).nav;
 const on = Object.fromEntries(NAV_TABS.map((type) => [type, true]));
 
-describe.skipIf(!url)("Quills portal tabs", () => {
+describe.skipIf(!url)("Albus portal tabs", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

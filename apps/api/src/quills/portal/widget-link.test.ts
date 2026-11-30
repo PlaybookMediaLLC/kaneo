@@ -305,7 +305,7 @@ async function open(path: string) {
 }
 
 describe.skipIf(!url)(
-  "Quills widget profile link (issue #129, option C)",
+  "Albus widget profile link (issue #129, option C)",
   () => {
     beforeAll(async () => {
       pool = new Pool({ connectionString: url, max: 6 });

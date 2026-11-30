@@ -13,7 +13,7 @@ const usage = defineQuillsRoute({
   method: "get",
   path: "/operations/usage",
   operationId: "getQuillsUsage",
-  summary: "Get the workspace's Quills usage totals",
+  summary: "Get the workspace's Albus usage totals",
   description:
     "AI tokens of successful chat completions in the current UTC month, and live posts and boards on boards the caller can see. Test customers' posts are not counted.",
   action: "manage_settings",

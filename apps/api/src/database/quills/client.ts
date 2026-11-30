@@ -44,7 +44,7 @@ async function scopedTransaction<T>(
       const value = Reflect.get(target, property);
       if (typeof value !== "function") return value;
       return (...args: unknown[]) => {
-        if (!active) throw new Error("Quills transaction has ended");
+        if (!active) throw new Error("Albus transaction has ended");
         return Reflect.apply(value, target, args);
       };
     },
@@ -123,10 +123,10 @@ export async function withQuillsWorkspace<T>(
         LIMIT 1
       `);
       if (res.rows.length !== 1)
-        throw new Error("Quills workspace access denied");
+        throw new Error("Albus workspace access denied");
       const row = res.rows[0]!;
       if (!row.memberId && !hasInstanceAdminRole(row.role))
-        throw new Error("Quills workspace access denied");
+        throw new Error("Albus workspace access denied");
       identity = row;
     } else {
       const workspace = await tx.execute<{
@@ -143,14 +143,14 @@ export async function withQuillsWorkspace<T>(
         AND w.archived_at IS NULL ${options.exclusiveWorkspace ? sql`FOR UPDATE OF w` : sql`FOR SHARE OF w, u`}
       `);
       if (workspace.rows.length !== 1)
-        throw new Error("Quills workspace access denied");
+        throw new Error("Albus workspace access denied");
       const membership = await tx.execute(sql`
         SELECT id FROM public.workspace_member
         WHERE workspace_id = ${context.workspaceId} AND user_id = ${context.userId} FOR SHARE
       `);
       identity = workspace.rows[0]!;
       if (membership.rows.length !== 1 && !hasInstanceAdminRole(identity.role))
-        throw new Error("Quills workspace access denied");
+        throw new Error("Albus workspace access denied");
     }
     await tx.execute(
       supportsHnswIterativeScan()
@@ -193,7 +193,7 @@ export async function withQuillsWorkspace<T>(
           .where(eq(schema.principal.kaneoUserId, context.userId))
       )[0];
     }
-    if (!actor) throw new Error("Quills actor could not be initialized");
+    if (!actor) throw new Error("Albus actor could not be initialized");
     const result = await work(tx as Database, {
       principalId: actor.id,
       userId: context.userId,
@@ -209,7 +209,7 @@ export async function withQuillsWorkspace<T>(
 /** The workspace a portal, widget or public caller named does not exist or is archived. */
 export class QuillsWorkspaceUnavailable extends Error {
   constructor() {
-    super("Quills workspace is unavailable");
+    super("Albus workspace is unavailable");
   }
 }
 
@@ -348,7 +348,7 @@ export async function withQuillsSystemWorkspace<T>(
       sql`SELECT id, name, slug, created_at AS "createdAt" FROM public.workspace WHERE id = ${workspaceId} AND (${options.allowArchived === true} OR archived_at IS NULL) FOR SHARE`,
     );
     if (result.rows.length !== 1)
-      throw new Error("Quills workspace is unavailable");
+      throw new Error("Albus workspace is unavailable");
     await tx.execute(
       supportsHnswIterativeScan()
         ? sql`select set_config('quills.workspace_id', ${workspaceId}, true), set_config('pg_trgm.word_similarity_threshold', '0.4', true), set_config('hnsw.iterative_scan', 'strict_order', true)`

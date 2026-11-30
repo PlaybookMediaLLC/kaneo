@@ -124,7 +124,7 @@ const createRun = defineQuillsRoute({
           ),
         );
     const [workspace] = await db.select({ slug: settings.slug }).from(settings);
-    if (!workspace) throw new Error("Quills settings were not initialized");
+    if (!workspace) throw new Error("Albus settings were not initialized");
     const [run] = await db
       .insert(exportRuns)
       .values({

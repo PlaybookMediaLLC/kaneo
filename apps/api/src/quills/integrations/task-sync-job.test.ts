@@ -175,7 +175,7 @@ const enqueue = (workspaceId: string, taskId: string) =>
     ),
   );
 
-describe.skipIf(!url)("Quills task sync", () => {
+describe.skipIf(!url)("Albus task sync", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);
@@ -390,7 +390,7 @@ describe.skipIf(!url)("Quills task sync", () => {
     const { runTaskSyncJob } = await import("./task-sync-job");
     await expect(
       runTaskSyncJob(h.a, { ...claimed!, leaseToken: crypto.randomUUID() }),
-    ).rejects.toThrow("Quills job lease lost");
+    ).rejects.toThrow("Albus job lease lost");
     expect(await statusOf(h.a, postId)).toBe(open);
     expect(await statusEvents(h.a, postId)).toEqual([]);
     expect(

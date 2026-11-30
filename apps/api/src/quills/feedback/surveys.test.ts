@@ -131,7 +131,7 @@ const eventsOf = async (id: string) =>
     )
   ).rows;
 
-describe.skipIf(!url)("Quills in-app surveys", () => {
+describe.skipIf(!url)("Albus in-app surveys", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);

@@ -211,7 +211,7 @@ async function noSecretsLeaked() {
   for (const secret of SECRETS) expect(text).not.toContain(secret);
 }
 
-describe.skipIf(!url)("Quills CRM notes", () => {
+describe.skipIf(!url)("Albus CRM notes", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

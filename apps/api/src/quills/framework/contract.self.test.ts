@@ -670,7 +670,7 @@ const checks = async (
     (finding) => `${finding.check}: ${finding.detail}`,
   );
 
-describe.skipIf(!url)("Quills route contract self-test", () => {
+describe.skipIf(!url)("Albus route contract self-test", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

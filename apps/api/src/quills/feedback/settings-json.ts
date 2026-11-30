@@ -38,7 +38,7 @@ export async function writeSettingsKey<T>(
     .select({ id: settings.id, text: settings[column] })
     .from(settings)
     .for("update");
-  if (!row) throw new Error("Quills workspace was not initialized");
+  if (!row) throw new Error("Albus workspace was not initialized");
   const bag = parseBag(row.text);
   if (!bag)
     throw new HTTPException(409, {

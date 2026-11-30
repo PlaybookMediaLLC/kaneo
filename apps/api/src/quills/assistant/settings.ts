@@ -107,7 +107,7 @@ async function load(db: Database) {
     })
     .from(settings)
     .limit(1);
-  if (!row) throw new Error("Quills workspace was not initialized");
+  if (!row) throw new Error("Albus workspace was not initialized");
   return row;
 }
 const view = (row: { config: Config; revision: number }) => {

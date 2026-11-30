@@ -22,7 +22,7 @@ const read = defineQuillsRoute({
       .select({ showPoweredBy: settings.showPoweredBy })
       .from(settings)
       .limit(1);
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     return row;
   },
 });
@@ -52,7 +52,7 @@ const update = defineQuillsRoute({
       .set({ showPoweredBy: body.showPoweredBy })
       .where(eq(settings.workspaceId, workspaceId))
       .returning({ showPoweredBy: settings.showPoweredBy });
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     return row;
   },
 });

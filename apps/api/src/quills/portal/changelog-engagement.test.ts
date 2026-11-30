@@ -96,7 +96,7 @@ const entryIn = (workspaceId: string, ago: number | "now", values = {}) =>
     return row!.id;
   });
 
-describe.skipIf(!url)("Quills changelog engagement and my feedback", () => {
+describe.skipIf(!url)("Albus changelog engagement and my feedback", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);

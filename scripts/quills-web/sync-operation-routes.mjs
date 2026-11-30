@@ -7,7 +7,7 @@ export function operationRoutes(document) {
   const routes = [];
   for (const [path, methods] of Object.entries(document.paths ?? {})) {
     for (const [method, operation] of Object.entries(methods)) {
-      if (!operation.operationId || !operation.tags?.includes("Quills"))
+      if (!operation.operationId || !operation.tags?.includes("Albus"))
         continue;
       routes.push({
         operationId: operation.operationId,

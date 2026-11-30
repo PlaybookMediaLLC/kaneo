@@ -60,7 +60,7 @@ const statusOf = (env: ContractEnv, ids: StatusComponentId[]) =>
     ),
   );
 
-describe.skipIf(!url)("Quills status page", () => {
+describe.skipIf(!url)("Albus status page", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

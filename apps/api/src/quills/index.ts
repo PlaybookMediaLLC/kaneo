@@ -57,9 +57,9 @@ const context = defineQuillsRoute({
   method: "get",
   path: "/context",
   operationId: "getQuillsWorkspaceContext",
-  summary: "Get the caller's Quills workspace context",
+  summary: "Get the caller's Albus workspace context",
   description: brandText(
-    "Uses the existing Kaneo account, workspace membership, roles and API-key scope. Initializes Quills defaults and the caller's actor when needed. Requires workspace:read and quills:read.",
+    "Uses the existing Kaneo account, workspace membership, roles and API-key scope. Initializes Albus defaults and the caller's actor when needed. Requires workspace:read and quills:read.",
   ),
   action: "read",
   response: z
@@ -76,7 +76,7 @@ const context = defineQuillsRoute({
       }),
     })
     .openapi("QuillsWorkspaceContext"),
-  responseDescription: "Workspace and actor for Quills features",
+  responseDescription: "Workspace and actor for Albus features",
   errors: {
     403: "Workspace archived or insufficient permission or API-key scope",
     404: "Workspace not found",
@@ -86,7 +86,7 @@ const context = defineQuillsRoute({
     const [workspace] = await db
       .select({ name: settings.name, slug: settings.slug })
       .from(settings);
-    if (!workspace) throw new Error("Quills workspace was not initialized");
+    if (!workspace) throw new Error("Albus workspace was not initialized");
     return { workspace: { id: actor.workspaceId, ...workspace }, actor };
   },
 });

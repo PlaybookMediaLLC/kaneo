@@ -654,7 +654,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/${audience}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: ["Albus"],
       summary: d.summary,
       description: [
         d.description,
@@ -879,7 +879,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/{workspace}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: ["Albus"],
       summary: d.summary,
       description: d.description,
       // Portal callers use their Kaneo session; widget callers use a widget session Bearer token.
@@ -1159,7 +1159,7 @@ export function buildQuillsRoute<
     // App routes share one prefix, so a later CORS rule can name them.
     path: `/{workspaceId}${app ? "/apps" : ""}${d.path}`,
     operationId: d.operationId,
-    tags: ["Quills"],
+    tags: ["Albus"],
     summary: d.summary,
     description: app
       ? [
