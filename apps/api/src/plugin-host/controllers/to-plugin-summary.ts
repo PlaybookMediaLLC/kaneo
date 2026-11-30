@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { toPublicSettings } from "@kaneo/plugin-sdk";
 import type { WorkspacePluginRow } from "../data/workspace-plugins";
 import { resolvePluginEnabled } from "../enablement/resolve-enabled";
@@ -37,7 +38,10 @@ export function toPluginSummary(
     name: plugin.name,
     packageName: plugin.packageName,
     version: plugin.version,
-    description: plugin.description,
+    description:
+      plugin.official && plugin.description
+        ? brandText(plugin.description)
+        : plugin.description,
     official: plugin.official,
     settings: plugin.settings,
     web: plugin.web

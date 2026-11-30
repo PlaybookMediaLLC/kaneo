@@ -4,6 +4,7 @@ import {
   toWorkspaceState,
 } from "../../../apps/api/src/plugin-host/controllers/to-plugin-summary";
 import type { LoadedPlugin } from "../../../apps/api/src/plugin-host/types";
+import { brandText } from "../../../branding/index.cjs";
 
 const settings = {
   doneStatus: { type: "text", label: "Done status", default: "done" },
@@ -81,5 +82,28 @@ describe("toPluginSummary", () => {
 
   it("returns null web paths for server-only plugins", () => {
     expect(toPluginSummary({ ...plugin, web: null }, null).web).toBeNull();
+  });
+
+  it("brands official plugin descriptions without mutating third-party descriptions", () => {
+    expect(
+      toPluginSummary(
+        {
+          ...plugin,
+          official: true,
+          description: "Gantt timeline view for Kaneo projects",
+        },
+        null,
+      ).description,
+    ).toBe(brandText("Gantt timeline view for Kaneo projects"));
+    expect(
+      toPluginSummary(
+        {
+          ...plugin,
+          official: false,
+          description: "Third-party Kaneo integration",
+        },
+        null,
+      ).description,
+    ).toBe("Third-party Kaneo integration");
   });
 });
