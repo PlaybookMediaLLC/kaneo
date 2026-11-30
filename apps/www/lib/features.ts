@@ -97,7 +97,7 @@ export const productPages: ProductPage[] = [
     rows: [
       {
         title: "Grounded in your content",
-        body: "Choose its sources: help center articles, documents, feedback posts, changelog entries and your status page.",
+        body: "Choose its sources: help center articles, feedback posts, changelog entries, your status page and documents uploaded through the API.",
       },
       {
         title: "Answers, then hands off",
@@ -116,10 +116,11 @@ export const productPages: ProductPage[] = [
       "Handoff with a private note",
       "Knowledge gaps to review",
       "Feedback spotted in conversations",
-      "Copilot questions about workspace data",
-      "Your own model provider",
     ],
     api: [
+      "Copilot questions about workspace data",
+      "Document upload",
+      "Workspace AI provider keys",
       "Guardrails and protected terms",
       "Action approvals",
       "AI spending budgets",
@@ -131,7 +132,7 @@ export const productPages: ProductPage[] = [
       {
         question: "Which AI model does it use?",
         answer:
-          "The one you configure. AI features stay off until a provider is set, and provider keys never leave the server.",
+          "Self-hosted instances use the provider set in their configuration. Cloud workspaces can add their own key through the API. AI stays off until a provider is set, and keys never leave the server.",
       },
       {
         question: "What happens when it can't answer?",
@@ -156,7 +157,7 @@ export const productPages: ProductPage[] = [
     rows: [
       {
         title: "Organised for browsing",
-        body: "Collections and a page per locale, with redirects so old links keep working.",
+        body: "Collections and a page per locale, so customers read in their own language.",
       },
       {
         title: "Looks like your site",
@@ -171,7 +172,6 @@ export const productPages: ProductPage[] = [
       "Public help center",
       "Collections",
       "Pages per locale",
-      "Redirects",
       "Search",
       "Custom domain",
       "Branding",
@@ -180,6 +180,7 @@ export const productPages: ProductPage[] = [
     ],
     api: [
       "Writing and editing articles",
+      "Redirect rules",
       "Translations",
       "Freshness tracking",
       "Search insights",
@@ -279,8 +280,11 @@ export const productPages: ProductPage[] = [
       "Surveys and CSAT",
       "AI title suggestions",
       "Automatic translation",
+      "Post merges",
+      "Demand scoring",
+      "Moderation",
     ],
-    api: ["Demand scoring", "Moderation rules", "Post merges"],
+    api: [],
     faq: [
       {
         question: "Can a support conversation become a feedback post?",
@@ -457,7 +461,7 @@ export const featureGroups: {
       "Customer portal",
       "GitHub issues",
     ],
-    api: ["REST API and webhooks", "MCP server for AI agents"],
+    api: ["Webhooks", "MCP server for AI agents"],
     href: productPath("widget"),
   },
   {
@@ -489,10 +493,10 @@ export const featureGroups: {
       "Knowledge sources",
       "Knowledge gaps to review",
       "Feedback spotted in conversations",
-      "Copilot questions",
-      "Your own model provider",
     ],
     api: [
+      "Copilot questions",
+      "Workspace AI provider keys",
       "Guardrails",
       "Action approvals",
       "Budgets",
@@ -522,7 +526,7 @@ export const featureGroups: {
       "Feedback insights",
       "CSAT results",
       "Admin overview",
-      "Team workload",
+      "Inbox and request counts",
     ],
     api: [
       "Support reporting",
@@ -581,7 +585,7 @@ export const featureGroups: {
       "Roles and permissions",
       "API keys with expiry",
       "SSO",
-      "Audit log",
+      "Admin audit log (self-hosted)",
       "GDPR export and erasure",
       "Retention policies",
       "Row-level security for support data",

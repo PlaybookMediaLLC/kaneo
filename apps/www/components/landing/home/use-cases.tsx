@@ -25,7 +25,7 @@ export function UseCases({ index, total }: { index: number; total: number }) {
           <TabsList
             variant="underline"
             aria-label="Use cases"
-            className="w-full justify-start overflow-x-auto border-b text-muted-foreground"
+            className="w-full justify-start overflow-x-auto border-b px-1 text-muted-foreground"
           >
             {copy.tabs.map((tab, tabIndex) => (
               <TabsTab

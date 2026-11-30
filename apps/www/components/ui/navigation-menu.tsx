@@ -104,7 +104,7 @@ function NavigationMenuLink({
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "block select-none rounded-none px-2 py-1.5 text-muted-foreground text-sm no-underline outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus:bg-accent/50 focus:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2",
+        "block select-none rounded-none px-2 py-1.5 text-muted-foreground text-sm no-underline transition-colors hover:bg-accent/50 hover:text-foreground focus:bg-accent/50 focus:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2",
         className,
       )}
       {...props}

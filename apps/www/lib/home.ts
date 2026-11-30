@@ -91,7 +91,7 @@ export const home = {
     points: [
       {
         title: "Learns from your own content",
-        body: "Help center articles, documents, feedback posts, changelog entries and your status page.",
+        body: "Help center articles, feedback posts, changelog entries, your status page and documents uploaded through the API.",
       },
       {
         title: "Answers new widget conversations",
@@ -103,7 +103,7 @@ export const home = {
       },
       {
         title: "A copilot for teammates",
-        body: "Conversation summaries, and questions about your workspace data answered in place.",
+        body: "Conversation summaries in every thread, so anyone can pick up where a teammate left off.",
       },
     ],
     cards: [
@@ -117,7 +117,7 @@ export const home = {
       },
       {
         title: "Your model, your keys",
-        body: "Bring your own provider. AI stays off until you configure one, and keys never leave the server.",
+        body: "Self-hosted instances use the model provider you configure. Cloud workspaces can add their own key through the API.",
       },
     ],
   },
@@ -209,7 +209,7 @@ export const home = {
     points: [
       {
         title: "Every article in every language",
-        body: "Collections, a page per locale, and redirects that keep old links working.",
+        body: "Collections and a page per locale for every language you publish.",
       },
       {
         title: "On your own domain",
@@ -297,7 +297,7 @@ export const home = {
     trust: [
       "Roles and permissions",
       "SSO with your identity provider",
-      "Audit log",
+      "Admin audit log",
       "GDPR export and erasure",
       "Retention policies",
       "Row-level security for support data",

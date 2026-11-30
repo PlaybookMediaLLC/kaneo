@@ -260,6 +260,9 @@ jobs:
       - name: Check site metadata and internal links
         run: pnpm --filter @kaneo/site seo:check
 
+      - name: Check www metadata and internal links
+        run: pnpm --filter @kaneo/www seo:check
+
   integration:
     needs: detect-pr-changes
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}

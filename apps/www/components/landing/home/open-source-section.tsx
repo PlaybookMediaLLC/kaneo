@@ -58,7 +58,7 @@ export function OpenSourceSection({
           </ul>
         </div>
         <div className="space-y-4">
-          <pre className="whitespace-pre-wrap break-all rounded-xl bg-graphite-900 p-5 font-mono text-[13px] leading-relaxed text-paper-50 dark:bg-graphite-950">
+          <pre className="whitespace-pre-wrap break-words rounded-xl bg-graphite-900 p-5 font-mono text-[13px] leading-relaxed text-paper-50 dark:bg-graphite-950">
             <code>
               {
                 "$ cp .env.sample .env\n$ # set POSTGRES_PASSWORD and AUTH_SECRET in .env\n$ docker compose up -d\n$ open http://localhost:5173"

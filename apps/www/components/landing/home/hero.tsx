@@ -72,7 +72,7 @@ export function Hero() {
             <TabsList
               variant="underline"
               aria-label="Product areas"
-              className="mx-auto max-w-full overflow-x-auto text-muted-foreground"
+              className="mx-auto max-w-full overflow-x-auto px-1 text-muted-foreground"
             >
               {home.tabs.map((tab) => (
                 <TabsTab key={tab.id} value={tab.id} className="px-3">
