@@ -1,0 +1,115 @@
+{
+	"$comment": "Declarative quality, speed, bundle, query, and E2E budgets for Kaneo guardrails. Tighten limits over time; never relax thresholds to hide a regression.",
+	"structural": {
+		"maxFileLines": 400,
+		"maxFunctionLines": 60,
+		"maxComponentLines": 120,
+		"maxCyclomaticComplexity": 12,
+		"maxNestingDepth": 4,
+		"maxParams": 5
+	},
+	"bundle": {
+		"web": {
+			"maxEntryJsGzipBytes": 245760,
+			"maxInitialCssGzipBytes": 61440,
+			"maxLargestChunkGzipBytes": 532480,
+			"maxTotalJsGzipBytes": 7680000
+		},
+		"widget": {
+			"maxBrowserJsGzipBytes": 15360
+		}
+	},
+	"sqlQueries": {
+		"board_tasks_page": {
+			"warnMs": 35,
+			"failMs": 120,
+			"maxSharedBlocks": 1500,
+			"forbidSeqScanOn": ["task"]
+		},
+		"board_tasks_count": {
+			"warnMs": 20,
+			"failMs": 80,
+			"maxSharedBlocks": 1000,
+			"forbidSeqScanOn": ["task"]
+		},
+		"project_statistics_aggregation": {
+			"warnMs": 40,
+			"failMs": 150,
+			"maxSharedBlocks": 2000,
+			"forbidSeqScanOn": []
+		},
+		"assigned_tasks_by_user": {
+			"warnMs": 25,
+			"failMs": 100,
+			"maxSharedBlocks": 1200,
+			"forbidSeqScanOn": ["task"]
+		},
+		"batch_task_labels": {
+			"warnMs": 15,
+			"failMs": 60,
+			"maxSharedBlocks": 500,
+			"forbidSeqScanOn": ["label"]
+		},
+		"batch_task_subtask_counts": {
+			"warnMs": 25,
+			"failMs": 100,
+			"maxSharedBlocks": 800,
+			"forbidSeqScanOn": ["task_relation"]
+		},
+		"user_notifications_feed": {
+			"warnMs": 20,
+			"failMs": 80,
+			"maxSharedBlocks": 600,
+			"forbidSeqScanOn": ["notification"]
+		},
+		"short_id_task_lookup": {
+			"warnMs": 25,
+			"failMs": 100,
+			"maxSharedBlocks": 1000,
+			"forbidSeqScanOn": []
+		},
+		"quills_posts_by_board": {
+			"warnMs": 30,
+			"failMs": 120,
+			"maxSharedBlocks": 1200,
+			"forbidSeqScanOn": ["posts"]
+		}
+	},
+	"queryCounts": {
+		"getProjectTasksPage": 20,
+		"getWorkspaceProjects": 12,
+		"getAssignedTasks": 12,
+		"getUserNotifications": 8,
+		"globalSearchTasks": 14
+	},
+	"apiLatency": {
+		"samples": 12,
+		"endpoints": {
+			"health": { "p95WarnMs": 40, "p95FailMs": 150, "maxFailMs": 350 },
+			"projectList": { "p95WarnMs": 80, "p95FailMs": 250, "maxFailMs": 500 },
+			"boardTasks": { "p95WarnMs": 100, "p95FailMs": 300, "maxFailMs": 650 },
+			"taskDetail": { "p95WarnMs": 60, "p95FailMs": 200, "maxFailMs": 450 },
+			"taskCreate": { "p95WarnMs": 100, "p95FailMs": 300, "maxFailMs": 650 },
+			"taskStatusUpdate": {
+				"p95WarnMs": 100,
+				"p95FailMs": 300,
+				"maxFailMs": 650
+			},
+			"globalSearch": { "p95WarnMs": 120, "p95FailMs": 350, "maxFailMs": 750 },
+			"notifications": { "p95WarnMs": 60, "p95FailMs": 200, "maxFailMs": 450 }
+		},
+		"burst": {
+			"concurrency": 10,
+			"p95FailMs": 600,
+			"wallFailMs": 1200,
+			"maxErrors": 0
+		}
+	},
+	"frontendSpeed": {
+		"warmDomContentLoadedFailMs": 3500,
+		"warmLoadFailMs": 5000,
+		"maxApiRequestsPerNav": 48,
+		"maxDuplicateApiGets": 12,
+		"maxErrors": 0
+	}
+}

@@ -9,6 +9,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'compose*.yml'
       - 'charts/kaneo/**'
+      - 'scripts/guardrails/budgets.json'
       - '.github/workflows/quills-database.yml'
   push:
     branches: [main]
