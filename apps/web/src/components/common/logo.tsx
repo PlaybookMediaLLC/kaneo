@@ -1,13 +1,11 @@
-import { brandAssetUrl, brand, brandText } from "@kaneo/branding";
+import { brand, brandAssetUrl, brandText } from "@kaneo/branding";
 import { Link } from "@tanstack/react-router";
-import useProjectStore from "@/store/project";
 
 type LogoProps = {
   className?: string;
 };
 
 export function Logo({ className = "" }: LogoProps) {
-  const { setProject } = useProjectStore();
   const artwork = ["logo-dark.svg", "logo-light.svg"].every((name) =>
     brand.assets.some(
       (asset) => asset.approved && asset.target === `apps/web/public/${name}`,
@@ -15,13 +13,7 @@ export function Logo({ className = "" }: LogoProps) {
   );
 
   return (
-    <Link
-      onClick={() => {
-        setProject(undefined);
-      }}
-      to="/dashboard"
-      className={`w-auto ${className}`}
-    >
+    <Link to="/dashboard" className={`w-auto ${className}`}>
       {artwork ? (
         <>
           <img

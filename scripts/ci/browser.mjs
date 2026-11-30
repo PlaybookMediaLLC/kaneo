@@ -89,6 +89,23 @@ try {
   );
   await visible(observer, { by: "role", role: "button", name: "To Do" });
   await browser.context.setActivePage(page);
+  // The status label can render before workspace capabilities load.
+  await until(async () => {
+    const css = await selector(page, {
+      by: "role",
+      role: "button",
+      name: "To Do",
+    });
+    return (
+      css &&
+      page.evaluate(
+        (css) =>
+          document.querySelector(css)?.getAttribute("aria-haspopup") ===
+          "dialog",
+        css,
+      )
+    );
+  }, "Interactive status trigger");
   await click(page, { by: "role", role: "button", name: "To Do" });
   const frameStart = monitor.frames.length;
   await browser

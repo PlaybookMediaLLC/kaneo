@@ -26,3 +26,20 @@ it("keeps a stored choice on the portal", async () => {
   );
   expect(await loadTheme()).toBe("light");
 });
+
+it("moves a stored core Gantt layout to the Gantt plugin when preferences load", async () => {
+  const { useUserPreferencesStore } = await import("./user-preferences");
+  localStorage.setItem(
+    "user-preferences",
+    JSON.stringify({
+      state: { taskLayout: "gantt", viewMode: "list" },
+      version: 0,
+    }),
+  );
+
+  await useUserPreferencesStore.persist.rehydrate();
+
+  const state = useUserPreferencesStore.getState();
+  expect(state.taskLayout).toBe("plugin:gantt:timeline");
+  expect(state.viewMode).toBe("list");
+});

@@ -221,7 +221,9 @@ export async function sourceFindings() {
         file.startsWith("apps/docs/") || file.startsWith("apps/site/content/")
       ) &&
       !file.startsWith("apps/site/content/") &&
-      !/^packages\/(cli|mcp|planka-import)\/README.md$/.test(file)
+      !/^packages\/(cli|mcp|planka-import|plugin-sdk|config)\/README.md$/.test(
+        file,
+      )
     )
       continue;
     if (
@@ -256,9 +258,10 @@ export async function sourceFindings() {
       });
     if (file.endsWith("/package.json")) {
       const rawManifest = JSON.parse(source);
-      const manifest = /^packages\/(cli|mcp|planka-import)\//.test(file)
-        ? packageMetadata(rawManifest)
-        : rawManifest;
+      const manifest =
+        /^packages\/(cli|mcp|planka-import|plugin-sdk|config)\//.test(file)
+          ? packageMetadata(rawManifest)
+          : rawManifest;
       findings.push(
         ...scanValues(
           {
@@ -286,7 +289,9 @@ export async function sourceFindings() {
       file.startsWith("apps/docs/") ||
       file.startsWith("apps/site/content/") ||
       file.startsWith("apps/site/public/cli/") ||
-      /^packages\/(cli|mcp|planka-import)\/README.md$/.test(file)
+      /^packages\/(cli|mcp|planka-import|plugin-sdk|config)\/README.md$/.test(
+        file,
+      )
     ) {
       findings.push(
         ...(file.endsWith(".json")

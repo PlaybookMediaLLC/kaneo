@@ -614,3 +614,37 @@ test("exported docs matcher allows file-scoped reviewed identifiers while reject
     true,
   );
 });
+
+test("package metadata rewrites workspace:* dependencies with configured npmScope and resolves versions", async () => {
+  const { packageMetadata } = await import("./prepare-package.mjs");
+  const originalScope = brand.npmScope;
+  brand.npmScope = "playbook";
+  try {
+    const metadata = packageMetadata(
+      {
+        name: "@kaneo/config",
+        version: "0.2.0",
+        description: "Typed configuration for self-hosted Kaneo instances",
+        author: "Kaneo (https://kaneo.app)",
+        homepage: "https://kaneo.app/docs/core/plugins",
+        dependencies: {
+          "@kaneo/plugin-sdk": "workspace:*",
+          semver: "^7.8.5",
+        },
+        devDependencies: { typescript: "^7.0.2" },
+        scripts: { prepublishOnly: "exit 1" },
+      },
+      { "@kaneo/plugin-sdk": "0.1.0" },
+    );
+    assert.equal(metadata.name, "@playbook/config");
+    assert.deepEqual(metadata.dependencies, {
+      "@playbook/plugin-sdk": "0.1.0",
+      semver: "^7.8.5",
+    });
+    assert.equal(metadata.devDependencies, undefined);
+    assert.equal(metadata.scripts, undefined);
+    assert.equal(metadata.author, undefined);
+  } finally {
+    brand.npmScope = originalScope;
+  }
+});

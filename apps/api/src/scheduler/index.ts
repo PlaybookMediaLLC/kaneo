@@ -16,6 +16,7 @@ import { checkDueDateReminders } from "./due-date-reminders";
 import { checkProjectWebhookReminders } from "./project-webhook-reminders";
 import { reconcileWorkspaceSeats } from "./seat-reconciliation";
 import { checkTrialReminders } from "./trial-reminders";
+import { reconcileTangledRepositories } from "./tangled-branch-reconciliation";
 
 const jobs: Cron[] = [];
 
@@ -94,6 +95,16 @@ export function initializeScheduler(): void {
           process.env.QUILLS_MIGRATION_DATABASE_URL ||
             resolveDatabaseConnectionString(),
         ),
+      ),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn(
+        "tangled-branch-reconciliation",
+        reconcileTangledRepositories,
       ),
     ),
   );
