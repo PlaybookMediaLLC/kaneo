@@ -526,6 +526,41 @@
       "when": 1795781356209,
       "tag": "0074_unified_identity_rbac",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795806906994,
+      "tag": "0075_repair_legacy_credential_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795859344312,
+      "tag": "0076_plugins",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795859806847,
+      "tag": "0077_scheduled_job_occurrence",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795863592749,
+      "tag": "0078_durable_label_deletion_effects",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795887239165,
+      "tag": "0079_tangled_integration",
+      "breakpoints": true
     }
   ]
 }

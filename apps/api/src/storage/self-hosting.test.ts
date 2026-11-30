@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import * as kaneo from "../database/schema";
@@ -152,9 +153,12 @@ describe.skipIf(!url)(
     });
 
     it("survives forward-expanded rollback in runQuillsMigrations without crashing, while rejecting tampered hashes", async () => {
+      const kaneoMigrationsDir = new URL("../../drizzle", import.meta.url)
+        .pathname;
       const migrationsDir = new URL("../../drizzle/quills", import.meta.url)
         .pathname;
-      // Ensure DB is migrated to current latest
+      // Ensure both Kaneo public tables and Quills tables are migrated on a fresh DB
+      await migrate(drizzle(pool), { migrationsFolder: kaneoMigrationsDir });
       await runQuillsMigrations(url!, migrationsDir);
 
       // Simulate a newer release having applied an extra expand-only migration (timestamp in future)

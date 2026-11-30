@@ -14,6 +14,7 @@
 ^CONTRIBUTORS\.svg$
 ^scripts/security/file-secrets\.test\.mjs$
 ^scripts/deploy/config\.test\.mjs$
+^apps/api/src/plugins/tangled/request-json\.test\.ts$
 ^apps/api/src/gitlab-integration/index\.ts$
 ^apps/api/src/gitlab-integration/controllers/create-gitlab-integration\.ts$
 ^apps/api/src/gitlab-integration/utils/normalize-input\.ts$
@@ -25,3 +26,5 @@
 ^apps/api/src/quills/jobs/handlers/integration\.test\.ts$
 # Quills Salesforce host test: a placeholder user:pass in an instance URL that the code must refuse.
 ^apps/api/src/quills/integrations/customer-context\.test\.ts$
+# Historical mask-webhook-url test fixture uses placeholder userinfo at hooks.example.com.
+^apps/api/src/integrations/mask-webhook-url[.]test[.]ts$

@@ -94,14 +94,26 @@
 		{
 			"file": "apps/api/src/index.ts",
 			"state": "existing",
-			"lines": "1 import + api.route(\"/desktop\", desktop) before authenticateApiRequest",
+			"lines": "1 import + api.route(\"/desktop\", desktop) before authenticatedApiMiddleware",
 			"plannedChange": "none. The route reads its own bearer token; the handler lives in apps/api/src/desktop"
 		},
 		{
 			"file": "apps/api/src/index.ts",
 			"state": "existing",
-			"lines": "import + api.route(\"/quills\", quills) + api.route(\"/quills-public\", quillsPublic) + QuillsTeammateRouters/QuillsPublicRouters type exports + runQuillsMigrations at startup + memoized GET /openapi with ETag/304",
+			"lines": "QuillsTeammateRouters/QuillsPublicRouters type exports + runQuillsMigrations at startup + memoized GET /openapi with ETag/304 + customWidgetHostMiddleware",
 			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/authenticated-routes.ts",
+			"state": "existing",
+			"lines": "1 import + api.route(\"/quills\", quills)",
+			"plannedChange": "none. Split out of apps/api/src/index.ts by upstream PR #2278"
+		},
+		{
+			"file": "apps/api/src/public-routes.ts",
+			"state": "existing",
+			"lines": "2 imports + api.route(\"/storage/local\", localStorageRoutes) + api.route(\"/quills-public\", quillsPublic)",
+			"plannedChange": "none. Split out of apps/api/src/index.ts by upstream PR #2278"
 		},
 		{
 			"file": "apps/api/src/index.ts",
@@ -143,6 +155,12 @@
 			"file": "apps/api/src/workspace/lifecycle/list-workspace-object-keys.ts",
 			"state": "existing",
 			"lines": "1 import + 1 call",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/user/controllers/delete-account-data.ts",
+			"state": "existing",
+			"lines": "eraseKaneoUserCustomerIdentities call on account deletion (#329)",
 			"plannedChange": "none"
 		},
 		{

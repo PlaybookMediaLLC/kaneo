@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, stat, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -10,7 +10,7 @@ import {
 import { brandMarkdown } from "./markdown.mjs";
 import { root, safePath, filesUnder, safeCacheOutput } from "./assets.mjs";
 
-export function packageMetadata(manifest) {
+export function packageMetadata(manifest, workspaceVersions = {}) {
   const result = { ...manifest };
   if (brand.npmScope)
     result.name = result.name.replace(/^@kaneo\//, `@${brand.npmScope}/`);
@@ -23,6 +23,26 @@ export function packageMetadata(manifest) {
     result.repository = { ...result.repository, url: brand.repositoryUrl };
   if (result.keywords)
     result.keywords = result.keywords.filter((word) => !/kaneo/i.test(word));
+  if (result.dependencies) {
+    const rewritten = {};
+    for (const [dep, spec] of Object.entries(result.dependencies)) {
+      const targetName =
+        brand.npmScope && dep.startsWith("@kaneo/")
+          ? dep.replace(/^@kaneo\//, `@${brand.npmScope}/`)
+          : dep;
+      let targetSpec = spec;
+      if (typeof spec === "string" && spec.startsWith("workspace:")) {
+        const resolved = workspaceVersions[dep] ?? result.version;
+        if (!resolved)
+          throw new Error(
+            `Cannot resolve workspace dependency ${dep} (${spec}) without a package version`,
+          );
+        targetSpec = resolved;
+      }
+      rewritten[targetName] = targetSpec;
+    }
+    result.dependencies = rewritten;
+  }
   delete result.devDependencies;
   delete result.scripts;
   return result;
@@ -44,6 +64,21 @@ export function registryMetadata(manifest) {
   };
 }
 
+async function resolveWorkspaceVersions(dependencies = {}) {
+  const versions = {};
+  for (const [dep, spec] of Object.entries(dependencies)) {
+    if (typeof spec !== "string" || !spec.startsWith("workspace:")) continue;
+    const shortName = dep.replace(/^@kaneo\//, "");
+    const manifestPath = safePath(
+      root,
+      path.join("packages", shortName, "package.json"),
+    );
+    const pkg = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (pkg.version) versions[dep] = pkg.version;
+  }
+  return versions;
+}
+
 export async function preparePackage(directory) {
   assertPackageBrand();
   const source = safePath(root, directory);
@@ -55,20 +90,42 @@ export async function preparePackage(directory) {
   );
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
-  for (const file of ["dist", "README.md", "LICENSE"]) {
-    await cp(safePath(source, file), safePath(output, file), {
+  const entries = [
+    ...new Set([
+      ...(Array.isArray(manifest.files) ? manifest.files : ["dist"]),
+      "README.md",
+      "LICENSE",
+    ]),
+  ];
+  let hasReadme = false;
+  for (const file of entries) {
+    const srcPath = safePath(source, file);
+    try {
+      await stat(srcPath);
+    } catch (error) {
+      if (error.code === "ENOENT" && file === "README.md") continue;
+      throw error;
+    }
+    if (file === "README.md") hasReadme = true;
+    await cp(srcPath, safePath(output, file), {
       recursive: true,
     });
   }
   for (const file of await filesUnder(path.join(output, "dist")))
     if (file.endsWith(".map")) await rm(file);
-  await writeFile(
-    path.join(output, "README.md"),
-    brandMarkdown(await readFile(path.join(source, "README.md"), "utf8")),
+  if (hasReadme) {
+    await writeFile(
+      path.join(output, "README.md"),
+      brandMarkdown(await readFile(path.join(source, "README.md"), "utf8")),
+    );
+  }
+  const workspaceVersions = await resolveWorkspaceVersions(
+    manifest.dependencies,
   );
   await writeFile(
     path.join(output, "package.json"),
-    JSON.stringify(packageMetadata(manifest), null, 2) + "\n",
+    JSON.stringify(packageMetadata(manifest, workspaceVersions), null, 2) +
+      "\n",
   );
   if (path.basename(source) === "mcp") {
     const registry = registryMetadata(
@@ -94,9 +151,13 @@ export async function preparePackage(directory) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (!/^packages\/(cli|mcp|planka-import)$/.test(process.argv[2] ?? ""))
+  if (
+    !/^packages\/(cli|mcp|planka-import|plugin-sdk|config)$/.test(
+      process.argv[2] ?? "",
+    )
+  )
     throw new Error(
-      "Usage: prepare-package.mjs packages/{cli,mcp,planka-import}",
+      "Usage: prepare-package.mjs packages/{cli,mcp,planka-import,plugin-sdk,config}",
     );
   console.log(await preparePackage(process.argv[2]));
 }
