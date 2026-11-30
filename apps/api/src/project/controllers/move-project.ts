@@ -80,17 +80,12 @@ async function moveProject(
       });
     }
 
-    // One branch per direction: an OR across both joined tables scans every relation.
     const linked = await tx.execute(sql`
-      (SELECT 1 FROM ${taskTable} source
-       JOIN ${taskRelationTable} relation ON relation.source_task_id = source.id
-       JOIN ${taskTable} target ON target.id = relation.target_task_id
-       WHERE source.project_id = ${id} AND target.project_id <> ${id})
-      UNION ALL
-      (SELECT 1 FROM ${taskTable} target
-       JOIN ${taskRelationTable} relation ON relation.target_task_id = target.id
-       JOIN ${taskTable} source ON source.id = relation.source_task_id
-       WHERE target.project_id = ${id} AND source.project_id <> ${id})
+      SELECT 1 FROM ${taskRelationTable} relation
+      JOIN ${taskTable} source ON source.id = relation.source_task_id
+      JOIN ${taskTable} target ON target.id = relation.target_task_id
+      WHERE (source.project_id = ${id} AND target.project_id <> ${id})
+         OR (target.project_id = ${id} AND source.project_id <> ${id})
       LIMIT 1
     `);
     if (linked.rows.length)

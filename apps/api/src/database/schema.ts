@@ -31,43 +31,34 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   },
 });
 
-export const userTable = pgTable(
-  "user",
-  {
-    id: text("id")
-      .$defaultFn(() => createId())
-      .primaryKey(),
-    name: text("name").notNull(),
-    email: text("email").notNull().unique(),
-    emailVerified: boolean("email_verified")
-      .$defaultFn(() => false)
-      .notNull(),
-    image: text("image"),
-    locale: text("locale"),
-    createdAt: timestamp("created_at", { mode: "date" })
-      .default(utcNow)
-      .notNull(),
-    updatedAt: timestamp("updated_at", { mode: "date" })
-      .default(utcNow)
-      .$onUpdate(() => /* @__PURE__ */ new Date())
-      .notNull(),
-    isAnonymous: boolean("is_anonymous").default(false),
-    role: text("role"),
-    banned: boolean("banned").default(false),
-    banReason: text("ban_reason"),
-    banExpires: timestamp("ban_expires", { mode: "date" }),
-    // Set on password sign-ups while the instance requires email verification.
-    emailVerificationRequired: boolean("email_verification_required")
-      .default(false)
-      .notNull(),
-  },
-  (table) => [
-    // Matches instanceAdminRoleSql() exactly so admin lookups skip guest rows.
-    index("user_admin_role_idx")
-      .on(table.id)
-      .where(sql`'admin' = ANY(string_to_array(${table.role}, ','))`),
-  ],
-);
+export const userTable = pgTable("user", {
+  id: text("id")
+    .$defaultFn(() => createId())
+    .primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified")
+    .$defaultFn(() => false)
+    .notNull(),
+  image: text("image"),
+  locale: text("locale"),
+  createdAt: timestamp("created_at", { mode: "date" })
+    .default(utcNow)
+    .notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" })
+    .default(utcNow)
+    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .notNull(),
+  isAnonymous: boolean("is_anonymous").default(false),
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires", { mode: "date" }),
+  // Set on password sign-ups while the instance requires email verification.
+  emailVerificationRequired: boolean("email_verification_required")
+    .default(false)
+    .notNull(),
+});
 
 export const sessionTable = pgTable(
   "session",
@@ -607,7 +598,6 @@ export const workspaceMemberProjectTable = pgTable(
       table.projectId,
     ),
     index("workspace_member_project_projectId_idx").on(table.projectId),
-    index("workspace_member_project_userId_idx").on(table.userId),
   ],
 );
 
@@ -1271,27 +1261,21 @@ export const integrationTable = pgTable(
   ],
 );
 
-export const tangledTaskOwnershipTable = pgTable(
-  "tangled_task_ownership",
-  {
-    taskId: text("task_id")
-      .primaryKey()
-      .references(() => taskTable.id, {
-        onDelete: "cascade",
-        onUpdate: "cascade",
-      }),
-    integrationId: text("integration_id")
-      .notNull()
-      .references(() => integrationTable.id, {
-        onDelete: "cascade",
-        onUpdate: "cascade",
-      }),
-    statusRevision: integer("status_revision").notNull(),
-  },
-  (table) => [
-    index("tangled_task_ownership_integration_id_idx").on(table.integrationId),
-  ],
-);
+export const tangledTaskOwnershipTable = pgTable("tangled_task_ownership", {
+  taskId: text("task_id")
+    .primaryKey()
+    .references(() => taskTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+  integrationId: text("integration_id")
+    .notNull()
+    .references(() => integrationTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
+  statusRevision: integer("status_revision").notNull(),
+});
 
 export const tangledIntegrationStateTable = pgTable(
   "tangled_integration_state",
@@ -1365,7 +1349,6 @@ export const importRunTable = pgTable(
       table.workspaceId,
       table.createdAt,
     ),
-    index("import_run_user_id_idx").on(table.userId),
   ],
 );
 
