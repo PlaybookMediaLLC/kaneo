@@ -1,5 +1,6 @@
-// Product pages (/product/[slug]) and the /features index. Every claim maps to shipped code;
-// see REDESIGN_PLAN.md §2 before adding one.
+// Product pages (/product/[slug]) and the /features index.
+// `capabilities` have a screen in the web app or widget; `api` ones exist only as REST endpoints.
+// Check apps/web/src/quills/pages before moving anything from `api` to `capabilities`.
 
 export type Visual =
   | "inbox"
@@ -19,6 +20,7 @@ export type ProductPage = {
   visual: Visual;
   rows: { title: string; body: string }[];
   capabilities: string[];
+  api: string[];
   faq: { question: string; answer: string }[];
 };
 
@@ -28,85 +30,102 @@ export const productPages: ProductPage[] = [
     name: "Inbox",
     title: "A shared inbox your whole team can work from",
     description:
-      "Website chat, email, the customer portal, Slack and GitHub arrive in one queue with clear ownership.",
+      "Website chat, email, the customer portal and GitHub issues arrive in one queue with clear ownership.",
     metaDescription:
-      "Shared inbox for support teams: views, assignment, tickets, SLAs, macros and presence, across chat, email, portal, Slack and GitHub.",
+      "Shared support inbox for chat, email, portal and GitHub issues, with views, presence, AI summaries and tickets.",
     visual: "inbox",
     rows: [
       {
         title: "Views that match how you work",
-        body: "Mine, unassigned, open, queue and all, plus saved views. Assign to a teammate or a team.",
+        body: "Mine, unassigned, open and queue views, so everyone knows what to pick up next.",
       },
       {
         title: "No two people answering the same customer",
-        body: "Presence shows who is viewing and typing. Private notes and participants keep context in the thread.",
+        body: "See who is viewing and replying, and get a warning before an internal note goes to a customer.",
       },
       {
-        title: "Tickets when it needs follow-through",
-        body: "Turn a conversation into a ticket with its own type, status, fields, watchers and linked work.",
+        title: "Tickets for follow-through",
+        body: "Customers open tickets from the portal, and your team tracks them in one list.",
       },
     ],
     capabilities: [
-      "Tags",
-      "Custom attributes",
+      "Inbox views",
+      "Presence and reply warnings",
+      "Private notes",
+      "AI conversation summaries",
+      "Ticket list",
+      "Conversation topics",
+      "Email channel setup",
+      "Moderation settings",
+      "Operator settings",
+    ],
+    api: [
+      "Macros",
       "Bulk actions",
       "Merge conversations",
-      "Handoff between teams",
-      "Scheduled send",
-      "Away replies and office hours",
+      "Ticket types and fields",
       "SLA policies",
-      "Spam and IP blocks",
+      "Scheduled send",
     ],
     faq: [
       {
         question: "Which channels land in the inbox?",
         answer:
-          "The messenger widget, email, the customer portal, Slack, GitHub, and anything you send through the API.",
-      },
-      {
-        question: "Can a conversation become a ticket?",
-        answer:
-          "Yes. The ticket keeps the conversation history and adds a type, status, custom fields and watchers.",
+          "The messenger widget, email, the customer portal and GitHub issues. Anything else can come in through the API.",
       },
       {
         question: "Do customers see private notes?",
-        answer: "No. Private notes are only visible to teammates.",
+        answer:
+          "No. Private notes are only visible to teammates, and the app warns you if a reply looks like it was meant as a note.",
+      },
+      {
+        question: "Are macros and SLA policies available?",
+        answer:
+          "Yes, through the REST API. They don't have screens in the app yet.",
       },
     ],
   },
   {
     slug: "ai",
     name: "AI assistant",
-    title: "An assistant that knows your product and asks before it acts",
+    title: "An assistant that answers from your content and hands off cleanly",
     description:
-      "It answers customers from your own content, drafts replies for teammates, and follows the rules you set.",
+      "It answers new widget conversations, passes the hard ones to your team, and learns from what it couldn't answer.",
     metaDescription:
-      "AI assistant for customer support: grounded answers, copilot drafts, summaries, guardrails, approvals and budgets, with your own model provider.",
+      "AI assistant for customer support: answers widget conversations from your content, hands off with a note, flags knowledge gaps and spots feedback.",
     visual: "assistant",
     rows: [
       {
-        title: "Grounded in your sources",
-        body: "Help center articles, uploaded documents and PDFs, and websites you choose. Answers show where they came from.",
+        title: "Grounded in your content",
+        body: "Choose its sources: help center articles, documents, feedback posts, changelog entries and your status page.",
       },
       {
-        title: "A copilot for every teammate",
-        body: "Reply drafts, suggestions, conversation and ticket summaries, and sentiment on each thread.",
+        title: "Answers, then hands off",
+        body: "It replies in the assistant's name and voice. When it can't help, it hands over with a private note.",
       },
       {
-        title: "Guardrails you control",
-        body: "Guidance, skills, protected terms and actions that wait for a teammate to approve them.",
+        title: "Gets better from its gaps",
+        body: "Questions it couldn't answer wait for review. Answer once, approve, and it knows next time.",
       },
     ],
     capabilities: [
-      "Help-center answers",
-      "Knowledge gap suggestions",
-      "Connectors",
-      "Slack assistant",
+      "Knowledge sources",
+      "Assistant name and voice",
+      "Answer length",
+      "Extra instructions",
+      "Handoff with a private note",
+      "Knowledge gaps to review",
+      "Feedback spotted in conversations",
+      "Copilot questions about workspace data",
+      "Your own model provider",
+    ],
+    api: [
+      "Guardrails and protected terms",
+      "Action approvals",
       "AI spending budgets",
       "Usage analytics",
-      "Evaluation suite",
-      "Translation",
-      "Your own model provider",
+      "Website sources",
+      "Connectors",
     ],
     faq: [
       {
@@ -115,65 +134,66 @@ export const productPages: ProductPage[] = [
           "The one you configure. AI features stay off until a provider is set, and provider keys never leave the server.",
       },
       {
-        question: "Can I limit how much it spends?",
-        answer: "Yes. Budgets cap AI usage, and analytics show where it went.",
+        question: "What happens when it can't answer?",
+        answer:
+          "It hands the conversation to your team with a private note, and the question shows up in the knowledge review list.",
       },
       {
-        question: "Will it take actions on its own?",
-        answer:
-          "Only the ones you allow. Anything sensitive waits as a pending action until a teammate approves it.",
+        question: "Can I cap AI spending?",
+        answer: "Yes, with budgets set through the REST API.",
       },
     ],
   },
   {
     slug: "help-center",
     name: "Help center",
-    title: "A help center that keeps itself current",
+    title: "A help center customers can find their own answers in",
     description:
-      "Publish articles in every language your customers speak, on your own domain.",
+      "A public knowledge base on your own domain, in every language you publish.",
     metaDescription:
-      "Knowledge base with collections, translations, custom domain, AI answers, search insights, article feedback and freshness alerts.",
+      "Public help center with collections, a page per locale, redirects, custom domain and article suggestions, managed through the REST API.",
     visual: "help",
     rows: [
       {
         title: "Organised for browsing",
-        body: "Collections and categories, with redirect rules so old links keep working when you reorganise.",
+        body: "Collections and a page per locale, with redirects so old links keep working.",
       },
       {
-        title: "Every article in every language",
-        body: "Translations per locale, with a language switcher customers can use.",
+        title: "Looks like your site",
+        body: "Custom domain, branding and languages, set from your workspace settings.",
       },
       {
-        title: "Knows what's missing",
-        body: "Search insights, article ratings and freshness alerts show what to write or update next.",
+        title: "Answers before anyone asks",
+        body: "Relevant articles appear as customers type, and the assistant answers from them.",
       },
     ],
     capabilities: [
+      "Public help center",
+      "Collections",
+      "Pages per locale",
+      "Redirects",
+      "Search",
       "Custom domain",
       "Branding",
-      "AI answers",
-      "Search in the widget",
-      "Article feedback",
+      "Article suggestions while typing",
+      "AI knowledge source",
+    ],
+    api: [
+      "Writing and editing articles",
+      "Translations",
       "Freshness tracking",
       "Search insights",
-      "Redirect rules",
-      "Translations",
+      "Article ratings",
     ],
     faq: [
       {
+        question: "How do I write articles?",
+        answer:
+          "Through the REST API today. There is no article editor in the app yet.",
+      },
+      {
         question: "Can I host it on my own domain?",
-        answer:
-          "Yes. Point a custom domain at your help center and it serves under your name.",
-      },
-      {
-        question: "Can customers search it from my app?",
-        answer:
-          "Yes. The messenger widget searches the help center and can answer from it with AI.",
-      },
-      {
-        question: "How do I know an article is out of date?",
-        answer:
-          "Freshness tracking flags articles that haven't been reviewed recently.",
+        answer: "Yes. Set a custom domain in your workspace settings.",
       },
     ],
   },
@@ -182,41 +202,46 @@ export const productPages: ProductPage[] = [
     name: "Status page",
     title: "Tell customers what's happening before they ask",
     description:
-      "A status page in the same workspace as your inbox and help center.",
+      "A public status page in the same workspace as your inbox and help center.",
     metaDescription:
-      "Status page with components, groups, incidents, scheduled maintenance, templates and subscriber notifications.",
+      "Public status page with current status, incident history, uptime and upcoming maintenance, managed through the REST API.",
     visual: "status",
     rows: [
       {
-        title: "Components and groups",
-        body: "Model your product the way customers see it, grouped by area.",
+        title: "Current status at a glance",
+        body: "Customers see what's working, what isn't, and what's planned.",
       },
       {
-        title: "Incidents and maintenance",
-        body: "Post incidents with updates, and schedule maintenance windows in advance.",
+        title: "Incident history",
+        body: "Every incident gets its own page with its updates, plus history and uptime.",
       },
       {
-        title: "Subscribers hear first",
-        body: "Customers subscribe to updates, so fewer of them open a conversation to ask.",
+        title: "Planned maintenance",
+        body: "Upcoming maintenance shows on the page before it starts.",
       },
     ],
     capabilities: [
-      "Components",
-      "Component groups",
-      "Incidents",
-      "Scheduled maintenance",
+      "Public status page",
+      "Incident pages",
+      "Incident history",
+      "Uptime",
+      "Upcoming maintenance",
+    ],
+    api: [
+      "Components and groups",
+      "Posting incidents",
       "Update templates",
       "Subscribers",
     ],
     faq: [
       {
+        question: "How do I post an incident?",
+        answer: "Through the REST API. The public page shows it straight away.",
+      },
+      {
         question: "Is it a separate product?",
         answer:
           "No. It lives in the same workspace as your inbox, help center and feedback boards.",
-      },
-      {
-        question: "Can I reuse wording for common incidents?",
-        answer: "Yes. Templates prefill incident updates.",
       },
     ],
   },
@@ -225,44 +250,46 @@ export const productPages: ProductPage[] = [
     name: "Feedback boards",
     title: "Collect feedback where customers already talk to you",
     description:
-      "Boards, votes and comments, with duplicates merged and demand scored for you.",
+      "Boards, votes and comments, with duplicates caught and feedback pulled out of support conversations.",
     metaDescription:
-      "Feedback boards with voting, comments, statuses, duplicate detection, demand scoring, insights and surveys.",
+      "Feedback boards with voting, comments, triage, duplicate detection, insights, surveys and feedback detected in support conversations.",
     visual: "roadmap",
     rows: [
       {
         title: "Boards for every audience",
-        body: "Public or private boards with statuses, tags and custom fields.",
+        body: "Boards with custom fields, votes and comments, shared publicly or kept private.",
       },
       {
         title: "One request, counted once",
-        body: "Duplicate detection and merging keep votes together. Moderation keeps boards clean.",
+        body: "A triage queue for new posts and duplicate detection that keeps votes together.",
       },
       {
-        title: "Demand you can rank",
-        body: "Scores and insights combine votes, signals and who is asking.",
+        title: "Feedback from support",
+        body: "Autopilot spots requests in conversations. Accept each one as a new post or a vote.",
       },
     ],
     capabilities: [
+      "Boards",
       "Voting",
       "Comments",
-      "Statuses",
-      "Tags",
-      "Custom fields",
-      "Duplicate merge",
-      "Moderation",
-      "Demand scoring",
+      "Custom board fields",
+      "Triage queue",
+      "Duplicate detection",
+      "Insights",
       "Surveys and CSAT",
+      "AI title suggestions",
+      "Automatic translation",
     ],
+    api: ["Demand scoring", "Moderation rules", "Post merges"],
     faq: [
       {
         question: "Can a support conversation become a feedback post?",
         answer:
-          "Yes. Requests from the inbox can be filed as posts, so the customer counts as a vote.",
+          "Yes. Autopilot suggests requests it finds in conversations, and a teammate accepts each as a post or a vote.",
       },
       {
         question: "Do you support surveys?",
-        answer: "Yes, including CSAT after a conversation is resolved.",
+        answer: "Yes, including CSAT surveys for customers.",
       },
     ],
   },
@@ -271,38 +298,42 @@ export const productPages: ProductPage[] = [
     name: "Roadmap & changelog",
     title: "Show what's next, then tell everyone it shipped",
     description:
-      "A public roadmap fed by feedback, and a changelog that notifies the people who asked.",
+      "A roadmap fed by feedback, and a changelog that notifies your subscribers.",
     metaDescription:
-      "Public roadmap and changelog with categories, translations, subscribers, engagement and AI-drafted release notes.",
+      "Roadmap fed by feedback posts and a changelog that notifies subscribers, linked to the project tasks behind each request.",
     visual: "changelog",
     rows: [
       {
         title: "A roadmap customers can follow",
-        body: "Columns from planned to shipped, filled from feedback posts.",
+        body: "Posts move through roadmap columns from planned to shipped.",
       },
       {
-        title: "Release notes that write themselves",
-        body: "AI drafts a changelog entry from what shipped. Edit it, then publish.",
+        title: "Linked to the real work",
+        body: "Create or link a task in your project boards from any feedback post.",
       },
       {
         title: "Close the loop",
-        body: "Subscribers and voters are notified when an entry goes out.",
+        body: "Publish a changelog entry and notify your subscribers.",
       },
     ],
     capabilities: [
-      "Roadmap columns",
-      "Changelog categories",
-      "Translations",
-      "Subscribers",
+      "Roadmap",
+      "Changelog",
+      "Changelog settings",
+      "Subscriber notifications",
+      "Tasks linked to posts",
+    ],
+    api: [
+      "AI-drafted entries",
+      "Changelog translations",
       "Engagement tracking",
-      "AI drafting",
       "Draft and ship releases",
     ],
     faq: [
       {
-        question: "Are voters notified automatically?",
+        question: "Who gets notified?",
         answer:
-          "Yes. People who voted on or subscribed to a post hear about it when it ships.",
+          "Changelog subscribers, when you choose to notify them for an entry.",
       },
       {
         question: "Can the roadmap be private?",
@@ -316,7 +347,7 @@ export const productPages: ProductPage[] = [
     name: "Projects",
     title: "Project boards that stay out of the way",
     description:
-      "Plan and ship the work behind every request, linked back to the customers who asked.",
+      "Plan and ship the work behind every request, linked back to the feedback that started it.",
     metaDescription:
       "Project boards, lists, task relations, custom fields, time tracking, calendar feeds, realtime updates, imports and Git sync.",
     visual: "projects",
@@ -345,6 +376,7 @@ export const productPages: ProductPage[] = [
       "Search",
       "Plugins",
     ],
+    api: [],
     faq: [
       {
         question: "Can I import from another tool?",
@@ -363,7 +395,7 @@ export const productPages: ProductPage[] = [
     description:
       "Chat, help articles, feedback and surveys in one widget you can install in minutes.",
     metaDescription:
-      "Embeddable messenger widget with a JavaScript SDK and React hooks: chat, help center search, feedback, surveys and user identification.",
+      "Embeddable messenger widget with a JavaScript SDK and React hooks: chat, help search, feedback, surveys and verified user identity.",
     visual: "assistant",
     rows: [
       {
@@ -388,8 +420,9 @@ export const productPages: ProductPage[] = [
       "Feedback",
       "Surveys",
       "My requests",
-      "Brand styling",
+      "Widget settings",
     ],
+    api: [],
     faq: [
       {
         question: "Does it work with React?",
@@ -407,8 +440,14 @@ export const productPages: ProductPage[] = [
 
 export const productPath = (slug: string) => `/product/${slug}`;
 
-// /features: Chatwoot's grouping, with our capability lists.
-export const featureGroups = [
+// /features: Chatwoot's grouping. `api` items exist only as REST endpoints today.
+export const featureGroups: {
+  id: string;
+  title: string;
+  items: string[];
+  api?: string[];
+  href: string;
+}[] = [
   {
     id: "channels",
     title: "Channels",
@@ -416,84 +455,94 @@ export const featureGroups = [
       "Messenger widget",
       "Email with your own domain",
       "Customer portal",
-      "Slack",
-      "GitHub",
-      "REST API and webhooks",
-      "MCP server for AI agents",
+      "GitHub issues",
     ],
+    api: ["REST API and webhooks", "MCP server for AI agents"],
     href: productPath("widget"),
   },
   {
     id: "inbox",
     title: "Inbox",
     items: [
-      "Shared views",
-      "Assignment and teams",
-      "Tickets",
-      "Tags and attributes",
+      "Inbox views",
+      "Presence and reply warnings",
       "Private notes",
-      "Presence",
+      "AI summaries",
+      "Ticket list",
+      "Topics",
+    ],
+    api: [
+      "Macros",
       "Bulk actions",
-      "Merge and handoff",
+      "Merge conversations",
+      "SLA policies",
       "Scheduled send",
     ],
     href: productPath("inbox"),
   },
   {
     id: "ai",
-    title: "AI and automation",
+    title: "AI",
     items: [
-      "Grounded answers",
-      "Copilot drafts",
-      "Summaries and sentiment",
-      "Guardrails and approvals",
-      "Macros",
-      "Visual automation workflows",
-      "SLA policies",
-      "Office hours",
-      "AI budgets",
+      "Answers in the widget",
+      "Handoff with a note",
+      "Knowledge sources",
+      "Knowledge gaps to review",
+      "Feedback spotted in conversations",
+      "Copilot questions",
+      "Your own model provider",
+    ],
+    api: [
+      "Guardrails",
+      "Action approvals",
+      "Budgets",
+      "Usage analytics",
+      "Automation workflows",
     ],
     href: productPath("ai"),
   },
   {
     id: "customers",
     title: "Customers",
-    items: [
+    items: ["Verified widget identity", "Customer portal accounts"],
+    api: [
       "People and companies",
       "Custom attributes",
       "Segments",
       "Timeline",
-      "Identity linking",
       "Lead merge",
       "Company import",
-      "Blocking",
     ],
-    href: "/docs",
+    href: "/api-reference",
   },
   {
     id: "reporting",
     title: "Reporting",
     items: [
+      "Feedback insights",
+      "CSAT results",
+      "Admin overview",
+      "Team workload",
+    ],
+    api: [
       "Support reporting",
       "Reopen tracking",
-      "Team workload",
       "Visitor analytics",
       "AI analytics",
-      "CSAT surveys",
     ],
-    href: "/docs",
+    href: "/api-reference",
   },
   {
     id: "self-service",
     title: "Self-service",
     items: [
       "Help center",
-      "Translations",
+      "Pages per locale",
       "Custom domain",
-      "AI answers",
       "Status page",
       "Customer portal",
     ],
+    api: ["Article editing", "Incident posting"],
     href: productPath("help-center"),
   },
   {
@@ -502,9 +551,9 @@ export const featureGroups = [
     items: [
       "Feedback boards",
       "Voting",
-      "Duplicate merge",
-      "Demand scoring",
-      "Public roadmap",
+      "Triage queue",
+      "Duplicate detection",
+      "Roadmap",
       "Changelog",
       "Subscriber notifications",
     ],
@@ -530,12 +579,12 @@ export const featureGroups = [
     title: "Security and control",
     items: [
       "Roles and permissions",
-      "Scoped API keys",
+      "API keys with expiry",
       "SSO",
       "Audit log",
       "GDPR export and erasure",
       "Retention policies",
-      "Workspace isolation",
+      "Row-level security for support data",
       "Self-hosting",
     ],
     href: "/security",

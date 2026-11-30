@@ -8,7 +8,7 @@ import { withSocialMetadata } from "@/lib/metadata";
 export const metadata: Metadata = withSocialMetadata({
   title: "Security",
   description:
-    "Roles and permissions, scoped API keys, SSO, audit logs, GDPR export and erasure, retention policies, database-level workspace isolation and self-hosting.",
+    "Roles and permissions, API keys with expiry, SSO, audit logs, GDPR export and erasure, retention policies, row-level security for support data and self-hosting.",
   alternates: { canonical: "/security" },
 });
 
@@ -19,8 +19,8 @@ const controls = [
     body: "Built-in roles and a shared permission vocabulary. The API enforces every permission; hiding a button is never the check.",
   },
   {
-    title: "Scoped API keys",
-    body: "API keys carry scopes, so an integration only gets the access it needs.",
+    title: "API keys you control",
+    body: "API keys act as the person who created them, can carry an expiry date, and can be revoked at any time.",
   },
   {
     title: "Single sign-on",
@@ -32,7 +32,7 @@ const controls = [
   },
   {
     title: "Workspace isolation",
-    body: "Every customer-data table is scoped to a workspace and protected by row-level security in PostgreSQL.",
+    body: "Support, feedback and help-center data is protected by row-level security in PostgreSQL, and every request is scoped to one workspace.",
   },
   {
     title: "Privacy tooling",
@@ -77,7 +77,7 @@ export default function SecurityPage() {
             Found a vulnerability?{" "}
             <a
               href="https://github.com/usekaneo/kaneo/security/advisories/new"
-              className="text-primary underline-offset-4 hover:underline"
+              className="text-primary underline underline-offset-4"
             >
               Report it privately
             </a>

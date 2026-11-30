@@ -18,7 +18,7 @@ export function StatusMock() {
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span
                   aria-hidden="true"
-                  className={`size-2 rounded-full ${component.state === "Maintenance" ? "bg-indigo-400" : "bg-emerald-600"}`}
+                  className="size-2 rounded-full bg-emerald-600"
                 />
                 {component.state}
               </span>

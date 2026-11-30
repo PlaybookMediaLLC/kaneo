@@ -70,7 +70,10 @@ function TabsTab({ className, ...props }: TabsPrimitive.Tab.Props) {
 function TabsPanel({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
-      className={cn("flex-1 outline-none", className)}
+      className={cn(
+        "flex-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+        className,
+      )}
       data-slot="tabs-content"
       {...props}
     />

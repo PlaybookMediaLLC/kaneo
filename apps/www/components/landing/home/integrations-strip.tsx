@@ -13,7 +13,7 @@ export function IntegrationsStrip() {
           {copy.names.map((name) => (
             <li
               key={name}
-              className="text-base font-medium tracking-tight text-slate-600 dark:text-slate-400"
+              className="text-base font-medium tracking-tight text-muted-foreground"
             >
               {name}
             </li>

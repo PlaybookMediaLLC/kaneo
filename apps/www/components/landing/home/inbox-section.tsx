@@ -32,7 +32,7 @@ export function InboxSection({
         </FadeIn>
         <div className="mt-12 grid items-start gap-10 md:grid-cols-[1.1fr_1fr] md:gap-16">
           <NumberedPoints points={copy.points} />
-          <pre className="overflow-x-auto rounded-xl bg-graphite-900 p-5 font-mono text-[13px] leading-relaxed text-paper-50 dark:bg-graphite-950">
+          <pre className="whitespace-pre-wrap break-all rounded-xl bg-graphite-900 p-5 font-mono text-[13px] leading-relaxed text-paper-50 dark:bg-graphite-950">
             <code>{copy.code}</code>
           </pre>
         </div>

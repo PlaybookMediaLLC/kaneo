@@ -20,6 +20,7 @@ export function RoadmapMock() {
                   <span className="flex w-9 shrink-0 flex-col items-center rounded border py-0.5 font-mono text-[11px]">
                     <ChevronUp className="size-3" aria-hidden="true" />
                     {post.votes}
+                    <span className="sr-only"> votes</span>
                   </span>
                   <span className="text-sm leading-snug">{post.title}</span>
                 </li>

@@ -9,7 +9,6 @@ import { InboxSection } from "@/components/landing/home/inbox-section";
 import { IntegrationsStrip } from "@/components/landing/home/integrations-strip";
 import { LoopSection } from "@/components/landing/home/loop-section";
 import { OpenSourceSection } from "@/components/landing/home/open-source-section";
-import { Testimonials } from "@/components/landing/home/testimonials";
 import { UseCases } from "@/components/landing/home/use-cases";
 import { WorkflowsSection } from "@/components/landing/home/workflows-section";
 import { Navbar } from "@/components/landing/navbar";
@@ -46,7 +45,6 @@ export default function HomePage() {
         <SectionSeparator>
           <Sponsors />
         </SectionSeparator>
-        <Testimonials />
         <ClosingCta />
       </main>
       <Footer />

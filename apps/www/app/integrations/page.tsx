@@ -47,17 +47,19 @@ export default function IntegrationsPage() {
               </div>
             ))}
             <p className="text-sm text-muted-foreground">
-              Need something else?{" "}
+              Connecting OAuth apps such as Jira, Linear, Zendesk or HubSpot
+              needs your own app credentials, set through the API. Need
+              something else?{" "}
               <a
                 href="/api-reference"
-                className="text-primary underline-offset-4 hover:underline"
+                className="text-primary underline underline-offset-4"
               >
                 Read the API reference
               </a>{" "}
               or{" "}
               <a
                 href="/plugins"
-                className="text-primary underline-offset-4 hover:underline"
+                className="text-primary underline underline-offset-4"
               >
                 write a plugin
               </a>

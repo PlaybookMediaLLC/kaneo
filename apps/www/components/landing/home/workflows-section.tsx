@@ -38,6 +38,15 @@ export function WorkflowsSection({
             </li>
           ))}
         </ul>
+        <p className="mt-6 text-sm text-muted-foreground">
+          {copy.apiNote}{" "}
+          <a
+            href="/api-reference"
+            className="text-primary underline underline-offset-4"
+          >
+            API reference
+          </a>
+        </p>
       </div>
     </section>
   );

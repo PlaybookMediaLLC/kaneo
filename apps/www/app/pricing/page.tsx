@@ -54,7 +54,7 @@ const compareRows = [
     label: "Upgrades and security fixes",
     values: ["You", "Automatic", "Applied for you"],
   },
-  { label: "Features", values: ["All", "All", "All"] },
+  { label: "Web app features", values: ["All", "All", "All"] },
   {
     label: "Support",
     values: [
@@ -144,7 +144,13 @@ export default function PricingPage() {
         </SectionSeparator>
 
         <SectionSeparator>
-          <section className="px-6 py-12 md:py-16">
+          <section
+            className="px-6 py-12 md:py-16"
+            aria-labelledby="pricing-notes"
+          >
+            <h2 id="pricing-notes" className="sr-only">
+              Billing notes
+            </h2>
             <div className="mx-auto grid w-full max-w-6xl gap-8 md:grid-cols-2 lg:grid-cols-4">
               {notes.map((note) => (
                 <div key={note.title} className="space-y-2">

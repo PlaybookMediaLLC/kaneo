@@ -34,6 +34,16 @@ export function HelpCenterSection({
           </FadeIn>
           <NumberedPoints points={copy.points} />
         </div>
+        <p className="mt-8 text-sm text-muted-foreground">
+          {copy.apiNote}{" "}
+          <a
+            href="/api-reference"
+            className="text-primary underline underline-offset-4"
+          >
+            API reference
+          </a>
+        </p>
+
         <div className="mt-10 flex items-start gap-4 rounded-xl border bg-card p-6">
           <Activity
             className="mt-0.5 size-5 shrink-0 text-primary"

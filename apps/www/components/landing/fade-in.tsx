@@ -34,21 +34,24 @@ export function FadeIn({
     // start observing; otherwise elements already in view skip the animation.
     setPhase("hidden");
 
+    let observer: IntersectionObserver | undefined;
     const timer = setTimeout(() => {
-      const observer = new IntersectionObserver(
+      observer = new IntersectionObserver(
         ([entry]) => {
           if (entry.isIntersecting) {
             setPhase("visible");
-            observer.disconnect();
+            observer?.disconnect();
           }
         },
         { threshold },
       );
       observer.observe(el);
-      return () => observer.disconnect();
     }, 50);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      observer?.disconnect();
+    };
   }, [threshold]);
 
   const isHidden = phase === "hidden";

@@ -37,6 +37,7 @@ export const home = {
       { href: "/solutions/oss", label: "Open source" },
       { href: "/security", label: "Security" },
       { href: "/alternatives", label: "Compare" },
+      { href: "/demo", label: "Talk to us" },
     ],
   },
   hero: {
@@ -77,41 +78,46 @@ export const home = {
       "Notion",
     ],
   },
+  announcement: {
+    tag: "New",
+    text: "Roadmap and changelog that notify the customers who asked",
+    href: "/product/roadmap-changelog",
+  },
   assistant: {
     eyebrow: "AI assistant",
     title: "An assistant that knows your product",
     description:
-      "It answers customers, drafts replies for your team and stays inside the rules you set.",
+      "It answers customers in the widget, hands off to your team when it can't help, and learns from what it couldn't answer.",
     points: [
       {
-        title: "Learns from your sources",
-        body: "Help center articles, uploaded documents, PDFs and websites you point it to.",
+        title: "Learns from your own content",
+        body: "Help center articles, documents, feedback posts, changelog entries and your status page.",
       },
       {
-        title: "Answers where customers ask",
-        body: "In the messenger widget and the help center, with the sources it used.",
+        title: "Answers new widget conversations",
+        body: "In the assistant's name and voice, at the answer length you choose, following your extra instructions.",
       },
       {
-        title: "Drafts replies for teammates",
-        body: "Copilot suggestions, summaries and sentiment on every conversation.",
+        title: "Hands off cleanly",
+        body: "When it can't help, it passes the conversation to your team with a private note.",
       },
       {
-        title: "Asks before it acts",
-        body: "Guardrails, protected terms and actions that wait for a human to approve.",
+        title: "A copilot for teammates",
+        body: "Conversation summaries, and questions about your workspace data answered in place.",
       },
     ],
     cards: [
       {
-        title: "Know what customers keep asking",
-        body: "Insights group repeated requests and flag help-center gaps worth an article.",
+        title: "Fills its own gaps",
+        body: "Questions the AI couldn't answer wait for review, so your team can answer once and teach it.",
       },
       {
-        title: "Give it a playbook",
-        body: "Guidance and skills describe how your team works. The assistant follows them.",
+        title: "Spots feedback in conversations",
+        body: "Autopilot finds feature requests in support threads. Accept each one as a new post or a vote.",
       },
       {
-        title: "Measured before it ships",
-        body: "A built-in evaluation suite scores drafts, summaries and answers against real cases.",
+        title: "Your model, your keys",
+        body: "Bring your own provider. AI stays off until you configure one, and keys never leave the server.",
       },
     ],
   },
@@ -119,7 +125,7 @@ export const home = {
     eyebrow: "One inbox",
     title: "Every conversation in one place",
     description:
-      "Website chat, email, the customer portal, Slack and GitHub land in one shared queue.",
+      "Website chat, email, the customer portal and GitHub issues land in one shared queue.",
     points: [
       {
         title: "A messenger that looks like yours",
@@ -132,8 +138,8 @@ export const home = {
         href: "/product/inbox",
       },
       {
-        title: "Where your users already are",
-        body: "Bring Slack threads and GitHub issues into the inbox without copy and paste.",
+        title: "GitHub issues as conversations",
+        body: "Connect a repository and its issues arrive in the inbox next to everything else.",
         href: links.integrations,
       },
       {
@@ -142,7 +148,8 @@ export const home = {
         href: links.api,
       },
     ],
-    code: `curl -X POST "$API/quills-public/$WORKSPACE/support/tickets" \\
+    code: `curl -X POST "$API/quills/$WORKSPACE_ID/tickets" \\
+  -H "Authorization: Bearer $API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "title": "Can I export my data?" }'`,
   },
@@ -163,11 +170,11 @@ export const home = {
       },
       {
         label: "Task",
-        body: "Linked work in a project board, Gantt chart or GitHub.",
+        body: "Create or link a task in your project boards.",
       },
       {
         label: "Changelog",
-        body: "Ship it and notify every voter and subscriber.",
+        body: "Publish the entry and notify subscribers.",
       },
     ],
   },
@@ -176,48 +183,52 @@ export const home = {
     title: "Less clicking, more resolving",
     cards: [
       {
-        tag: "Macros",
-        title: "Run a playbook in one click",
-        body: "Canned replies and macros that reply, tag and assign together.",
+        tag: "Triage",
+        title: "Sort new requests in one place",
+        body: "A triage queue for incoming feedback, and inbox views for mine, unassigned, open and queued.",
       },
       {
-        tag: "Automation",
-        title: "Or let it run on its own",
-        body: "Visual workflows with triggers, conditions and a history of every run.",
+        tag: "Duplicates",
+        title: "Catch repeats before they pile up",
+        body: "Duplicate detection suggests merges, so one request keeps all its votes.",
       },
       {
-        tag: "SLA",
-        title: "Never miss a promise",
-        body: "SLA policies, office hours, away replies and wait estimates.",
+        tag: "Collision",
+        title: "Never reply over a teammate",
+        body: "See who is viewing and replying, and get a warning before a note goes to a customer.",
       },
     ],
+    apiNote:
+      "Macros, automation workflows and SLA policies are available through the REST API.",
   },
   helpCenter: {
     eyebrow: "Help center",
     title: "The best conversation is the one nobody had to start",
     description:
-      "A knowledge base customers can search at any hour, kept fresh for you.",
+      "A public knowledge base customers can browse and search at any hour.",
     points: [
       {
         title: "Every article in every language",
-        body: "Collections, translations per locale and redirects when you reorganise.",
+        body: "Collections, a page per locale, and redirects that keep old links working.",
       },
       {
         title: "On your own domain",
-        body: "Custom domain and branding, so it looks like the rest of your site.",
+        body: "Custom domain, branding and languages, set from your workspace settings.",
       },
       {
-        title: "Answers, not just search",
-        body: "AI answers in the widget, search insights and freshness alerts.",
+        title: "Feeds the assistant",
+        body: "Articles become knowledge the AI uses to answer widget conversations.",
       },
       {
-        title: "Learns what's missing",
-        body: "Article ratings and searches with no results show where to write next.",
+        title: "Suggested while customers write",
+        body: "Relevant articles appear as customers type a question or post feedback.",
       },
     ],
+    apiNote:
+      "Articles and collections are written and managed through the REST API.",
     status: {
       title: "Plus a status page",
-      body: "Components, incidents, scheduled maintenance and subscriber updates, from the same workspace.",
+      body: "A public page with current status, incident history and upcoming maintenance, in the same workspace. Incidents are posted through the API.",
     },
   },
   useCases: {
@@ -230,8 +241,8 @@ export const home = {
         heading: "Answer fast, then fix the cause.",
         bullets: [
           "Messenger, email and portal in one queue",
-          "AI drafts grounded in your docs",
-          "Escalate a bug to a linked task in one step",
+          "AI answers in the widget, with a clean handoff",
+          "Link requests to tasks in your project boards",
         ],
         href: "/guides/project-management-for-software-teams",
       },
@@ -252,7 +263,7 @@ export const home = {
         heading: "One workspace per client, nothing leaks.",
         bullets: [
           "Separate workspaces and portals",
-          "Branded help center on the client's domain",
+          "Branded portal on the client's domain",
           "Time entries on every task",
         ],
         href: "/guides/project-management-for-agencies",
@@ -289,7 +300,7 @@ export const home = {
       "Audit log",
       "GDPR export and erasure",
       "Retention policies",
-      "Workspace isolation in the database",
+      "Row-level security for support data",
     ],
   },
   closing: {

@@ -69,7 +69,11 @@ export function Hero() {
 
         <FadeIn delay={180} className="mt-14">
           <Tabs defaultValue="inbox" className="gap-6">
-            <TabsList className="mx-auto max-w-full overflow-x-auto text-muted-foreground">
+            <TabsList
+              variant="underline"
+              aria-label="Product areas"
+              className="mx-auto max-w-full overflow-x-auto text-muted-foreground"
+            >
               {home.tabs.map((tab) => (
                 <TabsTab key={tab.id} value={tab.id} className="px-3">
                   {tab.label}

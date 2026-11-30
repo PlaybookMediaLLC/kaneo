@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { MockFrame } from "../mock-frame";
-import { conversations, draft, thread } from "./data";
+import { conversations, summary, thread } from "./data";
 
 export function InboxMock() {
   return (
@@ -53,9 +53,9 @@ export function InboxMock() {
           <div className="mt-auto rounded-lg border bg-background p-3">
             <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-primary">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              Copilot draft
+              AI summary
             </p>
-            <p className="mt-2 text-sm leading-relaxed">{draft}</p>
+            <p className="mt-2 text-sm leading-relaxed">{summary}</p>
           </div>
         </div>
       </div>

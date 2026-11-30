@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// Window chrome shared by every product mock: hairline border, one soft shadow.
+// Window chrome shared by every product mock. It is a figure so screen readers
+// announce the contents as sample data, not as a working app.
 export function MockFrame({
   title,
   children,
@@ -12,14 +13,20 @@ export function MockFrame({
   className?: string;
 }) {
   return (
-    <div
+    <figure
       className={cn(
         "overflow-hidden rounded-xl border bg-card shadow-[0_24px_48px_-24px_rgb(31_30_28/0.18)]",
         className,
       )}
     >
-      <div className="flex h-9 items-center gap-2 border-b px-3">
-        <span className="flex gap-1.5" aria-hidden="true">
+      <figcaption className="sr-only">
+        Sample {title} screen with example data
+      </figcaption>
+      <div
+        className="flex h-9 items-center gap-2 border-b px-3"
+        aria-hidden="true"
+      >
+        <span className="flex gap-1.5">
           <span className="size-2.5 rounded-full bg-stone-200 dark:bg-graphite-700" />
           <span className="size-2.5 rounded-full bg-stone-200 dark:bg-graphite-700" />
           <span className="size-2.5 rounded-full bg-stone-200 dark:bg-graphite-700" />
@@ -29,6 +36,6 @@ export function MockFrame({
         </span>
       </div>
       {children}
-    </div>
+    </figure>
   );
 }

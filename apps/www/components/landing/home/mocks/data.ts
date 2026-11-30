@@ -15,8 +15,8 @@ export const conversations = [
     unread: true,
   },
   {
-    name: "#acme-support",
-    channel: "Slack",
+    name: "Priya Nair",
+    channel: "Portal",
     preview: "SSO login loops after the update",
     time: "1h",
     unread: false,
@@ -41,8 +41,8 @@ export const thread = [
   },
 ];
 
-export const draft =
-  "Yes. Go to Settings → Data and choose Export. You'll get a ZIP with every conversation, contact and article within a few minutes.";
+export const summary =
+  "Customer on the annual plan wants a full data export before the Dec 12 renewal. No open issues on the account.";
 
 export const assistantChat = [
   { from: "customer", text: "How do I add a teammate to my workspace?" },
@@ -83,7 +83,7 @@ export const statusComponents = [
   { name: "Web app", state: "Operational" },
   { name: "API", state: "Operational" },
   { name: "Email delivery", state: "Operational" },
-  { name: "Database", state: "Maintenance" },
+  { name: "Database", state: "Operational" },
 ];
 
 export const changelog = [

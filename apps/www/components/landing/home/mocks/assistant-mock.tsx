@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, ShieldCheck } from "lucide-react";
+import { BookOpen, CheckCircle2, UserRound } from "lucide-react";
 import { MockFrame } from "../mock-frame";
 import { assistantChat, sources } from "./data";
 
@@ -34,14 +34,17 @@ export function AssistantMock() {
           Resolved without a handoff
         </p>
         <div className="mt-auto flex items-start gap-3 rounded-lg border p-3">
-          <ShieldCheck
+          <UserRound
             className="mt-0.5 size-4 shrink-0 text-primary"
             aria-hidden="true"
           />
           <div>
-            <p className="text-sm font-medium">Refund request needs approval</p>
+            <p className="text-sm font-medium">
+              Billing question handed to the team
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              The assistant prepared it and is waiting for a teammate.
+              It had no source for this, so it left a private note for a
+              teammate.
             </p>
           </div>
         </div>

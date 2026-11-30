@@ -1,4 +1,5 @@
 import { ArrowRight, Check } from "lucide-react";
+import { ApiList } from "@/components/landing/api-list";
 import { FadeIn } from "@/components/landing/fade-in";
 import { Footer } from "@/components/landing/footer";
 import { ClosingCta } from "@/components/landing/home/closing-cta";
@@ -101,17 +102,20 @@ export function FeaturePage({ page }: { page: ProductPage }) {
               >
                 What's included
               </h2>
-              <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-                {page.capabilities.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-sm">
-                    <Check
-                      className="mt-0.5 size-4 shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <div>
+                <ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {page.capabilities.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm">
+                      <Check
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <ApiList items={page.api} />
+              </div>
             </div>
           </section>
         </SectionSeparator>

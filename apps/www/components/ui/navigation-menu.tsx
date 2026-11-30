@@ -66,7 +66,7 @@ function NavigationMenuTrigger({
     <NavigationMenuPrimitive.Trigger
       data-slot="navigation-menu-trigger"
       className={cn(
-        "inline-flex h-8 items-center justify-center gap-1.5 rounded-none bg-transparent px-2 py-1.5 font-medium text-muted-foreground text-sm transition-colors duration-200 hover:text-foreground data-[state=open]:text-foreground [&[data-state=open]>svg]:rotate-180",
+        "inline-flex h-8 items-center justify-center gap-1.5 rounded-none bg-transparent px-2 py-1.5 font-medium text-muted-foreground text-sm outline-none transition-colors duration-200 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:text-foreground [&[data-state=open]>svg]:rotate-180",
         className,
       )}
       {...props}
@@ -104,7 +104,7 @@ function NavigationMenuLink({
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "block select-none rounded-none px-2 py-1.5 text-muted-foreground text-sm no-underline outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus:bg-accent/50 focus:text-foreground",
+        "block select-none rounded-none px-2 py-1.5 text-muted-foreground text-sm no-underline outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus:bg-accent/50 focus:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2",
         className,
       )}
       {...props}

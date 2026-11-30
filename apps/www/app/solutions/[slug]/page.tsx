@@ -27,7 +27,7 @@ export async function generateMetadata({
   const solution = find((await params).slug);
   if (!solution) return {};
   return withSocialMetadata({
-    title: `For ${solution.label.toLowerCase()}`,
+    title: `For ${solution.label}`,
     description: `${solution.heading} ${solution.bullets.join(". ")}.`,
     alternates: { canonical: solutionPath(solution.id) },
   });

@@ -11,7 +11,7 @@ import { appStoreUrl } from "@/lib/product";
 export const metadata: Metadata = withSocialMetadata({
   title: "iPhone and iPad app",
   description:
-    "Boards, task details, My tasks, your inbox and activity on iPhone and iPad, with Kaneo Cloud or your own server.",
+    "Boards, task details, My tasks, notifications and activity on iPhone and iPad, with Kaneo Cloud or your own server.",
   alternates: { canonical: "/mobile" },
 });
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = withSocialMetadata({
 const points = [
   {
     title: "Your work, away from your desk",
-    body: "Boards, task details, My tasks, your inbox and activity. Descriptions save as you type.",
+    body: "Boards, task details, My tasks, notifications and activity. Descriptions save as you type.",
   },
   {
     title: "Cloud or self-hosted",

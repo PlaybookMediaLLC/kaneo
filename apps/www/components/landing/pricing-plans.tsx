@@ -44,7 +44,7 @@ const plans: Plan[] = [
     monthly: SELF_HOSTED,
     annual: SELF_HOSTED,
     features: [
-      "Every feature, no tiers",
+      "Every web app feature",
       "Docker Compose or Helm",
       "Your data stays on your servers",
       "Community support",

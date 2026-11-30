@@ -1,5 +1,6 @@
 import { ArrowUpRight, Check } from "lucide-react";
 import type { Metadata } from "next";
+import { ApiList } from "@/components/landing/api-list";
 import { Footer } from "@/components/landing/footer";
 import { ClosingCta } from "@/components/landing/home/closing-cta";
 import { Navbar } from "@/components/landing/navbar";
@@ -77,6 +78,7 @@ export default function FeaturesPage() {
                     </li>
                   ))}
                 </ul>
+                <ApiList items={group.api ?? []} />
               </section>
             ))}
           </div>

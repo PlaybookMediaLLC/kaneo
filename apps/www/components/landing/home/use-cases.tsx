@@ -24,6 +24,7 @@ export function UseCases({ index, total }: { index: number; total: number }) {
         <Tabs defaultValue={copy.tabs[0].id} className="mt-10 gap-6">
           <TabsList
             variant="underline"
+            aria-label="Use cases"
             className="w-full justify-start overflow-x-auto border-b text-muted-foreground"
           >
             {copy.tabs.map((tab, tabIndex) => (
@@ -32,7 +33,10 @@ export function UseCases({ index, total }: { index: number; total: number }) {
                 value={tab.id}
                 className="grow-0 gap-2 px-3"
               >
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="font-mono text-[11px] text-muted-foreground"
+                >
                   {String(tabIndex + 1).padStart(2, "0")}
                 </span>
                 {tab.label}
