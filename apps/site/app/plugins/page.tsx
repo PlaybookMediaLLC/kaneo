@@ -11,7 +11,7 @@ import { withSocialMetadata } from "@/lib/metadata";
 import { catalogPlugins, pluginLinks } from "@/lib/plugins";
 
 export const metadata: Metadata = withSocialMetadata({
-  title: "Plugins",
+  title: "Plugin Catalog",
   description:
     "Community plugins for self-hosted Kaneo. Add views, task panels, pages, and commands to your instance, or build a plugin and get it listed.",
   alternates: { canonical: "/plugins" },

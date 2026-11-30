@@ -648,3 +648,32 @@ test("package metadata rewrites workspace:* dependencies with configured npmScop
     brand.npmScope = originalScope;
   }
 });
+
+test("brandMarkdown keeps internal heading anchors aligned with branded headings without altering cross-page CLI anchors or fenced code", async () => {
+  const { brandMarkdown } = await import("./markdown.mjs");
+  const rendered = brandMarkdown(
+    [
+      "See [startup checks](#what-kaneo-checks-at-startup), [comment](#configure-kaneo), and [`kaneo task repeat`](/cli/reference#kaneo-task-repeat).",
+      "",
+      "```md",
+      "# Configure Kaneo",
+      "Example: [startup checks](#what-kaneo-checks-at-startup)",
+      "```",
+      "",
+      "## What Kaneo checks at startup",
+      "",
+    ].join("\n"),
+  );
+  const slug = brand.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  assert.match(rendered, new RegExp(`\\(#what-${slug}-checks-at-startup\\)`));
+  assert.match(rendered, /\[comment\]\(#configure-kaneo\)/);
+  assert.match(
+    rendered,
+    /Example: \[startup checks\]\(#what-kaneo-checks-at-startup\)/,
+  );
+  assert.match(rendered, /\(\/cli\/reference#kaneo-task-repeat\)/);
+  assert.match(rendered, new RegExp(`## What ${brand.name} checks at startup`));
+});

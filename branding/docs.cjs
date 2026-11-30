@@ -39,11 +39,65 @@ function brandDocsConfig(config) {
   return result;
 }
 
+function headingSlug(text) {
+  return text
+    .toLowerCase()
+    .replace(/[`*_~[\]()]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+function mapOutsideCodeFences(text, transformLine) {
+  let fenceChar = null;
+  let fenceLength = 0;
+  return text
+    .split("\n")
+    .map((line) => {
+      const openOrClose = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+      if (openOrClose) {
+        const marker = openOrClose[1];
+        if (!fenceChar) {
+          fenceChar = marker[0];
+          fenceLength = marker.length;
+          return line;
+        }
+        if (
+          marker[0] === fenceChar &&
+          marker.length >= fenceLength &&
+          /^\s*$/.test(line.slice(openOrClose[0].length))
+        ) {
+          fenceChar = null;
+          fenceLength = 0;
+          return line;
+        }
+      }
+      return fenceChar ? line : transformLine(line);
+    })
+    .join("\n");
+}
+
 function brandMarkdown(source) {
   const markdown = brand.npmScope
     ? source
     : source.replace(/\n## Install with npm[\s\S]*?(?=\n## |$)/g, "");
-  return brandText(
+  const anchorMap = new Map();
+  mapOutsideCodeFences(markdown, (line) => {
+    const match = line.match(/^#{1,6}\s+(.+)$/);
+    if (match) {
+      const rawHeading = match[1].trim();
+      const brandedHeading = brandText(rawHeading);
+      if (brandedHeading !== rawHeading) {
+        const fromSlug = headingSlug(rawHeading);
+        const toSlug = headingSlug(brandedHeading);
+        if (fromSlug && toSlug && fromSlug !== toSlug) {
+          anchorMap.set(fromSlug, toSlug);
+        }
+      }
+    }
+    return line;
+  });
+  const branded = brandText(
     markdown
       .replace(
         /^.*id6828574501.*$/gm,
@@ -64,6 +118,13 @@ function brandMarkdown(source) {
         /^.*\]\([^)]*\/(?:installation\/drim(?:-migration)?|deployments\/railway)[^)]*\).*(?:\n|$)/gm,
         "",
       ),
+  );
+  if (anchorMap.size === 0) return branded;
+  return mapOutsideCodeFences(branded, (line) =>
+    line.replace(/\]\(#([^)\s]+)\)/g, (match, fragment) => {
+      const mapped = anchorMap.get(fragment);
+      return mapped ? `](#${mapped})` : match;
+    }),
   );
 }
 

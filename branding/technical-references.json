@@ -6863,7 +6863,7 @@
 	},
 	{
 		"file": "apps/docs/core/plugins/index.mdx",
-		"value": "`kaneo plugin check` runs the [startup checks](#what-kaneo-checks-at-startup) against the folder without starting {{productName}} or connecting to the database:",
+		"value": "`kaneo plugin check` runs the [startup checks](#what-{{productName}}-checks-at-startup) against the folder without starting {{productName}} or connecting to the database:",
 		"term": "kaneo",
 		"reason": "Documented upstream CLI command, plugin configuration filename, environment variable, or SDK API identifier; preserve deployment and plugin compatibility."
 	},

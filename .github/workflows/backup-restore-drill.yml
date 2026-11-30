@@ -61,6 +61,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build API workspace dependencies
+        run: pnpm --filter "@kaneo/api^..." build
+
       - name: Run self-hosting, local storage, doctor, and rollback migration suite
         env:
           QUILLS_TEST_DATABASE_URL: postgres://kaneo:kaneo-drill-password@127.0.0.1:5432/kaneo_drill
