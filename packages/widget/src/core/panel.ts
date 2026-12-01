@@ -6,6 +6,8 @@ export interface PanelOptions {
   widgetUrl: string;
   placement: "left" | "right";
   defaultBoard?: string;
+  allowedBoards?: string[];
+  changelogCategories?: string[];
   showCloseButton?: boolean;
   locale?: string;
   /** Renders the panel inside this element, always open, instead of floating. */
@@ -50,13 +52,15 @@ function frameTitle(locale: string | undefined): string {
 export function createPanel(opts: PanelOptions): PanelHandle {
   ensureStyles(opts.placement);
 
-  const params: string[] = [];
-  if (opts.defaultBoard)
-    params.push(`board=${encodeURIComponent(opts.defaultBoard)}`);
-  if (opts.showCloseButton) params.push("showClose=1");
-  if (opts.container) params.push("inline=1");
-  if (opts.locale) params.push(`locale=${encodeURIComponent(opts.locale)}`);
-  const url = opts.widgetUrl + (params.length ? "?" + params.join("&") : "");
+  const params = new URLSearchParams();
+  if (opts.defaultBoard) params.set("board", opts.defaultBoard);
+  for (const b of opts.allowedBoards ?? []) params.append("boardScope", b);
+  for (const c of opts.changelogCategories ?? []) params.append("category", c);
+  if (opts.showCloseButton) params.set("showClose", "1");
+  if (opts.container) params.set("inline", "1");
+  if (opts.locale) params.set("locale", opts.locale);
+  const qs = params.toString();
+  const url = qs ? `${opts.widgetUrl}?${qs}` : opts.widgetUrl;
 
   const backdrop = document.createElement("div");
   backdrop.className = "quackback-backdrop";
@@ -85,12 +89,8 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   (opts.container ?? document.body).appendChild(panel);
 
   const iframe = document.createElement("iframe");
-  Object.assign(iframe.style, {
-    width: "100%",
-    height: "100%",
-    border: "none",
-    colorScheme: "normal",
-  });
+  iframe.style.cssText =
+    "width:100%;height:100%;border:none;color-scheme:normal";
   iframe.setAttribute("src", url);
   iframe.setAttribute("title", title);
   iframe.setAttribute(
@@ -138,6 +138,10 @@ export function createPanel(opts: PanelOptions): PanelHandle {
     { signal: listeners.signal },
   );
 
+  const toggle = (cls: string, on: boolean) => {
+    panel.classList.toggle(cls, on);
+    backdrop.classList.toggle(cls, on);
+  };
   return {
     iframe,
     show() {
@@ -150,11 +154,9 @@ export function createPanel(opts: PanelOptions): PanelHandle {
           : null;
       panel.inert = false;
       panel.setAttribute("aria-modal", "true");
-      panel.classList.remove("quackback-closing");
-      backdrop.classList.remove("quackback-closing");
+      toggle("quackback-closing", false);
       void panel.offsetHeight; // force reflow
-      panel.classList.add("quackback-open");
-      backdrop.classList.add("quackback-open");
+      toggle("quackback-open", true);
       iframe.focus();
     },
     hide() {
@@ -164,14 +166,9 @@ export function createPanel(opts: PanelOptions): PanelHandle {
       clearTimeout(closeTimer);
       panel.inert = true;
       panel.setAttribute("aria-modal", "false");
-      panel.classList.remove("quackback-open");
-      panel.classList.add("quackback-closing");
-      backdrop.classList.remove("quackback-open");
-      backdrop.classList.add("quackback-closing");
-      closeTimer = setTimeout(() => {
-        panel.classList.remove("quackback-closing");
-        backdrop.classList.remove("quackback-closing");
-      }, 300);
+      toggle("quackback-open", false);
+      toggle("quackback-closing", true);
+      closeTimer = setTimeout(() => toggle("quackback-closing", false), 300);
     },
     setExpanded(expanded) {
       panel.classList.toggle("quackback-expanded", expanded);

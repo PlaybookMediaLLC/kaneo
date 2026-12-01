@@ -43,6 +43,33 @@ export async function taskProjectId(workspaceId: string, taskId: string) {
   return task.projectId;
 }
 
+/** Verifies every supplied task belongs to this workspace and a project the caller can open. 404 otherwise. */
+export async function assertAccessibleTaskIds(
+  workspaceId: string,
+  userId: string,
+  taskIds: readonly string[],
+) {
+  const uniqueIds = [...new Set(taskIds.filter(Boolean))];
+  if (!uniqueIds.length) return;
+  const accessible = new Set(await accessibleProjectIds(workspaceId, userId));
+  const rows = await platformDb
+    .select({ id: taskTable.id, projectId: taskTable.projectId })
+    .from(taskTable)
+    .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+    .where(
+      and(
+        inArray(taskTable.id, uniqueIds),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    );
+  if (
+    rows.length !== uniqueIds.length ||
+    rows.some((row) => !accessible.has(row.projectId))
+  ) {
+    throw new HTTPException(404, { message: "Task not found" });
+  }
+}
+
 /**
  * The workspace of a task that is in a done column now (task sync, RFC 0003 D12). With
  * `workspaceId`, the task must also be in that workspace. Undefined for a task that is not done,

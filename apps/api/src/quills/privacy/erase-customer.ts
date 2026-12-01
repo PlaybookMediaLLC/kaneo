@@ -1,8 +1,9 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { PrincipalId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import type { Database, QuillsActor } from "../framework/define-route";
+import { lockIdentifyKeys } from "../framework/audience";
 import {
   apiRouter,
   nullableResponseTimestamp,
@@ -30,6 +31,7 @@ import { emailLog } from "../../database/quills/schema/email-log";
 import { files } from "../../database/quills/schema/files";
 import { helpCenterArticleFeedback } from "../../database/quills/schema/kb";
 import { knowledgeSources } from "../../database/quills/schema/knowledge-suggestions";
+import { kvStore, presenceStream } from "../../database/quills/schema/kv";
 import {
   inAppNotifications,
   notificationPreferences,
@@ -64,6 +66,8 @@ import {
   visitorDevices,
 } from "../../database/quills/schema/visitor-analytics";
 import { defineQuillsRoute } from "../framework/define-route";
+import { typingKey } from "../support/customer/model";
+import { portalLinkKey } from "../widget/portal-link";
 import { snapshotConversationsIntoDailyStats } from "./stats-snapshot";
 import { getOrCreateDeletedPrincipal, hashSubjectEmail } from "./tombstone";
 
@@ -87,44 +91,115 @@ export type EraseCustomerResult = {
 const countRows = (res: { rowCount?: number | null } | unknown[]) =>
   Array.isArray(res) ? res.length : (res.rowCount ?? 0);
 
+async function isTeammateAccount(tx: Database, kaneoUserId: string | null) {
+  if (!kaneoUserId) return false;
+  const [member] = await tx
+    .select({ id: principal.id })
+    .from(principal)
+    .where(eq(principal.kaneoUserId, kaneoUserId))
+    .limit(1);
+  return Boolean(member);
+}
+
 /**
  * Erases a customer across every Quills table in a single workspace-scoped transaction (#329).
- * Acquires a per-subject advisory lock, re-attributes or deletes structural records (so
- * ON DELETE RESTRICT FKs never block), clears PII/content/embeddings/files (triggering shared
- * storage cleanup), and stores a non-PII compliance receipt in `quills.privacy_requests`.
+ * Acquires locks in global acyclic order (`sub` -> `email` -> `quills-privacy-subject` ->
+ * `customer_identity` -> `principal` -> `kv_store` -> `tombstone`), scrubs PII/content/files/
+ * DSAR exports/kv_store/presence, and stores a non-PII compliance receipt in `quills.privacy_requests`.
  */
 export async function eraseCustomerInTx(
   tx: Database,
   subjectPrincipalId: PrincipalId,
   options: EraseCustomerOptions,
 ): Promise<EraseCustomerResult> {
-  // Serialize concurrent erasure/export attempts for this principal inside this transaction.
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtext('quills-privacy-subject'), hashtext(${subjectPrincipalId}))`,
-  );
-
-  const [subject] = await tx
+  // Unlocked pre-read so we can acquire advisory locks in canonical (sub -> email -> subject) order.
+  const [pre] = await tx
     .select({
-      id: principal.id,
       userId: principal.userId,
-      kaneoUserId: principal.kaneoUserId,
       contactEmail: principal.contactEmail,
       email: user.email,
+      externalId: user.externalId,
     })
     .from(principal)
     .leftJoin(user, eq(user.id, principal.userId))
     .where(eq(principal.id, subjectPrincipalId))
     .limit(1);
 
-  if (!subject) {
-    throw new HTTPException(404, { message: "Customer not found" });
-  }
-  if (subject.kaneoUserId) {
-    throw new HTTPException(409, {
-      message:
-        "Teammates are managed through workspace membership, not customer erasure",
+  if (pre) {
+    await lockIdentifyKeys(tx, {
+      sub: pre.externalId,
+      email: pre.email ?? pre.contactEmail,
     });
   }
+
+  // Serialize concurrent erasure/export attempts for this principal inside this transaction.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext('quills-privacy-subject'), hashtext(${subjectPrincipalId}))`,
+  );
+
+  // Canonical row-lock order: customer_identity FOR UPDATE before principal FOR UPDATE.
+  if (pre?.userId) {
+    await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, pre.userId))
+      .for("update");
+  }
+
+  const [subjectRow] = await tx
+    .select({
+      id: principal.id,
+      userId: principal.userId,
+      kaneoUserId: principal.kaneoUserId,
+      role: principal.role,
+      type: principal.type,
+      serviceMetadata: principal.serviceMetadata,
+      contactEmail: principal.contactEmail,
+    })
+    .from(principal)
+    .where(eq(principal.id, subjectPrincipalId))
+    .for("update")
+    .limit(1);
+
+  if (!subjectRow) {
+    throw new HTTPException(404, { message: "Customer not found" });
+  }
+
+  const [customerRow] = subjectRow.userId
+    ? await tx
+        .select({
+          id: user.id,
+          email: user.email,
+          kaneoUserId: user.kaneoUserId,
+        })
+        .from(user)
+        .where(eq(user.id, subjectRow.userId))
+        .for("update")
+        .limit(1)
+    : [];
+
+  const isTombstone =
+    (subjectRow.serviceMetadata as { tombstone?: unknown } | null)
+      ?.tombstone === true;
+  if (
+    subjectRow.kaneoUserId !== null ||
+    subjectRow.role !== "user" ||
+    (subjectRow.type !== "user" && subjectRow.type !== "anonymous") ||
+    isTombstone ||
+    (await isTeammateAccount(tx, customerRow?.kaneoUserId ?? null))
+  ) {
+    throw new HTTPException(409, {
+      message:
+        "Teammates, service accounts, and system tombstones cannot be erased through customer erasure",
+    });
+  }
+
+  const subject = {
+    id: subjectRow.id,
+    userId: subjectRow.userId,
+    contactEmail: subjectRow.contactEmail,
+    email: customerRow?.email ?? null,
+  };
 
   const emails = [
     ...new Set(
@@ -134,7 +209,6 @@ export async function eraseCustomerInTx(
     ),
   ];
   const emailHash = hashSubjectEmail(emails[0] ?? null);
-  const tombstoneId = await getOrCreateDeletedPrincipal(tx);
   const mode = options.mode;
 
   // Locate every conversation owned by this customer.
@@ -164,6 +238,42 @@ export async function eraseCustomerInTx(
         : eq(conversationMessages.principalId, subjectPrincipalId),
     );
   const messageIds = subjectMessages.map((row) => row.id);
+
+  // 0. Scrub presence_stream and kv_store BEFORE acquiring the tombstone principal
+  // so the runtime lock order stays strictly: customer_identity -> principal -> kv_store -> tombstone.
+  await tx
+    .delete(presenceStream)
+    .where(eq(presenceStream.principalId, subjectPrincipalId));
+
+  await tx.delete(kvStore).where(eq(kvStore.principalId, subjectPrincipalId));
+
+  const legacyExactKeys = [
+    `contact-email:sends:${subjectPrincipalId}`,
+    `contact-email:current:${subjectPrincipalId}`,
+    `contact-email:change:${subjectPrincipalId}`,
+    ...emails.map((address) => portalLinkKey(address)),
+    ...conversationIds.flatMap((cid) => [
+      typingKey(cid, "visitor"),
+      typingKey(cid, "agent"),
+    ]),
+  ];
+  await tx
+    .delete(kvStore)
+    .where(
+      and(
+        isNull(kvStore.principalId),
+        eq(kvStore.workspaceKey, "_"),
+        or(
+          inArray(kvStore.key, legacyExactKeys),
+          sql`starts_with(${kvStore.key}, ${`receipt:post:${subjectPrincipalId}:`})`,
+          sql`starts_with(${kvStore.key}, ${`receipt:comment:${subjectPrincipalId}:`})`,
+          sql`starts_with(${kvStore.key}, ${`support:receipt:${subjectPrincipalId}:`})`,
+          sql`${kvStore.value}->>'principalId' = ${subjectPrincipalId}`,
+        ),
+      ),
+    );
+
+  const tombstoneId = await getOrCreateDeletedPrincipal(tx);
 
   // 1. Delete files uploaded by the customer or attached to their messages (triggers storage_cleanup).
   const deletedFiles = await tx
@@ -502,6 +612,23 @@ export async function eraseCustomerInTx(
     .where(or(...emailLogConditions))
     .returning({ id: emailLog.id });
 
+  // 4b. Scrub DSAR access exports (triggering S3 deletion via storage trigger) and cancel active export jobs.
+  await tx
+    .update(privacyRequests)
+    .set({
+      exportS3Key: null,
+      exportFileName: null,
+      exportExpiresAt: null,
+      status: sql`CASE WHEN ${privacyRequests.status} IN ('pending', 'running') THEN 'failed' ELSE ${privacyRequests.status} END`,
+      error: sql`CASE WHEN ${privacyRequests.status} IN ('pending', 'running') THEN 'Subject erased' ELSE ${privacyRequests.error} END`,
+    })
+    .where(
+      and(
+        eq(privacyRequests.subjectPrincipalId, subjectPrincipalId),
+        eq(privacyRequests.type, "access"),
+      ),
+    );
+
   // 5. Delete the principal and customer_identity rows (triggers storage cleanup for avatar_key & image_key).
   await tx.delete(principal).where(eq(principal.id, subjectPrincipalId));
   if (subject.userId) {
@@ -632,6 +759,208 @@ const eraseCustomerRoute = defineQuillsRoute({
   },
 });
 
-export default apiRouter<BaseVariables & { workspaceId: string }>().openapi(
-  ...eraseCustomerRoute,
-);
+const eraseCustomerByExternalIdRoute = defineQuillsRoute({
+  method: "post",
+  path: "/privacy/erasure/by-external-id",
+  operationId: "eraseQuillsCustomerByExternalId",
+  summary: "Erase a customer's personal data across Quills by host externalId",
+  description:
+    "Requires quills:manage_settings. Resolves the workspace-scoped customer by externalId in a single locked transaction and erases all PII, sessions, and exports. Set idempotent: true for background worker retries so missing/already-erased subjects return 200 already_erased without creating duplicate receipts.",
+  action: "manage_settings",
+  body: z.object({
+    externalId: z.string().trim().min(1).max(255),
+    mode: z.enum(["anonymize", "delete"]).default("anonymize"),
+    idempotent: z.boolean().default(false),
+  }),
+  response: z.object({
+    requestId: z.string().nullable(),
+    mode: z.enum(["anonymize", "delete"]),
+    subjectDigest: z.string().nullable(),
+    status: z.enum(["completed", "already_erased"]),
+    summary: privacySummarySchema.nullable(),
+    completedAt: nullableResponseTimestamp,
+    createdAt: nullableResponseTimestamp,
+  }),
+  responseDescription:
+    "Non-PII compliance receipt or already_erased status when idempotent: true",
+  errors: {
+    404: "Customer not found (when idempotent is false)",
+    409: "Teammates, service accounts, and system tombstones cannot be erased",
+  },
+  event: (_input, result) =>
+    result.status === "completed" &&
+    result.requestId !== null &&
+    result.summary !== null
+      ? {
+          type: "privacy.customer_erased",
+          entityType: "privacy_request",
+          entityId: result.requestId,
+          payload: {
+            mode: result.mode,
+            conversations: String(result.summary.conversations ?? 0),
+            messages: String(result.summary.messages ?? 0),
+            files: String(result.summary.files ?? 0),
+          },
+        }
+      : false,
+  handler: async ({ db: tx, actor, body }) => {
+    // Canonical lock order: sub -> email -> (quills-privacy-subject ->) customer_identity FOR UPDATE.
+    await lockIdentifyKeys(tx, { sub: body.externalId });
+
+    const [lookup] = await tx
+      .select({
+        userId: user.id,
+        email: user.email,
+        principalId: principal.id,
+        contactEmail: principal.contactEmail,
+      })
+      .from(user)
+      .leftJoin(principal, eq(principal.userId, user.id))
+      .where(eq(user.externalId, body.externalId))
+      .limit(1);
+
+    const lockEmail = lookup?.email ?? lookup?.contactEmail ?? null;
+    if (lockEmail) {
+      await lockIdentifyKeys(tx, { email: lockEmail });
+    }
+
+    // Re-read after both advisory locks in case a concurrent identify/link committed before email lock.
+    const [resolved] = await tx
+      .select({
+        userId: user.id,
+        principalId: principal.id,
+      })
+      .from(user)
+      .leftJoin(principal, eq(principal.userId, user.id))
+      .where(eq(user.externalId, body.externalId))
+      .limit(1);
+
+    if (!resolved) {
+      if (body.idempotent) {
+        return {
+          requestId: null,
+          mode: body.mode,
+          subjectDigest: null,
+          status: "already_erased" as const,
+          summary: null,
+          completedAt: null,
+          createdAt: null,
+        };
+      }
+      throw new HTTPException(404, { message: "Customer not found" });
+    }
+
+    if (resolved.principalId) {
+      return eraseCustomerInTx(tx, resolved.principalId, {
+        mode: body.mode,
+        actor,
+      });
+    }
+
+    const [matchedUser] = await tx
+      .select({
+        id: user.id,
+        email: user.email,
+        kaneoUserId: user.kaneoUserId,
+      })
+      .from(user)
+      .where(eq(user.id, resolved.userId))
+      .for("update")
+      .limit(1);
+
+    if (!matchedUser) {
+      if (body.idempotent) {
+        return {
+          requestId: null,
+          mode: body.mode,
+          subjectDigest: null,
+          status: "already_erased" as const,
+          summary: null,
+          completedAt: null,
+          createdAt: null,
+        };
+      }
+      throw new HTTPException(404, { message: "Customer not found" });
+    }
+
+    // Orphaned customer_identity (no principal row yet): enforce teammate guard and scrub email PII.
+    if (await isTeammateAccount(tx, matchedUser.kaneoUserId)) {
+      throw new HTTPException(409, {
+        message:
+          "Teammates, service accounts, and system tombstones cannot be erased through customer erasure",
+      });
+    }
+
+    const normalizedEmail = matchedUser.email?.trim().toLowerCase() ?? null;
+    const emailHash = hashSubjectEmail(normalizedEmail);
+    let emailLogsCount = 0;
+    if (normalizedEmail) {
+      await tx
+        .delete(portalInvites)
+        .where(sql`lower(${portalInvites.email}) = ${normalizedEmail}`);
+      const delEmails = await tx
+        .delete(emailLog)
+        .where(sql`lower(${emailLog.address}) = ${normalizedEmail}`)
+        .returning({ id: emailLog.id });
+      emailLogsCount = delEmails.length;
+      await tx
+        .delete(kvStore)
+        .where(
+          and(
+            eq(kvStore.workspaceKey, "_"),
+            eq(kvStore.key, portalLinkKey(normalizedEmail)),
+          ),
+        );
+    }
+
+    await tx.delete(user).where(eq(user.id, matchedUser.id));
+
+    const summary: PrivacyRequestSummary = {
+      mode: body.mode,
+      conversations: 0,
+      messages: 0,
+      files: 0,
+      posts: 0,
+      comments: 0,
+      votes: 0,
+      tickets: 0,
+      surveyResponses: 0,
+      aiLogs: 0,
+      emailLogs: emailLogsCount,
+      subscriptions: 0,
+    };
+    const completedAt = new Date();
+    const [receipt] = await tx
+      .insert(privacyRequests)
+      .values({
+        type: "erasure",
+        mode: body.mode,
+        subjectPrincipalId: null,
+        subjectEmailHash: emailHash,
+        status: "completed",
+        requestedByPrincipalId: actor?.principalId ?? null,
+        summary,
+        completedAt,
+      })
+      .returning({
+        id: privacyRequests.id,
+        createdAt: privacyRequests.createdAt,
+      });
+
+    if (!receipt) throw new Error("Failed to record erasure receipt");
+
+    return {
+      requestId: receipt.id,
+      mode: body.mode,
+      subjectDigest: emailHash,
+      status: "completed" as const,
+      summary,
+      completedAt,
+      createdAt: receipt.createdAt,
+    };
+  },
+});
+
+export default apiRouter<BaseVariables & { workspaceId: string }>()
+  .openapi(...eraseCustomerRoute)
+  .openapi(...eraseCustomerByExternalIdRoute);

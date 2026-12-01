@@ -456,6 +456,34 @@
 			"when": 1795820013000,
 			"tag": "0064_verified_releases",
 			"breakpoints": true
+		},
+		{
+			"idx": 65,
+			"version": "7",
+			"when": 1796047906855,
+			"tag": "0065_verified_release_shipped_refs",
+			"breakpoints": true
+		},
+		{
+			"idx": 66,
+			"version": "7",
+			"when": 1796048772260,
+			"tag": "0066_changelog_idempotency_key",
+			"breakpoints": true
+		},
+		{
+			"idx": 67,
+			"version": "7",
+			"when": 1796050535590,
+			"tag": "0067_changelog_scope_reads",
+			"breakpoints": true
+		},
+		{
+			"idx": 68,
+			"version": "7",
+			"when": 1796051632788,
+			"tag": "0068_kv_store_principal_id",
+			"breakpoints": true
 		}
 	]
 }

@@ -17616,6 +17616,92 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "revokeQuillsWidgetSession",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Revoke the caller's current widget bearer session",
+        "description": "Deletes only the caller's own active bearer session from server storage so subsequent requests with that token fail with 401.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Workspace ID or slug"
+            },
+            "required": true,
+            "description": "Workspace ID or slug",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's widget session was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "revoked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account is blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/quills-public/{workspace}/widget/device": {
@@ -18037,6 +18123,16 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18165,6 +18261,16 @@
             "required": true,
             "name": "activityId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18291,6 +18397,16 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18966,6 +19082,16 @@
           {
             "schema": {
               "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "open",
                 "planned",
@@ -19579,6 +19705,16 @@
             },
             "required": true,
             "name": "title",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -22389,6 +22525,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22465,7 +22637,7 @@
           "Quills"
         ],
         "summary": "Mark every changelog entry read for the caller",
-        "description": "Moves the caller's read mark to now. Entries published later count as unread.",
+        "description": "Moves the caller's read mark to now. When categoryIds or categories are supplied, updates only that category scope's read mark without affecting other brands.",
         "security": [],
         "parameters": [
           {
@@ -22479,6 +22651,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22551,7 +22759,7 @@
           "Quills"
         ],
         "summary": "Record that the launcher showed the caller the newest entry",
-        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). The read mark and the unread count do not change.",
+        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). When categoryIds or categories are supplied, updates only that category scope.",
         "security": [],
         "parameters": [
           {
@@ -22565,6 +22773,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22834,6 +23078,42 @@
             "required": false,
             "description": "The reader's language. An entry with a version in this language returns it; others return their own text.",
             "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
             "in": "query"
           }
         ],
@@ -23407,6 +23687,14 @@
                   },
                   "boardId": {
                     "type": "string"
+                  },
+                  "boardIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -23819,6 +24107,16 @@
             },
             "required": false,
             "name": "boardId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -24455,6 +24753,16 @@
             },
             "required": true,
             "name": "title",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -26035,6 +26343,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -26121,7 +26465,7 @@
           "Quills"
         ],
         "summary": "Mark every changelog entry read for the caller",
-        "description": "Moves the caller's read mark to now. Entries published later count as unread.",
+        "description": "Moves the caller's read mark to now. When categoryIds or categories are supplied, updates only that category scope's read mark without affecting other brands.",
         "security": [],
         "parameters": [
           {
@@ -26135,6 +26479,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -26207,7 +26587,7 @@
           "Quills"
         ],
         "summary": "Record that the launcher showed the caller the newest entry",
-        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). The read mark and the unread count do not change.",
+        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). When categoryIds or categories are supplied, updates only that category scope.",
         "security": [],
         "parameters": [
           {
@@ -26221,6 +26601,42 @@
             "description": "Workspace ID or slug",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -26722,6 +27138,42 @@
             "description": "The reader's language. An entry with a version in this language returns it; others return their own text.",
             "name": "locale",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -27200,6 +27652,14 @@
                   },
                   "boardId": {
                     "type": "string"
+                  },
+                  "boardIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -84611,6 +85071,361 @@
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
         }
+      },
+      "patch": {
+        "operationId": "patchQuillsPostTags",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Atomically add or remove tags on a post",
+        "description": "Adds `addTagIds` and removes `removeTagIds` without replacing unrelated tags or touching soft-deleted tag history. Rejects unknown/foreign tags with 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "postId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addTagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "removeTagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated post",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "boardId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "statusId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "principalId": {
+                      "type": "string"
+                    },
+                    "authorName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "authorAvatarUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ownerPrincipalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "voteCount": {
+                      "type": "number"
+                    },
+                    "commentCount": {
+                      "type": "number"
+                    },
+                    "pinnedCommentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "isCommentsLocked": {
+                      "type": "boolean"
+                    },
+                    "isHidden": {
+                      "type": "boolean",
+                      "description": "Hidden from the board: only the author and the team see it"
+                    },
+                    "moderationState": {
+                      "type": "string"
+                    },
+                    "canonicalPostId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "eta": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "deletedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "color"
+                        ]
+                      }
+                    },
+                    "customFields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "A text, select or date (YYYY-MM-DD) string, a number, or a checkbox boolean; null for multi-select"
+                          },
+                          "values": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The chosen options of a multi-select field; null for other types"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value",
+                          "values"
+                        ]
+                      },
+                      "description": "The post's values of its board's custom fields, internal fields included, in the board's order"
+                    },
+                    "score": {
+                      "type": "object",
+                      "properties": {
+                        "reach": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "impact": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "confidence": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "effort": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "rice": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "reach × impact × confidence ÷ 100 ÷ effort. Null when an input is missing."
+                        }
+                      },
+                      "required": [
+                        "reach",
+                        "impact",
+                        "confidence",
+                        "effort",
+                        "rice"
+                      ]
+                    },
+                    "factorValues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "factorId": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "factorId",
+                          "value"
+                        ]
+                      },
+                      "description": "The post's stored values (0 to 10) by scoring factor ID. Only the team's current factors count toward the score."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "boardId",
+                    "title",
+                    "content",
+                    "statusId",
+                    "principalId",
+                    "authorName",
+                    "authorAvatarUrl",
+                    "ownerPrincipalId",
+                    "voteCount",
+                    "commentCount",
+                    "pinnedCommentId",
+                    "isCommentsLocked",
+                    "isHidden",
+                    "moderationState",
+                    "canonicalPostId",
+                    "eta",
+                    "createdAt",
+                    "updatedAt",
+                    "deletedAt",
+                    "tags",
+                    "customFields",
+                    "score",
+                    "factorValues"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Post, board, status, tag or teammate not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The post is not in the required state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
       }
     },
     "/quills/{workspaceId}/posts/{postId}/restore": {
@@ -95264,6 +96079,16 @@
           {
             "schema": {
               "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
@@ -95355,7 +96180,7 @@
           "Quills"
         ],
         "summary": "Create a changelog entry",
-        "description": "Publishing records changelog.published for the subscriber mail handler; this request sends no mail.",
+        "description": "Publishing records changelog.published for the subscriber mail handler; this request sends no mail. Supply `idempotencyKey` (or an `Idempotency-Key` header) for retry-safe CI publishing.",
         "parameters": [
           {
             "schema": {
@@ -95452,6 +96277,11 @@
                   "notify": {
                     "type": "boolean"
                   },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 100
+                  },
                   "linkedPostIds": {
                     "type": "array",
                     "items": {
@@ -95499,6 +96329,10 @@
                         "publishedNow": {
                           "type": "boolean",
                           "description": "True when this request published the entry"
+                        },
+                        "replayed": {
+                          "type": "boolean",
+                          "description": "True when an earlier entry was returned for the same idempotency key"
                         }
                       },
                       "required": [
@@ -95532,6 +96366,16 @@
           },
           "404": {
             "description": "A linked post, category or segment was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key already used with different payload",
             "content": {
               "application/json": {
                 "schema": {
@@ -95625,7 +96469,7 @@
           "Quills"
         ],
         "summary": "Update a changelog entry and its publish state",
-        "description": "Lists replace the stored set; links to posts that the caller cannot see stay. Publishing records changelog.published instead of changelog.updated.",
+        "description": "Lists replace the stored set; links to posts that the caller cannot see stay. Use `addLinkedPostIds`/`removeLinkedPostIds` for atomic diff updates instead of `linkedPostIds`. Publishing records changelog.published instead of changelog.updated.",
         "parameters": [
           {
             "schema": {
@@ -95729,6 +96573,22 @@
                   },
                   "notify": {
                     "type": "boolean"
+                  },
+                  "addLinkedPostIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "removeLinkedPostIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   },
                   "linkedPostIds": {
                     "type": "array",
@@ -182265,6 +183125,232 @@
         }
       }
     },
+    "/quills/{workspaceId}/privacy/erasure/by-external-id": {
+      "post": {
+        "operationId": "eraseQuillsCustomerByExternalId",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Erase a customer's personal data across Quills by host externalId",
+        "description": "Requires quills:manage_settings. Resolves the workspace-scoped customer by externalId in a single locked transaction and erases all PII, sessions, and exports. Set idempotent: true for background worker retries so missing/already-erased subjects return 200 already_erased without creating duplicate receipts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "externalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "anonymize",
+                      "delete"
+                    ],
+                    "default": "anonymize"
+                  },
+                  "idempotent": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "externalId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Non-PII compliance receipt or already_erased status when idempotent: true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "anonymize",
+                        "delete"
+                      ]
+                    },
+                    "subjectDigest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "completed",
+                        "already_erased"
+                      ]
+                    },
+                    "summary": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "anonymize",
+                            "delete"
+                          ]
+                        },
+                        "conversations": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "messages": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "files": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "posts": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "comments": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "votes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "tickets": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "surveyResponses": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "aiLogs": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "emailLogs": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "subscriptions": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "exportBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "attachmentCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "completedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "mode",
+                    "subjectDigest",
+                    "status",
+                    "summary",
+                    "completedAt",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found (when idempotent is false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Teammates, service accounts, and system tombstones cannot be erased",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/privacy/access-requests": {
       "post": {
         "operationId": "createQuillsPrivacyAccessRequest",
@@ -183500,6 +184586,29 @@
             "required": true,
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "approved",
+                "shipped"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
           }
         ],
         "responses": {
@@ -183688,6 +184797,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50000
                   },
                   "source": {
                     "type": "string",
@@ -183894,6 +185008,16 @@
               }
             }
           },
+          "404": {
+            "description": "Task, post, or ticket not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -183943,11 +185067,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 50000
+                  },
+                  "notify": {
+                    "type": "boolean",
+                    "default": true
                   }
-                },
-                "required": [
-                  "title"
-                ]
+                }
               }
             }
           }
@@ -184074,13 +185199,17 @@
                     },
                     "notifiedCount": {
                       "type": "integer"
+                    },
+                    "changelogPublishedNow": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "release",
                     "shippedPostCount",
                     "closedTicketCount",
-                    "notifiedCount"
+                    "notifiedCount",
+                    "changelogPublishedNow"
                   ]
                 }
               }

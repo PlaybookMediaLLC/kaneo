@@ -5,7 +5,7 @@ import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, run } from "../utils/mcp-result.js";
 import { getCurrentUser } from "./get-current-user.js";
-import { registerQuillsTools } from "./quills.js";
+import { registerQuillsTools } from "./quills/index.js";
 
 export type ToolClient = {
   readonly usingApiKey?: boolean;
@@ -54,7 +54,11 @@ export function registerTools(
   const { client } = ctx;
   const registerTool = <S extends z.ZodObject>(
     name: string,
-    config: { description: string; inputSchema: S },
+    config: {
+      description: string;
+      inputSchema: S;
+      annotations?: { readOnlyHint?: boolean };
+    },
     callback: (args: z.output<S>) => Promise<CallToolResult>,
   ) =>
     server.registerTool(name, config, async (args) => {

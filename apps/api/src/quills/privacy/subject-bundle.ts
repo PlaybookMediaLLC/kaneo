@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { PrincipalId, TypeId } from "@kaneo/ids";
 import {
   withQuillsSystemWorkspace,
@@ -32,6 +32,7 @@ import {
   exportKey,
   isQuillsStorageConfigured,
   putObject,
+  queueQuillsStorageCleanup,
   readObject,
 } from "../framework/files";
 import { loadEvent } from "../jobs/fanout";
@@ -572,28 +573,49 @@ export async function runPrivacyAccessJob(
       attachmentCount,
     };
 
-    await withQuillsSystemWorkspace(workspaceId, async (tx) => {
-      await tx
-        .update(privacyRequests)
-        .set({
-          status: "completed",
-          exportS3Key: key,
-          exportExpiresAt: expiresAt,
-          summary,
-          completedAt: now,
-        })
-        .where(eq(privacyRequests.id, requestId.id));
-      await recordQuillsChange(tx, null, {
-        type: "privacy.access_completed",
-        entityType: "privacy_request",
-        entityId: requestId.id,
-        payload: {
-          status: "completed",
-          exportBytes: String(zipBuffer.length),
-        },
+    const completed = await withQuillsSystemWorkspace(
+      workspaceId,
+      async (tx) => {
+        const [updated] = await tx
+          .update(privacyRequests)
+          .set({
+            status: "completed",
+            exportS3Key: key,
+            exportExpiresAt: expiresAt,
+            summary,
+            completedAt: now,
+          })
+          .where(
+            and(
+              eq(privacyRequests.id, requestId.id),
+              eq(privacyRequests.status, "running"),
+              isNotNull(privacyRequests.subjectPrincipalId),
+            ),
+          )
+          .returning({ id: privacyRequests.id });
+        if (updated) {
+          await recordQuillsChange(tx, null, {
+            type: "privacy.access_completed",
+            entityType: "privacy_request",
+            entityId: requestId.id,
+            payload: {
+              status: "completed",
+              exportBytes: String(zipBuffer.length),
+            },
+          });
+        }
+        await finishQuillsJob(tx, job.id, job.leaseToken!);
+        return Boolean(updated);
+      },
+    );
+    if (!completed) {
+      await queueQuillsStorageCleanup([key]).catch((cleanupError) => {
+        console.error("Failed to queue cleanup for erased subject export", {
+          requestId: requestId.id,
+          name: (cleanupError as Error | null)?.name,
+        });
       });
-      await finishQuillsJob(tx, job.id, job.leaseToken!);
-    });
+    }
   } catch (error) {
     console.error("Quills privacy access export failed", {
       requestId: requestId.id,
@@ -607,7 +629,12 @@ export async function runPrivacyAccessJob(
           error: "The subject export failed",
           completedAt: new Date(),
         })
-        .where(eq(privacyRequests.id, requestId.id));
+        .where(
+          and(
+            eq(privacyRequests.id, requestId.id),
+            eq(privacyRequests.status, "running"),
+          ),
+        );
       await finishQuillsJob(tx, job.id, job.leaseToken!);
     });
   }

@@ -309,7 +309,15 @@ const identifyUser = defineQuillsRoute({
   body: z.object({
     email,
     name: z.string().trim().min(1).max(200).optional(),
-    image: z.string().url().max(2048).optional(),
+    image: z
+      .string()
+      .url()
+      .max(2048)
+      .refine(
+        (u) => /^https?:\/\//i.test(u),
+        "Image URL must use http or https",
+      )
+      .optional(),
     emailVerified: z.boolean().optional(),
     externalId: z.string().trim().min(1).max(255).optional(),
     attributes: attributesInput.optional(),
@@ -398,7 +406,16 @@ const updateUser = defineQuillsRoute({
     .object({
       name: z.string().trim().min(1).max(200).optional(),
       email: email.nullable().optional(),
-      image: z.string().url().max(2048).nullable().optional(),
+      image: z
+        .string()
+        .url()
+        .max(2048)
+        .refine(
+          (u) => /^https?:\/\//i.test(u),
+          "Image URL must use http or https",
+        )
+        .nullable()
+        .optional(),
       emailVerified: z.boolean().optional(),
       externalId: z.string().trim().min(1).max(255).nullable().optional(),
       attributes: attributesInput.optional(),

@@ -35,6 +35,7 @@ export async function mintCsatToken(
     key: keyOf(token),
     value: { conversationId, principalId },
     expiresAt: new Date(Date.now() + TTL_MS),
+    principalId,
   });
   return token;
 }

@@ -13,6 +13,21 @@ import {
 
 export type Sent = { conversation: ApiConversation; message: ApiMessage };
 const id = encodeURIComponent;
+const queryString = (
+  values: Record<string, string | number | readonly string[] | undefined>,
+) => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item);
+    } else {
+      params.set(key, String(value));
+    }
+  }
+  const str = params.toString();
+  return str ? `?${str}` : "";
+};
 
 export const writes = (api: Api) => ({
   /** `context`: attached file IDs and the page metadata (RFC 0003 feature 6). */
@@ -45,7 +60,11 @@ export const writes = (api: Api) => ({
       signal,
     ),
   /** A suggested title and board for the visitor's words (issue #106). Saves nothing. */
-  draftPost: (details: string, signal?: AbortSignal) =>
+  draftPost: (
+    details: string,
+    signal?: AbortSignal,
+    boardIds?: readonly string[],
+  ) =>
     api.request<{
       title: string;
       boardId: string | null;
@@ -53,16 +72,24 @@ export const writes = (api: Api) => ({
     }>(
       "POST",
       "/widget/post-draft/improve",
-      { title: "", details: details.slice(0, 4000) },
+      {
+        title: "",
+        details: details.slice(0, 4000),
+        ...(boardIds?.length && { boardIds: [...boardIds] }),
+      },
       signal,
     ),
   /** Visible posts with a title like the text, best match first. */
-  similarPosts: (title: string, signal?: AbortSignal) =>
+  similarPosts: (
+    title: string,
+    signal?: AbortSignal,
+    boardIds?: readonly string[],
+  ) =>
     api.request<{
       items: Array<{ id: string; title: string; voteCount?: number }>;
     }>(
       "GET",
-      `/widget/posts/similar?title=${encodeURIComponent(title.slice(0, 200))}&limit=5`,
+      `/widget/posts/similar?title=${encodeURIComponent(title.slice(0, 200))}&limit=5${boardIds?.length ? `&boardIds=${encodeURIComponent(boardIds.join(","))}` : ""}`,
       undefined,
       signal,
     ),
@@ -229,28 +256,33 @@ export const writes = (api: Api) => ({
       { emoji, reacted },
       signal,
     ),
-  /** Moves the visitor's read mark to now: every update is read. */
-  readUpdates: (signal?: AbortSignal) =>
+  /** Moves the visitor's read mark to now: every update (in scope) is read. */
+  readUpdates: (signal?: AbortSignal, categories?: readonly string[]) =>
     api.request<{ lastReadAt: string }>(
       "PUT",
-      "/widget/changelog/read",
+      `/widget/changelog/read${queryString({ categories })}`,
       undefined,
       signal,
     ),
   /** Moves the visitor's announced mark to now: the launcher showed the newest update (#108). */
-  announced: (signal?: AbortSignal) =>
+  announced: (signal?: AbortSignal, categories?: readonly string[]) =>
     api.request<{ announcedAt: string }>(
       "PUT",
-      "/widget/changelog/announced",
+      `/widget/changelog/announced${queryString({ categories })}`,
       undefined,
       signal,
     ),
-  updatesUnread: (signal?: AbortSignal) =>
+  updatesUnread: (signal?: AbortSignal, categories?: readonly string[]) =>
     api.request<{
       count: number;
       announce: { id: string; title: string } | null;
       autoOpen: boolean;
-    }>("GET", "/widget/changelog/unread", undefined, signal),
+    }>(
+      "GET",
+      `/widget/changelog/unread${queryString({ categories })}`,
+      undefined,
+      signal,
+    ),
   unread: (signal?: AbortSignal) =>
     api.request<{ unreadCount: number }>(
       "GET",

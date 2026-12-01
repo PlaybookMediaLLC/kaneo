@@ -57,6 +57,12 @@ interface Options {
   surfaces: Surfaces;
   locale?: string;
   board?: string;
+  /** Optional list of board IDs or slugs to scope feedback, roadmap, similar, AI draft, and activity. */
+  allowedBoards?: readonly string[];
+  /** Optional list of changelog category names or IDs to scope updates and read/announced watermarks. */
+  changelogCategories?: readonly string[];
+  /** Reports resolved board scope to WidgetHost (`undefined` unscoped, `null` loading, `string[]` resolved). */
+  onScopedBoardIds?: (ids: string[] | null | undefined) => void;
   /** A board for the next post, from a new-post deep link; an unseen board falls back to `board`. */
   composeBoard?: string;
   host: HostEvents;
@@ -79,6 +85,9 @@ const upsert = <T extends { id: string }>(
       ? [item, ...list]
       : [...list, item];
 
+const matchesBoardRef = (item: WidgetBoard, ref: string) =>
+  item.id === ref || item.slug.toLowerCase() === ref.toLowerCase();
+
 /**
  * The widget's data and actions over the real routes, in the shape of WidgetViewProps. Each
  * action resolves only after the API saved it and the snapshot shows the result.
@@ -90,6 +99,9 @@ export function useWidgetData({
   surfaces,
   locale,
   board,
+  allowedBoards,
+  changelogCategories,
+  onScopedBoardIds,
   composeBoard,
   host,
   pollIntervalMs,
@@ -107,6 +119,9 @@ export function useWidgetData({
   const send = writes(api);
   const abort = useRef(new AbortController());
   const boardId = useRef<string | undefined>(undefined);
+  const scopedBoardIdsRef = useRef<string[] | undefined>(
+    allowedBoards?.length ? [] : undefined,
+  );
   const [boards, setBoards] = useState<WidgetBoard[]>([]);
   const current = state.session === session;
   const data = useRef(state.data);
@@ -115,6 +130,8 @@ export function useWidgetData({
   events.current = host;
   const page = useRef(context);
   page.current = context;
+  const reportScoped = useRef(onScopedBoardIds);
+  reportScoped.current = onScopedBoardIds;
   /** A retry sends the files that an earlier attempt uploaded, so its idempotency key still fits. */
   const uploaded = useRef(new WeakMap<File, string>());
   const unread = useRef(-1);
@@ -179,42 +196,68 @@ export function useWidgetData({
   };
   // ponytail: read once per session and after a mark, not polled; updates ship rarely.
   const reportUpdatesUnread = async (signal: AbortSignal) => {
-    const { count, announce, autoOpen } = await send.updatesUnread(signal);
+    const { count, announce, autoOpen } = await send.updatesUnread(
+      signal,
+      changelogCategories,
+    );
     if (signal.aborted) return;
     updatesUnread.current = count;
     badge();
     // Once per visitor: the server's announced mark moves before the launcher shows the title.
     if (announce) {
-      await send.announced(signal);
+      await send.announced(signal, changelogCategories);
       if (!signal.aborted) events.current.announce(announce, autoOpen);
     }
   };
   const load = (signal: AbortSignal) =>
     run(async () => {
       let fields: Promise<void> | undefined;
-      if (surfaces.feedback && !boards.length) {
+      const filterBoards = (items: WidgetBoard[]) =>
+        allowedBoards?.length
+          ? items.filter((item) =>
+              allowedBoards.some((ref) => matchesBoardRef(item, ref)),
+            )
+          : items;
+      let boardsAvailable = surfaces.feedback;
+      if (surfaces.feedback) {
         const boardsPromise = loadBoards(api, signal).then(
           (items) => {
-            if (!signal.aborted) setBoards(items);
-            return items;
+            const scoped = filterBoards(items);
+            if (!signal.aborted) {
+              setBoards(scoped);
+              const ids = allowedBoards?.length
+                ? scoped.map((b) => b.id)
+                : undefined;
+              scopedBoardIdsRef.current = ids;
+              reportScoped.current?.(ids);
+            }
+            return scoped;
           },
           (error) => {
             if (!unavailable(error)) throw error;
+            boardsAvailable = false;
+            if (!signal.aborted) {
+              setBoards([]);
+              if (allowedBoards?.length) {
+                scopedBoardIdsRef.current = [];
+                reportScoped.current?.([]);
+              }
+            }
             return null;
           },
         );
-        if (board && boardId.current === undefined) {
-          const items = await boardsPromise;
-          boardId.current =
-            items?.find((item) => item.id === board || item.slug === board)
-              ?.id ?? "";
+        if (allowedBoards?.length || (board && boardId.current === undefined)) {
+          const scoped = await boardsPromise;
+          if (board) {
+            boardId.current =
+              scoped?.find((item) => matchesBoardRef(item, board))?.id ?? "";
+          }
         } else {
           fields = boardsPromise.then(() => undefined);
         }
-      } else if (board && surfaces.feedback && boardId.current === undefined) {
-        boardId.current =
-          boards.find((item) => item.id === board || item.slug === board)?.id ??
-          "";
+      } else if (allowedBoards?.length) {
+        scopedBoardIdsRef.current = [];
+        reportScoped.current?.([]);
       }
       // Read the count first: a reply that lands during the load makes the next poll read again.
       if (surfaces.messenger)
@@ -224,7 +267,15 @@ export function useWidgetData({
       const [next] = await Promise.all([
         loadSnapshot(
           api,
-          { surfaces, locale, boardId: boardId.current || undefined },
+          {
+            surfaces: boardsAvailable
+              ? surfaces
+              : { ...surfaces, feedback: false },
+            locale,
+            boardId: boardId.current || undefined,
+            boardIds: scopedBoardIdsRef.current,
+            categories: changelogCategories,
+          },
           signal,
         ),
         fields,
@@ -282,6 +333,10 @@ export function useWidgetData({
     updatesUnread.current = 0;
     loaded.current = false;
     stale.current = false;
+    boardId.current = undefined;
+    setBoards([]);
+    scopedBoardIdsRef.current = allowedBoards?.length ? [] : undefined;
+    reportScoped.current?.(allowedBoards?.length ? null : undefined);
     if (active) {
       setState({ session, data: emptySnapshot, loadState: "loading" });
       void load(controller.signal).catch(() => {});
@@ -351,8 +406,13 @@ export function useWidgetData({
   // The board a new post goes to: the init board, else the first that takes the visitor's posts,
   // as the API picks it. Its public fields show in the composer.
   const target =
-    boards.find((item) => item.id === boardId.current) ??
+    boards.find((item) => item.id === boardId.current && item.canSubmit) ??
     boards.find((item) => item.canSubmit);
+  const canSubmitInScope = !allowedBoards?.length || Boolean(target);
+  const inScopedBoards = (id?: string) =>
+    id && (!allowedBoards?.length || boards.some((b) => b.id === id))
+      ? id
+      : undefined;
   return {
     ...snapshot,
     loadState: current ? state.loadState : "loading",
@@ -363,7 +423,12 @@ export function useWidgetData({
     onOpenItem: (tab: WidgetTab, id: string) => {
       if (tab === "feedback" && available.feedback)
         void run(async (signal) => {
-          const post = await loadPost(api, id, signal);
+          const post = await loadPost(
+            api,
+            id,
+            signal,
+            scopedBoardIdsRef.current,
+          );
           if (post)
             patch(signal, (value) => ({
               ...value,
@@ -376,11 +441,18 @@ export function useWidgetData({
         !data.current.updates.some((item) => item.id === id)
       )
         void run(async (signal) => {
-          const entry = await loadUpdate(api, id, signal, locale);
-          patch(signal, (value) => ({
-            ...value,
-            updates: upsert(value.updates, entry, "end"),
-          }));
+          const entry = await loadUpdate(
+            api,
+            id,
+            signal,
+            locale,
+            changelogCategories,
+          );
+          if (entry)
+            patch(signal, (value) => ({
+              ...value,
+              updates: upsert(value.updates, entry, "end"),
+            }));
         }).catch(() => {});
       if (tab === "help" && available.help)
         void run(async (signal) => {
@@ -393,70 +465,75 @@ export function useWidgetData({
     },
     ...(available.feedback && {
       feedbackFields: target?.fields ?? [],
-      onSubmitFeedback: (body: string, options: SubmissionOptions) =>
-        run(async (signal) => {
-          const attachmentIds = await uploadFiles(options, signal);
-          const chosen = composeBoard
-            ? await resolveBoard(api, composeBoard, signal).catch(
-                () => undefined,
-              )
-            : undefined;
-          const created = await send.createPost(
-            // A post needs a title: a screenshot alone gets a plain one.
-            body || (attachmentIds.length ? "Screenshot" : body),
-            options.idempotencyKey,
-            // A board picked in the composer, else the one the host page opened, else the default.
-            options.boardId ?? chosen ?? (boardId.current || target?.id),
-            signal,
-            {
-              attachmentIds,
-              metadata: postMetadata(page.current, navigator.userAgent),
-              title: options.title,
-              customFields: options.customFields,
-            },
-          );
-          const post = toPost(created);
-          if (post)
-            patch(signal, (value) => ({
-              ...value,
-              feedback: upsert(value.feedback, post, "start"),
-            }));
-          events.current.event("post:created", {
-            id: created.id,
-            title: created.title,
-            board: created.board,
-            statusId: created.status?.id ?? null,
-          });
-        }),
-      ...(ai && {
-        onDraftFeedback: (body: string) =>
+      ...(canSubmitInScope && {
+        onSubmitFeedback: (body: string, options: SubmissionOptions) =>
           run(async (signal) => {
-            const draft = await send.draftPost(body, signal);
-            const { items } =
-              draft.title.trim().length >= 3
-                ? await send.similarPosts(draft.title, signal)
-                : { items: [] };
-            return {
-              title: draft.title,
-              ...(draft.boardId && {
-                board: {
-                  id: draft.boardId,
-                  name: draft.boardName ?? "",
-                  fields:
-                    boards.find((item) => item.id === draft.boardId)?.fields ??
-                    [],
-                },
-              }),
-              similar: items.map((item) => ({
-                id: item.id,
-                title: item.title,
-                votes: item.voteCount,
-                voted: data.current.feedback.some(
-                  (post) => post.id === item.id && post.voted,
-                ),
-              })),
-            };
+            const attachmentIds = await uploadFiles(options, signal);
+            const rawChosen = composeBoard
+              ? await resolveBoard(api, composeBoard, signal).catch(
+                  () => undefined,
+                )
+              : undefined;
+            const chosen = inScopedBoards(rawChosen);
+            const picked = inScopedBoards(options.boardId);
+            const created = await send.createPost(
+              // A post needs a title: a screenshot alone gets a plain one.
+              body || (attachmentIds.length ? "Screenshot" : body),
+              options.idempotencyKey,
+              // A board picked in the composer, else the one the host page opened, else the default.
+              picked ?? chosen ?? target?.id,
+              signal,
+              {
+                attachmentIds,
+                metadata: postMetadata(page.current, navigator.userAgent),
+                title: options.title,
+                customFields: options.customFields,
+              },
+            );
+            const post = toPost(created);
+            if (post)
+              patch(signal, (value) => ({
+                ...value,
+                feedback: upsert(value.feedback, post, "start"),
+              }));
+            events.current.event("post:created", {
+              id: created.id,
+              title: created.title,
+              board: created.board,
+              statusId: created.status?.id ?? null,
+            });
           }),
+        ...(ai && {
+          onDraftFeedback: (body: string) =>
+            run(async (signal) => {
+              const scopeIds = scopedBoardIdsRef.current;
+              const draft = await send.draftPost(body, signal, scopeIds);
+              const { items } =
+                draft.title.trim().length >= 3
+                  ? await send.similarPosts(draft.title, signal, scopeIds)
+                  : { items: [] };
+              return {
+                title: draft.title,
+                ...(draft.boardId && {
+                  board: {
+                    id: draft.boardId,
+                    name: draft.boardName ?? "",
+                    fields:
+                      boards.find((item) => item.id === draft.boardId)
+                        ?.fields ?? [],
+                  },
+                }),
+                similar: items.map((item) => ({
+                  id: item.id,
+                  title: item.title,
+                  votes: item.voteCount,
+                  voted: data.current.feedback.some(
+                    (post) => post.id === item.id && post.voted,
+                  ),
+                })),
+              };
+            }),
+        }),
       }),
       onVoteFeedback: (postId: string, voted: boolean) =>
         run(async (signal) => {
@@ -473,7 +550,7 @@ export function useWidgetData({
           });
         }),
       onFindSimilar: (text: string, signal: AbortSignal) =>
-        findSimilar(api, text, signal),
+        findSimilar(api, text, signal, scopedBoardIdsRef.current),
       onFollowFeedback: (postId: string, following: boolean) =>
         run(async (signal) => {
           const result = await send.follow(postId, following, signal);
@@ -548,10 +625,10 @@ export function useWidgetData({
             ),
           }));
         }),
-      // The read mark covers every update, so one read clears them all.
+      // The read mark covers every update in scope, so one read clears them all.
       onReadUpdate: () =>
         run(async (signal) => {
-          await send.readUpdates(signal);
+          await send.readUpdates(signal, changelogCategories);
           patch(signal, (value) => ({
             ...value,
             updates: value.updates.map((item) => ({ ...item, unread: false })),
@@ -608,53 +685,56 @@ export function useWidgetData({
         ),
       onOpenFile: (conversationId: string, fileId: string) =>
         run((signal) => send.fileUrl(conversationId, fileId, signal)),
-      ...(available.feedback && {
-        onConfirmFeedbackCard: (
-          conversationId: string,
-          messageId: string,
-          card: { title: string; body: string },
-        ) =>
-          run(async (signal) => {
-            // The message ID keys the post, so a retry after a failed confirm posts it once.
-            const created = await send.createPost(
-              card.body || card.title,
-              `card:${messageId}`,
-              boardId.current || undefined,
-              signal,
-              {
-                title: card.title,
-                metadata: postMetadata(page.current, navigator.userAgent),
-              },
-            );
-            const result = await send.confirmFeedbackCard(
-              conversationId,
-              messageId,
-              created.id,
-              signal,
-            );
-            const post = toPost(created);
-            patch(signal, (value) => ({
-              ...value,
-              conversations: value.conversations.map((item) =>
-                item.id === conversationId
-                  ? {
-                      ...item,
-                      messages: mergeMessages(item.messages, [
-                        toMessage(result.message),
-                      ]),
-                    }
-                  : item,
-              ),
-              ...(post && { feedback: upsert(value.feedback, post, "start") }),
-            }));
-            events.current.event("post:created", {
-              id: created.id,
-              title: created.title,
-              board: created.board,
-              statusId: created.status?.id ?? null,
-            });
-          }),
-      }),
+      ...(available.feedback &&
+        canSubmitInScope && {
+          onConfirmFeedbackCard: (
+            conversationId: string,
+            messageId: string,
+            card: { title: string; body: string },
+          ) =>
+            run(async (signal) => {
+              // The message ID keys the post, so a retry after a failed confirm posts it once.
+              const created = await send.createPost(
+                card.body || card.title,
+                `card:${messageId}`,
+                target?.id,
+                signal,
+                {
+                  title: card.title,
+                  metadata: postMetadata(page.current, navigator.userAgent),
+                },
+              );
+              const result = await send.confirmFeedbackCard(
+                conversationId,
+                messageId,
+                created.id,
+                signal,
+              );
+              const post = toPost(created);
+              patch(signal, (value) => ({
+                ...value,
+                conversations: value.conversations.map((item) =>
+                  item.id === conversationId
+                    ? {
+                        ...item,
+                        messages: mergeMessages(item.messages, [
+                          toMessage(result.message),
+                        ]),
+                      }
+                    : item,
+                ),
+                ...(post && {
+                  feedback: upsert(value.feedback, post, "start"),
+                }),
+              }));
+              events.current.event("post:created", {
+                id: created.id,
+                title: created.title,
+                board: created.board,
+                statusId: created.status?.id ?? null,
+              });
+            }),
+        }),
       onHandoffConversation: (conversationId: string) =>
         run(async (signal) => {
           const result = await send.handoffConversation(conversationId, signal);

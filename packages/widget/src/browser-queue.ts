@@ -32,20 +32,26 @@ declare global {
 
 const sdk = createSDK();
 const w = window;
-const scriptEl =
-  (document.currentScript as HTMLScriptElement | null) ??
-  (document.querySelector(
+let scriptEl = document.currentScript as HTMLScriptElement | null;
+if (!scriptEl) {
+  for (const s of [
     "script[data-quills-workspace]",
-  ) as HTMLScriptElement | null) ??
-  (document.querySelector(
     'script[src*="/api/quills-public/"][src*="/widget/sdk.js"]',
-  ) as HTMLScriptElement | null) ??
-  (document.querySelector(
     'script[data-workspace][src*="sdk.js"]',
-  ) as HTMLScriptElement | null) ??
-  (document.querySelector(
     'script[src*="/widget/sdk.js"]',
-  ) as HTMLScriptElement | null);
+  ]) {
+    scriptEl = document.querySelector<HTMLScriptElement>(s);
+    if (scriptEl) break;
+  }
+}
+const parseHttp = (raw: string, rel: boolean): URL | null => {
+  try {
+    const u = rel ? new URL(raw, w.location.href) : new URL(raw);
+    return u.protocol === "https:" || u.protocol === "http:" ? u : null;
+  } catch {
+    return null;
+  }
+};
 // Kaneo serves this bundle at {instanceUrl}/api/quills-public/{workspace}/widget/sdk.js, or via
 // a custom widget domain / reverse proxy at {baseUrl}/sdk.js (#318). Hosts behind a custom proxy
 // path or dynamic loader can also pass data-instance-url and data-workspace on the script tag.
@@ -58,36 +64,22 @@ const rawDataUrl = (
   scriptEl?.dataset.instanceUrl ||
   ""
 ).trim();
-let dataUrl: string | undefined;
-if (rawDataUrl) {
-  try {
-    const resolved = rawDataUrl.startsWith("/")
-      ? new URL(rawDataUrl, w.location.href)
-      : new URL(rawDataUrl);
-    if (resolved.protocol === "https:" || resolved.protocol === "http:") {
-      dataUrl = `${resolved.origin}${resolved.pathname.replace(/\/+$/, "")}`;
-    }
-  } catch {
-    dataUrl = undefined;
-  }
-}
+const resolvedData = rawDataUrl
+  ? parseHttp(rawDataUrl, rawDataUrl.startsWith("/"))
+  : null;
+const dataUrl = resolvedData
+  ? `${resolvedData.origin}${resolvedData.pathname.replace(/\/+$/, "")}`
+  : undefined;
 const rawWorkspace = (
   scriptEl?.dataset.quillsWorkspace ||
   scriptEl?.dataset.workspace ||
   ""
 ).trim();
 const dataWorkspace = isWorkspaceRef(rawWorkspace) ? rawWorkspace : undefined;
-let scriptOrigin: string | undefined;
-if (!dataUrl && !served && dataWorkspace && scriptEl?.src) {
-  try {
-    const parsedSrc = new URL(scriptEl.src, w.location.href);
-    if (parsedSrc.protocol === "https:" || parsedSrc.protocol === "http:") {
-      scriptOrigin = parsedSrc.origin;
-    }
-  } catch {
-    scriptOrigin = undefined;
-  }
-}
+const scriptOrigin =
+  !dataUrl && !served && dataWorkspace && scriptEl?.src
+    ? parseHttp(scriptEl.src, true)?.origin
+    : undefined;
 const proxied =
   !served && !rawDataUrl && !rawWorkspace && !w.__QUACKBACK_URL__
     ? /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/sdk\.js(?:[?#]|$)/.exec(

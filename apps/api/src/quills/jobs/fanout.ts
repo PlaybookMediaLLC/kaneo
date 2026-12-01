@@ -724,6 +724,12 @@ export async function fanOut(workspaceId: string, eventId: string) {
       customers: postId && !post ? [] : customers.map((row) => row.id),
       links: links.map((link) => link.projectId),
       entry,
+      customerNotification:
+        Boolean(entry?.notification) &&
+        !(
+          event.type === "changelog.published" &&
+          payloadOf(event).source === "verified_release"
+        ),
       direct,
       directDelay:
         direct && entry?.directDelay ? await entry.directDelay(db, event) : 0,
@@ -811,7 +817,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
   }
   for (const principalId of plan.customers) {
     // The widget's activity feed reads these; it rechecks the post's visibility at read time.
-    if (plan.entry?.notification)
+    if (plan.customerNotification)
       jobs.push({
         queue: "quills.notification",
         payload: { eventId, principalId },

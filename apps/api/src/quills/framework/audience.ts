@@ -64,6 +64,8 @@ export type QuillsCaller = {
   customerId: CustomerId | null;
   /** Portal only: the Kaneo account from the session. */
   account: PortalAccount | null;
+  /** Widget only: SHA-256 hash of the validated bearer token; null unless widgetCaller succeeded. */
+  sessionTokenHash?: string | null;
 };
 
 type PrincipalId = typeof principal.$inferSelect.id;
@@ -282,6 +284,7 @@ export async function resolveCaller(
     principalId: null,
     customerId: null,
     account: credentials.account,
+    sessionTokenHash: null,
   };
   // Customer sign-in turned off (gap G-24): a non-member account is a signed-out caller here.
   if (
@@ -305,6 +308,7 @@ export async function resolveCaller(
     if (row) {
       caller.principalId = row.principalId;
       caller.customerId = row.customerId;
+      caller.sessionTokenHash = credentials.tokenHash;
     }
   }
   const signedIn =
@@ -400,8 +404,44 @@ export async function mintWidgetSession(
     key: sessionKey(hashToken(token)),
     value: { secret: secretFingerprint(secret), ...owner },
     expiresAt,
+    principalId: owner.principalId,
   });
   return { token };
+}
+
+/** Revokes a single widget bearer session by its validated SHA-256 token hash. */
+export async function revokeWidgetSession(db: Database, tokenHash: string) {
+  await db
+    .delete(kvStore)
+    .where(
+      and(
+        eq(kvStore.workspaceKey, "_"),
+        eq(kvStore.key, sessionKey(tokenHash)),
+      ),
+    );
+}
+
+/**
+ * Workspace-scoped 2-arg transaction advisory locks for customer identity mutations.
+ * Always acquired in canonical order (`sub` before `email`) across identify, widget-link,
+ * directory identify, and GDPR erasure to prevent cross-workspace collisions and 40P01 deadlocks.
+ */
+export async function lockIdentifyKeys(
+  db: Database,
+  keys: { sub?: string | null; email?: string | null },
+) {
+  const sub = keys.sub?.trim();
+  const email = keys.email?.trim().toLowerCase();
+  if (sub) {
+    await db.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('quills-identify:sub'), hashtext(current_setting('quills.workspace_id') || ':' || ${sub}))`,
+    );
+  }
+  if (email) {
+    await db.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('quills-identify:email'), hashtext(current_setting('quills.workspace_id') || ':' || ${email}))`,
+    );
+  }
 }
 
 /** The longest identify token lifetime, from iat (or from now without one). */

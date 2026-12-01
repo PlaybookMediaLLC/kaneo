@@ -1,10 +1,13 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
 import { principal } from "../../database/quills/schema/auth";
 import { boards } from "../../database/quills/schema/boards";
 import { postSubscriptions } from "../../database/quills/schema/notifications";
-import { postTasks } from "../../database/quills/schema/platform-links";
+import {
+  boardProjects,
+  postTasks,
+} from "../../database/quills/schema/platform-links";
 import { posts, postVotes } from "../../database/quills/schema/posts";
 import { ticketPosts } from "../../database/quills/schema/releases";
 import {
@@ -12,6 +15,7 @@ import {
   tickets,
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
+import { notTest } from "../feedback/visibility";
 import type { Database } from "../framework/define-route";
 import { changeStatus } from "../support/ticket-lifecycle";
 
@@ -90,7 +94,15 @@ export async function collectReleaseScope(
         })
         .from(posts)
         .innerJoin(boards, eq(boards.id, posts.boardId))
-        .where(and(inArray(posts.id, postIds), isNull(posts.deletedAt)))
+        .where(
+          and(
+            inArray(posts.id, postIds),
+            isNull(posts.deletedAt),
+            isNull(boards.deletedAt),
+            notTest(posts.principalId),
+            sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
+          ),
+        )
     : [];
 
   const ticketLinksFromPosts = postRows.length
@@ -199,7 +211,7 @@ export async function collectReleaseScope(
     }
   }
 
-  // Filter to real non-blocked customer principals (never service/test principals).
+  // Filter to real non-blocked customer principals (never teammates or service/test principals).
   const candidateIds = [...byPrincipal.keys()];
   const validCustomers = candidateIds.length
     ? await db
@@ -211,6 +223,7 @@ export async function collectReleaseScope(
         .where(
           and(
             inArray(principal.id, candidateIds),
+            isNull(principal.kaneoUserId),
             isNull(principal.blockedAt),
             isNull(principal.testOwnerPrincipalId),
             ne(principal.type, "service"),

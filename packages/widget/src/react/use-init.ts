@@ -25,11 +25,19 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     initializeDelay,
     instanceUrl,
     workspace,
+    allowedBoards,
+    changelogCategories,
     theme,
     locale,
     tracking,
   } = options;
   const shouldInit = shouldInitialize !== false;
+  const allowedBoardsKey =
+    allowedBoards === undefined ? null : JSON.stringify(allowedBoards);
+  const changelogCategoriesKey =
+    changelogCategories === undefined
+      ? null
+      : JSON.stringify(changelogCategories);
   const startedRef = useRef(false);
   const appliedIdentity = useRef<string | null>(null);
   const appliedTheme = useRef(theme);
@@ -75,7 +83,14 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
       startedRef.current = false;
       if (started) Quills.destroy();
     };
-  }, [instanceUrl, workspace, shouldInit, initializeDelay]);
+  }, [
+    instanceUrl,
+    workspace,
+    allowedBoardsKey,
+    changelogCategoriesKey,
+    shouldInit,
+    initializeDelay,
+  ]);
 
   // Structural key for identity — a stable-shape object won't retrigger even
   // if the reference changes each render.

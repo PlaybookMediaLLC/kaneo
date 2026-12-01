@@ -31,6 +31,18 @@ export interface InitOptions {
   placement?: "left" | "right";
   defaultBoard?: string;
   /**
+   * Optional list of board IDs or slugs (1..20) to scope feedback posts, roadmap, similar-post
+   * search, AI drafting, and activity inside a multi-brand widget. UX scoping only — use board
+   * `visibleSegmentIds` or separate workspaces for hard brand confidentiality.
+   */
+  allowedBoards?: string[];
+  /**
+   * Optional list of changelog category names or IDs (1..20) to scope updates, unread badges,
+   * read/announced watermarks, and launcher announcements. UX scoping only — use category
+   * `segmentIds` or separate workspaces for hard brand confidentiality.
+   */
+  changelogCategories?: string[];
+  /**
    * Set `launcher: false` to hide the default floating button and open programmatically, or
    * `{ selector }` to open the widget from your own element. That element gets a
    * `data-quills-unread` attribute with the unread count.
@@ -140,6 +152,14 @@ export type OpenOptions =
   | { postId: string }
   | { articleId: string }
   | { conversationId: string };
+
+export interface DestroyOptions {
+  /**
+   * When true, revokes the active widget bearer session on the server, scrubs host and iframe
+   * storage, and returns a Promise settling within 500ms before removing the iframe.
+   */
+  clearConversationData?: boolean;
+}
 
 /** Payload types are inferred from the iframe boundary schemas. */
 export type { WidgetUser, EventMap } from "./core/protocol.js";

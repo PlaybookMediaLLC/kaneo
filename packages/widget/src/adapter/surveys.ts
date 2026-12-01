@@ -30,7 +30,12 @@ export function useWidgetSurvey(
   // Answered in this session: the home tab thanks the visitor instead of asking again.
   const [answered, setAnswered] = useState<readonly string[]>([]);
   useEffect(() => {
-    if (session === null || !active) return;
+    if (session === null) {
+      setFound(null);
+      setAnswered([]);
+      return;
+    }
+    if (!active) return;
     const controller = new AbortController();
     api
       .request<{ survey: WidgetSurvey | null }>(
@@ -49,6 +54,16 @@ export function useWidgetSurvey(
       survey && !dismissed.includes(survey.id)
         ? { ...survey, answered: answered.includes(survey.id) }
         : null,
+    reset: () => {
+      setFound(null);
+      setAnswered([]);
+      setDismissed([]);
+      try {
+        sessionStorage.removeItem(KEY);
+      } catch {
+        // ignore storage errors
+      }
+    },
     /** An earlier answer (409) counts as answered. */
     onAnswerSurvey: async (surveyId: string, answer: SurveyAnswer) => {
       await api

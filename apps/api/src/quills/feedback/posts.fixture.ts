@@ -64,3 +64,6 @@ export const setQuillsPostOwner = onPost(
 export const setQuillsPostTags = onPost(({ a }) => ({
   body: { tagIds: [a.tagId] },
 }));
+export const patchQuillsPostTags = onPost(({ a }) => ({
+  body: { addTagIds: [a.tagId] },
+}));

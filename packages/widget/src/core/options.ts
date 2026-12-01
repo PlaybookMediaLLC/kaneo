@@ -31,6 +31,8 @@ export interface RuntimeInitOptions {
   workspace?: string;
   placement?: "left" | "right";
   defaultBoard?: string;
+  allowedBoards?: string[];
+  changelogCategories?: string[];
   container?: string;
   launcher?: boolean | { selector: string };
   theme?: ThemeOption;
@@ -53,9 +55,9 @@ type SafeResult<T> =
   | { success: true; data: T }
   | { success: false; error: Error };
 
-const isRec = (v: unknown): v is Record<string, unknown> =>
+export const isRec = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
-const isStr = (v: unknown): v is string => typeof v === "string";
+export const isStr = (v: unknown): v is string => typeof v === "string";
 const isNonEmpty = (v: unknown): v is string => isStr(v) && v.length > 0;
 const isPx = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 400;
@@ -73,15 +75,27 @@ const makeSchema = <T>(safeParse: (v: unknown) => SafeResult<T>) => ({
   },
 });
 
+const bad = (field: string): SafeResult<never> => err(`invalid ${field}`);
+
+function parseScopeList(v: unknown, field: string): SafeResult<string[]> {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 20) return bad(field);
+  const out: string[] = [];
+  for (const item of v) {
+    if (!isStr(item)) return bad(field);
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > 100) return bad(field);
+    out.push(trimmed);
+  }
+  return ok(out);
+}
+
 const parseTheme = (v: unknown): SafeResult<ThemeOption> =>
-  v === "auto" || v === "light" || v === "dark"
-    ? ok(v)
-    : err("theme must be auto, light or dark");
+  v === "auto" || v === "light" || v === "dark" ? ok(v) : bad("theme");
 
 export const themeSchema = makeSchema(parseTheme);
 
 function parseIdentity(v: unknown): SafeResult<RuntimeIdentity> {
-  if (!isRec(v)) return err("identity must be an object");
+  if (!isRec(v)) return bad("identity");
   if (isNonEmpty(v.ssoToken)) return ok({ ssoToken: v.ssoToken });
   if (v.anonymous === true) return ok({ anonymous: true });
   if (
@@ -92,13 +106,13 @@ function parseIdentity(v: unknown): SafeResult<RuntimeIdentity> {
   ) {
     return ok({ ...v } as RuntimeIdentity);
   }
-  return err("invalid identity payload");
+  return bad("identity");
 }
 
 export const identitySchema = makeSchema(parseIdentity);
 
 function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
-  if (!isRec(v)) return err("init options must be an object");
+  if (!isRec(v)) return bad("init");
   const out: RuntimeInitOptions = {};
   if (v.instanceUrl !== undefined) {
     if (!isStr(v.instanceUrl) || !isSafeHttpUrl(v.instanceUrl))
@@ -107,7 +121,7 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
   }
   if (v.workspace !== undefined) {
     if (!isStr(v.workspace) || !isWorkspaceRef(v.workspace))
-      return err("workspace must be a workspace ID or slug");
+      return bad("workspace");
     out.workspace = v.workspace;
   }
   if (v.baseUrl !== undefined) {
@@ -118,11 +132,11 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
         (v.baseUrl.startsWith("/") && !v.baseUrl.startsWith("//"))
       )
     )
-      return err("baseUrl must be an http(s) URL or root-relative path");
+      return bad("baseUrl");
     out.baseUrl = v.baseUrl;
   }
   if (!(out.baseUrl || (out.instanceUrl && out.workspace)))
-    return err("provide baseUrl or both instanceUrl and workspace");
+    return bad(out.instanceUrl ? "workspace" : "instanceUrl");
   if (v.fallbackEmail !== undefined) {
     if (
       !isStr(v.fallbackEmail) ||
@@ -130,7 +144,7 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
       v.fallbackEmail.length > 320 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.fallbackEmail.trim())
     )
-      return err("fallbackEmail must be a valid email address");
+      return bad("fallbackEmail");
     out.fallbackEmail = v.fallbackEmail;
   }
   if (v.loadTimeoutMs !== undefined) {
@@ -140,67 +154,67 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
       v.loadTimeoutMs < 250 ||
       v.loadTimeoutMs > 30000
     )
-      return err("invalid loadTimeoutMs");
+      return bad("loadTimeoutMs");
     out.loadTimeoutMs = v.loadTimeoutMs;
   }
-  if (v.placement !== undefined) {
-    if (v.placement !== "left" && v.placement !== "right")
-      return err("invalid placement");
-    out.placement = v.placement;
-  }
   if (v.defaultBoard !== undefined) {
-    if (!isStr(v.defaultBoard)) return err("invalid defaultBoard");
+    if (!isStr(v.defaultBoard)) return bad("defaultBoard");
     out.defaultBoard = v.defaultBoard;
   }
+  for (const key of ["allowedBoards", "changelogCategories"] as const) {
+    if (v[key] !== undefined) {
+      const r = parseScopeList(v[key], key);
+      if (!r.success) return r;
+      out[key] = r.data;
+    }
+  }
   if (v.container !== undefined) {
-    if (!isNonEmpty(v.container)) return err("invalid container");
+    if (!isNonEmpty(v.container)) return bad("container");
     out.container = v.container;
   }
   if (v.launcher !== undefined) {
     if (typeof v.launcher === "boolean") out.launcher = v.launcher;
     else if (isRec(v.launcher) && isNonEmpty(v.launcher.selector))
       out.launcher = { selector: v.launcher.selector };
-    else return err("invalid launcher option");
+    else return bad("launcher");
   }
   if (v.theme !== undefined) {
     const r = parseTheme(v.theme);
     if (!r.success) return r;
     out.theme = r.data;
   }
-  if (v.announcements !== undefined) {
-    if (
-      v.announcements !== "whisper" &&
-      v.announcements !== "full" &&
-      v.announcements !== "none"
-    )
-      return err("invalid announcements mode");
-    out.announcements = v.announcements;
-  }
-  if (v.pageUrl !== undefined) {
-    if (v.pageUrl !== "path" && v.pageUrl !== "origin" && v.pageUrl !== "none")
-      return err("invalid pageUrl mode");
-    out.pageUrl = v.pageUrl;
-  }
-  if (v.preload !== undefined) {
-    if (v.preload !== "interaction" && v.preload !== "idle")
-      return err("invalid preload mode");
-    out.preload = v.preload;
+  const enums = {
+    placement: ["left", "right"],
+    announcements: ["whisper", "full", "none"],
+    pageUrl: ["path", "origin", "none"],
+    preload: ["interaction", "idle"],
+  } as const;
+  for (const key of [
+    "placement",
+    "announcements",
+    "pageUrl",
+    "preload",
+  ] as const) {
+    const val = v[key];
+    if (val !== undefined) {
+      if (!isStr(val) || !(enums[key] as readonly string[]).includes(val))
+        return bad(key);
+      (out as Record<string, unknown>)[key] = val;
+    }
   }
   if (v.offset !== undefined) {
-    if (!isRec(v.offset)) return err("invalid offset");
+    if (!isRec(v.offset)) return bad("offset");
     const offset: { bottom?: number; side?: number } = {};
-    if (v.offset.bottom !== undefined) {
-      if (!isPx(v.offset.bottom)) return err("invalid offset.bottom");
-      offset.bottom = v.offset.bottom;
-    }
-    if (v.offset.side !== undefined) {
-      if (!isPx(v.offset.side)) return err("invalid offset.side");
-      offset.side = v.offset.side;
+    for (const k of ["bottom", "side"] as const) {
+      if (v.offset[k] !== undefined) {
+        if (!isPx(v.offset[k])) return bad(`offset.${k}`);
+        offset[k] = v.offset[k];
+      }
     }
     out.offset = offset;
   }
   if (v.locale !== undefined) {
-    if (!isStr(v.locale)) return err("invalid locale");
+    if (!isStr(v.locale)) return bad("locale");
     out.locale = v.locale;
   }
   if (v.identity !== undefined) {
@@ -209,7 +223,7 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
     out.identity = r.data;
   }
   if (v.tracking !== undefined) {
-    if (typeof v.tracking !== "boolean") return err("invalid tracking option");
+    if (typeof v.tracking !== "boolean") return bad("tracking");
     out.tracking = v.tracking;
   }
   return ok(out);

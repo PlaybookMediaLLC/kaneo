@@ -5,6 +5,7 @@ import { apiRouter, responseTimestamp, z } from "../../openapi";
 import {
   changelogReactions,
   changelogReads,
+  changelogScopeReads,
 } from "../../database/quills/schema/changelog-engagement";
 import { changelogEntries } from "../../database/quills/schema/changelog";
 import { FEEDBACK_REACTION_EMOJIS } from "../../database/quills/schema/posts";
@@ -13,10 +14,12 @@ import { notFound } from "../feedback/visibility";
 import { widgetAutoOpen } from "../feedback/changelog-settings";
 import { principal } from "../../database/quills/schema/auth";
 import {
+  changelogScopeFields,
   entryVisible,
   reactionList,
   reactionsFor,
   readMark,
+  resolveChangelogScope,
 } from "./feedback/changelog";
 import {
   forbidden,
@@ -32,6 +35,7 @@ import {
 
 /** The unread count stops here: a badge shows "9+" long before it. */
 const UNREAD_CAP = 99;
+const scopeQuery = z.object(changelogScopeFields);
 
 /** A published entry that the caller may see, or 404, so a hidden entry looks like a missing one. */
 async function visibleEntry(db: Database, viewer: Viewer, id: ChangelogId) {
@@ -132,14 +136,32 @@ export const markChangelogRead = (audience: Customer) =>
     operationId: `markQuills${title(audience)}ChangelogRead`,
     summary: "Mark every changelog entry read for the caller",
     description:
-      "Moves the caller's read mark to now. Entries published later count as unread.",
+      "Moves the caller's read mark to now. When categoryIds or categories are supplied, updates only that category scope's read mark without affecting other brands.",
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
+    query: scopeQuery,
     response: z.object({ lastReadAt: responseTimestamp }),
     responseDescription: "The caller's new read mark",
     event: { none: "The caller's own read mark; no shared record changes." },
-    handler: async ({ db, caller }) => {
+    handler: async ({ db, caller, query }) => {
       const me = principalOf(await viewerFor(db, audience, caller));
+      const scope = await resolveChangelogScope(db, query);
+      if (scope.scoped) {
+        if (!scope.scopeKey) return { lastReadAt: new Date() };
+        const [row] = await db
+          .insert(changelogScopeReads)
+          .values({ principalId: me, scopeKey: scope.scopeKey })
+          .onConflictDoUpdate({
+            target: [
+              changelogScopeReads.workspaceId,
+              changelogScopeReads.principalId,
+              changelogScopeReads.scopeKey,
+            ],
+            set: { lastReadAt: sql`now()` },
+          })
+          .returning({ lastReadAt: changelogScopeReads.lastReadAt });
+        return { lastReadAt: row!.lastReadAt };
+      }
       const [row] = await db
         .insert(changelogReads)
         .values({ principalId: me })
@@ -162,6 +184,7 @@ export const getChangelogUnread = (audience: Customer) =>
     summary: "Count the changelog entries that the caller has not read",
     description: `Published entries that the caller may see, published after its read mark. At most ${UNREAD_CAP}. Zero without a customer profile.`,
     action: "read",
+    query: scopeQuery,
     response: z.object({
       count: z.number(),
       announce: z
@@ -177,18 +200,26 @@ export const getChangelogUnread = (audience: Customer) =>
       }),
     }),
     responseDescription: "The unread count and the launcher announcement",
-    handler: async ({ db, caller }) => {
+    handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       if (!viewer.principalId)
         return { count: 0, announce: null, autoOpen: false };
+      const scope = await resolveChangelogScope(db, query);
+      if (scope.scoped && !scope.scopeKey)
+        return { count: 0, announce: null, autoOpen: false };
       const me = viewer.principalId;
+      const mark = readMark(me, scope.scopeKey);
+      const announcedMark = scope.scopeKey
+        ? sql`coalesce((select ${changelogScopeReads.announcedAt} from ${changelogScopeReads} where ${changelogScopeReads.principalId} = ${sql.param(me, changelogScopeReads.principalId)} and ${changelogScopeReads.scopeKey} = ${scope.scopeKey}), '-infinity'::timestamptz)`
+        : sql`coalesce((select ${changelogReads.announcedAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(me, changelogReads.principalId)}), '-infinity'::timestamptz)`;
       const unread = db
         .select({ id: changelogEntries.id })
         .from(changelogEntries)
         .where(
           and(
             entryVisible(viewer),
-            gt(changelogEntries.publishedAt, readMark(viewer.principalId)),
+            scope.where,
+            gt(changelogEntries.publishedAt, mark),
           ),
         )
         .limit(UNREAD_CAP)
@@ -202,11 +233,9 @@ export const getChangelogUnread = (audience: Customer) =>
         .where(
           and(
             entryVisible(viewer),
-            gt(changelogEntries.publishedAt, readMark(me)),
-            gt(
-              changelogEntries.publishedAt,
-              sql`coalesce((select ${changelogReads.announcedAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(me, changelogReads.principalId)}), '-infinity'::timestamptz)`,
-            ),
+            scope.where,
+            gt(changelogEntries.publishedAt, mark),
+            gt(changelogEntries.publishedAt, announcedMark),
           ),
         )
         .orderBy(desc(changelogEntries.publishedAt), desc(changelogEntries.id))
@@ -228,16 +257,39 @@ export const markChangelogAnnounced = (audience: Customer) =>
     operationId: `markQuills${title(audience)}ChangelogAnnounced`,
     summary: "Record that the launcher showed the caller the newest entry",
     description:
-      "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). The read mark and the unread count do not change.",
+      "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). When categoryIds or categories are supplied, updates only that category scope.",
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
+    query: scopeQuery,
     response: z.object({ announcedAt: responseTimestamp }),
     responseDescription: "The caller's new announced mark",
     event: {
       none: "The caller's own announced mark; no shared record changes.",
     },
-    handler: async ({ db, caller }) => {
+    handler: async ({ db, caller, query }) => {
       const me = principalOf(await viewerFor(db, audience, caller));
+      const scope = await resolveChangelogScope(db, query);
+      if (scope.scoped) {
+        if (!scope.scopeKey) return { announcedAt: new Date() };
+        const [row] = await db
+          .insert(changelogScopeReads)
+          .values({
+            principalId: me,
+            scopeKey: scope.scopeKey,
+            lastReadAt: sql`(select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(me, principal.id)})`,
+            announcedAt: sql`now()`,
+          })
+          .onConflictDoUpdate({
+            target: [
+              changelogScopeReads.workspaceId,
+              changelogScopeReads.principalId,
+              changelogScopeReads.scopeKey,
+            ],
+            set: { announcedAt: sql`now()` },
+          })
+          .returning({ announcedAt: changelogScopeReads.announcedAt });
+        return { announcedAt: row!.announcedAt! };
+      }
       // A new row keeps the read mark where readMark starts it: the caller's creation time.
       const [row] = await db
         .insert(changelogReads)

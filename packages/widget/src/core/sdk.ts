@@ -10,7 +10,11 @@ import {
   type Bridge,
   type OutboundMessage,
 } from "./postmessage.js";
-import { createLauncher, type LauncherHandle } from "./launcher.js";
+import {
+  clearGreetingDismissed,
+  createLauncher,
+  type LauncherHandle,
+} from "./launcher.js";
 import { createPanel, type PanelHandle } from "./panel.js";
 import {
   fetchServerConfig,
@@ -77,8 +81,48 @@ export function createSDK(): SDK {
   let launcher: LauncherHandle | null = null;
   let panel: PanelHandle | null = null;
   let bridge: Bridge | null = null;
+  let unsubBridge: (() => void) | null = null;
   let ready = false;
   let identifying = false;
+  let loggingOut = false;
+  let logoutTimer: number | null = null;
+  let logoutResolve: (() => void) | null = null;
+  function clearLogoutWait(skipResolve = false): void {
+    if (logoutTimer !== null) clearTimeout(logoutTimer);
+    logoutTimer = null;
+    const fn = logoutResolve;
+    logoutResolve = null;
+    if (!skipResolve) fn?.();
+  }
+  function clearBound(): void {
+    if (!bound) return;
+    bound.el.removeEventListener("click", bound.onClick);
+    bound.el.removeAttribute("data-quills-unread");
+    bound = null;
+  }
+  function settlePending(error: string): void {
+    for (const settle of [sentResult, queuedResult])
+      settle?.({ success: false, user: null, error });
+    sentResult = queuedResult = null;
+    pendingIdentify = null;
+    pendingIdentifyPresent = false;
+  }
+  function detachFrame(removeSheet = false, hidePanel = false): () => void {
+    const oldPanel = panel;
+    const oldBridge = bridge;
+    unsubBridge?.();
+    unsubBridge = null;
+    mobileCleanup?.();
+    mobileCleanup = mobileMql = null;
+    panel = bridge = null;
+    ready = identifying = false;
+    if (hidePanel) oldPanel?.hide();
+    return () => {
+      oldPanel?.destroy();
+      oldBridge?.dispose();
+      if (removeSheet && !config) removeStyles();
+    };
+  }
   let configAbort: AbortController | null = null;
   let revealTimer: number | null = null;
   let loadTimer: number | null = null;
@@ -139,14 +183,10 @@ export function createSDK(): SDK {
   const fail = (code: string, message: string) =>
     emitter.emit("error", { code, message });
   function clearLoadFallback(): void {
-    if (loadTimer !== null) {
-      window.clearTimeout(loadTimer);
-      loadTimer = null;
-    }
-    if (fallbackLink) {
-      fallbackLink.remove();
-      fallbackLink = null;
-    }
+    if (loadTimer !== null) clearTimeout(loadTimer);
+    loadTimer = null;
+    fallbackLink?.remove();
+    fallbackLink = null;
   }
   function triggerLoadError(code: string, message: string): void {
     fail(code, message);
@@ -160,12 +200,7 @@ export function createSDK(): SDK {
       a.href = `mailto:${config.fallbackEmail}`;
       a.textContent = "Email us instead";
       a.setAttribute("data-quills-fallback", "true");
-      a.style.cssText =
-        "position:fixed;bottom:20px;right:20px;z-index:2147483000;padding:10px 16px;border-radius:999px;background:#111827;color:#fff;font:500 14px/1.2 system-ui,-apple-system,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.18)";
-      if (placement === "left") {
-        a.style.right = "";
-        a.style.left = "20px";
-      }
+      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:999px;background:#111827;color:#fff;font:500 14px/1.2 system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.18)`;
       document.body.appendChild(a);
       fallbackLink = a;
     }
@@ -256,6 +291,7 @@ export function createSDK(): SDK {
         dispatch("close");
         break;
       case "quackback:unread": {
+        if (loggingOut) break;
         unreadCount = msg.count;
         launcher?.setUnread(msg.count);
         bound?.el.setAttribute("data-quills-unread", String(msg.count));
@@ -277,6 +313,7 @@ export function createSDK(): SDK {
           flushIdentity();
           break;
         }
+        loggingOut = false;
         currentUser = msg.success ? (msg.user ?? null) : null;
         emitter.emit("identify", {
           success: msg.success,
@@ -292,7 +329,7 @@ export function createSDK(): SDK {
           ...(msg.warnings?.length && { warnings: msg.warnings }),
         });
         if (!msg.success)
-          fail("IDENTIFY_FAILED", msg.error ?? "The identity was refused");
+          fail("IDENTIFY_FAILED", msg.error ?? "Identify failed");
         changed();
         break;
       }
@@ -306,6 +343,7 @@ export function createSDK(): SDK {
         void capture(msg.id);
         break;
       case "quackback:announce": {
+        if (loggingOut) break;
         emitter.emit("announcement", {
           entryId: msg.entryId,
           title: msg.title,
@@ -343,46 +381,35 @@ export function createSDK(): SDK {
 
   // Pending idle-time panel preload (see the init case). Cancelled on
   // destroy and made moot by an early open(), which creates the panel itself.
-  let panelPreload: { kind: "idle" | "timeout"; id: number } | null = null;
+  let cancelPreload: (() => void) | null = null;
 
   function schedulePanelPreload(): void {
-    if (panel || panelPreload) return;
+    if (panel || cancelPreload) return;
     const w = window as Window & {
       requestIdleCallback?: (
         cb: () => void,
         opts?: { timeout: number },
       ) => number;
+      cancelIdleCallback?: (id: number) => void;
     };
     const gen = initGeneration;
     const run = () => {
       if (!config || initGeneration !== gen) return;
-      panelPreload = null;
-      if (config && !panel) ensurePanel();
+      cancelPreload = null;
+      if (!panel) ensurePanel();
     };
     if (typeof w.requestIdleCallback === "function") {
-      panelPreload = {
-        kind: "idle",
-        id: w.requestIdleCallback(run, { timeout: 2500 }),
-      };
+      const id = w.requestIdleCallback(run, { timeout: 2500 });
+      cancelPreload = () => w.cancelIdleCallback?.(id);
     } else {
-      // No requestIdleCallback (Safari): a short beat past the current task
-      // keeps the iframe from racing the host page's own startup work.
-      panelPreload = { kind: "timeout", id: window.setTimeout(run, 200) };
+      const id = setTimeout(run, 200);
+      cancelPreload = () => clearTimeout(id);
     }
   }
 
   function cancelPanelPreload(): void {
-    if (!panelPreload) return;
-    const w = window as Window & { cancelIdleCallback?: (id: number) => void };
-    if (
-      panelPreload.kind === "idle" &&
-      typeof w.cancelIdleCallback === "function"
-    ) {
-      w.cancelIdleCallback(panelPreload.id);
-    } else if (panelPreload.kind === "timeout") {
-      window.clearTimeout(panelPreload.id);
-    }
-    panelPreload = null;
+    cancelPreload?.();
+    cancelPreload = null;
   }
 
   function ensurePanel(): PanelHandle {
@@ -396,16 +423,19 @@ export function createSDK(): SDK {
       config!.workspace,
       config!.baseUrl,
     );
-    panel = createPanel({
+    const createdPanel = createPanel({
       widgetUrl: config!.baseUrl ? `${base}/` : base,
       placement,
       defaultBoard: config!.defaultBoard,
+      allowedBoards: config!.allowedBoards,
+      changelogCategories: config!.changelogCategories,
       container,
       // The open panel covers the launcher; closing belongs inside the iframe. Inline has neither.
       showCloseButton: !container,
       locale: config!.locale,
       onBackdropClick: () => dispatch("close"),
     });
+    panel = createdPanel;
     if (
       !ready &&
       loadTimer === null &&
@@ -413,21 +443,18 @@ export function createSDK(): SDK {
     ) {
       const timeoutMs = config!.loadTimeoutMs ?? 3000;
       const gen = initGeneration;
-      loadTimer = window.setTimeout(() => {
+      loadTimer = setTimeout(() => {
         loadTimer = null;
         if (config && initGeneration === gen && !ready) {
-          triggerLoadError(
-            "LOAD_TIMEOUT",
-            `Widget did not load within ${timeoutMs}ms`,
-          );
+          triggerLoadError("LOAD_TIMEOUT", "Load timeout");
         }
-      }, timeoutMs);
+      }, timeoutMs) as unknown as number;
     }
     bridge = createBridge({
-      getIframe: () => panel?.iframe ?? null,
+      getIframe: () => createdPanel.iframe,
       origin: iframeOrigin(),
     });
-    bridge.onMessage(onIframeMessage);
+    unsubBridge = bridge.onMessage(onIframeMessage);
     mobileMql = window.matchMedia("(max-width: 760px)");
     const mql = mobileMql;
     mql.addEventListener("change", sendMobileState);
@@ -473,24 +500,23 @@ export function createSDK(): SDK {
 
   function applyServerTheme(serverCfg: ServerConfig) {
     serverTheme = serverCfg.theme;
-    if (!launcher || !serverCfg.theme) return;
     const t = serverCfg.theme;
-    const themeMode = hostTheme
-      ? hostTheme === "auto"
-        ? "user"
-        : hostTheme
-      : (t.themeMode ?? "user");
+    if (!launcher || !t) return;
+    const mode = hostTheme ?? t.themeMode ?? "user";
     const prefersDark =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const dark = themeMode === "dark" || (themeMode === "user" && prefersDark);
-    const backgroundColor =
-      (dark ? (t.darkPrimary ?? t.lightPrimary) : t.lightPrimary) ?? undefined;
-    const foregroundColor =
-      (dark
-        ? (t.darkPrimaryForeground ?? t.lightPrimaryForeground)
-        : t.lightPrimaryForeground) ?? undefined;
-    launcher.setColors({ backgroundColor, foregroundColor });
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-color-scheme: dark)").matches;
+    const dark =
+      mode === "dark" || ((mode === "auto" || mode === "user") && prefersDark);
+    launcher.setColors({
+      backgroundColor:
+        (dark ? (t.darkPrimary ?? t.lightPrimary) : t.lightPrimary) ??
+        undefined,
+      foregroundColor:
+        (dark
+          ? (t.darkPrimaryForeground ?? t.lightPrimaryForeground)
+          : t.lightPrimaryForeground) ?? undefined,
+    });
   }
 
   // Reveal the launcher only after brand colors are set (or via the fallback
@@ -582,7 +608,10 @@ export function createSDK(): SDK {
     }
     const controller = new AbortController();
     configAbort = controller;
-    const fallback = window.setTimeout(reveal, LAUNCHER_REVEAL_FALLBACK_MS);
+    const fallback = setTimeout(
+      reveal,
+      LAUNCHER_REVEAL_FALLBACK_MS,
+    ) as unknown as number;
     revealTimer = fallback;
     void fetchServerConfig(
       active.instanceUrl,
@@ -598,39 +627,18 @@ export function createSDK(): SDK {
         // any idle panel preload, but keep `config` so an explicit host `open()` still shows
         // the unavailable panel.
         serverDisabled = true;
-        if (bound) {
-          bound.el.removeEventListener("click", bound.onClick);
-          bound.el.removeAttribute("data-quills-unread");
-          bound = null;
-        }
+        clearBound();
         cancelPanelPreload();
         if (!panelOpen) {
-          mobileCleanup?.();
-          mobileCleanup = null;
-          mobileMql = null;
-          panel?.destroy();
-          panel = null;
-          bridge?.dispose();
-          bridge = null;
-          ready = false;
-          identifying = false;
-          for (const settle of [sentResult, queuedResult])
-            settle?.({
-              success: false,
-              user: null,
-              error: "Widget disabled",
-            });
-          sentResult = null;
-          queuedResult = null;
-          pendingIdentify = null;
-          pendingIdentifyPresent = false;
+          detachFrame()?.();
+          settlePending("Widget disabled");
         }
         launcher?.remove();
         launcher = null;
-        fail("WIDGET_DISABLED", "The widget is off for this workspace");
+        fail("WIDGET_DISABLED", "Widget disabled");
       })
       .finally(() => {
-        window.clearTimeout(fallback);
+        clearTimeout(fallback);
         if (initGeneration !== gen) return;
         configAbort = null;
         revealTimer = null;
@@ -698,6 +706,7 @@ export function createSDK(): SDK {
         // Validate before destroy so a bad re-init leaves the working instance intact.
         if (config) dispatch("destroy");
         const gen = ++initGeneration;
+        loggingOut = false;
         configLoaded = false;
         serverDisabled = false;
         revealElapsed = false;
@@ -750,17 +759,47 @@ export function createSDK(): SDK {
       }
       case "identify":
         return sendIdentity(identitySchema.parse(a ?? { anonymous: true }));
-      case "logout":
-        launcher?.setOpen(false);
-        panel?.hide();
-        panelOpen = false;
+      case "logout": {
+        if (!config?.container) {
+          launcher?.setOpen(false);
+          panel?.hide();
+          panelOpen = false;
+        }
         currentUser = null;
-        void sendIdentity(null);
+        unreadCount = 0;
+        announcedOpen = false;
+        launcher?.setUnread(0);
+        launcher?.announce(null);
+        bound?.el.removeAttribute("data-quills-unread");
+        stopTracking();
+        clearDeviceId();
+        clearGreetingDismissed();
+        clearLogoutWait();
+        if (!ready || !bridge) {
+          loggingOut = false;
+          void sendIdentity(null);
+          changed();
+          return Promise.resolve();
+        }
+        loggingOut = true;
+        bridge.send("quackback:device", null);
+        const identityPromise = sendIdentity(null);
         changed();
-        return;
+        return new Promise<void>((resolve) => {
+          const finish = () => {
+            if (logoutResolve !== finish) return;
+            clearLogoutWait(true);
+            loggingOut = false;
+            resolve();
+          };
+          logoutResolve = finish;
+          logoutTimer = setTimeout(finish, 500) as unknown as number;
+          void identityPromise.finally(finish);
+        });
+      }
       case "open": {
         // open before init is a no-op, matching close/hide
-        if (!config) return fail("NOT_READY", "Call init before open");
+        if (!config) return fail("NOT_READY", "Init required");
         const opts = (a as OpenOptions) ?? {};
         // Warm server config on first open if facade deferred it until interaction.
         loadServerConfig(initGeneration);
@@ -772,27 +811,14 @@ export function createSDK(): SDK {
         ensurePanel().show();
         launcher?.setOpen(true);
         panelOpen = true;
-        const ctx = opts as {
-          view?:
-            | "home"
-            | "new-post"
-            | "changelog"
-            | "help"
-            | "chat"
-            | "messages"
-            | "tickets"
-            | "notifications";
-          postId?: string;
-          articleId?: string;
-          entryId?: string;
-          conversationId?: string;
-        };
+        const { view, postId, articleId, entryId, conversationId } =
+          opts as EventMap["open"];
         emitter.emit("open", {
-          view: ctx.view,
-          postId: ctx.postId,
-          articleId: ctx.articleId,
-          entryId: ctx.entryId,
-          ...(ctx.conversationId ? { conversationId: ctx.conversationId } : {}),
+          view,
+          postId,
+          articleId,
+          entryId,
+          ...(conversationId ? { conversationId } : {}),
         });
         changed();
         return;
@@ -809,11 +835,7 @@ export function createSDK(): SDK {
         return dispatch(panelOpen ? "close" : "open");
       case "setTheme": {
         const theme = themeSchema.safeParse(a);
-        if (!theme.success)
-          return fail(
-            "INVALID_OPTIONS",
-            "The theme must be auto, light or dark",
-          );
+        if (!theme.success) return fail("INVALID_OPTIONS", "Invalid theme");
         hostTheme = theme.data;
         if (serverTheme) applyServerTheme({ theme: serverTheme });
         if (ready && bridge) bridge.send("quackback:theme", theme.data);
@@ -822,7 +844,7 @@ export function createSDK(): SDK {
       }
       case "setLocale": {
         if (typeof a !== "string" || !a || a.length > 35)
-          return fail("INVALID_OPTIONS", "The locale must be a language tag");
+          return fail("INVALID_OPTIONS", "Invalid locale");
         pendingLocale = a;
         if (config) config = { ...config, locale: a };
         if (ready && bridge) bridge.send("quackback:locale", a);
@@ -886,57 +908,70 @@ export function createSDK(): SDK {
           if (ready && bridge) bridge.send("quackback:device", null);
         }
         return;
-      case "destroy":
-        if (bound) {
-          bound.el.removeEventListener("click", bound.onClick);
-          bound.el.removeAttribute("data-quills-unread");
-        }
-        bound = null;
-        for (const settle of [sentResult, queuedResult])
-          settle?.({ success: false, user: null, error: "Destroyed" });
-        sentResult = null;
-        queuedResult = null;
+      case "destroy": {
+        const clearData =
+          (a as { clearConversationData?: unknown } | undefined)
+            ?.clearConversationData === true;
+        clearLogoutWait();
+        loggingOut = false;
+        clearBound();
+        settlePending("Destroyed");
         unreadCount = 0;
-        hostTheme = null;
-        pendingLocale = null;
+        hostTheme = pendingLocale = lastServerConfig = null;
         serverTheme = undefined;
-        lastServerConfig = null;
-        launcherHidden = false;
-        serverDisabled = false;
-        revealElapsed = false;
+        launcherHidden = serverDisabled = revealElapsed = false;
         initGeneration += 1;
         configLoaded = false;
         config = null;
         configAbort?.abort();
         configAbort = null;
-        if (revealTimer !== null) window.clearTimeout(revealTimer);
+        if (revealTimer !== null) clearTimeout(revealTimer);
         revealTimer = null;
         clearLoadFallback();
         loadErrorCb = null;
         cancelPanelPreload();
-        panel?.destroy();
+        const oldBridge = bridge;
+        const wasReady = ready;
+        const teardown = detachFrame(true, clearData);
         launcher?.remove();
-        bridge?.dispose();
         stopTracking();
+        if (clearData) {
+          clearDeviceId();
+          clearGreetingDismissed();
+        }
         analyticsConfig = null;
-        mobileCleanup?.();
-        mobileCleanup = null;
-        mobileMql = null;
-        removeStyles();
-        panel = null;
         launcher = null;
-        bridge = null;
-        ready = false;
-        identifying = false;
-        metadata = null;
-        pendingIdentify = null;
-        pendingIdentifyPresent = false;
-        pendingOpen = null;
+        metadata = pendingOpen = currentUser = null;
         panelOpen = false;
-        currentUser = null;
         placement = "right";
+        if (!clearData) {
+          teardown();
+          changed();
+          return;
+        }
         changed();
-        return;
+        if (!wasReady || !oldBridge) {
+          teardown();
+          return Promise.resolve();
+        }
+        return new Promise<void>((resolve) => {
+          let done = false;
+          let unsub: (() => void) | null = null;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            unsub?.();
+            teardown();
+            resolve();
+          };
+          const timer = setTimeout(finish, 500);
+          unsub = oldBridge.onMessage((msg) => {
+            if (msg.type === "quackback:logout-complete") finish();
+          });
+          oldBridge.send("quackback:logout", { clearConversationData: true });
+        });
+      }
     }
   }
 
