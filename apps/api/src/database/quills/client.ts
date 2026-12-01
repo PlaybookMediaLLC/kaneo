@@ -347,8 +347,7 @@ export async function withQuillsSystemWorkspace<T>(
     }>(
       sql`SELECT id, name, slug, created_at AS "createdAt" FROM public.workspace WHERE id = ${workspaceId} AND (${options.allowArchived === true} OR archived_at IS NULL) FOR SHARE`,
     );
-    if (result.rows.length !== 1)
-      throw new Error("Quills workspace is unavailable");
+    if (result.rows.length !== 1) throw new QuillsWorkspaceUnavailable();
     await tx.execute(
       supportsHnswIterativeScan()
         ? sql`select set_config('quills.workspace_id', ${workspaceId}, true), set_config('pg_trgm.word_similarity_threshold', '0.4', true), set_config('hnsw.iterative_scan', 'strict_order', true)`

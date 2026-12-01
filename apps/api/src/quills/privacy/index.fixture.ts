@@ -88,6 +88,39 @@ export const eraseQuillsCustomer = fixture({
   foreign: (s) => ({ principalId: s.bPrincipal }),
 });
 
+export const eraseQuillsCustomerByExternalId = fixture({
+  seed: async (env) => {
+    const seedExt = (ws: string, tag: string) =>
+      env.scoped(ws, async (db) => {
+        const externalId = `ext-${tag}-${env.id(tag)}`;
+        const [u] = await db
+          .insert(user)
+          .values({
+            name: `Privacy Ext ${tag}`,
+            email: `privacy-ext-${tag}-${env.id(tag)}@example.com`,
+            externalId,
+          })
+          .returning({ id: user.id });
+        await db.insert(principal).values({
+          userId: u!.id,
+          type: "user",
+          role: "user",
+          displayName: `Privacy Ext ${tag}`,
+          createdAt: new Date(),
+        });
+        return externalId;
+      });
+    return {
+      aExt: await seedExt(env.a, "a"),
+      bExt: await seedExt(env.b, "b"),
+    };
+  },
+  valid: (s) => ({
+    body: { externalId: s.aExt, mode: "anonymize" },
+  }),
+  foreign: (s) => ({ externalId: s.bExt }),
+});
+
 export const createQuillsPrivacyAccessRequest = fixture({
   seed: async (env) => ({
     aPrincipal: await seedCustomer(env, env.a, "access-a"),

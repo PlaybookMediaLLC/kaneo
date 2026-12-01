@@ -168,6 +168,26 @@ export function prepareArchive(
           String(row.task_id),
           "task",
         );
+      if (name === "verified_releases") {
+        if (row.task_ids !== undefined && row.task_ids !== null) {
+          if (
+            !Array.isArray(row.task_ids) ||
+            !row.task_ids.every((id) => typeof id === "string")
+          ) {
+            throw new Error(
+              "verified_releases.task_ids must be an array of strings",
+            );
+          }
+          row.task_ids = [
+            ...new Set(
+              row.task_ids.map((id) =>
+                requiredMapping(mapping.tasks, id, "task"),
+              ),
+            ),
+          ];
+        }
+        row.shipped_refs = [];
+      }
       if (name === "teams" && row.kaneo_team_id)
         row.kaneo_team_id = requiredMapping(
           mapping.teams,

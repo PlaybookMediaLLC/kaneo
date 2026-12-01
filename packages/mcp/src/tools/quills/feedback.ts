@@ -1,113 +1,112 @@
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { run } from "../utils/mcp-result.js";
-import type { ToolClient } from "./register.js";
+import { errorResult, run } from "../../utils/mcp-result.js";
+import {
+  id,
+  page,
+  postPath,
+  query,
+  quillsPath,
+  readOnly,
+  source,
+  uniqueIdArray,
+  workspaceId,
+  type QuillsToolContext,
+} from "./shared.js";
 
-// RFC 0003 D14: Quills feedback tools. Each tool calls the teammate REST API with the caller's
-// own credential (a Kaneo API key or the device-flow token). The API checks the workspace, the
-// Quills permission and the key's scope, so these tools add no server authority.
-
-type RegisterTool = <S extends z.ZodObject>(
-  name: string,
-  config: { description: string; inputSchema: S },
-  callback: (args: z.output<S>) => Promise<CallToolResult>,
-) => unknown;
-
-/** A Kaneo or Quills ID: no slash or dot, so it cannot leave its path segment. */
-const id = (what: string) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .regex(/^[A-Za-z0-9_-]+$/, `Expected a ${what} ID`)
-    .describe(`${what} ID`);
-const workspaceId = id("Workspace");
-/** Where you heard a customer's request; the post history and the audit log record it. */
-const source = z
-  .enum(["call", "meeting", "email", "chat", "other"])
-  .optional()
-  .describe("Where you heard it: call, meeting, email, chat or other");
-const page = {
-  limit: z.number().int().min(1).max(100).optional().describe("At most 100"),
-  offset: z.number().int().min(0).max(100_000).optional(),
-};
-
-const query = (values: Record<string, string | number | undefined>) => {
-  const qs = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    if (value !== undefined) qs.set(key, String(value));
-  const text = qs.toString();
-  return text ? `?${text}` : "";
-};
-
-export function registerQuillsTools(
-  registerTool: RegisterTool,
-  client: ToolClient,
-): void {
-  const quills = (ws: string, path: string) =>
-    `/api/quills/${encodeURIComponent(ws)}${path}`;
-  const post = (ws: string, postId: string, rest = "") =>
-    quills(ws, `/posts/${encodeURIComponent(postId)}${rest}`);
-
+export function registerQuillsFeedbackTools({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_list_boards",
     {
+      ...readOnly,
       description:
         "List the Quills feedback boards that you can see in a workspace, with their IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
-      run(() => client.json(quills(ws, `/boards${query({ limit, offset })}`))),
+      run(() =>
+        client.json(quillsPath(ws, `/boards${query({ limit, offset })}`)),
+      ),
   );
 
   registerTool(
     "quills_list_statuses",
     {
+      ...readOnly,
       description:
         "List the Quills post statuses of a workspace, with their IDs. quills_set_post_status takes one of these IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
       run(() =>
-        client.json(quills(ws, `/statuses${query({ limit, offset })}`)),
+        client.json(quillsPath(ws, `/statuses${query({ limit, offset })}`)),
+      ),
+  );
+
+  registerTool(
+    "quills_list_tags",
+    {
+      ...readOnly,
+      description:
+        "List the Quills post tags of a workspace, with their IDs. Use these IDs with quills_list_posts or quills_update_post_tags.",
+      inputSchema: z.object({ workspaceId, ...page }),
+    },
+    async ({ workspaceId: ws, limit, offset }) =>
+      run(() =>
+        client.json(quillsPath(ws, `/tags${query({ limit, offset })}`)),
       ),
   );
 
   registerTool(
     "quills_list_posts",
     {
+      ...readOnly,
       description:
-        "List or search Quills feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by votes, revenue (mrr), RICE or team score. Merged and test-customer posts are left out.",
+        "List or search Quills feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, tag, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by newest, oldest, votes, revenue (mrr), RICE, team score, trending or stale. Merged and test-customer posts are left out.",
       inputSchema: z.object({
         workspaceId,
         boardId: id("Board").optional(),
         statusId: id("Status").optional(),
+        tagId: id("Tag").optional(),
         search: z.string().trim().min(1).max(200).optional(),
         sort: z
-          .enum(["newest", "oldest", "votes", "mrr", "rice", "score"])
+          .enum([
+            "newest",
+            "oldest",
+            "votes",
+            "mrr",
+            "rice",
+            "score",
+            "trending",
+            "stale",
+          ])
           .optional(),
         minVotes: z.number().int().min(0).max(1_000_000).optional(),
         minMrrCents: z.number().int().min(0).max(2_147_483_647).optional(),
         segmentId: id("Segment").optional(),
         minScore: z.number().int().min(-9999).max(9999).optional(),
+        cursor: id("Post cursor").optional(),
         limit: page.limit,
       }),
     },
     async (args) =>
       run(() =>
         client.json(
-          quills(
+          quillsPath(
             args.workspaceId,
             `/posts${query({
               boardIds: args.boardId,
               statusIds: args.statusId,
+              tagIds: args.tagId,
               search: args.search,
               sort: args.sort,
               minVotes: args.minVotes,
               minMrrCents: args.minMrrCents,
               segmentIds: args.segmentId,
               minScore: args.minScore,
+              cursor: args.cursor,
               limit: args.limit,
             })}`,
           ),
@@ -118,12 +117,13 @@ export function registerQuillsTools(
   registerTool(
     "quills_get_post",
     {
+      ...readOnly,
       description:
         "Get one Quills feedback post, with its tags, its custom field values (internal ones included), whether you voted, and the page and browser that the widget sent with it.",
       inputSchema: z.object({ workspaceId, postId: id("Post") }),
     },
     async ({ workspaceId: ws, postId }) =>
-      run(() => client.json(post(ws, postId))),
+      run(() => client.json(postPath(ws, postId))),
   );
 
   registerTool(
@@ -169,7 +169,7 @@ export function registerQuillsTools(
       ...behalf
     }) =>
       run(() =>
-        client.json(quills(ws, "/posts"), {
+        client.json(quillsPath(ws, "/posts"), {
           method: "POST",
           body: JSON.stringify({
             boardId,
@@ -201,7 +201,7 @@ export function registerQuillsTools(
     async ({ workspaceId: ws, postId, principalId, source: heard }) =>
       run(() =>
         client.json(
-          post(
+          postPath(
             ws,
             postId,
             `/voters/${encodeURIComponent(principalId)}${query({ source: heard })}`,
@@ -226,7 +226,7 @@ export function registerQuillsTools(
     },
     async ({ workspaceId: ws, postId, content, isPrivate, parentId }) =>
       run(() =>
-        client.json(post(ws, postId, "/comments"), {
+        client.json(postPath(ws, postId, "/comments"), {
           method: "POST",
           body: JSON.stringify({
             content,
@@ -250,7 +250,7 @@ export function registerQuillsTools(
     },
     async ({ workspaceId: ws, postId, statusId }) =>
       run(() =>
-        client.json(post(ws, postId, "/status"), {
+        client.json(postPath(ws, postId, "/status"), {
           method: "PUT",
           body: JSON.stringify({ statusId }),
         }),
@@ -258,8 +258,43 @@ export function registerQuillsTools(
   );
 
   registerTool(
+    "quills_update_post_tags",
+    {
+      description:
+        "Atomically add and/or remove tags on a Quills post without clobbering concurrent tag edits or soft-deleted tag history. Get tag IDs with quills_list_tags.",
+      inputSchema: z.object({
+        workspaceId,
+        postId: id("Post"),
+        addTagIds: uniqueIdArray("Tag", 50).optional(),
+        removeTagIds: uniqueIdArray("Tag", 50).optional(),
+      }),
+    },
+    async ({ workspaceId: ws, postId, addTagIds, removeTagIds }) => {
+      if (!addTagIds?.length && !removeTagIds?.length) {
+        return errorResult("Provide addTagIds and/or removeTagIds");
+      }
+      if (addTagIds?.length && removeTagIds?.length) {
+        const removeSet = new Set(removeTagIds);
+        if (addTagIds.some((tagId) => removeSet.has(tagId))) {
+          return errorResult("addTagIds and removeTagIds cannot overlap");
+        }
+      }
+      return run(() =>
+        client.json(postPath(ws, postId, "/tags"), {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...(addTagIds && { addTagIds }),
+            ...(removeTagIds && { removeTagIds }),
+          }),
+        }),
+      );
+    },
+  );
+
+  registerTool(
     "quills_list_feedback_signals",
     {
+      ...readOnly,
       description:
         "List the feature requests and bug reports that the Quills autopilot found in closed conversations and resolved tickets, newest first. Pending signals wait for a teammate decision.",
       inputSchema: z.object({
@@ -270,38 +305,15 @@ export function registerQuillsTools(
       }),
     },
     async ({ workspaceId: ws, ...filters }) =>
-      run(() => client.json(quills(ws, `/feedback-signals${query(filters)}`))),
-  );
-
-  registerTool(
-    "quills_draft_changelog",
-    {
-      description:
-        "Draft a changelog entry (a title and a Markdown body) from shipped Quills posts with AI. It saves and publishes nothing: review the draft first. Fails when the workspace has no AI provider.",
-      inputSchema: z.object({
-        workspaceId,
-        postIds: z
-          .array(id("Post"))
-          .min(1)
-          .max(25)
-          .refine(
-            (ids) => new Set(ids).size === ids.length,
-            "Each post ID can appear only once",
-          ),
-      }),
-    },
-    async ({ workspaceId: ws, postIds }) =>
       run(() =>
-        client.json(quills(ws, "/changelog/drafts"), {
-          method: "POST",
-          body: JSON.stringify({ postIds }),
-        }),
+        client.json(quillsPath(ws, `/feedback-signals${query(filters)}`)),
       ),
   );
 
   registerTool(
     "get_task_customer_context",
     {
+      ...readOnly,
       description:
         "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Quills permissions; MRR is omitted without quills:view_revenue.",
       inputSchema: z.object({
@@ -312,7 +324,10 @@ export function registerQuillsTools(
     async ({ workspaceId: ws, taskId }) =>
       run(() =>
         client.json(
-          quills(ws, `/tasks/${encodeURIComponent(taskId)}/customer-context`),
+          quillsPath(
+            ws,
+            `/tasks/${encodeURIComponent(taskId)}/customer-context`,
+          ),
         ),
       ),
   );
@@ -320,6 +335,7 @@ export function registerQuillsTools(
   registerTool(
     "quills_find_similar_feedback",
     {
+      ...readOnly,
       description:
         "Find similar or duplicate feedback posts using hybrid PostgreSQL FTS and trigram search (works without AI configured).",
       inputSchema: z.object({
@@ -332,7 +348,7 @@ export function registerQuillsTools(
     async ({ workspaceId: ws, q, boardId, limit }) =>
       run(() =>
         client.json(
-          quills(ws, `/posts/similar${query({ q, boardId, limit })}`),
+          quillsPath(ws, `/posts/similar${query({ q, boardId, limit })}`),
         ),
       ),
   );

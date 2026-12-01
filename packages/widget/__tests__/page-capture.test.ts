@@ -76,3 +76,67 @@ it("never renders the widget or a private field, and covers private fields with 
     [10 * ratio, 170 * ratio, 150 * ratio, 30 * ratio],
   ]);
 });
+
+it("separates mask vs ignore, prunes ignored subtrees across light and open Shadow DOM, skips visibility:hidden, and fails safe when both attributes appear on one element", async () => {
+  document.body.innerHTML = `
+    <div id="masked" data-quills-capture-mask>$42,100.00</div>
+    <div id="ignored" data-quills-capture-ignore>
+      <input id="nested-in-ignored" type="password" value="secret">
+    </div>
+    <div id="both" data-quills-capture-ignore data-quills-capture-mask>Both attrs</div>
+    <div id="hidden-mask" data-quills-capture-mask style="visibility: hidden">Hidden</div>
+    <textarea id="cvv-note" id="cvv-field" name="card_cvv">123</textarea>
+    <object id="embedded-obj"></object>
+    <div id="shadow-host"></div>
+    <div id="ignored-shadow-host" data-quills-capture-ignore></div>`;
+
+  const shadowHost = document.getElementById("shadow-host")!;
+  const shadow = shadowHost.attachShadow({ mode: "open" });
+  const shadowSecret = document.createElement("div");
+  shadowSecret.setAttribute("data-quills-capture-mask", "");
+  shadow.appendChild(shadowSecret);
+
+  const ignoredShadowHost = document.getElementById("ignored-shadow-host")!;
+  const ignoredShadow = ignoredShadowHost.attachShadow({ mode: "open" });
+  const ignoredShadowSecret = document.createElement("input");
+  ignoredShadowSecret.type = "password";
+  ignoredShadow.appendChild(ignoredShadowSecret);
+
+  const mockRect = (el: Element, rect: DOMRect) =>
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect);
+  mockRect(document.getElementById("masked")!, box(10, 10, 80, 20));
+  mockRect(document.getElementById("ignored")!, box(10, 40, 200, 50));
+  mockRect(document.getElementById("nested-in-ignored")!, box(15, 45, 100, 20));
+  mockRect(document.getElementById("both")!, box(10, 100, 90, 20));
+  mockRect(document.getElementById("hidden-mask")!, box(10, 130, 90, 20));
+  mockRect(document.getElementById("cvv-note")!, box(10, 160, 60, 20));
+  mockRect(document.getElementById("embedded-obj")!, box(10, 190, 50, 20));
+  mockRect(shadowSecret, box(10, 220, 70, 20));
+  mockRect(ignoredShadowSecret, box(10, 250, 70, 20));
+
+  const fillRect = vi.fn();
+  const blob = new Blob(["png"], { type: "image/png" });
+  vi.mocked(toCanvas).mockResolvedValue({
+    getContext: () => ({ fillRect, fillStyle: "" }),
+    toBlob: (done: BlobCallback) => done(blob),
+  } as unknown as HTMLCanvasElement);
+
+  await expect(capturePage(() => false)).resolves.toBe(blob);
+
+  const [, options] = vi.mocked(toCanvas).mock.calls[0]!;
+  const filter = options!.filter as (node: Node) => boolean;
+  expect(filter(document.getElementById("ignored")!)).toBe(false);
+  expect(filter(document.getElementById("masked")!)).toBe(false);
+  expect(filter(document.getElementById("both")!)).toBe(false);
+
+  const ratio = options!.pixelRatio!;
+  // Expect masks for: masked, both (fail-safe!), cvv-note, embedded-obj, and open shadowSecret.
+  // Expect NO masks for: ignored, nested-in-ignored, hidden-mask, or ignoredShadowSecret.
+  expect(fillRect.mock.calls).toEqual([
+    [10 * ratio, 10 * ratio, 80 * ratio, 20 * ratio],
+    [10 * ratio, 100 * ratio, 90 * ratio, 20 * ratio],
+    [10 * ratio, 160 * ratio, 60 * ratio, 20 * ratio],
+    [10 * ratio, 190 * ratio, 50 * ratio, 20 * ratio],
+    [10 * ratio, 220 * ratio, 70 * ratio, 20 * ratio],
+  ]);
+});

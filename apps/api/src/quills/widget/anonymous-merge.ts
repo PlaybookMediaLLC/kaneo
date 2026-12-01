@@ -23,6 +23,20 @@ export async function mergeAnonymousSession(
   target: PrincipalId,
 ) {
   if (caller === target) return null;
+  // Canonical lock order: principal FOR UPDATE before kv_store FOR UPDATE (prevents 40P01 with erasure).
+  const [anonymous] = await db
+    .select({ id: principal.id })
+    .from(principal)
+    .where(
+      and(
+        eq(principal.id, caller),
+        eq(principal.type, "anonymous"),
+        isNull(principal.testOwnerPrincipalId),
+        isNull(principal.blockedAt),
+      ),
+    )
+    .for("update");
+  if (!anonymous) return null;
   // The key of framework/audience.ts#mintWidgetSession.
   const key = `widget:session:${hashToken(previousToken)}`;
   const [session] = await db
@@ -39,19 +53,6 @@ export async function mergeAnonymousSession(
   const owner = (session?.value as { principalId?: unknown } | undefined)
     ?.principalId;
   if (owner !== caller) return null;
-  const [anonymous] = await db
-    .select({ id: principal.id })
-    .from(principal)
-    .where(
-      and(
-        eq(principal.id, caller),
-        eq(principal.type, "anonymous"),
-        isNull(principal.testOwnerPrincipalId),
-        isNull(principal.blockedAt),
-      ),
-    )
-    .for("update");
-  if (!anonymous) return null;
   await repoint(db, anonymous.id, target);
   await db
     .delete(kvStore)

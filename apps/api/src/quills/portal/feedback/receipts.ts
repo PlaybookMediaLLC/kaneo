@@ -26,10 +26,16 @@ export async function claimReceipt(
   const expiresAt = new Date(Date.now() + RECEIPT_MS);
   const [claimed] = await db
     .insert(kvStore)
-    .values({ workspaceKey: "_", key: name, value: { payload }, expiresAt })
+    .values({
+      workspaceKey: "_",
+      key: name,
+      value: { payload },
+      expiresAt,
+      principalId,
+    })
     .onConflictDoUpdate({
       target: [kvStore.workspaceId, kvStore.workspaceKey, kvStore.key],
-      set: { value: { payload }, expiresAt },
+      set: { value: { payload }, expiresAt, principalId },
       // An expired receipt that retention has not deleted yet is free again.
       setWhere: sql`${kvStore.expiresAt} <= now()`,
     })

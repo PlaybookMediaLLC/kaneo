@@ -458,28 +458,50 @@ async function readBody(
 }
 
 /**
- * The `Idempotency-Key` header fills `idempotencyKey` when the body schema has one and the caller
- * left it out (the REST convention); a key in the body wins. The schema decides: a body without
- * the field is returned unchanged.
+ * The `Idempotency-Key` header fills `idempotencyKey` when the body schema declares one and the
+ * caller left it out (the REST convention); a key in the body wins. Non-idempotent routes ignore
+ * the header (protecting `.strict()` schemas). On idempotent routes, an empty/whitespace or
+ * invalid `Idempotency-Key` header fails loudly with 400 instead of silently dropping idempotency.
  */
 function withIdempotencyHeader(
   c: Context<any, string, any>,
   schema: z.ZodType,
   body: unknown,
 ) {
-  const key = c.req.header("idempotency-key")?.trim();
+  if (!(schema instanceof z.ZodObject) || !("idempotencyKey" in schema.shape))
+    return body;
+  const raw = c.req.header("idempotency-key");
   if (
-    !key ||
+    raw === undefined ||
     !body ||
     typeof body !== "object" ||
     (body as { idempotencyKey?: unknown }).idempotencyKey !== undefined
   )
     return body;
-  const parsed = schema.safeParse({ ...body, idempotencyKey: key });
-  return parsed.success &&
-    (parsed.data as { idempotencyKey?: unknown }).idempotencyKey === key
-    ? parsed.data
-    : body;
+  const key = raw.trim();
+  if (!key)
+    throw validationError(
+      [
+        {
+          code: "custom",
+          path: ["idempotency-key"],
+          message: "Idempotency-Key header cannot be empty",
+        },
+      ],
+      "header",
+    );
+  const keyField = schema.shape.idempotencyKey as z.ZodType;
+  const parsedKey = keyField.safeParse(key);
+  if (!parsedKey.success) {
+    throw validationError(
+      parsedKey.error.issues.map((issue) => ({
+        ...issue,
+        path: ["idempotency-key", ...issue.path],
+      })),
+      "header",
+    );
+  }
+  return { ...body, idempotencyKey: parsedKey.data };
 }
 
 const continueInWebResponse = {

@@ -1,6 +1,7 @@
 import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { principal, user } from "../../database/quills/schema/auth";
+import { lockIdentifyKeys } from "../framework/audience";
 import type { Database } from "../framework/define-route";
 import { coerceAttributes, mergeMetadata } from "./customer";
 
@@ -45,6 +46,7 @@ export async function identifyCustomer(
   },
 ) {
   const attributes = await coerceAttributes(db, input.attributes ?? {});
+  await lockIdentifyKeys(db, { sub: input.externalId, email: input.email });
   const [match] = await db
     .select({
       id: user.id,

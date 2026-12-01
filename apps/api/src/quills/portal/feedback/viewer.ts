@@ -415,5 +415,16 @@ export const activity = (
   metadata: Record<string, string> = {},
 ) => db.insert(postActivity).values({ postId, principalId, type, metadata });
 
-export const httpUrl = (value: string | null) =>
-  value && /^https?:\/\//i.test(value) ? value : null;
+export const httpUrl = (value: string | null): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+};

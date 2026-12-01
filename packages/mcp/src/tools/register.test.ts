@@ -71,8 +71,24 @@ describe("registerTools", () => {
       "get_time_entry",
       "list_task_activity",
       "list_notifications",
+      "quills_list_boards",
+      "quills_list_statuses",
+      "quills_list_tags",
+      "quills_list_posts",
+      "quills_get_post",
+      "quills_list_feedback_signals",
+      "get_task_customer_context",
+      "quills_find_similar_feedback",
+      "quills_list_changelog",
+      "quills_get_changelog",
+      "quills_list_changelog_categories",
+      "quills_list_releases",
+      "quills_find_user_by_external_id",
     ];
     expect(readOnlyTools.every((name) => tools.has(name))).toBe(true);
+    expect(
+      tools.get("quills_draft_changelog")?.config.annotations?.readOnlyHint,
+    ).toBeUndefined();
     for (const [name, tool] of tools) {
       expect(tool.config.annotations?.readOnlyHint === true).toBe(
         readOnlyTools.includes(name),

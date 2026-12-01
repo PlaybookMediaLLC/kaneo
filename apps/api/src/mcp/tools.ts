@@ -64,13 +64,27 @@ class ApiClient {
       }
     }
     if (!res.ok) {
-      const detail =
-        typeof body === "object" && body !== null && "message" in body
-          ? (body as { message: string }).message
-          : typeof body === "string" && body.length > 0
-            ? body.slice(0, 500)
-            : `HTTP ${res.status}`;
-      throw new Error(`${path}: ${detail}`);
+      let detail: string;
+      if (
+        typeof body === "object" &&
+        body !== null &&
+        "message" in body &&
+        typeof (body as { message: unknown }).message === "string"
+      ) {
+        detail = (body as { message: string }).message;
+      } else if (typeof body === "string" && body.length > 0) {
+        detail = body.length > 500 ? `${body.slice(0, 500)}…` : body;
+      } else {
+        detail = `HTTP ${res.status}`;
+      }
+      const code =
+        typeof body === "object" &&
+        body !== null &&
+        "code" in body &&
+        typeof (body as { code: unknown }).code === "string"
+          ? ` (${(body as { code: string }).code})`
+          : "";
+      throw new Error(`${path}: ${detail}${code}`);
     }
     return body as T;
   }

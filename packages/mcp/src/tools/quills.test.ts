@@ -54,17 +54,28 @@ describe("Quills MCP tools", () => {
     ).toEqual([
       "quills_list_boards",
       "quills_list_statuses",
+      "quills_list_tags",
       "quills_list_posts",
       "quills_get_post",
       "quills_create_post",
       "quills_add_proxy_vote",
       "quills_add_comment",
       "quills_set_post_status",
+      "quills_update_post_tags",
       "quills_list_feedback_signals",
-      "quills_draft_changelog",
       "quills_find_similar_feedback",
+      "quills_draft_changelog",
+      "quills_list_changelog",
+      "quills_get_changelog",
+      "quills_list_changelog_categories",
+      "quills_create_changelog",
+      "quills_update_changelog",
+      "quills_list_releases",
+      "quills_verify_release",
+      "quills_find_user_by_external_id",
     ]);
     expect(tools.has("get_task_customer_context")).toBe(true);
+    expect(tools.has("quills_approve_release")).toBe(false);
   });
 
   it("calls the teammate REST routes with the caller's API key", async () => {
@@ -86,17 +97,25 @@ describe("Quills MCP tools", () => {
         "/api/quills/ws_1/statuses?limit=10",
       ],
       [
+        "quills_list_tags",
+        { workspaceId: ws, limit: 25, offset: 5 },
+        "GET",
+        "/api/quills/ws_1/tags?limit=25&offset=5",
+      ],
+      [
         "quills_list_posts",
         {
           workspaceId: ws,
           boardId: "board_1",
           statusId: "post_status_1",
+          tagId: "post_tag_1",
           search: "dark mode",
-          sort: "votes",
+          sort: "trending",
+          cursor: "post_99",
           limit: 5,
         },
         "GET",
-        "/api/quills/ws_1/posts?boardIds=board_1&statusIds=post_status_1&search=dark+mode&sort=votes&limit=5",
+        "/api/quills/ws_1/posts?boardIds=board_1&statusIds=post_status_1&tagIds=post_tag_1&search=dark+mode&sort=trending&cursor=post_99&limit=5",
       ],
       [
         "quills_get_post",
@@ -183,14 +202,14 @@ describe("Quills MCP tools", () => {
         "quills_list_posts",
         {
           workspaceId: ws,
-          sort: "mrr",
+          sort: "stale",
           minVotes: 2,
           minMrrCents: 10000,
           segmentId: "segment_1",
           minScore: 5,
         },
         "GET",
-        "/api/quills/ws_1/posts?sort=mrr&minVotes=2&minMrrCents=10000&segmentIds=segment_1&minScore=5",
+        "/api/quills/ws_1/posts?sort=stale&minVotes=2&minMrrCents=10000&segmentIds=segment_1&minScore=5",
       ],
       [
         "quills_add_comment",
@@ -212,6 +231,18 @@ describe("Quills MCP tools", () => {
         { statusId: "post_status_2" },
       ],
       [
+        "quills_update_post_tags",
+        {
+          workspaceId: ws,
+          postId: "post_1",
+          addTagIds: ["post_tag_1"],
+          removeTagIds: ["post_tag_2"],
+        },
+        "PATCH",
+        "/api/quills/ws_1/posts/post_1/tags",
+        { addTagIds: ["post_tag_1"], removeTagIds: ["post_tag_2"] },
+      ],
+      [
         "quills_list_feedback_signals",
         {
           workspaceId: ws,
@@ -230,6 +261,112 @@ describe("Quills MCP tools", () => {
         "/api/quills/ws_1/changelog/drafts",
         { postIds: ["post_1", "post_2"] },
       ],
+      [
+        "quills_list_changelog",
+        {
+          workspaceId: ws,
+          status: "published",
+          sort: "oldest",
+          categoryIds: ["cat_1", "cat_2"],
+          search: "billing",
+          cursor: "changelog_1",
+          limit: 10,
+        },
+        "GET",
+        "/api/quills/ws_1/changelog?status=published&sort=oldest&categoryIds=cat_1%2Ccat_2&search=billing&cursor=changelog_1&limit=10",
+      ],
+      [
+        "quills_get_changelog",
+        { workspaceId: ws, entryId: "changelog_1" },
+        "GET",
+        "/api/quills/ws_1/changelog/changelog_1",
+      ],
+      [
+        "quills_list_changelog_categories",
+        { workspaceId: ws, limit: 20, offset: 0 },
+        "GET",
+        "/api/quills/ws_1/changelog/categories?limit=20&offset=0",
+      ],
+      [
+        "quills_create_changelog",
+        {
+          workspaceId: ws,
+          title: "Release v1.2.0",
+          content: "Shipped multi-brand scoping.",
+          linkedPostIds: ["post_1"],
+          categoryIds: ["cat_1"],
+        },
+        "POST",
+        "/api/quills/ws_1/changelog",
+        {
+          title: "Release v1.2.0",
+          content: "Shipped multi-brand scoping.",
+          publishState: { type: "draft" },
+          linkedPostIds: ["post_1"],
+          categoryIds: ["cat_1"],
+        },
+      ],
+      [
+        "quills_update_changelog",
+        {
+          workspaceId: ws,
+          entryId: "changelog_1",
+          status: "published",
+          notify: false,
+          addLinkedPostIds: ["post_2"],
+          removeLinkedPostIds: ["post_1"],
+          displayDate: null,
+        },
+        "PATCH",
+        "/api/quills/ws_1/changelog/changelog_1",
+        {
+          publishState: { type: "published" },
+          displayDate: null,
+          notify: false,
+          addLinkedPostIds: ["post_2"],
+          removeLinkedPostIds: ["post_1"],
+        },
+      ],
+      [
+        "quills_list_releases",
+        { workspaceId: ws, status: "draft", version: "v1.2.0" },
+        "GET",
+        "/api/quills/ws_1/releases?status=draft&version=v1.2.0",
+      ],
+      [
+        "quills_verify_release",
+        {
+          workspaceId: ws,
+          version: "v1.2.0",
+          title: "Release v1.2.0",
+          content: "Release notes",
+          source: "github_release",
+          externalUrl: "https://github.com/org/repo/releases/tag/v1.2.0",
+          commitSha: "a".repeat(40),
+          taskIds: ["task_1"],
+          postIds: ["post_1"],
+          ticketIds: ["ticket_1"],
+        },
+        "POST",
+        "/api/quills/ws_1/releases/verify",
+        {
+          version: "v1.2.0",
+          title: "Release v1.2.0",
+          content: "Release notes",
+          source: "github_release",
+          externalUrl: "https://github.com/org/repo/releases/tag/v1.2.0",
+          commitSha: "a".repeat(40),
+          taskIds: ["task_1"],
+          postIds: ["post_1"],
+          ticketIds: ["ticket_1"],
+        },
+      ],
+      [
+        "quills_find_user_by_external_id",
+        { workspaceId: ws, externalId: "org/user+1?foo=bar" },
+        "GET",
+        "/api/quills/ws_1/users/by-external-id?externalId=org%2Fuser%2B1%3Ffoo%3Dbar",
+      ],
     ];
     for (const [name, args, method, path, body] of cases) {
       const result = await call(name, args);
@@ -244,9 +381,29 @@ describe("Quills MCP tools", () => {
       expect(request.headers.get("authorization")).toBe(`Bearer ${API_KEY}`);
       if (body !== undefined) expect(await request.json()).toEqual(body);
     }
+
+    // Verify quills_create_changelog sends idempotencyKey in BOTH body and Idempotency-Key header.
+    const ciResult = await call("quills_create_changelog", {
+      workspaceId: ws,
+      title: "CI Release v2.0.0",
+      content: "Published from CI",
+      status: "published",
+      notify: true,
+      idempotencyKey: "release:v2.0.0:run-1",
+    });
+    expect(ciResult.isError).toBe(false);
+    const ciReq = requests.at(-1)!;
+    expect(ciReq.headers.get("idempotency-key")).toBe("release:v2.0.0:run-1");
+    expect(await ciReq.json()).toEqual({
+      title: "CI Release v2.0.0",
+      content: "Published from CI",
+      publishState: { type: "published" },
+      notify: true,
+      idempotencyKey: "release:v2.0.0:run-1",
+    });
   });
 
-  it("rejects unbounded or path-changing input before any request", async () => {
+  it("rejects unbounded, path-changing, or guardrail-violating input before any request", async () => {
     const { requests, call } = setup(ok({}));
     const bad: Array<[string, Record<string, unknown>]> = [
       ["quills_get_post", { workspaceId: "ws_1", postId: "../boards" }],
@@ -270,6 +427,16 @@ describe("Quills MCP tools", () => {
           isPrivate: true,
         },
       ],
+      ["quills_update_post_tags", { workspaceId: "ws_1", postId: "post_1" }],
+      [
+        "quills_update_post_tags",
+        {
+          workspaceId: "ws_1",
+          postId: "post_1",
+          addTagIds: ["tag_1"],
+          removeTagIds: ["tag_1"],
+        },
+      ],
       [
         "quills_list_feedback_signals",
         { workspaceId: "ws_1", status: "merged" },
@@ -285,6 +452,84 @@ describe("Quills MCP tools", () => {
           workspaceId: "ws_1",
           postIds: Array.from({ length: 26 }, (_, i) => `post_${i}`),
         },
+      ],
+      [
+        "quills_create_changelog",
+        {
+          workspaceId: "ws_1",
+          title: "Missing notify",
+          content: "Body",
+          status: "published",
+        },
+      ],
+      [
+        "quills_create_changelog",
+        {
+          workspaceId: "ws_1",
+          title: "Scheduled missing date",
+          content: "Body",
+          status: "scheduled",
+        },
+      ],
+      [
+        "quills_create_changelog",
+        {
+          workspaceId: "ws_1",
+          title: "Draft with date",
+          content: "Body",
+          status: "draft",
+          publishAt: "2027-01-01T00:00:00Z",
+        },
+      ],
+      [
+        "quills_create_changelog",
+        {
+          workspaceId: "ws_1",
+          title: "Bad key",
+          content: "Body",
+          idempotencyKey: "has space\r\n",
+        },
+      ],
+      [
+        "quills_update_changelog",
+        { workspaceId: "ws_1", entryId: "changelog_1" },
+      ],
+      [
+        "quills_update_changelog",
+        {
+          workspaceId: "ws_1",
+          entryId: "changelog_1",
+          status: "published",
+        },
+      ],
+      [
+        "quills_update_changelog",
+        {
+          workspaceId: "ws_1",
+          entryId: "changelog_1",
+          publishAt: "2027-01-01T00:00:00Z",
+        },
+      ],
+      [
+        "quills_update_changelog",
+        {
+          workspaceId: "ws_1",
+          entryId: "changelog_1",
+          addLinkedPostIds: ["post_1"],
+          removeLinkedPostIds: ["post_1"],
+        },
+      ],
+      [
+        "quills_verify_release",
+        {
+          workspaceId: "ws_1",
+          version: "v1.0.0",
+          externalUrl: "javascript:alert(1)",
+        },
+      ],
+      [
+        "quills_find_user_by_external_id",
+        { workspaceId: "ws_1", externalId: "   " },
       ],
       [
         "get_task_customer_context",

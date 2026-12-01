@@ -72,11 +72,16 @@ export const changelogEntries = quillsSchema
       embeddingUpdatedAt: timestamp("embedding_updated_at", {
         withTimezone: true,
       }),
+      idempotencyKey: text("idempotency_key"),
+      idempotencyHash: text("idempotency_hash"),
     },
     (table) => [
       index("changelog_published_at_idx").on(table.publishedAt),
       index("changelog_principal_id_idx").on(table.principalId),
       index("changelog_deleted_at_idx").on(table.deletedAt),
+      uniqueIndex("changelog_entries_ws_idempotency_key_idx")
+        .on(table.workspaceId, table.idempotencyKey)
+        .where(sql`"idempotency_key" IS NOT NULL`),
       // Full-text search (0309): the expression listChangelogs and workspace search match on.
       index("changelog_entries_search_idx").using(
         "gin",

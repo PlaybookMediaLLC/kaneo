@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { apiRouter, z } from "../../openapi";
 import { principal, user as customer } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
+import { httpUrl } from "./feedback/viewer";
 import { requirePortalAccess, requirePortalEnabled } from "./gate";
 
 // The signed-in customer's language preference and the portal @-mention typeahead.
@@ -62,9 +63,6 @@ const setLanguage = defineQuillsRoute({
     return { language: body.language };
   },
 });
-
-const httpUrl = (value: string | null) =>
-  value && /^https?:\/\//i.test(value) ? value : null;
 
 const mentions = defineQuillsRoute({
   audience: "portal",

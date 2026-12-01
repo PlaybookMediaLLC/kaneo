@@ -21,6 +21,7 @@ export type {
   InitOptions,
   Identity,
   OpenOptions,
+  DestroyOptions,
   WidgetUser,
   EventName,
   EventMap,

@@ -198,4 +198,37 @@ describe("Workspace archive validation", () => {
       prepareArchive(base(), { actors: { x: "" } }, "target", []),
     ).toThrow();
   });
+  it("remaps verified_releases.task_ids and clears workspace-local shipped_refs", () => {
+    const archive = base();
+    archive.tables.verified_releases = [
+      {
+        id: "rel_1",
+        version: "v1.0.0",
+        task_ids: ["old-task-1", "old-task-1", "old-task-2"],
+        shipped_refs: ["ext-link-1", "ext-link-2"],
+      },
+    ];
+    expect(() => prepareArchive(archive, {}, "target", [])).toThrow(
+      "Explicit task mapping",
+    );
+    const result = prepareArchive(
+      archive,
+      { tasks: { "old-task-1": "new-task-1", "old-task-2": "new-task-2" } },
+      "target",
+      [],
+    );
+    expect(result.tables.verified_releases![0]).toMatchObject({
+      workspace_id: "target",
+      task_ids: ["new-task-1", "new-task-2"],
+      shipped_refs: [],
+    });
+
+    const malformed = base();
+    malformed.tables.verified_releases = [
+      { id: "rel_bad", version: "v1.0.1", task_ids: "not-an-array" },
+    ];
+    expect(() => prepareArchive(malformed, {}, "target", [])).toThrow(
+      "verified_releases.task_ids must be an array of strings",
+    );
+  });
 });

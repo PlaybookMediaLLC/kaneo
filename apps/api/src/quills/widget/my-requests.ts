@@ -7,6 +7,7 @@ import {
 } from "../../database/quills/schema/releases";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { tickets, ticketStatuses } from "../../database/quills/schema/tickets";
+import { idList as queryIdList } from "../feedback/post-filters";
 import { defineQuillsRoute } from "../framework/define-route";
 import {
   postVisible,
@@ -50,16 +51,22 @@ const listMyRequests = defineQuillsRoute({
   summary:
     "List the visitor's own feedback posts, support tickets, and shipped release updates",
   action: "read",
+  query: z.object({
+    boardIds: queryIdList("board"),
+  }),
   response: z.object({
     items: z.array(requestItemSchema),
     releases: z.array(releaseUpdateSchema),
   }),
   responseDescription: "The visitor's unified request timeline",
-  handler: async ({ db, caller }) => {
+  handler: async ({ db, caller, query }) => {
     const viewer = await viewerFor(db, "widget", caller);
     const me = principalOf(viewer);
     const boards = await visibleBoards(db, viewer);
-    const boardIds = boards.map((b) => b.id);
+    const allowed = query.boardIds ? new Set(query.boardIds) : null;
+    const boardIds = allowed
+      ? boards.filter((b) => allowed.has(b.id)).map((b) => b.id)
+      : boards.map((b) => b.id);
 
     // 1. Posts authored or voted on by this visitor (still visible to them).
     const votedRows = await db
