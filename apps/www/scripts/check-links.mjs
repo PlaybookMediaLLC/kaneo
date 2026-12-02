@@ -3,6 +3,7 @@
 // statuses (403, 429, 5xx) are reported but pass, since some sites refuse automated requests.
 // Usage: node scripts/check-links.mjs   (after `pnpm build`)
 import { lookup } from "node:dns/promises";
+import { brand } from "@kaneo/branding";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,14 @@ function* pages(dir) {
   }
 }
 
+// The brand's own hosts are this site and the app, not external links: check-seo.mjs checks the
+// site's internal links, and the hosts resolve once DNS is set up at the cutover.
+const ownHosts = new Set(
+  [brand.publicUrl, brand.clientUrl, brand.docsUrl].map(
+    (url) => new URL(url).host,
+  ),
+);
+
 const external = new Map();
 const retired = new Set();
 for (const file of pages(out)) {
@@ -31,6 +40,7 @@ for (const file of pages(out)) {
     // Example addresses in self-hosting docs are not links to check.
     if (/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) continue;
     if (/^https?:\/\//.test(url)) {
+      if (ownHosts.has(new URL(url).host)) continue;
       if (!external.has(url)) external.set(url, path.relative(out, file));
     } else if (redirects.includes(url.replace(/\/$/, "")))
       retired.add(`${url} (in ${path.relative(out, file)})`);
