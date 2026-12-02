@@ -62,6 +62,6 @@ You don't need to keep the page open. Check **Recent imports** later. If you don
 
 **A project is missing from the list**: archived Plane projects are not listed. Restore the project in Plane to import it.
 
-**Self-hosted Plane on a private network**: the Kaneo server must be able to reach Plane. If Plane runs on your LAN or in the same Docker network, the operator must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the Kaneo API. See [Self-hosted instances](/core/migrations#self-hosted-instances).
+**Self-hosted Plane on a private network**: Kaneo must be able to reach Plane, so a Plane server on your LAN can't be imported from. See [Sources on a private network](/core/migrations#sources-on-a-private-network).
 
 **Tasks are unassigned**: the assignee's Plane email must match a member of the Kaneo workspace. Invite them, delete the imported project, and import it again, or assign the tasks by hand.

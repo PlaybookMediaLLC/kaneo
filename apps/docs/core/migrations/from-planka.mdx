@@ -56,7 +56,7 @@ One Kaneo project is created per PLANKA **board**, because the board is what hol
 
 ### Troubleshooting
 
-**PLANKA runs on the same server or network as Kaneo**: by default, Kaneo blocks private network addresses. The operator must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the Kaneo API, and you must enter a URL the Kaneo server can reach, such as the PLANKA container's name on the shared Docker network. See [Self-hosted instances](/core/migrations#self-hosted-instances). If Kaneo can't reach PLANKA at all, for example on Kaneo Cloud, use the [CLI](#import-with-the-cli).
+**PLANKA runs on a private network**: Kaneo blocks private network addresses, so it can't reach a PLANKA server on your LAN. Use the [CLI](#import-with-the-cli), which runs on your own machine. See [Sources on a private network](/core/migrations#sources-on-a-private-network).
 
 **"This PLANKA instance requires you to accept its terms"**: sign in through the PLANKA web UI once and accept them, then try again.
 
@@ -107,7 +107,7 @@ npx @kaneo/planka-import \
   --workspace ws_123
 ```
 
-Self-hosting Kaneo? Point `--kaneo-url` at your own instance. If you leave `--workspace` off, you'll be asked to pick one.
+If you leave `--workspace` off, you'll be asked to pick one.
 
 To skip the prompts entirely, for example in a script:
 
