@@ -52,7 +52,7 @@ const groups: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/privacy", label: "Privacy policy" },
       { href: "/terms", label: "Terms of service" },
-      { href: "mailto:support@kaneo.app", label: "Email support" },
+      { href: "/support", label: "Support" },
     ],
   },
 ];
