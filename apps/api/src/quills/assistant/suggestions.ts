@@ -412,6 +412,34 @@ const accept = defineQuillsRoute({
   },
 });
 
+const decisionText = {
+  dismissed: {
+    summary: "Dismiss a merge suggestion",
+    description:
+      "Dismisses a pending merge suggestion. Both posts must be visible to you. Records a `merge_suggestion.dismissed` event. Requires the `update` permission.",
+    conflict: "The suggestion is not pending",
+  },
+  pending: {
+    summary: "Restore a dismissed merge suggestion",
+    description:
+      "Returns a dismissed merge suggestion to pending, only while no other pending suggestion pairs the same posts. Both posts must be visible to you. Records a `merge_suggestion.restored` event. Requires the `update` permission.",
+    conflict:
+      "The suggestion is not dismissed, or another pending suggestion pairs the same posts",
+  },
+};
+/** Built per call: the status example is the decision's own status. */
+const decisionResponse = (to: "dismissed" | "pending") =>
+  z.object({
+    id: z.string().openapi({
+      description: "The suggestion's ID",
+      example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    status: z.enum(STATUSES).openapi({
+      description: statusDescription,
+      example: to,
+    }),
+  });
+
 const decision = (to: "dismissed" | "pending") =>
   defineQuillsRoute({
     method: "post",
@@ -423,34 +451,16 @@ const decision = (to: "dismissed" | "pending") =>
       to === "dismissed"
         ? "dismissQuillsSuggestion"
         : "restoreQuillsSuggestion",
-    summary:
-      to === "dismissed"
-        ? "Dismiss a merge suggestion"
-        : "Restore a dismissed merge suggestion",
-    description:
-      to === "dismissed"
-        ? "Dismisses a pending merge suggestion. Both posts must be visible to you. Records a `merge_suggestion.dismissed` event. Requires the `update` permission."
-        : "Returns a dismissed merge suggestion to pending, only while no other pending suggestion pairs the same posts. Both posts must be visible to you. Records a `merge_suggestion.restored` event. Requires the `update` permission.",
+    summary: decisionText[to].summary,
+    description: decisionText[to].description,
     action: "update",
     params,
     load: loadProjects,
-    response: z.object({
-      id: z.string().openapi({
-        description: "The suggestion's ID",
-        example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
-      }),
-      status: z.enum(STATUSES).openapi({
-        description: statusDescription,
-        example: to,
-      }),
-    }),
+    response: decisionResponse(to),
     responseDescription: "The suggestion's new status",
     errors: {
       404: "No suggestion with this ID whose two posts you can see",
-      409:
-        to === "dismissed"
-          ? "The suggestion is not pending"
-          : "The suggestion is not dismissed, or another pending suggestion pairs the same posts",
+      409: decisionText[to].conflict,
     },
     event: ({ params }) => ({
       type:

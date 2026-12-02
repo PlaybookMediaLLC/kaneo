@@ -303,6 +303,22 @@ export const getChangelogUnread = (audience: Customer) =>
     },
   });
 
+const announcedDescription = (audience: Customer) =>
+  `Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. With \`categoryIds\` or \`categories\`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. ${
+    audience === "portal"
+      ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+      : "Send the widget session token as `Authorization: Bearer <token>`."
+  }`;
+const announcedResponse = z.object({
+  announcedAt: responseTimestamp.openapi({
+    description: "The caller's new announced mark",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+});
+const announcedEvent = {
+  none: "The caller's own announced mark; no shared record changes.",
+};
+
 export const markChangelogAnnounced = (audience: Customer) =>
   defineQuillsRoute({
     audience,
@@ -311,24 +327,13 @@ export const markChangelogAnnounced = (audience: Customer) =>
     path: `/${audience}/changelog/announced`,
     operationId: `markQuills${title(audience)}ChangelogAnnounced`,
     summary: "Record that the launcher showed the caller the newest entry",
-    description: `Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. With \`categoryIds\` or \`categories\`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. ${
-      audience === "portal"
-        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
-        : "Send the widget session token as `Authorization: Bearer <token>`."
-    }`,
+    description: announcedDescription(audience),
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
     query: scopeQuery,
-    response: z.object({
-      announcedAt: responseTimestamp.openapi({
-        description: "The caller's new announced mark",
-        example: "2026-11-30T14:05:00.000Z",
-      }),
-    }),
+    response: announcedResponse,
     responseDescription: "The caller's new announced mark",
-    event: {
-      none: "The caller's own announced mark; no shared record changes.",
-    },
+    event: announcedEvent,
     handler: async ({ db, caller, query }) => {
       const me = principalOf(await viewerFor(db, audience, caller));
       const scope = await resolveChangelogScope(db, query);

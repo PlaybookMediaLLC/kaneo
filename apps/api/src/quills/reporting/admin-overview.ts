@@ -13,13 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
 import {
   changelogEntries,
@@ -36,38 +30,12 @@ import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { loadProjects, notTest, visiblePost } from "../feedback/visibility";
 import { notTestConversation } from "../support/conversation-model";
+import { adminOverviewResponse } from "./admin-overview-schema";
 
 // The admin home: what waits for the team across support, feedback, changelog, help center and
 // status. Feedback rows and counts cover only boards the caller can see; test customers never count.
 
 const LIST = 8;
-const postItem = z.object({
-  id: z.string().openapi({
-    description: "Post ID",
-    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
-  }),
-  title: z.string().openapi({
-    description: "Post title",
-    example: "Export boards to CSV",
-  }),
-  boardName: z.string().openapi({
-    description: "Name of the post's board",
-    example: "Feature requests",
-  }),
-  statusName: z.string().openapi({
-    description: "Name of the post's status",
-    example: "Open",
-  }),
-  at: responseTimestamp.openapi({
-    description:
-      "Sort time in ISO 8601 UTC: when the post was created (`review`) or last updated (`announce`)",
-    example: "2026-11-18T14:32:05.000Z",
-  }),
-  mine: z.boolean().openapi({
-    description: "True when the caller owns the post",
-  }),
-});
-
 /** The count and the newest rows of the posts that match `where`. */
 async function postList(
   db: Database,
@@ -105,159 +73,7 @@ const overview = defineQuillsRoute({
   description:
     "Returns what waits for the team across support, feedback, changelog, help center and status page: conversations waiting for a reply, new posts to review, shipped posts not yet in a changelog entry, the posts with the most votes in the last 7 days, changelog and help center drafts, open incidents and status subscribers. Feedback lists and counts cover only boards the caller can see and leave out merged posts. Test customers are left out everywhere. Requires the `quills:read` permission.",
   action: "read",
-  response: z.object({
-    support: z
-      .object({
-        waitingCount: z.number().openapi({
-          description:
-            "Conversations that are not closed and whose customer is waiting for a reply",
-          example: 7,
-        }),
-        waiting: z
-          .array(
-            z.object({
-              id: z.string().openapi({
-                description: "Conversation ID",
-                example: "conversation_01jd3k8m2q5r7t9v1w3x5y7z9b",
-              }),
-              title: z.string().openapi({
-                description:
-                  "Conversation subject, else the last message preview, else `Conversation`",
-                example: "Can't log in after password reset",
-              }),
-              priority: z.string().openapi({
-                description:
-                  "Triage priority: `none`, `low`, `medium`, `high` or `urgent`",
-                example: "high",
-              }),
-              waitingSince: nullableResponseTimestamp.openapi({
-                description:
-                  "When the customer started waiting for a reply, in ISO 8601 UTC",
-                example: "2026-11-20T07:45:00.000Z",
-              }),
-              mine: z.boolean().openapi({
-                description:
-                  "True when the conversation is assigned to the caller",
-              }),
-            }),
-          )
-          .openapi({
-            description: "Up to 8 waiting conversations, longest waiting first",
-          }),
-      })
-      .openapi({ description: "Support inbox" }),
-    feedback: z
-      .object({
-        reviewCount: z.number().openapi({
-          description:
-            "Posts in the workspace's default status, where new posts start",
-          example: 12,
-        }),
-        completeCount: z.number().openapi({
-          description:
-            "Posts in a `complete` status that no changelog entry links yet",
-          example: 4,
-        }),
-        review: z.array(postItem).openapi({
-          description:
-            "Up to 8 posts in the default status, newest first. Empty when the workspace has no default status.",
-        }),
-        announce: z.array(postItem).openapi({
-          description:
-            "Up to 8 shipped posts not linked to any changelog entry, most recently updated first",
-        }),
-      })
-      .openapi({ description: "Feedback waiting for review or announcement" }),
-    momentum: z
-      .array(
-        z.object({
-          postId: z.string().openapi({
-            description: "Post ID",
-            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9c",
-          }),
-          title: z.string().openapi({
-            description: "Post title",
-            example: "Dark mode for the dashboard",
-          }),
-          votesLast7d: z.number().openapi({
-            description: "Votes cast on the post in the last 7 days",
-            example: 19,
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Up to 3 posts with the most votes in the last 7 days. Posts with no votes in that time are left out.",
-      }),
-    changelog: z
-      .object({
-        drafts: z
-          .array(
-            z.object({
-              id: z.string().openapi({
-                description: "Changelog entry ID",
-                example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9d",
-              }),
-              title: z.string().openapi({
-                description: "Entry title",
-                example: "November improvements",
-              }),
-              status: z.enum(["draft", "scheduled"]).openapi({
-                description:
-                  "`draft`: no publish time set. `scheduled`: set to publish at a future `publishedAt`.",
-              }),
-              publishedAt: nullableResponseTimestamp.openapi({
-                description:
-                  "Scheduled publish time in ISO 8601 UTC. Null for a draft.",
-                example: "2026-12-02T15:00:00.000Z",
-              }),
-            }),
-          )
-          .openapi({
-            description:
-              "Up to 2 unpublished or scheduled entries, most recently updated first",
-          }),
-      })
-      .openapi({ description: "Changelog drafts" }),
-    helpCenter: z
-      .object({
-        draftCount: z.number().openapi({
-          description: "Unpublished help center articles",
-          example: 5,
-        }),
-        drafts: z
-          .array(
-            z.object({
-              id: z.string().openapi({
-                description: "Article ID",
-                example: "article_01jd3k8m2q5r7t9v1w3x5y7z9e",
-              }),
-              title: z.string().openapi({
-                description: "Article title",
-                example: "Setting up single sign-on",
-              }),
-            }),
-          )
-          .openapi({
-            description:
-              "Up to 2 unpublished articles, most recently updated first",
-          }),
-      })
-      .openapi({ description: "Help center drafts" }),
-    status: z
-      .object({
-        openIncidentCount: z.number().openapi({
-          description:
-            "Unresolved incidents on the status page. Scheduled maintenance is not counted.",
-          example: 1,
-        }),
-        subscriberCount: z.number().openapi({
-          description: "Active status page subscribers",
-          example: 240,
-        }),
-      })
-      .openapi({ description: "Status page" }),
-  }),
+  response: adminOverviewResponse,
   responseDescription: "Admin overview",
   load: loadProjects,
   handler: async ({ db, actor, loaded: projects }) => {

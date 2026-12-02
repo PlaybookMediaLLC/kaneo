@@ -9,8 +9,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import {
   conversationMessages,
   conversations,
@@ -27,28 +26,20 @@ import {
   pairConversationId,
   systemMessage,
   ticketParams,
-  ticketSchema,
   ticketViews,
 } from "./ticket-view";
 import { lockTickets } from "./ticket-lifecycle";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import {
+  changed,
+  trackerParams,
+  linksResponse,
+  conversationLinkParams,
+  linkedConversationsResponse,
+} from "./ticket-links-schema";
 
 const teamScope =
   "Callers without the `update` permission who belong to teams only reach tickets assigned to those teams.";
-const changed = z.object({
-  changed: z.boolean().openapi({
-    description:
-      "Whether the call changed anything. False when the link was already in the requested state.",
-    example: true,
-  }),
-});
-const trackerParams = ticketParams.extend({
-  trackerTicketId: flexibleToTypeIdSchema("ticket").openapi({
-    description:
-      "Tracker ticket (a ticket of category `tracker`). Accepts the TypeID or its UUID.",
-    example: "ticket_01m8ry2xt9fzv9y3w85v7zh5h9",
-  }),
-});
 const tracked = eq(ticketLinks.relation, "tracks");
 
 const getLinks = defineQuillsRoute({
@@ -60,13 +51,7 @@ const getLinks = defineQuillsRoute({
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    tracker: ticketSchema.nullable(),
-    linked: z.array(ticketSchema).openapi({
-      description:
-        "Tickets this tracker tracks, by ascending number. Empty unless the ticket is a tracker.",
-    }),
-  }),
+  response: linksResponse,
   responseDescription: "The tracker links",
   errors: {
     404: "Ticket not found, deleted, or hidden from the caller",
@@ -238,12 +223,7 @@ const linkConversation = defineQuillsRoute({
   description:
     "Links a ticket to a conversation. A customer ticket becomes the conversation's pair and shares its thread (at most one pair each way), and takes its `firstResponseAt` from the conversation's first public teammate reply if it had none. Any other ticket records the conversation as its origin. Test records and real records can't be linked to each other. Posts a system message on the conversation: public for a customer ticket, internal otherwise. Requires the `create` permission. Records a `ticket.conversation_linked` event.",
   action: "create",
-  params: ticketParams.extend({
-    conversationId: flexibleToTypeIdSchema("conversation").openapi({
-      description: "Conversation to link. Accepts the TypeID or its UUID.",
-      example: "conversation_01m8ry2xt8fzv9y3vgkyf110vz",
-    }),
-  }),
+  params: conversationLinkParams,
   response: changed,
   responseDescription: "Whether the link was added",
   errors: {
@@ -348,22 +328,7 @@ const listConversations = defineQuillsRoute({
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    pairConversationId: z.string().nullable().openapi({
-      description:
-        "Conversation that shares a customer ticket's thread (TypeID). Null when the ticket has no pair.",
-      example: "conversation_01m8ry2xt8fzv9y3vgkyf110vz",
-    }),
-    provenanceConversationIds: z.array(z.string()).openapi({
-      description:
-        "Conversations the ticket was opened from (TypeIDs), oldest link first, at most 100. Excludes the pair.",
-      example: ["conversation_01m8ry2xt8fzv9y3vgkyf110vz"],
-    }),
-    count: z.number().openapi({
-      description: "Number of entries in `provenanceConversationIds`.",
-      example: 1,
-    }),
-  }),
+  response: linkedConversationsResponse,
   responseDescription: "The linked conversations",
   errors: {
     404: "Ticket not found, deleted, or hidden from the caller",

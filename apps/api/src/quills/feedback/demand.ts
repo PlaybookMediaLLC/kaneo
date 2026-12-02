@@ -13,7 +13,6 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import type { PostId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { boards } from "../../database/quills/schema/boards";
@@ -22,9 +21,16 @@ import { posts, postVotes } from "../../database/quills/schema/posts";
 import { segments, userSegments } from "../../database/quills/schema/segments";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import {
+  demandParams,
+  demandResponse,
+  type demandSchema,
+} from "./demand-schema";
 import type { Sort } from "./post-filters";
 import { seesRevenue } from "./schemas";
 import { boardVisible, findPost, loadProjects, notTest } from "./visibility";
+
+export { demandSchema } from "./demand-schema";
 
 // Who asks for a post (RFC 0003, D3, feature 7): voters, their companies and revenue, segments and
 // importance, computed at read time. The counted votes are the ones the vote count is made of: on
@@ -70,40 +76,6 @@ function countedVotes(
   );
 }
 
-export const demandSchema = z.object({
-  voters: z.number().openapi({
-    description:
-      "Number of distinct people who voted on the post or on live posts merged into it, without test customers and votes on boards the caller cannot see",
-    example: 37,
-  }),
-  companies: z
-    .number()
-    .openapi({ description: "Distinct voter companies", example: 12 }),
-  mrrCents: z.number().nullable().openapi({
-    description:
-      "The monthly revenue of the voters' companies, in cents. Each company counts once. Null without the quills:view_revenue permission.",
-    example: 1250000,
-  }),
-  importance: z
-    .object({
-      nice: z.number().openapi({
-        description: "Voters who marked the post as nice to have",
-        example: 20,
-      }),
-      important: z.number().openapi({
-        description: "Voters who marked the post as important",
-        example: 12,
-      }),
-      critical: z.number().openapi({
-        description: "Voters who marked the post as critical",
-        example: 5,
-      }),
-    })
-    .openapi({
-      description:
-        "Number of voters per importance they gave. Voters who gave none are counted only in `voters`.",
-    }),
-});
 type Demand = z.output<typeof demandSchema>;
 
 /**
@@ -275,40 +247,8 @@ const getDemand = defineQuillsRoute({
     "Gets who asks for a post: voters, their companies and revenue (null without quills:view_revenue), the five segments with the most voters, and the importance that voters gave. Votes on live posts merged into it count too. For a merged post: the demand of the post it was merged into. Votes on boards that the caller cannot see and test customers' votes are left out. Computed at read time. Requires the `quills:read` permission; revenue also needs `quills:view_revenue`.",
   action: "read",
   callerActions: true,
-  params: z.object({
-    postId: flexibleToTypeIdSchema("post").openapi({
-      description: "Post ID",
-      example: "post_03m8n0q4s6v9w1x3y5z7a9b2c4",
-    }),
-  }),
-  response: demandSchema.extend({
-    postId: z.string().openapi({
-      description:
-        "ID of the requested post. For a merged post, the counts are those of the post it was merged into.",
-      example: "post_03m8n0q4s6v9w1x3y5z7a9b2c4",
-    }),
-    segments: z
-      .array(
-        z.object({
-          id: z.string().openapi({
-            description: "Segment ID",
-            example: "segment_05p0q2s6v8x1y3z5a7b9c1d4e6",
-          }),
-          name: z.string().openapi({
-            description: "Segment name",
-            example: "Enterprise",
-          }),
-          voters: z.number().openapi({
-            description: "Number of the post's voters in this segment",
-            example: 9,
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Up to five live segments with the most voters, most voters first, then by name",
-      }),
-  }),
+  params: demandParams,
+  response: demandResponse,
   responseDescription: "Demand",
   errors: {
     404: "Post not found, deleted, or on a board the caller cannot see",

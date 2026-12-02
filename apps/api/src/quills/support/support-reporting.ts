@@ -5,6 +5,11 @@ import { supportDailyStats } from "../../database/quills/schema/privacy";
 import { slaEvents, slaPolicies } from "../../database/quills/schema/sla";
 import { defineQuillsRoute } from "../framework/define-route";
 import { notTestConversation } from "./conversation-model";
+import {
+  attainment,
+  reportingResponse,
+  breakdownResponse,
+} from "./support-reporting-schema";
 
 const CLOCKS = [
   ["firstResponse", "first_response"],
@@ -48,42 +53,6 @@ const withinRange = (q: { from: string; to: string }) => {
 const rangeMessage = "`to` must be after `from` and at most 400 days later";
 const BUCKETS = 100;
 
-const attainment = z
-  .object({
-    met: z.number().openapi({
-      description: "Number of clocks that settled within their target.",
-      example: 182,
-    }),
-    breached: z.number().openapi({
-      description: "Number of clocks that missed their target.",
-      example: 14,
-    }),
-    rate: z.number().nullable().openapi({
-      description:
-        "Share of clocks that met their target, `met / (met + breached)`, from 0 to 1. Null when there are none.",
-      example: 0.9286,
-    }),
-  })
-  .openapi({ description: "SLA attainment of one clock." });
-const clocks = <T extends z.ZodType>(item: T) =>
-  z.object({
-    firstResponse: item.openapi({
-      description:
-        "First response clock: the team's first reply on a conversation.",
-    }),
-    nextResponse: item.openapi({
-      description:
-        "Next response clock: the team's next reply after the customer writes again.",
-    }),
-    resolution: item.openapi({
-      description: "Time to close clock: closing a conversation.",
-    }),
-    timeToResolve: item.openapi({
-      description:
-        "Time to resolve clock: a ticket reaching a status in the `closed` category.",
-    }),
-  });
-
 function fold(rows: { kind: string; n: number }[]) {
   const n = (kind: string) =>
     rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.n, 0);
@@ -108,74 +77,7 @@ const reporting = defineQuillsRoute({
     "Returns SLA reporting for the SLA events in `[from, to)`, a range of at most 400 days: attainment per clock overall and per policy, breaches by UTC day of week and hour, and how late missed clocks settled. Test customers' conversations and tickets are left out. The overall `sla` totals also add the archived daily totals kept after old conversations and SLA events are purged, for every UTC day the range touches; the other parts count stored events only. Requires the `read` permission.",
   action: "read",
   query: z.object(dates).refine(withinRange, rangeMessage),
-  response: z.object({
-    sla: clocks(attainment).openapi({
-      description:
-        "Attainment per clock across every policy, archived daily totals included.",
-    }),
-    slaByPolicy: z
-      .array(
-        clocks(attainment).extend({
-          policyId: z.string().openapi({
-            description: "SLA policy ID (TypeID).",
-            example: "sla_policy_01m8rzdgxqecrb412e62t6hg24",
-          }),
-          policyName: z.string().openapi({
-            description: "SLA policy name.",
-            example: "Priority support",
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Attainment per clock for each policy with events in the range, ordered by policy name.",
-      }),
-    slaHeatmap: z
-      .array(
-        z.object({
-          dow: z.number().openapi({
-            description:
-              "ISO day of week in UTC, from 1 (Monday) to 7 (Sunday).",
-            example: 1,
-          }),
-          hour: z.number().openapi({
-            description: "Hour of day in UTC, from 0 to 23.",
-            example: 14,
-          }),
-          count: z.number().openapi({
-            description:
-              "Number of breaches in this hour, all clocks together.",
-            example: 3,
-          }),
-          byClock: clocks(z.number()).openapi({
-            description: "Number of breaches in this hour per clock.",
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Breaches by UTC day of week and hour, ordered by day then hour. Hours with no breach are left out.",
-      }),
-    slaTimeAfterMiss: clocks(
-      z
-        .object({
-          count: z.number().openapi({
-            description:
-              "Number of clocks that settled after missing their target.",
-            example: 9,
-          }),
-          avgOverdueSecs: z.number().nullable().openapi({
-            description:
-              "Average time past the target when they settled, in seconds. Null when there are none.",
-            example: 5400,
-          }),
-        })
-        .openapi({ description: "How late missed clocks settled." }),
-    ).openapi({
-      description:
-        "How late clocks that missed their target settled, per clock.",
-    }),
-  }),
+  response: reportingResponse,
   responseDescription:
     "SLA attainment, per policy, by hour and time after a miss",
   handler: async ({ db, query }) => {
@@ -368,35 +270,7 @@ const breakdown = defineQuillsRoute({
         }),
     })
     .refine(withinRange, rangeMessage),
-  response: z.object({
-    unset: z.number().openapi({
-      description:
-        "Number of conversations in the range with no value for the key (missing, null, empty string or empty list).",
-      example: 41,
-    }),
-    values: z
-      .array(
-        z.object({
-          value: z.string().openapi({
-            description:
-              "Stored value as text: a string, a number, `true`/`false`, or an option ID for select attributes.",
-            example: "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93",
-          }),
-          count: z.number().openapi({
-            description: "Number of conversations with this value.",
-            example: 87,
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Up to 100 most frequent values, most frequent first, then by value.",
-      }),
-    truncated: z.boolean().openapi({
-      description: "Whether more values exist beyond the 100 returned.",
-      example: false,
-    }),
-  }),
+  response: breakdownResponse,
   responseDescription: "Conversation counts per attribute value",
   handler: async ({ db, query }) => {
     // The filter runs before the counts: this workspace (RLS), the window, no test conversations.

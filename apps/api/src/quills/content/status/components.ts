@@ -1,20 +1,15 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { StatusComponentGroupId, StatusComponentId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../../openapi";
 import {
   statusComponentGroups,
   statusComponents,
 } from "../../../database/quills/schema/status";
 import { defineQuillsRoute } from "../../framework/define-route";
 import { checkOrder, positionCase } from "../../feedback/id-sets";
-import { idList, someField } from "../../feedback/schemas";
+import { someField } from "../../feedback/schemas";
 import { orderList, requireSegments } from "../help-center/shared";
+import { component, componentTree, fields, params } from "./components-schema";
 import {
   componentStatus,
   notFound,
@@ -22,51 +17,8 @@ import {
   type Db,
 } from "./shared";
 
-export const component = z
-  .object({
-    id: z.string().openapi({
-      description: "Component ID",
-      example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
-    }),
-    groupId: z.string().nullable().openapi({
-      description: "Group the component belongs to. Null: ungrouped.",
-      example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
-    }),
-    name: z.string().openapi({
-      description: "Component name shown on the status page",
-      example: "API",
-    }),
-    description: z.string().nullable().openapi({
-      description:
-        "Short description shown with the component. Null when none is set.",
-      example: "REST API and webhooks",
-    }),
-    status: componentStatus,
-    position: z.number().openapi({
-      description:
-        "Sort position across all components, starting at 0; lower comes first",
-      example: 0,
-    }),
-    showUptime: z.boolean().openapi({
-      description:
-        "Whether the public status page shows the component's 90-day uptime",
-    }),
-    segmentIds: z.array(z.string()).openapi({
-      description:
-        "Segment IDs whose members can see the component on the public page. Empty: every viewer of the page sees it.",
-      example: ["segment_11jd3pq5e6eycndy0yp57rcybv"],
-    }),
-    createdAt: responseTimestamp.openapi({
-      description: "When the component was created, in ISO 8601 UTC",
-      example: "2026-10-01T09:00:00.000Z",
-    }),
-    updatedAt: responseTimestamp.openapi({
-      description:
-        "When the component's details or status last changed, in ISO 8601 UTC",
-      example: "2026-11-18T14:32:05.000Z",
-    }),
-  })
-  .openapi("QuillsStatusComponent");
+export { component } from "./components-schema";
+
 export const componentColumns = {
   id: statusComponents.id,
   groupId: statusComponents.groupId,
@@ -79,48 +31,8 @@ export const componentColumns = {
   createdAt: statusComponents.createdAt,
   updatedAt: statusComponents.updatedAt,
 };
-const params = z.object({
-  componentId: flexibleToTypeIdSchema("status_component").openapi({
-    description: "Component ID, as a TypeID or a UUID",
-    example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
-  }),
-});
 const live = (id: StatusComponentId) =>
   and(eq(statusComponents.id, id), isNull(statusComponents.deletedAt));
-const fields = {
-  name: z.string().trim().min(1).max(200).openapi({
-    description: "Component name, 1 to 200 characters after trimming",
-    example: "API",
-  }),
-  description: z.string().trim().max(2000).nullable().optional().openapi({
-    description:
-      "Short description, up to 2,000 characters. Null or an empty string clears it.",
-    example: "REST API and webhooks",
-  }),
-  groupId: flexibleToTypeIdSchema("status_group")
-    .nullable()
-    .optional()
-    .openapi({
-      description:
-        "Group to place the component in, as a TypeID or a UUID. Null: ungrouped. Absent on create: ungrouped.",
-      example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
-    }),
-  showUptime: z.boolean().optional().openapi({
-    description:
-      "Whether the public status page shows the component's uptime. Default true on create.",
-  }),
-  segmentIds: idList("segment")
-    .optional()
-    .openapi({
-      description:
-        "Segment IDs whose members can see the component on the public page, at most 50 distinct IDs. Empty: every viewer of the page sees it. Default empty on create.",
-      example: ["segment_11jd3pq5e6eycndy0yp57rcybv"],
-    }),
-  status: componentStatus.optional().openapi({
-    description:
-      "Live status: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage` or `major_outage`. On create it is the starting status (default `operational`) and writes no uptime history. On update a change appends to the uptime history.",
-  }),
-};
 
 async function requireGroup(
   db: Db,
@@ -153,38 +65,7 @@ const listComponents = defineQuillsRoute({
   description:
     "Lists every group with its live components, then the ungrouped components, each in position order. Deleted components are left out; segment gates do not hide components from teammates. Not paginated. Requires the `quills:read` permission.",
   action: "read",
-  response: z.object({
-    groups: z
-      .array(
-        z.object({
-          id: z.string().openapi({
-            description: "Group ID",
-            example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
-          }),
-          name: z.string().openapi({
-            description: "Group name",
-            example: "Core services",
-          }),
-          position: z.number().openapi({
-            description:
-              "Sort position among groups, starting at 0; lower comes first",
-            example: 0,
-          }),
-          collapsed: z.boolean().openapi({
-            description:
-              "Whether the public status page shows the group collapsed",
-          }),
-          components: z.array(component).openapi({
-            description:
-              "Live components in the group, in position order. Can be empty.",
-          }),
-        }),
-      )
-      .openapi({ description: "Every group, in position order" }),
-    ungrouped: z.array(component).openapi({
-      description: "Live components in no group, in position order",
-    }),
-  }),
+  response: componentTree,
   responseDescription: "The component tree",
   handler: async ({ db }) => {
     const groups = await db

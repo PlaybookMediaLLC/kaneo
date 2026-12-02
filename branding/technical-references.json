@@ -6530,12 +6530,12 @@
 		"reason": "Existing GitHub body marker used to replace customer context and prevent synchronization loops."
 	},
 	{
-		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"file": "apps/api/src/quills/transfer/runs/full-export-schema.ts",
 		"value": "kaneo-workspace-zip",
 		"reason": "Versioned archive format discriminator; existing exports must remain importable."
 	},
 	{
-		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"file": "apps/api/src/quills/transfer/runs/full-export-schema.ts",
 		"value": "kaneo-backups/",
 		"reason": "Persisted scheduled backup prefix; retain the existing API default."
 	},
@@ -8321,7 +8321,7 @@
 		"reason": "Names the exact kaneo_* mail tags the server signs and verifies; preserve wire compatibility."
 	},
 	{
-		"file": "apps/api/src/task/schema.ts",
+		"file": "apps/api/src/task/schema-bodies.ts",
 		"value": "Description in Markdown. Mentions are `<kaneo-mention>` tags and images link to `/api/asset/{id}`. Send an empty string for no description.",
 		"term": "kaneo",
 		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."

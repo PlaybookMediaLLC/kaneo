@@ -1,12 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { conversationMessages } from "../../database/quills/schema/conversation";
 import { conversationAttributeDefinitions } from "../../database/quills/schema/conversation-attributes";
 import { ticketSummaries } from "../../database/quills/schema/ticket-summary";
@@ -17,29 +12,18 @@ import { findConversation } from "../support/conversation-model";
 import { requireItem } from "./copilot";
 import { chatJson, requireAi, toHttp, untrusted } from "./provider";
 import { createRun, logUsage, runSchema, runView } from "./runs";
+import {
+  attributeDraftBody,
+  conversationParams,
+  requested,
+  ticketParams,
+  ticketSummaryResponse,
+} from "./support-ai-schema";
 
 // AI features of conversations and tickets. A summary is stored by a worker after commit. A
 // translation, a detection preview and field suggestions are runs that a worker answers. An
 // attribute description draft uses only the request text, so it calls the provider in `load`.
 
-const conversationParams = z.object({
-  conversationId: flexibleToTypeIdSchema("conversation").openapi({
-    description: "The conversation's ID (TypeID or UUID)",
-    example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
-  }),
-});
-const ticketParams = z.object({
-  ticketId: flexibleToTypeIdSchema("ticket").openapi({
-    description: "The ticket's ID (TypeID or UUID)",
-    example: "ticket_01m8rxfrbhfzr9r83t8d2n37cb",
-  }),
-});
-const requested = z.object({
-  requested: z.literal(true).openapi({
-    description: "Always true: the request was recorded for a worker",
-    example: true,
-  }),
-});
 const noAi = "The instance has no AI provider configured";
 const notFound = (what: string) =>
   new HTTPException(404, { message: `${what} not found` });
@@ -110,21 +94,7 @@ const getTicketSummary = defineQuillsRoute({
     "Returns the ticket's stored AI summary. The fields are null until a summary was written; request one first. Requires the `read` permission.",
   action: "read",
   params: ticketParams,
-  response: z.object({
-    ticketId: z.string().openapi({
-      description: "The ticket's ID",
-      example: "ticket_01m8rxfrbhfzr9r83t8d2n37cb",
-    }),
-    summary: z.string().nullable().openapi({
-      description: "The AI summary. Null when none was written yet.",
-      example:
-        "The customer cannot export invoices; the team confirmed a bug and promised a fix this week.",
-    }),
-    updatedAt: nullableResponseTimestamp.openapi({
-      description: "When the summary was last written. Null when none exists.",
-      example: "2026-11-30T14:05:00.000Z",
-    }),
-  }),
+  response: ticketSummaryResponse,
   responseDescription: "The stored summary, or null",
   errors: { 404: "No live ticket with this ID in the workspace" },
   handler: async ({ db, params }) => {
@@ -231,26 +201,7 @@ const draftDescription = defineQuillsRoute({
   description:
     "Drafts, synchronously, a one- or two-sentence description that tells AI detection what an attribute means. Uses only the request text; nothing is saved except the AI usage log row. A provider failure returns 502. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({
-    label: z.string().trim().min(1).max(80).openapi({
-      description: "The attribute's label",
-      example: "Plan",
-    }),
-    fieldType: z.string().trim().min(1).max(40).openapi({
-      description:
-        "The attribute's field type, for example text, number, select, multi_select, checkbox or date",
-      example: "select",
-    }),
-    options: z
-      .array(z.string().trim().min(1).max(100))
-      .max(50)
-      .default([])
-      .openapi({
-        description:
-          "The attribute's allowed values, for select types. Default: none.",
-        example: ["free", "pro", "enterprise"],
-      }),
-  }),
+  body: attributeDraftBody,
   load: async ({ body }) => {
     requireAi();
     return chatJson(textAnswer, [

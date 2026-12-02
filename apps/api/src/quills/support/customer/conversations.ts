@@ -91,6 +91,27 @@ const receiptText = (body: {
 const metadataOf = (body: object) =>
   (body as { metadata?: Record<string, string> }).metadata;
 
+// Description text that differs by audience, looked up once per audience.
+const audienceText = {
+  widget: {
+    off: "the widget's messenger tab is off",
+    access:
+      "Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow.",
+    writeNote: "",
+    startSpam:
+      " The widget's anti-spam settings can require a solved `challenge` (403 without a valid one) and apply their own per-address, per-visitor and per-workspace limits (429).",
+    startOff: "The widget's messenger tab is off",
+  },
+  portal: {
+    off: "the portal or its support is off",
+    access:
+      "Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked.",
+    writeNote: " Creates the caller's customer profile on first use.",
+    startSpam: "",
+    startOff: "The portal or its support is off",
+  },
+} satisfies Record<Customer, Record<string, string>>;
+
 /** Builds the conversation routes of one customer audience. */
 export function conversationRoutes(audience: Customer) {
   const widget = audience === "widget";
@@ -101,13 +122,9 @@ export function conversationRoutes(audience: Customer) {
   // Portal writes create the account's customer profile; a widget session already has one.
   const writer = widget ? {} : { ensureCustomer: true };
   // Description text shared by this audience's routes.
-  const off = widget
-    ? "the widget's messenger tab is off"
-    : "the portal or its support is off";
-  const access = widget
-    ? "Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow."
-    : "Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked.";
-  const writeAccess = `${access} Writes from a blocked IP address also get 403.${widget ? "" : " Creates the caller's customer profile on first use."}`;
+  const text = audienceText[audience];
+  const { off, access } = text;
+  const writeAccess = `${access} Writes from a blocked IP address also get 403.${text.writeNote}`;
   const limited = (attempts: number) =>
     `Limited to ${attempts} attempts per 10 minutes per client IP address, failed ones included (429).`;
   const ownMissing = `Conversation not found or not the caller's, or ${off}`;
@@ -432,7 +449,7 @@ export function conversationRoutes(audience: Customer) {
       "startQuillsMyConversation",
     ),
     summary: `Start a conversation as ${who}`,
-    description: `Starts a conversation with the caller's first message and returns both. The first 140 characters of the message become the subject. When the workspace's away reply is on and the team is away (outside office hours or with no teammate online), posts the away reply. A message that looks like spam, from a sender who isn't on the workspace's trusted list, creates the conversation already closed as spam, with no away reply.${widget ? " The widget's anti-spam settings can require a solved `challenge` (403 without a valid one) and apply their own per-address, per-visitor and per-workspace limits (429)." : ""} Idempotent by \`idempotencyKey\`: a retry with the same key and text returns the first result with \`replayed: true\`. Records a \`conversation.created\` event, except on a replay. ${limited(widget ? 500 : 20)} ${writeAccess}`,
+    description: `Starts a conversation with the caller's first message and returns both. The first 140 characters of the message become the subject. When the workspace's away reply is on and the team is away (outside office hours or with no teammate online), posts the away reply. A message that looks like spam, from a sender who isn't on the workspace's trusted list, creates the conversation already closed as spam, with no away reply.${text.startSpam} Idempotent by \`idempotencyKey\`: a retry with the same key and text returns the first result with \`replayed: true\`. Records a \`conversation.created\` event, except on a replay. ${limited(widget ? 500 : 20)} ${writeAccess}`,
     action: "create",
     rateLimit: { limit: widget ? 500 : 20, windowSeconds: 600 },
     body: z.object({
@@ -448,7 +465,7 @@ export function conversationRoutes(audience: Customer) {
     response: sent,
     responseDescription: "The new conversation and its first message",
     errors: {
-      404: `${widget ? "The widget's messenger tab is off" : "The portal or its support is off"}, or an attachment isn't one of the caller's unattached uploads`,
+      404: `${text.startOff}, or an attachment isn't one of the caller's unattached uploads`,
       409: keyConflict,
       ...(widget && {
         403: "Anti-spam challenge required (`CHALLENGE_REQUIRED`) or invalid (`CHALLENGE_INVALID`), host origin not allowed, or visitor or IP address blocked",

@@ -16,6 +16,13 @@ import { githubRepo } from "../integrations/oauth-providers";
 import { validTarget } from "../integrations/providers";
 import { findTicket, systemMessage, ticketParams } from "./ticket-view";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import {
+  listLinksResponse,
+  linkIssueBody,
+  linkIssueResponse,
+  createIssueBody,
+  createIssueResponse,
+} from "./ticket-external-links-schema";
 
 // A ticket's links to issues in the connected trackers that P7b built (GitHub, GitLab): list, link an
 // existing issue, create a new one, unlink. The issue must be in one of the connection's channels
@@ -23,41 +30,6 @@ import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 // request queues one sync operation per ticket and channel, and the integration worker sends it.
 
 const TRACKERS = ["github", "gitlab"] as const;
-const integrationTypeDescription =
-  "Issue tracker the link points into: `github` or `gitlab`.";
-const integrationIdField = flexibleToTypeIdSchema("integration").openapi({
-  description:
-    "Active GitHub or GitLab connection of the workspace (TypeID or UUID).",
-  example: "integration_01m8rza3saferr4fq7m4tsszcr",
-});
-const linkView = z.object({
-  id: z.string().openapi({
-    description: "Link ID (TypeID).",
-    example: "ticket_external_link_01m8rza3sbferr4fq8ezt1wj7s",
-  }),
-  integrationType: z.string().openapi({
-    description: integrationTypeDescription,
-    example: "github",
-  }),
-  externalId: z.string().openapi({
-    description:
-      "Issue reference in the tracker: `owner/repo#number` on GitHub, `<project ID>#number` on GitLab.",
-    example: "acme/website#128",
-  }),
-  externalDisplayId: z.string().nullable().openapi({
-    description: "Reference shown to teammates. Null when the link has none.",
-    example: "acme/website#128",
-  }),
-  externalUrl: z.string().nullable().openapi({
-    description:
-      "HTTPS URL of the issue. Null when unknown, for example for a GitLab reference linked by hand.",
-    example: "https://github.com/acme/website/issues/128",
-  }),
-  createdAt: z.string().openapi({
-    description: "Time the link was created, in ISO 8601 UTC.",
-    example: "2026-03-14T11:05:00.000Z",
-  }),
-});
 const linkColumns = {
   id: links.id,
   integrationType: links.integrationType,
@@ -157,37 +129,7 @@ const list = defineQuillsRoute({
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    links: z
-      .array(linkView)
-      .openapi({ description: "Active issue links, oldest first." }),
-    trackers: z
-      .array(
-        z.object({
-          integrationId: z.string().openapi({
-            description: "Connection ID (TypeID).",
-            example: "integration_01m8rza3saferr4fq7m4tsszcr",
-          }),
-          integrationType: z.string().openapi({
-            description: "Tracker type: `github` or `gitlab`.",
-            example: "github",
-          }),
-          name: z.string().openapi({
-            description: "Display name of the tracker.",
-            example: "GitHub",
-          }),
-          channels: z.array(z.string()).openapi({
-            description:
-              "Channels configured on the connection, up to 200: `owner:repo` for GitHub, the numeric project ID for GitLab.",
-            example: ["acme:website", "acme:api"],
-          }),
-        }),
-      )
-      .openapi({
-        description:
-          "Active issue-tracker connections an issue can be linked or created in.",
-      }),
-  }),
+  response: listLinksResponse,
   responseDescription: "Links and linkable trackers",
   errors: {
     400: "Not returned by this route",
@@ -242,21 +184,8 @@ const link = defineQuillsRoute({
     "Links the ticket to an issue that already exists in a connected tracker. The repository or project must be one of the connection's channels. Linking the same issue again changes nothing. No provider call is made, so the reference isn't checked remotely. A new link posts an internal system note on the ticket. Requires the `update` permission. Records a `ticket.external_linked` event when a link was created.",
   action: "update",
   params: ticketParams,
-  body: z.object({
-    integrationId: integrationIdField,
-    issue: z.string().trim().min(1).max(500).openapi({
-      description:
-        "Issue reference, up to 500 characters. GitHub: `owner/repo#12` or `https://github.com/owner/repo/issues/12`; GitLab: `<project ID>#12`.",
-      example: "acme/website#128",
-    }),
-  }),
-  response: linkView.extend({
-    changed: z.boolean().openapi({
-      description:
-        "Whether a new link was created. False when the ticket was already linked to the issue.",
-      example: true,
-    }),
-  }),
+  body: linkIssueBody,
+  response: linkIssueResponse,
   responseDescription: "The link",
   errors: {
     400: "The reference doesn't name an issue in one of the connection's channels",
@@ -332,30 +261,8 @@ const create = defineQuillsRoute({
     "Queues a new issue for the ticket in a connected tracker. The integration worker creates the issue after this request commits and then links it to the ticket. One create per ticket and channel: asking again returns the same operation instead of queuing another. Follow the operation in the connection's sync history. Requires the `update` permission. Records a `ticket.issue_requested` event when an operation was queued.",
   action: "update",
   params: ticketParams,
-  body: z.object({
-    integrationId: integrationIdField,
-    target: z.string().min(1).max(100).openapi({
-      description:
-        "Channel to create the issue in, one of the connection's `channels`: `owner:repo` for GitHub, the numeric project ID for GitLab.",
-      example: "acme:website",
-    }),
-  }),
-  response: z.object({
-    operationId: z.string().openapi({
-      description: "ID of the queued sync operation.",
-      example: "6f0c2a8e-4b1d-4c55-9a7e-2d3f1b8c9e01",
-    }),
-    state: z.string().openapi({
-      description:
-        "Current state of the operation; `queued` until the worker picks it up.",
-      example: "queued",
-    }),
-    changed: z.boolean().openapi({
-      description:
-        "Whether this call queued the operation. False when it already existed.",
-      example: true,
-    }),
-  }),
+  body: createIssueBody,
+  response: createIssueResponse,
   responseDescription: "The queued operation",
   errors: {
     400: "The target isn't one of the connection's channels",
