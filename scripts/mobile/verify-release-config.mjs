@@ -33,13 +33,16 @@ function evaluateViaExpoCli() {
   return JSON.parse(output);
 }
 
+const MOBILE_DIR = path.join(root, "apps/mobile");
+
 function assertApprovedNativePath(value, label) {
   assert.equal(typeof value, "string", `${label} must be a string path`);
+  const resolved = path.resolve(MOBILE_DIR, value);
   assert.ok(
-    value.startsWith(NATIVE_ASSET_CACHE),
+    resolved.startsWith(NATIVE_ASSET_CACHE + path.sep),
     `${label} must resolve to approved native branding cache, got: ${value}`,
   );
-  assert.ok(existsSync(value), `${label} file does not exist: ${value}`);
+  assert.ok(existsSync(resolved), `${label} file does not exist: ${resolved}`);
 }
 
 function findPluginConfig(plugins, name) {

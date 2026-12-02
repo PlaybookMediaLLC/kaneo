@@ -397,7 +397,8 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
-          mkdir -m 0700 -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          chmod 700 "$HOME/Library/MobileDevice/Provisioning Profiles"
           (umask 077 && printf '%s' "$PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH")
           PROFILE_PLIST=$(security cms -D -i "$PROFILE_PATH")
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$PROFILE_PLIST")
@@ -490,7 +491,8 @@ jobs:
             echo "::error::Configure APPLE_API_KEY, APPLE_API_ISSUER, and APPLE_API_PRIVATE_KEY in mobile-ios-release."
             exit 1
           fi
-          mkdir -m 0700 -p "$HOME/.private_keys"
+          mkdir -p "$HOME/.private_keys"
+          chmod 700 "$HOME/.private_keys"
           key_file="$HOME/.private_keys/AuthKey_${APPLE_API_KEY}.p8"
           trap 'rm -f -- "$key_file"' EXIT
           (umask 077 && printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$key_file")
