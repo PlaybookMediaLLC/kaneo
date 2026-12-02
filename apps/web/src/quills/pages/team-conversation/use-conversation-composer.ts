@@ -23,10 +23,33 @@ import { useTeamRuntime } from "../../team/runtime";
 import type { ComposerMode } from "../../ui/inbox/inbox-types";
 
 import { useKeyShortcuts } from "../../ui/inbox/use-key-shortcuts";
+import { useEmailComposerDraft } from "./use-email-composer-draft";
 
 import type { ConversationComposerProps } from "./parts/conversation-composer";
 
 type Mode = "reply" | "note";
+
+function buildReplyJson(args: {
+  content: string;
+  attachmentIds: readonly string[];
+  scheduledAt?: string;
+  isEmailChannel?: boolean;
+  emailDraft: {
+    to: readonly string[];
+    cc: readonly string[];
+    bcc: readonly string[];
+  };
+}): Record<string, unknown> {
+  const json: Record<string, unknown> = { content: args.content };
+  if (args.attachmentIds.length) json.attachmentIds = args.attachmentIds;
+  if (args.scheduledAt) json.scheduledAt = args.scheduledAt;
+  if (args.isEmailChannel) {
+    if (args.emailDraft.to.length) json.to = args.emailDraft.to;
+    if (args.emailDraft.cc.length) json.cc = args.emailDraft.cc;
+    if (args.emailDraft.bcc.length) json.bcc = args.emailDraft.bcc;
+  }
+  return json;
+}
 
 // The customer sees "typing" for a few seconds after each marker, so one marker
 // every few seconds keeps it on without a request per key.
@@ -204,6 +227,28 @@ export function useConversationComposer(props: ConversationComposerProps) {
     uploaded.current.set(file, id);
     return id;
   };
+  const emailDraft = useEmailComposerDraft({
+    workspaceId: props.workspaceId,
+    conversationId: props.conversationId,
+    mailboxId: props.mailboxId,
+    defaultTo: props.defaultTo,
+    mode: effectiveMode,
+    text,
+    onHydrateText: setText,
+  });
+
+  const discardDraft = () => {
+    emailDraft.discard(() => {
+      setText("");
+      clearThreadDraft(
+        props.workspaceId,
+        "conversation",
+        props.conversationId,
+        team.viewer.id,
+      );
+    });
+  };
+
   const performSend = async (scheduledAt?: string) => {
     if (uploading || sending.isPending) return;
     setUploadProblem(null);
@@ -242,11 +287,13 @@ export function useConversationComposer(props: ConversationComposerProps) {
       reply.mutate(
         {
           param,
-          json: {
+          json: buildReplyJson({
             content: trimmed,
-            ...(attachmentIds.length ? { attachmentIds } : {}),
-            ...(scheduledAt ? { scheduledAt } : {}),
-          },
+            attachmentIds,
+            scheduledAt,
+            isEmailChannel: props.isEmailChannel,
+            emailDraft,
+          }) as Parameters<typeof reply.mutate>[0]["json"],
         },
         options,
       );
@@ -307,5 +354,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
     uploaded,
     insert,
     uploadProblem,
+    emailDraft,
+    discardDraft,
   };
 }

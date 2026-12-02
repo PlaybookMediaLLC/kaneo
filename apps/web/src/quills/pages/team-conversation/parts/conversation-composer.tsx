@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useConversationComposer } from "../use-conversation-composer";
 
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
@@ -11,11 +12,15 @@ import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 
 import type { Teammate } from "../../team-conversations/conversation-list";
 import { ActionProblem } from "./action-problem";
+import { RecipientChipInput } from "./recipient-chip-input";
 
 export interface ConversationComposerProps {
   workspaceId: string;
   conversationId: string;
   customerName: string;
+  isEmailChannel?: boolean;
+  mailboxId?: string | null;
+  defaultTo?: readonly string[];
   people?: readonly Teammate[];
   viewers?: readonly ThreadViewer[];
   onReplyingChange?: (replying: boolean) => void;
@@ -47,10 +52,38 @@ export function ConversationComposer(props: ConversationComposerProps) {
     uploaded,
     insert,
     uploadProblem,
+    emailDraft,
+    discardDraft,
   } = useConversationComposer(props);
+
+  const showEmailFields = Boolean(
+    props.isEmailChannel && effectiveMode === "reply" && can.reply,
+  );
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pb-4">
+      {showEmailFields ? (
+        <div className="mb-1.5 overflow-hidden rounded-lg border border-border bg-card">
+          <RecipientChipInput
+            label={t("team-conversations.mailbox.to")}
+            values={emailDraft.to}
+            disabled={uploading || sending.isPending}
+            onChange={emailDraft.setTo}
+          />
+          <RecipientChipInput
+            label={t("team-conversations.mailbox.cc")}
+            values={emailDraft.cc}
+            disabled={uploading || sending.isPending}
+            onChange={emailDraft.setCc}
+          />
+          <RecipientChipInput
+            label={t("team-conversations.mailbox.bcc")}
+            values={emailDraft.bcc}
+            disabled={uploading || sending.isPending}
+            onChange={emailDraft.setBcc}
+          />
+        </div>
+      ) : null}
       <Composer
         label={
           effectiveMode === "reply"
@@ -144,6 +177,19 @@ export function ConversationComposer(props: ConversationComposerProps) {
               />
             ) : null}
             <EmojiMenu disabled={!modes.length} onPick={insert} />
+            {emailDraft.hasMailbox &&
+            effectiveMode === "reply" &&
+            text.trim() ? (
+              <button
+                type="button"
+                disabled={emailDraft.discarding}
+                onClick={discardDraft}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                {t("team-conversations.mailbox.discardDraft")}
+              </button>
+            ) : null}
           </>
         }
       />

@@ -13,8 +13,10 @@ import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
 import {
   affectsQuillsLinks,
   matchesQuillsEntityChange,
+  matchesShareRevocationEviction,
   needsFullQuillsInvalidation,
 } from "@/quills/core/quills-realtime-scope";
+import { clearWorkspaceConversationDrafts } from "@/quills/core/thread-draft";
 
 export function getUserWsUrl() {
   const base = getApiUrl("ws");
@@ -137,6 +139,7 @@ export function useUserWebSocket() {
             workspaceIds?: string[] | null;
             reason?: string;
             entityType?: string;
+            eventType?: string;
           };
           if (message.type === "USER_ACCESS_REVOKED") {
             leaveSession();
@@ -223,6 +226,17 @@ export function useUserWebSocket() {
             typeof message.workspaceId === "string"
           ) {
             const workspaceId = message.workspaceId;
+            if (message.eventType === "conversation.share_revoked") {
+              queryClient.removeQueries({
+                predicate: (query) =>
+                  matchesShareRevocationEviction(
+                    query.queryKey,
+                    workspaceId,
+                    userId,
+                  ),
+              });
+              clearWorkspaceConversationDrafts(workspaceId, userId);
+            }
             const entityType =
               typeof message.entityType === "string"
                 ? message.entityType
@@ -265,9 +279,13 @@ export function useUserWebSocket() {
                         entities,
                       ) ||
                       (includeLinks &&
-                        query.queryKey[0] === "quills-links" &&
-                        query.queryKey[1] === userId &&
-                        query.queryKey[2] === workspaceId),
+                        ((query.queryKey[0] === "quills-links" &&
+                          query.queryKey[1] === userId &&
+                          query.queryKey[2] === workspaceId) ||
+                          (query.queryKey[0] === "task" &&
+                            query.queryKey[1] === "customer-context" &&
+                            query.queryKey[2] === workspaceId &&
+                            query.queryKey[3] === userId))),
                   });
                 }
               }, QUILLS_REFETCH_MS);

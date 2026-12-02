@@ -41,6 +41,7 @@ import { loadProjects } from "../feedback/visibility";
 import { notSpam } from "../support/conversation-list";
 import { realConversation } from "../support/conversation-model";
 import { resolveAllowedTeamIds } from "../support/team-scope";
+import { conversationVisibilitySql } from "../support/visibility";
 import { testRequester } from "../support/ticket-list";
 import {
   bestFirst,
@@ -79,6 +80,7 @@ type Search = {
   projects: string[];
   members: string[];
   allowedTeamIds: TypeId<"team">[] | null;
+  actorPrincipalId: TypeId<"principal">;
 };
 type Row = {
   id: string;
@@ -108,18 +110,24 @@ function bestMessages(db: Database, s: Search, parent: SQL, paired = false) {
     })
     .from(conversationMessages)
     .$dynamic();
-  // A customer ticket's messages live on its paired conversation.
-  if (paired)
-    query = query.leftJoin(
-      ticketConversations,
-      and(
-        eq(
-          ticketConversations.conversationId,
-          conversationMessages.conversationId,
+  // A customer ticket's messages live on its paired conversation; enforce private conversation visibility (#301).
+  if (paired) {
+    query = query
+      .leftJoin(
+        ticketConversations,
+        and(
+          eq(
+            ticketConversations.conversationId,
+            conversationMessages.conversationId,
+          ),
+          eq(ticketConversations.ticketType, "customer"),
         ),
-        eq(ticketConversations.ticketType, "customer"),
-      ),
-    );
+      )
+      .leftJoin(
+        conversations,
+        eq(conversations.id, conversationMessages.conversationId),
+      );
+  }
   return query
     .where(
       and(
@@ -127,6 +135,12 @@ function bestMessages(db: Database, s: Search, parent: SQL, paired = false) {
         eq(conversationMessages.sendStatus, "sent"),
         sql`${conversationMessages.searchVector} @@ ${s.tsq}`,
         sql`${parent} is not null`,
+        paired
+          ? or(
+              isNull(conversationMessages.conversationId),
+              conversationVisibilitySql(s.actorPrincipalId),
+            )
+          : undefined,
       ),
     )
     .orderBy(parent, sql`${rank} desc`, desc(conversationMessages.createdAt))
@@ -193,6 +207,7 @@ const searchers: Record<Kind, (db: Database, s: Search) => Promise<Row[]>> = {
       .where(
         and(
           realConversation,
+          conversationVisibilitySql(s.actorPrincipalId),
           notSpam,
           or(subject.where, isNotNull(best.parentId)),
           ...(s.allowedTeamIds !== null
@@ -440,6 +455,7 @@ const search = defineQuillsRoute({
       tsq: sql`websearch_to_tsquery('english', ${text})`,
       depth: end + 1,
       allowedTeamIds,
+      actorPrincipalId: actor.principalId,
       ...loaded,
     };
     const merged: Result[] = [];

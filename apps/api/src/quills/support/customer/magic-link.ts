@@ -79,6 +79,7 @@ async function resolveMagicLinkConversation(
       and(
         eq(conversations.id, claims.resourceId as ConversationId),
         eq(conversations.visitorPrincipalId, claims.principalId as PrincipalId),
+        eq(conversations.visibility, "shared"),
       ),
     )
     .limit(1);
@@ -350,6 +351,7 @@ const downloadMagicLinkFile = defineQuillsRoute({
       .where(
         and(
           eq(files.id, params.fileId as TypeId<"file">),
+          eq(files.kind, "attachment"),
           isNull(files.deletedAt),
           eq(conversationMessages.conversationId, conversation.id),
           customerVisible,

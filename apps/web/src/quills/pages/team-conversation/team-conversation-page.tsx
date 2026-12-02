@@ -22,6 +22,9 @@ export interface TeamConversationPageProps {
   search: Record<string, unknown>;
 }
 
+const composerDefaultTo = (email?: string | null) =>
+  email ? [email] : undefined;
+
 /** One conversation (design section 2): the list it came from, the thread with its composer, and the right panel. */
 export function TeamConversationPage(props: TeamConversationPageProps) {
   const {
@@ -146,6 +149,9 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
             workspaceId={workspaceId}
             conversationId={conversationId}
             customerName={customer}
+            isEmailChannel={data.channel === "email"}
+            mailboxId={data.mailboxId}
+            defaultTo={composerDefaultTo(data.visitorEmail)}
             people={people}
             viewers={viewers}
             onReplyingChange={(isReplying) =>

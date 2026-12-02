@@ -188,4 +188,112 @@ describe.skipIf(!url)("Quills RLS query performance guardrails", () => {
       expect([...seqScans]).not.toContain(table);
     }
   });
+
+  it("enforces indexed EXPLAIN plans and RLS isolation for private mailbox inbox, work_item_link, and sync_ledger", async () => {
+    const principalA = await h.principal(h.a, h.owner);
+    const principalB = await h.principal(h.b, h.outsider);
+    const principalAUuid = toUuid(principalA);
+    const principalBUuid = toUuid(principalB);
+    const targetTaskId = "perf-link-target-task";
+
+    await pool.query(
+      `INSERT INTO quills.conversations (
+         workspace_id, id, visitor_principal_id, channel, source, status,
+         subject, visibility, owner_principal_id, last_message_at, updated_at, created_at
+       )
+       SELECT
+         CASE WHEN g <= 1000 THEN $1 ELSE $2 END,
+         gen_random_uuid(),
+         CASE WHEN g <= 1000 THEN $3::uuid ELSE $4::uuid END,
+         'email', 'email', 'open', 'Perf thread ' || g,
+         CASE WHEN g % 20 = 0 THEN 'private' ELSE 'shared' END,
+         CASE WHEN g <= 1000 AND g % 20 = 0 THEN $3::uuid
+              WHEN g > 1000 AND g % 20 = 0 THEN $4::uuid
+              ELSE NULL END,
+         now() - (g || ' seconds')::interval,
+         now() - (g || ' seconds')::interval,
+         now() - (g || ' seconds')::interval
+       FROM generate_series(1, 2000) g`,
+      [h.a, h.b, principalAUuid, principalBUuid],
+    );
+    await pool.query(
+      `INSERT INTO quills.work_item_link (
+         workspace_id, id, source_type, source_id, target_type, target_id,
+         relation, sync_mode, created_at
+       )
+       SELECT
+         CASE WHEN g <= 1000 THEN $1 ELSE $2 END,
+         gen_random_uuid(), 'post', 'post_perf_' || g, 'task',
+         CASE WHEN g = 1 THEN $3 ELSE 'perf_other_task_' || g END,
+         'blocks', 'both', now() - (g || ' seconds')::interval
+       FROM generate_series(1, 2000) g`,
+      [h.a, h.b, targetTaskId],
+    );
+    await pool.query(
+      `INSERT INTO quills.sync_ledger (
+         workspace_id, hop_key, event_id, entity_type, entity_id,
+         entity_version, origin, direction, status, created_at
+       )
+       SELECT
+         CASE WHEN g <= 1000 THEN $1 ELSE $2 END,
+         'perf-hop-' || g, 'perf-evt-' || g, 'task',
+         CASE WHEN g <= 5 THEN $3 ELSE 'perf_other_task_' || g END,
+         'v' || g, 'kaneo', 'inbound', 'applied',
+         now() - (g || ' seconds')::interval
+       FROM generate_series(1, 2000) g`,
+      [h.a, h.b, targetTaskId],
+    );
+    await pool.query(
+      "ANALYZE quills.conversations, quills.work_item_link, quills.sync_ledger",
+    );
+
+    const plans = await h.as(h.a, h.owner, async (tx) => {
+      const inbox = await tx.execute<{
+        "QUERY PLAN": Array<{ Plan: ExplainNode; "Execution Time": number }>;
+      }>(sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+        SELECT id, subject, last_message_at FROM quills.conversations
+        WHERE workspace_id = ${h.a} AND visibility = 'private' AND owner_principal_id = ${principalAUuid}::uuid
+        ORDER BY last_message_at DESC, id LIMIT 50
+      `);
+      const links = await tx.execute<{
+        "QUERY PLAN": Array<{ Plan: ExplainNode; "Execution Time": number }>;
+      }>(sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+        SELECT id, source_type, source_id FROM quills.work_item_link
+        WHERE workspace_id = ${h.a} AND target_type = 'task' AND target_id = ${targetTaskId}
+      `);
+      const ledger = await tx.execute<{
+        "QUERY PLAN": Array<{ Plan: ExplainNode; "Execution Time": number }>;
+      }>(sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+        SELECT hop_key, direction, created_at FROM quills.sync_ledger
+        WHERE workspace_id = ${h.a} AND entity_type = 'task' AND entity_id = ${targetTaskId}
+        ORDER BY created_at DESC LIMIT 10
+      `);
+      return [
+        { name: "conversations", plan: inbox.rows[0]?.["QUERY PLAN"]?.[0] },
+        { name: "work_item_link", plan: links.rows[0]?.["QUERY PLAN"]?.[0] },
+        { name: "sync_ledger", plan: ledger.rows[0]?.["QUERY PLAN"]?.[0] },
+      ];
+    });
+
+    const foreignLinks = await h.as(h.b, h.outsider, async (tx) =>
+      tx.execute<{ id: string }>(sql`
+        SELECT id FROM quills.work_item_link WHERE target_type = 'task' AND target_id = ${targetTaskId}
+      `),
+    );
+    expect(foreignLinks.rows).toEqual([]);
+
+    for (const entry of plans) {
+      expect(
+        entry.plan?.Plan,
+        `Missing EXPLAIN plan for ${entry.name}`,
+      ).toBeDefined();
+      const seqScans = new Set<string>();
+      collectSeqScans(entry.plan!.Plan, seqScans);
+      expect(entry.plan!["Execution Time"]).toBeLessThanOrEqual(50);
+      expect([...seqScans]).not.toContain(entry.name);
+    }
+  });
 });

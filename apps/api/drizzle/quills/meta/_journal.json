@@ -484,6 +484,20 @@
 			"when": 1796051632788,
 			"tag": "0068_kv_store_principal_id",
 			"breakpoints": true
+		},
+		{
+			"idx": 69,
+			"version": "7",
+			"when": 1796192046111,
+			"tag": "0069_work_item_links_and_sync_ledger",
+			"breakpoints": true
+		},
+		{
+			"idx": 70,
+			"version": "7",
+			"when": 1796215736814,
+			"tag": "0070_shared_mailbox_sync",
+			"breakpoints": true
 		}
 	]
 }

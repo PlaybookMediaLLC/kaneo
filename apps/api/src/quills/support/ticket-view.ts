@@ -6,7 +6,10 @@ import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { nullableResponseTimestamp, responseTimestamp, z } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { companies } from "../../database/quills/schema/companies";
-import { conversationMessages } from "../../database/quills/schema/conversation";
+import {
+  conversationMessages,
+  conversations,
+} from "../../database/quills/schema/conversation";
 import { teams } from "../../database/quills/schema/teams";
 import { ticketActivity } from "../../database/quills/schema/ticket-activity";
 import { ticketSubscriptions } from "../../database/quills/schema/ticket-subscriptions";
@@ -129,10 +132,15 @@ export async function pairConversationId(
   const [row] = await db
     .select({ id: ticketConversations.conversationId })
     .from(ticketConversations)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, ticketConversations.conversationId),
+    )
     .where(
       and(
         eq(ticketConversations.ticketId, ticketId),
         eq(ticketConversations.ticketType, "customer"),
+        eq(conversations.visibility, "shared"),
       ),
     )
     .limit(1);
@@ -142,7 +150,7 @@ export async function pairConversationId(
 export const recordActivity = (
   db: Database,
   ticketId: TypeId<"ticket">,
-  principalId: TypeId<"principal">,
+  principalId: TypeId<"principal"> | null,
   type: string,
   metadata: Record<string, string | null> = {},
 ) =>

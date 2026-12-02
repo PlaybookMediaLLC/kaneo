@@ -70,7 +70,7 @@ const teamCounts = defineQuillsRoute({
       })
       .from(conversations)
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))
-      .where(openQueue);
+      .where(and(openQueue, eq(conversations.visibility, "shared")));
     const statuses = await db
       .select({
         id: postStatuses.id,

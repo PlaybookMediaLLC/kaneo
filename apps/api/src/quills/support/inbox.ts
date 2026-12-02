@@ -13,6 +13,7 @@ import { defineQuillsRoute } from "../framework/define-route";
 import { listConversations, listFilters, openQueue } from "./conversation-list";
 import { conversationItem, errors } from "./conversation-model";
 import { resolveAllowedTeamIds } from "./team-scope";
+import { conversationVisibilitySql } from "./visibility";
 import {
   conversationLinked,
   listTicketPage,
@@ -227,6 +228,16 @@ const listInbox = defineQuillsRoute({
   },
 });
 
+function allowedTeamFilter(
+  allowedTeamIds: Awaited<ReturnType<typeof resolveAllowedTeamIds>>,
+  col: typeof conversations.assignedTeamId | typeof tickets.assigneeTeamId,
+) {
+  if (allowedTeamIds === null) return undefined;
+  return allowedTeamIds.length === 0
+    ? sql`false`
+    : inArray(col, allowedTeamIds);
+}
+
 const inboxCounts = defineQuillsRoute({
   method: "get",
   path: "/inbox/counts",
@@ -255,18 +266,14 @@ const inboxCounts = defineQuillsRoute({
       actor,
       actions,
     );
-    const convTeamFilter =
-      allowedTeamIds === null
-        ? undefined
-        : allowedTeamIds.length === 0
-          ? sql`false`
-          : inArray(conversations.assignedTeamId, allowedTeamIds);
-    const ticketTeamFilter =
-      allowedTeamIds === null
-        ? undefined
-        : allowedTeamIds.length === 0
-          ? sql`false`
-          : inArray(tickets.assigneeTeamId, allowedTeamIds);
+    const convTeamFilter = allowedTeamFilter(
+      allowedTeamIds,
+      conversations.assignedTeamId,
+    );
+    const ticketTeamFilter = allowedTeamFilter(
+      allowedTeamIds,
+      tickets.assigneeTeamId,
+    );
     const test = sql`${principal.testOwnerPrincipalId} is not null`;
     const [row] = await db
       .select({
@@ -277,7 +284,13 @@ const inboxCounts = defineQuillsRoute({
       })
       .from(conversations)
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))
-      .where(and(or(openQueue, test), convTeamFilter));
+      .where(
+        and(
+          or(openQueue, test),
+          conversationVisibilitySql(actor.principalId),
+          convTeamFilter,
+        ),
+      );
     const byType = await db
       .select({ type: tickets.type, count: sql<number>`count(*)::int` })
       .from(tickets)
@@ -354,7 +367,13 @@ const inboxSegments = defineQuillsRoute({
         userSegments,
         eq(userSegments.principalId, conversations.visitorPrincipalId),
       )
-      .where(and(openQueue, convTeamFilter))
+      .where(
+        and(
+          openQueue,
+          conversationVisibilitySql(actor.principalId),
+          convTeamFilter,
+        ),
+      )
       .groupBy(userSegments.segmentId)
       .as("counted");
     const rows = await db

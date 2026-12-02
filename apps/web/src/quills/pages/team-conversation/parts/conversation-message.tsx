@@ -7,10 +7,13 @@ import { teamHref } from "../../../team/team-href";
 import { MessageBubble } from "../../../ui/inbox/message-bubble";
 import { PageContext } from "../../../ui/page-context";
 import { AttachmentLink } from "./attachment-link";
+import { EmailHtmlBody } from "./email-html-body";
+import { MessageEmailBar } from "./message-email-bar";
 import type { ReactNode } from "react";
 export interface ConversationMessageProps {
   message: ListConversationMessagesResponse["items"][number];
   workspaceId: string;
+  conversationId?: string;
   customerName: string;
   customerAvatarUrl?: string | null;
   authorAvatarUrl?: string | null;
@@ -44,7 +47,20 @@ export function ConversationMessage(props: ConversationMessageProps) {
       time={message.createdAt}
       footer={props.footer}
     >
-      {message.content ? (
+      {props.conversationId ? (
+        <MessageEmailBar
+          workspaceId={props.workspaceId}
+          conversationId={props.conversationId}
+          message={message}
+        />
+      ) : null}
+      {message.htmlBody ? (
+        <EmailHtmlBody
+          html={message.htmlBody}
+          quotedText={message.quotedText}
+          quotedHtml={message.quotedHtml}
+        />
+      ) : message.content ? (
         <p className="whitespace-pre-wrap">{message.content}</p>
       ) : null}
       {/* A request shared from the right panel is an embed with no text. */}

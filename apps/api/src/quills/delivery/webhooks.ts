@@ -5,7 +5,6 @@ import {
   desc,
   eq,
   gt,
-  gte,
   inArray,
   isNull,
   ne,
@@ -17,6 +16,7 @@ import { createId, type BoardId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
+import { conversations } from "../../database/quills/schema/conversation";
 import { events as eventsTable } from "../../database/quills/schema/events";
 import { jobQueue } from "../../database/quills/schema/job-queue";
 import { rateBucket } from "../../database/quills/schema/kv";
@@ -607,23 +607,85 @@ const INTERNAL_EVENT_TYPES = [
   "request_link.revoked",
 ] as const;
 
+const numericCursor = z
+  .string()
+  .max(19)
+  .regex(/^\d+$/)
+  .transform(BigInt)
+  .pipe(z.bigint().min(0n).max(9223372036854775807n));
+
+async function filterVisibleOutboxEvents<
+  T extends { entityType: string; entityId: string; payload: unknown },
+>(db: Database, page: T[]): Promise<T[]> {
+  const commentIds = page
+    .filter((row) => row.entityType === "comment")
+    .flatMap((row) => {
+      const p = flexibleToTypeIdSchema("post_comment").safeParse(row.entityId);
+      return p.success ? [p.data] : [];
+    });
+  const privateCommentIds = commentIds.length
+    ? new Set(
+        (
+          await db
+            .select({ id: postComments.id })
+            .from(postComments)
+            .where(
+              and(
+                inArray(postComments.id, commentIds),
+                eq(postComments.isPrivate, true),
+              ),
+            )
+        ).map((c) => String(c.id)),
+      )
+    : new Set<string>();
+  const convIdOf = (row: T) =>
+    row.entityType === "conversation"
+      ? row.entityId
+      : typeof (row.payload as Record<string, unknown> | null)
+            ?.conversationId === "string"
+        ? String((row.payload as Record<string, unknown>).conversationId)
+        : null;
+  const conversationIds = page.flatMap((row) => {
+    const rawId = convIdOf(row);
+    const p = rawId
+      ? flexibleToTypeIdSchema("conversation").safeParse(rawId)
+      : null;
+    return p?.success ? [p.data] : [];
+  });
+  const privateConversationIds = conversationIds.length
+    ? new Set(
+        (
+          await db
+            .select({ id: conversations.id })
+            .from(conversations)
+            .where(
+              and(
+                inArray(conversations.id, conversationIds),
+                eq(conversations.visibility, "private"),
+              ),
+            )
+        ).map((c) => String(c.id)),
+      )
+    : new Set<string>();
+  return page.filter((row) => {
+    if (row.entityType === "comment" && privateCommentIds.has(row.entityId))
+      return false;
+    const convId = convIdOf(row);
+    return !(convId && privateConversationIds.has(convId));
+  });
+}
+
 const listEvents = defineQuillsRoute({
   method: "get",
   path: "/events",
   operationId: "listQuillsEvents",
-  summary: "List workspace outbox events for cursor-based replay (#330)",
+  summary: "List workspace outbox events for cursor-based replay (#297, #330)",
   description:
-    "Lets webhook consumers catch up after downtime by polling deliverable non-private events strictly after a timestamp (`since`) or numeric cursor (`afterId`).",
+    "Lets consumers catch up after downtime by polling deliverable non-private events strictly after a per-workspace `seq` integer (`since=<seq>`), timestamp (`since=<ISO>`), or legacy `afterId`.",
   action: "manage_settings",
   query: z.object({
-    since: z.iso.datetime().max(64).optional(),
-    afterId: z
-      .string()
-      .max(19)
-      .regex(/^\d+$/)
-      .transform(BigInt)
-      .pipe(z.bigint().min(0n).max(9223372036854775807n))
-      .optional(),
+    since: z.union([numericCursor, z.iso.datetime().max(64)]).optional(),
+    afterId: numericCursor.optional(),
     type: z.string().min(1).max(100).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   }),
@@ -631,6 +693,7 @@ const listEvents = defineQuillsRoute({
     events: z.array(
       z.object({
         cursor: z.string(),
+        seq: z.string().nullable(),
         id: z.string(),
         type: z.string(),
         entityType: z.string(),
@@ -640,16 +703,23 @@ const listEvents = defineQuillsRoute({
       }),
     ),
     nextCursor: z.string().nullable(),
+    nextSeq: z.string().nullable(),
   }),
   responseDescription: "Chronological page of outbox events",
   errors: { 403: errors[403] },
   handler: async ({ db, query }) => {
+    const bySeq = typeof query.since === "bigint";
     const conditions = [
       sql`coalesce(${eventsTable.context}->>'deliver', 'true') = 'true'`,
+      sql`coalesce(${eventsTable.context}->>'private', 'false') <> 'true'`,
+      sql`coalesce(${eventsTable.payload}->>'visibility', 'shared') <> 'private'`,
       notInArray(eventsTable.type, [...INTERNAL_EVENT_TYPES]),
     ];
-    if (query.since) {
-      conditions.push(gte(eventsTable.occurredAt, new Date(query.since)));
+    if (bySeq) {
+      conditions.push(sql`${eventsTable.seq} IS NOT NULL`);
+      conditions.push(gt(eventsTable.seq, query.since as bigint));
+    } else if (typeof query.since === "string") {
+      conditions.push(gt(eventsTable.occurredAt, new Date(query.since)));
     }
     if (query.afterId !== undefined) {
       conditions.push(gt(eventsTable.id, query.afterId));
@@ -660,6 +730,7 @@ const listEvents = defineQuillsRoute({
     const rows = await db
       .select({
         id: eventsTable.id,
+        seq: eventsTable.seq,
         eventId: eventsTable.eventId,
         type: eventsTable.type,
         entityType: eventsTable.entityType,
@@ -669,40 +740,16 @@ const listEvents = defineQuillsRoute({
       })
       .from(eventsTable)
       .where(and(...conditions))
-      .orderBy(asc(eventsTable.id))
+      .orderBy(bySeq ? asc(eventsTable.seq) : asc(eventsTable.id))
       .limit(query.limit + 1);
     const page = rows.slice(0, query.limit);
     const hasMore = rows.length > query.limit;
-    const commentIds = page
-      .filter((row) => row.entityType === "comment")
-      .flatMap((row) => {
-        const parsed = flexibleToTypeIdSchema("post_comment").safeParse(
-          row.entityId,
-        );
-        return parsed.success ? [parsed.data] : [];
-      });
-    const privateCommentIds = commentIds.length
-      ? new Set(
-          (
-            await db
-              .select({ id: postComments.id })
-              .from(postComments)
-              .where(
-                and(
-                  inArray(postComments.id, commentIds),
-                  eq(postComments.isPrivate, true),
-                ),
-              )
-          ).map((c) => String(c.id)),
-        )
-      : new Set<string>();
-    const visible = page.filter(
-      (row) =>
-        !(row.entityType === "comment" && privateCommentIds.has(row.entityId)),
-    );
+    const visible = await filterVisibleOutboxEvents(db, page);
+    const tail = page.at(-1);
     return {
       events: visible.map((row) => ({
         cursor: String(row.id),
+        seq: row.seq !== null ? String(row.seq) : null,
         id: row.eventId,
         type: row.type,
         entityType: row.entityType,
@@ -710,7 +757,11 @@ const listEvents = defineQuillsRoute({
         payload: eventPayload.parse(row.payload ?? {}),
         occurredAt: row.occurredAt.toISOString(),
       })),
-      nextCursor: hasMore && page.length > 0 ? String(page.at(-1)!.id) : null,
+      nextCursor: hasMore && tail ? String(tail.id) : null,
+      nextSeq:
+        hasMore && tail?.seq !== null && tail?.seq !== undefined
+          ? String(tail.seq)
+          : null,
     };
   },
 });

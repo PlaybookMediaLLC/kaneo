@@ -12,6 +12,7 @@ import { postComments, posts } from "../../database/quills/schema/posts";
 import { surveyResponses, surveys } from "../../database/quills/schema/surveys";
 import { tickets, ticketStatuses } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
+import { conversationVisibilitySql } from "../support/visibility";
 import { loadCustomer } from "./customer";
 
 // Unified cross-channel customer timeline (#309): reads conversations, tickets, feedback posts,
@@ -57,7 +58,7 @@ const getTimeline = defineQuillsRoute({
   }),
   responseDescription: "Chronological unified timeline items (newest first)",
   errors: { 404: "Person not found" },
-  handler: async ({ db, params, query }) => {
+  handler: async ({ db, actor, params, query }) => {
     await loadCustomer(db, params.principalId);
     const want = (k: (typeof TIMELINE_KINDS)[number]) =>
       !query.kind || query.kind === k;
@@ -90,6 +91,7 @@ const getTimeline = defineQuillsRoute({
           and(
             eq(conversations.visitorPrincipalId, params.principalId),
             isNull(conversations.mergedIntoConversationId),
+            conversationVisibilitySql(actor.principalId),
           ),
         )
         .orderBy(desc(conversations.lastMessageAt))

@@ -4,6 +4,7 @@ import {
   encryptSecret,
   isEncryptedSecret,
 } from "../../notification-preferences/secrets";
+import { resolveFileSecret } from "../../utils/file-secret";
 import { withoutOutboundTelemetry } from "../../utils/sensitive-outbound";
 
 // Trusted for Quills route modules: no database access and no event delivery.
@@ -15,7 +16,7 @@ export const credentialText = /^[\x21-\x7e]+$/;
 
 /** Encrypts provider credentials as one JSON value. 409 before any outbound call when the key is missing. */
 export function sealCredentials(values: Record<string, string>) {
-  if (!process.env.NOTIFICATION_SECRET_ENCRYPTION_KEY?.trim())
+  if (!resolveFileSecret("NOTIFICATION_SECRET_ENCRYPTION_KEY")?.trim())
     throw new HTTPException(409, {
       message:
         "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to connect an integration.",

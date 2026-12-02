@@ -28,6 +28,7 @@ import { channelAccounts } from "./channel-accounts";
 // cross-table reference lives inside drizzle's deferred FK/relation callbacks;
 // keep `tickets` out of any module-eval-time (top-level) use here.
 import { tickets } from "./tickets";
+import { emailMailboxes } from "./email-mailboxes";
 import {
   CONVERSATION_STATUSES,
   MESSAGE_SENDER_TYPES,
@@ -200,6 +201,18 @@ export const conversations = quillsSchema
       autoCloseAt: timestamp("auto_close_at", { withTimezone: true }),
       // How many times this conversation was reopened after resolution (#311).
       reopenedCount: integer("reopened_count").notNull().default(0),
+      // Shared & private Collab mailbox sync (#301).
+      mailboxId: typeIdColumnNullable("mbx")("mailbox_id"),
+      visibility: text("visibility")
+        .$type<"shared" | "private">()
+        .notNull()
+        .default("shared"),
+      ownerPrincipalId: typeIdColumnNullable("principal")("owner_principal_id"),
+      aiExcluded: boolean("ai_excluded").notNull().default(false),
+      isStarred: boolean("is_starred").notNull().default(false),
+      mailboxFolderRole: text("mailbox_folder_role").$type<
+        "inbox" | "sent" | "archive" | "spam" | "drafts"
+      >(),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -207,6 +220,24 @@ export const conversations = quillsSchema
     },
     (table) => [
       // FK names match the constraints the SQL migration created.
+      foreignKey({
+        name: "conversations_mailbox_id_fkey",
+        columns: [table.workspaceId, table.mailboxId],
+        foreignColumns: [emailMailboxes.workspaceId, emailMailboxes.id],
+      }).onDelete("set null"),
+      foreignKey({
+        name: "conversations_owner_principal_id_fkey",
+        columns: [table.workspaceId, table.ownerPrincipalId],
+        foreignColumns: [principal.workspaceId, principal.id],
+      }).onDelete("set null"),
+      check(
+        "conversations_visibility_check",
+        sql`${table.visibility} IN ('shared', 'private')`,
+      ),
+      check(
+        "conversations_mailbox_folder_role_check",
+        sql`${table.mailboxFolderRole} IS NULL OR ${table.mailboxFolderRole} IN ('inbox', 'sent', 'archive', 'spam', 'drafts')`,
+      ),
       foreignKey({
         name: "conversations_visitor_principal_id_fkey",
         columns: [table.workspaceId, table.visitorPrincipalId],
@@ -414,9 +445,19 @@ export const conversationMessages = quillsSchema
         "redacted_by_principal_id",
       ),
       redactionReason: text("redaction_reason"),
+      // Synced mailbox identity & strict RFC 5322 header threading (#301).
+      mailboxId: typeIdColumnNullable("mbx")("mailbox_id"),
+      rfcMessageId: text("rfc_message_id"),
+      externalMessageId: text("external_message_id"),
+      externalThreadId: text("external_thread_id"),
     },
     (table) => [
       // FK names match the constraints the SQL migration created.
+      foreignKey({
+        name: "conversation_messages_mailbox_id_fkey",
+        columns: [table.workspaceId, table.mailboxId],
+        foreignColumns: [emailMailboxes.workspaceId, emailMailboxes.id],
+      }).onDelete("set null"),
       foreignKey({
         name: "conversation_messages_conversation_id_fkey",
         columns: [table.workspaceId, table.conversationId],
@@ -537,10 +578,23 @@ export const conversationMessages = quillsSchema
       index("conversation_messages_content_trgm_idx")
         .using("gin", sql`${table.content} gin_trgm_ops`)
         .where(sql`${table.deletedAt} IS NULL`),
-      // Inbound-email dedupe: one message per provider Message-ID.
+      // Inbound-email dedupe: Resend webhook rows keep workspace-wide dedupe when mailbox_id IS NULL;
+      // synced mailboxes dedupe per (workspace_id, mailbox_id) so multi-mailbox copies coexist (#301).
       uniqueIndex("conversation_messages_email_message_id_idx")
         .using("btree", table.workspaceId, sql`(metadata ->> 'emailMessageId')`)
-        .where(sql`(metadata ->> 'emailMessageId') IS NOT NULL`),
+        .where(
+          sql`${table.mailboxId} IS NULL AND (metadata ->> 'emailMessageId') IS NOT NULL`,
+        ),
+      uniqueIndex("conversation_messages_mailbox_external_id_uq")
+        .on(table.workspaceId, table.mailboxId, table.externalMessageId)
+        .where(
+          sql`${table.mailboxId} IS NOT NULL AND ${table.externalMessageId} IS NOT NULL`,
+        ),
+      uniqueIndex("conversation_messages_mailbox_rfc_id_uq")
+        .on(table.workspaceId, table.mailboxId, table.rfcMessageId)
+        .where(
+          sql`${table.mailboxId} IS NOT NULL AND ${table.rfcMessageId} IS NOT NULL`,
+        ),
       // Inbound GitHub comment dedupe: one message per REST comment id.
       uniqueIndex("conversation_messages_github_comment_id_idx")
         .using(

@@ -34,6 +34,9 @@ export const TRIGGERS = [
   "conversation.tags_changed",
   "message.created",
   "message.note_created",
+  "link.created",
+  "link.deleted",
+  "link.state_changed",
 ] as const;
 
 export const FIELDS = [
@@ -44,6 +47,11 @@ export const FIELDS = [
   "conversation.team",
   "message.body",
   "message.sender",
+  "link.relation",
+  "link.sourceType",
+  "link.targetType",
+  "link.externalState",
+  "link.syncMode",
 ] as const;
 /** `conversation.attr.<key>` reads a custom attribute of the conversation. */
 export const ATTRIBUTE = "conversation.attr.";

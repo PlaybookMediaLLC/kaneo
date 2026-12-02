@@ -14,6 +14,7 @@ import { tickets } from "../../database/quills/schema/tickets";
 import { ticketTypes } from "../../database/quills/schema/ticket-types";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { findConversation } from "../support/conversation-model";
+import { assertAiAllowedOnConversation } from "../support/visibility";
 import { requireItem } from "./copilot";
 import { chatJson, requireAi, toHttp, untrusted } from "./provider";
 import { createRun, logUsage, runSchema, runView } from "./runs";
@@ -139,6 +140,8 @@ const translate = defineQuillsRoute({
   },
   event: runEvent,
   handler: async ({ db, actor, params, body }) => {
+    const conversation = await findConversation(db, params.conversationId);
+    assertAiAllowedOnConversation(conversation);
     const [message] = await db
       .select({ id: conversationMessages.id })
       .from(conversationMessages)
@@ -176,6 +179,7 @@ const replySuggestion = defineQuillsRoute({
   event: runEvent,
   handler: async ({ db, actor, params }) => {
     const conversation = await findConversation(db, params.conversationId);
+    assertAiAllowedOnConversation(conversation);
     const { id, run } = await createRun(
       db,
       actor.principalId,
@@ -310,6 +314,7 @@ const fieldSuggestions = defineQuillsRoute({
   },
   event: runEvent,
   handler: async ({ db, actor, params }) => {
+    await requireItem(db, { ticketId: params.ticketId });
     const ticket = await typedTicket(db, params.ticketId);
     const { id, run } = await createRun(
       db,

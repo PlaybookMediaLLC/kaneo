@@ -1,22 +1,17 @@
-import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { isTypeId } from "@kaneo/ids";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { apiRouter, z } from "../../openapi";
-import { postExternalLinks } from "../../database/quills/schema/external-links";
 import { integrations } from "../../database/quills/schema/integrations";
-import { posts } from "../../database/quills/schema/posts";
-import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute } from "../framework/define-route";
 import { integrationWebhook, replayHorizon } from "../framework/signed";
 import { ingestGitHub } from "../support/github-ingest";
 import identify from "./identify";
+import { applyInboundExternalStatus } from "./inbound-status";
 import slackHook from "./slack-hook";
 
 // POST /quills-public/signed/integrations/{type}/{integrationId}/webhook: GitHub and GitLab issue
 // events for status sync. framework/signed.ts checks the signature with the integration's sealed
 // webhook secret; the workspace is that integration's. A closed or reopened issue moves each post
-// linked to it to the mapped status. Events older than the replay horizon, or older than the last
-// state the link recorded, change nothing. While the GitHub inbox is on, issue and issue-comment
-// events also reach its conversations (support/github-ingest.ts).
+// and ticket linked to it to the mapped status while suppressing echo loops (#297).
 
 const githubUser = z.object({
   id: z.number().int().optional(),
@@ -109,6 +104,9 @@ const receive = defineQuillsRoute({
     applied: z.number(),
     duplicate: z.boolean(),
     changed: z.array(z.object({ postId: z.string(), statusId: z.string() })),
+    changedTickets: z
+      .array(z.object({ ticketId: z.string(), statusId: z.string() }))
+      .optional(),
     inbox: z
       .object({
         kind: z.enum(["message", "edited", "deleted", "closed", "reopened"]),
@@ -118,13 +116,25 @@ const receive = defineQuillsRoute({
       .nullable(),
   }),
   responseDescription:
-    "How many linked posts changed status, and what changed in the GitHub inbox",
-  replay: { applied: 0, duplicate: true, changed: [], inbox: null },
+    "How many linked posts and tickets changed status, and what changed in the GitHub inbox",
+  replay: {
+    applied: 0,
+    duplicate: true,
+    changed: [],
+    changedTickets: [],
+    inbox: null,
+  },
   event: (_input, result) => {
-    const changes = result.changed.map((change) => ({
+    const postChanges = result.changed.map((change) => ({
       type: "post.status_changed" as const,
       entityType: "post" as const,
       entityId: change.postId,
+      payload: { statusId: change.statusId, source: "integration" },
+    }));
+    const ticketChanges = (result.changedTickets ?? []).map((change) => ({
+      type: "ticket.status_changed" as const,
+      entityType: "ticket" as const,
+      entityId: change.ticketId,
       payload: { statusId: change.statusId, source: "integration" },
     }));
     const inbox = result.inbox;
@@ -153,7 +163,7 @@ const receive = defineQuillsRoute({
             entityId: messageId,
             payload: { conversationId: inbox.conversationId },
           }));
-    const all = [...changes, ...inboxChanges];
+    const all = [...postChanges, ...ticketChanges, ...inboxChanges];
     return all.length > 0 && all;
   },
   handler: async ({ db, params, body, credential }) => {
@@ -161,7 +171,13 @@ const receive = defineQuillsRoute({
       params.type === "github"
         ? await ingestGitHub(db, credential, body)
         : null;
-    const none = { applied: 0, duplicate: false, changed: [], inbox };
+    const none = {
+      applied: 0,
+      duplicate: false,
+      changed: [],
+      changedTickets: [],
+      inbox,
+    };
     // Health telemetry at most once a minute: a burst of ignored events does not queue on the row lock.
     await db
       .update(integrations)
@@ -179,59 +195,22 @@ const receive = defineQuillsRoute({
     if (!change) return none;
     const parsed = change.at ? new Date(change.at) : new Date();
     const at = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-    // Older than the receipts: possibly a replay that the receipt store forgot.
     if (at < replayHorizon()) return none;
-    const mapped = (
-      credential.config.statusMappings as Record<string, unknown> | undefined
-    )?.[change.status];
-    const [status] =
-      typeof mapped === "string" && isTypeId(mapped, "post_status")
-        ? await db
-            .select({ id: postStatuses.id })
-            .from(postStatuses)
-            .where(
-              and(eq(postStatuses.id, mapped), isNull(postStatuses.deletedAt)),
-            )
-        : [];
-    const links = await db
-      .select({
-        id: postExternalLinks.id,
-        postId: postExternalLinks.postId,
-        remoteStateAt: postExternalLinks.remoteStateAt,
-      })
-      .from(postExternalLinks)
-      .where(
-        and(
-          eq(postExternalLinks.integrationId, credential.integrationId),
-          eq(postExternalLinks.externalId, change.externalId),
-          eq(postExternalLinks.status, "active"),
-        ),
-      )
-      .limit(50)
-      .for("update");
-    const changed: { postId: string; statusId: string }[] = [];
-    for (const link of links) {
-      // Out of order: the link already holds a newer remote state.
-      if (link.remoteStateAt && link.remoteStateAt >= at) continue;
-      await db
-        .update(postExternalLinks)
-        .set({ remoteState: change.status, remoteStateAt: at })
-        .where(eq(postExternalLinks.id, link.id));
-      if (!status) continue;
-      const [post] = await db
-        .update(posts)
-        .set({ statusId: status.id, updatedAt: new Date() })
-        .where(
-          and(
-            eq(posts.id, link.postId),
-            isNull(posts.deletedAt),
-            or(isNull(posts.statusId), ne(posts.statusId, status.id)),
-          ),
-        )
-        .returning({ id: posts.id });
-      if (post) changed.push({ postId: post.id, statusId: status.id });
-    }
-    return { applied: changed.length, duplicate: false, changed, inbox };
+    const { changed, changedTickets } = await applyInboundExternalStatus(db, {
+      providerType: params.type,
+      integrationId: credential.integrationId,
+      externalId: change.externalId,
+      status: change.status,
+      at,
+      config: credential.config,
+    });
+    return {
+      applied: changed.length + changedTickets.length,
+      duplicate: false,
+      changed,
+      changedTickets,
+      inbox,
+    };
   },
 });
 

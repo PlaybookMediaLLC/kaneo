@@ -28,6 +28,7 @@ import {
   lockTickets,
 } from "./ticket-lifecycle";
 import { listTicketPage } from "./ticket-list";
+import { findConversation } from "./conversation-model";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 import {
   CATEGORIES,
@@ -209,16 +210,22 @@ const createTicket = defineQuillsRoute({
       ? (await findTeammate(db, members, body.assigneePrincipalId)).id
       : null;
     if (body.conversationId) {
-      const [source] = await db
-        .select({ assigned: conversations.assignedAgentPrincipalId })
-        .from(conversations)
-        .where(eq(conversations.id, body.conversationId));
-      if (!source) throw notFound("Conversation");
+      const source = await findConversation(db, body.conversationId, false);
+      if (source.visibility === "private") {
+        throw new HTTPException(409, {
+          message: "Private mailbox conversations cannot be linked to tickets.",
+        });
+      }
       // A default never fails the create: a former teammate leaves the ticket unassigned.
-      if (!assignee && source.assigned)
+      if (!assignee && source.assignedAgentPrincipalId)
         assignee =
-          (await findTeammate(db, members, source.assigned).catch(() => null))
-            ?.id ?? null;
+          (
+            await findTeammate(
+              db,
+              members,
+              source.assignedAgentPrincipalId,
+            ).catch(() => null)
+          )?.id ?? null;
     }
     if (!assignee && members.includes(actor.userId))
       assignee = actor.principalId;

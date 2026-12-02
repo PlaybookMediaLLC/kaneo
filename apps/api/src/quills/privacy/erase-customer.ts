@@ -29,6 +29,7 @@ import {
 import { conversationSummaries } from "../../database/quills/schema/conversation-summary";
 import { emailLog } from "../../database/quills/schema/email-log";
 import { files } from "../../database/quills/schema/files";
+import { scrubCustomerMailboxData } from "./erase-mailbox-data";
 import { helpCenterArticleFeedback } from "../../database/quills/schema/kb";
 import { knowledgeSources } from "../../database/quills/schema/knowledge-suggestions";
 import { kvStore, presenceStream } from "../../database/quills/schema/kv";
@@ -496,6 +497,7 @@ export async function eraseCustomerInTx(
   await tx
     .delete(conversationParticipants)
     .where(eq(conversationParticipants.principalId, subjectPrincipalId));
+  await scrubCustomerMailboxData(tx, conversationIds, emails);
   await tx
     .delete(conversationMessageMentions)
     .where(eq(conversationMessageMentions.principalId, subjectPrincipalId));
@@ -803,163 +805,165 @@ const eraseCustomerByExternalIdRoute = defineQuillsRoute({
           },
         }
       : false,
-  handler: async ({ db: tx, actor, body }) => {
-    // Canonical lock order: sub -> email -> (quills-privacy-subject ->) customer_identity FOR UPDATE.
-    await lockIdentifyKeys(tx, { sub: body.externalId });
+  handler: async ({ db: tx, actor, body }) =>
+    eraseByExternalIdHandler(tx, actor, body),
+});
 
-    const [lookup] = await tx
-      .select({
-        userId: user.id,
-        email: user.email,
-        principalId: principal.id,
-        contactEmail: principal.contactEmail,
-      })
-      .from(user)
-      .leftJoin(principal, eq(principal.userId, user.id))
-      .where(eq(user.externalId, body.externalId))
-      .limit(1);
+function alreadyErasedResponse(mode: "anonymize" | "delete") {
+  return {
+    requestId: null,
+    mode,
+    subjectDigest: null,
+    status: "already_erased" as const,
+    summary: null,
+    completedAt: null,
+    createdAt: null,
+  };
+}
 
-    const lockEmail = lookup?.email ?? lookup?.contactEmail ?? null;
-    if (lockEmail) {
-      await lockIdentifyKeys(tx, { email: lockEmail });
-    }
+async function purgeOrphanedEmailPii(tx: Database, email: string) {
+  await tx
+    .delete(portalInvites)
+    .where(sql`lower(${portalInvites.email}) = ${email}`);
+  const delEmails = await tx
+    .delete(emailLog)
+    .where(sql`lower(${emailLog.address}) = ${email}`)
+    .returning({ id: emailLog.id });
+  await tx
+    .delete(kvStore)
+    .where(
+      and(eq(kvStore.workspaceKey, "_"), eq(kvStore.key, portalLinkKey(email))),
+    );
+  return delEmails.length;
+}
 
-    // Re-read after both advisory locks in case a concurrent identify/link committed before email lock.
-    const [resolved] = await tx
-      .select({
-        userId: user.id,
-        principalId: principal.id,
-      })
-      .from(user)
-      .leftJoin(principal, eq(principal.userId, user.id))
-      .where(eq(user.externalId, body.externalId))
-      .limit(1);
+function emptyErasureSummary(
+  mode: "anonymize" | "delete",
+  emailLogs: number,
+): PrivacyRequestSummary {
+  return {
+    mode,
+    conversations: 0,
+    messages: 0,
+    files: 0,
+    posts: 0,
+    comments: 0,
+    votes: 0,
+    tickets: 0,
+    surveyResponses: 0,
+    aiLogs: 0,
+    emailLogs,
+    subscriptions: 0,
+  };
+}
 
-    if (!resolved) {
-      if (body.idempotent) {
-        return {
-          requestId: null,
-          mode: body.mode,
-          subjectDigest: null,
-          status: "already_erased" as const,
-          summary: null,
-          completedAt: null,
-          createdAt: null,
-        };
-      }
-      throw new HTTPException(404, { message: "Customer not found" });
-    }
-
-    if (resolved.principalId) {
-      return eraseCustomerInTx(tx, resolved.principalId, {
-        mode: body.mode,
-        actor,
-      });
-    }
-
-    const [matchedUser] = await tx
-      .select({
-        id: user.id,
-        email: user.email,
-        kaneoUserId: user.kaneoUserId,
-      })
-      .from(user)
-      .where(eq(user.id, resolved.userId))
-      .for("update")
-      .limit(1);
-
-    if (!matchedUser) {
-      if (body.idempotent) {
-        return {
-          requestId: null,
-          mode: body.mode,
-          subjectDigest: null,
-          status: "already_erased" as const,
-          summary: null,
-          completedAt: null,
-          createdAt: null,
-        };
-      }
-      throw new HTTPException(404, { message: "Customer not found" });
-    }
-
-    // Orphaned customer_identity (no principal row yet): enforce teammate guard and scrub email PII.
-    if (await isTeammateAccount(tx, matchedUser.kaneoUserId)) {
-      throw new HTTPException(409, {
-        message:
-          "Teammates, service accounts, and system tombstones cannot be erased through customer erasure",
-      });
-    }
-
-    const normalizedEmail = matchedUser.email?.trim().toLowerCase() ?? null;
-    const emailHash = hashSubjectEmail(normalizedEmail);
-    let emailLogsCount = 0;
-    if (normalizedEmail) {
-      await tx
-        .delete(portalInvites)
-        .where(sql`lower(${portalInvites.email}) = ${normalizedEmail}`);
-      const delEmails = await tx
-        .delete(emailLog)
-        .where(sql`lower(${emailLog.address}) = ${normalizedEmail}`)
-        .returning({ id: emailLog.id });
-      emailLogsCount = delEmails.length;
-      await tx
-        .delete(kvStore)
-        .where(
-          and(
-            eq(kvStore.workspaceKey, "_"),
-            eq(kvStore.key, portalLinkKey(normalizedEmail)),
-          ),
-        );
-    }
-
-    await tx.delete(user).where(eq(user.id, matchedUser.id));
-
-    const summary: PrivacyRequestSummary = {
-      mode: body.mode,
-      conversations: 0,
-      messages: 0,
-      files: 0,
-      posts: 0,
-      comments: 0,
-      votes: 0,
-      tickets: 0,
-      surveyResponses: 0,
-      aiLogs: 0,
-      emailLogs: emailLogsCount,
-      subscriptions: 0,
-    };
-    const completedAt = new Date();
-    const [receipt] = await tx
-      .insert(privacyRequests)
-      .values({
-        type: "erasure",
-        mode: body.mode,
-        subjectPrincipalId: null,
-        subjectEmailHash: emailHash,
-        status: "completed",
-        requestedByPrincipalId: actor?.principalId ?? null,
-        summary,
-        completedAt,
-      })
-      .returning({
-        id: privacyRequests.id,
-        createdAt: privacyRequests.createdAt,
-      });
-
-    if (!receipt) throw new Error("Failed to record erasure receipt");
-
-    return {
-      requestId: receipt.id,
-      mode: body.mode,
-      subjectDigest: emailHash,
-      status: "completed" as const,
+async function eraseOrphanedCustomerIdentity(
+  tx: Database,
+  actor: QuillsActor | undefined,
+  mode: "anonymize" | "delete",
+  matchedUser: {
+    id: typeof user.$inferSelect.id;
+    email: string | null;
+    kaneoUserId: string | null;
+  },
+) {
+  if (await isTeammateAccount(tx, matchedUser.kaneoUserId)) {
+    throw new HTTPException(409, {
+      message:
+        "Teammates, service accounts, and system tombstones cannot be erased through customer erasure",
+    });
+  }
+  const normalizedEmail = matchedUser.email?.trim().toLowerCase() ?? null;
+  const emailHash = hashSubjectEmail(normalizedEmail);
+  const emailLogsCount = normalizedEmail
+    ? await purgeOrphanedEmailPii(tx, normalizedEmail)
+    : 0;
+  if (normalizedEmail) {
+    await scrubCustomerMailboxData(tx, [], [normalizedEmail]);
+  }
+  await tx.delete(user).where(eq(user.id, matchedUser.id));
+  const summary = emptyErasureSummary(mode, emailLogsCount);
+  const completedAt = new Date();
+  const [receipt] = await tx
+    .insert(privacyRequests)
+    .values({
+      type: "erasure",
+      mode,
+      subjectPrincipalId: null,
+      subjectEmailHash: emailHash,
+      status: "completed",
+      requestedByPrincipalId: actor?.principalId ?? null,
       summary,
       completedAt,
-      createdAt: receipt.createdAt,
-    };
+    })
+    .returning({
+      id: privacyRequests.id,
+      createdAt: privacyRequests.createdAt,
+    });
+  if (!receipt) throw new Error("Failed to record erasure receipt");
+  return {
+    requestId: receipt.id,
+    mode,
+    subjectDigest: emailHash,
+    status: "completed" as const,
+    summary,
+    completedAt,
+    createdAt: receipt.createdAt,
+  };
+}
+
+async function eraseByExternalIdHandler(
+  tx: Database,
+  actor: QuillsActor | undefined,
+  body: {
+    externalId: string;
+    mode: "anonymize" | "delete";
+    idempotent?: boolean;
   },
-});
+) {
+  await lockIdentifyKeys(tx, { sub: body.externalId });
+  const [lookup] = await tx
+    .select({
+      userId: user.id,
+      email: user.email,
+      principalId: principal.id,
+      contactEmail: principal.contactEmail,
+    })
+    .from(user)
+    .leftJoin(principal, eq(principal.userId, user.id))
+    .where(eq(user.externalId, body.externalId))
+    .limit(1);
+  const lockEmail = lookup?.email ?? lookup?.contactEmail ?? null;
+  if (lockEmail) await lockIdentifyKeys(tx, { email: lockEmail });
+
+  const [resolved] = await tx
+    .select({ userId: user.id, principalId: principal.id })
+    .from(user)
+    .leftJoin(principal, eq(principal.userId, user.id))
+    .where(eq(user.externalId, body.externalId))
+    .limit(1);
+  if (!resolved) {
+    if (body.idempotent) return alreadyErasedResponse(body.mode);
+    throw new HTTPException(404, { message: "Customer not found" });
+  }
+  if (resolved.principalId) {
+    return eraseCustomerInTx(tx, resolved.principalId, {
+      mode: body.mode,
+      actor: actor ?? null,
+    });
+  }
+  const [matchedUser] = await tx
+    .select({ id: user.id, email: user.email, kaneoUserId: user.kaneoUserId })
+    .from(user)
+    .where(eq(user.id, resolved.userId))
+    .for("update")
+    .limit(1);
+  if (!matchedUser) {
+    if (body.idempotent) return alreadyErasedResponse(body.mode);
+    throw new HTTPException(404, { message: "Customer not found" });
+  }
+  return eraseOrphanedCustomerIdentity(tx, actor, body.mode, matchedUser);
+}
 
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...eraseCustomerRoute)

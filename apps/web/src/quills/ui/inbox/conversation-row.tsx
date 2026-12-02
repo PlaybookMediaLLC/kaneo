@@ -1,3 +1,4 @@
+import { Lock, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { compactTime, shortDate } from "../../core/short-date";
 import { PersonAvatar } from "../person-avatar";
@@ -26,6 +27,8 @@ export interface ConversationRowProps {
   /** A status badge at the end of the preview line, such as "Resolved". */
   badge?: InboxBadge | null;
   unread?: boolean;
+  isPrivate?: boolean;
+  starred?: boolean;
 }
 
 /** A conversation or ticket row: avatar, name, date, preview, assignee and status badge. */
@@ -54,6 +57,20 @@ export function ConversationRow(props: ConversationRowProps) {
           >
             {props.person.name}
           </span>
+          {props.isPrivate ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-border bg-muted px-1 py-0.5 text-xs font-medium text-muted-foreground">
+              <Lock className="size-2.5" aria-hidden="true" />
+              {t("team-conversations.mailbox.privateBadge")}
+            </span>
+          ) : null}
+          {props.starred ? (
+            <span className="inline-flex shrink-0 items-center text-foreground">
+              <Star className="size-3 fill-current" aria-hidden="true" />
+              <span className="sr-only">
+                {t("team-conversations.mailbox.starred")}
+              </span>
+            </span>
+          ) : null}
           {props.unread ? (
             <span className="sr-only">{t("inbox.unread")}</span>
           ) : null}

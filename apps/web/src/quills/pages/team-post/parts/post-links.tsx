@@ -11,6 +11,7 @@ import { PanelSection } from "../../../ui/inbox/panel-section";
 import { PropertyRow } from "../../../ui/inbox/property-row";
 import { CreateTaskDialog } from "../../../team/post-tasks/create-task-dialog";
 import { LinkTaskDialog } from "../../../team/post-tasks/link-task-dialog";
+import { WorkItemLinksButton } from "../../../team/work-item-links/work-item-links-button";
 import { Button } from "../../../ui/upstream";
 import { LinkedTask } from "./linked-task";
 
@@ -98,6 +99,11 @@ export function PostLinks({ workspaceId, post }: PostLinksProps) {
               >
                 {t("team-post.linkTask")}
               </Button>
+              <WorkItemLinksButton
+                workspaceId={workspaceId}
+                nodeType="post"
+                nodeId={post.id}
+              />
             </div>
           ) : null}
         </div>

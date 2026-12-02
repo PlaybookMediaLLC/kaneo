@@ -14,6 +14,13 @@ export type ConditionContext = {
     attributes: Record<string, unknown>;
   };
   message: { body: string; sender: string } | null;
+  link?: {
+    relation?: string | null;
+    sourceType?: string | null;
+    targetType?: string | null;
+    externalState?: string | null;
+    syncMode?: string | null;
+  } | null;
 };
 
 /** Unknown fields resolve to undefined, which only `is_empty` matches. */
@@ -40,6 +47,16 @@ function resolve(field: string, ctx: ConditionContext): unknown {
       return ctx.message?.body ?? null;
     case "message.sender":
       return ctx.message?.sender ?? null;
+    case "link.relation":
+      return ctx.link?.relation ?? null;
+    case "link.sourceType":
+      return ctx.link?.sourceType ?? null;
+    case "link.targetType":
+      return ctx.link?.targetType ?? null;
+    case "link.externalState":
+      return ctx.link?.externalState ?? null;
+    case "link.syncMode":
+      return ctx.link?.syncMode ?? null;
     default:
       return undefined;
   }

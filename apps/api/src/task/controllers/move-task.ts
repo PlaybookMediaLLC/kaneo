@@ -239,6 +239,7 @@ async function moveTask({
     toProjectName: destinationProject.name,
     oldStatus: existingTask.status,
     newStatus: resolvedColumn.slug,
+    statusRevision: movedTask.statusRevision,
   });
 
   return {

@@ -95,16 +95,6 @@
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
 	},
 	{
-		"file": "apps/api/src/plugins/github/webhooks/issue-closed.ts",
-		"value": "kaneo",
-		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
-	},
-	{
-		"file": "apps/api/src/plugins/github/webhooks/issue-reopened.ts",
-		"value": "kaneo",
-		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
-	},
-	{
 		"file": "apps/api/src/plugins/gitlab/events/task-created.ts",
 		"value": "kaneo",
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."

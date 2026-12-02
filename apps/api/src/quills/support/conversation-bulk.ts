@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
@@ -29,6 +30,10 @@ import {
   setStatus,
   snooze,
 } from "./conversation-ops";
+import {
+  assertConversationVisible,
+  conversationVisibilitySql,
+} from "./visibility";
 
 // All or nothing: the request is one transaction, so a missing ID, a blocked close or an
 // invalid target throws and rolls back every conversation of the batch.
@@ -43,14 +48,38 @@ const ids = z
   );
 
 /** Every conversation of the batch, locked in ID order so parallel batches cannot deadlock. 404 if one is missing. */
-async function lockAll(db: Database, list: TypeId<"conversation">[]) {
+async function lockAll(
+  db: Database,
+  list: TypeId<"conversation">[],
+  actorPrincipalId: TypeId<"principal">,
+  mode: "reply" | "owner" = "reply",
+) {
   const rows = await db
     .select()
     .from(conversations)
-    .where(inArray(conversations.id, list))
+    .where(
+      and(
+        inArray(conversations.id, list),
+        conversationVisibilitySql(actorPrincipalId),
+      ),
+    )
     .orderBy(asc(conversations.id))
     .for("update");
   if (rows.length !== list.length) throw notFound("Conversation");
+  for (const row of rows) {
+    if (row.visibility !== "private") continue;
+    if (mode === "owner" && row.ownerPrincipalId !== actorPrincipalId) {
+      throw new HTTPException(403, {
+        message: "Only the conversation owner can delete a private thread.",
+      });
+    }
+    await assertConversationVisible(
+      db,
+      row,
+      { principalId: actorPrincipalId },
+      { requireReply: true },
+    );
+  }
   return rows;
 }
 
@@ -196,7 +225,11 @@ const bulkUpdate = defineQuillsRoute({
         break;
     }
     const changedIds: string[] = [];
-    for (const conversation of await lockAll(db, body.conversationIds))
+    for (const conversation of await lockAll(
+      db,
+      body.conversationIds,
+      actor.principalId,
+    ))
       if (await apply(conversation)) changedIds.push(conversation.id);
     return {
       action: step.type,
@@ -225,8 +258,13 @@ const bulkDelete = defineQuillsRoute({
     entityId: result.firstId,
     payload: { count: String(result.deletedIds.length) },
   }),
-  handler: async ({ db, body }) => {
-    const rows = await lockAll(db, body.conversationIds);
+  handler: async ({ db, actor, body }) => {
+    const rows = await lockAll(
+      db,
+      body.conversationIds,
+      actor.principalId,
+      "owner",
+    );
     if (rows.some((row) => row.endReason !== "spam" || row.status !== "closed"))
       throw conflict("Only conversations ended as spam can be deleted");
     await db

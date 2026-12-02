@@ -140,6 +140,7 @@ const overview = defineQuillsRoute({
 
     const waiting = and(
       notTestConversation,
+      eq(conversations.visibility, "shared"),
       isNotNull(conversations.waitingSince),
       ne(conversations.status, "closed"),
     );

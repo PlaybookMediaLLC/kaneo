@@ -23,6 +23,7 @@ import {
   type RetentionChannel,
 } from "../../database/quills/schema/privacy";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { scrubCustomerMailboxData } from "./erase-mailbox-data";
 import { snapshotConversationsIntoDailyStats } from "./stats-snapshot";
 import { getOrCreateDeletedPrincipal } from "./tombstone";
 
@@ -236,6 +237,7 @@ export async function enforceWorkspaceRetentionPolicies(
 
     if (effective.action === "delete") {
       await snapshotConversationsIntoDailyStats(tx, ids);
+      await scrubCustomerMailboxData(tx, ids, []);
       const msgs = await tx
         .select({ id: conversationMessages.id })
         .from(conversationMessages)
@@ -255,6 +257,7 @@ export async function enforceWorkspaceRetentionPolicies(
       affected += deleted.length;
     } else {
       const tombstoneId = await getOrCreateDeletedPrincipal(tx);
+      await scrubCustomerMailboxData(tx, ids, []);
       const msgs = await tx
         .select({ id: conversationMessages.id })
         .from(conversationMessages)
@@ -329,6 +332,19 @@ export async function enforceWorkspaceRetentionPolicies(
       .limit(CONVERSATION_BATCH);
     if (spamRows.length > 0) {
       const spamIds = spamRows.map((r) => r.id);
+      await scrubCustomerMailboxData(tx, spamIds, []);
+      const spamMsgs = await tx
+        .select({ id: conversationMessages.id })
+        .from(conversationMessages)
+        .where(inArray(conversationMessages.conversationId, spamIds));
+      if (spamMsgs.length > 0) {
+        await tx.delete(files).where(
+          inArray(
+            files.messageId,
+            spamMsgs.map((m) => m.id),
+          ),
+        );
+      }
       const deleted = await tx
         .delete(conversations)
         .where(inArray(conversations.id, spamIds))
@@ -345,16 +361,24 @@ export async function enforceWorkspaceRetentionPolicies(
     null;
   if (softDays) {
     const cutoff = new Date(Date.now() - softDays * 86_400_000);
-    const delMsgs = await tx
-      .delete(conversationMessages)
+    const expiredMsgs = await tx
+      .select({ id: conversationMessages.id })
+      .from(conversationMessages)
       .where(
         and(
           isNotNull(conversationMessages.deletedAt),
           lt(conversationMessages.deletedAt, cutoff),
         ),
-      )
-      .returning({ id: conversationMessages.id });
-    affected += delMsgs.length;
+      );
+    if (expiredMsgs.length > 0) {
+      const expiredIds = expiredMsgs.map((m) => m.id);
+      await tx.delete(files).where(inArray(files.messageId, expiredIds));
+      const delMsgs = await tx
+        .delete(conversationMessages)
+        .where(inArray(conversationMessages.id, expiredIds))
+        .returning({ id: conversationMessages.id });
+      affected += delMsgs.length;
+    }
 
     const delComments = await tx
       .delete(postComments)

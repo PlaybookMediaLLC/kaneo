@@ -168,7 +168,7 @@ export const customerConversationSchema = z.object({
   csatSubmittedAt: nullableResponseTimestamp,
 });
 
-/** The caller's own conversation, or 404. A foreign or another customer's ID looks missing. */
+/** The caller's own conversation, or 404. A foreign, private, or another customer's ID looks missing. */
 export async function ownConversation(
   db: Database,
   me: PrincipalId | null,
@@ -180,7 +180,11 @@ export async function ownConversation(
     .select()
     .from(conversations)
     .where(
-      and(eq(conversations.id, id), eq(conversations.visitorPrincipalId, me)),
+      and(
+        eq(conversations.id, id),
+        eq(conversations.visitorPrincipalId, me),
+        eq(conversations.visibility, "shared"),
+      ),
     )
     .limit(1);
   const [row] = await (lock ? query.for("update") : query);
@@ -205,6 +209,7 @@ async function unreadByConversation(
     .where(
       and(
         eq(conversations.visitorPrincipalId, me),
+        eq(conversations.visibility, "shared"),
         ids ? inArray(conversations.id, ids) : undefined,
         eq(conversationMessages.senderType, "agent"),
         customerVisible,

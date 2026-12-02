@@ -42,6 +42,8 @@ export interface SupportMergeSnapshot {
   };
   /** For ticket merges: whether the source ticket had a linked conversation that was also merged. */
   linkedConversationMergeId?: string | null;
+  /** Reparented / collapsed work_item_link rows captured for lossless undo (#297). */
+  reparentedWorkItemLinks?: unknown[];
 }
 
 /**

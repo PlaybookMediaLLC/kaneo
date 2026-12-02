@@ -147,6 +147,7 @@ export function MessageList(props: MessageListProps) {
               <ConversationMessage
                 message={message}
                 workspaceId={props.workspaceId}
+                conversationId={props.conversationId}
                 customerName={props.customerName}
                 customerAvatarUrl={props.customerAvatarUrl}
                 authorAvatarUrl={avatar(message.authorPrincipalId)}

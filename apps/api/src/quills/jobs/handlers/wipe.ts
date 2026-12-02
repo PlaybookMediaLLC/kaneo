@@ -24,6 +24,7 @@ const KEPT = new Set([
   "post_statuses",
   "ticket_statuses",
   "events",
+  "workspace_event_seq",
   "job_queue",
   "hook_deliveries",
   "audit_log",

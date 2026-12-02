@@ -153,6 +153,7 @@ export function conversationRoutes(audience: Customer) {
         .where(
           and(
             eq(conversations.visitorPrincipalId, me),
+            eq(conversations.visibility, "shared"),
             query.cursor
               ? sql`(${keys}) < (select ${keys} from ${conversations} where ${eq(conversations.id, query.cursor)})`
               : undefined,
@@ -298,6 +299,7 @@ export function conversationRoutes(audience: Customer) {
         .where(
           and(
             eq(files.id, params.fileId),
+            eq(files.kind, "attachment"),
             isNull(files.deletedAt),
             eq(conversationMessages.conversationId, conversation.id),
             eq(conversationMessages.isInternal, false),

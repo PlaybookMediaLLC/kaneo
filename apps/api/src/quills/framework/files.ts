@@ -629,6 +629,29 @@ export async function registerInboundStorageObject(
   await queueStorageCleanup(mainDb, [key]);
 }
 
+export interface StoredRawEml {
+  storageKey: string;
+  sha256: string;
+  size: number;
+}
+
+/**
+ * Stores a raw RFC 5322 `.eml` payload outside any DB transaction and registers
+ * a 5-minute verification lease so rolled-back ingests are automatically reaped.
+ * Returns null if Quills object storage is not configured.
+ */
+export async function storeInboundRawEml(
+  workspaceId: string,
+  rawBytes: Uint8Array,
+): Promise<StoredRawEml | null> {
+  if (!isQuillsStorageConfigured() || rawBytes.byteLength === 0) return null;
+  const storageKey = inboundEmailFileKey(workspaceId, "eml");
+  await putObject(storageKey, rawBytes, "message/rfc822");
+  await registerInboundStorageObject(workspaceId, storageKey);
+  const sha256 = createHash("sha256").update(rawBytes).digest("hex");
+  return { storageKey, sha256, size: rawBytes.byteLength };
+}
+
 /** Queues orphaned Quills object keys for deletion through the platform storage cleanup table. */
 export async function queueQuillsStorageCleanup(keys: string[]) {
   await queueStorageCleanup(mainDb, keys);

@@ -11,6 +11,7 @@ import type { Teammate } from "../../team-conversations/conversation-list";
 import { ActionProblem } from "./action-problem";
 import { AssigneePicker } from "./assignee-picker";
 import { ConversationMenu } from "./conversation-menu";
+import { MailboxThreadActions } from "./mailbox-thread-actions";
 import { StatusButton } from "./status-button";
 
 export interface ConversationHeaderProps {
@@ -47,15 +48,19 @@ export function ConversationHeader({
     unblockIp,
     archive,
     unarchive,
+    star,
+    moveFolder,
+    markUnread,
     offerSolution,
     changes,
     sender,
-    profile,
     param,
-    ip,
     locked,
     reset,
     spam,
+    canMoveInbox,
+    blocked,
+    ipBlocked,
     name,
   } = useConversationHeader({
     workspaceId,
@@ -66,6 +71,10 @@ export function ConversationHeader({
     ...move,
   });
 
+  const run = (fn: () => void) => () => {
+    reset();
+    fn();
+  };
   return (
     <>
       <DetailHeader
@@ -73,6 +82,20 @@ export function ConversationHeader({
         actions={
           conversation ? (
             <>
+              <MailboxThreadActions
+                workspaceId={workspaceId}
+                conversationId={conversation.id}
+                isStarred={conversation.isStarred}
+                visibility={conversation.visibility}
+                ownerPrincipalId={conversation.ownerPrincipalId}
+                myPrincipalId={myPrincipalId}
+                people={people}
+                disabled={locked}
+                onToggleStar={(starred) => {
+                  reset();
+                  star.mutate({ param, json: { starred } });
+                }}
+              />
               {viewers?.length ? (
                 <ThreadViewersAvatars viewers={viewers} />
               ) : null}
@@ -81,75 +104,58 @@ export function ConversationHeader({
                 people={people}
                 myPrincipalId={myPrincipalId}
                 disabled={locked}
-                onChange={(id) => {
+                onChange={(assigneePrincipalId) => {
                   reset();
-                  assign.mutate({ param, json: { assigneePrincipalId: id } });
+                  assign.mutate({ param, json: { assigneePrincipalId } });
                 }}
               />
               <StatusButton
                 status={conversation.status}
                 disabled={locked}
-                onResolve={() => {
-                  reset();
-                  status.mutate({ param, json: { status: "closed" } });
-                }}
-                onReopen={() => {
-                  reset();
-                  if (spam) restore.mutate({ param });
-                  else status.mutate({ param, json: { status: "open" } });
-                }}
+                onResolve={run(() =>
+                  status.mutate({ param, json: { status: "closed" } }),
+                )}
+                onReopen={run(() =>
+                  spam
+                    ? restore.mutate({ param })
+                    : status.mutate({ param, json: { status: "open" } }),
+                )}
               />
               <ConversationMenu
                 status={conversation.status}
                 spam={spam}
                 archived={Boolean(conversation.archivedAt)}
-                blocked={profile ? Boolean(profile.blockedAt) : null}
-                ipBlocked={ip?.available ? Boolean(ip.blockedUntil) : null}
+                blocked={blocked}
+                ipBlocked={ipBlocked}
                 disabled={locked}
-                onOfferSolution={() => {
-                  reset();
-                  offerSolution.mutate();
-                }}
-                onSnooze={() => {
-                  reset();
-                  status.mutate({ param, json: { status: "snoozed" } });
-                }}
-                onUnsnooze={() => {
-                  reset();
-                  status.mutate({ param, json: { status: "open" } });
-                }}
-                onSpam={() => {
-                  reset();
-                  end.mutate({ param, json: { reason: "spam" } });
-                }}
-                onNotSpam={() => {
-                  reset();
-                  restore.mutate({ param });
-                }}
-                onArchive={() => {
-                  reset();
-                  archive.mutate({ param });
-                }}
-                onUnarchive={() => {
-                  reset();
-                  unarchive.mutate({ param });
-                }}
-                onBlock={() => {
-                  reset();
-                  block.mutate({ param: sender });
-                }}
-                onUnblock={() => {
-                  reset();
-                  unblock.mutate({ param: sender });
-                }}
-                onBlockIp={() => {
-                  reset();
-                  blockIp.mutate({ param });
-                }}
-                onUnblockIp={() => {
-                  reset();
-                  unblockIp.mutate({ param });
-                }}
+                onMarkUnread={run(() => markUnread.mutate({ param, json: {} }))}
+                onMoveInbox={
+                  canMoveInbox
+                    ? run(() =>
+                        moveFolder.mutate({
+                          param,
+                          json: { folderRole: "inbox" },
+                        }),
+                      )
+                    : undefined
+                }
+                onOfferSolution={run(() => offerSolution.mutate())}
+                onSnooze={run(() =>
+                  status.mutate({ param, json: { status: "snoozed" } }),
+                )}
+                onUnsnooze={run(() =>
+                  status.mutate({ param, json: { status: "open" } }),
+                )}
+                onSpam={run(() =>
+                  end.mutate({ param, json: { reason: "spam" } }),
+                )}
+                onNotSpam={run(() => restore.mutate({ param }))}
+                onArchive={run(() => archive.mutate({ param }))}
+                onUnarchive={run(() => unarchive.mutate({ param }))}
+                onBlock={run(() => block.mutate({ param: sender }))}
+                onUnblock={run(() => unblock.mutate({ param: sender }))}
+                onBlockIp={run(() => blockIp.mutate({ param }))}
+                onUnblockIp={run(() => unblockIp.mutate({ param }))}
               />
             </>
           ) : null

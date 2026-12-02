@@ -103,7 +103,7 @@ export async function writeInboundTaskField(
   tx: IntegrationDatabase,
   afterCommit: (effect: () => Promise<void>) => void,
   link: { taskId: string },
-  integration: { projectId: string; type: string },
+  integration: { id?: string; projectId: string; type: string },
   field: IssueField,
   value: string,
 ) {
@@ -129,6 +129,7 @@ export async function writeInboundTaskField(
       afterCommit(() =>
         publishEvent("task.status_changed", {
           workspaceId,
+          ...(integration.id ? { sourceIntegrationId: integration.id } : {}),
           taskId: result.after.id,
           projectId: result.after.projectId,
           userId: null,

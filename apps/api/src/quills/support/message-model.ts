@@ -16,9 +16,15 @@ import {
   conversationMessageFlags,
   conversationMessageReactions,
   conversationMessages,
+  conversations,
 } from "../../database/quills/schema/conversation";
 import type { Database, QuillsActor } from "../framework/define-route";
 import { conflict, notFound } from "./conversation-model";
+import { assertCurrentActorCanViewConversation } from "./visibility";
+import {
+  loadMessageEmailMedia,
+  projectEmailMessageFields,
+} from "./message-email-media";
 
 // Message shapes for teammates. Reactions, flags and internal notes are team-only:
 // a later customer route must not reuse this projection.
@@ -50,6 +56,26 @@ export const messageSchema = z.object({
       dmarc: z.enum(emailAuthResults),
     })
     .nullable(),
+  /** Email headers & rendered body fields for connected-mailbox messages (#301). */
+  emailTo: z.array(z.string()).nullable().optional(),
+  emailCc: z.array(z.string()).nullable().optional(),
+  emailBcc: z.array(z.string()).nullable().optional(),
+  htmlBody: z.string().nullable().optional(),
+  quotedText: z.string().nullable().optional(),
+  quotedHtml: z.string().nullable().optional(),
+  unverifiedSender: z.boolean().optional(),
+  hasRawEml: z.boolean().optional(),
+  channelDelivery: z
+    .object({
+      channel: z.string(),
+      status: z.enum(["pending", "sent", "failed"]),
+      errorCode: z.string().nullable(),
+      error: z.string().nullable(),
+      sentAt: z.string().nullable(),
+      failedAt: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
   /** Host-page context that the widget sent with a visitor's message, such as pageUrl and browser. */
   widgetMetadata: z.record(z.string(), z.string()).nullable(),
   embeds: z.array(z.object({ kind: z.string(), id: z.string() })),
@@ -175,18 +201,21 @@ export async function toMessages(
         .filter((id): id is NonNullable<typeof id> => Boolean(id)),
     ),
   ];
-  const redactors = redactorIds.length
-    ? await db
-        .select({
-          id: principal.id,
-          name: sql<
-            string | null
-          >`coalesce(${user.name}, ${principal.displayName})`,
-        })
-        .from(principal)
-        .leftJoin(user, eq(user.id, principal.userId))
-        .where(inArray(principal.id, redactorIds))
-    : [];
+  const [redactors, emailMedia] = await Promise.all([
+    redactorIds.length
+      ? db
+          .select({
+            id: principal.id,
+            name: sql<
+              string | null
+            >`coalesce(${user.name}, ${principal.displayName})`,
+          })
+          .from(principal)
+          .leftJoin(user, eq(user.id, principal.userId))
+          .where(inArray(principal.id, redactorIds))
+      : Promise.resolve([]),
+    loadMessageEmailMedia(db, rows),
+  ]);
   const redactorMap = new Map(redactors.map((r) => [r.id, r.name]));
   return rows.map(({ contentJson, metadata, attachments, ...row }) => ({
     ...row,
@@ -194,6 +223,7 @@ export async function toMessages(
     systemKind: metadata?.systemEvent?.kind ?? null,
     systemActorPrincipalId: metadata?.systemEvent?.actorPrincipalId ?? null,
     emailAuth: metadata?.emailAuth ?? null,
+    ...projectEmailMessageFields(row.id, metadata, emailMedia),
     // Only string values: the column also holds other channels' structured metadata.
     widgetMetadata: metadata?.widgetMetadata
       ? Object.fromEntries(
@@ -240,8 +270,14 @@ export async function findMessage(db: Database, id: MessageId) {
       scheduledSendAt: conversationMessages.scheduledSendAt,
       createdAt: conversationMessages.createdAt,
       metadata: conversationMessages.metadata,
+      visibility: conversations.visibility,
+      ownerPrincipalId: conversations.ownerPrincipalId,
     })
     .from(conversationMessages)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, conversationMessages.conversationId),
+    )
     .where(
       and(
         eq(conversationMessages.id, id),
@@ -252,6 +288,15 @@ export async function findMessage(db: Database, id: MessageId) {
     )
     .limit(1);
   if (!message) throw notFound("Message");
+  await assertCurrentActorCanViewConversation(
+    db,
+    {
+      id: message.conversationId!,
+      visibility: message.visibility,
+      ownerPrincipalId: message.ownerPrincipalId,
+    },
+    "Message",
+  );
   return { ...message, conversationId: message.conversationId! };
 }
 

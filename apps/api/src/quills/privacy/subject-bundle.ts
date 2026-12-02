@@ -226,7 +226,12 @@ export async function collectSubjectData(
       createdAt: conversations.createdAt,
     })
     .from(conversations)
-    .where(eq(conversations.visitorPrincipalId, subjectPrincipalId))
+    .where(
+      and(
+        eq(conversations.visitorPrincipalId, subjectPrincipalId),
+        eq(conversations.visibility, "shared"),
+      ),
+    )
     .orderBy(desc(conversations.createdAt))
     .limit(500);
 
@@ -266,6 +271,7 @@ export async function collectSubjectData(
     .where(
       and(
         isNull(files.deletedAt),
+        eq(files.kind, "attachment"),
         msgIds.length > 0
           ? or(
               eq(files.uploadedById, subjectPrincipalId),

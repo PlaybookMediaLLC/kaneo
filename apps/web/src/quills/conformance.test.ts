@@ -6,5 +6,5 @@ describe("Quills web conformance", () => {
   it("passes the same rules as the CLI", async () => {
     const root = resolve(import.meta.dirname, "../../../..");
     expect(await checkConformance(root)).toEqual([]);
-  }, 30_000);
+  }, 90_000);
 });

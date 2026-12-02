@@ -1,0 +1,157 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import { z } from "../../openapi";
+import { conversationMessages } from "../../database/quills/schema/conversation";
+import { files } from "../../database/quills/schema/files";
+import { defineQuillsRoute } from "../framework/define-route";
+import { createDownload } from "../framework/files";
+import {
+  commitMessageReprocess,
+  prepareMessageReprocess,
+} from "../framework/mailbox-bridge";
+import { messageParams } from "../support/conversation-model";
+import { findMessage } from "../support/message-model";
+import { rawMessageDownloadSchema } from "./schemas";
+
+export const getMessageRawEml = defineQuillsRoute({
+  method: "get",
+  path: "/conversation-messages/{messageId}/raw",
+  operationId: "getQuillsConversationMessageRaw",
+  summary: "Get a signed download URL for an inbound email message's raw .eml",
+  description:
+    "Returns JSON { fileId, downloadUrl, downloadExpiresAt, filename, size } matching getQuillsFile so web and Tauri desktop downloads work consistently. Enforces private visibility.",
+  action: "read",
+  params: messageParams,
+  response: rawMessageDownloadSchema,
+  responseDescription: "Signed raw .eml download descriptor",
+  errors: { 404: "Message or raw .eml not found" },
+  handler: async ({ db, params }) => {
+    const msg = await findMessage(db, params.messageId);
+    const [raw] = await db
+      .select({
+        id: files.id,
+        name: files.name,
+        size: files.size,
+        contentType: files.contentType,
+        storageKey: files.storageKey,
+      })
+      .from(files)
+      .where(
+        and(
+          eq(files.messageId, msg.id),
+          eq(files.kind, "raw_eml"),
+          isNull(files.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (!raw) {
+      throw new HTTPException(404, { message: "Raw email archive not found" });
+    }
+    const signed = await createDownload(raw);
+    return {
+      fileId: raw.id,
+      filename: raw.name,
+      size: raw.size,
+      contentType: raw.contentType,
+      downloadUrl: signed.downloadUrl,
+      downloadExpiresAt: signed.downloadExpiresAt,
+    };
+  },
+});
+
+export const reprocessMessageRawEml = defineQuillsRoute({
+  method: "post",
+  path: "/conversation-messages/{messageId}/reprocess",
+  operationId: "reprocessQuillsConversationMessage",
+  summary: "Re-parse a message from its stored raw .eml source",
+  description:
+    "Owner-only for private conversations; returns 409 if the message has been redacted.",
+  action: "update",
+  params: messageParams,
+  response: z.object({
+    reprocessed: z.boolean(),
+    attachmentCount: z.number().int(),
+  }),
+  responseDescription: "Reprocess outcome",
+  errors: {
+    403: "Only the private conversation owner can reprocess this message",
+    404: "Message or raw .eml not found",
+    409: "Redacted messages cannot be reprocessed",
+  },
+  event: ({ params }, _result, raw) => {
+    const meta = raw as { conversationId?: string; visibility?: string };
+    return {
+      type: "conversation.message_reprocessed",
+      entityType: "conversation_message",
+      entityId: params.messageId,
+      payload: {
+        ...(meta.conversationId ? { conversationId: meta.conversationId } : {}),
+        ...(meta.visibility ? { visibility: meta.visibility } : {}),
+      },
+    };
+  },
+  prepare: async ({ db, actor, params }) => {
+    const msg = await findMessage(db, params.messageId);
+    if (
+      msg.visibility === "private" &&
+      msg.ownerPrincipalId !== actor.principalId
+    ) {
+      throw new HTTPException(403, {
+        message: "Only the conversation owner can reprocess this message.",
+      });
+    }
+    const [row] = await db
+      .select({ redactedAt: conversationMessages.redactedAt })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.id, msg.id))
+      .limit(1);
+    if (row?.redactedAt) {
+      throw new HTTPException(409, {
+        message: "Cannot reprocess a redacted message.",
+      });
+    }
+    const existingFiles = await db
+      .select({
+        kind: files.kind,
+        storageKey: files.storageKey,
+        sha256: files.sha256,
+        name: files.name,
+      })
+      .from(files)
+      .where(and(eq(files.messageId, msg.id), isNull(files.deletedAt)));
+    const raw = existingFiles.find((f) => f.kind === "raw_eml");
+    if (!raw) {
+      throw new HTTPException(404, { message: "Raw email archive not found" });
+    }
+    return {
+      conversationId: msg.conversationId,
+      visibility: msg.visibility,
+      storageKey: raw.storageKey,
+      existingKeys: existingFiles
+        .filter((f) => f.kind !== "raw_eml" && f.sha256)
+        .map((f) => `${f.sha256}:${f.name}`),
+    };
+  },
+  call: async (prepared, { workspaceId }) => ({
+    conversationId: prepared.conversationId,
+    visibility: prepared.visibility,
+    reprocess: await prepareMessageReprocess({
+      workspaceId,
+      rawStorageKey: prepared.storageKey,
+      existingAttachmentKeys: new Set(prepared.existingKeys),
+    }),
+  }),
+  handler: async ({ db, params, called }) => {
+    const res = await commitMessageReprocess(
+      db,
+      params.messageId,
+      called.reprocess,
+    );
+    return {
+      reprocessed: true,
+      attachmentCount: res.attachmentCount,
+      conversationId: called.conversationId,
+      visibility: called.visibility,
+    };
+  },
+});

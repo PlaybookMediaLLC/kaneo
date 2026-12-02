@@ -45,6 +45,26 @@ const answer = z.object({
 
 type Source = { conversationId: string | null; ticketId: string | null };
 
+async function findAiEligiblePairConversation(
+  db: Database,
+  ticketId: typeof tickets.$inferSelect.id,
+) {
+  const rawPair = await pairConversationId(db, ticketId);
+  if (!rawPair) return null;
+  const [allowed] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.id, rawPair),
+        eq(conversations.visibility, "shared"),
+        eq(conversations.aiExcluded, false),
+      ),
+    )
+    .limit(1);
+  return allowed?.id ?? null;
+}
+
 /** The closed conversation or the resolved ticket of the event, and the filter for its messages. */
 async function closedSource(db: Database, event: DeliveryEvent) {
   if (event.type === "conversation.status_changed") {
@@ -55,6 +75,8 @@ async function closedSource(db: Database, event: DeliveryEvent) {
         and(
           eq(conversations.id, event.entityId as never),
           eq(conversations.status, "closed"),
+          eq(conversations.visibility, "shared"),
+          eq(conversations.aiExcluded, false),
           or(
             isNull(conversations.endReason),
             ne(conversations.endReason, "spam"),
@@ -79,8 +101,7 @@ async function closedSource(db: Database, event: DeliveryEvent) {
       ),
     );
   if (!row) return undefined;
-  // A customer ticket's thread includes its paired conversation, as the ticket thread route reads it.
-  const pair = await pairConversationId(db, row.id);
+  const pair = await findAiEligiblePairConversation(db, row.id);
   return {
     source: { conversationId: null, ticketId: row.id } as Source,
     thread: pair

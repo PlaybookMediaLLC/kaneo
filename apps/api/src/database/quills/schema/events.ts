@@ -21,6 +21,8 @@ export const events = quillsSchema
       id: bigint("id", { mode: "bigint" })
         .generatedAlwaysAsIdentity()
         .notNull(),
+      /** Monotonic contiguous per-workspace sequence assigned post-commit by the single-writer sequencer (#297). */
+      seq: bigint("seq", { mode: "bigint" }),
       /** App-facing TypeID ('evt_...'); stable across relay attempts for receiver dedupe. */
       eventId: text("event_id").notNull(),
       /** Catalogue key, e.g. 'post.status_changed'. */
@@ -53,6 +55,9 @@ export const events = quillsSchema
     },
     (table) => [
       uniqueIndex("events_event_id_idx").on(table.workspaceId, table.eventId),
+      uniqueIndex("events_workspace_seq_uq")
+        .on(table.workspaceId, table.seq)
+        .where(sql`${table.seq} IS NOT NULL`),
       // Hot outbox drain path — partial so it stays tiny regardless of table size.
       index("events_unpublished_idx")
         .on(table.id)
@@ -68,5 +73,30 @@ export const events = quillsSchema
   )
   .enableRLS();
 
+/**
+ * Per-workspace monotonic sequence counter for gap-free `GET /events?since=` replay (#297).
+ * Updated only by the post-commit single-writer sequencer in worker.ts (never inside API
+ * request transactions) and kept across workspace wipes so `events.seq` never collides.
+ */
+export const workspaceEventSeq = quillsSchema
+  .table(
+    "workspace_event_seq",
+    {
+      workspaceId: workspaceColumn(),
+      lastSeq: bigint("last_seq", { mode: "bigint" })
+        .notNull()
+        .default(sql`0`),
+      updatedAt: timestamp("updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.workspaceId] }),
+      workspacePolicy(table.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 export type EventRow = typeof events.$inferSelect;
 export type NewEventRow = typeof events.$inferInsert;
+export type WorkspaceEventSeqRow = typeof workspaceEventSeq.$inferSelect;

@@ -75,6 +75,8 @@ const allowedImport = (file: string, specifier: string) => {
         "framework/internal",
         "framework/oauth-result",
         "framework/read-batch",
+        "framework/link-mirror",
+        "framework/mailbox-bridge",
         // Static widget page and bundles: reads files, never the database (see the module).
         "widget/host",
         // MCP connector client: reaches a connector URL only through the destination guard, never

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { WorkItemLinksButton } from "../../../team/work-item-links/work-item-links-button";
 import { PanelSection } from "../../../ui/inbox/panel-section";
 import { LinkedRequests } from "./linked-requests";
 import { LinkedTicket } from "./linked-ticket";
@@ -11,7 +12,7 @@ export interface LinksSectionProps {
   subject: string | null;
 }
 
-/** The customer ticket and the requests of a conversation. */
+/** The customer ticket, requests, and unified work-item links of a conversation. */
 export function LinksSection(props: LinksSectionProps) {
   const { t } = useTranslation("quills");
   return (
@@ -28,6 +29,13 @@ export function LinksSection(props: LinksSectionProps) {
         customerName={props.customerName}
         subject={props.subject}
       />
+      <div className="pt-1">
+        <WorkItemLinksButton
+          workspaceId={props.workspaceId}
+          nodeType="conversation"
+          nodeId={props.conversationId}
+        />
+      </div>
     </PanelSection>
   );
 }

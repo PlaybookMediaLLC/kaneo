@@ -8,6 +8,7 @@ import { importRuns } from "../../database/quills/schema/import-runs";
 import { initializeQuillsWorkspace } from "../../database/quills/initialize-workspace";
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
 import { recordQuillsChange } from "../events";
+import { suppressLinkMirrorForTransaction } from "../framework/link-mirror";
 import {
   collectStorageKeys,
   storageValues,
@@ -18,6 +19,7 @@ import {
   quote,
   type WorkspaceArchive,
 } from "./archive";
+import { remapArchiveNativeRefs } from "./remap-links";
 
 export const mappingSchema = z
   .object({
@@ -156,44 +158,7 @@ export function prepareArchive(
         row.avatar_url = user.image;
         row.avatar_key = null;
       }
-      if (name === "board_projects")
-        row.project_id = requiredMapping(
-          mapping.projects,
-          String(row.project_id),
-          "project",
-        );
-      if (name === "post_tasks")
-        row.task_id = requiredMapping(
-          mapping.tasks,
-          String(row.task_id),
-          "task",
-        );
-      if (name === "verified_releases") {
-        if (row.task_ids !== undefined && row.task_ids !== null) {
-          if (
-            !Array.isArray(row.task_ids) ||
-            !row.task_ids.every((id) => typeof id === "string")
-          ) {
-            throw new Error(
-              "verified_releases.task_ids must be an array of strings",
-            );
-          }
-          row.task_ids = [
-            ...new Set(
-              row.task_ids.map((id) =>
-                requiredMapping(mapping.tasks, id, "task"),
-              ),
-            ),
-          ];
-        }
-        row.shipped_refs = [];
-      }
-      if (name === "teams" && row.kaneo_team_id)
-        row.kaneo_team_id = requiredMapping(
-          mapping.teams,
-          String(row.kaneo_team_id),
-          "team",
-        );
+      remapArchiveNativeRefs(name, row, mapping);
     }
   }
   // Live conversation tags that differ only in case would break the unique index on lower(name).
@@ -241,15 +206,6 @@ export function prepareArchive(
             : object[field];
   archive.storageKeys = collectStorageKeys(archive.tables);
   return archive;
-}
-function requiredMapping(
-  mapping: Record<string, string>,
-  key: string,
-  kind: string,
-) {
-  const target = Object.hasOwn(mapping, key) ? mapping[key] : undefined;
-  if (!target) throw new Error(`Explicit ${kind} mapping required for ${key}`);
-  return target;
 }
 export async function importWorkspaceArchive(
   db: Database,
@@ -302,6 +258,7 @@ export async function importWorkspaceArchive(
   await lockStorageObjects(db, archive.storageKeys);
   for (const key of archive.storageKeys) await verifyPrivateObjectExists(key);
   await db.execute(sql`SET CONSTRAINTS ALL DEFERRED`);
+  await suppressLinkMirrorForTransaction(db);
   for (const name of [
     "principal_role_assignments",
     "role_permissions",

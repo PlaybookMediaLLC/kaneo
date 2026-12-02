@@ -353,6 +353,7 @@ const valueCounts = defineQuillsRoute({
             conversations.createdAt,
             new Date(Date.now() - query.sinceDays * 86400000),
           ),
+          eq(conversations.visibility, "shared"),
           notTestConversation,
         ),
       )
