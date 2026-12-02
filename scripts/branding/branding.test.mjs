@@ -413,7 +413,7 @@ test("apps/www copy is branded like apps/site and still scanned", async () => {
 test("apps/www assets pass only as exact copies of reviewed apps/site assets", async () => {
   const probe = path.join(root, "apps/www/public/branding-probe.svg");
   // A reviewed site asset with no brand replacement, so its www copy is hash-checked.
-  const twin = path.join(root, "apps/www/public/images/product-hunt.svg");
+  const twin = path.join(root, "apps/www/public/cursors/pointing-hand.svg");
   const original = await readFile(twin);
   await writeFile(probe, '<svg xmlns="http://www.w3.org/2000/svg"/>');
   await writeFile(
@@ -423,7 +423,7 @@ test("apps/www assets pass only as exact copies of reviewed apps/site assets", a
   try {
     assert.ok(
       (await checkAssets(["apps/www/public"])).some((finding) =>
-        finding.startsWith("apps/www/public/images/product-hunt.svg:"),
+        finding.startsWith("apps/www/public/cursors/pointing-hand.svg:"),
       ),
       "a www asset that differs from its reviewed site twin is flagged",
     );
