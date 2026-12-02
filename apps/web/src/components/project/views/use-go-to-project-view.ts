@@ -11,15 +11,17 @@ import {
 } from "./project-views";
 import { viewLocation } from "./view-location";
 
+type GoToProjectViewOptions = {
+  workspaceId: string;
+  projectId: string;
+  currentRoute: ProjectRoute;
+};
+
 export function useGoToProjectView({
   workspaceId,
   projectId,
   currentRoute,
-}: {
-  workspaceId: string;
-  projectId: string;
-  currentRoute: ProjectRoute;
-}) {
+}: GoToProjectViewOptions) {
   const navigate = useNavigate();
   const linkedLayout = useSearch({
     strict: false,

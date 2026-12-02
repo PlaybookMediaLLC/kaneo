@@ -20,10 +20,8 @@ import { tickets } from "../../database/quills/schema/tickets";
 import { notTest } from "../feedback/visibility";
 import { defineQuillsRoute } from "../framework/define-route";
 import { assertAccessibleTaskIds } from "../framework/platform-reads";
-import {
-  approveAndShipRelease,
-  createVerifiedReleaseDraft,
-} from "./draft-and-ship";
+import { createVerifiedReleaseDraft } from "./create-draft";
+import { approveAndShipRelease } from "./draft-and-ship";
 
 const verifiedReleaseSchema = z.object({
   id: z.string().openapi({

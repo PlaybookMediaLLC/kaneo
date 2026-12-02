@@ -1,7 +1,6 @@
 import { lockStorageObjects } from "../../storage/cleanup-queue";
 import { verifyPrivateObjectExists } from "../../storage/s3";
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Database, QuillsActor } from "../../database/quills/client";
 import { principal } from "../../database/quills/schema/auth";
 import { importRuns } from "../../database/quills/schema/import-runs";
@@ -18,16 +17,12 @@ import {
   quote,
   type WorkspaceArchive,
 } from "./archive";
+import {
+  mappingSchema,
+  remapReleaseTaskIds,
+  requiredMapping,
+} from "./import-mapping";
 
-export const mappingSchema = z
-  .object({
-    actors: z.record(z.string(), z.string().min(1)).default({}),
-    projects: z.record(z.string(), z.string().min(1)).default({}),
-    tasks: z.record(z.string(), z.string().min(1)).default({}),
-    teams: z.record(z.string(), z.string().min(1)).default({}),
-    storage: z.record(z.string(), z.string().min(1)).default({}),
-  })
-  .strict();
 export type CanonicalMember = {
   id: string;
   name: string;
@@ -169,23 +164,9 @@ export function prepareArchive(
           "task",
         );
       if (name === "verified_releases") {
-        if (row.task_ids !== undefined && row.task_ids !== null) {
-          if (
-            !Array.isArray(row.task_ids) ||
-            !row.task_ids.every((id) => typeof id === "string")
-          ) {
-            throw new Error(
-              "verified_releases.task_ids must be an array of strings",
-            );
-          }
-          row.task_ids = [
-            ...new Set(
-              row.task_ids.map((id) =>
-                requiredMapping(mapping.tasks, id, "task"),
-              ),
-            ),
-          ];
-        }
+        // Assign only when present: an absent key must keep its database default on insert.
+        if (row.task_ids !== undefined && row.task_ids !== null)
+          row.task_ids = remapReleaseTaskIds(row.task_ids, mapping.tasks);
         row.shipped_refs = [];
       }
       if (name === "teams" && row.kaneo_team_id)
@@ -241,15 +222,6 @@ export function prepareArchive(
             : object[field];
   archive.storageKeys = collectStorageKeys(archive.tables);
   return archive;
-}
-function requiredMapping(
-  mapping: Record<string, string>,
-  key: string,
-  kind: string,
-) {
-  const target = Object.hasOwn(mapping, key) ? mapping[key] : undefined;
-  if (!target) throw new Error(`Explicit ${kind} mapping required for ${key}`);
-  return target;
 }
 export async function importWorkspaceArchive(
   db: Database,

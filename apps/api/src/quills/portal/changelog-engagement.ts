@@ -13,14 +13,12 @@ import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { notFound } from "../feedback/visibility";
 import { widgetAutoOpen } from "../feedback/changelog-settings";
 import { principal } from "../../database/quills/schema/auth";
+import { entryVisible, readMark } from "./feedback/changelog";
+import { reactionList, reactionsFor } from "./feedback/changelog-reactions";
 import {
   changelogScopeFields,
-  entryVisible,
-  reactionList,
-  reactionsFor,
-  readMark,
   resolveChangelogScope,
-} from "./feedback/changelog";
+} from "./feedback/changelog-scope";
 import {
   forbidden,
   principalOf,

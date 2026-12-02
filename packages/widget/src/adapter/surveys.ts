@@ -13,6 +13,37 @@ function dismissedIds(): string[] {
   }
 }
 
+/** Remembers the dismissals; without storage the survey stays hidden until the widget reloads. */
+function storeDismissed(ids: readonly string[]) {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(ids));
+  } catch {
+    // Storage is optional: the in-memory list still hides the survey.
+  }
+}
+
+/** Forgets the dismissals, for a logout or a new identity. */
+function clearDismissed() {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Sends the visitor's answer; an earlier answer (409) counts as answered. */
+async function sendAnswer(api: Api, surveyId: string, answer: SurveyAnswer) {
+  await api
+    .request(
+      "POST",
+      `/widget/surveys/${encodeURIComponent(surveyId)}/responses`,
+      answer,
+    )
+    .catch((error) => {
+      if (!(error instanceof ApiError && error.status === 409)) throw error;
+    });
+}
+
 /**
  * The survey that waits for the visitor, read once for each session after the panel opens. The
  * API gives one only to an identified visitor. A failed read shows no survey.
@@ -58,33 +89,17 @@ export function useWidgetSurvey(
       setFound(null);
       setAnswered([]);
       setDismissed([]);
-      try {
-        sessionStorage.removeItem(KEY);
-      } catch {
-        // ignore storage errors
-      }
+      clearDismissed();
     },
     /** An earlier answer (409) counts as answered. */
     onAnswerSurvey: async (surveyId: string, answer: SurveyAnswer) => {
-      await api
-        .request(
-          "POST",
-          `/widget/surveys/${encodeURIComponent(surveyId)}/responses`,
-          answer,
-        )
-        .catch((error) => {
-          if (!(error instanceof ApiError && error.status === 409)) throw error;
-        });
+      await sendAnswer(api, surveyId, answer);
       setAnswered((list) => [...list, surveyId]);
     },
     onDismissSurvey: (surveyId: string) => {
       const next = [...dismissed, surveyId];
       setDismissed(next);
-      try {
-        sessionStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // Without storage the survey stays hidden until the widget reloads.
-      }
+      storeDismissed(next);
     },
   };
 }

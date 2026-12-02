@@ -695,6 +695,8 @@ export async function linkedTasks(
             eq(projectTable.workspaceId, workspaceId),
           ),
         )
+        // Primary-key lookup through to-one joins: at most one row per requested id.
+        .limit(taskIds.length)
     : [];
   const open = rows.length
     ? await listAccessibleProjectIds(platformDb, workspaceId, userId)
