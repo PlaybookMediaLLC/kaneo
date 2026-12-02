@@ -62,7 +62,7 @@ async function conversationsWith(
   });
 }
 
-describe.skipIf(!url)("Quills attribute breakdown", () => {
+describe.skipIf(!url)("Albus attribute breakdown", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

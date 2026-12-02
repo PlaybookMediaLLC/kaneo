@@ -33,23 +33,37 @@ export const pagingNumber = (min: number, max: number, fallback?: number) => {
     .regex(/^\d+$/, "Expected a positive integer")
     .transform(Number)
     .pipe(z.number().int().min(min).max(max));
+  const description = `A whole number from ${min} to ${max}. Other values fail validation.`;
   return fallback === undefined
-    ? parsed.openapi({ type: "integer", minimum: min, maximum: max })
+    ? parsed.openapi({
+        type: "integer",
+        minimum: min,
+        maximum: max,
+        description,
+        example: min,
+      })
     : parsed.default(fallback).openapi({
         type: "integer",
         minimum: min,
         maximum: max,
         default: fallback,
+        description: `${description} Defaults to ${fallback}.`,
+        example: fallback,
       });
 };
 
-export const responseTimestamp = z
-  .date()
-  .openapi({ type: "string", format: "date-time" });
+export const responseTimestamp = z.date().openapi({
+  type: "string",
+  format: "date-time",
+  description: "Date and time in ISO 8601 format, in UTC.",
+  example: "2026-03-14T09:26:53.589Z",
+});
 
-export const nullableResponseTimestamp = responseTimestamp
-  .nullable()
-  .openapi({ type: ["string", "null"], format: "date-time" });
+export const nullableResponseTimestamp = responseTimestamp.nullable().openapi({
+  type: ["string", "null"],
+  format: "date-time",
+  description: "Date and time in ISO 8601 format, in UTC, or null when unset.",
+});
 
 // Declaring a non-2xx response widens an untagged InferResponseType on the
 // frontend, so those call sites must tag the status: InferResponseType<T, 200>.

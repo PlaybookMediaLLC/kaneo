@@ -40,9 +40,9 @@ const MESSAGES = [
 ];
 
 const ARTICLE = {
-  title: "Connect Acme Sync to Quills",
+  title: "Connect Acme Sync to Albus",
   content:
-    "## Connect Acme Sync\n\nOpen **Settings > Integrations** in Quills and choose Acme Sync. Paste the token from https://acme.example.com/tokens and press Save. Quills then imports new tickets every 5 minutes.",
+    "## Connect Acme Sync\n\nOpen **Settings > Integrations** in Albus and choose Acme Sync. Paste the token from https://acme.example.com/tokens and press Save. Albus then imports new tickets every 5 minutes.",
 };
 
 evalSuite("translation", 0.8, (kit) => {
@@ -57,7 +57,7 @@ evalSuite("translation", 0.8, (kit) => {
       },
     });
     await kit.ok(kit.h.owner, "/help-center/settings", "PATCH", {
-      autoTranslate: { protectedTerms: ["Quills", "Acme Sync"] },
+      autoTranslate: { protectedTerms: ["Albus", "Acme Sync"] },
     });
     const category = await kit.ok(
       kit.h.owner,
@@ -134,7 +134,7 @@ evalSuite("translation", 0.8, (kit) => {
           translation?.content,
         ),
         "keeps the protected terms":
-          has(text, "Quills") && has(text, "Acme Sync"),
+          has(text, "Albus") && has(text, "Acme Sync"),
         "keeps the link and Markdown":
           text.includes("https://acme.example.com/tokens") &&
           text.includes("##"),

@@ -109,15 +109,34 @@ const importCompanies = defineQuillsRoute({
   path: "/companies/import",
   operationId: "importQuillsCompanies",
   summary: "Create or update companies, with their revenue, from a CSV file",
-  description: `The CSV text, with a header row of these columns in any order: name, domain, external_id, plan and mrr (the monthly revenue in major units, such as 1250.50), at most 100,000 characters. A row updates the company with its external_id, else the company with its domain, else creates a company, which needs a name. An empty cell leaves that field as it is. Up to ${MAX_COMPANY_ROWS} rows. One invalid row rejects the file with every row's problem, and nothing changes.`,
+  description: `Creates or updates companies from a CSV file, all rows or none. A row updates the company with the same external_id, else the company with the same domain (ignoring case), else creates a company with source \`manual\`, which needs a name. An empty cell leaves that field unchanged on an existing company. Up to ${MAX_COMPANY_ROWS} rows. One invalid row rejects the whole file with a 400 that lists every problem, and nothing changes. A file with any \`mrr\` value requires the \`view_revenue\` permission (403 otherwise). Custom attributes can't be imported. Records one \`company.imported\` event with the created and updated counts. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   callerActions: true,
-  body: z.object({ csv: z.string().min(1).max(100_000) }),
-  response: z.object({ created: z.number(), updated: z.number() }),
+  body: z.object({
+    csv: z
+      .string()
+      .min(1)
+      .max(100_000)
+      .openapi({
+        description: `CSV text, up to 100,000 characters, with a header row of these columns in any order (names ignore case): \`name\` (up to 200 characters), \`domain\` (up to 255), \`external_id\` (up to 255), \`plan\` (up to 100) and \`mrr\`, the monthly revenue in major units with up to 8 whole digits and 2 decimals and at most 21474836.47, such as \`1250.50\` (stored in cents). Unknown or repeated columns reject the file. Each of the 1 to ${MAX_COMPANY_ROWS} data rows needs a name, domain or external_id, and two rows can't share a domain or external_id or name the same company.`,
+        example:
+          "name,domain,external_id,plan,mrr\nAcme Corp,example.com,crm_48213,Scale,1250.50",
+      }),
+  }),
+  response: z.object({
+    created: z.number().openapi({
+      description: "Number of companies the file created.",
+      example: 3,
+    }),
+    updated: z.number().openapi({
+      description: "Number of existing companies the file updated.",
+      example: 17,
+    }),
+  }),
   responseDescription: "How many companies the file created and updated",
   errors: {
-    400: "The file has invalid rows",
-    409: "A parallel change added one of the companies",
+    400: "The CSV is invalid: it can't be parsed, has unknown or repeated columns, no rows or too many, a value that is too long, an `mrr` that isn't an amount, a row without name, domain or external_id, two rows for one company, a domain and external_id of different companies, or a new company without a name. Each problem is an issue on `csv` (up to 100); the message lists the first 20",
+    409: "Another request added a company with one of the file's domains or external IDs during the import. Nothing changed; try again",
   },
   event: ({ workspaceId }, result) => ({
     type: "company.imported",

@@ -28,7 +28,7 @@ const presence = defineQuillsRoute({
   operationId: "getQuillsWidgetPresence",
   summary: "Get the team's messenger availability",
   description:
-    "agentsOnline is true while a teammate who is not set to away has the inbox open (sendQuillsAgentHeartbeat). withinOfficeHours follows the workspace office hours.",
+    "Returns whether the support team is available in the messenger. Needs no credential and returns no ID or email. agentsOnline is true while a teammate who is not set to away has the inbox open (sendQuillsAgentHeartbeat). withinOfficeHours follows the workspace office hours. Answers 404 while the widget is off.",
   action: "read",
   response: presenceSchema,
   responseDescription: "The team's availability",
@@ -45,12 +45,23 @@ const avatars = defineQuillsRoute({
   operationId: "listQuillsWidgetTeamAvatars",
   summary: "List up to four teammate avatars for the widget header",
   description:
-    "Display name and avatar of teammate principals only: never a customer, a visitor or a service principal. Empty while Home's team avatars are off.",
+    "Lists the display name and avatar of up to four teammate principals, oldest first: never a customer, a visitor or a service principal. Needs no credential and returns no ID or email. Empty while Home's team avatars are off. Answers 404 while the widget is off.",
   action: "read",
   response: z.object({
-    items: z.array(
-      z.object({ name: z.string(), avatarUrl: z.string().nullable() }),
-    ),
+    items: z
+      .array(
+        z.object({
+          name: z.string().openapi({
+            description: "The teammate's display name",
+            example: "Sam Lee",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description: "The teammate's avatar URL. Null when none is set.",
+            example: "https://cdn.example.com/avatars/sam.png",
+          }),
+        }),
+      )
+      .openapi({ description: "Up to four teammates" }),
   }),
   responseDescription: "Teammate avatars",
   handler: async ({ db }) => {

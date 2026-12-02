@@ -2,8 +2,14 @@ import { brandText } from "@kaneo/branding";
 import { z } from "zod";
 
 const labelSelection = z.object({
-  mode: z.literal("labels"),
-  match: z.enum(["any", "all"]),
+  mode: z
+    .literal("labels")
+    .describe("`labels`: only items carrying the listed labels match."),
+  match: z
+    .enum(["any", "all"])
+    .describe(
+      "`any`: at least one listed label must be present. `all`: every listed label must be present.",
+    ),
   labels: z
     .array(z.string().trim().min(1).max(128))
     .min(1)
@@ -11,24 +17,35 @@ const labelSelection = z.object({
     .refine(
       (labels) => new Set(labels).size === labels.length,
       "Labels must be unique",
+    )
+    .describe(
+      "Labels to match: 1 to 50 unique values of up to 128 characters each, trimmed. An outgoing rule lists workspace label IDs; an incoming rule lists exact repository label names.",
     ),
 });
 
 export const labelRuleSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("all") }),
+  z.object({
+    mode: z
+      .literal("all")
+      .describe("`all`: every item matches, with no label filter."),
+  }),
   labelSelection,
 ]);
 
-export const syncRulesSchema = z.object({
-  outgoing: labelRuleSchema.describe(
-    brandText(
-      "Kaneo workspace label IDs controlling task sync. Missing labels pause sync.",
+export const syncRulesSchema = z
+  .object({
+    outgoing: labelRuleSchema.describe(
+      brandText(
+        "Kaneo workspace label IDs controlling task sync. Missing labels pause sync. A task that stops matching has its issue sync paused; the issue link is kept.",
+      ),
     ),
-  ),
-  incoming: labelRuleSchema.describe(
-    "Exact repository label names controlling which issues can be imported.",
-  ),
-});
+    incoming: labelRuleSchema.describe(
+      "Exact repository label names controlling which issues can be imported.",
+    ),
+  })
+  .describe(
+    'Label rules of the integration. Both default to `{ "mode": "all" }`.',
+  );
 
 export type LabelRule = z.infer<typeof labelRuleSchema>;
 export type SyncRules = z.infer<typeof syncRulesSchema>;

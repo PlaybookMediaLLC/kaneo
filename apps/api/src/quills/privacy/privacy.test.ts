@@ -68,7 +68,7 @@ describe("privacy zip archive builder", () => {
   });
 });
 
-describe.skipIf(!url)("Quills privacy built in (#329, real PostgreSQL)", () => {
+describe.skipIf(!url)("Albus privacy built in (#329, real PostgreSQL)", () => {
   const wsA = `ws-privacy-a-${Date.now()}`;
   const wsB = `ws-privacy-b-${Date.now()}`;
 
@@ -95,7 +95,7 @@ describe.skipIf(!url)("Quills privacy built in (#329, real PostgreSQL)", () => {
     }
   });
 
-  it("erases a customer completely with 0 PII remaining across Quills tables and queues storage cleanup", async () => {
+  it("erases a customer completely with 0 PII remaining across Albus tables and queues storage cleanup", async () => {
     const targetEmail = `erase-me-${Date.now()}@privacy-test.example`;
     const storageKey = `${wsA}/quills/file/customer-secret-doc.pdf`;
 

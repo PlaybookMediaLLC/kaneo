@@ -6,25 +6,51 @@ import { principal, user } from "../../database/quills/schema/auth";
 import { changelogSubscriptions } from "../../database/quills/schema/changelog-subscriptions";
 import { defineQuillsRoute } from "../framework/define-route";
 
-const params = z.object({ principalId: flexibleToTypeIdSchema("principal") });
-const status = z.object({
-  principalId: z.string(),
-  subscribed: z.boolean(),
-  source: z.string().nullable(),
-  unsubscribedAt: z.string().nullable(),
+const params = z.object({
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description:
+      "ID of the person (a customer or teammate principal of this workspace). Accepts the TypeID or its UUID.",
+    example: "principal_01m8rz8mp3eshrhd27p9wemqky",
+  }),
 });
-const errors = { 403: "Insufficient permission", 404: "Person not found" };
+const status = z.object({
+  principalId: z.string().openapi({
+    description: "ID of the person (TypeID).",
+    example: "principal_01m8rz8mp3eshrhd27p9wemqky",
+  }),
+  subscribed: z.boolean().openapi({
+    description:
+      "Whether the person is subscribed to changelog updates: a subscription exists and wasn't cancelled.",
+    example: true,
+  }),
+  source: z.string().nullable().openapi({
+    description:
+      "How the subscription was first created: `auto` (subscribed automatically), `self_serve` (the person subscribed), `csv_import` (an email import) or `admin` (a teammate added them). Kept after an unsubscribe as the record of the opt-in. Null when the person never had a subscription.",
+    example: "admin",
+  }),
+  unsubscribedAt: z.string().nullable().openapi({
+    description:
+      "Time the person was unsubscribed, in ISO 8601 UTC. Null while subscribed or when they never had a subscription.",
+    example: null,
+  }),
+});
+const personNotFound = "No person with this ID in the workspace";
 
 const getSubscriber = defineQuillsRoute({
   method: "get",
   path: "/changelog-subscribers/{principalId}",
   operationId: "getQuillsChangelogSubscriber",
   summary: "Get a person's changelog subscription",
+  description:
+    "Returns whether a person is subscribed to changelog updates, how the subscription was created and when they unsubscribed. Requires the `read` permission.",
   action: "read",
   params,
   response: status,
   responseDescription: "The person's changelog subscription",
-  errors,
+  errors: {
+    403: "The caller lacks the `read` permission",
+    404: personNotFound,
+  },
   handler: async ({ db, params }) => {
     const [row] = await db
       .select({
@@ -54,13 +80,21 @@ const setSubscriber = defineQuillsRoute({
   operationId: "setQuillsChangelogSubscriber",
   summary: "Subscribe or unsubscribe a person from the changelog",
   description:
-    "An unsubscribe keeps the row and its source as the record of the opt-out.",
+    "Subscribes a person to changelog updates or unsubscribes them. A new subscription gets the source `admin`; subscribing again after an unsubscribe keeps the original source. An unsubscribe keeps the subscription and its source as the record of the opt-out and sets `unsubscribedAt`. Idempotent, except that repeating an unsubscribe moves `unsubscribedAt` to now. Records a `changelog.subscription_changed` event. Requires the `update` permission.",
   action: "update",
   params,
-  body: z.object({ subscribed: z.boolean() }),
+  body: z.object({
+    subscribed: z.boolean().openapi({
+      description: "`true` subscribes the person; `false` unsubscribes them.",
+      example: false,
+    }),
+  }),
   response: status,
   responseDescription: "The person's changelog subscription",
-  errors,
+  errors: {
+    403: "The caller lacks the `update` permission",
+    404: personNotFound,
+  },
   event: ({ params, body }) => ({
     type: "changelog.subscription_changed",
     entityType: "principal",
@@ -103,18 +137,40 @@ const importSubscribers = defineQuillsRoute({
   operationId: "importQuillsChangelogSubscribers",
   summary: "Subscribe existing people to the changelog by email",
   description:
-    "Matches existing customer accounts only and never creates one. A person who unsubscribed stays unsubscribed. The caller confirms consent before the import.",
+    "Subscribes the existing customers whose account email matches one of the addresses, with the source `csv_import`. Addresses are trimmed, compared without case and deduplicated; blank ones are dropped. Never creates an account. A person who already has a subscription is skipped, so someone who unsubscribed stays unsubscribed. Send only addresses of people who agreed to receive changelog updates. Records a `changelog.subscribers_imported` event with the number imported. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    emails: z.array(z.string().max(320)).min(1).max(5000),
+    emails: z
+      .array(
+        z.string().max(320).openapi({
+          description: "Email address, up to 320 characters.",
+          example: "jordan.lee@example.com",
+        }),
+      )
+      .min(1)
+      .max(5000)
+      .openapi({
+        description: "Email addresses to subscribe, from 1 to 5,000.",
+        example: ["jordan.lee@example.com", "sam.rivera@example.com"],
+      }),
   }),
   response: z.object({
-    imported: z.number(),
-    skipped: z.number(),
-    total: z.number(),
+    imported: z.number().openapi({
+      description: "Number of people this import subscribed.",
+      example: 1,
+    }),
+    skipped: z.number().openapi({
+      description:
+        "Number of unique addresses that subscribed nobody: no matching customer, or the customer already had a subscription.",
+      example: 1,
+    }),
+    total: z.number().openapi({
+      description: "Number of unique, non-blank addresses in the request.",
+      example: 2,
+    }),
   }),
   responseDescription: "Import counts",
-  errors: { 403: "Insufficient permission" },
+  errors: { 403: "The caller lacks the `manage_settings` permission" },
   event: ({ workspaceId }, result) => ({
     type: "changelog.subscribers_imported",
     entityType: "workspace",

@@ -34,7 +34,12 @@ export const exportKinds = [
   "conversations",
 ] as const;
 
-const runParams = z.object({ runId: flexibleToTypeIdSchema("export_run") });
+const runParams = z.object({
+  runId: flexibleToTypeIdSchema("export_run").openapi({
+    description: "The ID of an export run that the caller started.",
+    example: "export_run_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+});
 
 /** The caller's own run. Another teammate's run is not found. */
 async function ownRun(
@@ -62,13 +67,26 @@ const createRun = defineQuillsRoute({
   operationId: "createQuillsExportWorkspace",
   summary: "Start an export run",
   description:
-    "Queues a CSV export of posts, users, companies or conversations. The file holds only rows that the caller can read: posts on boards the caller can see, no test customers and no deleted rows. The companies file has the monthly_spend column only when the caller holds quills:view_revenue, at the request and when the file is built. One export runs per workspace at a time. Poll GET /transfer/export-runs/{runId}, then request a download URL.",
+    "Queues a CSV export of posts, users, companies or conversations and records an `export.requested` event; a background job writes the file after commit. The file holds only rows that the caller can read: posts on boards the caller can see, no test customers and no deleted rows. The companies file has the monthly_spend column only when the caller holds the `view_revenue` permission, both at the request and when the file is built. One export runs per workspace at a time; a stuck run whose job is gone is marked failed so a new one can start. Poll `getQuillsExportRuns`, then request a download URL. Requires the `manage_settings` permission and configured file storage.",
   action: "manage_settings",
   callerActions: true,
-  body: z.object({ kind: z.enum(exportKinds) }),
-  response: z.object({ runId: z.string() }),
+  body: z.object({
+    kind: z.enum(exportKinds).openapi({
+      description:
+        "Which file to build: `posts`, `users` (customers), `companies` or `conversations`.",
+      example: "posts",
+    }),
+  }),
+  response: z.object({
+    runId: z.string().openapi({
+      description: "The new export run's ID, in `pending` status.",
+      example: "export_run_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+  }),
   responseDescription: "The queued run",
-  errors: { 409: "An export is already running" },
+  errors: {
+    409: "Another export of this workspace is pending or running",
+  },
   event: ({ body }, result, raw) => ({
     type: "export.requested",
     entityType: "export_run",
@@ -124,7 +142,7 @@ const createRun = defineQuillsRoute({
           ),
         );
     const [workspace] = await db.select({ slug: settings.slug }).from(settings);
-    if (!workspace) throw new Error("Quills settings were not initialized");
+    if (!workspace) throw new Error("Albus settings were not initialized");
     const [run] = await db
       .insert(exportRuns)
       .values({
@@ -145,11 +163,15 @@ const getRun = defineQuillsRoute({
   path: "/transfer/export-runs/{runId}",
   operationId: "getQuillsExportRuns",
   summary: "Get one of the caller's export runs",
+  description:
+    "Returns the run's status, file details and expiry. Poll it after `createQuillsExportWorkspace` until `status` is `completed` or `failed`. Another teammate's run is not found. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: runParams,
   response: exportRunItem,
   responseDescription: "Export run",
-  errors: { 404: "Export run not found" },
+  errors: {
+    404: "No export run with this ID was started by the caller in this workspace",
+  },
   handler: async ({ db, actor, params }) => {
     const { s3Key: _, ...run } = await ownRun(db, actor, params.runId);
     return run;
@@ -162,18 +184,28 @@ const download = defineQuillsRoute({
   operationId: "listQuillsExportRunsDownload",
   summary: "Get a short-lived download URL for a finished export",
   description:
-    "The URL expires after the storage presign lifetime. The file itself is removed when the run expires.",
+    "Returns a presigned URL for the finished CSV file of one of the caller's export runs. The URL expires at `downloadExpiresAt`, set by the storage presign lifetime; request a new one after that. The file itself is removed when the run expires, 7 days after it finished. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: runParams,
   response: z.object({
-    fileName: z.string(),
-    downloadUrl: z.string(),
-    downloadExpiresAt: responseTimestamp,
+    fileName: z.string().openapi({
+      description: "The CSV file name, which the download also uses.",
+      example: "posts-acme-2026-11-30.csv",
+    }),
+    downloadUrl: z.string().openapi({
+      description: "The presigned URL that downloads the file.",
+      example:
+        "https://storage.example.com/exports/posts-acme-2026-11-30.csv?X-Amz-Signature=abc123",
+    }),
+    downloadExpiresAt: responseTimestamp.openapi({
+      description: "When `downloadUrl` stops working.",
+      example: "2026-11-30T15:05:00.000Z",
+    }),
   }),
   responseDescription: "Download URL",
   errors: {
-    404: "Export run not found",
-    409: "The export is not finished, failed or expired",
+    404: "No export run with this ID was started by the caller in this workspace",
+    409: "The export is still pending or running, failed, or has expired",
   },
   handler: async ({ db, actor, params }) => {
     const run = await ownRun(db, actor, params.runId);

@@ -125,10 +125,19 @@ const INTERNAL_WEBHOOK_EXCLUDED = new Set<string>([
   "notification.digest_sent",
 ]);
 
-export const eventPayload = changeSchema.shape.payload;
+export const eventPayload = changeSchema.shape.payload.meta({
+  description:
+    "The event's details as string values, for example the IDs of the records it names. The keys depend on the event type.",
+  example: { messageId: "conversation_msg_01h455vb4pex5vsknk084sn02q" },
+});
 
 /** The event catalogue a webhook may subscribe to. */
-export const webhookEvent = changeSchema.shape.type.refine(
-  (eventType) => !INTERNAL_WEBHOOK_EXCLUDED.has(eventType),
-  "Event is internal and cannot be subscribed to by webhooks",
-);
+export const webhookEvent = changeSchema.shape.type
+  .refine(
+    (eventType) => !INTERNAL_WEBHOOK_EXCLUDED.has(eventType),
+    "Event is internal and cannot be subscribed to by webhooks",
+  )
+  .meta({
+    description: "An event type that a webhook can subscribe to.",
+    example: "conversation.created",
+  });

@@ -118,7 +118,7 @@ const call = (path: string, user = h.mate, method = "GET", body?: object) =>
     body: body && JSON.stringify(body),
   });
 
-describe.skipIf(!url)("Quills in-app notification delivery", () => {
+describe.skipIf(!url)("Albus in-app notification delivery", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

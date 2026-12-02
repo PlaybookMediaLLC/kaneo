@@ -35,7 +35,7 @@ function registerCreatePostTool({
     "quills_create_post",
     {
       description:
-        "Create a Quills feedback post on a board. You are the author and its first voter, or authorPrincipalId makes a customer the author and first voter (for example after a sales call; that needs the update permission), with source recorded in the post history. Without statusId the post gets the default status. customFields holds the board's custom field values, keyed by field key; each required field needs a value. Read the fields with the board settings route.",
+        "Create a Albus feedback post on a board. You are the author and its first voter, or authorPrincipalId makes a customer the author and first voter (for example after a sales call; that needs the update permission), with source recorded in the post history. Without statusId the post gets the default status. customFields holds the board's custom field values, keyed by field key; each required field needs a value. Read the fields with the board settings route.",
       inputSchema: z.object({
         workspaceId,
         boardId: id("Board"),
@@ -83,7 +83,7 @@ function registerAddProxyVoteTool({
     "quills_add_proxy_vote",
     {
       description:
-        "Vote on a Quills post on behalf of a person, for example a customer who asked for it in a call. Idempotent: a person has one vote per post. The vote records you as the teammate who added it, and source. It does not subscribe the person.",
+        "Vote on a Albus post on behalf of a person, for example a customer who asked for it in a call. Idempotent: a person has one vote per post. The vote records you as the teammate who added it, and source. It does not subscribe the person.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -113,7 +113,7 @@ function registerAddCommentTool({
     "quills_add_comment",
     {
       description:
-        "Comment on a Quills post as yourself. isPrivate is required: true keeps the comment inside the team, false shows it to every customer who can see the post.",
+        "Comment on a Albus post as yourself. isPrivate is required: true keeps the comment inside the team, false shows it to every customer who can see the post.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -144,7 +144,7 @@ function registerSetPostStatusTool({
     "quills_set_post_status",
     {
       description:
-        "Set the status of a Quills post. Get the status IDs with quills_list_statuses. Followers and voters get the usual status notifications.",
+        "Set the status of a Albus post. Get the status IDs with quills_list_statuses. Followers and voters get the usual status notifications.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),
@@ -169,7 +169,7 @@ function registerUpdatePostTagsTool({
     "quills_update_post_tags",
     {
       description:
-        "Atomically add and/or remove tags on a Quills post without clobbering concurrent tag edits or soft-deleted tag history. Get tag IDs with quills_list_tags.",
+        "Atomically add and/or remove tags on a Albus post without clobbering concurrent tag edits or soft-deleted tag history. Get tag IDs with quills_list_tags.",
       inputSchema: z.object({
         workspaceId,
         postId: id("Post"),

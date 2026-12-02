@@ -1,13 +1,6 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import type { TypeId } from "@kaneo/ids";
-import {
-  apiRouter,
-  pagingNumber,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { posts, postVotes } from "../../database/quills/schema/posts";
 import {
@@ -25,18 +18,17 @@ import {
   notTest,
   relatedPosts,
 } from "./visibility";
+import {
+  postParams,
+  voteResult,
+  voterListQuery,
+  voterListResponse,
+  voterParams,
+} from "./votes-schema";
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
-const voterParams = postParams.extend({
-  principalId: flexibleToTypeIdSchema("principal"),
-});
-const voteResult = z.object({
-  /** The post that holds the vote: the requested post, or the post it was merged into. */
-  postId: z.string(),
-  changed: z.boolean(),
-  voteCount: z.number(),
-});
-const errors = { 404: "Post or voter not found" };
+const errors = {
+  404: "Post not found, deleted, or on a board the caller cannot see, or the voter is not a person of this workspace",
+};
 
 /** A vote on a merged post counts on the post it was merged into, as in the source. */
 async function votedPost(
@@ -190,31 +182,15 @@ const listVoters = defineQuillsRoute({
   operationId: "listQuillsPostVoters",
   summary: "List a post's voters, newest first",
   description:
-    "The votes the post's count is made of: for a merged post, those of the post it was merged into. Leaves out test customers and votes on posts the caller cannot see. Names come from the principal profile; emails are not returned. importance is how much the voter needs the post, when the voter said so. A vote that a teammate added for the voter has addedByPrincipalId, addedByName and, as sourceType, where the teammate heard it.",
+    "Lists the votes the post's count is made of, newest first, with offset paging: for a merged post, those of the post it was merged into and of the other posts merged into it. Leaves out test customers and votes on posts the caller cannot see. Names come from the principal profile; emails are not returned. importance is how much the voter needs the post, when the voter said so. A vote that a teammate added for the voter has addedByPrincipalId, addedByName and, as sourceType, where the teammate heard it. Requires the `quills:read` permission.",
   action: "read",
   params: postParams,
-  query: z.object({
-    offset: pagingNumber(0, 1000000, 0),
-    limit: pagingNumber(1, 100, 50),
-  }),
-  response: z.object({
-    items: z.array(
-      z.object({
-        principalId: z.string(),
-        displayName: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
-        isAnonymous: z.boolean(),
-        sourceType: z.string().nullable(),
-        addedByPrincipalId: z.string().nullable(),
-        addedByName: z.string().nullable(),
-        importance: z.enum(postVotes.importance.enumValues).nullable(),
-        createdAt: responseTimestamp,
-      }),
-    ),
-    nextOffset: z.number().nullable(),
-  }),
+  query: voterListQuery,
+  response: voterListResponse,
   responseDescription: "Voters",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   load: loadProjects,
   handler: async ({ db, params, query, loaded: projects }) => {
     const post = await findPost(db, params.postId, projects);
@@ -265,12 +241,14 @@ const vote = defineQuillsRoute({
   operationId: "voteQuillsPost",
   summary: "Add the caller's vote to a post",
   description:
-    "Idempotent. `changed` is false when the caller had already voted.",
+    "Adds the caller's vote. A vote on a merged post goes to the post it was merged into. Idempotent: `changed` is false when the caller had already voted on the post or its merged thread. A new vote raises the vote count and may flag the post for a vote burst. Requires the `quills:update` permission and access to the post's board. Records a `post.voted` event when a vote was added. Does not subscribe the caller to the post.",
   action: "update",
   params: postParams,
   response: voteResult,
   responseDescription: "Vote result",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   event: voteEvent("post.voted", false),
   load: loadProjects,
   handler: ({ db, actor, params, loaded: projects }) =>
@@ -283,7 +261,7 @@ const proxyVote = defineQuillsRoute({
   operationId: "addQuillsPostProxyVote",
   summary: "Vote on a post on behalf of a person",
   description:
-    "Idempotent: a person has one vote on a post, however it was added. The vote and the post history record the caller as the teammate who added it, and `source`. It does not subscribe the person to the post, as a portal vote does not.",
+    "Adds a vote for another person, for example a customer who asked on a call. A vote on a merged post goes to the post it was merged into. Idempotent: a person has one vote on a post, however it was added, and `changed` is false when the person had already voted. The vote and the post history record the caller as the teammate who added it, and `source`. It does not subscribe the person to the post, as a portal vote does not. Requires the `quills:update` permission and access to the post's board. Records a `post.voted` event with the person and the source when a vote was added.",
   action: "update",
   params: voterParams,
   // A query field, so a request without a body, as clients sent before #73, keeps working.
@@ -305,7 +283,7 @@ const removeVote = defineQuillsRoute({
   operationId: "removeQuillsPostVote",
   summary: "Remove a person's vote from a post",
   description:
-    "Idempotent. Use the caller's own principal ID to remove the caller's vote.",
+    "Removes the person's vote from the post's thread: the post, the post it was merged into, and the posts merged into that one. Use the caller's own principal ID to remove the caller's vote. Idempotent: `changed` is false when the person had no vote. Requires the `quills:update` permission and access to the post's board. Records a `post.unvoted` event and a `vote.removed` activity entry when a vote was removed.",
   action: "update",
   params: voterParams,
   response: voteResult,

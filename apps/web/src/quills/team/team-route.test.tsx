@@ -92,7 +92,7 @@ describe("TeamRoute", () => {
     expect(view.getByRole("button", { name: /^Acme/ })).toBeVisible();
   });
 
-  it("drops the Quills data of the previous workspace on a switch", async () => {
+  it("drops the Albus data of the previous workspace on a switch", async () => {
     const api = mockApi();
     // The bell asks first, then the shell; once per workspace.
     for (let switches = 0; switches < 2; switches++) {

@@ -1379,7 +1379,7 @@ describe("widget host page", () => {
     it("lays the panel out right to left for Arabic", async () => {
       const view = mountWith("ar");
       // The panel's label is in Arabic too.
-      const panel = await view.findByRole("region", { name: "دعم Quills" });
+      const panel = await view.findByRole("region", { name: "دعم Albus" });
       expect(panel.getAttribute("dir")).toBe("rtl");
       expect(document.documentElement.getAttribute("dir")).toBe("rtl");
       // Each icon names itself, so the stylesheet mirrors the ones that point the way of reading.

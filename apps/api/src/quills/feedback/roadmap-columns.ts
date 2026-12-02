@@ -16,9 +16,14 @@ import {
 import { someField } from "./schemas";
 
 const params = roadmapParams.extend({
-  columnId: flexibleToTypeIdSchema("roadmap_col"),
+  columnId: flexibleToTypeIdSchema("roadmap_col").openapi({
+    description: "Roadmap column ID. A column of another roadmap is not found.",
+    example: "roadmap_col_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
 });
-const errors = { 404: "Roadmap or column not found" };
+const errors = {
+  404: "Roadmap not found or deleted, or the column is not on this roadmap",
+};
 // A column of another roadmap is not found, like a missing one.
 const ofRoadmap = (roadmapId: RoadmapId, columnId: RoadmapColumnId) =>
   and(eq(roadmapColumns.id, columnId), eq(roadmapColumns.roadmapId, roadmapId));
@@ -38,11 +43,17 @@ const listColumns = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}/columns",
   operationId: "listQuillsRoadmapColumns",
   summary: "List the columns of a roadmap",
+  description:
+    "Lists every column of a live roadmap in position order. A date roadmap has none. Requires the `quills:read` permission.",
   action: "read",
   params: roadmapParams,
-  response: z.object({ columns: z.array(column) }),
+  response: z.object({
+    columns: z.array(column).openapi({
+      description: "The roadmap's columns in position order",
+    }),
+  }),
   responseDescription: "Columns in position order",
-  errors,
+  errors: { 404: "Roadmap not found or deleted" },
   handler: async ({ db, params }) => ({
     columns: (await roadmapById(db, params.roadmapId)).columns,
   }),
@@ -53,14 +64,16 @@ const createColumn = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}/columns",
   operationId: "createQuillsRoadmapColumn",
   summary: "Add a status column to a roadmap",
+  description:
+    "Adds a column for one post status to a column roadmap. Without a position, the column goes after the existing ones. Records a `roadmap.column_created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: roadmapParams,
   body: z.object(columnInput),
   response: column,
   responseDescription: "The created column",
   errors: {
-    404: "Roadmap or status not found",
-    409: "Date roadmap, or the status already has a column",
+    404: "Roadmap not found or deleted, or the status not found or deleted",
+    409: "The roadmap is a date roadmap, or the status already has a column on it",
   },
   event: ({ params }, result) => ({
     type: "roadmap.column_created",
@@ -106,14 +119,29 @@ const updateColumn = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}/columns/{columnId}",
   operationId: "updateQuillsRoadmapColumn",
   summary: "Update a roadmap column",
+  description:
+    "Changes the fields that the body names; at least one is required. The column's status cannot be changed. Other columns keep their positions. Records a `roadmap.column_updated` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
     .object({
-      name: columnInput.name.optional(),
-      icon: columnInput.icon,
-      color: columnInput.color.optional(),
-      position: columnInput.position,
+      name: columnInput.name.optional().openapi({
+        description:
+          "New column name. Leading and trailing spaces are removed.",
+        example: "In progress",
+      }),
+      icon: columnInput.icon.openapi({
+        description:
+          "New short icon identifier. Null or an empty string removes the icon.",
+      }),
+      color: columnInput.color.optional().openapi({
+        description: "New column color, such as a hex code",
+        example: "#3b82f6",
+      }),
+      position: columnInput.position.openapi({
+        description: "New sort position of the column, lowest first",
+        example: 1,
+      }),
     })
     .refine(someField, "Change at least one field"),
   response: column,
@@ -143,9 +171,16 @@ const deleteColumn = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}/columns/{columnId}",
   operationId: "deleteQuillsRoadmapColumn",
   summary: "Delete a roadmap column",
+  description:
+    "Removes a column from a roadmap. The posts in its status are not changed; they stop showing on the roadmap unless another column shows that status. Records a `roadmap.column_deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted column",
+      example: "roadmap_col_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   responseDescription: "The deleted column",
   errors,
   event: columnEvent("roadmap.column_deleted"),

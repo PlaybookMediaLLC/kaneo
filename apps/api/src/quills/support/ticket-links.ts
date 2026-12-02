@@ -9,8 +9,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import {
   conversationMessages,
   conversations,
@@ -27,20 +26,20 @@ import {
   pairConversationId,
   systemMessage,
   ticketParams,
-  ticketSchema,
   ticketViews,
 } from "./ticket-view";
 import { lockTickets } from "./ticket-lifecycle";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import {
+  changed,
+  trackerParams,
+  linksResponse,
+  conversationLinkParams,
+  linkedConversationsResponse,
+} from "./ticket-links-schema";
 
-const errors = {
-  404: "Ticket or conversation not found",
-  409: "The link is not allowed or already exists",
-};
-const changed = z.object({ changed: z.boolean() });
-const trackerParams = ticketParams.extend({
-  trackerTicketId: flexibleToTypeIdSchema("ticket"),
-});
+const teamScope =
+  "Callers without the `update` permission who belong to teams only reach tickets assigned to those teams.";
 const tracked = eq(ticketLinks.relation, "tracks");
 
 const getLinks = defineQuillsRoute({
@@ -48,17 +47,16 @@ const getLinks = defineQuillsRoute({
   path: "/tickets/{ticketId}/links",
   operationId: "getQuillsTicketLinks",
   summary: "Get a support ticket's tracker links",
-  description:
-    "A tracker lists the customer tickets it tracks; any other ticket names its tracker.",
+  description: `For a tracker, lists the non-deleted tickets it tracks in \`linked\`, by ticket number, at most 500; \`tracker\` is null. For any other ticket, returns its tracker in \`tracker\`, or null, and an empty \`linked\`. ${teamScope} Tickets outside the caller's teams are left out. Requires the \`read\` permission.`,
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    tracker: ticketSchema.nullable(),
-    linked: z.array(ticketSchema),
-  }),
+  response: linksResponse,
   responseDescription: "The tracker links",
-  errors,
+  errors: {
+    404: "Ticket not found, deleted, or hidden from the caller",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,
@@ -121,12 +119,15 @@ const link = defineQuillsRoute({
   operationId: "linkQuillsTicketToTracker",
   summary: "Track a customer ticket under a tracker",
   description:
-    "A customer ticket has at most one tracker. Linking it again to the same tracker changes nothing.",
+    "Puts a customer ticket under a tracker, so the tracker's status changes and reply-all reach it. A customer ticket has at most one tracker; linking it again to the same tracker changes nothing. A new link posts an internal system note on the customer ticket. Requires the `update` permission. Records a `ticket.tracker_linked` event when a link was added.",
   action: "update",
   params: trackerParams,
   response: changed,
   responseDescription: "Whether a link was added",
-  errors,
+  errors: {
+    404: "Ticket or tracker not found or deleted",
+    409: "The ticket is the tracker itself, the tracker isn't a `tracker`, the ticket isn't a `customer` ticket, or another tracker already tracks it",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.tracker_linked",
@@ -181,11 +182,16 @@ const unlink = defineQuillsRoute({
   path: "/tickets/{ticketId}/tracker/{trackerTicketId}",
   operationId: "unlinkQuillsTicketFromTracker",
   summary: "Stop tracking a customer ticket under a tracker",
+  description:
+    "Removes the link between a ticket and its tracker. Idempotent: `changed` is false when they weren't linked. Requires the `update` permission. Records a `ticket.tracker_unlinked` event when a link was removed.",
   action: "update",
   params: trackerParams,
   response: changed,
   responseDescription: "Whether a link was removed",
-  errors,
+  errors: {
+    404: "Ticket or tracker not found or deleted",
+    409: "Not returned by this route",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.tracker_unlinked",
@@ -215,14 +221,15 @@ const linkConversation = defineQuillsRoute({
   operationId: "linkQuillsTicketToConversation",
   summary: "Link a support ticket to the conversation it was opened from",
   description:
-    "A customer ticket becomes the conversation's pair and shares its thread (one each way). Any other ticket records the conversation as its origin. Test and real records cannot be linked.",
+    "Links a ticket to a conversation. A customer ticket becomes the conversation's pair and shares its thread (at most one pair each way), and takes its `firstResponseAt` from the conversation's first public teammate reply if it had none. Any other ticket records the conversation as its origin. Test records and real records can't be linked to each other. Posts a system message on the conversation: public for a customer ticket, internal otherwise. Requires the `create` permission. Records a `ticket.conversation_linked` event.",
   action: "create",
-  params: ticketParams.extend({
-    conversationId: flexibleToTypeIdSchema("conversation"),
-  }),
+  params: conversationLinkParams,
   response: changed,
   responseDescription: "Whether the link was added",
-  errors,
+  errors: {
+    404: "Ticket or conversation not found",
+    409: "The ticket or conversation is already linked, or one is test data and the other isn't",
+  },
   event: ({ params }) => ({
     type: "ticket.conversation_linked",
     entityType: "ticket",
@@ -317,18 +324,16 @@ const listConversations = defineQuillsRoute({
   path: "/tickets/{ticketId}/conversations",
   operationId: "listQuillsTicketConversations",
   summary: "List the conversations a support ticket is linked to",
-  description:
-    "pairConversationId shares a customer ticket's thread. provenanceConversationIds are the conversations a non-customer ticket was opened from.",
+  description: `Returns the conversations linked to the ticket: the paired conversation that shares a customer ticket's thread, and the conversations a non-customer ticket was opened from. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    pairConversationId: z.string().nullable(),
-    provenanceConversationIds: z.array(z.string()),
-    count: z.number(),
-  }),
+  response: linkedConversationsResponse,
   responseDescription: "The linked conversations",
-  errors,
+  errors: {
+    404: "Ticket not found, deleted, or hidden from the caller",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,

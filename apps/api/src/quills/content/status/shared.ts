@@ -1,12 +1,7 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { StatusComponentId, StatusIncidentId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-} from "../../../openapi";
+import type { z } from "../../../openapi";
 import {
   statusComponentEvents,
   statusComponents,
@@ -17,36 +12,19 @@ import {
   type StatusComponentStatus,
 } from "../../../database/quills/schema/status";
 import { bad, notFound, type Db } from "../help-center/shared";
+import { SEVERITY, type kind } from "./schemas";
 
 export { bad, conflict, notFound, type Db } from "../help-center/shared";
+export {
+  componentStatus,
+  impact,
+  incident,
+  incidentParams,
+  kind,
+  lifecycle,
+  SEVERITY,
+} from "./schemas";
 
-/** Least to most severe. */
-export const SEVERITY = [
-  "operational",
-  "under_maintenance",
-  "degraded_performance",
-  "partial_outage",
-  "major_outage",
-] as const satisfies readonly StatusComponentStatus[];
-export const componentStatus = z.enum(SEVERITY);
-export const kind = z.enum(["incident", "maintenance"]);
-export const impact = z.enum([
-  "none",
-  "minor",
-  "major",
-  "critical",
-  "maintenance",
-]);
-export const lifecycle = z.enum([
-  "investigating",
-  "identified",
-  "monitoring",
-  "resolved",
-  "scheduled",
-  "in_progress",
-  "verifying",
-  "completed",
-]);
 type Kind = z.output<typeof kind>;
 export const STATUSES: Record<Kind, readonly string[]> = {
   incident: ["investigating", "identified", "monitoring", "resolved"],
@@ -192,51 +170,6 @@ export async function lockIncident(db: Db, id: StatusIncidentId) {
   if (!row) throw notFound("Incident");
   return row;
 }
-
-export const incident = z
-  .object({
-    id: z.string(),
-    kind,
-    title: z.string(),
-    status: lifecycle,
-    impact,
-    impactOverride: z.boolean(),
-    scheduledStartAt: nullableResponseTimestamp,
-    scheduledEndAt: nullableResponseTimestamp,
-    autoStart: z.boolean(),
-    autoComplete: z.boolean(),
-    startedAt: responseTimestamp,
-    resolvedAt: nullableResponseTimestamp,
-    backfilled: z.boolean(),
-    notifiedAt: nullableResponseTimestamp,
-    notifySubscribers: z.boolean(),
-    detailsEditedAt: nullableResponseTimestamp,
-    createdBy: z.string().nullable(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-    affectedComponents: z.array(
-      z.object({
-        componentId: z.string(),
-        componentStatus,
-        name: z.string(),
-        segmentIds: z.array(z.string()),
-      }),
-    ),
-    updates: z.array(
-      z.object({
-        id: z.string(),
-        status: lifecycle,
-        body: z.string(),
-        createdBy: z.string().nullable(),
-        templateId: z.string().nullable(),
-        createdAt: responseTimestamp,
-      }),
-    ),
-  })
-  .openapi("QuillsStatusIncident");
-export const incidentParams = z.object({
-  incidentId: flexibleToTypeIdSchema("status_incident"),
-});
 
 /** Incidents with their live components and full timeline, in the order of `ids`. */
 export async function incidentDetails(db: Db, ids: StatusIncidentId[]) {

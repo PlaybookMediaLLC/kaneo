@@ -11,7 +11,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     // On Windows, muda shows these items but they do nothing, and Hide removes the window until
     // the next start. So only macOS gets them.
     let macos = cfg!(target_os = "macos");
-    let mut app_menu = SubmenuBuilder::new(app, "Quills");
+    let mut app_menu = SubmenuBuilder::new(app, "Albus");
     if macos {
         app_menu = app_menu.about_with_text(t("menu.about"), None).separator();
     }

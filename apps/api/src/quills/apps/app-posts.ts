@@ -21,20 +21,37 @@ export const externalType = z
   .max(50)
   .regex(/^[a-z][a-z0-9_-]*$/)
   .refine((value) => !RESERVED_TYPES.includes(value), "This type is reserved")
-  .openapi({ description: "The kind of external item, for example zendesk" });
-export const externalKey = z
-  .string()
-  .trim()
-  .min(1)
-  .max(500)
-  .openapi({ description: "The item's key in the external system" });
+  .openapi({
+    description:
+      "The kind of external item: lowercase letters, digits, `_` and `-`, starting with a letter. `live_chat` and `import` are reserved.",
+    example: "zendesk",
+  });
+export const externalKey = z.string().trim().min(1).max(500).openapi({
+  description:
+    "The item's key in the external system, such as a ticket number. Together with `externalType` it names one item.",
+  example: "48213",
+});
 export const externalUrl = z
   .url({ protocol: /^https$/ })
   .max(2048)
   .optional()
-  .openapi({ description: "An https link to the item" });
+  .openapi({
+    description: "An https link to the item in the external system.",
+    example: "https://acme.zendesk.com/agent/tickets/48213",
+  });
 export const requester = z
-  .object({ email, name: z.string().trim().min(1).max(200).optional() })
+  .object({
+    email: email.openapi({
+      description:
+        "The customer's email address. An existing customer with this address is updated; otherwise a customer is created. It must not belong to a teammate.",
+      example: "jane@example.com",
+    }),
+    name: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "The customer's display name. Left out: the stored name stays.",
+      example: "Jane Cooper",
+    }),
+  })
   .optional()
   .openapi({
     description: "The customer who asked: identified, then the post's voter",
@@ -47,12 +64,31 @@ export const appLinks = and(
 )!;
 
 export const appPost = z.object({
-  id: z.string(),
-  title: z.string(),
-  voteCount: z.number(),
-  boardName: z.string(),
-  statusName: z.string().nullable(),
-  statusColor: z.string().nullable(),
+  id: z.string().openapi({
+    description: "The post ID.",
+    example: "post_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description: "The post title.",
+    example: "Export invoices as PDF",
+  }),
+  voteCount: z.number().openapi({
+    description: "The number of votes on the post.",
+    example: 42,
+  }),
+  boardName: z.string().openapi({
+    description: "The name of the post's board.",
+    example: "Feature requests",
+  }),
+  statusName: z.string().nullable().openapi({
+    description: "The name of the post's status. Null when it has none.",
+    example: "Planned",
+  }),
+  statusColor: z.string().nullable().openapi({
+    description:
+      "The status's display color. Null when the post has no status.",
+    example: "#3b82f6",
+  }),
 });
 
 /** Posts with their board and status names. The caller adds the visibility rule. */

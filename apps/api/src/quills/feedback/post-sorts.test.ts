@@ -36,7 +36,7 @@ type Key = "two" | "dup" | "tested" | "high" | "low";
 let ids: Record<Key, TypeId<"post">> & { board: TypeId<"board"> };
 const DAY = 86_400_000;
 
-describe.skipIf(!url)("Quills post sorts", () => {
+describe.skipIf(!url)("Albus post sorts", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     world = await startFeature(pool, url!, "sorts");

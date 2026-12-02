@@ -64,7 +64,7 @@ const moveProjectRoute = createRoute({
   tags: ["Projects"],
   summary: "Move a project to another workspace",
   description:
-    "Move a project and its tasks. Requires update and delete permission in the source, plus project creation and workspace settings management permission in the destination. Remove cross-project task relationships before moving.",
+    "Moves a project, with its tasks, columns and other content, to another workspace the caller belongs to, and places it at the end of the destination's sidebar order. Assignees who are not members of the destination or cannot access the project there are unassigned, and an `unassigned` activity is recorded on each affected task. Restricted-member grants and per-user notification settings for the project are removed; a caller who is a restricted member of the destination is granted access. Task labels and assets move with the project, links to integrations of other projects are removed, and open real-time connections to the project are closed. Publishes `integration.sync_labels_changed`, `project.updated` and `project.moved` events, plus `task.bulk_unassigned` when tasks were unassigned. Requires the `project:update` and `project:delete` workspace permissions in the source, and the `project:create` and `workspace:manage_settings` permissions in the destination, whose plan must be active when billing is enabled. Remove task relationships to other projects before moving.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update", "delete"] }),
@@ -78,15 +78,21 @@ const moveProjectRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Project moved", movedProjectSchema),
-    400: errorResponse("Invalid destination or same workspace"),
+    400: errorResponse(
+      "Invalid body, or the destination is the project's current workspace",
+    ),
     401: errorResponse("Unauthorized"),
-    402: errorResponse("Destination workspace plan has expired"),
+    402: errorResponse(
+      "The destination workspace's plan has expired (only when billing is enabled)",
+    ),
     403: errorResponse(
       "No access to the project, or missing permission in the source or destination workspace",
     ),
-    404: errorResponse("Project or destination workspace not found"),
+    404: errorResponse(
+      "Project not found in the source workspace, or destination workspace not found",
+    ),
     409: errorResponse(
-      "Project key conflict, cross-project task relationships, or pending task label deletion",
+      "The destination already has a project with this key, tasks are related to tasks in other projects, a matching label deletion is still in progress, or the project was moved concurrently",
     ),
   },
 });
@@ -98,7 +104,7 @@ const listProjectsRoute = createRoute({
   tags: ["Projects"],
   summary: "List projects",
   description:
-    "List a workspace's projects in sidebar order, each with rollup task statistics. Archived projects are excluded unless includeArchived is set.",
+    "Lists the projects in a workspace that the caller can access, in sidebar order (by `position`, then creation time, then ID), each with task statistics. Archived projects are left out unless `includeArchived` is `true`. The list is not paginated. Requires the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromQuery(),
     requireWorkspacePermission({ project: ["read"] }),
@@ -119,7 +125,7 @@ const createProjectRoute = createRoute({
   tags: ["Projects"],
   summary: "Create project",
   description:
-    "Create a project in a workspace. The slug becomes the prefix of its task identifiers.",
+    "Creates a project at the end of the workspace's sidebar order, with the default columns To Do, In Progress, In Review and Done (final). The key in `slug` becomes the prefix of its task identifiers. A caller who is a restricted member of the workspace is granted access to the new project. Requires the `project:create` workspace permission and, when billing is enabled, an active plan.",
   middleware: [
     workspaceAccess.fromBody(),
     requireWorkspacePermission({ project: ["create"] }),
@@ -134,8 +140,13 @@ const createProjectRoute = createRoute({
   responses: {
     200: jsonResponse("The created project", projectSchema),
     400: errorResponse("Invalid body, or workspace ID could not be determined"),
-    403: errorResponse("Missing project:create permission"),
-    409: errorResponse("Another project in the workspace uses this key"),
+    402: errorResponse(
+      "The workspace's plan has expired (only when billing is enabled)",
+    ),
+    403: errorResponse("Missing `project:create` permission"),
+    409: errorResponse(
+      "Another project in the workspace, possibly archived, already uses this key",
+    ),
     404: errorResponse("Workspace not found"),
   },
 });
@@ -146,7 +157,8 @@ const getProjectRoute = createRoute({
   path: "/{id}",
   tags: ["Projects"],
   summary: "Get project",
-  description: "Get a single project by ID.",
+  description:
+    "Returns a project by ID, archived or not. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["read"] }),
@@ -166,7 +178,7 @@ const reorderProjectsRoute = createRoute({
   tags: ["Projects"],
   summary: "Reorder projects",
   description:
-    "Set the sidebar order of a workspace's projects. The given positions express relative order only -- the workspace is renumbered to 0..n-1.",
+    "Sets the sidebar order of a workspace's projects. Positions in the body express relative order only: the listed projects fill the slots they held, in the requested order, projects left out (such as archived ones) keep their rank, and the whole workspace is renumbered from 0. Returns every project in the workspace that the caller can access, archived ones included, in the new order and without statistics. Requires the `project:update` workspace permission and access to every listed project.",
   middleware: [
     workspaceAccess.fromQuery(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -182,9 +194,11 @@ const reorderProjectsRoute = createRoute({
     // Reorder returns the plain project rows, without the list route's
     // rollup statistics.
     200: jsonResponse("The reordered projects", z.array(projectSchema)),
-    400: errorResponse("Invalid body, or workspace ID could not be determined"),
+    400: errorResponse(
+      "Invalid body, duplicate project IDs, a project from another workspace, or workspace ID could not be determined",
+    ),
     403: errorResponse(
-      "Missing project:update permission, or no access to a listed project",
+      "Missing `project:update` permission, or no access to a listed project",
     ),
     404: errorResponse("Workspace not found"),
   },
@@ -197,7 +211,7 @@ const updateProjectRoute = createRoute({
   tags: ["Projects"],
   summary: "Update project",
   description:
-    "Replace a project's name, icon, slug, description, and visibility.",
+    "Replaces a project's name, icon, key, description and visibility, and optionally its `includeSubtasks` setting. Publishes a `project.updated` event. Requires access to the project and the `project:update` workspace permission, plus `project:share` when `isPublic` changes.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -213,9 +227,11 @@ const updateProjectRoute = createRoute({
     200: jsonResponse("The updated project", projectSchema),
     400: errorResponse("Invalid body"),
     403: errorResponse(
-      "No access to the project, missing project:update, or missing project:share when visibility changes",
+      "No access to the project, missing `project:update`, or missing `project:share` when visibility changes",
     ),
-    409: errorResponse("Another project in the workspace uses the new key"),
+    409: errorResponse(
+      "Another project in the workspace, possibly archived, already uses the new key",
+    ),
     404: errorResponse("Project not found"),
   },
 });
@@ -227,7 +243,7 @@ const deleteProjectRoute = createRoute({
   tags: ["Projects"],
   summary: "Delete project",
   description:
-    "Permanently delete a project and everything in it. Archive it instead to keep the data.",
+    "Permanently deletes a project with its tasks, columns and other content, and queues its stored files (task images and the background image) for removal. Returns the project as it was before deletion. Publishes a `subtask-parents.refresh` event so parent tasks in other projects update their subtask progress. Archive the project instead to keep its data. Requires access to the project and the `project:delete` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["delete"] }),
@@ -249,7 +265,7 @@ const archiveProjectRoute = createRoute({
   tags: ["Projects"],
   summary: "Archive project",
   description:
-    "Hide a project from the default list without deleting it. Reversible with unarchive.",
+    "Archives a project by setting `archivedAt` to the current time. Archived projects are left out of the default project list but keep all their data, and their key stays reserved in the workspace. Archiving an archived project resets `archivedAt`. Reverse it with the unarchive endpoint. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -270,7 +286,8 @@ const unarchiveProjectRoute = createRoute({
   path: "/{id}/unarchive",
   tags: ["Projects"],
   summary: "Unarchive project",
-  description: "Return an archived project to the default list.",
+  description:
+    "Unarchives a project by clearing `archivedAt`, which returns it to the default project list. Fails when another project in the workspace now uses the same key. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -281,7 +298,9 @@ const unarchiveProjectRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing project:update permission",
     ),
-    409: errorResponse("Another project in the workspace uses this key"),
+    409: errorResponse(
+      "Another project in the workspace uses this project's key; change one of the keys first",
+    ),
     404: errorResponse("Project not found"),
   },
 });
@@ -292,7 +311,8 @@ const getProjectBackgroundRoute = createRoute({
   path: "/{id}/background",
   tags: ["Projects"],
   summary: "Download project background",
-  description: "Download the current project board background image.",
+  description:
+    "Downloads the project's board background image. The response carries an `ETag` and `Cache-Control: private, max-age=300, must-revalidate`; send the ETag in `If-None-Match` to get 304 while the image is unchanged. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["read"] }),
@@ -305,9 +325,14 @@ const getProjectBackgroundRoute = createRoute({
         "image/*": { schema: { type: "string", format: "binary" } },
       },
     },
-    304: { description: "Not modified" },
+    304: {
+      description:
+        "Not modified: the `If-None-Match` header matches the current ETag",
+    },
     403: errorResponse("No access to the project, or missing read permission"),
-    404: errorResponse("Project or project background not found"),
+    404: errorResponse(
+      "Project not found, or the project has no background image",
+    ),
   },
 });
 
@@ -317,7 +342,8 @@ const uploadProjectBackgroundRoute = createRoute({
   path: "/{id}/background-upload",
   tags: ["Projects"],
   summary: "Prepare project background upload",
-  description: "Create a presigned background image upload URL for a project.",
+  description:
+    "Starts a background image upload. Returns a presigned URL for uploading the image straight to storage with PUT, plus the key and version to pass to the finalize endpoint. The URL expires after 300 seconds by default. The project does not change until the upload is finalized. Requires access to the project, the `project:update` workspace permission and, when billing is enabled, an active plan.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -337,12 +363,17 @@ const uploadProjectBackgroundRoute = createRoute({
       "Background image upload URL",
       projectBackgroundUploadSchema,
     ),
-    400: errorResponse("Invalid image upload request"),
+    400: errorResponse(
+      "Missing or unsupported image content type, or a size that is not positive or exceeds the upload limit",
+    ),
+    402: errorResponse(
+      "The workspace's plan has expired (only when billing is enabled)",
+    ),
     403: errorResponse(
-      "No access to the project, or missing project:update permission",
+      "No access to the project, or missing `project:update` permission",
     ),
     404: errorResponse("Project not found"),
-    503: errorResponse("Image uploads are not configured"),
+    503: errorResponse("Image storage is not configured"),
   },
 });
 
@@ -352,7 +383,8 @@ const finalizeProjectBackgroundRoute = createRoute({
   path: "/{id}/background-upload/finalize",
   tags: ["Projects"],
   summary: "Finalize project background upload",
-  description: "Save an uploaded image as the project's board background.",
+  description:
+    "Sets an uploaded image as the project's board background and returns its API URL. The key must be the one issued for this project and version. The previous background image, if any, is deleted from storage. Publishes a `project.updated` event. Requires access to the project, the `project:update` workspace permission and, when billing is enabled, an active plan.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),
@@ -372,9 +404,14 @@ const finalizeProjectBackgroundRoute = createRoute({
       "Finalized project background",
       projectBackgroundFinalizeSchema,
     ),
-    400: errorResponse("Invalid image upload request"),
+    400: errorResponse(
+      "Unsupported content type, invalid size, or a key that does not match the project and version",
+    ),
+    402: errorResponse(
+      "The workspace's plan has expired (only when billing is enabled)",
+    ),
     403: errorResponse(
-      "No access to the project, or missing project:update permission",
+      "No access to the project, or missing `project:update` permission",
     ),
     404: errorResponse("Project not found"),
     500: errorResponse("Failed to save the project background"),
@@ -387,7 +424,8 @@ const deleteProjectBackgroundRoute = createRoute({
   path: "/{id}/background",
   tags: ["Projects"],
   summary: "Delete project background",
-  description: "Remove the current project board background image.",
+  description:
+    "Removes the project's board background and deletes the image from storage. Succeeds even when no background is set. Publishes a `project.updated` event. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["update"] }),

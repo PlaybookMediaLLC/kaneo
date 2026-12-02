@@ -115,7 +115,7 @@ const usageRows = async (workspaceId: string) =>
     )
   ).rows;
 
-describe.skipIf(!url)("Quills portal composer AI help", () => {
+describe.skipIf(!url)("Albus portal composer AI help", () => {
   let s: Scene;
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });

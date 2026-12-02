@@ -49,7 +49,7 @@ export function WidgetView(props: WidgetViewProps) {
 }
 
 function WidgetViewBody({
-  brandName = "Quills",
+  brandName = "Albus",
   dir,
   identified = false,
   theme = "auto",
@@ -661,7 +661,7 @@ function WidgetViewBody({
       )}
       {((!selected && composer !== "feedback") || !!conversation) && (
         <footer className="qb-footer">
-          {t("Powered by")} <strong>Quills</strong>
+          {t("Powered by")} <strong>Albus</strong>
         </footer>
       )}
     </section>

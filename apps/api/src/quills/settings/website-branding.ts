@@ -75,20 +75,47 @@ type Lookup = z.output<typeof stored>;
 
 const branding = z
   .object({
-    domain: z.string(),
-    status: z.enum(["eligible", ...stored.shape.status.options]),
+    domain: z.string().openapi({
+      description: "The website's domain that the lookup reads, or would read",
+      example: "example.com",
+    }),
+    status: z.enum(["eligible", ...stored.shape.status.options]).openapi({
+      description:
+        "eligible: no lookup ran and POST /settings/website-branding/start would run for the caller. offered: a logo was found and waits for accept or decline. applied: the logo was accepted. declined: the offer was declined. undone: the applied branding was undone. skipped: the workspace already had a logo. failed: no usable logo was found.",
+      example: "offered",
+    }),
     logoUrl: z.string().nullable().openapi({
       description:
-        "A short-lived URL of the logo, while it is offered or applied",
+        "A short-lived URL of the logo, while it is offered or applied. Null otherwise.",
+      example: "https://storage.example.com/logo.png?X-Amz-Expires=900",
     }),
-    colorApplied: z.boolean(),
-    canUndo: z.boolean(),
-    canUse: z.boolean(),
+    colorApplied: z.boolean().openapi({
+      description:
+        "Whether accept also set the website's color as the theme's primary color",
+      example: false,
+    }),
+    canUndo: z.boolean().openapi({
+      description:
+        "Whether POST /settings/website-branding/undo can restore the previous values",
+      example: false,
+    }),
+    canUse: z.boolean().openapi({
+      description:
+        "Whether POST /settings/website-branding/accept can apply the offered logo",
+      example: true,
+    }),
   })
-  .openapi("QuillsWebsiteBranding");
+  .openapi("QuillsWebsiteBranding", {
+    description: "The workspace's website branding",
+  });
 type Branding = z.input<typeof branding>;
 /** `branding` is null when there is nothing to show. */
-const response = z.object({ branding: branding.nullable() });
+const response = z.object({
+  branding: branding.nullable().openapi({
+    description:
+      "The lookup to show. Null when there is nothing to show: no lookup and none would start, an offer answered by a logo set by hand, or an applied change that was edited since or is more than 3 days old.",
+  }),
+});
 
 const unavailable = () =>
   new HTTPException(409, {
@@ -98,7 +125,7 @@ const unavailable = () =>
 const readRow = async (db: Database, lock = false) => {
   const query = db.select().from(settings).limit(1);
   const [row] = await (lock ? query.for("update") : query);
-  if (!row) throw new Error("Quills settings were not initialized");
+  if (!row) throw new Error("Albus settings were not initialized");
   return row;
 };
 
@@ -324,7 +351,7 @@ const status = defineQuillsRoute({
   operationId: "getQuillsAutomaticWebsiteBrandingStatus",
   summary: "Get the website branding status",
   description:
-    "`eligible` when no lookup has run and `start` would run for the caller.",
+    "Returns the state of the website logo lookup. `eligible` when no lookup has run and POST /settings/website-branding/start would run for the caller. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response,
   responseDescription: "The website branding status",
@@ -345,21 +372,19 @@ const lookup = defineQuillsRoute({
   operationId: "lookupQuillsWebsiteBranding",
   summary: "Look up the branding of a website",
   description:
-    "Reads the home page of the website through the public-destination guard and keeps its logo as an offer. Nothing is applied. Replaces an earlier lookup while the workspace has no logo.",
+    "Reads the home page of the website through the public-destination guard and keeps its logo as an offer. Nothing is applied. Replaces an earlier lookup while the workspace has no logo. One lookup runs at a time for each workspace. Requires the `manage_settings` permission. Records a `branding.auto_started` event.",
   action: "manage_settings",
   body: z.object({
-    site: z
-      .string()
-      .trim()
-      .min(1)
-      .max(2048)
-      .openapi({ description: "A domain or a URL", example: "acme.com" }),
+    site: z.string().trim().min(1).max(2048).openapi({
+      description: "The website to read, as a domain or a URL",
+      example: "example.com",
+    }),
   }),
   response,
   responseDescription: "The recorded lookup",
   errors: {
-    400: "Not a website address",
-    409: "The workspace has a logo, file storage is not configured, or a lookup is running",
+    400: "site is not a website address",
+    409: "The workspace has a logo, file storage is not configured, a lookup is running, or the stored settings are not a JSON object",
   },
   prepare: async ({ db, body }) => {
     const site = parseWebsiteInput(body.site);
@@ -395,15 +420,16 @@ const start = defineQuillsRoute({
   operationId: "startQuillsAutomaticWebsiteBranding",
   summary: "Look up the caller's company website once",
   description:
-    "Uses the domain of the caller's work email. Runs once for each workspace, in the first 14 days after Quills was set up, and only while file storage is configured. A workspace with a logo records the lookup as skipped.",
+    "Looks up the website at the domain of the caller's work email and keeps its logo as an offer. Runs once for each workspace, in the first 14 days after the workspace's settings were created, and only while file storage is configured; a personal email address starts nothing. A workspace with a logo records the lookup as skipped. Requires the `manage_settings` permission. Records a `branding.auto_started` event when this request recorded the lookup.",
   action: "manage_settings",
   response: response.extend({
     started: z.boolean().openapi({
       description: "Whether this request recorded the lookup",
+      example: true,
     }),
   }),
   responseDescription: "The recorded lookup",
-  errors: { 409: "A lookup is running" },
+  errors: { 409: "A lookup is already running for the workspace" },
   load: callerDomain,
   prepare: async ({ db, loaded }) => {
     const row = await readRow(db);
@@ -471,11 +497,13 @@ const accept = defineQuillsRoute({
   operationId: "acceptQuillsWebsiteBrandingOffer",
   summary: "Use the offered website logo",
   description:
-    "Sets the offered logo. Its color also becomes the primary color when the theme is still the default. Undo restores the previous values.",
+    "Sets the offered logo as the workspace logo. Its color also becomes the primary color when the theme is still the default (no preset, colors or custom CSS). POST /settings/website-branding/undo restores the previous values while neither changed since. Requires the `manage_settings` permission. Records a `branding.offer_accepted` event.",
   action: "manage_settings",
   response,
   responseDescription: "The applied branding",
-  errors: { 409: "No offer is waiting, or the workspace has a logo" },
+  errors: {
+    409: "No offer is waiting, the workspace has a logo, or the offered logo is gone",
+  },
   event: ({ workspaceId }, result) => ({
     type: "branding.offer_accepted",
     entityType: "settings",
@@ -525,11 +553,12 @@ const decline = defineQuillsRoute({
   path: "/settings/website-branding/decline",
   operationId: "declineQuillsWebsiteBrandingOffer",
   summary: "Decline the offered website logo",
-  description: "Drops the offer. The stored logo is queued for cleanup.",
+  description:
+    "Drops the offer. The stored logo is queued for cleanup. Requires the `manage_settings` permission. Records a `branding.offer_declined` event.",
   action: "manage_settings",
   response,
   responseDescription: "The declined lookup",
-  errors: { 409: "No offer is waiting" },
+  errors: { 409: "No offer is waiting for an answer" },
   event: ({ workspaceId }) => ({
     type: "branding.offer_declined",
     entityType: "settings",
@@ -555,12 +584,12 @@ const undo = defineQuillsRoute({
   operationId: "undoQuillsAutomaticWebsiteBranding",
   summary: "Undo the applied website branding",
   description:
-    "Restores the logo and theme values from before accept, when neither changed since. The website logo is queued for cleanup.",
+    "Restores the logo and theme values from before accept, when neither changed since. The website logo is queued for cleanup. Requires the `manage_settings` permission. Records a `branding.auto_undone` event.",
   action: "manage_settings",
   response,
   responseDescription: "The undone lookup",
   errors: {
-    409: "Nothing to undo, or the branding changed since it was applied",
+    409: "No applied website branding to undo, or the logo or theme changed since it was applied",
   },
   event: ({ workspaceId }) => ({
     type: "branding.auto_undone",

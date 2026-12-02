@@ -57,7 +57,7 @@ export async function wipeQuillsData(db: Database, workspaceId: string) {
         ),
     );
     if (!ready.length)
-      throw new Error("Quills tables reference each other in a cycle");
+      throw new Error("Albus tables reference each other in a cycle");
     for (const table of ready)
       await db.execute(
         sql`DELETE FROM ${sql.identifier("quills")}.${sql.identifier(table)} WHERE workspace_id = ${workspaceId}${

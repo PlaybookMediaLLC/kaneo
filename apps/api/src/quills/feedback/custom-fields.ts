@@ -19,6 +19,8 @@ const MAX_OPTIONS = 50;
 const MAX_TEXT = 2000;
 
 const option = z.string().trim().min(1).max(100);
+const fieldTypeDescription =
+  "Value type. `text`: free text. `number`: a number. `select`: one of `options`. `multi_select`: a list of `options`. `checkbox`: a boolean. `date`: a YYYY-MM-DD date.";
 export const fieldDefinition = z
   .object({
     key: z
@@ -26,12 +28,34 @@ export const fieldDefinition = z
       .regex(
         /^[a-z][a-z0-9_]{0,39}$/,
         "Use 1 to 40 lowercase letters, digits or underscores, starting with a letter",
-      ),
-    label: z.string().trim().min(1).max(100),
-    type: z.enum(FIELD_TYPES),
-    required: z.boolean().default(false),
-    internal: z.boolean().default(false),
-    options: z.array(option).max(MAX_OPTIONS).optional(),
+      )
+      .openapi({
+        description:
+          "Field key that post values are stored under, unique on the board: 1 to 40 lowercase letters, digits or underscores, starting with a letter",
+        example: "plan_tier",
+      }),
+    label: z.string().trim().min(1).max(100).openapi({
+      description: "Field name shown to people",
+      example: "Plan tier",
+    }),
+    type: z.enum(FIELD_TYPES).openapi({ description: fieldTypeDescription }),
+    required: z.boolean().default(false).openapi({
+      description:
+        "Whether a new post must have a value. A required checkbox must be checked. Default false.",
+    }),
+    internal: z.boolean().default(false).openapi({
+      description:
+        "Whether only teammates see and set the field; customers never see it. Default false.",
+    }),
+    options: z
+      .array(option)
+      .max(MAX_OPTIONS)
+      .optional()
+      .openapi({
+        description:
+          "Unique choices of a `select` or `multi_select` field, at least one; absent for other types",
+        example: ["Free", "Pro", "Enterprise"],
+      }),
   })
   .superRefine((field, ctx) => {
     const choice = field.type === "select" || field.type === "multi_select";
@@ -66,11 +90,27 @@ export const fieldDefinitions = z
 
 /** The public view of a field: what the portal and the widget render. */
 export const publicField = z.object({
-  key: z.string(),
-  label: z.string(),
-  type: z.enum(FIELD_TYPES),
-  required: z.boolean(),
-  options: z.array(z.string()).optional(),
+  key: z.string().openapi({
+    description: "Field key that the post's values are stored under",
+    example: "plan_tier",
+  }),
+  label: z.string().openapi({
+    description: "Field name shown to people",
+    example: "Plan tier",
+  }),
+  type: z.enum(FIELD_TYPES).openapi({ description: fieldTypeDescription }),
+  required: z.boolean().openapi({
+    description:
+      "Whether a new post must have a value; a required checkbox must be checked",
+  }),
+  options: z
+    .array(z.string())
+    .optional()
+    .openapi({
+      description:
+        "Choices of a `select` or `multi_select` field; absent for other types",
+      example: ["Free", "Pro", "Enterprise"],
+    }),
 });
 
 const value = z.union([
@@ -99,7 +139,10 @@ export const fieldValuesInput = z
  * (framework/contract-probe.ts), so a multi-select value is `values` and any other is `value`.
  */
 export const fieldValueItem = z.object({
-  key: z.string(),
+  key: z.string().openapi({
+    description: "Key of the board's custom field",
+    example: "plan_tier",
+  }),
   value: z.union([z.string(), z.number(), z.boolean()]).nullable().openapi({
     description:
       "A text, select or date (YYYY-MM-DD) string, a number, or a checkbox boolean; null for multi-select",

@@ -38,8 +38,9 @@ const getCustomFieldsRoute = createRoute({
   operationId: "getCustomFieldsByProject",
   path: "/project/{projectId}",
   tags: ["Custom Fields"],
-  summary: "Get custom fields",
-  description: "Get all custom field definitions for a project.",
+  summary: "List custom fields",
+  description:
+    "Lists a project's custom field definitions, sorted by position. Requires the `project:read` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -60,8 +61,9 @@ const getCustomFieldValuesByProjectRoute = createRoute({
   operationId: "getCustomFieldValuesByProject",
   path: "/project/{projectId}/values",
   tags: ["Custom Fields"],
-  summary: "Get project custom field values",
-  description: "Get all custom field values for every task in a project.",
+  summary: "List project custom field values",
+  description:
+    "Lists the stored custom field values of every task in a project, in no particular order, each with its field's name, type, position and options. Tasks without a stored value for a field have no entry for it. Requires the `task:read` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -82,8 +84,9 @@ const getCustomFieldValuesByTaskRoute = createRoute({
   operationId: "getCustomFieldValuesByTask",
   path: "/task/{taskId}",
   tags: ["Custom Fields"],
-  summary: "Get task custom field values",
-  description: "Get all custom field values for a task with their definitions.",
+  summary: "List task custom field values",
+  description:
+    "Lists a task's stored custom field values, each with its field's name, type, position and options. Requires the `task:read` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -106,9 +109,9 @@ const getCustomFieldFilterValuesRoute = createRoute({
   operationId: "getCustomFieldFilterValues",
   path: "/project/{projectId}/filter-values",
   tags: ["Custom Fields"],
-  summary: "Get custom field filter values",
+  summary: "List custom field filter values",
   description:
-    "Get distinct values used by tasks for each custom field of a project.",
+    "Lists, for each custom field of a project, the distinct non-empty values its tasks currently have, for building filters. Requires the `task:read` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -130,7 +133,8 @@ const createCustomFieldRoute = createRoute({
   path: "/",
   tags: ["Custom Fields"],
   summary: "Create custom field",
-  description: "Create a custom field definition for a project.",
+  description:
+    "Creates a custom field at the end of the project's field list. When a default value is given, every existing task in the project without a value gets it. Requires the `project:update` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -143,7 +147,9 @@ const createCustomFieldRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created custom field", customFieldDefinitionSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse(
+      "Invalid body, blank name, or a default value that does not fit the field type or options",
+    ),
     403: errorResponse(
       "No access to the project, or missing project:update permission",
     ),
@@ -157,7 +163,8 @@ const reorderCustomFieldsRoute = createRoute({
   path: "/reorder/{projectId}",
   tags: ["Custom Fields"],
   summary: "Reorder custom fields",
-  description: "Set new positions for a project's custom fields.",
+  description:
+    "Sets new positions for some or all of a project's custom fields in one transaction and returns every field of the project, sorted by position. Requires the `project:update` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -188,7 +195,8 @@ const setCustomFieldValueRoute = createRoute({
   path: "/value",
   tags: ["Custom Fields"],
   summary: "Set custom field value",
-  description: "Create or update a custom field value for a task.",
+  description:
+    "Creates or replaces a task's value for a custom field. The value is validated against the field type and options. Repeating the same request leaves the same value. Requires the `task:update` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -204,11 +212,15 @@ const setCustomFieldValueRoute = createRoute({
       "The saved custom field value",
       setCustomFieldValueResponseSchema,
     ),
-    400: errorResponse("Invalid body, or unknown custom field"),
+    400: errorResponse(
+      "Invalid body, empty value for a required field, value that does not fit the field type, or an unknown or hidden option",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
-    404: errorResponse("Task not found"),
+    404: errorResponse(
+      "Task not found, or the custom field is not in the task's project",
+    ),
   },
 });
 
@@ -218,7 +230,8 @@ const deleteCustomFieldRoute = createRoute({
   path: "/{id}",
   tags: ["Custom Fields"],
   summary: "Delete custom field",
-  description: "Delete a custom field definition by ID.",
+  description:
+    "Deletes a custom field and its values on every task, and returns the deleted definition. Requires the `project:update` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromCustomField("id"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -240,7 +253,7 @@ const updateCustomFieldRoute = createRoute({
   tags: ["Custom Fields"],
   summary: "Update custom field",
   description:
-    "Update a custom field's name, required flag, default, or options. The type can't change, except between dropdown and multiselect. Options that tasks still use can't be removed or renamed; the request is rejected instead of changing task values.",
+    "Updates a custom field's name, required flag, default, or options; omitted fields keep their values. The type can't change, except between dropdown and multiselect. Options that tasks still use can't be removed or renamed; the request is rejected instead of changing task values. Requires the `project:update` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromCustomField("id"),
     requireWorkspacePermission({ project: ["update"] }),

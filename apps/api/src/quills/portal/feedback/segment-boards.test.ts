@@ -150,7 +150,7 @@ async function reads(s: Scene, who: Options, prefix: "portal" | "widget") {
   return { list, direct };
 }
 
-describe.skipIf(!url)("Quills segment boards (RFC 0003 D11)", () => {
+describe.skipIf(!url)("Albus segment boards (RFC 0003 D11)", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

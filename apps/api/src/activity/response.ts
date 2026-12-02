@@ -1,59 +1,146 @@
 import { responseTimestamp, z } from "../openapi";
 
 const activityTypeDescription =
-  "One of: comment, task, create, status_changed, priority_changed, assignee_changed, unassigned, due_date_changed, title_changed, description_changed.";
+  "Kind of activity. One of: `comment`, `task`, `create`, `status_changed`, `priority_changed`, `assignee_changed`, `unassigned`, `due_date_changed`, `title_changed`, `description_changed`. Other values can appear for events recorded by importers and integrations.";
 
 export const activitySchema = z
   .object({
-    id: z.string(),
-    taskId: z.string(),
-    type: z.string().openapi({ description: activityTypeDescription }),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-    userId: z.string().nullable(),
-    content: z.string().nullable(),
+    id: z.string().openapi({
+      description:
+        "ID of the activity. For a comment, this is also the comment ID.",
+      example: "si3jh727m8v762jwwzngo8cn",
+    }),
+    taskId: z.string().openapi({
+      description: "ID of the task the activity belongs to.",
+      example: "bkh59p9dpz3efjy7e59v55jd",
+    }),
+    type: z.string().openapi({
+      description: activityTypeDescription,
+      example: "comment",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the activity was recorded, in UTC.",
+      example: "2026-11-18T10:42:00.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description:
+        "Time the activity was last changed, in UTC. Differs from createdAt when a comment was edited.",
+      example: "2026-11-18T10:42:00.000Z",
+    }),
+    userId: z.string().nullable().openapi({
+      description:
+        "ID of the user who caused the activity. Null when no user is attached, such as for some imported events.",
+      example: "vpptt8t3d7ft91y45poatb3p",
+    }),
+    content: z.string().nullable().openapi({
+      description:
+        "Comment body for comments, or a free-text message for other events. Null when the event's meaning is in eventData.",
+      example: "Deployed to staging, ready for review.",
+    }),
     eventData: z.unknown().openapi({
       description:
-        "Type-specific payload, e.g. { oldStatus, newStatus } for status_changed. Null for plain comments.",
+        "Type-specific payload, such as `{ oldStatus, newStatus }` for `status_changed`. Null for plain comments.",
     }),
     externalUserName: z.string().nullable().openapi({
-      description: "Set when the activity was imported from another tool.",
+      description:
+        "Display name of the original author when the activity was imported from another tool or synced from a connected forge. Null for activity by users.",
+      example: null,
     }),
-    externalUserAvatar: z.string().nullable(),
+    externalUserAvatar: z.string().nullable().openapi({
+      description:
+        "Avatar URL of the original author of an imported or synced activity. Null when unknown or not imported.",
+      example: null,
+    }),
     externalSource: z.string().nullable().openapi({
       description:
-        "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github.",
+        "Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.",
+      example: null,
     }),
-    externalUrl: z.string().nullable(),
+    externalUrl: z.string().nullable().openapi({
+      description:
+        "Link to the original item in the external tool. Null for native activity or when no link is known.",
+      example: null,
+    }),
   })
-  .openapi("Activity");
+  .openapi("Activity", {
+    description:
+      "An entry in a task's activity feed: a comment or a system event such as a status change.",
+  });
 
 export const activityListSchema = z.array(activitySchema);
 
 export const workspaceActivityListSchema = z.array(
   z
     .object({
-      id: z.string(),
-      type: z.string().openapi({ description: activityTypeDescription }),
-      createdAt: responseTimestamp,
+      id: z.string().openapi({
+        description: "ID of the activity.",
+        example: "si3jh727m8v762jwwzngo8cn",
+      }),
+      type: z.string().openapi({
+        description: activityTypeDescription,
+        example: "status_changed",
+      }),
+      createdAt: responseTimestamp.openapi({
+        description: "Time the activity was recorded, in UTC.",
+        example: "2026-11-18T10:42:00.000Z",
+      }),
       eventData: z.unknown().openapi({
         description:
-          "Type-specific payload. For status_changed, oldStatus/newStatus are slugs and oldStatusName/newStatusName carry current configured column names when available.",
+          "Type-specific payload. For `status_changed`, `oldStatus` and `newStatus` are column slugs, and `oldStatusName` and `newStatusName` carry the current column names when they can be resolved.",
       }),
       excerpt: z.string().nullable().openapi({
         description:
-          "Plain-text preview of the stored content, at most 240 characters: the comment body, or the description older system events carry instead of eventData.",
+          "Plain-text preview of the stored content, at most 240 characters: the comment body, or the description older system events carry instead of eventData. Null when there is no content.",
+        example: "Deployed to staging, ready for review.",
       }),
-      userId: z.string().nullable(),
-      userName: z.string().nullable(),
-      userImage: z.string().nullable(),
-      externalUserName: z.string().nullable(),
-      externalUserAvatar: z.string().nullable(),
-      taskId: z.string(),
-      taskTitle: z.string(),
-      taskNumber: z.number().nullable(),
-      projectId: z.string(),
-      projectSlug: z.string(),
+      userId: z.string().nullable().openapi({
+        description:
+          "ID of the user who caused the activity. Null when no user is attached.",
+        example: "vpptt8t3d7ft91y45poatb3p",
+      }),
+      userName: z.string().nullable().openapi({
+        description: "Display name of that user. Null when there is no user.",
+        example: "Ada Lovelace",
+      }),
+      userImage: z.string().nullable().openapi({
+        description:
+          "Avatar URL of that user. Null when the user has no avatar or there is no user.",
+        example: null,
+      }),
+      externalUserName: z.string().nullable().openapi({
+        description:
+          "Display name of the original author of an imported or synced activity. Null for activity by users.",
+        example: null,
+      }),
+      externalUserAvatar: z.string().nullable().openapi({
+        description:
+          "Avatar URL of the original author of an imported or synced activity. Null when unknown.",
+        example: null,
+      }),
+      taskId: z.string().openapi({
+        description: "ID of the task.",
+        example: "bkh59p9dpz3efjy7e59v55jd",
+      }),
+      taskTitle: z.string().openapi({
+        description: "Current title of the task.",
+        example: "Fix login redirect",
+      }),
+      taskNumber: z.number().nullable().openapi({
+        description:
+          "Sequential number of the task within its project. The web app shows it after the project slug, as in `WEB-42`. Null when the task has no number.",
+        example: 42,
+      }),
+      projectId: z.string().openapi({
+        description: "ID of the task's project.",
+        example: "cef5d6uaajgxwpe38vkp4khl",
+      }),
+      projectSlug: z.string().openapi({
+        description: "Short slug of the task's project.",
+        example: "web",
+      }),
     })
-    .openapi("WorkspaceActivity"),
+    .openapi("WorkspaceActivity", {
+      description:
+        "A recent task event in a workspace, with the task and project it belongs to and a short excerpt instead of the full content.",
+    }),
 );

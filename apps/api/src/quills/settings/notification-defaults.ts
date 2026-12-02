@@ -2,19 +2,49 @@ import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { readSettingsKey, writeSettingsKey } from "../feedback/settings-json";
 import { defineQuillsRoute } from "../framework/define-route";
 
+const channel = (name: string) =>
+  `Whether ${name} is on for this notification type. Absent: no workspace default for the channel.`;
 const channelOverride = z
   .object({
-    type: z.string().min(1).max(64),
-    inApp: z.boolean().optional(),
-    email: z.boolean().optional(),
-    push: z.boolean().optional(),
-    slackDm: z.boolean().optional(),
+    type: z.string().min(1).max(64).openapi({
+      description: "The notification type that the row sets defaults for",
+      example: "ticket_assigned",
+    }),
+    inApp: z
+      .boolean()
+      .optional()
+      .openapi({
+        description: channel("the in-app notification"),
+        example: true,
+      }),
+    email: z
+      .boolean()
+      .optional()
+      .openapi({ description: channel("email"), example: true }),
+    push: z
+      .boolean()
+      .optional()
+      .openapi({ description: channel("mobile push"), example: false }),
+    slackDm: z
+      .boolean()
+      .optional()
+      .openapi({
+        description: channel("the Slack direct message"),
+        example: false,
+      }),
   })
   .strict();
 
 const defaultsSchema = z.object({
-  digestFrequency: z.enum(["off", "hourly", "daily"]).default("off"),
-  matrix: z.array(channelOverride).max(50).default([]),
+  digestFrequency: z.enum(["off", "hourly", "daily"]).default("off").openapi({
+    description:
+      "How often a teammate without saved preferences gets an email digest of unread notifications: off, hourly or daily",
+    example: "daily",
+  }),
+  matrix: z.array(channelOverride).max(50).default([]).openapi({
+    description:
+      "Per-type channel defaults, one row per notification type. A teammate's own setting for a type and channel wins over the row.",
+  }),
 });
 
 function readDefaults(raw: unknown) {
@@ -46,9 +76,9 @@ const getDefaults = defineQuillsRoute({
   method: "get",
   path: "/settings/notification-defaults",
   operationId: "getQuillsNotificationDefaults",
-  summary: "Get workspace-wide teammate notification defaults (#321)",
+  summary: "Get the teammate notification defaults",
   description:
-    "Workspace defaults apply to teammates who have not saved a personal override for a given event type and channel.",
+    "Returns the workspace-wide notification defaults. A default applies to a teammate who has not saved a personal setting for that notification type and channel. Requires the `read` permission.",
   action: "read",
   response: defaultsSchema,
   responseDescription: "Workspace notification defaults",
@@ -60,9 +90,9 @@ const setDefaults = defineQuillsRoute({
   method: "put",
   path: "/settings/notification-defaults",
   operationId: "setQuillsNotificationDefaults",
-  summary: "Set workspace-wide teammate notification defaults (#321)",
+  summary: "Set the teammate notification defaults",
   description:
-    "Updates defaults without overwriting any teammate's personal notification preferences.",
+    "Replaces the workspace-wide notification defaults; omitted fields reset to off and an empty matrix. Teammates' personal notification preferences are not changed. Requires the `manage_settings` permission. Records a `settings.notification_defaults_updated` event.",
   action: "manage_settings",
   body: defaultsSchema,
   response: defaultsSchema,

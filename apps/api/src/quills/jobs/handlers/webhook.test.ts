@@ -151,7 +151,7 @@ const replay = (id: bigint) =>
       .where(eq(jobQueue.id, id)),
   );
 
-describe.skipIf(!url)("Quills webhook delivery", () => {
+describe.skipIf(!url)("Albus webhook delivery", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

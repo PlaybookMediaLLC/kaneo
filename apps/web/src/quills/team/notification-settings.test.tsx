@@ -148,7 +148,7 @@ describe("NotificationSettings", () => {
     await view.findByRole("group", { name: "In app" });
     fireEvent.click(view.inApp(STATUS));
     expect(await view.findByRole("alert")).toHaveTextContent(
-      "Quills could not save the change. Try again.",
+      "Albus could not save the change. Try again.",
     );
     expect(view.inApp(STATUS)).toBeChecked();
     expect(view.inApp(STATUS)).not.toHaveAttribute("aria-disabled");

@@ -182,7 +182,7 @@ const requestWipe = (actorId: string) =>
     actorId,
   });
 
-describe.skipIf(!url)("Quills workspace wipe job", () => {
+describe.skipIf(!url)("Albus workspace wipe job", () => {
   let owner: string;
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
@@ -349,9 +349,7 @@ describe.skipIf(!url)("Quills workspace wipe job", () => {
         .set({ lockedUntil: sql`now() - interval '1 second'` })
         .where(eq(jobQueue.id, job!.id)),
     );
-    await expect(runWipeJob(h.a, job!)).rejects.toThrow(
-      "Quills job lease lost",
-    );
+    await expect(runWipeJob(h.a, job!)).rejects.toThrow("Albus job lease lost");
     expect(await rowsIn(h.a, "posts")).toBe(1);
 
     // The replacement worker wipes; running the same job again deletes nothing more.

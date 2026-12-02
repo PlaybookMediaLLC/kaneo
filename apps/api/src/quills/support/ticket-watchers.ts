@@ -19,13 +19,31 @@ import {
   ticketParams,
 } from "./ticket-view";
 
-const errors = { 404: "Ticket or teammate not found" };
+const errors = { 404: "Ticket not found or deleted" };
 const reasons = ["requester", "assignee", "replier", "manual"] as const;
+const reasonDescription =
+  "Why the person watches the ticket. `requester`: they're the ticket's requester; `assignee`: they were assigned the ticket; `replier`: they replied on it; `manual`: they chose to watch it, a teammate added them, or they created the ticket.";
+const mutedUntilDescription =
+  "Time until which the watcher gets no in-app notifications for the ticket, in ISO 8601 UTC. Null when not muted; a time in the past also means not muted.";
 const status = z.object({
-  watching: z.boolean(),
-  reason: z.enum(reasons).nullable(),
-  mutedUntil: nullableResponseTimestamp,
+  watching: z.boolean().openapi({
+    description: "Whether the caller watches the ticket.",
+    example: true,
+  }),
+  reason: z
+    .enum(reasons)
+    .nullable()
+    .openapi({
+      description: `${reasonDescription} Null when the caller doesn't watch the ticket.`,
+      example: "manual",
+    }),
+  mutedUntil: nullableResponseTimestamp.openapi({
+    description: mutedUntilDescription,
+    example: "2026-03-21T09:26:53.000Z",
+  }),
 });
+const watchNote =
+  "Teammate watchers who haven't muted the ticket get in-app notifications for its replies, status changes and internal notes, except for their own actions.";
 const personal = { none: "A watcher's own subscription is personal state." };
 const own = (ticketId: TypeId<"ticket">, principalId: TypeId<"principal">) =>
   and(
@@ -59,6 +77,8 @@ const getStatus = defineQuillsRoute({
   path: "/tickets/{ticketId}/watch",
   operationId: "getQuillsTicketWatchStatus",
   summary: "Get the caller's watch state on a support ticket",
+  description:
+    "Returns whether the caller watches the ticket, why, and until when it's muted. Requires the `read` permission.",
   action: "read",
   params: ticketParams,
   response: status,
@@ -75,6 +95,7 @@ const watch = defineQuillsRoute({
   path: "/tickets/{ticketId}/watch",
   operationId: "watchQuillsTicket",
   summary: "Watch a support ticket",
+  description: `Subscribes the caller to the ticket with the \`manual\` reason. Idempotent: an existing subscription keeps its reason and mute. ${watchNote} Requires the \`read\` permission. Records no event, since a watch is personal state.`,
   action: "read",
   params: ticketParams,
   response: status,
@@ -93,6 +114,8 @@ const unwatch = defineQuillsRoute({
   path: "/tickets/{ticketId}/watch",
   operationId: "unwatchQuillsTicket",
   summary: "Stop watching a support ticket",
+  description:
+    "Removes the caller's subscription to the ticket, whatever its reason. Idempotent. The caller can be subscribed again later, for example by replying. Requires the `read` permission. Records no event, since a watch is personal state.",
   action: "read",
   params: ticketParams,
   response: status,
@@ -113,10 +136,17 @@ const mute = defineQuillsRoute({
   path: "/tickets/{ticketId}/mute",
   operationId: "muteQuillsTicket",
   summary: "Mute a watched support ticket for some days",
-  description: "Does nothing when the caller does not watch the ticket.",
+  description:
+    "Mutes the caller's in-app notifications for the ticket until `days` days from now, replacing any earlier mute. Does nothing when the caller doesn't watch the ticket. Requires the `read` permission. Records no event, since a mute is personal state.",
   action: "read",
   params: ticketParams,
-  body: z.object({ days: z.number().int().min(1).max(30) }),
+  body: z.object({
+    days: z.number().int().min(1).max(30).openapi({
+      description:
+        "Number of days to mute the ticket for, from 1 to 30, counted from now in 24-hour periods.",
+      example: 7,
+    }),
+  }),
   response: status,
   responseDescription: "The caller's watch state",
   errors,
@@ -136,6 +166,8 @@ const unmute = defineQuillsRoute({
   path: "/tickets/{ticketId}/mute",
   operationId: "unmuteQuillsTicket",
   summary: "Unmute a support ticket",
+  description:
+    "Clears the caller's mute on the ticket. Does nothing when the caller doesn't watch it. Requires the `read` permission. Records no event, since a mute is personal state.",
   action: "read",
   params: ticketParams,
   response: status,
@@ -157,19 +189,43 @@ const listWatchers = defineQuillsRoute({
   path: "/tickets/{ticketId}/watchers",
   operationId: "listQuillsTicketWatchers",
   summary: "List a support ticket's watchers",
+  description:
+    "Lists everyone subscribed to the ticket, teammates and customers, oldest subscription first. Returns at most 500 watchers, with no pagination. Requires the `read` permission.",
   action: "read",
   params: ticketParams,
   response: z.object({
-    items: z.array(
-      z.object({
-        principalId: z.string(),
-        reason: z.enum(reasons),
-        mutedUntil: nullableResponseTimestamp,
-        displayName: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
-        teammate: z.boolean(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description: "Principal ID of the watcher (TypeID).",
+            example: "principal_01m8rxs1h9fk3s7qprjefcmm25",
+          }),
+          reason: z.enum(reasons).openapi({
+            description: reasonDescription,
+            example: "assignee",
+          }),
+          mutedUntil: nullableResponseTimestamp.openapi({
+            description: mutedUntilDescription,
+            example: null,
+          }),
+          displayName: z.string().nullable().openapi({
+            description:
+              "Watcher's display name. Null when the principal has none.",
+            example: "Dana Whitaker",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description: "URL of the watcher's avatar. Null when unset.",
+            example: "https://example.com/avatars/dana.png",
+          }),
+          teammate: z.boolean().openapi({
+            description:
+              "Whether the watcher is a teammate (linked to a user) rather than a customer.",
+            example: true,
+          }),
+        }),
+      )
+      .openapi({ description: "Watchers, oldest subscription first." }),
   }),
   responseDescription: "The watchers",
   errors,
@@ -201,21 +257,32 @@ const listWatchers = defineQuillsRoute({
 });
 
 const watcherParams = ticketParams.extend({
-  principalId: flexibleToTypeIdSchema("principal"),
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description: "Principal ID of the watcher. Accepts the TypeID or its UUID.",
+    example: "principal_01m8rxs1h9fk3s7qprjefcmm25",
+  }),
 });
-const changed = z.object({ changed: z.boolean() });
+const changed = z.object({
+  changed: z.boolean().openapi({
+    description:
+      "Whether the call changed anything. False when the person already had (or didn't have) a subscription.",
+    example: true,
+  }),
+});
 
 const addWatcher = defineQuillsRoute({
   method: "put",
   path: "/tickets/{ticketId}/watchers/{principalId}",
   operationId: "addQuillsTicketWatcher",
   summary: "Add a teammate as a support ticket watcher",
-  description: "Only a current member of the workspace can be added.",
+  description: `Subscribes a teammate to the ticket with the \`manual\` reason. Only a principal linked to a current member of the workspace can be added. Idempotent: an existing subscription keeps its reason and mute. ${watchNote} Requires the \`update\` permission. Records a \`ticket.watcher_added\` event when a watcher was added.`,
   action: "update",
   params: watcherParams,
   response: changed,
   responseDescription: "Whether a watcher was added",
-  errors,
+  errors: {
+    404: "Ticket not found or deleted, or the principal isn't a current teammate",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.watcher_added",
@@ -242,11 +309,13 @@ const removeWatcher = defineQuillsRoute({
   path: "/tickets/{ticketId}/watchers/{principalId}",
   operationId: "removeQuillsTicketWatcher",
   summary: "Remove a support ticket watcher",
+  description:
+    "Removes anyone's subscription to the ticket, teammate or customer, whatever its reason. Idempotent. Requires the `update` permission. Records a `ticket.watcher_removed` event when a watcher was removed.",
   action: "update",
   params: watcherParams,
   response: changed,
   responseDescription: "Whether a watcher was removed",
-  errors,
+  errors: { 404: "Ticket not found or deleted, or no such principal" },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.watcher_removed",

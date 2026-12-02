@@ -16,6 +16,13 @@ import { githubRepo } from "../integrations/oauth-providers";
 import { validTarget } from "../integrations/providers";
 import { findTicket, systemMessage, ticketParams } from "./ticket-view";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import {
+  listLinksResponse,
+  linkIssueBody,
+  linkIssueResponse,
+  createIssueBody,
+  createIssueResponse,
+} from "./ticket-external-links-schema";
 
 // A ticket's links to issues in the connected trackers that P7b built (GitHub, GitLab): list, link an
 // existing issue, create a new one, unlink. The issue must be in one of the connection's channels
@@ -23,18 +30,6 @@ import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 // request queues one sync operation per ticket and channel, and the integration worker sends it.
 
 const TRACKERS = ["github", "gitlab"] as const;
-const errors = {
-  400: "The issue reference does not name an issue in this connection's channels",
-  404: "Ticket, connection or link not found",
-};
-const linkView = z.object({
-  id: z.string(),
-  integrationType: z.string(),
-  externalId: z.string(),
-  externalDisplayId: z.string().nullable(),
-  externalUrl: z.string().nullable(),
-  createdAt: z.string(),
-});
 const linkColumns = {
   id: links.id,
   integrationType: links.integrationType,
@@ -130,23 +125,16 @@ const list = defineQuillsRoute({
   operationId: "listQuillsTicketExternalLinks",
   summary: "List a ticket's linked tracker issues",
   description:
-    "The ticket's active links, oldest first (at most 100), and the connected issue trackers with the channels an issue can be linked in or created in.",
+    "Returns the ticket's active issue links, oldest first (at most 100), and the workspace's active GitHub and GitLab connections with the channels (repositories or projects) an issue can be linked in or created in. Callers without the `update` permission who belong to teams only reach tickets assigned to those teams. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   params: ticketParams,
-  response: z.object({
-    links: z.array(linkView),
-    trackers: z.array(
-      z.object({
-        integrationId: z.string(),
-        integrationType: z.string(),
-        name: z.string(),
-        channels: z.array(z.string()),
-      }),
-    ),
-  }),
+  response: listLinksResponse,
   responseDescription: "Links and linkable trackers",
-  errors,
+  errors: {
+    400: "Not returned by this route",
+    404: "Ticket not found, deleted, or hidden from the caller",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,
@@ -193,16 +181,16 @@ const link = defineQuillsRoute({
   operationId: "linkQuillsTicketIssue",
   summary: "Link a ticket to an existing tracker issue",
   description:
-    "GitHub: `owner/repo#12` or the issue URL; GitLab: `<project ID>#12`. The repository or project must be one of the connection's channels. Linking the same issue again changes nothing. No provider call: the reference is not checked remotely.",
+    "Links the ticket to an issue that already exists in a connected tracker. The repository or project must be one of the connection's channels. Linking the same issue again changes nothing. No provider call is made, so the reference isn't checked remotely. A new link posts an internal system note on the ticket. Requires the `update` permission. Records a `ticket.external_linked` event when a link was created.",
   action: "update",
   params: ticketParams,
-  body: z.object({
-    integrationId: flexibleToTypeIdSchema("integration"),
-    issue: z.string().trim().min(1).max(500),
-  }),
-  response: linkView.extend({ changed: z.boolean() }),
+  body: linkIssueBody,
+  response: linkIssueResponse,
   responseDescription: "The link",
-  errors,
+  errors: {
+    400: "The reference doesn't name an issue in one of the connection's channels",
+    404: "Ticket not found or deleted, or no active GitHub or GitLab connection with this ID",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.external_linked",
@@ -270,20 +258,16 @@ const create = defineQuillsRoute({
   operationId: "createQuillsTicketIssue",
   summary: "Create a tracker issue from a ticket",
   description:
-    "Queues the issue for the integration worker, which creates it after this request commits and then links it. One create per ticket and channel: asking again returns the same operation. Follow it in the connection's sync history.",
+    "Queues a new issue for the ticket in a connected tracker. The integration worker creates the issue after this request commits and then links it to the ticket. One create per ticket and channel: asking again returns the same operation instead of queuing another. Follow the operation in the connection's sync history. Requires the `update` permission. Records a `ticket.issue_requested` event when an operation was queued.",
   action: "update",
   params: ticketParams,
-  body: z.object({
-    integrationId: flexibleToTypeIdSchema("integration"),
-    target: z.string().min(1).max(100),
-  }),
-  response: z.object({
-    operationId: z.string(),
-    state: z.string(),
-    changed: z.boolean(),
-  }),
+  body: createIssueBody,
+  response: createIssueResponse,
   responseDescription: "The queued operation",
-  errors,
+  errors: {
+    400: "The target isn't one of the connection's channels",
+    404: "Ticket not found or deleted, or no active GitHub or GitLab connection with this ID",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.issue_requested",
@@ -334,14 +318,26 @@ const unlink = defineQuillsRoute({
   path: "/tickets/{ticketId}/external-links/{linkId}",
   operationId: "unlinkQuillsTicketIssue",
   summary: "Remove a ticket's tracker issue link",
-  description: "The issue itself stays in the tracker.",
+  description:
+    "Deletes the link between the ticket and a tracker issue and posts an internal system note on the ticket. The issue itself stays in the tracker. Requires the `update` permission. Records a `ticket.external_unlinked` event.",
   action: "update",
   params: ticketParams.extend({
-    linkId: flexibleToTypeIdSchema("ticket_external_link"),
+    linkId: flexibleToTypeIdSchema("ticket_external_link").openapi({
+      description: "Link ID (TypeID or UUID).",
+      example: "ticket_external_link_01m8rza3sbferr4fq8ezt1wj7s",
+    }),
   }),
-  response: z.object({ changed: z.boolean() }),
+  response: z.object({
+    changed: z.boolean().openapi({
+      description: "Always true: a missing link is a 404.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a link was removed",
-  errors,
+  errors: {
+    400: "Not returned by this route",
+    404: "Ticket not found or deleted, or the link doesn't belong to it",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.external_unlinked",

@@ -124,9 +124,9 @@ For headless or sandboxed environments where opening a browser is impractical, s
 - Comments: `list_task_comments`, `create_task_comment`, `update_task_comment`, `delete_task_comment`
 - Labels: `list_workspace_labels`, `create_label`, `attach_label_to_task`, `detach_label_from_task`, `delete_label`
 - Task relations: `create_task_relation`, `get_task_relations`, `delete_task_relation`
-- Quills feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_tags`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_update_post_tags`, `quills_list_feedback_signals`, `quills_find_similar_feedback`, `get_task_customer_context`
-- Quills changelog & releases: `quills_draft_changelog`, `quills_list_changelog`, `quills_get_changelog`, `quills_list_changelog_categories`, `quills_create_changelog`, `quills_update_changelog`, `quills_list_releases`, `quills_verify_release`
-- Quills directory: `quills_find_user_by_external_id`
+- Albus feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_tags`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_update_post_tags`, `quills_list_feedback_signals`, `quills_find_similar_feedback`, `get_task_customer_context`
+- Albus changelog & releases: `quills_draft_changelog`, `quills_list_changelog`, `quills_get_changelog`, `quills_list_changelog_categories`, `quills_create_changelog`, `quills_update_changelog`, `quills_list_releases`, `quills_verify_release`
+- Albus directory: `quills_find_user_by_external_id`
 
 Call `list_project_columns` before setting a status: the column slugs it
 returns are the values `create_task` and `update_task_status` accept.
@@ -140,12 +140,12 @@ Call `list_project_custom_fields` for the field IDs and options
 `set_task_custom_field_value` expects. Pass multiselect values as an array of
 options, dates as `YYYY-MM-DD`, and `null` to clear a value.
 
-### Quills tools
+### Albus tools
 
-The `quills_*` tools and `get_task_customer_context` call the Quills teammate API (`/api/quills/{workspaceId}/...`) with your own
+The `quills_*` tools and `get_task_customer_context` call the Albus teammate API (`/api/quills/{workspaceId}/...`) with your own
 credential. They add no server permission:
 
-1. The API checks your workspace membership and your Quills permission (`read`, `create`,
+1. The API checks your workspace membership and your Albus permission (`read`, `create`,
    `update`, `manage_settings`). A Kaneo API key must also have the matching `quills` scope.
 2. A refused or failed call returns `{ "error": "..." }` with the API's message and error code. The credential is
    never part of the result.
@@ -159,7 +159,7 @@ Use them in this order:
    them by customer value: sort by `votes`, `mrr`, `rice`, `score`, `trending` or `stale`, and filter by `minVotes`,
    `minMrrCents`, `segmentId` or `minScore`. Call `quills_get_post` to read one post, or `quills_find_similar_feedback`
    to detect duplicates.
-3. Call `quills_find_user_by_external_id` to resolve a host-app user ID to a Quills principal ID before calling
+3. Call `quills_find_user_by_external_id` to resolve a host-app user ID to an Albus principal ID before calling
    `quills_create_post` (with `authorPrincipalId` and `source`) or `quills_add_proxy_vote`. Use `quills_add_comment`
    (`isPrivate` required), `quills_set_post_status`, or `quills_update_post_tags` (atomic `addTagIds`/`removeTagIds`)
    to update feedback.

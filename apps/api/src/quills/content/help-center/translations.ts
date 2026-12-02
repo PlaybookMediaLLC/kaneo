@@ -1,12 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { KbArticleId, KbCategoryId } from "@kaneo/ids";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../../openapi";
 import {
   helpCenterArticles,
   helpCenterArticleTranslations,
@@ -17,36 +11,20 @@ import { defineQuillsRoute } from "../../framework/define-route";
 import { articleParams } from "./articles";
 import { categoryParams, requireCategory } from "./categories";
 import { locale, notFound, readConfig, type Db } from "./shared";
+import {
+  articleTranslation,
+  articleTranslationBody,
+  articleTranslationList,
+  byLocale,
+  categoryTranslation,
+  categoryTranslationBody,
+  categoryTranslationList,
+} from "./translations-schema";
 
 // Default-locale text stays on the article or category; translations are separate rows, so a
 // translation never changes the base row or its public URL ID. As in the source, any supported
 // locale is accepted, and the statuses list the enabled additional locales.
 
-const articleTranslation = z
-  .object({
-    id: z.string(),
-    locale: z.string(),
-    title: z.string(),
-    description: z.string().nullable(),
-    content: z.string(),
-    status: z.enum(["draft", "published"]).openapi({
-      description:
-        "Independent of the article's own state. Public reads show published translations only.",
-    }),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-  })
-  .openapi("QuillsHelpCenterArticleTranslation");
-const categoryTranslation = z
-  .object({
-    id: z.string(),
-    locale: z.string(),
-    name: z.string(),
-    description: z.string().nullable(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-  })
-  .openapi("QuillsHelpCenterCategoryTranslation");
 const articleColumns = {
   id: helpCenterArticleTranslations.id,
   locale: helpCenterArticleTranslations.locale,
@@ -65,13 +43,6 @@ const categoryColumns = {
   createdAt: helpCenterCategoryTranslations.createdAt,
   updatedAt: helpCenterCategoryTranslations.updatedAt,
 };
-const byLocale = z.object({ locale });
-const statusEntry = <S extends z.ZodType>(status: S) =>
-  z.object({
-    locale: z.string(),
-    status,
-    updatedAt: nullableResponseTimestamp,
-  });
 
 /** A live article, locked against a concurrent delete. */
 async function requireArticle(db: Db, id: KbArticleId) {
@@ -101,16 +72,13 @@ const listArticleTranslations = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/translations",
   operationId: "listQuillsHelpCenterArticleTranslations",
   summary: "List an article's translations and a status per enabled locale",
+  description:
+    "Lists every stored translation of a live article, sorted by locale, including translations for locales that are no longer enabled. `statuses` has one entry per enabled additional locale. Requires the `quills:read` permission.",
   action: "read",
   params: articleParams,
-  response: z.object({
-    translations: z.array(articleTranslation),
-    statuses: z.array(
-      statusEntry(z.enum(["draft", "published", "untranslated"])),
-    ),
-  }),
+  response: articleTranslationList,
   responseDescription: "Translations and locale statuses",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or deleted" },
   handler: async ({ db, params: { articleId } }) => {
     const [found] = await db
       .select({ id: helpCenterArticles.id })
@@ -148,18 +116,13 @@ const saveArticleTranslation = defineQuillsRoute({
   operationId: "saveQuillsHelpCenterArticleTranslation",
   summary: "Create or replace an article translation",
   description:
-    "A new translation starts as a draft; saving keeps the current status. The article and its URL ID do not change.",
+    "Creates or replaces the translation of a live article in one locale. Any supported locale is accepted, enabled or not. A new translation starts as a draft; replacing one keeps its status. The article and its URL ID do not change. Records a `help_center.article_translation_saved` event. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
-  body: z.object({
-    locale,
-    title: z.string().trim().max(200),
-    description: z.string().trim().max(300).nullable().optional(),
-    content: z.string().max(100000),
-  }),
+  body: articleTranslationBody,
   response: articleTranslation,
   responseDescription: "The saved translation",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or deleted" },
   event: ({ params }, result) => ({
     type: "help_center.article_translation_saved",
     entityType: "article",
@@ -196,12 +159,22 @@ const setArticleTranslationStatus = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/translations/status",
   operationId: "setQuillsHelpCenterArticleTranslationStatus",
   summary: "Publish or unpublish an article translation",
+  description:
+    "Sets the status of an existing translation of a live article. Visitors see a published translation only while the article is published and the locale is enabled. Records a `help_center.article_translation_status_changed` event. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
-  body: z.object({ locale, status: z.enum(["draft", "published"]) }),
+  body: z.object({
+    locale,
+    status: z.enum(["draft", "published"]).openapi({
+      description:
+        "`draft`: hide the translation from visitors. `published`: show it to visitors.",
+    }),
+  }),
   response: articleTranslation,
   responseDescription: "The translation",
-  errors: { 404: "Article or translation not found" },
+  errors: {
+    404: "Article not found or deleted, or it has no translation in the locale",
+  },
   event: ({ params }, result) => ({
     type: "help_center.article_translation_status_changed",
     entityType: "article",
@@ -225,12 +198,25 @@ const deleteArticleTranslation = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/translations",
   operationId: "deleteQuillsHelpCenterArticleTranslation",
   summary: "Delete an article translation",
+  description:
+    "Deletes a live article's translation in one locale for good; visitors in that locale no longer see the article. Records a `help_center.article_translation_deleted` event. Requires the `quills:delete` permission.",
   action: "delete",
   params: articleParams,
   query: byLocale,
-  response: z.object({ id: z.string(), locale: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted translation",
+      example: "kb_article_translation_01jd3a1b3c5d7e9f1g3h5j7k9m",
+    }),
+    locale: z.string().openapi({
+      description: "Locale code of the deleted translation",
+      example: "fr",
+    }),
+  }),
   responseDescription: "The deleted translation",
-  errors: { 404: "Article or translation not found" },
+  errors: {
+    404: "Article not found or deleted, or it has no translation in the locale",
+  },
   event: ({ params, query }) => ({
     type: "help_center.article_translation_deleted",
     entityType: "article",
@@ -257,15 +243,12 @@ const listCategoryTranslations = defineQuillsRoute({
   operationId: "listQuillsHelpCenterCategoryTranslations",
   summary: "List a category's translations and a status per enabled locale",
   description:
-    "A category counts as translated when its translated name is not empty.",
+    "Lists every stored translation of a live category, sorted by locale, including translations for locales that are no longer enabled. `statuses` has one entry per enabled additional locale; a category counts as translated when its translated name is not empty. Requires the `quills:read` permission.",
   action: "read",
   params: categoryParams,
-  response: z.object({
-    translations: z.array(categoryTranslation),
-    statuses: z.array(statusEntry(z.enum(["translated", "untranslated"]))),
-  }),
+  response: categoryTranslationList,
   responseDescription: "Translations and locale statuses",
-  errors: { 404: "Category not found" },
+  errors: { 404: "Category not found or deleted" },
   handler: async ({ db, params: { categoryId } }) => {
     const [found] = await db
       .select({ id: helpCenterCategories.id })
@@ -304,16 +287,14 @@ const saveCategoryTranslation = defineQuillsRoute({
   path: "/help-center/categories/{categoryId}/translations",
   operationId: "saveQuillsHelpCenterCategoryTranslation",
   summary: "Create or replace a category translation",
+  description:
+    "Creates or replaces the translation of a live category in one locale. Any supported locale is accepted, enabled or not. Category translations have no status: a category shows in a locale once its translated name is not empty. Records a `help_center.category_translation_saved` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: categoryParams,
-  body: z.object({
-    locale,
-    name: z.string().trim().max(200),
-    description: z.string().trim().max(2000).nullable().optional(),
-  }),
+  body: categoryTranslationBody,
   response: categoryTranslation,
   responseDescription: "The saved translation",
-  errors: { 404: "Category not found" },
+  errors: { 404: "Category not found or deleted" },
   event: ({ params }, result) => ({
     type: "help_center.category_translation_saved",
     entityType: "help_center_category",
@@ -344,12 +325,25 @@ const deleteCategoryTranslation = defineQuillsRoute({
   path: "/help-center/categories/{categoryId}/translations",
   operationId: "deleteQuillsHelpCenterCategoryTranslation",
   summary: "Delete a category translation",
+  description:
+    "Deletes a live category's translation in one locale for good; the category is then hidden in that locale. Records a `help_center.category_translation_deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: categoryParams,
   query: byLocale,
-  response: z.object({ id: z.string(), locale: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted translation",
+      example: "kb_category_translation_01jd3b2c4d6e8f0g2h4j6k8m0n",
+    }),
+    locale: z.string().openapi({
+      description: "Locale code of the deleted translation",
+      example: "fr",
+    }),
+  }),
   responseDescription: "The deleted translation",
-  errors: { 404: "Category or translation not found" },
+  errors: {
+    404: "Category not found or deleted, or it has no translation in the locale",
+  },
   event: ({ params, query }) => ({
     type: "help_center.category_translation_deleted",
     entityType: "help_center_category",

@@ -111,7 +111,9 @@ export type Viewer = {
 /** The locale query every public help-center read takes. */
 export const localeQuery = {
   locale: locale.optional().openapi({
-    description: "The default locale (en) when left out",
+    description:
+      "The locale to read: `en` (the default) or an enabled additional locale. The default locale (en) when left out. A supported locale that is not enabled answers 404.",
+    example: "fr",
   }),
 };
 
@@ -129,6 +131,7 @@ export const uiLocale = z
     type: "string",
     description:
       "A BCP-47 tag; an unsupported or disabled locale reads the default locale",
+    example: "pt-BR",
   });
 
 /**
@@ -195,20 +198,47 @@ export const collectionPath = (code: string, urlId: number, slug: string) =>
 
 export const publicCategory = z
   .object({
-    id: z.string(),
-    urlId: z.number(),
-    slug: z.string(),
-    name: z.string(),
-    description: z.string().nullable(),
-    icon: z.string().nullable(),
+    id: z.string().openapi({
+      description: "Category ID",
+      example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    urlId: z.number().openapi({
+      description: "Public numeric ID in help-center URLs. It never changes.",
+      example: 12,
+    }),
+    slug: z.string().openapi({
+      description: "URL slug of the category",
+      example: "billing",
+    }),
+    name: z.string().openapi({
+      description: "Category name in the response locale",
+      example: "Billing",
+    }),
+    description: z.string().nullable().openapi({
+      description:
+        "Category description in the response locale; null when empty",
+      example: "Invoices, payment methods and plan changes",
+    }),
+    icon: z.string().nullable().openapi({
+      description: "Icon shown with the category, as stored; null when not set",
+    }),
     parentId: z.string().nullable().openapi({
       description: "Null at the top level and when the parent is not public",
+      example: null,
     }),
     articleCount: z.number().openapi({
       description: "Public articles here and in public subcategories",
+      example: 9,
     }),
-    path: z.string(),
-    updatedAt: responseTimestamp,
+    path: z.string().openapi({
+      description:
+        "Help-center path of the collection page in the response locale",
+      example: "/hc/en/collections/12-billing",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "When the category was last changed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
   })
   .openapi("QuillsPublicHelpCenterCategory");
 
@@ -292,28 +322,86 @@ export const publishedTranslation = (code: string) =>
 
 export const articleSummary = z
   .object({
-    id: z.string(),
-    urlId: z.number(),
-    slug: z.string(),
-    title: z.string(),
-    description: z.string().nullable(),
-    path: z.string(),
-    publishedAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-    author: z
-      .object({ name: z.string(), avatarUrl: z.string().nullable() })
-      .nullable(),
-    category: z.object({
-      id: z.string(),
-      urlId: z.number(),
-      slug: z.string(),
-      name: z.string(),
+    id: z.string().openapi({
+      description: "Article ID",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
     }),
+    urlId: z.number().openapi({
+      description: "Public numeric ID in help-center URLs. It never changes.",
+      example: 42,
+    }),
+    slug: z.string().openapi({
+      description: "URL slug of the article",
+      example: "reset-your-password",
+    }),
+    title: z.string().openapi({
+      description: "Title in the response locale",
+      example: "Reset your password",
+    }),
+    description: z.string().nullable().openapi({
+      description: "Short summary in the response locale; null when empty",
+      example: "Get back into your account in two minutes",
+    }),
+    path: z.string().openapi({
+      description:
+        "Help-center path of the article page in the response locale",
+      example: "/hc/en/articles/42-reset-your-password",
+    }),
+    publishedAt: responseTimestamp.openapi({
+      description: "When the article was published",
+      example: "2026-11-19T10:00:00.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description:
+        "When the article was last changed; in another locale, when its translation was last changed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
+    author: z
+      .object({
+        name: z.string().openapi({
+          description: "Display name of the teammate who wrote the article",
+          example: "Ada Park",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description: "Avatar image URL; null when the author has none",
+          example: "https://example.com/avatars/ada.png",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The teammate who wrote the article, by name only; null when unknown or not a teammate",
+      }),
+    category: z
+      .object({
+        id: z.string().openapi({
+          description: "Category ID",
+          example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        }),
+        urlId: z.number().openapi({
+          description: "Public numeric ID of the category in help-center URLs",
+          example: 12,
+        }),
+        slug: z.string().openapi({
+          description: "URL slug of the category",
+          example: "account",
+        }),
+        name: z.string().openapi({
+          description:
+            "Category name in the response locale, or the default name when it has no translation",
+          example: "Account",
+        }),
+      })
+      .openapi({ description: "The category the article is filed in" }),
   })
   .openapi("QuillsPublicHelpCenterArticleSummary");
 export const publicArticle = articleSummary
   .extend({
-    content: z.string().openapi({ description: "Markdown" }),
+    content: z.string().openapi({
+      description: "Markdown body in the response locale",
+      example:
+        "## Steps\n\n1. Open **Sign in**.\n2. Choose **Forgot password**.",
+    }),
   })
   .openapi("QuillsPublicHelpCenterArticle");
 

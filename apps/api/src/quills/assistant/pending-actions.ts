@@ -1,24 +1,20 @@
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
-import {
-  ASSISTANT_PENDING_ACTION_STATUSES,
-  assistantPendingActions,
-} from "../../database/quills/schema/assistant-pending-actions";
+import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { assistantPendingActions } from "../../database/quills/schema/assistant-pending-actions";
 import { assistantToolCalls } from "../../database/quills/schema/assistant-tool-calls";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
-import { webhookEvent } from "../framework/webhook-config";
 import { findConversation } from "../support/conversation-model";
 import { connectorCall, isConnectorTool, liveTool } from "./connector-tools";
 import { verifyApprovalToken } from "./ai/tool";
 import { isWriteTool, writeTools } from "./tools";
+import {
+  actionSchema,
+  changeSchema,
+  decisionBody,
+  listQuery,
+  params,
+} from "./pending-actions-schema";
 
 // Actions the assistant proposed. Approval runs the tool in the approver's request: the route
 // checks the approver's quills:update (and API-key scope), which is every write tool's action,
@@ -26,44 +22,6 @@ import { isWriteTool, writeTools } from "./tools";
 // same change event. A rejected, expired or decided action never runs. A connector action
 // reaches no network here: approval sets it `approved`, and the worker runs it once.
 
-const params = z.object({
-  actionId: flexibleToTypeIdSchema("assistant_action"),
-});
-const previewValueSchema = z
-  .union([z.string(), z.number(), z.boolean()])
-  .nullable();
-const previewDiffSchema = z
-  .object({
-    targetType: z.enum(["conversation", "ticket", "connector"]),
-    targetId: z.string().nullable(),
-    fields: z.array(
-      z.object({
-        field: z.string(),
-        before: previewValueSchema,
-        after: previewValueSchema,
-      }),
-    ),
-    recordCount: z.number().int(),
-  })
-  .nullable();
-const actionSchema = z.object({
-  id: z.string(),
-  toolName: z.string(),
-  summary: z.string(),
-  previewDiff: previewDiffSchema,
-  procedureId: z.string().nullable(),
-  originRole: z.string(),
-  status: z.enum(ASSISTANT_PENDING_ACTION_STATUSES),
-  conversationId: z.string().nullable(),
-  ticketId: z.string().nullable(),
-  requestedById: z.string().nullable(),
-  decidedById: z.string().nullable(),
-  error: z.string().nullable(),
-  proposedAt: responseTimestamp,
-  expiresAt: responseTimestamp,
-  decidedAt: nullableResponseTimestamp,
-  executedAt: nullableResponseTimestamp,
-});
 const columns = {
   id: assistantPendingActions.id,
   toolName: assistantPendingActions.toolName,
@@ -85,8 +43,8 @@ const columns = {
 type ActionId = z.output<typeof params>["actionId"];
 const notFound = () => new HTTPException(404, { message: "Action not found" });
 const errors = {
-  404: "Action or its conversation not found",
-  409: "The action was decided, expired or cannot run",
+  404: "No proposed action with this ID in the workspace, or its conversation no longer exists",
+  409: "The action was already decided or expired, the approval token is missing, invalid or used, or the tool can no longer run (unknown tool, invalid arguments, or a connector that no longer offers it)",
 };
 
 /** A live proposal, locked for the decision. 409 once decided or expired. */
@@ -130,15 +88,15 @@ const listActions = defineQuillsRoute({
   path: "/assistant/pending-actions",
   operationId: "listQuillsAssistantPendingActions",
   summary: "List the actions the assistant proposed",
-  description: "Newest first. Filter by status, conversation or ticket.",
+  description:
+    "Lists actions that the assistant proposed, newest first. Filters combine with AND. Requires the `read` permission.",
   action: "read",
-  query: z.object({
-    status: z.enum(ASSISTANT_PENDING_ACTION_STATUSES).optional(),
-    conversationId: flexibleToTypeIdSchema("conversation").optional(),
-    ticketId: flexibleToTypeIdSchema("ticket").optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+  query: listQuery,
+  response: z.object({
+    items: z.array(actionSchema).openapi({
+      description: "The matching actions, most recently proposed first",
+    }),
   }),
-  response: z.object({ items: z.array(actionSchema) }),
   responseDescription: "The actions",
   handler: async ({ db, query }) => {
     const where: (SQL | undefined)[] = [
@@ -163,11 +121,13 @@ const getAction = defineQuillsRoute({
   path: "/assistant/pending-actions/{actionId}",
   operationId: "getQuillsAssistantPendingAction",
   summary: "Get one proposed action",
+  description:
+    "Returns one action that the assistant proposed, with its preview and status. Requires the `read` permission.",
   action: "read",
   params,
   response: actionSchema,
   responseDescription: "The action",
-  errors: { 404: "Action not found" },
+  errors: { 404: "No proposed action with this ID in the workspace" },
   handler: async ({ db, params }) => {
     const [row] = await db
       .select(columns)
@@ -176,13 +136,6 @@ const getAction = defineQuillsRoute({
     if (!row) throw notFound();
     return row;
   },
-});
-
-const changeSchema = z.object({
-  type: webhookEvent,
-  entityType: z.enum(["conversation", "conversation_message"]),
-  entityId: z.string(),
-  payload: z.array(z.object({ key: z.string(), value: z.string() })),
 });
 
 async function executeApproval(
@@ -264,10 +217,15 @@ const approveAction = defineQuillsRoute({
   operationId: "approveQuillsAssistantAction",
   summary: "Approve and run a proposed action",
   description:
-    "Needs quills:update, the permission of every write tool. A built-in tool runs now, in this request, through the same domain checks as the teammate's own route; its change event names the approver. A failed check (for example a missing required attribute) leaves the action proposed. A connector tool's action becomes `approved` here when its connector still offers the tool and the arguments fit its schema; a worker then calls the tool once and sets the action `executed` or `failed`.",
+    "Approves a proposed action. Requires the `update` permission, the permission of every write tool. A built-in tool runs now, in this request, through the same domain checks as the teammate's own route; its change event names the approver. A failed check (for example a missing required attribute) leaves the action proposed. A connector tool's action becomes `approved` here when its connector still offers the tool and the arguments fit its schema; a worker then calls the tool once and sets the action `executed` or `failed`. Records the tool's change event (with `assistantActionId` in its payload) or, when nothing changed or for a connector action, an `assistant_action.approved` event. A decided or expired action returns 409, so a repeated approval never runs twice. An action that has an approval token must be approved through the decision route.",
   action: "update",
   params,
-  response: z.object({ action: actionSchema, change: changeSchema.nullable() }),
+  response: z.object({
+    action: actionSchema.openapi({
+      description: "The action after the approval",
+    }),
+    change: changeSchema.nullable(),
+  }),
   responseDescription:
     "The executed action and the change it made, or an approved connector action that a worker runs next",
   errors,
@@ -299,12 +257,15 @@ const rejectAction = defineQuillsRoute({
   operationId: "rejectQuillsAssistantAction",
   summary: "Reject a proposed action",
   description:
-    "Needs quills:update, as an approval does. The action never runs.",
+    "Rejects a proposed action; it never runs. Requires the `update` permission, as an approval does. Records an `assistant_action.rejected` event. An action that has an approval token must be decided through the decision route.",
   action: "update",
   params,
   response: actionSchema,
   responseDescription: "The rejected action",
-  errors: { 404: "Action not found", 409: "The action was decided or expired" },
+  errors: {
+    404: "No proposed action with this ID in the workspace",
+    409: "The action was already decided or expired, or it needs an approval token",
+  },
   event: ({ params }) => ({
     type: "assistant_action.rejected",
     entityType: "assistant_action",
@@ -332,15 +293,16 @@ const decideAction = defineQuillsRoute({
   operationId: "decideQuillsAssistantAction",
   summary: "Approve or reject a proposed action with optional single-use token",
   description:
-    "Unified decision endpoint (#300): validates single-use approvalToken when supplied, enforces expiry (15m TTL), and executes or rejects atomically.",
+    "Approves or rejects a proposed action in one call. An action created with an approval token requires that token, and the token works once; an action without one rejects any token. A proposal expires 15 minutes after it is made. Approval behaves like the approve route: a built-in tool runs in this request and a connector action becomes `approved` for a worker. Records the tool's change event, `assistant_action.approved` or `assistant_action.rejected`. Requires the `update` permission.",
   action: "update",
   params,
-  body: z.object({
-    decision: z.enum(["approve", "reject"]),
-    approvalToken: z.string().min(1).max(256).optional(),
-    reason: z.string().trim().max(500).optional(),
+  body: decisionBody,
+  response: z.object({
+    action: actionSchema.openapi({
+      description: "The action after the decision",
+    }),
+    change: changeSchema.nullable(),
   }),
-  response: z.object({ action: actionSchema, change: changeSchema.nullable() }),
   responseDescription: "The decided action and any resulting domain change",
   errors,
   event: ({ params, body }, result) =>

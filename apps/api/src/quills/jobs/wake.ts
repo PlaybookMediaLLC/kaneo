@@ -10,7 +10,7 @@ const wake = defineQuillsRoute({
   method: "post",
   path: "/job-wake",
   operationId: "wakeQuillsJobs",
-  summary: "Run one pass of the Quills job loop",
+  summary: "Run one pass of the Albus job loop",
   action: "manage_settings",
   response: z.object({ degraded: z.boolean() }),
   responseDescription:

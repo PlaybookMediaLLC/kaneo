@@ -138,46 +138,96 @@ const checkDraft = defineQuillsRoute({
   method: "post",
   path: "/conversations/{conversationId}/check-draft",
   operationId: "checkQuillsConversationDraft",
-  summary: "Check a teammate draft against facts the customer already provided",
+  summary: "Check a draft for details the customer already gave",
   description:
-    "Deterministic check (#309) that flags when a draft asks for details (email, order/invoice ID, URL, error code, browser/OS) already supplied by the visitor.",
+    "Checks a teammate's reply draft for questions about details the customer already shared, so the teammate doesn't ask again. Scans the customer's latest 50 messages (not deleted) for an email address, an order, invoice or account reference, a URL, an error code and a browser or operating system, keeping the earliest match of each kind. A warning is returned when the draft asks for one of those details and a match exists. Pattern matching on English phrasing only; no AI is involved. Writes nothing. Requires the `read` permission.",
   action: "read",
   params: conversationParams,
   body: z.object({
-    draft: z.string().trim().min(1).max(10_000),
+    draft: z.string().trim().min(1).max(10_000).openapi({
+      description:
+        "Reply draft to check, as plain text. Trimmed; 1 to 10,000 characters.",
+      example:
+        "Thanks for reaching out! What's your email so I can look up the account?",
+    }),
   }),
   response: z.object({
-    warnings: z.array(
-      z.object({
-        kind: z.enum([
-          "email",
-          "order_or_invoice_id",
-          "url",
-          "error_code",
-          "browser_or_os",
-        ]),
-        message: z.string(),
-        alreadyProvidedInMessageId: z.string(),
-        snippet: z.string(),
+    warnings: z
+      .array(
+        z.object({
+          kind: z
+            .enum([
+              "email",
+              "order_or_invoice_id",
+              "url",
+              "error_code",
+              "browser_or_os",
+            ])
+            .openapi({
+              description:
+                "Kind of detail the draft asks for again. `email`: an email address. `order_or_invoice_id`: an order, invoice, subscription or account reference. `url`: a web address. `error_code`: an error code or HTTP error status. `browser_or_os`: a browser or operating system name.",
+              example: "email",
+            }),
+          message: z.string().openapi({
+            description:
+              "Readable warning that names the detail and its value.",
+            example:
+              "Customer already provided their email address (dana@example.com)",
+          }),
+          alreadyProvidedInMessageId: z.string().openapi({
+            description: "ID of the customer message the detail was found in.",
+            example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+          }),
+          snippet: z.string().openapi({
+            description: "First 140 characters of that message.",
+            example:
+              "Hi, I'm dana@example.com and I can't sign in since this morning.",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "One warning per kind of detail that the draft asks for and the customer already gave. Empty when there's none.",
       }),
-    ),
-    providedFacts: z.array(
-      z.object({
-        kind: z.enum([
-          "email",
-          "order_or_invoice_id",
-          "url",
-          "error_code",
-          "browser_or_os",
-        ]),
-        value: z.string(),
-        messageId: z.string(),
-        snippet: z.string(),
+    providedFacts: z
+      .array(
+        z.object({
+          kind: z
+            .enum([
+              "email",
+              "order_or_invoice_id",
+              "url",
+              "error_code",
+              "browser_or_os",
+            ])
+            .openapi({
+              description:
+                "Kind of detail. `email`: an email address. `order_or_invoice_id`: an order, invoice, subscription or account reference. `url`: a web address. `error_code`: an error code or HTTP error status. `browser_or_os`: a browser or operating system name.",
+              example: "email",
+            }),
+          value: z.string().openapi({
+            description: "The detail as it appears in the message.",
+            example: "dana@example.com",
+          }),
+          messageId: z.string().openapi({
+            description: "ID of the customer message the detail was found in.",
+            example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+          }),
+          snippet: z.string().openapi({
+            description: "First 140 characters of that message.",
+            example:
+              "Hi, I'm dana@example.com and I can't sign in since this morning.",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Details found in the customer's messages, at most one per kind, whether or not the draft asks for them.",
       }),
-    ),
   }),
-  responseDescription: "Duplicate-ask warnings and extracted customer facts",
-  errors: { 404: "Conversation not found" },
+  responseDescription:
+    "Repeat-question warnings and the details the customer already gave",
+  errors: { 404: "The conversation doesn't exist in this workspace" },
   event: { none: "Read-only draft inspection writes nothing" },
   handler: async ({ db, params, body }) => {
     const conv = await findConversation(db, params.conversationId);

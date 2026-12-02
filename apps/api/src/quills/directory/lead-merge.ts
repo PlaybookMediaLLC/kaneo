@@ -161,13 +161,33 @@ const mergeLead = defineQuillsRoute({
   operationId: "mergeQuillsLeadIntoUser",
   summary: "Merge a lead into an identified customer",
   description:
-    "Moves the lead's activity to the customer and removes the lead, in one transaction.",
+    "Moves the lead's activity to an identified customer and deletes the lead's profile and principal, in one transaction. It can't be undone. The lead's posts, comments, votes, reactions, conversations, messages, tickets, subscriptions, notifications, page views, devices, user tags, survey responses and other activity move to the customer; a lead row that would collide with one the customer already has (a vote on the same post, the same reaction, the same tag) is dropped and the customer's row wins, with vote and rating counts adjusted. Notification preferences are combined so an opt-out on either side wins. Manual segment memberships move to the customer; dynamic ones are dropped until the next evaluation. The customer's empty contact email, company and block are filled from the lead. Requires the `update` permission. Records a `user.lead_merged` event.",
   action: "update",
-  params: z.object({ principalId: flexibleToTypeIdSchema("principal") }),
-  body: z.object({ targetPrincipalId: flexibleToTypeIdSchema("principal") }),
-  response: z.object({ principalId: z.string() }),
+  params: z.object({
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the lead to merge: an anonymous visitor of this workspace. Accepts the TypeID or its UUID.",
+      example: "principal_01m8rz9gc9fztr3vb2c7z8rnwv",
+    }),
+  }),
+  body: z.object({
+    targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the identified customer that receives the lead's activity. Accepts the TypeID or its UUID. Must differ from the lead.",
+      example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+    }),
+  }),
+  response: z.object({
+    principalId: z.string().openapi({
+      description:
+        "Principal ID of the customer that now holds the lead's activity.",
+      example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+    }),
+  }),
   responseDescription: "The customer that now holds the lead's activity",
-  errors: { 404: "Lead or customer not found" },
+  errors: {
+    404: "Lead or customer not found: the path ID isn't a lead of this workspace, the target isn't an identified customer, or both IDs are the same",
+  },
   event: ({ params }, result) => ({
     type: "user.lead_merged",
     entityType: "principal",

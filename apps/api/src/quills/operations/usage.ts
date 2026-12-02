@@ -13,15 +13,26 @@ const usage = defineQuillsRoute({
   method: "get",
   path: "/operations/usage",
   operationId: "getQuillsUsage",
-  summary: "Get the workspace's Quills usage totals",
+  summary: "Get the workspace's Albus usage totals",
   description:
-    "AI tokens of successful chat completions in the current UTC month, and live posts and boards on boards the caller can see. Test customers' posts are not counted.",
+    "Returns usage totals: AI tokens of successful chat completions in the current UTC month, and live posts and boards on boards the caller can see. Test customers' posts are not counted. Seats and invitations are workspace membership and are not included. Requires the `manage_settings` permission.",
   action: "manage_settings",
   load: loadProjects,
   response: z.object({
-    aiTokensThisMonth: z.number(),
-    postCount: z.number(),
-    boardCount: z.number(),
+    aiTokensThisMonth: z.number().openapi({
+      description:
+        "Total tokens of successful AI chat completions since the start of the current month (UTC)",
+      example: 184250,
+    }),
+    postCount: z.number().openapi({
+      description:
+        "Posts that are not deleted, on live boards the caller can see, excluding test customers' posts",
+      example: 412,
+    }),
+    boardCount: z.number().openapi({
+      description: "Live boards the caller can see",
+      example: 6,
+    }),
   }),
   responseDescription: "Usage totals",
   // A count of AI tokens, not a credential.

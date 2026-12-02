@@ -172,7 +172,7 @@ const list = async (user: string, query = "") =>
 const ids = (body: { items: { id: string }[] }) =>
   body.items.map((item) => item.id);
 
-describe.skipIf(!url)("Quills feedback signals", () => {
+describe.skipIf(!url)("Albus feedback signals", () => {
   let board: BoardId;
   let post: PostId;
   let member: string;

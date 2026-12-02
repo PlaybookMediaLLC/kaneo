@@ -27,7 +27,10 @@ import {
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
 
 const articleParams = z.object({
-  articleId: flexibleToTypeIdSchema("article"),
+  articleId: flexibleToTypeIdSchema("article").openapi({
+    description: "Article ID: an `article_` TypeID or its UUID",
+    example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+  }),
 });
 
 const STALE_REASONS = [
@@ -39,29 +42,85 @@ const STALE_REASONS = [
 ] as const;
 
 const linkInputSchema = z.object({
-  targetKind: z.enum(["changelog", "post", "url"]),
-  targetId: z.string().trim().min(1).max(500),
+  targetKind: z.enum(["changelog", "post", "url"]).openapi({
+    description:
+      "What the article documents. `changelog`: a changelog entry; publishing it flags the article as stale. `post`: a feedback post; publishing a changelog entry that links the post flags the article as stale. `url`: an external http or https page, kept for reference.",
+  }),
+  targetId: z.string().trim().min(1).max(500).openapi({
+    description:
+      "The linked target: a changelog entry ID, a post ID, or an absolute http(s) URL, up to 500 characters",
+    example: "changelog_01jd3y2z4a6b8c0d2e4f6g8h0j",
+  }),
 });
 
 const linkViewSchema = linkInputSchema.extend({
-  id: z.string(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "ID of the link",
+    example: "7d0f6a2e-4b1c-4e8a-9f3d-2c5b8e1a7f60",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the link was saved",
+    example: "2026-11-18T14:32:05.000Z",
+  }),
 });
 
 const freshnessArticleSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  title: z.string(),
-  ownerId: z.string().nullable(),
-  ownerName: z.string().nullable(),
-  reviewBy: nullableResponseTimestamp,
-  lastReviewedAt: nullableResponseTimestamp,
-  staleReason: z.string().nullable(),
-  staleDetails: z.string().nullable(),
-  staleFlaggedAt: nullableResponseTimestamp,
-  helpfulCount: z.number(),
-  notHelpfulCount: z.number(),
-  links: z.array(linkViewSchema),
+  id: z.string().openapi({
+    description: "Article ID",
+    example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+  }),
+  slug: z.string().openapi({
+    description: "URL slug of the article",
+    example: "reset-your-password",
+  }),
+  title: z.string().openapi({
+    description: "Title in the default locale",
+    example: "Reset your password",
+  }),
+  ownerId: z.string().nullable().openapi({
+    description:
+      "Principal ID of the teammate responsible for keeping the article current; null when unassigned",
+    example: "principal_01jd3v5w7x9y1z3a5b7c9d1e3f",
+  }),
+  ownerName: z.string().nullable().openapi({
+    description: "Display name of the owner; null when unassigned",
+    example: "Ada Park",
+  }),
+  reviewBy: nullableResponseTimestamp.openapi({
+    description:
+      "When the article is due for review; null when no review is scheduled. A background sweep flags the article as stale (`review_overdue`) once this passes.",
+    example: "2027-02-16T14:32:05.000Z",
+  }),
+  lastReviewedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When a teammate last marked the article as reviewed; null if never",
+    example: "2026-11-18T14:32:05.000Z",
+  }),
+  staleReason: z.string().nullable().openapi({
+    description:
+      "Why the article is flagged as stale; null when not flagged. `manual`: a teammate's judgment. `product_change`: the product changed. `review_overdue`: the review date passed. `unhelpful_spike`: at least 40% of at least 5 votes since the last review were not helpful. `changelog_published`: a linked changelog entry, or one linking a linked post, was published. The automatic checks set the last three; a teammate can set any of them.",
+    example: "review_overdue",
+  }),
+  staleDetails: z.string().nullable().openapi({
+    description: "Free-text detail about the stale flag; null when none",
+    example: "Scheduled review date passed",
+  }),
+  staleFlaggedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the article was flagged as stale; null when not flagged. A flagged article is left out of AI answer sources until it is marked reviewed.",
+    example: "2026-11-25T03:00:00.000Z",
+  }),
+  helpfulCount: z.number().openapi({
+    description: 'Number of current "helpful" votes',
+    example: 27,
+  }),
+  notHelpfulCount: z.number().openapi({
+    description: 'Number of current "not helpful" votes',
+    example: 3,
+  }),
+  links: z.array(linkViewSchema).openapi({
+    description: "Changelog entries, posts and URLs the article documents",
+  }),
 });
 
 async function loadArticleFreshness(db: Database, articleIds: string[]) {
@@ -179,10 +238,13 @@ const reviewQueue = defineQuillsRoute({
   operationId: "listQuillsHelpCenterReviewQueue",
   summary: "List stale and overdue help-center articles needing review",
   description:
-    "Returns live articles flagged as stale or whose review_by date has passed, ordered by staleness and review deadline.",
+    "Lists live articles in any publish state that are flagged as stale or whose `reviewBy` date has passed, up to `limit`. Flagged articles come first, oldest flag first, then the others by review date, earliest first. There is no paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    ownerId: flexibleToTypeIdSchema("principal").optional(),
+    ownerId: flexibleToTypeIdSchema("principal").optional().openapi({
+      description: "Only articles owned by this teammate principal",
+      example: "principal_01jd3v5w7x9y1z3a5b7c9d1e3f",
+    }),
     includeAll: z
       .preprocess(
         (v) =>
@@ -193,11 +255,20 @@ const reviewQueue = defineQuillsRoute({
               : v,
         z.boolean(),
       )
-      .default(false),
-    limit: pagingNumber(1, 100, 50),
+      .default(false)
+      .openapi({
+        description:
+          "`true` or `1`: every live article, not only stale or overdue ones. Default `false`.",
+      }),
+    limit: pagingNumber(1, 100, 50).openapi({
+      description: "Maximum number of articles to return",
+      example: 50,
+    }),
   }),
   response: z.object({
-    items: z.array(freshnessArticleSchema),
+    items: z.array(freshnessArticleSchema).openapi({
+      description: "Articles needing review, in queue order",
+    }),
   }),
   responseDescription: "Articles in the freshness review queue",
   handler: async ({ db, query }) => {
@@ -241,13 +312,34 @@ const updateFreshness = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/freshness",
   operationId: "updateQuillsHelpCenterArticleFreshness",
   summary: "Set a help-center article's owner, review date and linked entities",
+  description:
+    "Changes the fields that are sent; send at least one. `links` replaces the whole link list (duplicates are dropped). URL links must be absolute http or https URLs, otherwise 400. Existing stale flags are left as they are. Records a `help_center.article_freshness_updated` event. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
   body: z
     .object({
-      ownerId: flexibleToTypeIdSchema("principal").nullable().optional(),
-      reviewBy: z.iso.datetime({ offset: true }).max(64).nullable().optional(),
-      links: z.array(linkInputSchema).max(20).optional(),
+      ownerId: flexibleToTypeIdSchema("principal")
+        .nullable()
+        .optional()
+        .openapi({
+          description:
+            "Principal ID of a teammate to own the article; null removes the owner",
+          example: "principal_01jd3v5w7x9y1z3a5b7c9d1e3f",
+        }),
+      reviewBy: z.iso
+        .datetime({ offset: true })
+        .max(64)
+        .nullable()
+        .optional()
+        .openapi({
+          description:
+            "When the article is due for review, as an ISO 8601 date-time with an offset; null clears it",
+          example: "2027-02-16T09:00:00Z",
+        }),
+      links: z.array(linkInputSchema).max(20).optional().openapi({
+        description:
+          "The complete new list of linked changelog entries, posts and URLs, up to 20. An empty array removes every link.",
+      }),
     })
     .refine(
       (b) =>
@@ -258,7 +350,9 @@ const updateFreshness = defineQuillsRoute({
     ),
   response: freshnessArticleSchema,
   responseDescription: "Updated article freshness metadata",
-  errors: { 404: "Article or owner not found" },
+  errors: {
+    404: "Article not found or deleted, or `ownerId` is not a teammate principal",
+  },
   event: ({ params }) => ({
     type: "help_center.article_freshness_updated",
     entityType: "article",
@@ -348,14 +442,19 @@ const markReviewed = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/mark-reviewed",
   operationId: "markQuillsHelpCenterArticleReviewed",
   summary: "Mark a help-center article as reviewed and clear staleness flags",
+  description:
+    "Sets `lastReviewedAt` to now, schedules the next review `nextReviewDays` days from now and clears the stale flag, which returns the article to AI answer sources. Votes cast before this review no longer count toward an `unhelpful_spike` flag. Records a `help_center.article_reviewed` event. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
   body: z.object({
-    nextReviewDays: z.number().int().min(1).max(730),
+    nextReviewDays: z.number().int().min(1).max(730).openapi({
+      description: "Days from now until the next review is due, 1 to 730",
+      example: 90,
+    }),
   }),
   response: freshnessArticleSchema,
   responseDescription: "The freshly reviewed article",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or deleted" },
   event: ({ params }) => ({
     type: "help_center.article_reviewed",
     entityType: "article",
@@ -396,15 +495,24 @@ const flagStale = defineQuillsRoute({
   operationId: "flagQuillsHelpCenterArticleStale",
   summary:
     "Flag a help-center article as stale and exclude it from AI grounding",
+  description:
+    "Flags a live article as stale with the given reason, replacing any earlier flag and its details. A flagged article is left out of AI answer sources and appears in the review queue until it is marked reviewed. Records a `help_center.article_stale_flagged` event. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
   body: z.object({
-    reason: z.enum(STALE_REASONS),
-    details: z.string().trim().max(500).optional(),
+    reason: z.enum(STALE_REASONS).openapi({
+      description:
+        "Why the article is stale. `manual`: a teammate's judgment. `product_change`: the product changed. `review_overdue`, `unhelpful_spike` and `changelog_published` are the reasons the automatic checks use; a teammate can set them too.",
+    }),
+    details: z.string().trim().max(500).optional().openapi({
+      description:
+        "Free-text detail, up to 500 characters. Left out: the stored detail is cleared.",
+      example: "The billing page moved to Settings > Plan.",
+    }),
   }),
   response: freshnessArticleSchema,
   responseDescription: "The flagged article",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or deleted" },
   event: ({ params, body }) => ({
     type: "help_center.article_stale_flagged",
     entityType: "article",

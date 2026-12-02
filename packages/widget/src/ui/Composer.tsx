@@ -135,7 +135,7 @@ export function Composer({
     >
       {kind === "message" && (
         <div className="qb-conversation-intro">
-          <Avatar {...(teamMember ?? { name: "Quills" })} />
+          <Avatar {...(teamMember ?? { name: "Albus" })} />
           <h1>{t("What can we help you with?")}</h1>
           <p id={`${fieldId}-hint`}>
             {t("Ask a question or share what you need.")}

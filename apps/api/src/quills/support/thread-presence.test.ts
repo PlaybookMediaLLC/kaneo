@@ -56,7 +56,7 @@ async function send(
 }
 
 describe.skipIf(!url)(
-  "Quills thread presence & ticket note mentions (#324)",
+  "Albus thread presence & ticket note mentions (#324)",
   () => {
     let teammateUserId: string;
 

@@ -59,9 +59,12 @@ const getAppInfoRoute = createRoute({
   tags: ["GitHub"],
   summary: "Get GitHub app info",
   description:
-    "Get the GitHub App this instance is configured with, so the client can build an install link.",
+    "Returns the GitHub App this server is configured with, so the client can build an install link, and whether the caller has linked a GitHub account and can link one. Available to any authenticated caller; no workspace permission is needed.",
   responses: {
-    200: jsonResponse("GitHub app information", githubAppInfoSchema),
+    200: jsonResponse(
+      "The configured GitHub App and the caller's GitHub account status",
+      githubAppInfoSchema,
+    ),
   },
 });
 
@@ -72,7 +75,7 @@ const listRepositoriesRoute = createRoute({
   tags: ["GitHub"],
   summary: "List GitHub repositories",
   description:
-    "List the repositories reachable through the installed GitHub App that the caller administers, for picking one to link. Without `search`, each request reads one page of one installation. With `search`, the server filters by name and description before checking access and keeps scanning later pages and installations within a fixed budget. Follow `nextPage` until it is null to see every repository.",
+    "Lists the repositories reachable through the installed GitHub App that the caller administers, for picking one to link. Only repositories where the caller's linked GitHub account has admin permission are returned. Without `search`, each request reads one page of up to 20 repositories from one installation. With `search`, the server filters by name and description before checking access and keeps scanning later pages and installations until it has at least 20 matches or has read 10 pages of 100. Follow `nextPage` until it is null to see every repository. Requires a user session (API keys are refused), a linked GitHub account, and the `workspace:manage_settings` workspace permission.",
   middleware: [requireUserSession, ...manageAccess],
   request: { params: projectIdParam, query: repositoryPageQuery },
   responses: {
@@ -81,9 +84,11 @@ const listRepositoriesRoute = createRoute({
       githubRepositoryListSchema,
     ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, missing `workspace:manage_settings`, called with an API key instead of a user session, no linked GitHub account, or the GitHub identity could not be verified",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -94,7 +99,7 @@ const verifyRoute = createRoute({
   tags: ["GitHub"],
   summary: "Verify GitHub installation",
   description: brandText(
-    "Check that the GitHub App is installed on a repository and holds the permissions Kaneo needs. Always 200 -- problems are reported in the body so the client can guide the user.",
+    "Checks that the GitHub App is installed on a repository and holds the permissions Kaneo needs (`issues` with write access). Installation and permission problems are reported in a 200 body with links to fix them, so the client can guide the user. The caller's linked GitHub account must have admin permission on the repository first; otherwise the request fails with 403 without revealing whether the repository exists. Makes no changes. Requires a user session (API keys are refused) and the `workspace:manage_settings` workspace permission on the project's workspace.",
   ),
   middleware: [
     requireUserSession,
@@ -109,11 +114,15 @@ const verifyRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Verification result", verificationResultSchema),
-    400: errorResponse("Invalid body"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+    400: errorResponse(
+      "Invalid body, or `projectId` is missing (`projectId is required`)",
     ),
-    404: errorResponse("Project not found"),
+    403: errorResponse(
+      "No access to the project, missing `workspace:manage_settings`, called with an API key instead of a user session, no linked GitHub account, or the caller is not an admin of the repository",
+    ),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -124,7 +133,7 @@ const getIntegrationRoute = createRoute({
   tags: ["GitHub"],
   summary: "Get GitHub integration",
   description:
-    "Get the GitHub integration for a project, or null when none is configured.",
+    "Returns the GitHub integration for a project, or null when none is configured. Includes the progress of the latest issue import for the linked repository when one exists. Requires the `project:read` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -138,7 +147,9 @@ const getIntegrationRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing project:read permission",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -149,7 +160,7 @@ const createIntegrationRoute = createRoute({
   tags: ["GitHub"],
   summary: "Create GitHub integration",
   description:
-    "Link a project to a GitHub repository. Disconnect first to switch repositories; existing issue and pull request links cannot be reused for another repository.",
+    "Links a project to a GitHub repository and activates the integration. The caller's linked GitHub account must have admin permission on the repository, and the GitHub App must be installed on it. Linking the same repository again re-verifies it and keeps the existing settings. Disconnect first to switch repositories; existing issue and pull request links cannot be reused for another repository. Publishes an `integration.sync_rules_changed` event. Requires a user session (API keys are refused) and the `workspace:manage_settings` workspace permission.",
   middleware: [requireUserSession, ...manageAccess],
   request: {
     params: projectIdParam,
@@ -161,13 +172,15 @@ const createIntegrationRoute = createRoute({
   responses: {
     200: jsonResponse("The stored integration", createdGithubIntegrationSchema),
     409: errorResponse(
-      "Integration changed or another repository is already linked",
+      "A different repository is already linked (disconnect it first), or the integration changed during the request (refresh and retry)",
     ),
     400: errorResponse("Invalid body"),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, missing `workspace:manage_settings`, called with an API key instead of a user session, no linked GitHub account, or repository admin permission and an installed App could not be verified",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -178,7 +191,7 @@ const updateIntegrationRoute = createRoute({
   tags: ["GitHub"],
   summary: "Update GitHub integration",
   description:
-    "Update the GitHub integration. Omitted fields keep their current value.",
+    "Updates the GitHub integration's settings. Omitted fields keep their current value. The update only applies if the stored settings did not change during the request. Publishes a `project.updated` event, and an `integration.sync_rules_changed` event when the integration is reactivated. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -193,13 +206,17 @@ const updateIntegrationRoute = createRoute({
       githubIntegrationSchema.nullable(),
     ),
     409: errorResponse(
-      "Integration changed or another repository is already linked",
+      "The integration changed during the request; refresh before updating",
     ),
-    400: errorResponse("The resulting config failed validation"),
+    400: errorResponse(
+      "Invalid body, or the resulting settings failed validation",
+    ),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project or integration not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no GitHub integration",
+    ),
   },
 });
 
@@ -209,7 +226,8 @@ const deleteIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["GitHub"],
   summary: "Delete GitHub integration",
-  description: "Unlink a project from its GitHub repository.",
+  description:
+    "Unlinks a project from its GitHub repository by deleting the integration. Syncing stops; nothing is changed on GitHub. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
@@ -217,7 +235,9 @@ const deleteIntegrationRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project or GitHub integration not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no GitHub integration",
+    ),
   },
 });
 
@@ -228,7 +248,7 @@ const importIssuesRoute = createRoute({
   tags: ["GitHub"],
   summary: "Import GitHub issues",
   description:
-    "Import open issues and link open pull requests in bounded steps. Existing tasks are updated. Continue 202 responses with the returned runId until 200; the same runId safely retries completion. Progress is saved after each page. New calls without runId resume an unfinished import or start a new one after completion.",
+    "Imports the linked repository's open issues as tasks, with their labels and comments, and links open pull requests to tasks, in bounded steps of up to four GitHub pages per request. Issues are read oldest first, and existing linked tasks are updated instead of duplicated. Issues, comments and pull requests created after the run started are not included. Continue 202 responses with the returned runId until 200; the same runId safely retries completion. Progress is saved after each page. New calls without runId resume an unfinished import or start a new one after completion. Publishes `task.updated`, `task.labels_updated`, `comment.updated` and `project.updated` events for the changes on each page. When too many imports are already running, the server answers 429 with `Retry-After: 1`. The integration must be active and verified. Requires the `task:create` and `task:update` workspace permissions and access to the project.",
   middleware: [
     scopeToProjectFromBody,
     requireWorkspacePermission({ task: ["create", "update"] }),
@@ -250,13 +270,17 @@ const importIssuesRoute = createRoute({
     ),
     429: errorResponse("Import busy; retry after one second"),
     502: errorResponse(
-      "Provider unavailable or invalid page; progress is saved",
+      "GitHub could not be reached, rate-limited the import, or returned an invalid page; progress is saved and a retry resumes it",
     ),
-    400: errorResponse("projectId is required"),
+    400: errorResponse(
+      "`projectId` is missing, or the integration is inactive, has an invalid configuration, or must be reconnected by a repository administrator",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:create or task:update permission",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no GitHub integration",
+    ),
   },
 });
 

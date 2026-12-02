@@ -20,9 +20,14 @@ function isTimeZone(value: string) {
 
 export const taskRecurrenceSchema = z
   .object({
-    frequency: z.enum(RECURRENCE_FREQUENCIES),
+    frequency: z.enum(RECURRENCE_FREQUENCIES).openapi({
+      description:
+        "Unit the rule repeats in: `daily`, `weekly`, `monthly` or `yearly`.",
+      example: "weekly",
+    }),
     interval: z.number().int().min(1).max(99).openapi({
       description: "Repeat every this many days, weeks, months, or years.",
+      example: 1,
     }),
     weekdays: z
       .array(z.number().int().min(0).max(6))
@@ -35,6 +40,7 @@ export const taskRecurrenceSchema = z
       .openapi({
         description:
           "Weekly rules only: the days to repeat on, 0 for Sunday to 6 for Saturday. Without them, a weekly rule repeats on the due date's weekday.",
+        example: [1, 3],
       }),
     timeZone: z
       .string()
@@ -42,6 +48,7 @@ export const taskRecurrenceSchema = z
       .openapi({
         description:
           "IANA time zone used to keep the next due date on the same local day and time.",
+        example: "Europe/Berlin",
       }),
   })
   .refine((rule) => !rule.weekdays || rule.frequency === "weekly", {

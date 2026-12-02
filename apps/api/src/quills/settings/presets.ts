@@ -48,10 +48,28 @@ export const PRESET_MODULES: Record<
   },
 };
 
+const presetDoc =
+  "solo_founder: feedback, roadmap, changelog, help center and support inbox on; tickets, status page, surveys and AI off. full: every module on.";
 const setupStateSchema = z.object({
-  preset: z.enum(WORKSPACE_PRESETS).nullable(),
-  completedSteps: z.array(z.string().trim().min(1).max(64)).max(30),
-  dismissed: z.boolean(),
+  preset: z
+    .enum(WORKSPACE_PRESETS)
+    .nullable()
+    .openapi({
+      description: `The last preset applied to the workspace. ${presetDoc} Null when none was applied.`,
+      example: "solo_founder",
+    }),
+  completedSteps: z
+    .array(z.string().trim().min(1).max(64))
+    .max(30)
+    .openapi({
+      description:
+        "The IDs of the onboarding checklist steps marked done, chosen by the client",
+      example: ["connect-widget", "invite-team"],
+    }),
+  dismissed: z.boolean().openapi({
+    description: "Whether the onboarding checklist was dismissed",
+    example: false,
+  }),
 });
 
 function readSetupState(stored: Record<string, unknown>): {
@@ -76,31 +94,59 @@ function readSetupState(stored: Record<string, unknown>): {
   return { preset, completedSteps, dismissed };
 }
 
-const modulesSchema = z.object({
-  feedback: z.boolean(),
-  roadmap: z.boolean(),
-  changelog: z.boolean(),
-  helpCenter: z.boolean(),
-  supportInbox: z.boolean(),
-  supportTickets: z.boolean(),
-  statusPage: z.boolean(),
-  surveys: z.boolean(),
-  ai: z.boolean(),
-});
+const modulesSchema = z
+  .object({
+    feedback: z.boolean().openapi({
+      description: "Whether feedback boards are on. Always true.",
+      example: true,
+    }),
+    roadmap: z
+      .boolean()
+      .openapi({ description: "Whether the roadmap is on", example: true }),
+    changelog: z
+      .boolean()
+      .openapi({ description: "Whether the changelog is on", example: true }),
+    helpCenter: z
+      .boolean()
+      .openapi({ description: "Whether the help center is on", example: true }),
+    supportInbox: z.boolean().openapi({
+      description: "Whether the support inbox (conversations) is on",
+      example: true,
+    }),
+    supportTickets: z.boolean().openapi({
+      description: "Whether support tickets are on",
+      example: false,
+    }),
+    statusPage: z.boolean().openapi({
+      description: "Whether the status page is on",
+      example: false,
+    }),
+    surveys: z
+      .boolean()
+      .openapi({ description: "Whether surveys are on", example: false }),
+    ai: z
+      .boolean()
+      .openapi({ description: "Whether AI features are on", example: false }),
+  })
+  .openapi({ description: "The product modules and whether each is on" });
 
 const applyPreset = defineQuillsRoute({
   method: "post",
   path: "/settings/preset",
   operationId: "applyQuillsWorkspacePreset",
-  summary: "Apply a workspace module preset (solo_founder or full)",
+  summary: "Apply a workspace module preset",
   description:
-    "Switches module toggles cleanly without deleting any workspace data. solo_founder keeps feedback, roadmap, changelog, help center and inbox on while hiding tickets, status page, surveys and AI.",
+    "Sets every module switch to the preset's values and records the preset. Turning a module off hides it; no workspace data is deleted. Requires the `manage_settings` permission. Records a `settings.preset_applied` event.",
   action: "manage_settings",
   body: z.object({
-    preset: z.enum(WORKSPACE_PRESETS),
+    preset: z
+      .enum(WORKSPACE_PRESETS)
+      .openapi({ description: presetDoc, example: "solo_founder" }),
   }),
   response: z.object({
-    preset: z.enum(WORKSPACE_PRESETS),
+    preset: z
+      .enum(WORKSPACE_PRESETS)
+      .openapi({ description: "The applied preset", example: "solo_founder" }),
     modules: modulesSchema,
   }),
   responseDescription: "Applied preset and resolved module flags",
@@ -139,7 +185,9 @@ const getSetupState = defineQuillsRoute({
   method: "get",
   path: "/settings/setup-state",
   operationId: "getQuillsSetupState",
-  summary: "Get workspace onboarding setup state and active preset",
+  summary: "Get the onboarding checklist state and active preset",
+  description:
+    "Returns the onboarding checklist progress, the last applied preset and the module switches. Requires the `read` permission.",
   action: "read",
   response: setupStateSchema.extend({ modules: modulesSchema }),
   responseDescription: "Workspace setup state and active module flags",
@@ -160,15 +208,25 @@ const updateSetupState = defineQuillsRoute({
   method: "patch",
   path: "/settings/setup-state",
   operationId: "updateQuillsSetupState",
-  summary: "Update workspace onboarding checklist progress or dismiss it",
+  summary: "Update the onboarding checklist progress or dismiss it",
+  description:
+    "Changes the fields that the body sends; send at least one. completedSteps replaces the stored list, without duplicates. Requires the `manage_settings` permission. Records a `settings.setup_state_updated` event.",
   action: "manage_settings",
   body: z
     .object({
       completedSteps: z
         .array(z.string().trim().min(1).max(64))
         .max(30)
-        .optional(),
-      dismissed: z.boolean().optional(),
+        .optional()
+        .openapi({
+          description:
+            "Every checklist step marked done, replacing the stored list. Duplicates are dropped.",
+          example: ["connect-widget", "invite-team"],
+        }),
+      dismissed: z.boolean().optional().openapi({
+        description: "Whether the onboarding checklist is dismissed",
+        example: true,
+      }),
     })
     .refine(
       (b) => Object.values(b).some((v) => v !== undefined),

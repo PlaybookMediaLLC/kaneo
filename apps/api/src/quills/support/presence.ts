@@ -60,21 +60,62 @@ export function withinOfficeHours(stored: unknown, now: Date) {
 }
 
 /** The team's availability and honest wait-time estimate, as the widget and the portal show it (#333). */
-export const presenceSchema = z.object({
-  agentsOnline: z.boolean(),
-  withinOfficeHours: z.boolean(),
-  nextOpenAt: z.string().nullable().optional(),
-  estimatedWaitMinutes: z.number().nullable().optional(),
-  estimatedWaitRange: z
-    .object({
-      minMinutes: z.number(),
-      maxMinutes: z.number(),
-      medianMinutes: z.number(),
-      label: z.string(),
-    })
-    .nullable()
-    .optional(),
-});
+export const presenceSchema = z
+  .object({
+    agentsOnline: z.boolean().openapi({
+      description:
+        "Whether at least one teammate is online: one who sent an inbox heartbeat in the last 90 seconds and hasn't set their chat availability to away.",
+      example: true,
+    }),
+    withinOfficeHours: z.boolean().openapi({
+      description:
+        "Whether the workspace's office hours are open now. True when office hours are off, unset or invalid.",
+      example: false,
+    }),
+    nextOpenAt: z.string().nullable().optional().openapi({
+      description:
+        "Time the office hours next open, as an ISO 8601 UTC string, looked up to 14 days ahead. Null while they're open, when they're off, or when no opening falls in the next 14 days.",
+      example: "2026-03-16T08:00:00.000Z",
+    }),
+    estimatedWaitMinutes: z.number().nullable().optional().openapi({
+      description:
+        "Median time to a first reply, in whole minutes (at least 1), over conversations created in the last 30 days, leaving out test and spam conversations. Null when fewer than 3 such conversations had a reply.",
+      example: 12,
+    }),
+    estimatedWaitRange: z
+      .object({
+        minMinutes: z.number().openapi({
+          description:
+            "25th percentile of the first-reply time, in whole minutes. At least 1.",
+          example: 6,
+        }),
+        maxMinutes: z.number().openapi({
+          description:
+            "75th percentile of the first-reply time, in whole minutes. Never below `medianMinutes`.",
+          example: 18,
+        }),
+        medianMinutes: z.number().openapi({
+          description:
+            "Median first-reply time, in whole minutes. Never below `minMinutes`.",
+          example: 12,
+        }),
+        label: z.string().openapi({
+          description:
+            "Readable form of the range, such as `under 10 minutes`, `5–20 minutes`, `about 2 hours` or `about 1 business day`.",
+          example: "5–20 minutes",
+        }),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Typical wait for a first reply, from the same 30-day sample as `estimatedWaitMinutes`. Null when there are too few replies to estimate.",
+      }),
+  })
+  .openapi({
+    description:
+      "The support team's availability and an estimate of the wait for a first reply.",
+  });
 
 export async function teamPresence(db: Database) {
   const [online, storedHours, wait] = await Promise.all([
@@ -105,9 +146,13 @@ const heartbeat = defineQuillsRoute({
   operationId: "sendQuillsAgentHeartbeat",
   summary: "Mark the caller as online in the support inbox",
   description:
-    "Send it about every 30 seconds while the inbox is open. The mark lapses 90 seconds after the last heartbeat. A teammate set to away does not count as online.",
+    "Marks the caller as online for the team availability that customers see in the widget and the portal. Send it about every 30 seconds while the inbox is open: the mark lapses 90 seconds after the last heartbeat. A teammate whose chat availability is set to away doesn't count as online, heartbeat or not. Requires the `update` permission. Records no event.",
   action: "update",
-  response: z.object({ ok: z.literal(true) }),
+  response: z.object({
+    ok: z
+      .literal(true)
+      .openapi({ description: "Always `true`.", example: true }),
+  }),
   responseDescription: "The heartbeat is stored",
   event: { none: "Expiring marker: the heartbeat lapses after 90 seconds" },
   handler: async ({ db, actor }) => {
@@ -136,11 +181,11 @@ const portalPresence = defineQuillsRoute({
   operationId: "getQuillsConversationPresence",
   summary: "Get the team's availability for the portal support pages",
   description:
-    "agentsOnline is true while a teammate who is not set to away has the inbox open. withinOfficeHours follows the workspace office hours. 404 while the portal or its support switch is off.",
+    "Returns the support team's availability for the portal's support pages: whether a teammate is online, whether the office hours are open and when they next open, and the typical wait for a first reply. Sign-in is optional, and the answer holds no ID or email. `agentsOnline` is true while a teammate who isn't set to away has the inbox open. Answers 404 while the portal or its support pages are off, and 403 when the portal is private and the caller has no access.",
   action: "read",
   response: presenceSchema,
   responseDescription: "The team's availability",
-  errors: { 404: "Portal or support not found" },
+  errors: { 404: "Portal not found or off, or its support pages are off" },
   handler: async ({ db, caller }) => {
     await requireSurface(db, "portal", caller, "messenger");
     return teamPresence(db);

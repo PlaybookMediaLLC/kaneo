@@ -19,47 +19,145 @@ const SORTS = [
 ] as const;
 const values = z.array(z.string().min(1).max(100)).max(50).optional();
 const date = z.string().min(1).max(40).optional();
+/** One description per saved filter key, shared by the request and the response. */
+const filterDocs = {
+  status: "Saved status filter values, at most 50",
+  board: "Saved board filter values, at most 50",
+  tags: "Saved tag filter values, at most 50",
+  segmentIds: "Saved customer segment IDs, at most 50",
+  owner: "Saved owner filter value",
+  responded:
+    "Saved team-response filter. `responded`: posts the team has answered. `unresponded`: posts without a team answer.",
+  minVotes: "Saved minimum vote count",
+  minComments: "Saved minimum comment count",
+  hasDuplicates:
+    "Saved filter for posts with merged duplicates; only `true` is stored",
+  showDeleted: "Saved filter for deleted posts; only `true` is stored",
+  sort: "Saved sort order: `newest`, `oldest`, `votes`, `priority`, `rice`, `trending` or `stale`",
+  dateFrom: "Saved start of the creation date range, as the client stored it",
+  dateTo: "Saved end of the creation date range, as the client stored it",
+  updatedBefore: "Saved last-changed-before bound, as the client stored it",
+};
 const filtersInput = z
   .object({
-    status: values,
-    board: values,
-    tags: values,
-    segmentIds: values,
-    owner: z.string().min(1).max(64).optional(),
-    responded: z.enum(["responded", "unresponded"]).optional(),
-    minVotes: z.number().int().min(0).max(1000000).optional(),
-    minComments: z.number().int().min(0).max(1000000).optional(),
-    hasDuplicates: z.literal(true).optional(),
-    showDeleted: z.literal(true).optional(),
-    sort: z.enum(SORTS).optional(),
-    dateFrom: date,
-    dateTo: date,
-    updatedBefore: date,
+    status: values.openapi({ description: filterDocs.status }),
+    board: values.openapi({ description: filterDocs.board }),
+    tags: values.openapi({ description: filterDocs.tags }),
+    segmentIds: values.openapi({ description: filterDocs.segmentIds }),
+    owner: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .openapi({ description: filterDocs.owner }),
+    responded: z
+      .enum(["responded", "unresponded"])
+      .optional()
+      .openapi({ description: filterDocs.responded }),
+    minVotes: z
+      .number()
+      .int()
+      .min(0)
+      .max(1000000)
+      .optional()
+      .openapi({ description: filterDocs.minVotes, example: 10 }),
+    minComments: z
+      .number()
+      .int()
+      .min(0)
+      .max(1000000)
+      .optional()
+      .openapi({ description: filterDocs.minComments, example: 2 }),
+    hasDuplicates: z
+      .literal(true)
+      .optional()
+      .openapi({ description: filterDocs.hasDuplicates }),
+    showDeleted: z
+      .literal(true)
+      .optional()
+      .openapi({ description: filterDocs.showDeleted }),
+    sort: z.enum(SORTS).optional().openapi({ description: filterDocs.sort }),
+    dateFrom: date.openapi({
+      description: filterDocs.dateFrom,
+      example: "2026-11-01",
+    }),
+    dateTo: date.openapi({
+      description: filterDocs.dateTo,
+      example: "2026-11-30",
+    }),
+    updatedBefore: date.openapi({
+      description: filterDocs.updatedBefore,
+      example: "2026-10-01",
+    }),
   })
-  .strict();
+  .strict()
+  .openapi({
+    description:
+      "Inbox filters to save; unknown keys are rejected. The server stores them as given and does not run them: a client restores them into the post list, which applies its own checks.",
+  });
 const strings = z.array(z.string()).optional();
 const view = z
   .object({
-    id: z.string(),
-    name: z.string(),
-    isShared: z.boolean(),
-    mine: z.boolean(),
-    filters: z.object({
-      status: strings,
-      board: strings,
-      tags: strings,
-      segmentIds: strings,
-      owner: z.string().optional(),
-      responded: z.enum(["responded", "unresponded"]).optional(),
-      minVotes: z.number().optional(),
-      minComments: z.number().optional(),
-      hasDuplicates: z.boolean().optional(),
-      showDeleted: z.boolean().optional(),
-      sort: z.enum(SORTS).optional(),
-      dateFrom: z.string().optional(),
-      dateTo: z.string().optional(),
-      updatedBefore: z.string().optional(),
+    id: z.string().openapi({
+      description: "Saved view ID",
+      example: "post_view_01jd3kq4e6g8j0m2p4r6t8w0y2",
     }),
+    name: z.string().openapi({
+      description: "View name",
+      example: "Enterprise asks",
+    }),
+    isShared: z.boolean().openapi({
+      description:
+        "Whether every teammate sees the view; false for a view only its creator sees",
+    }),
+    mine: z.boolean().openapi({
+      description: "Whether the caller created the view",
+    }),
+    filters: z
+      .object({
+        status: strings.openapi({ description: filterDocs.status }),
+        board: strings.openapi({ description: filterDocs.board }),
+        tags: strings.openapi({ description: filterDocs.tags }),
+        segmentIds: strings.openapi({ description: filterDocs.segmentIds }),
+        owner: z.string().optional().openapi({ description: filterDocs.owner }),
+        responded: z
+          .enum(["responded", "unresponded"])
+          .optional()
+          .openapi({ description: filterDocs.responded }),
+        minVotes: z
+          .number()
+          .optional()
+          .openapi({ description: filterDocs.minVotes, example: 10 }),
+        minComments: z
+          .number()
+          .optional()
+          .openapi({ description: filterDocs.minComments, example: 2 }),
+        hasDuplicates: z
+          .boolean()
+          .optional()
+          .openapi({ description: filterDocs.hasDuplicates }),
+        showDeleted: z
+          .boolean()
+          .optional()
+          .openapi({ description: filterDocs.showDeleted }),
+        sort: z
+          .enum(SORTS)
+          .optional()
+          .openapi({ description: filterDocs.sort }),
+        dateFrom: z.string().optional().openapi({
+          description: filterDocs.dateFrom,
+          example: "2026-11-01",
+        }),
+        dateTo: z.string().optional().openapi({
+          description: filterDocs.dateTo,
+          example: "2026-11-30",
+        }),
+        updatedBefore: z.string().optional().openapi({
+          description: filterDocs.updatedBefore,
+          example: "2026-10-01",
+        }),
+      })
+      .openapi({ description: "The saved inbox filters, as stored" }),
   })
   .openapi("QuillsPostView");
 const columns = {
@@ -91,12 +189,16 @@ const listViews = defineQuillsRoute({
   path: "/post-views",
   operationId: "listQuillsPostViews",
   summary: "List saved post views",
-  description: "Shared views and the caller's own private views, by name.",
+  description:
+    "Lists shared views and the caller's own private views, sorted by name, with offset paging. Deleted views and other teammates' private views are left out. Requires the `quills:read` permission.",
   action: "read",
   query: z.object(pageQuery),
   response: z.object({
-    views: z.array(view),
-    nextOffset: z.number().nullable(),
+    views: z.array(view).openapi({ description: "Saved views of this page" }),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "One page of saved views",
   handler: async ({ db, actor, query }) => {
@@ -122,11 +224,19 @@ const createView = defineQuillsRoute({
   path: "/post-views",
   operationId: "createQuillsPostView",
   summary: "Save a post view",
+  description:
+    "Saves a named set of inbox filters, owned by the caller. Names need not be unique. Requires the `quills:create` permission. Records a `post_view.created` event.",
   action: "create",
   body: z.object({
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(80).openapi({
+      description: "View name, 1 to 80 characters after trimming",
+      example: "Enterprise asks",
+    }),
     filters: filtersInput,
-    isShared: z.boolean().optional(),
+    isShared: z.boolean().optional().openapi({
+      description:
+        "Whether every teammate sees the view. Default true; false keeps it private to the caller.",
+    }),
   }),
   response: view,
   responseDescription: "The saved view",
@@ -156,13 +266,25 @@ const deleteView = defineQuillsRoute({
   operationId: "deleteQuillsPostView",
   summary: "Delete a saved post view",
   description:
-    "Needs the update action; another teammate's shared view also needs the delete action.",
+    "Soft-deletes a saved view. Requires the `quills:update` permission; another teammate's shared view also needs `quills:delete` (403 otherwise). Records a `post_view.deleted` event.",
   action: "update",
   callerActions: true,
-  params: z.object({ viewId: flexibleToTypeIdSchema("post_view") }),
-  response: z.object({ id: z.string() }),
+  params: z.object({
+    viewId: flexibleToTypeIdSchema("post_view").openapi({
+      description: "Saved view ID, as a TypeID or a UUID",
+      example: "post_view_01jd3kq4e6g8j0m2p4r6t8w0y2",
+    }),
+  }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted view",
+      example: "post_view_01jd3kq4e6g8j0m2p4r6t8w0y2",
+    }),
+  }),
   responseDescription: "The deleted view",
-  errors: { 404: "View not found" },
+  errors: {
+    404: "View not found, already deleted, or another teammate's private view",
+  },
   event: ({ params }) => ({
     type: "post_view.deleted",
     entityType: "post_view",

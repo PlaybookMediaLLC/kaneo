@@ -249,7 +249,7 @@ describe.skipIf(!url)("Sidebar apps", () => {
     ).toBe(0);
   });
 
-  it("mints a key that works only on the app routes of this workspace's Quills API, and stops it when the app is disabled", async () => {
+  it("mints a key that works only on the app routes of this workspace's Albus API, and stops it when the app is disabled", async () => {
     const created = await as("POST", "/app-registrations", {
       name: "Zendesk",
       grantedScopes: ["read:feedback", "write:feedback"],
@@ -583,7 +583,7 @@ describe.skipIf(!url)("Sidebar apps", () => {
     ).toEqual({ changed: false });
   });
 
-  it("rescopes an app's key within the caller's own Quills actions", async () => {
+  it("rescopes an app's key within the caller's own Albus actions", async () => {
     const created = await as("POST", "/app-registrations", {
       name: "Rescope",
       grantedScopes: ["read:feedback"],

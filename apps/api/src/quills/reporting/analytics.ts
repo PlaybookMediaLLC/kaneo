@@ -11,14 +11,7 @@ import {
   sql,
   type AnyColumn,
 } from "drizzle-orm";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  pagingNumber,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, pagingNumber, z, type BaseVariables } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { boards } from "../../database/quills/schema/boards";
 import { changelogEntries } from "../../database/quills/schema/changelog";
@@ -30,13 +23,17 @@ import {
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute } from "../framework/define-route";
 import { loadProjects, notTest, visiblePost } from "../feedback/visibility";
+import { analyticsResponse } from "./analytics-schema";
 // Feedback analytics, computed from the live rows for the caller. The analytics_daily_stats and
 // analytics_top_posts snapshots are workspace-wide (they count hidden boards), so they are not read.
 
 /** Reporting periods in days, as the source and the visitor rollup define them. */
 export const periods = { "7d": 7, "30d": 30, "90d": 90, "12m": 365 } as const;
 export const periodQuery = z.object({
-  period: z.enum(["7d", "30d", "90d", "12m"]).default("30d"),
+  period: z.enum(["7d", "30d", "90d", "12m"]).default("30d").openapi({
+    description:
+      "Reporting period in whole UTC days, today included. `7d`: 7 days. `30d`: 30 days. `90d`: 90 days. `12m`: 365 days. Deltas compare it with the period of the same length just before.",
+  }),
 });
 export const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 /** Period-over-period change in percent; 100 when the previous period was empty. */
@@ -47,74 +44,25 @@ const delta = (current: number, previous: number) =>
       : 0
     : Math.round(((current - previous) / previous) * 100);
 
-const total = z.object({ total: z.number(), delta: z.number() });
-
 const analytics = defineQuillsRoute({
   method: "get",
   path: "/reporting/analytics",
   operationId: "getQuillsAnalyticsData",
   summary: "Get feedback analytics for a period",
-  description:
-    "Counts only what the caller can see: posts on boards the caller can open, no deleted posts or comments and no test customers. Deltas compare with the period before. The changelog lists the changelogLimit most viewed published entries.",
+  description: [
+    "Returns feedback activity for the period, computed live: totals with period-over-period deltas, daily counts, posts per status and per board, the 10 most voted new posts, and changelog reach.",
+    "Counts only what the caller can see: posts on boards the caller can open, with deleted posts, deleted comments and test customers left out. Requires the `quills:read` permission.",
+  ].join("\n\n"),
   action: "read",
   query: periodQuery.extend({
     /** The number of most viewed changelog entries. */
-    changelogLimit: pagingNumber(1, 20, 5),
-  }),
-  response: z.object({
-    summary: z.object({
-      posts: total,
-      votes: total,
-      comments: total,
-      users: total,
+    changelogLimit: pagingNumber(1, 20, 5).openapi({
+      description:
+        "Number of most viewed published changelog entries to return in `changelog.topEntries`",
+      example: 5,
     }),
-    dailyStats: z.array(
-      z.object({
-        date: z.string(),
-        posts: z.number(),
-        votes: z.number(),
-        comments: z.number(),
-        users: z.number(),
-      }),
-    ),
-    statusDistribution: z.array(
-      z.object({
-        statusId: z.string(),
-        status: z.string(),
-        color: z.string(),
-        category: z.string(),
-        count: z.number(),
-      }),
-    ),
-    boardBreakdown: z.array(
-      z.object({ boardId: z.string(), board: z.string(), count: z.number() }),
-    ),
-    topPosts: z.array(
-      z.object({
-        rank: z.number(),
-        postId: z.string(),
-        title: z.string(),
-        voteCount: z.number(),
-        commentCount: z.number(),
-        boardName: z.string(),
-        statusName: z.string().nullable(),
-      }),
-    ),
-    changelog: z.object({
-      publishedCount: z.number(),
-      publishedInPeriod: z.number(),
-      totalViews: z.number(),
-      topEntries: z.array(
-        z.object({
-          id: z.string(),
-          title: z.string(),
-          viewCount: z.number(),
-          publishedAt: responseTimestamp,
-        }),
-      ),
-    }),
-    computedAt: nullableResponseTimestamp,
   }),
+  response: analyticsResponse,
   responseDescription: "Feedback analytics",
   load: loadProjects,
   handler: async ({ db, query, loaded: projects }) => {

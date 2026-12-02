@@ -84,7 +84,7 @@ export function settingsArea<
   const read = async (db: Db, lock: boolean) => {
     const query = db.select().from(settings).limit(1);
     const [row] = await (lock ? query.for("update") : query);
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     return row;
   };
   const get = defineQuillsRoute({
@@ -92,6 +92,7 @@ export function settingsArea<
     path: `/settings/${area.name}` as const,
     operationId: `getQuills${area.title}Settings`,
     summary: `Get the ${area.label} settings`,
+    description: `Returns the workspace's ${area.label} settings, with the default filled in for each value that was never saved. Requires the \`manage_settings\` permission.`,
     action: "manage_settings",
     response: area.response,
     responseDescription: `The ${area.label} settings`,
@@ -102,7 +103,7 @@ export function settingsArea<
     path: `/settings/${area.name}` as const,
     operationId: `updateQuills${area.title}Settings`,
     summary: `Update the ${area.label} settings`,
-    description: "Fields that are not sent keep their value.",
+    description: `Changes only the fields that the body sends; fields left out keep their value. The body must name at least one field. Requires the \`manage_settings\` permission. Records a \`settings.${area.name}_updated\` event. When a field that undo restores changed, the response's receiptId undoes this change with POST /settings/receipts/{receiptId}/undo.`,
     action: "manage_settings",
     body: area.patch.refine(
       (patch) => Object.keys(patch).length > 0,
@@ -111,7 +112,8 @@ export function settingsArea<
     response: area.response.extend({
       receiptId: z.string().nullable().openapi({
         description:
-          "The receipt of this change, for POST /settings/receipts/{receiptId}/undo. Null when no field that undo restores changed.",
+          "The receipt of this change, for POST /settings/receipts/{receiptId}/undo. Null when no field that undo restores changed, or when the change is too large to keep for undo.",
+        example: "audit_01m8rxxee8esga9vd9jq97tmqv",
       }),
     }),
     responseDescription: `The ${area.label} settings`,

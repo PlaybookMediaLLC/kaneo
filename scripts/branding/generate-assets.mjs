@@ -19,7 +19,7 @@ async function trace(name, crop = []) {
   const bitmap = path.join(temporary, `${name}.pbm`);
   const traced = path.join(temporary, `${name}.svg`);
   run("magick", [
-    path.join(root, "branding/assets/quills-logo-v1.png"),
+    path.join(root, "branding/assets/albus-logo-v1.png"),
     ...crop,
     "-trim",
     "+repage",
@@ -51,7 +51,7 @@ async function trace(name, crop = []) {
 }
 
 function svg(width, height, body, color = ink, style = "") {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="color:${color}" role="img" aria-label="quills"><title>quills</title>${style}${body}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="color:${color}" role="img" aria-label="albus"><title>albus</title>${style}${body}</svg>\n`;
 }
 
 function markBody(mark, size, fraction) {
@@ -103,7 +103,7 @@ async function generate() {
   await mkdir(output, { recursive: true });
   await mkdir(temporary, { recursive: true });
   const source = await readFile(
-    path.join(root, "branding/assets/quills-logo-v1.png"),
+    path.join(root, "branding/assets/albus-logo-v1.png"),
   );
   assertApprovedMaster(source);
   const width = source.readUInt32BE(16);
@@ -200,8 +200,8 @@ async function generate() {
     "site.webmanifest",
     JSON.stringify(
       {
-        name: "quills",
-        short_name: "quills",
+        name: "albus",
+        short_name: "albus",
         start_url: "/",
         display: "standalone",
         theme_color: ink,
@@ -221,14 +221,14 @@ async function generate() {
   );
   await save(
     "quills-brand-kit.html",
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>quills brand assets</title><style>
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>albus brand assets</title><style>
   *{box-sizing:border-box}body{margin:0;background:#e8e8e8;color:#171717;font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:40px 24px}h1{margin:0 0 8px;font-size:32px}p{margin:0 0 24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel{padding:28px;border-radius:16px;background:#f5f5f5}.dark{background:#171717;color:#f5f5f5}h2{font-size:14px;font-weight:500;margin:0 0 24px;opacity:.7}.logo{width:100%;height:120px;object-fit:contain}.marks{display:flex;align-items:center;gap:24px;margin-top:24px}.mark{width:100px;height:100px}.icons{display:flex;align-items:center;flex-wrap:wrap;gap:24px}figure{margin:0;text-align:center}figcaption{font-size:12px;margin-top:8px;opacity:.65}.install{width:96px;height:96px;border-radius:20px}.mask{clip-path:circle(40%);width:96px;height:96px}.wide{grid-column:1/-1}.social{display:block;width:100%;height:auto}@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.logo{height:80px}}
-  </style><main><h1>quills</h1><p>Logo, favicon, app and email assets</p><div class="grid">
-  <section class="panel"><h2>Light interface</h2><img class="logo" src="logo-dark.svg" alt="quills dark logo"><div class="marks"><img class="mark" src="mark-dark.svg" alt="quills dark mark"><img width="48" height="48" src="favicon-light.svg" alt="Light favicon"></div></section>
-  <section class="panel dark"><h2>Dark interface</h2><img class="logo" src="logo-light.svg" alt="quills light logo"><div class="marks"><img class="mark" src="mark-light.svg" alt="quills light mark"><img width="48" height="48" src="favicon-dark.svg" alt="Dark favicon"></div></section>
+  </style><main><h1>albus</h1><p>Logo, favicon, app and email assets</p><div class="grid">
+  <section class="panel"><h2>Light interface</h2><img class="logo" src="logo-dark.svg" alt="albus dark logo"><div class="marks"><img class="mark" src="mark-dark.svg" alt="albus dark mark"><img width="48" height="48" src="favicon-light.svg" alt="Light favicon"></div></section>
+  <section class="panel dark"><h2>Dark interface</h2><img class="logo" src="logo-light.svg" alt="albus light logo"><div class="marks"><img class="mark" src="mark-light.svg" alt="albus light mark"><img width="48" height="48" src="favicon-dark.svg" alt="Dark favicon"></div></section>
   <section class="panel wide"><h2>Favicons at actual size</h2><div class="icons">${[16, 32, 48, 96].map((size) => `<figure><img width="${size}" height="${size}" src="favicon-${size}x${size}.png" alt="${size} pixel favicon"><figcaption>${size} px</figcaption></figure>`).join("")}</div></section>
   <section class="panel wide"><h2>Install, email and masked app icons</h2><div class="icons"><figure><img class="install" src="apple-touch-icon.png" alt="Apple touch icon"><figcaption>Apple touch</figcaption></figure><figure><img class="install" src="web-app-manifest-192x192.png" alt="Install icon"><figcaption>Web app</figcaption></figure><figure><img class="install" src="email/mark.png" alt="Email mark"><figcaption>Email</figcaption></figure><figure><img class="mask" src="web-app-manifest-512x512.png" alt="Icon inside mask safe area"><figcaption>Safe circle</figcaption></figure></div></section>
-  <section class="panel wide"><h2>Social preview · 1200 × 630</h2><img class="social" src="readme.png" alt="quills social preview"></section>
+  <section class="panel wide"><h2>Social preview · 1200 × 630</h2><img class="social" src="readme.png" alt="albus social preview"></section>
   </div></main></html>\n`,
   );
 
@@ -313,15 +313,15 @@ async function generate() {
   ];
   await writeFile(
     path.join(directory, "README.md"),
-    "# quills brand assets\n\nSource: masters/quills-logo-v1.png, approved by the user. SVG files contain traced vector paths, not embedded bitmaps or font dependencies. Light and dark artwork shares the same geometry.\n\n`logo-dark` means dark ink for a light interface; `logo-light` means light ink for a dark interface. Favicons are named by their background. `favicon.svg` follows the browser color scheme. Manifest icons keep the mark inside the central safe circle.\n\nRegenerate from the repository root with `node scripts/branding/generate-assets.mjs` (ImageMagick, librsvg and Potrace required only for regeneration). Normal app builds do not need these export tools. Regeneration verifies the approved master hash before exporting; a new master needs a new approval pin in scripts/branding/approved-master.mjs. Android foreground and monochrome exports are checked pixel by pixel against the 66dp safe circle in a 108dp layer (https://developer.android.com/develop/ui/compose/system/icon_design_adaptive).\n\nThe public directory contains SVG and PNG lockups, standalone marks, theme-aware SVG favicons, multi-size ICO, 16/32/48/96/256px PNG favicons, 180px Apple icon, 192/512px install icons, 1024px app icon, email mark, social card, and native icon/splash exports. `branding/config.json` maps approved hashes into each app without editing upstream artwork.\n",
+    "# albus brand assets\n\nSource: masters/albus-logo-v1.png, approved by the user. SVG files contain traced vector paths, not embedded bitmaps or font dependencies. Light and dark artwork shares the same geometry.\n\n`logo-dark` means dark ink for a light interface; `logo-light` means light ink for a dark interface. Favicons are named by their background. `favicon.svg` follows the browser color scheme. Manifest icons keep the mark inside the central safe circle.\n\nRegenerate from the repository root with `node scripts/branding/generate-assets.mjs` (ImageMagick, librsvg and Potrace required only for regeneration). Normal app builds do not need these export tools. Regeneration verifies the approved master hash before exporting; a new master needs a new approval pin in scripts/branding/approved-master.mjs. Android foreground and monochrome exports are checked pixel by pixel against the 66dp safe circle in a 108dp layer (https://developer.android.com/develop/ui/compose/system/icon_design_adaptive).\n\nThe public directory contains SVG and PNG lockups, standalone marks, theme-aware SVG favicons, multi-size ICO, 16/32/48/96/256px PNG favicons, 180px Apple icon, 192/512px install icons, 1024px app icon, email mark, social card, and native icon/splash exports. `branding/config.json` maps approved hashes into each app without editing upstream artwork.\n",
   );
   await mkdir(path.join(directory, "masters"), { recursive: true });
   await cp(
-    path.join(root, "branding/assets/quills-logo-v1.png"),
-    path.join(directory, "masters/quills-logo-v1.png"),
+    path.join(root, "branding/assets/albus-logo-v1.png"),
+    path.join(directory, "masters/albus-logo-v1.png"),
   );
   await cp(
-    path.join(root, "branding/assets/quills-logo-v1.prompt.md"),
+    path.join(root, "branding/assets/albus-logo-v1.prompt.md"),
     path.join(directory, "masters/generation-prompt.md"),
   );
   const archive = path.join(directory, "quills-brand-kit.zip");
@@ -333,7 +333,7 @@ async function generate() {
       "-q",
       archive,
       "README.md",
-      "masters/quills-logo-v1.png",
+      "masters/albus-logo-v1.png",
       "masters/generation-prompt.md",
       ...web.map((name) => `public/${name}`),
     ],

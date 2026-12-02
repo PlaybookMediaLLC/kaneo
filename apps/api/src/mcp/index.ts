@@ -108,7 +108,7 @@ const registerRoute = createRoute({
   tags: ["MCP"],
   summary: "Register MCP OAuth client",
   description:
-    "Dynamically register a public OAuth client for the MCP endpoint. Public clients hold no secret, so authorization is protected by PKCE and an explicit consent step.",
+    "Registers a public OAuth client for the MCP endpoint (RFC 7591 dynamic client registration). No authentication is needed. Public clients hold no secret, so authorization is protected by PKCE and an explicit consent step. Each call creates a new client. Registrations are rate limited: when the limit is reached the server answers 429 with `temporarily_unavailable` and a `Retry-After` header. Bodies over 32 KiB are rejected.",
   security: [],
   request: {
     body: {
@@ -118,10 +118,12 @@ const registerRoute = createRoute({
   },
   responses: {
     200: jsonResponse(
-      "Registered OAuth client",
+      "The registered OAuth client",
       clientRegistrationResponseSchema,
     ),
-    400: jsonError("Invalid client metadata"),
+    400: jsonError(
+      "Invalid client metadata: `invalid_redirect_uri` for a rejected redirect URI, `invalid_client_metadata` for any other field",
+    ),
   },
 });
 
@@ -132,13 +134,19 @@ const authorizeRoute = createRoute({
   tags: ["MCP"],
   summary: "Start MCP authorization",
   description: brandText(
-    "Begin an MCP OAuth authorization. Redirects the browser to the Kaneo consent page, which then approves or denies the request.",
+    "Starts an MCP OAuth authorization using the authorization code flow with PKCE. No authentication is needed. Checks the client and redirect URI, stores a pending consent request for 10 minutes, and redirects the browser to the Kaneo consent page with the request's `request_id`, where the signed-in user approves or denies it. Errors are returned as JSON rather than redirected to the client. The authorization URL is limited to 8 KiB, and requests are rate limited with 429 `temporarily_unavailable`.",
   ),
   security: [],
   request: { query: authorizationQuerySchema },
   responses: {
-    302: { description: brandText("Redirect to the Kaneo consent page") },
-    400: jsonError("Invalid authorization request"),
+    302: {
+      description: brandText(
+        "Redirect to the Kaneo consent page for the new request",
+      ),
+    },
+    400: jsonError(
+      "`invalid_client` for an unknown client, `invalid_redirect_uri` for a redirect URI the client did not register, or `invalid_request` for another invalid parameter",
+    ),
   },
 });
 
@@ -149,16 +157,20 @@ const getAuthorizationRequestRoute = createRoute({
   tags: ["MCP"],
   summary: "Get consent request",
   description:
-    "Get the client name and redirect URI for a pending consent request, so the consent page can show who is asking.",
+    "Returns the client name and redirect URI of a pending consent request, so the consent page can show who is asking. No authentication is needed. Reading the request does not consume it.",
   security: [],
   request: { params: authorizationRequestParamSchema },
   responses: {
     200: jsonResponse(
-      "Authorization request details",
+      "The pending authorization request",
       authorizationRequestResponseSchema,
     ),
-    400: jsonError("Invalid OAuth client"),
-    404: jsonError("Unknown or expired authorization request"),
+    400: jsonError(
+      "`invalid_client`: the client that started the request is no longer registered",
+    ),
+    404: jsonError(
+      "`invalid_or_expired_request`: no pending request with this ID, or it expired or was already decided",
+    ),
   },
 });
 
@@ -168,8 +180,9 @@ const decideAuthorizationRequestRoute = createRoute({
   path: "/mcp/authorize/request/{requestId}",
   tags: ["MCP"],
   summary: "Decide consent request",
-  description:
-    "Approve or deny a pending consent request and get the URL to send the browser back to.",
+  description: brandText(
+    "Approves or denies a pending consent request and returns the URL to send the browser back to. Requires a signed-in user session, and the `Origin` header must be the Kaneo web app. Approving issues a single-use authorization code, valid for 5 minutes, that the client exchanges at `POST /api/mcp/token` with its PKCE code verifier for a bearer access token valid for 30 days; it also publishes an `mcp.authorization_code_issued` event. Denying ends the request and sends `error=access_denied` to the client. The client's `state` is passed back in both cases. A request can be decided only once.",
+  ),
   request: {
     params: authorizationRequestParamSchema,
     body: {
@@ -179,13 +192,21 @@ const decideAuthorizationRequestRoute = createRoute({
   },
   responses: {
     200: jsonResponse(
-      "OAuth client redirect",
+      "The client redirect URL with the code or error",
       authorizationDecisionResponseSchema,
     ),
-    400: jsonError("Invalid request or OAuth client"),
-    401: jsonError("Authentication required"),
-    403: jsonError("Untrusted request origin"),
-    404: jsonError("Unknown or expired authorization request"),
+    400: jsonError(
+      "`invalid_request` for an invalid body, or `invalid_client` when the client is gone or no longer lists the redirect URI",
+    ),
+    401: jsonError("`unauthorized`: no signed-in user session"),
+    403: jsonError(
+      brandText(
+        "`invalid_origin`: the request did not come from the Kaneo web app",
+      ),
+    ),
+    404: jsonError(
+      "`invalid_or_expired_request`: no pending request with this ID, or it expired or was already decided",
+    ),
   },
 });
 

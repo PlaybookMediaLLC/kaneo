@@ -255,7 +255,7 @@ const customerCalls = () =>
     ([, message]) => message.type === "QUILLS_CUSTOMER_CHANGED",
   );
 
-describe.skipIf(!url)("Quills customer support routes and delivery", () => {
+describe.skipIf(!url)("Albus customer support routes and delivery", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     const env = await startContract(pool, url!);
@@ -270,7 +270,7 @@ describe.skipIf(!url)("Quills customer support routes and delivery", () => {
       vi.stubEnv(name, "");
     vi.stubEnv("EMAIL_SMTP_HOST", "127.0.0.1");
     vi.stubEnv("EMAIL_SMTP_PORT", String((sink.address() as AddressInfo).port));
-    vi.stubEnv("EMAIL_FROM", "Quills <quills@example.test>");
+    vi.stubEnv("EMAIL_FROM", "Albus <quills@example.test>");
     // Inbound mail is on: reply mail carries a signed Reply-To and threads by Message-ID.
     vi.stubEnv("EMAIL_INBOUND_SIGNING_SECRET", `whsec_${INBOUND_KEY}`);
     vi.stubEnv("EMAIL_INBOUND_DOMAIN", "in.example.test");

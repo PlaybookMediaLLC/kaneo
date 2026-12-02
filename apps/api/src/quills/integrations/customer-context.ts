@@ -148,23 +148,54 @@ const customerContext = defineQuillsRoute({
   operationId: "getQuillsCustomerContext",
   summary: "Look up a customer in the connected CRM and support tools",
   description:
-    "Sends the customer's email to each connected provider with a contact lookup (HubSpot, Intercom, Zendesk, Salesforce, Freshdesk, Stripe) and returns one entry for each, with selected fields only. A provider that fails, or does not answer in time, gives `failed` and a fixed error text; the others still answer. A customer without an email address gives no entries. Calls the providers.",
+    "Sends the customer's email to each active connection with a contact lookup (HubSpot, Intercom, Zendesk, Salesforce, Freshdesk, Stripe) and returns one entry for each, ordered by provider key, with selected fields only. The providers are called at once, with no database transaction open; each one stops after 8 seconds, and the whole read after 10. A provider that fails, or does not answer in time, gives `failed` and a fixed error text; the others still answer. A customer without a usable email address gives no entries. Refreshed access tokens are stored. Requires the `update` permission, because the email leaves the workspace. Nothing is recorded.",
   // The lookup sends a customer's email to the connected accounts and returns their records: viewers may not.
   action: "update",
-  params: z.object({ principalId: flexibleToTypeIdSchema("principal") }),
+  params: z.object({
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of a customer of this workspace (a TypeID; the bare UUID is also accepted). A teammate's principal gives 404.",
+      example: "principal_01m8rxs5z8e8mtfnk5r7ask0k8",
+    }),
+  }),
   response: z.object({
-    providers: z.array(
-      z.object({
-        integrationId: z.string(),
-        integrationType: z.string(),
-        status: z.enum(["found", "not_found", "failed"]),
-        error: z.string().nullable(),
-        contact: contactView.nullable(),
+    providers: z
+      .array(
+        z.object({
+          integrationId: z.string().openapi({
+            description: "ID of the connection that was asked.",
+            example: "integration_01m8rxs5z7e8mtfnhk1f9zhgnz",
+          }),
+          integrationType: z.string().openapi({
+            description: "Provider key, such as `hubspot` or `stripe`.",
+            example: "hubspot",
+          }),
+          status: z.enum(["found", "not_found", "failed"]).openapi({
+            description:
+              "`found`: the provider has a matching record, in `contact`. `not_found`: it has none. `failed`: the lookup failed or timed out; see `error`.",
+            example: "found",
+          }),
+          error: z.string().nullable().openapi({
+            description:
+              "Fixed, human-readable reason when `status` is `failed`, such as `The provider rejected the saved credentials. Reconnect.` Provider text never appears here. Null otherwise.",
+            example: null,
+          }),
+          contact: contactView.nullable().openapi({
+            description:
+              "The matching record. Null unless `status` is `found`.",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "One entry for each active connection with a contact lookup, ordered by provider key. Empty when none is connected or the customer has no usable email address.",
       }),
-    ),
   }),
   responseDescription: "One entry for each connected provider with a lookup",
-  errors: { 403: "Insufficient permission", 404: "Person not found" },
+  errors: {
+    403: "The caller lacks the update permission, or the API key lacks its scope",
+    404: "No customer with this principal ID in the workspace; a teammate or a removed person also gives 404",
+  },
   prepare: async ({ db, params }) => {
     // The read's deadline starts here, so that it also covers this database read.
     const deadline = AbortSignal.timeout(lookupLimits.context);

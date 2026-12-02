@@ -38,17 +38,53 @@ import { notTest } from "./visibility";
 type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
 const STATUSES = surveys.status.enumValues;
+const typeNote =
+  "Survey type. `nps`: Net Promoter Score, a 0-10 score. `csat`: customer satisfaction, a 1-5 score. `ces`: customer effort, a 1-7 score. `pmf`: product-market fit, one of three fixed answers. `poll`: one of the survey's own answers. `open`: a written answer.";
+const statusNote =
+  "`draft`: not shown to customers yet; it can be edited or deleted. `active`: shown to the targeted customers. `closed`: no longer collects responses and cannot change.";
+const targetsNote =
+  "Segment IDs of the customers that the survey targets. Null targets every customer.";
 const survey = z
   .object({
-    id: z.string(),
-    type: z.enum(SURVEY_TYPES),
-    question: z.string(),
-    options: z.array(z.string()),
-    targetSegmentIds: z.array(z.string()).nullable(),
-    status: z.enum(STATUSES),
-    responseCount: z.number(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
+    id: z.string().openapi({
+      description: "Survey ID",
+      example: "survey_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    type: z.enum(SURVEY_TYPES).openapi({ description: typeNote }),
+    question: z.string().openapi({
+      description: "The question that customers see",
+      example: "How likely are you to recommend us to a friend?",
+    }),
+    options: z.array(z.string()).openapi({
+      description:
+        "Answer options: a poll's own answers, the three fixed answers of a PMF survey, or empty for other types",
+      example: [
+        "Very disappointed",
+        "Somewhat disappointed",
+        "Not disappointed",
+      ],
+    }),
+    targetSegmentIds: z
+      .array(z.string())
+      .nullable()
+      .openapi({
+        description: targetsNote,
+        example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+      }),
+    status: z.enum(STATUSES).openapi({ description: statusNote }),
+    responseCount: z.number().openapi({
+      description: "Number of responses, without those of test customers",
+      example: 214,
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the survey was created",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description:
+        "When the survey was last changed, including when it was activated or closed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
   })
   .openapi("QuillsSurvey");
 const fields = {
@@ -68,8 +104,17 @@ const columns = {
   // Qualified by hand: a single-table select names its own columns without the table.
   responseCount: sql<number>`(select count(*)::int from ${surveyResponses} where ${surveyResponses.surveyId} = ${surveys}.${sql.identifier("id")} and ${notTest(surveyResponses.principalId)})`,
 };
-const params = z.object({ surveyId: flexibleToTypeIdSchema("survey") });
-const question = z.string().trim().min(1).max(500);
+const params = z.object({
+  surveyId: flexibleToTypeIdSchema("survey").openapi({
+    description: "Survey ID",
+    example: "survey_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
+const question = z.string().trim().min(1).max(500).openapi({
+  description:
+    "The question that customers see. Leading and trailing spaces are removed.",
+  example: "How likely are you to recommend us to a friend?",
+});
 /** The answers of a poll. The database keeps the stored JSON at 4,000 bytes or less. */
 const options = z
   .array(z.string().trim().min(1).max(200))
@@ -82,9 +127,20 @@ const options = z
   .refine(
     (list) => Buffer.byteLength(JSON.stringify(list)) + list.length <= 4000,
     "The answers are too long",
-  );
+  )
+  .openapi({
+    description:
+      "Answer options of a poll, each unique, about 4,000 bytes in total at most. Only a poll takes options.",
+    example: ["Weekly", "Monthly", "Rarely"],
+  });
 /** Null aims the survey at every customer. */
-const targets = idList("segment").min(1).nullable();
+const targets = idList("segment")
+  .min(1)
+  .nullable()
+  .openapi({
+    description: `${targetsNote} Each must be a live segment.`,
+    example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+  });
 const notFound = () => new HTTPException(404, { message: "Survey not found" });
 const conflict = (message: string) => new HTTPException(409, { message });
 
@@ -129,11 +185,27 @@ const listSurveys = defineQuillsRoute({
   path: "/surveys",
   operationId: "listQuillsSurveys",
   summary: "List surveys",
+  description:
+    "Lists the workspace's surveys, newest first, with their response counts (without test customers). Uses offset paging. Requires the `quills:read` permission.",
   action: "read",
-  query: z.object({ ...pageQuery, status: z.enum(STATUSES).optional() }),
+  query: z.object({
+    ...pageQuery,
+    status: z
+      .enum(STATUSES)
+      .optional()
+      .openapi({
+        description: `Only surveys in this status. Omit it for every status. ${statusNote}`,
+      }),
+  }),
   response: z.object({
-    surveys: z.array(survey),
-    nextOffset: z.number().nullable(),
+    surveys: z
+      .array(survey)
+      .openapi({ description: "Surveys on this page, newest first" }),
+    nextOffset: z.number().nullable().openapi({
+      description:
+        "Offset to request the next page with, or null on the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Surveys, newest first, with their response counts",
   handler: async ({ db, query }) => {
@@ -155,10 +227,12 @@ const createSurvey = defineQuillsRoute({
   operationId: "createQuillsSurvey",
   summary: "Create a draft survey",
   description:
-    "A poll needs 2 to 20 answer options. A PMF survey gets its fixed answers. Other types take no options. targetSegmentIds null aims the survey at every customer.",
+    "Creates a survey in `draft` status; activate it with the status route. A poll needs 2 to 20 answer options. A PMF survey gets its fixed answers. Other types take no options. `targetSegmentIds` null or absent aims the survey at every customer. Records a `survey.created` event. Requires the `quills:create` permission.",
   action: "create",
   body: z.object({
-    type: z.enum(SURVEY_TYPES),
+    type: z
+      .enum(SURVEY_TYPES)
+      .openapi({ description: `${typeNote} It cannot be changed later.` }),
     question,
     options: options.optional(),
     targetSegmentIds: targets.optional(),
@@ -166,8 +240,8 @@ const createSurvey = defineQuillsRoute({
   response: survey,
   responseDescription: "The created draft",
   errors: {
-    400: "The options do not fit the survey type",
-    404: "Segment not found",
+    400: "A poll has no options, or another type was given options",
+    404: "A target segment was not found or is deleted",
   },
   event: (_input, result) => ({
     type: "survey.created",
@@ -197,7 +271,7 @@ const updateSurvey = defineQuillsRoute({
   operationId: "updateQuillsSurvey",
   summary: "Update a draft or active survey",
   description:
-    "Changes the question, the poll options or the target segments. A closed survey does not change.",
+    "Changes the question, the poll options or the target segments of a draft or active survey; at least one is required. A closed survey does not change. New poll options apply to later results: earlier answers that are no longer an option count only in the total. Records a `survey.updated` event. Requires the `quills:update` permission.",
   action: "update",
   params,
   body: z
@@ -210,8 +284,8 @@ const updateSurvey = defineQuillsRoute({
   response: survey,
   responseDescription: "The updated survey",
   errors: {
-    400: "The options do not fit the survey type",
-    404: "Survey or segment not found",
+    400: "Options were given for a survey that is not a poll",
+    404: "Survey not found, or a target segment not found or deleted",
     409: "The survey is closed",
   },
   event: ({ params }) => ({
@@ -243,15 +317,20 @@ const setSurveyStatus = defineQuillsRoute({
   operationId: "setQuillsSurveyStatus",
   summary: "Activate or close a survey",
   description:
-    "A draft becomes active, and an active survey closes. Other changes are refused.",
+    "Moves a survey forward: a draft becomes active, and an active survey closes. Other changes are refused, so a closed survey stays closed. Records a `survey.updated` event on activation and a `survey.closed` event on closing. Requires the `quills:update` permission.",
   action: "update",
   params,
-  body: z.object({ status: z.enum(["active", "closed"]) }),
+  body: z.object({
+    status: z.enum(["active", "closed"]).openapi({
+      description:
+        "The new status. `active`: only from `draft`. `closed`: only from `active`.",
+    }),
+  }),
   response: survey,
   responseDescription: "The survey with its new status",
   errors: {
     404: "Survey not found",
-    409: "The survey cannot move to this status",
+    409: "The survey is not in the status that this change starts from",
   },
   event: ({ params, body }) =>
     body.status === "closed"
@@ -286,11 +365,21 @@ const deleteSurvey = defineQuillsRoute({
   path: "/surveys/{surveyId}",
   operationId: "deleteQuillsSurvey",
   summary: "Delete a draft survey",
+  description:
+    "Permanently deletes a survey that is still a draft. Active and closed surveys keep their responses and cannot be deleted. Records a `survey.deleted` event. Requires the `quills:delete` permission.",
   action: "delete",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted survey",
+      example: "survey_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   responseDescription: "The deleted draft",
-  errors: { 404: "Survey not found", 409: "Only a draft can be deleted" },
+  errors: {
+    404: "Survey not found",
+    409: "The survey is active or closed; only a draft can be deleted",
+  },
   event: ({ params }) => ({
     type: "survey.deleted",
     entityType: "survey",
@@ -313,26 +402,89 @@ const getSurveyResults = defineQuillsRoute({
   operationId: "getQuillsSurveyResults",
   summary: "Get the results of a survey",
   description:
-    "Counts each score or choice and computes the type's score: NPS is % promoters (9-10) minus % detractors (0-6), CSAT is % of 4-5, CES is the average, PMF is % very disappointed. Also returns the latest 20 comments with the respondent's display name, which quills:read already shows in the people directory.",
+    "Counts each score or choice and computes the type's score: NPS is % promoters (9-10) minus % detractors (0-6), CSAT is % of 4-5, CES is the average, PMF is % very disappointed. Also returns the latest 20 comments with the respondent's display name, which `quills:read` already shows in the people directory. Responses from test customers are left out. Requires the `quills:read` permission.",
   action: "read",
   params,
   response: z
     .object({
       survey,
-      total: z.number(),
-      score: z.number().nullable(),
-      scores: z.array(z.object({ value: z.number(), count: z.number() })),
-      choices: z.array(z.object({ label: z.string(), count: z.number() })),
-      comments: z.array(
-        z.object({
-          id: z.string(),
-          comment: z.string(),
-          score: z.number().nullable(),
-          choice: z.string().nullable(),
-          respondent: z.string().nullable(),
-          createdAt: responseTimestamp,
+      total: z.number().openapi({
+        description:
+          "Number of responses, including poll answers that are no longer an option",
+        example: 214,
+      }),
+      score: z.number().nullable().openapi({
+        description:
+          "The type's score. `nps`: -100 to 100. `csat` and `pmf`: a percentage, 0 to 100. `ces`: the average score, to one decimal. Percentages are rounded to whole numbers. Null without responses and for `poll` and `open` surveys.",
+        example: 42,
+      }),
+      scores: z
+        .array(
+          z.object({
+            value: z.number().openapi({
+              description: "A score on the type's scale",
+              example: 9,
+            }),
+            count: z.number().openapi({
+              description: "Number of responses with this score",
+              example: 61,
+            }),
+          }),
+        )
+        .openapi({
+          description:
+            "One entry per score of the scale, lowest first, including scores with no responses. Empty for `pmf`, `poll` and `open` surveys.",
         }),
-      ),
+      choices: z
+        .array(
+          z.object({
+            label: z.string().openapi({
+              description: "An answer option",
+              example: "Very disappointed",
+            }),
+            count: z.number().openapi({
+              description: "Number of responses that picked it",
+              example: 38,
+            }),
+          }),
+        )
+        .openapi({
+          description:
+            "One entry per current answer option, in option order. Empty for scored and `open` surveys.",
+        }),
+      comments: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "Survey response ID",
+              example: "survey_response_07r2s4v8x0z3a5b7c9d1e3f6g8",
+            }),
+            comment: z.string().openapi({
+              description: "The respondent's written comment",
+              example: "The new reports save me an hour every week.",
+            }),
+            score: z.number().nullable().openapi({
+              description: "The response's score, or null for unscored types",
+              example: 9,
+            }),
+            choice: z.string().nullable().openapi({
+              description:
+                "The answer the respondent picked, or null for types without choices",
+            }),
+            respondent: z.string().nullable().openapi({
+              description:
+                "Display name of the respondent, or null when none is known",
+              example: "Ada Park",
+            }),
+            createdAt: responseTimestamp.openapi({
+              description: "When the response was given",
+              example: "2026-11-19T11:20:00.000Z",
+            }),
+          }),
+        )
+        .openapi({
+          description: "The latest 20 responses with a comment, newest first",
+        }),
     })
     .openapi("QuillsSurveyResults"),
   responseDescription: "The survey and its results",

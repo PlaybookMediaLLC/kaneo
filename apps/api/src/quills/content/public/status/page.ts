@@ -41,24 +41,57 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 const RECENT_DAYS = 14;
-const errors = { 404: "Status page or incident not found" };
+const errors = {
+  404: "The status page is not open to the caller, or the incident does not exist or is not visible to them",
+};
+/** Who may call these routes, appended to each description. */
+const access =
+  "Sign-in is optional. The status page must be published with the statusPage module on, the private-portal gate must pass and the page audience must admit the caller; otherwise the route answers 404, as for a missing incident. Components gated to segments, and incidents that affect only such components, are hidden from non-members.";
 
 const component = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
+  id: z.string().openapi({
+    description: "Component ID",
+    example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+  }),
+  name: z.string().openapi({ description: "Component name", example: "API" }),
+  description: z.string().nullable().openapi({
+    description:
+      "Short description shown with the component. Null when none is set.",
+    example: "REST API and webhooks",
+  }),
   status: componentStatus,
-  showUptime: z.boolean(),
+  showUptime: z.boolean().openapi({
+    description:
+      "Whether the page shows the component's uptime. When true, `uptime` has a series for it.",
+  }),
 });
 const uptimeSeries = z.object({
-  componentId: z.string(),
-  days: z.array(
-    z.object({
-      date: z.string(),
-      worstStatus: componentStatus,
-      uptimePct: z.number(),
+  componentId: z.string().openapi({
+    description: "Component ID",
+    example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+  }),
+  days: z
+    .array(
+      z.object({
+        date: z.string().openapi({
+          description: "UTC calendar day, in YYYY-MM-DD form",
+          example: "2026-11-18",
+        }),
+        worstStatus: componentStatus.openapi({
+          description:
+            "Most severe status the component had at any time that day: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage` or `major_outage`",
+        }),
+        uptimePct: z.number().openapi({
+          description:
+            "Share of the day spent `operational` or `under_maintenance`, as a percentage from 0 to 100 rounded to two decimals. Today counts only up to now.",
+          example: 99.86,
+        }),
+      }),
+    )
+    .openapi({
+      description:
+        "One entry per UTC day of the window, oldest first, ending today",
     }),
-  ),
 });
 
 /** Visible incident IDs that match `where`, in order. */
@@ -87,29 +120,90 @@ const page = defineQuillsRoute({
   path: "/status",
   operationId: "getQuillsPublicStatusPage",
   summary: "Get the public status page",
-  description:
-    "Visible components by group, the page status they derive, open incidents and running maintenance, upcoming maintenance, incidents resolved in the last 14 days and 90-day uptime for components that show it. At most 50 open and 50 upcoming items.",
+  description: `Returns the public status page as the caller may see it: visible components by group, the overall status they derive, open incidents and running maintenance, upcoming maintenance, incidents resolved in the last 14 days and 90-day uptime for components that show it. At most 50 open and 50 upcoming items. ${access}`,
   action: "read",
   response: z.object({
-    pageDescription: z.string().nullable(),
-    topLevelStatus: componentStatus,
-    activeIncidentCount: z.number(),
-    groups: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        collapsed: z.boolean(),
-        components: z.array(component),
+    pageDescription: z.string().nullable().openapi({
+      description:
+        "Description from the status page settings. Null when none is set.",
+      example: "Live status of the Example Co. app and API.",
+    }),
+    topLevelStatus: componentStatus.openapi({
+      description:
+        "Overall status: the most severe status of the components the caller can see, `operational` when there are none. Values: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.",
+    }),
+    activeIncidentCount: z.number().openapi({
+      description:
+        "Number of open incidents in `activeIncidents`, running maintenance windows excluded",
+      example: 1,
+    }),
+    groups: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Group ID",
+            example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
+          }),
+          name: z.string().openapi({
+            description: "Group name",
+            example: "Core services",
+          }),
+          collapsed: z.boolean().openapi({
+            description: "Whether the page shows the group collapsed",
+          }),
+          components: z.array(component).openapi({
+            description: "Visible components in the group, in position order",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Groups with at least one visible component, in position order",
       }),
-    ),
-    ungroupedComponents: z.array(component),
-    activeIncidents: z.array(publicIncident),
-    upcomingMaintenance: z.array(publicIncident),
-    recentIncidents: z.array(
-      z.object({ date: z.string(), incidents: z.array(publicIncident) }),
-    ),
-    recentWindow: z.object({ start: responseTimestamp, days: z.number() }),
-    uptime: z.array(uptimeSeries),
+    ungroupedComponents: z.array(component).openapi({
+      description: "Visible components in no group, in position order",
+    }),
+    activeIncidents: z.array(publicIncident).openapi({
+      description:
+        "Open incidents and running maintenance windows (`in_progress` or `verifying`), latest start first, at most 50",
+    }),
+    upcomingMaintenance: z.array(publicIncident).openapi({
+      description:
+        "Scheduled maintenance windows, earliest planned start first and those without one last, at most 50",
+    }),
+    recentIncidents: z
+      .array(
+        z.object({
+          date: z.string().openapi({
+            description: "UTC day the incidents started, in YYYY-MM-DD form",
+            example: "2026-11-18",
+          }),
+          incidents: z.array(publicIncident).openapi({
+            description: "Incidents that started that day, latest start first",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Resolved incidents that started within `recentWindow`, grouped by UTC start day, newest day first. Days without incidents are left out. At most 100 incidents.",
+      }),
+    recentWindow: z
+      .object({
+        start: responseTimestamp.openapi({
+          description:
+            "Start of the span: midnight UTC 14 days before today. Pass it as `before` to the history route to continue after `recentIncidents`.",
+          example: "2026-11-17T00:00:00.000Z",
+        }),
+        days: z.number().openapi({
+          description: "Length of the span in days",
+          example: 14,
+        }),
+      })
+      .openapi({ description: "The span that `recentIncidents` covers" }),
+    uptime: z.array(uptimeSeries).openapi({
+      description:
+        "Daily uptime over the last 90 UTC days for each visible component with `showUptime` on",
+    }),
   }),
   responseDescription: "The status page",
   errors,
@@ -232,10 +326,14 @@ const incident = defineQuillsRoute({
   path: "/status/incidents/{incidentId}",
   operationId: "getQuillsPublicStatusIncident",
   summary: "Get a public incident or maintenance window",
-  description:
-    "404 alike for a missing incident, one with no visible component and a closed page.",
+  description: `Returns one incident or maintenance window with its timeline, as the caller may see it. A missing or deleted incident, one with no component the caller can see and a closed page all answer 404 alike. ${access}`,
   action: "read",
-  params: z.object({ incidentId: flexibleToTypeIdSchema("status_incident") }),
+  params: z.object({
+    incidentId: flexibleToTypeIdSchema("status_incident").openapi({
+      description: "Incident or maintenance window ID, as a TypeID or a UUID",
+      example: "status_incident_01jd3e28jt97kb6cq643dzvmxx",
+    }),
+  }),
   response: publicIncident,
   responseDescription: "The incident with its timeline",
   errors,
@@ -254,8 +352,7 @@ const uptime = defineQuillsRoute({
   path: "/status/uptime",
   operationId: "getQuillsPublicStatusUptime",
   summary: "Get daily uptime for visible status components",
-  description:
-    "Components the caller cannot see, deleted or unknown, are left out.",
+  description: `Returns daily uptime over the last \`windowDays\` UTC days for the requested components that the caller can see. Hidden, deleted and unknown components are left out. ${access}`,
   action: "read",
   query: z.object({
     componentIds: z
@@ -265,11 +362,21 @@ const uptime = defineQuillsRoute({
       .pipe(z.array(flexibleToTypeIdSchema("status_component")).min(1).max(50))
       .openapi({
         type: "string",
-        description: "Comma-separated component IDs, at most 50",
+        description:
+          "Comma-separated component IDs (TypeIDs or UUIDs), 1 to 50",
+        example:
+          "status_component_11jd3kfbf5kznwj47tan9zt24m,status_component_11jd3pzx45hy43kwjrp1xpa7z3",
       }),
-    windowDays: z.coerce.number().int().min(1).max(365).default(90),
+    windowDays: z.coerce.number().int().min(1).max(365).default(90).openapi({
+      description: "Number of UTC days to cover, ending today, 1 to 365",
+      example: 90,
+    }),
   }),
-  response: z.object({ series: z.array(uptimeSeries) }),
+  response: z.object({
+    series: z.array(uptimeSeries).openapi({
+      description: "One series per visible requested component",
+    }),
+  }),
   responseDescription: "One series per visible component",
   errors,
   handler: async ({ db, caller, query }) => {
@@ -294,17 +401,33 @@ const history = defineQuillsRoute({
   path: "/status/history",
   operationId: "listQuillsPublicStatusHistory",
   summary: "List resolved incidents and completed maintenance",
-  description:
-    "Newest first. `before` (the page's `recentWindow.start`) continues after the incidents the page lists; maintenance is not on the page and is always included.",
+  description: `Lists resolved incidents and completed maintenance windows, latest start first. Pass the page's \`recentWindow.start\` as \`before\` to continue after the incidents the page lists; maintenance windows are not on the page and are always included. Uses cursor pagination: pass \`nextCursor\` as \`cursor\` for the next page. ${access}`,
   action: "read",
   query: z.object({
-    cursor: flexibleToTypeIdSchema("status_incident").optional(),
-    limit: z.coerce.number().int().min(1).max(50).default(20),
-    before: z.iso.datetime({ offset: true }).max(64).optional(),
+    cursor: flexibleToTypeIdSchema("status_incident").optional().openapi({
+      description:
+        "The previous page's `nextCursor`: returns the items that follow it, latest start first. Absent: the first page.",
+      example: "status_incident_11jd39s346q3d25vt4f5v37e3s",
+    }),
+    limit: z.coerce.number().int().min(1).max(50).default(20).openapi({
+      description: "Maximum number of items to return, 1 to 50",
+      example: 20,
+    }),
+    before: z.iso.datetime({ offset: true }).max(64).optional().openapi({
+      description:
+        "ISO 8601 time with a UTC offset. Leaves out incidents that started at or after it; maintenance windows are not filtered. Absent: no time filter.",
+      example: "2026-11-17T00:00:00Z",
+    }),
   }),
   response: z.object({
-    items: z.array(publicIncident),
-    nextCursor: z.string().nullable(),
+    items: z.array(publicIncident).openapi({
+      description: "The page of resolved incidents and completed windows",
+    }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page: the ID of the last item on this page. Null on the last page.",
+      example: "status_incident_11jd39s346q3d25vt4f5v37e3s",
+    }),
   }),
   responseDescription: "A page of history",
   errors,
@@ -404,14 +527,18 @@ const feed = defineQuillsRoute({
   path: "/status/rss.xml",
   operationId: "listQuillsPublicStatusFeed",
   summary: "Get the status RSS feed",
-  description:
-    "RSS 2.0: one item per update of open incidents and maintenance and of recently resolved items, newest first, at most `limit` items. The newest item of each open incident always stays. Links point to the portal pages of the web app (/portal/{workspaceId}).",
+  description: `Returns the status page as an RSS 2.0 feed: one item per timeline update of open incidents, scheduled and running maintenance windows and recently resolved items, plus one item for a details edit made after the latest update. Newest first, at most \`limit\` items; the newest item of each open incident or window always stays. Links point to the portal pages of the web app (/portal/{workspaceId}). ${access}`,
   action: "read",
   query: z.object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+    limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+      description: "Maximum number of feed items, 1 to 100",
+      example: 50,
+    }),
   }),
   raw: "application/rss+xml",
-  response: z.string(),
+  response: z.string().openapi({
+    description: "RSS 2.0 XML document",
+  }),
   responseDescription: "The RSS document",
   errors,
   handler: async ({ db, caller, query, workspaceId }) => {

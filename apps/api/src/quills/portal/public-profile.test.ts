@@ -78,7 +78,7 @@ const setPortal = (config: object) =>
 
 const ids: Record<string, string> = {};
 
-describe.skipIf(!url)("Quills public profiles", () => {
+describe.skipIf(!url)("Albus public profiles", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

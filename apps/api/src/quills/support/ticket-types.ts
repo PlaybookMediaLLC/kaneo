@@ -1,63 +1,20 @@
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { ticketTypes } from "../../database/quills/schema/ticket-types";
 import { tickets } from "../../database/quills/schema/tickets";
-import { hexColor } from "../feedback/schemas";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
-import { FIELD_TYPES, fieldsSchema } from "./ticket-fields";
 import { uniqueSlug } from "./ticket-statuses";
 import { TICKET_KINDS } from "./ticket-view";
+import {
+  params,
+  categoryDescription,
+  typeSchema,
+  slug,
+  editable,
+} from "./ticket-types-schema";
 
-const errors = {
-  404: "Ticket type not found",
-  409: "The change conflicts with the type's tickets, its category default or another slug",
-};
-const params = z.object({
-  ticketTypeId: flexibleToTypeIdSchema("ticket_type"),
-});
-const typeSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  category: z.enum(TICKET_KINDS),
-  icon: z.string().nullable(),
-  color: z.string(),
-  fields: z.array(
-    z.object({
-      key: z.string(),
-      label: z.string(),
-      type: z.enum(FIELD_TYPES),
-      required: z.boolean(),
-      visibleToCustomer: z.boolean(),
-      order: z.number(),
-      options: z.array(z.string()).optional(),
-    }),
-  ),
-  isDefault: z.boolean(),
-  position: z.number(),
-  intakeVisible: z.boolean(),
-  archived: z.boolean(),
-  ticketCount: z.number(),
-});
 type Row = typeof ticketTypes.$inferSelect;
-const slug = z
-  .string()
-  .trim()
-  .max(50)
-  .regex(
-    /^[a-z0-9][a-z0-9_]*$/,
-    "Use lowercase letters, digits and underscores",
-  );
-const editable = {
-  name: z.string().trim().min(1).max(50),
-  icon: z.string().trim().max(50).nullable(),
-  color: hexColor,
-  fields: fieldsSchema,
-  intakeVisible: z.boolean(),
-  position: z.number().int().min(0).max(10000),
-};
 
 const usage = async (db: Database, id: Row["id"]) =>
   (
@@ -105,12 +62,24 @@ const listTypes = defineQuillsRoute({
   path: "/ticket-types",
   operationId: "listQuillsTicketTypes",
   summary: "List ticket types and their form fields",
+  description:
+    "Lists the workspace's ticket types with their intake fields and ticket counts, ordered by category (`customer`, `back_office`, `tracker`), then position, then name. Returns at most 500 types, with no pagination. Requires the `read` permission.",
   action: "read",
   query: z.object({
-    includeArchived: z.enum(["true", "false"]).default("false"),
-    category: z.enum(TICKET_KINDS).optional(),
+    includeArchived: z.enum(["true", "false"]).default("false").openapi({
+      description: "`true` also returns archived types. Defaults to `false`.",
+      example: "false",
+    }),
+    category: z.enum(TICKET_KINDS).optional().openapi({
+      description: "Only return types of this category. Omit for all.",
+      example: "customer",
+    }),
   }),
-  response: z.object({ items: z.array(typeSchema) }),
+  response: z.object({
+    items: z
+      .array(typeSchema)
+      .openapi({ description: "Ticket types in display order." }),
+  }),
   responseDescription: "The ticket types",
   handler: async ({ db, query }) => {
     const rows = await db
@@ -158,21 +127,39 @@ const createType = defineQuillsRoute({
   operationId: "createQuillsTicketType",
   summary: "Create a ticket type",
   description:
-    "isDefault=true makes it its category's default and demotes the current one.",
+    "Creates a ticket type at the end of its category. Without a `slug`, one is derived from the name, with a numeric suffix when taken. `isDefault: true` makes it the category's default and demotes the current default. Requires the `manage_settings` permission. Records a `ticket_type.created` event.",
   action: "manage_settings",
   body: z.object({
     name: editable.name,
-    category: z.enum(TICKET_KINDS),
+    category: z.enum(TICKET_KINDS).openapi({
+      description: `${categoryDescription} Can't change later while tickets use the type.`,
+      example: "customer",
+    }),
     slug: slug.optional(),
     icon: editable.icon.optional(),
-    color: editable.color.optional(),
+    color: editable.color.optional().openapi({
+      description:
+        "Badge color as a six-digit hex code in `#RRGGBB` form. Defaults to `#6b7280`.",
+      example: "#2563eb",
+    }),
     fields: editable.fields.optional(),
-    intakeVisible: z.boolean().optional(),
-    isDefault: z.boolean().optional(),
+    intakeVisible: z.boolean().optional().openapi({
+      description:
+        "Whether customers can pick the type when they open a ticket in the portal or widget. Only applies to `customer` types. Defaults to `true`.",
+      example: true,
+    }),
+    isDefault: z.boolean().optional().openapi({
+      description:
+        "`true` makes the new type its category's default, demoting the current one. Defaults to `false`.",
+      example: false,
+    }),
   }),
   response: typeSchema,
   responseDescription: "The new ticket type",
-  errors,
+  errors: {
+    404: "Not returned by this route",
+    409: "Another ticket type already uses the slug",
+  },
   event: (_input, type) => ({
     type: "ticket_type.created",
     entityType: "ticket_type",
@@ -223,7 +210,7 @@ const updateType = defineQuillsRoute({
   operationId: "updateQuillsTicketType",
   summary: "Update a ticket type",
   description:
-    "The category can change only while no live ticket uses the type. A default cannot be unset; set another type as default instead.",
+    "Changes the fields you send and leaves the others as they are. Send at least one field. The category can change only while no non-deleted ticket uses the type, and never for the category's default type. A default can't be unset directly: make another type the default instead. Replacing `fields` doesn't rewrite answers already stored on tickets. Archived types can't be updated. Requires the `manage_settings` permission. Records a `ticket_type.updated` event.",
   action: "manage_settings",
   params,
   body: z
@@ -235,16 +222,29 @@ const updateType = defineQuillsRoute({
       fields: editable.fields.optional(),
       intakeVisible: editable.intakeVisible.optional(),
       position: editable.position.optional(),
-      category: z.enum(TICKET_KINDS).optional(),
-      isDefault: z.boolean().optional(),
+      category: z
+        .enum(TICKET_KINDS)
+        .optional()
+        .openapi({
+          description: `${categoryDescription} Only changes while no ticket uses the type.`,
+          example: "back_office",
+        }),
+      isDefault: z.boolean().optional().openapi({
+        description:
+          "`true` makes the type its category's default and demotes the current one. `false` is refused for the current default.",
+        example: true,
+      }),
     })
     .refine(
       (b) => Object.values(b).some((v) => v !== undefined),
       "Send at least one field",
     ),
   response: typeSchema,
-  responseDescription: "The ticket type",
-  errors,
+  responseDescription: "The updated ticket type",
+  errors: {
+    404: "Ticket type not found or archived",
+    409: "Tickets use the type and the category changed, the change unsets or moves the category default, or another type uses the slug",
+  },
   event: ({ params }) => ({
     type: "ticket_type.updated",
     entityType: "ticket_type",
@@ -302,12 +302,15 @@ const archiveType = defineQuillsRoute({
   operationId: "archiveQuillsTicketType",
   summary: "Archive a ticket type",
   description:
-    "Tickets keep the type. An archived type is not offered for new tickets.",
+    "Archives a ticket type. Tickets keep the type, but it's no longer offered for new tickets. Archiving the category's default leaves the category without a default until another type is made the default. Requires the `manage_settings` permission. Records a `ticket_type.archived` event.",
   action: "manage_settings",
   params,
   response: typeSchema,
   responseDescription: "The archived ticket type",
-  errors,
+  errors: {
+    404: "Ticket type not found or already archived",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "ticket_type.archived",
     entityType: "ticket_type",
@@ -330,12 +333,15 @@ const restoreType = defineQuillsRoute({
   operationId: "restoreQuillsTicketType",
   summary: "Restore an archived ticket type",
   description:
-    "It comes back as its category's default only when it was the default and the category has no live default now.",
+    "Restores an archived ticket type so it's offered for new tickets again. It comes back as its category's default only when it was the default and the category has no other non-archived default now. Requires the `manage_settings` permission. Records a `ticket_type.restored` event.",
   action: "manage_settings",
   params,
   response: typeSchema,
   responseDescription: "The restored ticket type",
-  errors,
+  errors: {
+    404: "Ticket type not found or not archived",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "ticket_type.restored",
     entityType: "ticket_type",

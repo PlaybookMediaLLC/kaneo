@@ -144,7 +144,7 @@ export async function deleteAccountData(userId: string, database: DbOrTx = db) {
       await import("./erase-quills-customer-identities");
     await eraseKaneoUserCustomerIdentities(userId).catch((error) => {
       console.error(
-        "Quills customer identity erasure after account deletion failed:",
+        "Albus customer identity erasure after account deletion failed:",
         userId,
         error,
       );

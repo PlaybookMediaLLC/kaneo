@@ -182,7 +182,7 @@ async function queued() {
   return eventId;
 }
 
-describe.skipIf(!url)("Quills mail delivery", () => {
+describe.skipIf(!url)("Albus mail delivery", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);
@@ -198,7 +198,7 @@ describe.skipIf(!url)("Quills mail delivery", () => {
       delete process.env[key];
     process.env.EMAIL_SMTP_HOST = "127.0.0.1";
     process.env.EMAIL_SMTP_PORT = String((sink.address() as AddressInfo).port);
-    process.env.EMAIL_FROM = "Quills <quills@example.test>";
+    process.env.EMAIL_FROM = "Albus <quills@example.test>";
   }, 120000);
   afterAll(async () => {
     for (const socket of sockets) socket.destroy();
@@ -399,7 +399,7 @@ describe.skipIf(!url)("Quills mail delivery", () => {
   });
 });
 
-describe("Quills mail error classes", () => {
+describe("Albus mail error classes", () => {
   it("retries only failures that prove nothing was accepted", () => {
     const error = (fields: object) => Object.assign(new Error("x"), fields);
     expect(rejection(error({ responseCode: 451 }))).toEqual({

@@ -29,7 +29,7 @@ jobs:
         run: |
           gh release download "$TAG" --pattern latest.json --dir "$RUNNER_TEMP"
           if ! gh release view desktop-latest >/dev/null 2>&1; then
-            gh release create desktop-latest --latest=false --title "Quills desktop updates" \
+            gh release create desktop-latest --latest=false --title "Albus desktop updates" \
               --notes "The installed desktop apps read latest.json from this release. Do not delete it."
           fi
           gh release upload desktop-latest "$RUNNER_TEMP/latest.json" --clobber

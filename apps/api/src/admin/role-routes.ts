@@ -20,7 +20,7 @@ import {
 } from "./roles/schema";
 
 const forbidden = errorResponse(
-  "The caller lacks the instance permission or used an API key",
+  "The caller lacks the instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
 );
 const roleBody = {
   required: true,
@@ -34,7 +34,7 @@ const listRolesRoute = createRoute({
   tags: ["Admin"],
   summary: "List custom instance roles",
   description:
-    "List the custom instance roles with their permissions and how many users have each. The built-in `admin` (every permission) and `user` (none) roles are not listed. Requires the `users:read` instance permission; API keys are rejected.",
+    "Lists the custom instance roles in alphabetical order, with their permissions and how many users have each. The built-in `admin` (every permission) and `user` (none) roles are not listed. Requires the `users:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("users:read"),
@@ -52,7 +52,7 @@ const createRoleRoute = createRoute({
   tags: ["Admin"],
   summary: "Create a custom instance role",
   description:
-    "Create a role that grants a set of instance permissions. Assign it to users by name. Requires the `roles:manage` permission, which only the built-in `admin` role has; API keys are rejected.",
+    "Creates a custom instance role that grants a set of instance permissions, and returns it. Assign it to users by name. Records `role.created` in the audit log. Requires the `roles:manage` instance permission, which only the built-in `admin` role has; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("roles:manage"),
@@ -60,9 +60,13 @@ const createRoleRoute = createRoute({
   request: { body: roleBody },
   responses: {
     201: jsonResponse("The new role", instanceRoleSchema),
-    400: errorResponse("Invalid name or permission"),
+    400: errorResponse(
+      "A name that is not 2 to 32 lowercase letters, digits or hyphens starting with a letter, or an unknown permission, including `roles:manage`",
+    ),
     403: forbidden,
-    409: errorResponse("The name is taken, reserved, or already held by users"),
+    409: errorResponse(
+      "The name is reserved for a built-in role (code ROLE_NAME_RESERVED), another role has it (code ROLE_NAME_TAKEN), or users already have a role with this name (code ROLE_NAME_IN_USE)",
+    ),
   },
 });
 
@@ -73,7 +77,7 @@ const updateRoleRoute = createRoute({
   tags: ["Admin"],
   summary: "Update a custom instance role",
   description:
-    "Rename a role or replace its permissions. Users who have it keep it under the new name, and permission changes apply to their next request. Requires the `roles:manage` permission; API keys are rejected.",
+    "Replaces a custom role's name and permissions, and returns the role. Users who have it keep it under the new name, and permission changes apply to their next request. Records `role.updated` in the audit log with the rename and the added and removed permissions; a request that changes nothing records nothing. Requires the `roles:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("roles:manage"),
@@ -81,10 +85,14 @@ const updateRoleRoute = createRoute({
   request: { params: instanceRoleParam, body: roleBody },
   responses: {
     200: jsonResponse("The updated role", instanceRoleSchema),
-    400: errorResponse("Invalid name or permission"),
+    400: errorResponse(
+      "A name that is not 2 to 32 lowercase letters, digits or hyphens starting with a letter, or an unknown permission, including `roles:manage`",
+    ),
     403: forbidden,
-    404: errorResponse("Role not found"),
-    409: errorResponse("The name is taken, reserved, or already held by users"),
+    404: errorResponse("No custom role has this ID (code ROLE_NOT_FOUND)"),
+    409: errorResponse(
+      "The new name is reserved for a built-in role (code ROLE_NAME_RESERVED), another role has it (code ROLE_NAME_TAKEN), or users already have a role with this name (code ROLE_NAME_IN_USE)",
+    ),
   },
 });
 
@@ -95,7 +103,7 @@ const deleteRoleRoute = createRoute({
   tags: ["Admin"],
   summary: "Delete a custom instance role",
   description:
-    "Delete a role that no user has. Requires the `roles:manage` permission; API keys are rejected.",
+    "Deletes a custom role that no user has and that is not the default role for new users. Records `role.deleted` in the audit log. Requires the `roles:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("roles:manage"),
@@ -104,8 +112,10 @@ const deleteRoleRoute = createRoute({
   responses: {
     200: jsonResponse("The deleted role", deletedInstanceRoleSchema),
     403: forbidden,
-    404: errorResponse("Role not found"),
-    409: errorResponse("Users still have this role (code ROLE_IN_USE)"),
+    404: errorResponse("No custom role has this ID (code ROLE_NOT_FOUND)"),
+    409: errorResponse(
+      "Users still have this role (code ROLE_IN_USE), or it is the default role for new users (code ROLE_IS_DEFAULT)",
+    ),
   },
 });
 

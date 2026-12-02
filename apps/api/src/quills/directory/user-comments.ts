@@ -35,29 +35,72 @@ const listUserComments = defineQuillsRoute({
   operationId: "listQuillsUserComments",
   summary: "List the comments of a customer, newest first",
   description:
-    "Customers only. Leaves out deleted comments and comments on posts that the caller cannot see: deleted posts, test-customer posts and posts on hidden boards. `reactionCount` leaves out test customers.",
+    "Lists one page of a customer's or lead's comments on feedback posts, newest first, with cursor paging. Customers only. Leaves out deleted comments and comments on posts that the caller can't see: deleted posts, test-customer posts, and posts on deleted boards or on boards linked only to projects the caller can't open. `reactionCount` leaves out test customers. Requires the `read` permission.",
   action: "read",
-  params: z.object({ principalId: flexibleToTypeIdSchema("principal") }),
+  params: z.object({
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the customer or lead. Accepts the TypeID or its UUID.",
+      example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+    }),
+  }),
   query: z.object({
-    cursor: flexibleToTypeIdSchema("post_comment").optional(),
-    limit: pagingNumber(1, 100, 20),
+    cursor: flexibleToTypeIdSchema("post_comment").optional().openapi({
+      description:
+        "ID of the last comment of the previous page (its `nextCursor`), as a TypeID or UUID. The page starts after it. Omit for the first page. A comment that isn't in this list answers 404.",
+      example: "post_comment_01m8rz9gcafztr3vcq588czk5k",
+    }),
+    limit: pagingNumber(1, 100, 20).openapi({
+      description:
+        "Maximum number of comments to return, from 1 to 100. Defaults to 20.",
+    }),
   }),
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        postId: z.string(),
-        postTitle: z.string(),
-        content: z.string(),
-        reactionCount: z.number(),
-        createdAt: responseTimestamp,
-      }),
-    ),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the comment.",
+            example: "post_comment_01m8rz9gcafztr3vcq588czk5k",
+          }),
+          postId: z.string().openapi({
+            description: "ID of the feedback post the comment is on.",
+            example: "post_01m8rz9gcafztr3vcw9zenj74v",
+          }),
+          postTitle: z.string().openapi({
+            description: "Title of the feedback post.",
+            example: "Export invoices to CSV",
+          }),
+          content: z.string().openapi({
+            description: "Text of the comment.",
+            example: "We need this for our monthly close too.",
+          }),
+          reactionCount: z.number().openapi({
+            description:
+              "Number of reactions on the comment, test customers' reactions left out.",
+            example: 4,
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "Time the comment was written, in ISO 8601 UTC.",
+            example: "2026-03-14T09:26:53.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "The comments on this page, newest first." }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page: the ID of this page's last comment. Null on the last page.",
+      example: "post_comment_01m8rz9gcafztr3vd7s17m2d3n",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether more comments follow this page.",
+      example: true,
+    }),
   }),
   responseDescription: "One page of comments",
-  errors: { 404: "Person or comment not found" },
+  errors: {
+    404: "Person not found, or the cursor comment isn't in this person's visible comments",
+  },
   load: loadProjects,
   handler: async ({ db, params, query, loaded: projects }) => {
     await loadCustomer(db, params.principalId);

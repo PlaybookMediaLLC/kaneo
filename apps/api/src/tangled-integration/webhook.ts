@@ -25,17 +25,33 @@ const webhookRoute = createRoute({
   tags: ["Tangled"],
   summary: "Receive a signed Tangled repository webhook",
   description:
-    "Send the raw JSON payload with X-Tangled-Event and X-Tangled-Signature-256. The HMAC-SHA256 signature covers the exact request bytes. Branch pushes reconcile the current head; PR events are recorded as unsupported without changing tasks.",
+    "Send the raw JSON payload with X-Tangled-Event and X-Tangled-Signature-256. The HMAC-SHA256 signature covers the exact request bytes. Branch pushes reconcile the current head; PR events are recorded as unsupported without changing tasks. Authenticated by the signature, made with the connection's webhook secret as `sha256=<hex digest>`; no session or API key is needed. An optional X-Tangled-Repo header must match the signed payload. A branch push links the branch to the task whose number its name carries, can move the task to the column set by the project's Tangled branch-push workflow rule, and publishes `task.updated` and, on a status change, `task.status_changed` events. Tag pushes are recorded as skipped. The latest outcome is available from the outcome route. Bodies over 1 MiB are rejected.",
   security: [],
   middleware: [boundedRequestBody(1_048_576)],
-  request: { params: z.object({ integrationId: z.string().min(1).max(256) }) },
+  request: {
+    params: z.object({
+      integrationId: z.string().min(1).max(256).openapi({
+        description:
+          "ID of the Tangled integration, as shown at the end of its `webhookUrl`.",
+        example: "rmj63dhunda6v4ufepcb35cq",
+      }),
+    }),
+  },
   responses: {
     200: jsonResponse(
       "Delivery processed durably",
-      z.object({ status: z.enum(["processed", "skipped"]) }),
+      z.object({
+        status: z.enum(["processed", "skipped"]).openapi({
+          description:
+            "`processed`: the branch push was reconciled; the outcome route shows whether a task changed. `skipped`: the event was recorded without changing tasks, such as a pull request, a tag push or a branch that no longer exists.",
+          example: "processed",
+        }),
+      }),
     ),
-    400: errorResponse("Invalid payload or conflicting event headers"),
-    401: errorResponse("Missing or invalid signature"),
+    400: errorResponse(
+      "Invalid JSON, an unsupported or invalid event, an X-Tangled-Repo header that conflicts with the signed payload, or an invalid branch reference",
+    ),
+    401: errorResponse("Missing or invalid X-Tangled-Signature-256 signature"),
     403: errorResponse("Payload repository does not match the connection"),
     404: errorResponse("Active Tangled connection not found"),
     408: errorResponse("Request body timed out"),

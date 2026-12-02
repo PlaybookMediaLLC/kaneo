@@ -112,7 +112,7 @@ describe("user WebSocket lifecycle", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
-  it("invalidates Quills data only for the current user and changed workspace", () => {
+  it("invalidates Albus data only for the current user and changed workspace", () => {
     renderHook(useUserWebSocket);
     const change = (eventId: string) =>
       act(() =>
@@ -201,7 +201,7 @@ describe("user WebSocket lifecycle", () => {
       queryKey: ["quills", "workspace", "user-a", "support"],
     });
   });
-  it("invalidates Quills data on reconnect WORKSPACE_ACCESS_SYNC but not initial connect", () => {
+  it("invalidates Albus data on reconnect WORKSPACE_ACCESS_SYNC but not initial connect", () => {
     renderHook(useUserWebSocket);
     const sync = () =>
       act(() =>
@@ -267,7 +267,7 @@ describe("user WebSocket lifecycle", () => {
     );
     expect(navigate).toHaveBeenCalledWith({ to: "/dashboard" });
   });
-  it("redirects a revoked workspace from the Quills teammate app", () => {
+  it("redirects a revoked workspace from the Albus teammate app", () => {
     auth.pathname = "/feedback/workspace/triage";
     renderHook(useUserWebSocket);
     act(() =>
