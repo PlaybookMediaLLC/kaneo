@@ -12,6 +12,18 @@ export const brand: {
   npmScope: string;
   mcpRegistryName: string;
   appStoreUrl: string | null;
+  mobile: {
+    displayName: string;
+    slug: string;
+    scheme: string;
+    iosBundleIdentifier: string;
+    androidPackage: string;
+    version: string;
+    iosBuildNumber: string;
+    androidVersionCode: number;
+    easProjectId: string | null;
+    playStoreUrl: string | null;
+  };
   assets: Array<{
     source: string;
     target: string;
@@ -23,6 +35,9 @@ export function brandText(value: string): string;
 export function brandResources<T>(value: T): T;
 export function instanceName(value?: string | null): string;
 export function assertReleaseBrand(): void;
+export function assertMobileReleaseBrand(
+  env?: Record<string, string | undefined>,
+): void;
 export function assertPackageBrand(): void;
 export function missingTranslation(key: string, defaultValue?: string): string;
 export function brandAssetUrl(target: string): string | undefined;
