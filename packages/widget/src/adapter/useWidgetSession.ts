@@ -18,6 +18,14 @@ const refused = (error: unknown) =>
   error.status >= 400 &&
   error.status < 500 &&
   error.status !== 429;
+/** The identity's signed ssoToken, or null for a logout, an anonymous or an invalid identity. */
+const signedToken = (identity: Identity) =>
+  identity &&
+  identity !== "invalid" &&
+  "ssoToken" in identity &&
+  typeof identity.ssoToken === "string"
+    ? identity.ssoToken
+    : null;
 const toUser = (user: WidgetUserView): WidgetUser => ({
   id: user.id,
   name: user.name,
@@ -152,13 +160,7 @@ export function useWidgetSession(
       const prevToken = api.getToken();
       const previous = anonymous.current;
       const mine = reset();
-      const signed =
-        identity &&
-        identity !== "invalid" &&
-        "ssoToken" in identity &&
-        typeof identity.ssoToken === "string"
-          ? identity.ssoToken
-          : null;
+      const signed = signedToken(identity);
       // Kept until the API refuses it, so the panel can retry after a transient failure.
       ssoToken.current = signed;
       if (identity === null) {
@@ -169,9 +171,7 @@ export function useWidgetSession(
         return { success: true, user: null };
       }
       // Replacing an already-identified session revokes the previous token (keeping anonymous merge intact).
-      if (prevToken && !previous) {
-        void api.revokeSession(prevToken);
-      }
+      if (prevToken && !previous) void api.revokeSession(prevToken);
       if (signed) {
         // Blocks an anonymous start from the panel while the signed identify runs.
         starting.current = true;

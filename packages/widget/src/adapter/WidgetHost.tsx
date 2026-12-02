@@ -349,17 +349,17 @@ export function WidgetHost({
         payload: { email },
       }),
   );
-  const activity = useWidgetActivity(
+  const activity = useWidgetActivity({
     api,
-    ready ? visitor.session : null,
-    visitor.identified,
+    session: ready ? visitor.session : null,
+    identified: visitor.identified,
     active,
-    (count) => {
+    onUnread: (count) => {
       unread.current.activity = count;
       postUnread();
     },
     scopedBoardIds,
-  );
+  });
 
   const updatesSubscription = useUpdatesSubscription(
     api,

@@ -150,6 +150,37 @@ export async function loadConversations(api: Api, signal?: AbortSignal) {
     .reverse();
 }
 
+/** The feedback list with each Roadmap stage, without duplicates. */
+async function loadFeedback(
+  api: Api,
+  boardId: string | undefined,
+  boardIds: readonly string[] | undefined,
+  signal?: AbortSignal,
+) {
+  // Fail closed: an active board scope with zero matched boards never fetches unscoped posts.
+  if (boardIds && boardIds.length === 0) return [];
+  const boardScopeParam = boardIds?.length ? boardIds.join(",") : undefined;
+  const list = (path: string) =>
+    api.request<{ items: ApiPost[] }>("GET", path, undefined, signal);
+  // The Roadmap reads each stage on its own, so it is not limited to the newest posts. A failed
+  // stage read only shortens the Roadmap.
+  const [main, ...stages] = await Promise.all([
+    list(
+      `/widget/posts${query({ limit: LIMITS.posts, boardId, boardIds: boardScopeParam })}`,
+    ),
+    ...ROADMAP_STAGES.map((stage) =>
+      list(
+        `/widget/posts${query({ limit: LIMITS.roadmap, boardId, boardIds: boardScopeParam, stage, sort: "votes" })}`,
+      ).catch(() => ({ items: [] as ApiPost[] })),
+    ),
+  ]);
+  const seen = new Set<string>();
+  return [main, ...stages]
+    .flatMap(({ items }) => items)
+    .filter((item) => !seen.has(item.id) && Boolean(seen.add(item.id)))
+    .flatMap((item) => toPost(item) ?? []);
+}
+
 export async function loadSnapshot(
   api: Api,
   options: {
@@ -162,31 +193,10 @@ export async function loadSnapshot(
   signal?: AbortSignal,
 ): Promise<Snapshot> {
   const { surfaces, locale, boardId, boardIds, categories } = options;
-  const boardScopeParam = boardIds?.length ? boardIds.join(",") : undefined;
   const [feedback, updates, articles, conversations] = await Promise.all([
-    surface(surfaces.feedback, async () => {
-      // Fail closed: an active board scope with zero matched boards never fetches unscoped posts.
-      if (boardIds && boardIds.length === 0) return [];
-      const list = (path: string) =>
-        api.request<{ items: ApiPost[] }>("GET", path, undefined, signal);
-      // The Roadmap reads each stage on its own, so it is not limited to the newest posts. A failed
-      // stage read only shortens the Roadmap.
-      const [main, ...stages] = await Promise.all([
-        list(
-          `/widget/posts${query({ limit: LIMITS.posts, boardId, boardIds: boardScopeParam })}`,
-        ),
-        ...ROADMAP_STAGES.map((stage) =>
-          list(
-            `/widget/posts${query({ limit: LIMITS.roadmap, boardId, boardIds: boardScopeParam, stage, sort: "votes" })}`,
-          ).catch(() => ({ items: [] as ApiPost[] })),
-        ),
-      ]);
-      const seen = new Set<string>();
-      return [main, ...stages]
-        .flatMap(({ items }) => items)
-        .filter((item) => !seen.has(item.id) && Boolean(seen.add(item.id)))
-        .flatMap((item) => toPost(item) ?? []);
-    }),
+    surface(surfaces.feedback, () =>
+      loadFeedback(api, boardId, boardIds, signal),
+    ),
     surface(surfaces.changelog, async () => {
       const { entries } = await api.request<{ entries: ApiChangelogEntry[] }>(
         "GET",

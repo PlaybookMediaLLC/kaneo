@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { errorResult, run } from "../../utils/mcp-result.js";
 import {
+  buildChangelogUpdate,
+  buildPublishState,
+} from "./changelog-payload.js";
+import {
   id,
   page,
   query,
@@ -23,44 +27,20 @@ const idempotencyKeySchema = z
   )
   .describe("Retry-safe ASCII idempotency key (8–100 characters)");
 
-type PublishState =
-  | { type: "draft" }
-  | { type: "scheduled"; publishAt: string }
-  | { type: "published"; publishAt?: string };
+const clearableIdArray = (what: string, max: number) =>
+  z
+    .array(id(what))
+    .max(max)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      `Each ${what} ID can appear only once`,
+    );
 
-function buildPublishState(
-  status: "draft" | "scheduled" | "published",
-  publishAt: string | undefined,
-  notify: boolean | undefined,
-): { state: PublishState } | { error: string } {
-  if (status === "draft") {
-    if (publishAt !== undefined) {
-      return { error: "publishAt cannot be set when status is 'draft'" };
-    }
-    return { state: { type: "draft" } };
-  }
-  if (status === "scheduled") {
-    if (!publishAt) {
-      return { error: "publishAt is required when status is 'scheduled'" };
-    }
-    return { state: { type: "scheduled", publishAt } };
-  }
-  if (notify === undefined) {
-    return {
-      error:
-        "notify (true or false) is required when publishing a changelog entry",
-    };
-  }
-  return {
-    state: { type: "published", ...(publishAt !== undefined && { publishAt }) },
-  };
-}
-
-export function registerQuillsChangelogTools({
+// Billable AI generation — intentionally NOT marked readOnlyHint.
+function registerDraftChangelogTool({
   registerTool,
   client,
 }: QuillsToolContext): void {
-  // Billable AI generation — intentionally NOT marked readOnlyHint.
   registerTool(
     "quills_draft_changelog",
     {
@@ -79,7 +59,12 @@ export function registerQuillsChangelogTools({
         }),
       ),
   );
+}
 
+function registerListChangelogTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_list_changelog",
     {
@@ -121,7 +106,12 @@ export function registerQuillsChangelogTools({
         ),
       ),
   );
+}
 
+function registerGetChangelogTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_get_changelog",
     {
@@ -140,7 +130,12 @@ export function registerQuillsChangelogTools({
         ),
       ),
   );
+}
 
+function registerListChangelogCategoriesTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_list_changelog_categories",
     {
@@ -156,16 +151,12 @@ export function registerQuillsChangelogTools({
         ),
       ),
   );
+}
 
-  const clearableIdArray = (what: string, max: number) =>
-    z
-      .array(id(what))
-      .max(max)
-      .refine(
-        (ids) => new Set(ids).size === ids.length,
-        `Each ${what} ID can appear only once`,
-      );
-
+function registerCreateChangelogTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_create_changelog",
     {
@@ -200,7 +191,6 @@ export function registerQuillsChangelogTools({
     }) => {
       const built = buildPublishState(status, publishAt, notify);
       if ("error" in built) return errorResult(built.error);
-
       return run(() =>
         client.json(quillsPath(ws, "/changelog"), {
           method: "POST",
@@ -222,7 +212,12 @@ export function registerQuillsChangelogTools({
       );
     },
   );
+}
 
+function registerUpdateChangelogTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_update_changelog",
     {
@@ -243,60 +238,27 @@ export function registerQuillsChangelogTools({
         segmentIds: clearableIdArray("Segment", 50).optional(),
       }),
     },
-    async ({
-      workspaceId: ws,
-      entryId,
-      title,
-      content,
-      status,
-      publishAt,
-      displayDate,
-      notify,
-      addLinkedPostIds,
-      removeLinkedPostIds,
-      categoryIds,
-      segmentIds,
-    }) => {
-      if (publishAt !== undefined && status === undefined) {
-        return errorResult("status is required when publishAt is provided");
-      }
-      let publishState: PublishState | undefined;
-      if (status !== undefined) {
-        const built = buildPublishState(status, publishAt, notify);
-        if ("error" in built) return errorResult(built.error);
-        publishState = built.state;
-      }
-      if (addLinkedPostIds?.length && removeLinkedPostIds?.length) {
-        const removeSet = new Set(removeLinkedPostIds);
-        if (addLinkedPostIds.some((postId) => removeSet.has(postId))) {
-          return errorResult(
-            "addLinkedPostIds and removeLinkedPostIds cannot overlap",
-          );
-        }
-      }
-      const payload: Record<string, unknown> = {
-        ...(title !== undefined && { title }),
-        ...(content !== undefined && { content }),
-        ...(publishState !== undefined && { publishState }),
-        ...(displayDate !== undefined && { displayDate }),
-        ...(notify !== undefined && { notify }),
-        ...(addLinkedPostIds !== undefined && { addLinkedPostIds }),
-        ...(removeLinkedPostIds !== undefined && { removeLinkedPostIds }),
-        ...(categoryIds !== undefined && { categoryIds }),
-        ...(segmentIds !== undefined && { segmentIds }),
-      };
-      if (Object.keys(payload).length === 0) {
-        return errorResult("Provide at least one field to update");
-      }
+    async ({ workspaceId: ws, entryId, ...fields }) => {
+      const built = buildChangelogUpdate(fields);
+      if ("error" in built) return errorResult(built.error);
       return run(() =>
         client.json(
           quillsPath(ws, `/changelog/${encodeURIComponent(entryId)}`),
           {
             method: "PATCH",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(built.payload),
           },
         ),
       );
     },
   );
+}
+
+export function registerQuillsChangelogTools(context: QuillsToolContext): void {
+  registerDraftChangelogTool(context);
+  registerListChangelogTool(context);
+  registerGetChangelogTool(context);
+  registerListChangelogCategoriesTool(context);
+  registerCreateChangelogTool(context);
+  registerUpdateChangelogTool(context);
 }

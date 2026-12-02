@@ -372,6 +372,101 @@ function changelogCreateHash(input: {
   );
 }
 
+/** The entry that an earlier request created with this idempotency key, else undefined. */
+async function replayCreate(
+  db: Db,
+  projects: string[],
+  key: string | undefined,
+  payloadHash: string | null,
+) {
+  if (!key) return undefined;
+  const [earlier] = await db
+    .select({
+      id: changelogEntries.id,
+      deletedAt: changelogEntries.deletedAt,
+      idempotencyHash: changelogEntries.idempotencyHash,
+    })
+    .from(changelogEntries)
+    .where(eq(changelogEntries.idempotencyKey, key))
+    .limit(1);
+  if (!earlier) return undefined;
+  if (earlier.idempotencyHash && earlier.idempotencyHash !== payloadHash) {
+    throw new HTTPException(409, {
+      message: "Idempotency key already used with different payload",
+    });
+  }
+  if (earlier.deletedAt) {
+    throw new HTTPException(409, {
+      message: "Idempotency key belongs to a deleted changelog entry",
+    });
+  }
+  const existing = await entryById(db, earlier.id, projects);
+  return { ...existing, publishedNow: false, replayed: true };
+}
+
+type PostDiff = { addLinkedPostIds?: PostId[]; removeLinkedPostIds?: PostId[] };
+
+/** Posts added or removed one by one must be visible to the caller. */
+async function requireDiffPosts(
+  db: Db,
+  projects: string[],
+  { addLinkedPostIds, removeLinkedPostIds }: PostDiff,
+) {
+  const diffPostIds = [
+    ...new Set([...(addLinkedPostIds ?? []), ...(removeLinkedPostIds ?? [])]),
+  ];
+  if (!diffPostIds.length) return;
+  requireAll(
+    diffPostIds,
+    await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(inArray(posts.id, diffPostIds), visiblePost(projects))),
+    "Post",
+  );
+}
+
+async function applyPostDiff(
+  db: Db,
+  id: ChangelogId,
+  { addLinkedPostIds, removeLinkedPostIds }: PostDiff,
+) {
+  if (removeLinkedPostIds?.length) {
+    await db
+      .delete(changelogEntryPosts)
+      .where(
+        and(
+          eq(changelogEntryPosts.changelogEntryId, id),
+          inArray(changelogEntryPosts.postId, removeLinkedPostIds),
+        ),
+      );
+  }
+  if (addLinkedPostIds?.length) {
+    await db
+      .insert(changelogEntryPosts)
+      .values(
+        addLinkedPostIds.map((postId) => ({ changelogEntryId: id, postId })),
+      )
+      .onConflictDoNothing();
+  }
+}
+
+/** Help-center articles linked to a shipped entry or its posts get flagged for review. */
+async function flagLinkedArticles(
+  db: Db,
+  entry: { id: string; title: string },
+  postIds: string[],
+) {
+  const { flagLinkedArticlesOnChangelogPublish } =
+    await import("../content/help-center/freshness");
+  await flagLinkedArticlesOnChangelogPublish(
+    db,
+    entry.id,
+    entry.title,
+    postIds,
+  );
+}
+
 const listChangelog = defineQuillsRoute({
   method: "get",
   path: "/changelog",
@@ -500,32 +595,7 @@ const createEntry = defineQuillsRoute({
   handler: async ({ db, actor, body, loaded }) => {
     const key = body.idempotencyKey;
     const payloadHash = key ? changelogCreateHash(body) : null;
-
-    const replay = async () => {
-      if (!key) return undefined;
-      const [earlier] = await db
-        .select({
-          id: changelogEntries.id,
-          deletedAt: changelogEntries.deletedAt,
-          idempotencyHash: changelogEntries.idempotencyHash,
-        })
-        .from(changelogEntries)
-        .where(eq(changelogEntries.idempotencyKey, key))
-        .limit(1);
-      if (!earlier) return undefined;
-      if (earlier.idempotencyHash && earlier.idempotencyHash !== payloadHash) {
-        throw new HTTPException(409, {
-          message: "Idempotency key already used with different payload",
-        });
-      }
-      if (earlier.deletedAt) {
-        throw new HTTPException(409, {
-          message: "Idempotency key belongs to a deleted changelog entry",
-        });
-      }
-      const existing = await entryById(db, earlier.id, loaded);
-      return { ...existing, publishedNow: false, replayed: true };
-    };
+    const replay = () => replayCreate(db, loaded, key, payloadHash);
 
     const earlier = await replay();
     if (earlier) return earlier;
@@ -558,16 +628,12 @@ const createEntry = defineQuillsRoute({
     await replaceLinks(db, row.id, loaded, body);
     const created = await entryById(db, row.id, loaded);
     const publishedNow = created.status === "published";
-    if (publishedNow) {
-      const { flagLinkedArticlesOnChangelogPublish } =
-        await import("../content/help-center/freshness");
-      await flagLinkedArticlesOnChangelogPublish(
+    if (publishedNow)
+      await flagLinkedArticles(
         db,
-        created.id,
-        created.title,
+        created,
         created.linkedPosts.map((p) => p.id),
       );
-    }
     return { ...created, publishedNow };
   },
 });
@@ -628,20 +694,7 @@ const updateEntry = defineQuillsRoute({
         ? undefined
         : displayDateOf(body.displayDate, publishedAt);
     await requireLinks(db, loaded, body);
-    const { addLinkedPostIds, removeLinkedPostIds } = body;
-    const diffPostIds = [
-      ...new Set([...(addLinkedPostIds ?? []), ...(removeLinkedPostIds ?? [])]),
-    ];
-    if (diffPostIds.length) {
-      requireAll(
-        diffPostIds,
-        await db
-          .select({ id: posts.id })
-          .from(posts)
-          .where(and(inArray(posts.id, diffPostIds), visiblePost(loaded))),
-        "Post",
-      );
-    }
+    await requireDiffPosts(db, loaded, body);
     await db
       .update(changelogEntries)
       .set({
@@ -656,45 +709,22 @@ const updateEntry = defineQuillsRoute({
       })
       .where(live(entryId));
     await replaceLinks(db, entryId, loaded, body);
-    if (removeLinkedPostIds?.length) {
-      await db
-        .delete(changelogEntryPosts)
-        .where(
-          and(
-            eq(changelogEntryPosts.changelogEntryId, entryId),
-            inArray(changelogEntryPosts.postId, removeLinkedPostIds),
-          ),
-        );
-    }
-    if (addLinkedPostIds?.length) {
-      await db
-        .insert(changelogEntryPosts)
-        .values(
-          addLinkedPostIds.map((postId) => ({
-            changelogEntryId: entryId,
-            postId,
-          })),
-        )
-        .onConflictDoNothing();
-    }
+    await applyPostDiff(db, entryId, body);
     const updated = await entryById(db, entryId, loaded);
     const publishedNow =
       body.publishState !== undefined &&
       updated.status === "published" &&
       statusOf(current.publishedAt) !== "published";
+    const { addLinkedPostIds } = body;
     if (
       publishedNow ||
       (updated.status === "published" && addLinkedPostIds?.length)
-    ) {
-      const { flagLinkedArticlesOnChangelogPublish } =
-        await import("../content/help-center/freshness");
-      await flagLinkedArticlesOnChangelogPublish(
+    )
+      await flagLinkedArticles(
         db,
-        updated.id,
-        updated.title,
+        updated,
         publishedNow ? updated.linkedPosts.map((p) => p.id) : addLinkedPostIds!,
       );
-    }
     return {
       ...updated,
       publishedNow,

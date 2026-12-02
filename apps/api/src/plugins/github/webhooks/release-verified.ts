@@ -11,10 +11,8 @@ import {
 } from "../../../database/quills/client";
 import { recordQuillsChange } from "../../../quills/events";
 import { wakeQuillsWorkspace } from "../../../quills/jobs/wake-hook";
-import {
-  createVerifiedReleaseDraft,
-  type TaskShippedRef,
-} from "../../../quills/releases/draft-and-ship";
+import { createVerifiedReleaseDraft } from "../../../quills/releases/create-draft";
+import type { TaskShippedRef } from "../../../quills/releases/release-types";
 import { findAllIntegrationsByRepo } from "../services/task-service";
 import { parseLinkMetadata } from "../utils/parse-link-metadata";
 
@@ -83,51 +81,65 @@ export function clampText(value: string, max: number): string {
   return value.length > max ? value.slice(0, max) : value;
 }
 
-/**
- * Resolves merged GitHub PR external links for a repository's connected Kaneo projects, groups
- * shipped task refs by active workspace, and records a verified release draft in Quills (#298).
- * Never sends customer notifications directly — teammates approve the generated draft first.
- */
-async function recordRepoVerifiedRelease(
-  payload: RepoRef,
-  release: {
-    version: string;
-    title: string;
-    content?: string | null;
-    source: "github_release" | "github_tag" | "github_deployment";
-    externalUrl?: string | null;
-    commitSha?: string | null;
-  },
-) {
-  const version = clampText(release.version.trim(), 120);
-  if (!version) return;
-  const title = clampText(release.title.trim() || `Release ${version}`, 200);
-  const content = release.content?.trim()
-    ? clampText(release.content.trim(), 50_000)
-    : null;
-  const commitSha = isValidCommitSha(release.commitSha)
-    ? release.commitSha.trim()
-    : null;
-  const rawExternalUrl = release.externalUrl?.trim() ?? null;
-  const externalUrl =
-    rawExternalUrl &&
-    rawExternalUrl.length <= 2000 &&
-    /^https?:\/\//i.test(rawExternalUrl)
-      ? (() => {
-          try {
-            const parsed = new URL(rawExternalUrl);
-            return parsed.protocol === "http:" || parsed.protocol === "https:"
-              ? parsed.toString()
-              : null;
-          } catch {
-            return null;
-          }
-        })()
+type RepoRelease = {
+  version: string;
+  title: string;
+  content?: string | null;
+  source: "github_release" | "github_tag" | "github_deployment";
+  externalUrl?: string | null;
+  commitSha?: string | null;
+};
+
+type NormalizedRelease = NonNullable<ReturnType<typeof normalizeRelease>>;
+
+type RepoIntegration = Awaited<
+  ReturnType<typeof findAllIntegrationsByRepo>
+>[number];
+
+function safeExternalUrl(value: string | null | undefined): string | null {
+  const raw = value?.trim() ?? null;
+  if (!raw || raw.length > 2000 || !/^https?:\/\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.toString()
       : null;
+  } catch {
+    return null;
+  }
+}
 
-  const integrations = await findAllIntegrationsByRepo(payload);
-  if (!integrations.length) return;
+function normalizeRelease(release: RepoRelease) {
+  const version = clampText(release.version.trim(), 120);
+  if (!version) return null;
+  return {
+    version,
+    title: clampText(release.title.trim() || `Release ${version}`, 200),
+    content: release.content?.trim()
+      ? clampText(release.content.trim(), 50_000)
+      : null,
+    source: release.source,
+    externalUrl: safeExternalUrl(release.externalUrl),
+    commitSha: isValidCommitSha(release.commitSha)
+      ? release.commitSha.trim()
+      : null,
+  };
+}
 
+/** A deployment only verifies PRs whose merge commit is the deployed commit. */
+function isShippedByRelease(
+  meta: { merged?: unknown; mergeCommitSha?: unknown },
+  release: Pick<NormalizedRelease, "source" | "commitSha">,
+): boolean {
+  if (meta.merged !== true) return false;
+  if (release.source !== "github_deployment") return true;
+  if (!release.commitSha || typeof meta.mergeCommitSha !== "string") {
+    return false;
+  }
+  return meta.mergeCommitSha.toLowerCase() === release.commitSha.toLowerCase();
+}
+
+async function activeWorkspaceByProject(integrations: RepoIntegration[]) {
   const projectIds = [...new Set(integrations.map((i) => i.projectId))];
   const projects = await db
     .select({ id: projectTable.id, workspaceId: projectTable.workspaceId })
@@ -140,12 +152,15 @@ async function recordRepoVerifiedRelease(
       ),
     )
     .where(inArray(projectTable.id, projectIds));
-  const workspaceByProject = new Map(
-    projects.map((p) => [p.id, p.workspaceId]),
-  );
+  return new Map(projects.map((p) => [p.id, p.workspaceId]));
+}
 
+async function collectRefsByWorkspace(
+  integrations: RepoIntegration[],
+  workspaceByProject: ReadonlyMap<string, string>,
+  release: NormalizedRelease,
+) {
   const refsByWorkspace = new Map<string, Map<string, TaskShippedRef>>();
-
   for (const integration of integrations) {
     const workspaceId = workspaceByProject.get(integration.projectId);
     if (!workspaceId) continue;
@@ -164,65 +179,75 @@ async function recordRepoVerifiedRelease(
         externalLinkId: link.id,
         source: "release_verified",
       });
-      if (meta.merged !== true) continue;
-      if (release.source === "github_deployment") {
-        if (
-          !commitSha ||
-          typeof meta.mergeCommitSha !== "string" ||
-          meta.mergeCommitSha.toLowerCase() !== commitSha.toLowerCase()
-        ) {
-          continue;
-        }
-      }
+      if (!isShippedByRelease(meta, release)) continue;
       bucket.set(link.id, { taskId: link.taskId, ref: link.id });
     }
     refsByWorkspace.set(workspaceId, bucket);
   }
+  return refsByWorkspace;
+}
+
+async function draftInWorkspace(
+  workspaceId: string,
+  release: NormalizedRelease,
+  taskRefs: TaskShippedRef[],
+) {
+  const drafted = await withQuillsSystemWorkspace(workspaceId, async (tx) => {
+    const base = { ...release, taskRefs, excludePreviouslyVerified: true };
+    const result =
+      release.source === "github_tag" || release.source === "github_deployment"
+        ? await createVerifiedReleaseDraft(tx, {
+            ...base,
+            skipEmptyDraft: true,
+          })
+        : await createVerifiedReleaseDraft(tx, {
+            ...base,
+            skipEmptyDraft: false,
+          });
+    if (result.created && result.release) {
+      await recordQuillsChange(tx, null, {
+        type: "release.verified",
+        entityType: "verified_release",
+        entityId: result.release.id,
+        payload: {
+          version: result.release.version,
+          source: result.release.source,
+        },
+      });
+    }
+    return result;
+  });
+  if (drafted.created && drafted.release) {
+    wakeQuillsWorkspace(workspaceId);
+  }
+}
+
+/**
+ * Resolves merged GitHub PR external links for a repository's connected Kaneo projects, groups
+ * shipped task refs by active workspace, and records a verified release draft in Quills (#298).
+ * Never sends customer notifications directly — teammates approve the generated draft first.
+ */
+async function recordRepoVerifiedRelease(
+  payload: RepoRef,
+  rawRelease: RepoRelease,
+) {
+  const release = normalizeRelease(rawRelease);
+  if (!release) return;
+
+  const integrations = await findAllIntegrationsByRepo(payload);
+  if (!integrations.length) return;
+
+  const workspaceByProject = await activeWorkspaceByProject(integrations);
+  const refsByWorkspace = await collectRefsByWorkspace(
+    integrations,
+    workspaceByProject,
+    release,
+  );
 
   const errors: unknown[] = [];
   for (const [workspaceId, refMap] of refsByWorkspace) {
     try {
-      const drafted = await withQuillsSystemWorkspace(
-        workspaceId,
-        async (tx) => {
-          const base = {
-            version,
-            title,
-            content,
-            source: release.source,
-            externalUrl,
-            commitSha,
-            taskRefs: [...refMap.values()],
-            excludePreviouslyVerified: true,
-          };
-          const result =
-            release.source === "github_tag" ||
-            release.source === "github_deployment"
-              ? await createVerifiedReleaseDraft(tx, {
-                  ...base,
-                  skipEmptyDraft: true,
-                })
-              : await createVerifiedReleaseDraft(tx, {
-                  ...base,
-                  skipEmptyDraft: false,
-                });
-          if (result.created && result.release) {
-            await recordQuillsChange(tx, null, {
-              type: "release.verified",
-              entityType: "verified_release",
-              entityId: result.release.id,
-              payload: {
-                version: result.release.version,
-                source: result.release.source,
-              },
-            });
-          }
-          return result;
-        },
-      );
-      if (drafted.created && drafted.release) {
-        wakeQuillsWorkspace(workspaceId);
-      }
+      await draftInWorkspace(workspaceId, release, [...refMap.values()]);
     } catch (error) {
       if (error instanceof QuillsWorkspaceUnavailable) continue;
       errors.push(error);
@@ -232,7 +257,7 @@ async function recordRepoVerifiedRelease(
   if (errors.length > 1) {
     throw new AggregateError(
       errors,
-      `Failed to record verified release ${version} for ${errors.length} workspaces`,
+      `Failed to record verified release ${release.version} for ${errors.length} workspaces`,
     );
   }
 }
