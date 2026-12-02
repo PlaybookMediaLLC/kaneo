@@ -80,7 +80,7 @@ The script reads the instance URL and the workspace (ID or slug) from its own UR
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | `Quills.init(options)`                     | Create launcher + iframe. `options.instanceUrl` and `options.workspace` required. |
 | `Quills.identify(identity?)`               | Attribute activity to a user. Omit for anonymous. Returns a promise of `{ success, user, error? }`. |
-| `Quills.logout()`                          | Clear identity and close the panel; keep the launcher available.                        |
+| `Quills.logout()`                          | Revoke the active widget session on the server, scrub host & iframe state (device id, unread badge, announcements, surveys), close floating panels, and resolve within 500ms. |
 | `Quills.open(options?)`                    | Open the panel; optional deep-link payload (see below).                        |
 | `Quills.close()`                           | Close the panel.                                                               |
 | `Quills.toggle()`                          | Open the panel when closed, close it when open.                                |
@@ -91,7 +91,7 @@ The script reads the instance URL and the workspace (ID or slug) from its own UR
 | `Quills.tracking(enabled)`                 | Allow or stop host-page visitor analytics. `false` also removes the device id. |
 | `Quills.on(event, handler)`                | Subscribe to a widget event. Returns an unsubscribe function.                  |
 | `Quills.off(event, handler?)`              | Remove a specific handler, or all listeners for the event.                     |
-| `Quills.destroy()`                         | Cancel owned work and remove widget DOM; preserve subscriptions and consent choice. The widget keeps no conversation data in the browser, so nothing else needs clearing on a shared device. |
+| `Quills.destroy(options?)`                 | Cancel owned work and remove widget DOM; preserve subscriptions and consent choice. Pass `{ clearConversationData: true }` to revoke the server session, scrub storage, and await teardown (≤500ms) before redirecting on a shared device. |
 | `Quills.isOpen()`                          | Whether the panel is currently visible.                                        |
 | `Quills.getUser()`                         | The current identified user, or `null`.                                        |
 | `Quills.isIdentified()`                    | `true` when a user is identified (non-anonymous).                              |
@@ -441,6 +441,14 @@ pnpm exec vp check packages/widget
 ```
 
 Tests use the repository's Vite+ runner. The package tests include a fresh build and isolated ESM/CommonJS import, declaration-consumer, and browser-IIFE probes. DOM tests disable remote iframe loading; cross-origin browser checks require a real browser and a cooperating iframe server.
+
+## Screenshot capture privacy
+
+When a visitor clicks **Capture screenshot**, sensitive form fields (`password`, `email`, `tel`, `cc-*`, card/CVC/CVV inputs/textareas/selects, `iframe`, `object`, `embed`) and any element with `data-private` or `data-quills-capture-mask` are replaced with an opaque mask box.
+
+To omit floating chrome (toasts, modals, dev overlays) cleanly without painting a dark box over the page, add `data-quills-capture-ignore` to the element. Ignored subtrees—including sensitive inputs nested inside them or inside open Shadow DOM roots—are pruned from both rendering and mask measurement. If an element has both `data-quills-capture-ignore` and a mask attribute, it fails safe and is masked.
+
+> **React Portals:** Modals and popovers rendered via `createPortal(..., document.body)` live outside their parent JSX subtree in the DOM. Put `data-quills-capture-ignore` or `data-quills-capture-mask` directly on the portal root element rendered into `document.body`.
 
 ## Docs
 

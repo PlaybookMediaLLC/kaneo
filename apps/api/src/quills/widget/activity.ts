@@ -1,10 +1,12 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import type { BoardId } from "@kaneo/ids";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, responseTimestamp, z } from "../../openapi";
 import { inAppNotifications } from "../../database/quills/schema/notifications";
 import { posts } from "../../database/quills/schema/posts";
 import { postStatuses } from "../../database/quills/schema/statuses";
+import { idList as queryIdList } from "../feedback/post-filters";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
   postVisible,
@@ -57,20 +59,34 @@ const unreadCountField = z.number().openapi({
   example: 3,
 });
 
-/** The caller's live notifications on posts that the caller can still see. */
-async function visible(db: Database, viewer: Viewer) {
+const activityScopeQuery = z.object({
+  boardIds: queryIdList("board"),
+});
+
+/** The caller's live notifications on posts that the caller can still see (optionally scoped to boardIds). */
+async function visible(
+  db: Database,
+  viewer: Viewer,
+  boardIds?: readonly BoardId[],
+) {
   const boards = await visibleBoards(db, viewer);
+  const allowed = boardIds ? new Set(boardIds) : null;
+  const scopedIds = allowed
+    ? boards.filter((board) => allowed.has(board.id)).map((board) => board.id)
+    : boards.map((board) => board.id);
   return and(
     eq(inAppNotifications.principalId, principalOf(viewer)),
     isNull(inAppNotifications.archivedAt),
-    postVisible(
-      viewer,
-      boards.map((board) => board.id),
-    ),
+    postVisible(viewer, scopedIds),
   )!;
 }
 /** Newest first, at most 50; `ids` narrows to those items. */
-async function visibleActivity(db: Database, viewer: Viewer, ids?: string[]) {
+async function visibleActivity(
+  db: Database,
+  viewer: Viewer,
+  ids?: string[],
+  boardIds?: readonly BoardId[],
+) {
   return db
     .select({
       id: inAppNotifications.id,
@@ -89,7 +105,7 @@ async function visibleActivity(db: Database, viewer: Viewer, ids?: string[]) {
     .leftJoin(postStatuses, eq(postStatuses.id, posts.statusId))
     .where(
       and(
-        await visible(db, viewer),
+        await visible(db, viewer, boardIds),
         ...(ids ? [inArray(inAppNotifications.id, ids as never)] : []),
       ),
     )
@@ -115,12 +131,21 @@ const toItem = (row: Row): z.infer<typeof item> => ({
   createdAt: row.createdAt,
   unread: row.readAt === null,
 });
-async function unreadCount(db: Database, viewer: Viewer) {
+async function unreadCount(
+  db: Database,
+  viewer: Viewer,
+  boardIds?: readonly BoardId[],
+) {
   const [row] = await db
     .select({ n: count() })
     .from(inAppNotifications)
     .innerJoin(posts, eq(posts.id, inAppNotifications.postId))
-    .where(and(await visible(db, viewer), isNull(inAppNotifications.readAt)));
+    .where(
+      and(
+        await visible(db, viewer, boardIds),
+        isNull(inAppNotifications.readAt),
+      ),
+    );
   return row?.n ?? 0;
 }
 
@@ -133,6 +158,7 @@ const listActivity = defineQuillsRoute({
   description:
     "Lists replies and status changes on requests that the identified visitor follows, newest first, at most 50; there is no pagination. Only requests the visitor can still see are listed, and archived items are left out. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Empty for a visitor without a profile.",
   action: "read",
+  query: activityScopeQuery,
   response: z.object({
     items: z
       .array(item)
@@ -140,13 +166,13 @@ const listActivity = defineQuillsRoute({
     unreadCount: unreadCountField,
   }),
   responseDescription: "The visitor's activity",
-  handler: async ({ db, caller }) => {
+  handler: async ({ db, caller, query }) => {
     const viewer = await viewerFor(db, "widget", caller);
     if (!viewer.principalId) return { items: [], unreadCount: 0 };
-    const rows = await visibleActivity(db, viewer);
+    const rows = await visibleActivity(db, viewer, undefined, query.boardIds);
     return {
       items: rows.map(toItem),
-      unreadCount: await unreadCount(db, viewer),
+      unreadCount: await unreadCount(db, viewer, query.boardIds),
     };
   },
 });
@@ -167,6 +193,7 @@ const readActivity = defineQuillsRoute({
       example: "notification_01m8rxfrbhfzr9r837k90wcggm",
     }),
   }),
+  query: activityScopeQuery,
   response: z.object({
     item: item.openapi({ description: "The item, now read" }),
     unreadCount: unreadCountField,
@@ -176,11 +203,16 @@ const readActivity = defineQuillsRoute({
     404: "No such item of the visitor's on a request the visitor can see",
   },
   event: { none: "The caller's own read mark; no shared record changes" },
-  handler: async ({ db, caller, params }) => {
+  handler: async ({ db, caller, params, query }) => {
     const viewer = await viewerFor(db, "widget", caller);
     if (!viewer.principalId)
       throw new HTTPException(404, { message: "Activity not found" });
-    const [row] = await visibleActivity(db, viewer, [params.activityId]);
+    const [row] = await visibleActivity(
+      db,
+      viewer,
+      [params.activityId],
+      query.boardIds,
+    );
     if (!row) throw new HTTPException(404, { message: "Activity not found" });
     if (!row.readAt)
       await db
@@ -194,7 +226,7 @@ const readActivity = defineQuillsRoute({
         );
     return {
       item: { ...toItem(row), unread: false },
-      unreadCount: await unreadCount(db, viewer),
+      unreadCount: await unreadCount(db, viewer, query.boardIds),
     };
   },
 });

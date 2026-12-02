@@ -41,11 +41,13 @@ import {
 import { posts } from "../../database/quills/schema/posts";
 import { segments } from "../../database/quills/schema/segments";
 import { postStatuses } from "../../database/quills/schema/statuses";
+import { hashToken } from "../framework/audience";
 import {
   defineQuillsRoute,
   type AnyQuillsRoute,
 } from "../framework/define-route";
 import { requireAll } from "./id-sets";
+import { idList as queryIdList } from "./post-filters";
 import { idList, someField } from "./schemas";
 import { boardVisible, loadProjects, visiblePost } from "./visibility";
 
@@ -481,8 +483,9 @@ const changeEvent =
   (otherwise: "changelog.created" | "changelog.updated") =>
   (
     { body }: { body: { notify?: boolean } },
-    result: { id: string; publishedNow: boolean },
+    result: { id: string; publishedNow: boolean; replayed?: boolean },
   ) => {
+    if (result.replayed) return false as const;
     const payload: Record<string, string> = result.publishedNow
       ? { notify: String(body.notify ?? true) }
       : {};
@@ -493,6 +496,30 @@ const changeEvent =
       payload,
     };
   };
+
+function changelogCreateHash(input: {
+  title: string;
+  content: string;
+  publishState: z.output<typeof publishState>;
+  displayDate?: string | null;
+  notify?: boolean;
+  linkedPostIds?: PostId[];
+  categoryIds?: ChangelogCategoryId[];
+  segmentIds?: SegmentId[];
+}) {
+  return hashToken(
+    JSON.stringify({
+      title: input.title,
+      content: input.content,
+      publishState: input.publishState,
+      displayDate: input.displayDate ?? null,
+      notify: input.notify ?? null,
+      linkedPostIds: [...new Set(input.linkedPostIds ?? [])].sort(),
+      categoryIds: [...new Set(input.categoryIds ?? [])].sort(),
+      segmentIds: [...new Set(input.segmentIds ?? [])].sort(),
+    }),
+  );
+}
 
 const listChangelog = defineQuillsRoute({
   method: "get",
@@ -514,6 +541,7 @@ const listChangelog = defineQuillsRoute({
       description:
         "Order by creation time. `newest`: most recently created first. `oldest`: oldest first.",
     }),
+    categoryIds: queryIdList("changelog_category"),
     search: z.string().trim().min(1).max(200).optional().openapi({
       description:
         "English full-text search over title and body. Supports web search syntax: quoted phrases, `or` and `-` to exclude a word.",
@@ -549,6 +577,10 @@ const listChangelog = defineQuillsRoute({
     const conditions: (SQL | undefined)[] = [
       isNull(changelogEntries.deletedAt),
     ];
+    if (query.categoryIds?.length)
+      conditions.push(
+        sql`exists (select 1 from ${changelogEntryCategories} where ${and(eq(changelogEntryCategories.changelogEntryId, changelogEntries.id), inArray(changelogEntryCategories.categoryId, query.categoryIds))})`,
+      );
     if (query.search)
       conditions.push(
         sql`to_tsvector('english', coalesce(${changelogEntries.title}, '') || ' ' || coalesce(${changelogEntries.content}, '')) @@ websearch_to_tsquery('english', ${query.search})`,
@@ -623,6 +655,7 @@ const createEntry = defineQuillsRoute({
     "Creates a changelog entry as a draft, scheduled for later, or published, with the caller as author. Requires the `quills:create` permission.",
     "Records a `changelog.created` event, or `changelog.published` when the entry is published now. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false; this request sends no mail itself. Publishing also flags help center articles linked to the entry or its posts for a freshness review.",
     "Answers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+    "Send `idempotencyKey`, or an `Idempotency-Key` header, to make retries safe: a repeat with the same key and body returns the entry created first, and the same key with a different body answers 409.",
   ].join("\n\n"),
   action: "create",
   body: z.object({
@@ -638,18 +671,62 @@ const createEntry = defineQuillsRoute({
     publishState,
     displayDate: displayDateField,
     notify: notifyField,
+    idempotencyKey: z.string().trim().min(8).max(100).optional().openapi({
+      description:
+        "Key that makes the request safe to retry, 8 to 100 characters. The `Idempotency-Key` header works too.",
+      example: "release-v2.14.0",
+    }),
     ...links,
   }),
   load: loadProjects,
-  response: changed,
+  response: changed.extend({
+    replayed: z.boolean().optional().openapi({
+      description:
+        "True when an earlier entry was returned for the same idempotency key",
+    }),
+  }),
   responseDescription: "The created entry",
   errors: {
     404: "A linked post, category or segment was not found or is not visible to the caller",
+    409: "Idempotency key already used with different payload",
   },
   event: changeEvent("changelog.created"),
   handler: async ({ db, actor, body, loaded }) => {
+    const key = body.idempotencyKey;
+    const payloadHash = key ? changelogCreateHash(body) : null;
+
+    const replay = async () => {
+      if (!key) return undefined;
+      const [earlier] = await db
+        .select({
+          id: changelogEntries.id,
+          deletedAt: changelogEntries.deletedAt,
+          idempotencyHash: changelogEntries.idempotencyHash,
+        })
+        .from(changelogEntries)
+        .where(eq(changelogEntries.idempotencyKey, key))
+        .limit(1);
+      if (!earlier) return undefined;
+      if (earlier.idempotencyHash && earlier.idempotencyHash !== payloadHash) {
+        throw new HTTPException(409, {
+          message: "Idempotency key already used with different payload",
+        });
+      }
+      if (earlier.deletedAt) {
+        throw new HTTPException(409, {
+          message: "Idempotency key belongs to a deleted changelog entry",
+        });
+      }
+      const existing = await entryById(db, earlier.id, loaded);
+      return { ...existing, publishedNow: false, replayed: true };
+    };
+
+    const earlier = await replay();
+    if (earlier) return earlier;
+
     const publishedAt = publishedAtOf(body.publishState);
     const displayDate = displayDateOf(body.displayDate ?? null, publishedAt);
+
     await requireLinks(db, loaded, body);
     const [row] = await db
       .insert(changelogEntries)
@@ -660,10 +737,20 @@ const createEntry = defineQuillsRoute({
         publishedAt,
         displayDate,
         segmentIds: body.segmentIds ?? [],
+        idempotencyKey: key ?? null,
+        idempotencyHash: payloadHash,
       })
+      .onConflictDoNothing()
       .returning({ id: changelogEntries.id });
-    await replaceLinks(db, row!.id, loaded, body);
-    const created = await entryById(db, row!.id, loaded);
+    if (!row) {
+      const raced = await replay();
+      if (raced) return raced;
+      throw new HTTPException(409, {
+        message: "Idempotency key already used",
+      });
+    }
+    await replaceLinks(db, row.id, loaded, body);
+    const created = await entryById(db, row.id, loaded);
     const publishedNow = created.status === "published";
     if (publishedNow) {
       const { flagLinkedArticlesOnChangelogPublish } =
@@ -688,6 +775,7 @@ const updateEntry = defineQuillsRoute({
     "Changes the fields that are sent and leaves the others as they are; send at least one. A list replaces the stored set, but links to posts the caller cannot see are kept. Changing `content` drops any imported rich-text version of the body. Requires the `quills:update` permission.",
     "Records a `changelog.updated` event, or `changelog.published` when `publishState` publishes an entry that was not published before. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false, and help center articles linked to the entry or its posts are flagged for a freshness review.",
     "Answers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+    "To change links without resending the whole list, send `addLinkedPostIds` and `removeLinkedPostIds` instead of `linkedPostIds`; the two can't name the same post, and neither can be combined with `linkedPostIds` (400).",
   ].join("\n\n"),
   action: "update",
   params,
@@ -705,9 +793,38 @@ const updateEntry = defineQuillsRoute({
       publishState: publishState.optional(),
       displayDate: displayDateField,
       notify: notifyField,
+      addLinkedPostIds: idList("post")
+        .min(1)
+        .optional()
+        .openapi({
+          description:
+            "Posts to link, keeping the existing links. Can't be combined with `linkedPostIds`.",
+          example: ["post_01jd3k8m2q5r7t9v1w3x5y7z9b"],
+        }),
+      removeLinkedPostIds: idList("post")
+        .min(1)
+        .optional()
+        .openapi({
+          description:
+            "Posts to unlink, keeping the other links. Can't be combined with `linkedPostIds`.",
+          example: ["post_01jd3k8m2q5r7t9v1w3x5y7z9c"],
+        }),
       ...links,
     })
-    .refine(someField, "Change at least one field"),
+    .refine(someField, "Change at least one field")
+    .refine(
+      (b) =>
+        b.linkedPostIds === undefined ||
+        (b.addLinkedPostIds === undefined &&
+          b.removeLinkedPostIds === undefined),
+      "Cannot combine linkedPostIds with addLinkedPostIds or removeLinkedPostIds",
+    )
+    .refine((b) => {
+      if (!b.addLinkedPostIds?.length || !b.removeLinkedPostIds?.length)
+        return true;
+      const removeSet = new Set(b.removeLinkedPostIds);
+      return !b.addLinkedPostIds.some((id) => removeSet.has(id));
+    }, "addLinkedPostIds and removeLinkedPostIds cannot overlap"),
   load: loadProjects,
   response: changed,
   responseDescription: "The updated entry",
@@ -730,6 +847,20 @@ const updateEntry = defineQuillsRoute({
         ? undefined
         : displayDateOf(body.displayDate, publishedAt);
     await requireLinks(db, loaded, body);
+    const { addLinkedPostIds, removeLinkedPostIds } = body;
+    const diffPostIds = [
+      ...new Set([...(addLinkedPostIds ?? []), ...(removeLinkedPostIds ?? [])]),
+    ];
+    if (diffPostIds.length) {
+      requireAll(
+        diffPostIds,
+        await db
+          .select({ id: posts.id })
+          .from(posts)
+          .where(and(inArray(posts.id, diffPostIds), visiblePost(loaded))),
+        "Post",
+      );
+    }
     await db
       .update(changelogEntries)
       .set({
@@ -744,19 +875,43 @@ const updateEntry = defineQuillsRoute({
       })
       .where(live(entryId));
     await replaceLinks(db, entryId, loaded, body);
+    if (removeLinkedPostIds?.length) {
+      await db
+        .delete(changelogEntryPosts)
+        .where(
+          and(
+            eq(changelogEntryPosts.changelogEntryId, entryId),
+            inArray(changelogEntryPosts.postId, removeLinkedPostIds),
+          ),
+        );
+    }
+    if (addLinkedPostIds?.length) {
+      await db
+        .insert(changelogEntryPosts)
+        .values(
+          addLinkedPostIds.map((postId) => ({
+            changelogEntryId: entryId,
+            postId,
+          })),
+        )
+        .onConflictDoNothing();
+    }
     const updated = await entryById(db, entryId, loaded);
     const publishedNow =
       body.publishState !== undefined &&
       updated.status === "published" &&
       statusOf(current.publishedAt) !== "published";
-    if (publishedNow) {
+    if (
+      publishedNow ||
+      (updated.status === "published" && addLinkedPostIds?.length)
+    ) {
       const { flagLinkedArticlesOnChangelogPublish } =
         await import("../content/help-center/freshness");
       await flagLinkedArticlesOnChangelogPublish(
         db,
         updated.id,
         updated.title,
-        updated.linkedPosts.map((p) => p.id),
+        publishedNow ? updated.linkedPosts.map((p) => p.id) : addLinkedPostIds!,
       );
     }
     return {

@@ -10,6 +10,7 @@ import {
 import { companyAttributeDefinitions } from "../../database/quills/schema/company-attributes";
 import { userAttributeDefinitions } from "../../database/quills/schema/user-attributes";
 import type { AnyQuillsRoute } from "../framework/define-route";
+import { httpUrl } from "../portal/feedback/viewer";
 
 // Shared rules for the people directory. Customers only: never a Kaneo teammate,
 // a profile linked to a Kaneo member, a service principal or a test customer.
@@ -203,7 +204,7 @@ export const toPerson = (row: PersonRow): z.input<typeof person> => ({
   name: row.name,
   email: realEmail(row.email),
   contactEmail: realEmail(row.contactEmail),
-  image: row.image,
+  image: httpUrl(row.image),
   emailVerified: row.emailVerified,
   isLead: row.type === "anonymous",
   country: row.country,

@@ -30,6 +30,7 @@ import {
   widgetEnabled,
   type QuillsCaller,
 } from "../../../framework/audience";
+import { httpUrl } from "../../../portal/feedback/viewer";
 import { parseJson, portalOn } from "../../../settings/area";
 import { resolveFlags } from "../../../settings/labs";
 import { normalizeLocale } from "../../../widget/config";
@@ -477,7 +478,7 @@ export async function visibleArticles(
     publishedAt: row.publishedAt!,
     updatedAt: localized ? row.translatedAt! : row.updatedAt,
     author: row.authorName
-      ? { name: row.authorName, avatarUrl: row.authorAvatarUrl }
+      ? { name: row.authorName, avatarUrl: httpUrl(row.authorAvatarUrl) }
       : null,
     category: {
       id: row.categoryId as string,

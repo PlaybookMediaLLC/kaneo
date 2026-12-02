@@ -13,10 +13,15 @@ import {
   visitorDevices,
 } from "../../database/quills/schema/visitor-analytics";
 import { isSpamBlocked } from "../framework/anti-spam";
-import { mintWidgetSession, widgetEnabled } from "../framework/audience";
+import {
+  mintWidgetSession,
+  revokeWidgetSession,
+  widgetEnabled,
+} from "../framework/audience";
 import { defineQuillsRoute } from "../framework/define-route";
 import { signInLinkAvailable } from "../framework/sign-in-link";
 import { verifyWidgetResumeToken } from "../framework/signed";
+import { httpUrl } from "../portal/feedback/viewer";
 import { portalOn } from "../settings/area";
 import { agentsOnline } from "../support/presence";
 
@@ -80,12 +85,40 @@ const getSession = defineQuillsRoute({
     const identified = row && row.type !== "anonymous";
     return {
       user: identified
-        ? { id: row.id, name: row.name, email: row.email, avatarUrl: row.image }
+        ? {
+            id: row.id,
+            name: row.name,
+            email: row.email,
+            avatarUrl: httpUrl(row.image),
+          }
         : null,
       canPortalHandoff: identified
         ? signInLinkAvailable() && portalOn(row.portalConfig)
         : false,
     };
+  },
+});
+
+const revokeSession = defineQuillsRoute({
+  audience: "widget",
+  method: "delete",
+  path: "/widget/session",
+  operationId: "revokeQuillsWidgetSession",
+  summary: "Revoke the caller's current widget bearer session",
+  description:
+    "Deletes only the caller's own active bearer session from server storage so subsequent requests with that token fail with 401.",
+  action: "delete",
+  rateLimit: { limit: 120, windowSeconds: 600 },
+  response: z.object({ revoked: z.literal(true) }),
+  responseDescription: "The caller's widget session was revoked",
+  event: {
+    none: "Ephemeral session teardown only; no shared customer or feedback record changes",
+  },
+  handler: async ({ db, caller }) => {
+    if (caller.sessionTokenHash) {
+      await revokeWidgetSession(db, caller.sessionTokenHash);
+    }
+    return { revoked: true as const };
   },
 });
 
@@ -347,6 +380,7 @@ const resumeConversation = defineQuillsRoute({
 
 export default apiRouter()
   .openapi(...getSession)
+  .openapi(...revokeSession)
   .openapi(...linkDevice)
   .openapi(...presenceHeartbeat)
   .openapi(...resumeConversation);

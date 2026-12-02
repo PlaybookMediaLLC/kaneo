@@ -429,6 +429,19 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_workspace_status_last_msg_idx ON quills.conversations (workspace_id, status, last_message_at DESC, id)",
   },
   {
+    // Inbox "recent"/"oldest" sorts without a status filter; the global
+    // last_message_at index walks every tenant's conversations under RLS.
+    name: "conversations_workspace_last_msg_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_workspace_last_msg_idx ON quills.conversations (workspace_id, last_message_at DESC, id DESC)",
+  },
+  {
+    // Inbox "created" sort; same problem with the global created_at index.
+    name: "conversations_workspace_created_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_workspace_created_idx ON quills.conversations (workspace_id, created_at DESC, id DESC)",
+  },
+  {
     name: "conversations_workspace_waiting_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_workspace_waiting_idx ON quills.conversations (workspace_id, waiting_since, id) WHERE waiting_since IS NOT NULL",
@@ -457,6 +470,12 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     name: "tickets_workspace_status_updated_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS tickets_workspace_status_updated_idx ON quills.tickets (workspace_id, status_id, updated_at DESC, id) WHERE deleted_at IS NULL",
+  },
+  {
+    // Ticket list "created" sort; the global created_at index walks every tenant's tickets.
+    name: "tickets_workspace_created_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS tickets_workspace_created_idx ON quills.tickets (workspace_id, created_at DESC, id DESC) WHERE deleted_at IS NULL",
   },
   {
     name: "audit_log_workspace_occurred_idx",

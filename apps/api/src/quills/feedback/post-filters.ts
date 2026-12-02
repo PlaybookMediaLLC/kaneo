@@ -30,7 +30,7 @@ export const RESTORE_MS = 30 * 24 * 60 * 60 * 1000;
 export const idList = <P extends IdPrefix>(prefix: P) =>
   z
     .string()
-    .max(2000)
+    .max(2500)
     .transform((value) => value.split(",").filter(Boolean))
     .pipe(z.array(flexibleToTypeIdSchema(prefix)).max(50))
     .openapi({ type: "string", description: "Comma-separated IDs, at most 50" })

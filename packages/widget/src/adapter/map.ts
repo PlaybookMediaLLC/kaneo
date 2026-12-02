@@ -42,6 +42,7 @@ export interface ApiChangelogEntry {
   content: string;
   publishedAt: string;
   author: { name: string; avatarUrl: string | null } | null;
+  categories?: Array<{ id: string; name: string; color: string }>;
   linkedPosts: Array<{ id: string }>;
   requesterCount: number;
   /** RFC 0003: the caller's reactions and read mark. Missing from an older API. */

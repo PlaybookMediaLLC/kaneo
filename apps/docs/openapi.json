@@ -21527,6 +21527,93 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "revokeQuillsWidgetSession",
+        "tags": [
+          "Widget (public)"
+        ],
+        "summary": "Revoke the caller's current widget bearer session",
+        "description": "Deletes only the caller's own active bearer session from server storage so subsequent requests with that token fail with 401.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's widget session was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "revoked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This account is blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/quills-public/{workspace}/widget/device": {
@@ -21986,6 +22073,16 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22135,6 +22232,16 @@
             "description": "The activity item ID",
             "name": "activityId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -22280,6 +22387,16 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
           }
         ],
         "responses": {
@@ -23048,6 +23165,16 @@
           {
             "schema": {
               "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "open",
                 "planned",
@@ -23784,6 +23911,16 @@
             "required": true,
             "description": "Text to match, usually the title of a draft post",
             "name": "title",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -27070,6 +27207,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -27152,7 +27325,7 @@
           "Customer portal (public)"
         ],
         "summary": "Mark every changelog entry read for the caller",
-        "description": "Moves the caller's changelog read mark to now. Entries published later count as unread. Idempotent apart from the new timestamp; records no event. Limited to 120 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie; the first write creates their customer profile in the workspace.",
+        "description": "Moves the caller's changelog read mark to now. Entries published later count as unread. Idempotent apart from the new timestamp; records no event. With `categoryIds` or `categories`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie; the first write creates their customer profile in the workspace.",
         "security": [],
         "parameters": [
           {
@@ -27167,6 +27340,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -27241,7 +27450,7 @@
           "Customer portal (public)"
         ],
         "summary": "Record that the launcher showed the caller the newest entry",
-        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. Limited to 120 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie; the first write creates their customer profile in the workspace.",
+        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. With `categoryIds` or `categories`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie; the first write creates their customer profile in the workspace.",
         "security": [],
         "parameters": [
           {
@@ -27256,6 +27465,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -27552,6 +27797,42 @@
             "required": false,
             "description": "The reader's language as a BCP 47 tag; only its language part is used. An entry with a version in this language returns it; others return their own text.",
             "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
             "in": "query"
           }
         ],
@@ -28216,6 +28497,16 @@
                     "type": "string",
                     "description": "Board that the customer already picked. It must take the caller's posts; the answer falls back to it when the model picks no valid board.",
                     "example": "board_01m8rxmftrfzvv1w9eq8gdrwzq"
+                  },
+                  "boardIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `board` prefix. Requests also accept the bare UUID.",
+                      "example": "board_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -28673,6 +28964,16 @@
             "required": false,
             "description": "Only posts on this board. Absent: every board that the caller may see.",
             "name": "boardId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -29432,6 +29733,16 @@
             "required": true,
             "description": "Text to match, usually the title of a draft post",
             "name": "title",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "boardIds",
             "in": "query"
           },
           {
@@ -31258,6 +31569,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -31350,7 +31697,7 @@
           "Widget (public)"
         ],
         "summary": "Mark every changelog entry read for the caller",
-        "description": "Moves the caller's changelog read mark to now. Entries published later count as unread. Idempotent apart from the new timestamp; records no event. Limited to 120 requests per 10 minutes per client IP and workspace. Send the widget session token as `Authorization: Bearer <token>`.",
+        "description": "Moves the caller's changelog read mark to now. Entries published later count as unread. Idempotent apart from the new timestamp; records no event. With `categoryIds` or `categories`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. Send the widget session token as `Authorization: Bearer <token>`.",
         "security": [],
         "parameters": [
           {
@@ -31365,6 +31712,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -31439,7 +31822,7 @@
           "Widget (public)"
         ],
         "summary": "Record that the launcher showed the caller the newest entry",
-        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. Limited to 120 requests per 10 minutes per client IP and workspace. Send the widget session token as `Authorization: Bearer <token>`.",
+        "description": "Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. With `categoryIds` or `categories`, it moves only that category scope's mark and leaves the others. Limited to 120 requests per 10 minutes per client IP and workspace. Send the widget session token as `Authorization: Bearer <token>`.",
         "security": [],
         "parameters": [
           {
@@ -31454,6 +31837,42 @@
             "description": "The workspace's ID or its slug.",
             "name": "workspace",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
+            "in": "query"
           }
         ],
         "responses": {
@@ -31987,6 +32406,42 @@
             "required": false,
             "description": "The reader's language as a BCP 47 tag; only its language part is used. An entry with a version in this language returns it; others return their own text.",
             "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas."
+            },
+            "required": false,
+            "description": "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
+            "name": "categories",
             "in": "query"
           }
         ],
@@ -32551,6 +33006,16 @@
                     "type": "string",
                     "description": "Board that the customer already picked. It must take the caller's posts; the answer falls back to it when the model picks no valid board.",
                     "example": "board_01m8rxmftrfzvv1w9eq8gdrwzq"
+                  },
+                  "boardIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `board` prefix. Requests also accept the bare UUID.",
+                      "example": "board_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -75420,7 +75885,7 @@
                     "type": "string",
                     "maxLength": 2048,
                     "format": "uri",
-                    "description": "URL of the customer's avatar image. Up to 2,048 characters.",
+                    "description": "URL of the customer's avatar image, using http or https. Up to 2,048 characters.",
                     "example": "https://example.com/avatars/dana.png"
                   },
                   "emailVerified": {
@@ -76065,7 +76530,7 @@
                     ],
                     "maxLength": 2048,
                     "format": "uri",
-                    "description": "URL of the person's avatar image, up to 2,048 characters. Null clears it.",
+                    "description": "URL of the person's avatar image, using http or https, up to 2,048 characters. Null clears it.",
                     "example": "https://example.com/avatars/dana.png"
                   },
                   "emailVerified": {
@@ -98389,6 +98854,431 @@
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
         }
+      },
+      "patch": {
+        "operationId": "patchQuillsPostTags",
+        "tags": [
+          "Feedback boards"
+        ],
+        "summary": "Atomically add or remove tags on a post",
+        "description": "Adds `addTagIds` and removes `removeTagIds` without replacing unrelated tags or touching soft-deleted tag history. Rejects unknown/foreign tags with 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Post ID, as a TypeID or a UUID",
+              "example": "post_01jd3k8m2q5r7t9v1w3x5y7z9a"
+            },
+            "required": true,
+            "description": "Post ID, as a TypeID or a UUID",
+            "name": "postId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addTagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `post_tag` prefix. Requests also accept the bare UUID.",
+                      "example": "post_tag_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "removeTagIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `post_tag` prefix. Requests also accept the bare UUID.",
+                      "example": "post_tag_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated post",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Post ID",
+                      "example": "post_01jd3k8m2q5r7t9v1w3x5y7z9a"
+                    },
+                    "boardId": {
+                      "type": "string",
+                      "description": "ID of the board the post belongs to",
+                      "example": "board_01jd3k9p4s6v8x0z2b4d6f8h0j"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Post title",
+                      "example": "Export reports to CSV"
+                    },
+                    "content": {
+                      "type": "string",
+                      "description": "Post body text",
+                      "example": "We need to share weekly numbers with finance in a spreadsheet."
+                    },
+                    "statusId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the post's status; null when the post has no status",
+                      "example": "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0"
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "description": "Principal ID of the author: the customer or teammate the post is attributed to",
+                      "example": "principal_01jd3kc5f7h9k1n3q5s7v9x1z3"
+                    },
+                    "authorName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Display name of the author; null when the author has none",
+                      "example": "Ada Park"
+                    },
+                    "authorAvatarUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Avatar image URL of the author; null when the author has none",
+                      "example": "https://example.com/avatars/ada.png"
+                    },
+                    "ownerPrincipalId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Principal ID of the teammate who owns the post; null when unassigned",
+                      "example": "principal_01jd3kd8j0m2p4r6t8w0y2a4c6"
+                    },
+                    "voteCount": {
+                      "type": "number",
+                      "description": "Number of votes on the post",
+                      "example": 42
+                    },
+                    "commentCount": {
+                      "type": "number",
+                      "description": "Number of comments on the post",
+                      "example": 7
+                    },
+                    "pinnedCommentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the comment pinned as the official response; null when none is pinned",
+                      "example": "post_comment_01jd3kf1m3p5r7t9w1y3a5c7e9"
+                    },
+                    "isCommentsLocked": {
+                      "type": "boolean",
+                      "description": "Whether the thread is locked: customers cannot comment, teammates still can"
+                    },
+                    "isHidden": {
+                      "type": "boolean",
+                      "description": "Hidden from the board: only the author and the team see it"
+                    },
+                    "moderationState": {
+                      "type": "string",
+                      "description": "Moderation state. `published`: live on its board. `pending`: waits for review; a rejected post stays `pending` and gets `deletedAt`. `archived`: hidden from the board, so only the team sees it. `spam`, `closed`, `deleted`: other stored states, for example from an import.",
+                      "example": "published"
+                    },
+                    "canonicalPostId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the post this post was merged into; null when the post is not merged",
+                      "example": null
+                    },
+                    "eta": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Target ship date, shown at month granularity on time-based roadmaps; null when not set",
+                      "example": "2027-03-01T00:00:00.000Z"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the post was created",
+                      "example": "2026-11-18T14:32:05.000Z"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the post was last changed",
+                      "example": "2026-11-20T09:15:42.000Z"
+                    },
+                    "deletedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "When the post was deleted; null for a post that is not deleted",
+                      "example": null
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Tag ID",
+                            "example": "post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Tag name",
+                            "example": "Reporting"
+                          },
+                          "color": {
+                            "type": "string",
+                            "description": "Tag color as a `#RRGGBB` hex code",
+                            "example": "#3b82f6"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "color"
+                        ]
+                      },
+                      "description": "Active tags on the post, sorted by name; deleted tags are left out"
+                    },
+                    "customFields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Key of the board's custom field",
+                            "example": "plan_tier"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "A text, select or date (YYYY-MM-DD) string, a number, or a checkbox boolean; null for multi-select"
+                          },
+                          "values": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The chosen options of a multi-select field; null for other types"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value",
+                          "values"
+                        ]
+                      },
+                      "description": "The post's values of its board's custom fields, internal fields included, in the board's order"
+                    },
+                    "score": {
+                      "type": "object",
+                      "properties": {
+                        "reach": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "RICE reach: people or events in a period, 0 or more; null when not set",
+                          "example": 500
+                        },
+                        "impact": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "RICE impact: 0.25 minimal, 0.5 low, 1 medium, 2 high, 3 massive; null when not set",
+                          "example": 2
+                        },
+                        "confidence": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "RICE confidence as a percentage, 0 to 100; null when not set",
+                          "example": 80
+                        },
+                        "effort": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "RICE effort in person-weeks, above 0 and at most 10000; null when not set",
+                          "example": 4
+                        },
+                        "rice": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "reach × impact × confidence ÷ 100 ÷ effort. Null when an input is missing.",
+                          "example": 200
+                        }
+                      },
+                      "required": [
+                        "reach",
+                        "impact",
+                        "confidence",
+                        "effort",
+                        "rice"
+                      ],
+                      "description": "RICE scoring inputs and the computed RICE score"
+                    },
+                    "factorValues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "factorId": {
+                            "type": "string",
+                            "description": "ID of the team's scoring factor: 1 to 16 lowercase letters or digits",
+                            "example": "a1b2c3d4e5f6"
+                          },
+                          "value": {
+                            "type": "number",
+                            "description": "Stored value for the factor, 0 to 10",
+                            "example": 7
+                          }
+                        },
+                        "required": [
+                          "factorId",
+                          "value"
+                        ]
+                      },
+                      "description": "The post's stored values (0 to 10) by scoring factor ID. Only the team's current factors count toward the score."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "boardId",
+                    "title",
+                    "content",
+                    "statusId",
+                    "principalId",
+                    "authorName",
+                    "authorAvatarUrl",
+                    "ownerPrincipalId",
+                    "voteCount",
+                    "commentCount",
+                    "pinnedCommentId",
+                    "isCommentsLocked",
+                    "isHidden",
+                    "moderationState",
+                    "canonicalPostId",
+                    "eta",
+                    "createdAt",
+                    "updatedAt",
+                    "deletedAt",
+                    "tags",
+                    "customFields",
+                    "score",
+                    "factorValues"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Post not found, deleted, or on a board the caller cannot see, or a tag was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not returned by this operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
       }
     },
     "/quills/{workspaceId}/posts/{postId}/restore": {
@@ -110556,6 +111446,16 @@
           {
             "schema": {
               "type": "string",
+              "description": "Comma-separated IDs, at most 50"
+            },
+            "required": false,
+            "description": "Comma-separated IDs, at most 50",
+            "name": "categoryIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 200,
               "description": "English full-text search over title and body. Supports web search syntax: quoted phrases, `or` and `-` to exclude a word.",
@@ -110660,7 +111560,7 @@
           "Changelog and releases"
         ],
         "summary": "Create a changelog entry",
-        "description": "Creates a changelog entry as a draft, scheduled for later, or published, with the caller as author. Requires the `quills:create` permission.\n\nRecords a `changelog.created` event, or `changelog.published` when the entry is published now. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false; this request sends no mail itself. Publishing also flags help center articles linked to the entry or its posts for a freshness review.\n\nAnswers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+        "description": "Creates a changelog entry as a draft, scheduled for later, or published, with the caller as author. Requires the `quills:create` permission.\n\nRecords a `changelog.created` event, or `changelog.published` when the entry is published now. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false; this request sends no mail itself. Publishing also flags help center articles linked to the entry or its posts for a freshness review.\n\nAnswers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.\n\nSend `idempotencyKey`, or an `Idempotency-Key` header, to make retries safe: a repeat with the same key and body returns the entry created first, and the same key with a different body answers 409.",
         "parameters": [
           {
             "schema": {
@@ -110775,6 +111675,13 @@
                     "type": "boolean",
                     "description": "Whether publishing the entry in this request tells the voters and status followers of its linked posts that their request shipped. Defaults to true. Ignored when the request does not publish the entry. Notices are sent later by a background job, not by this request."
                   },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 100,
+                    "description": "Key that makes the request safe to retry, 8 to 100 characters. The `Idempotency-Key` header works too.",
+                    "example": "release-v2.14.0"
+                  },
                   "linkedPostIds": {
                     "type": "array",
                     "items": {
@@ -110840,6 +111747,10 @@
                         "publishedNow": {
                           "type": "boolean",
                           "description": "True when this request published the entry"
+                        },
+                        "replayed": {
+                          "type": "boolean",
+                          "description": "True when an earlier entry was returned for the same idempotency key"
                         }
                       },
                       "required": [
@@ -110873,6 +111784,16 @@
           },
           "404": {
             "description": "A linked post, category or segment was not found or is not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key already used with different payload",
             "content": {
               "application/json": {
                 "schema": {
@@ -110973,7 +111894,7 @@
           "Changelog and releases"
         ],
         "summary": "Update a changelog entry and its publish state",
-        "description": "Changes the fields that are sent and leaves the others as they are; send at least one. A list replaces the stored set, but links to posts the caller cannot see are kept. Changing `content` drops any imported rich-text version of the body. Requires the `quills:update` permission.\n\nRecords a `changelog.updated` event, or `changelog.published` when `publishState` publishes an entry that was not published before. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false, and help center articles linked to the entry or its posts are flagged for a freshness review.\n\nAnswers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+        "description": "Changes the fields that are sent and leaves the others as they are; send at least one. A list replaces the stored set, but links to posts the caller cannot see are kept. Changing `content` drops any imported rich-text version of the body. Requires the `quills:update` permission.\n\nRecords a `changelog.updated` event, or `changelog.published` when `publishState` publishes an entry that was not published before. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false, and help center articles linked to the entry or its posts are flagged for a freshness review.\n\nAnswers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.\n\nTo change links without resending the whole list, send `addLinkedPostIds` and `removeLinkedPostIds` instead of `linkedPostIds`; the two can't name the same post, and neither can be combined with `linkedPostIds` (400).",
         "parameters": [
           {
             "schema": {
@@ -111098,6 +112019,34 @@
                   "notify": {
                     "type": "boolean",
                     "description": "Whether publishing the entry in this request tells the voters and status followers of its linked posts that their request shipped. Defaults to true. Ignored when the request does not publish the entry. Notices are sent later by a background job, not by this request."
+                  },
+                  "addLinkedPostIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `post` prefix. Requests also accept the bare UUID.",
+                      "example": "post_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "Posts to link, keeping the existing links. Can't be combined with `linkedPostIds`.",
+                    "example": [
+                      "post_01jd3k8m2q5r7t9v1w3x5y7z9b"
+                    ]
+                  },
+                  "removeLinkedPostIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "description": "TypeID with the `post` prefix. Requests also accept the bare UUID.",
+                      "example": "post_01h455vb4pex5vsknk084sn02q"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "Posts to unlink, keeping the other links. Can't be combined with `linkedPostIds`.",
+                    "example": [
+                      "post_01jd3k8m2q5r7t9v1w3x5y7z9c"
+                    ]
                   },
                   "linkedPostIds": {
                     "type": "array",
@@ -212664,6 +213613,267 @@
         }
       }
     },
+    "/quills/{workspaceId}/privacy/erasure/by-external-id": {
+      "post": {
+        "operationId": "eraseQuillsCustomerByExternalId",
+        "tags": [
+          "Privacy and audit"
+        ],
+        "summary": "Erase a customer's personal data across Quills by host externalId",
+        "description": "Requires quills:manage_settings. Resolves the workspace-scoped customer by externalId in a single locked transaction and erases all PII, sessions, and exports. Set idempotent: true for background worker retries so missing/already-erased subjects return 200 already_erased without creating duplicate receipts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "externalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "anonymize",
+                      "delete"
+                    ],
+                    "default": "anonymize"
+                  },
+                  "idempotent": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "externalId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Non-PII compliance receipt or already_erased status when idempotent: true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "anonymize",
+                        "delete"
+                      ]
+                    },
+                    "subjectDigest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "completed",
+                        "already_erased"
+                      ]
+                    },
+                    "summary": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "anonymize",
+                            "delete"
+                          ],
+                          "description": "Erasures only. How the customer's records were erased. `anonymize`: conversations, posts, comments and votes stay, re-attributed to a deleted-user placeholder, with their text replaced by a redaction notice. `delete`: the customer's conversations, posts, comments and votes are permanently deleted; daily reporting totals are kept.",
+                          "example": "anonymize"
+                        },
+                        "conversations": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Conversations the customer started. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 4
+                        },
+                        "messages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Conversation messages by the customer or in their conversations (an access export leaves out internal notes). For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 37
+                        },
+                        "files": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Files the customer uploaded or that their messages hold. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 3
+                        },
+                        "posts": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Feedback posts by the customer. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 2
+                        },
+                        "comments": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Post comments by the customer. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 5
+                        },
+                        "votes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Post votes by the customer. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 11
+                        },
+                        "tickets": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Tickets the customer requested. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 1
+                        },
+                        "surveyResponses": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Survey responses by the customer. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 2
+                        },
+                        "aiLogs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Erasures only: AI assistant tool calls and events about the customer or their conversations that were deleted.",
+                          "example": 12
+                        },
+                        "emailLogs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Erasures only: email log entries for the customer that were deleted.",
+                          "example": 6
+                        },
+                        "subscriptions": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Post, ticket, changelog and status page subscriptions of the customer. For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.",
+                          "example": 3
+                        },
+                        "exportBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Completed access exports only: the archive size in bytes.",
+                          "example": 204800
+                        },
+                        "attachmentCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Completed access exports only: attachments included in the archive. Files over 10 MB, and files past a 25 MB total, are left out.",
+                          "example": 3
+                        }
+                      }
+                    },
+                    "completedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Date and time in ISO 8601 format, in UTC, or null when unset.",
+                      "example": "2026-03-14T09:26:53.589Z"
+                    },
+                    "createdAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Date and time in ISO 8601 format, in UTC, or null when unset.",
+                      "example": "2026-03-14T09:26:53.589Z"
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "mode",
+                    "subjectDigest",
+                    "status",
+                    "summary",
+                    "completedAt",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found (when idempotent is false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Teammates, service accounts, and system tombstones cannot be erased",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/privacy/access-requests": {
       "post": {
         "operationId": "createQuillsPrivacyAccessRequest",
@@ -214194,6 +215404,34 @@
             "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "approved",
+                "shipped"
+              ],
+              "description": "Only releases in this status"
+            },
+            "required": false,
+            "description": "Only releases in this status",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Only the release with this version",
+              "example": "v2.14.0"
+            },
+            "required": false,
+            "description": "Only the release with this version",
+            "name": "version",
+            "in": "query"
           }
         ],
         "responses": {
@@ -214389,7 +215627,7 @@
           "Changelog and releases"
         ],
         "summary": "Record a verified release and draft its approval-pending changelog entry",
-        "description": "Creates a verified release in `draft` status and an unpublished changelog entry for it. The release covers the feedback posts linked to `taskIds`, the posts in `postIds`, and the support tickets linked to those posts or named in `ticketIds`. The changelog draft is Markdown that lists the shipped posts grouped by board and the resolved tickets. Nothing is published and no customer is notified until the release is approved. Requires the `quills:manage_settings` permission. Records a `release.verified` event when it creates the release. Idempotent by `version`: if a release with that version exists, it is returned unchanged with `created: false`, the rest of the body is ignored and no event is recorded.",
+        "description": "Creates a verified release in `draft` status and an unpublished changelog entry for it. The release covers the feedback posts linked to `taskIds`, the posts in `postIds`, and the support tickets linked to those posts or named in `ticketIds`. The changelog draft is the `content` sent or, without it, Markdown that lists the shipped posts grouped by board and the resolved tickets. Nothing is published and no customer is notified until the release is approved. Requires the `quills:manage_settings` permission. Records a `release.verified` event when it creates the release. Idempotent by `version`: if a release with that version exists, it is returned unchanged with `created: false`, the rest of the body is ignored and no event is recorded.",
         "parameters": [
           {
             "schema": {
@@ -214425,6 +215663,13 @@
                     "description": "Release title for the changelog entry and notifications. Defaults to `Release <version>`.",
                     "example": "Faster board filters"
                   },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50000,
+                    "description": "Markdown body for the changelog draft, up to 50,000 characters. Omit it to generate one from the release's posts and tickets.",
+                    "example": "# Faster board filters\n\n## Roadmap\n\n- **Filter by tag**"
+                  },
                   "source": {
                     "type": "string",
                     "enum": [
@@ -214443,7 +215688,7 @@
                     ],
                     "maxLength": 2000,
                     "format": "uri",
-                    "description": "Link to the release at its source. Omit or send null for none.",
+                    "description": "Link to the release at its source, using http or https. Omit or send null for none.",
                     "example": "https://github.com/example/app/releases/tag/v2.14.0"
                   },
                   "commitSha": {
@@ -214687,6 +215932,16 @@
               }
             }
           },
+          "404": {
+            "description": "Task, post, or ticket not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -214700,7 +215955,7 @@
           "Changelog and releases"
         ],
         "summary": "Approve and ship a verified release",
-        "description": "Approves a verified release and ships it in one transaction. It publishes the release's changelog entry with the given title (and `content`, when sent), dated now. It recollects the release's posts and tickets, so posts newly linked to its tasks, and new voters and followers, are included. It moves each linked post that is not deleted to the first post status in the `complete` category, if the workspace has one. It closes each linked open ticket with the first status in the `closed` category and adds a system message to the ticket.\n\nIt then sends one in-app notification per affected customer: post authors, voters, followers who get status updates, and ticket requesters. Blocked, test and service principals are skipped. Each message quotes the customer's original request and lists their shipped items. A customer is notified at most once per release.\n\nRequires the `quills:manage_settings` permission. Records a `release.shipped` event. A shipped release cannot be approved again (409).",
+        "description": "Approves a verified release and ships it in one transaction. It gives the release's changelog entry the final title (and `content`, when sent) and publishes it, dated now, if it isn't published yet. It recollects the release's posts and tickets, so posts newly linked to its tasks, and new voters and followers, are included. It moves each linked post that is not deleted to the first post status in the `complete` category, if the workspace has one. It closes each linked open ticket with the first status in the `closed` category and adds a system message to the ticket.\n\nUnless `notify` is false, it then sends one in-app notification per affected customer who allows them: post authors, voters, followers who get status updates, and ticket requesters. Blocked, test and service principals are skipped. Each message quotes the customer's original request and lists their shipped items. A customer is notified at most once per release.\n\nRequires the `quills:manage_settings` permission. Records a `release.shipped` event, and `changelog.published` when it publishes the entry. A shipped release cannot be approved again (409).",
         "parameters": [
           {
             "schema": {
@@ -214737,7 +215992,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "Final release title. It replaces the release and changelog titles and is used in the notifications.",
+                    "description": "Final release title. It replaces the release and changelog titles and is used in the notifications. Omit it to keep the release's title.",
                     "example": "Faster board filters"
                   },
                   "content": {
@@ -214746,11 +216001,14 @@
                     "maxLength": 50000,
                     "description": "Markdown body for the published changelog entry. Omit it to publish the generated draft unchanged.",
                     "example": "# Faster board filters\n\n## Roadmap\n\n- **Filter by tag**"
+                  },
+                  "notify": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Whether to send the in-app notifications. `false` ships the release without notifying anyone.",
+                    "example": true
                   }
-                },
-                "required": [
-                  "title"
-                ]
+                }
               }
             }
           }
@@ -214918,13 +216176,18 @@
                       "type": "integer",
                       "description": "Number of customers sent an in-app notification",
                       "example": 14
+                    },
+                    "changelogPublishedNow": {
+                      "type": "boolean",
+                      "description": "True when this call published the changelog entry; false when it was already published"
                     }
                   },
                   "required": [
                     "release",
                     "shippedPostCount",
                     "closedTicketCount",
-                    "notifiedCount"
+                    "notifiedCount",
+                    "changelogPublishedNow"
                   ]
                 }
               }

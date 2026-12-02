@@ -117,12 +117,25 @@ export function WidgetHost({
       type: "quackback:unread",
       count: unread.current.data + unread.current.activity,
     });
+  const inline = params.get("inline") === "1";
   /** The host app's metadata and the page URL, from the SDK. */
   const [context, setContext] = useState<Record<string, string>>({});
   const capture = useHostCapture(bridge);
-  const visitor = useWidgetSession(api, (user) =>
-    bridge.current?.post({ type: "quackback:auth-change", user }),
+  const visitor = useWidgetSession(
+    api,
+    (user) => bridge.current?.post({ type: "quackback:auth-change", user }),
+    inline,
   );
+  const resetSurveyRef = useRef<() => void>(() => {});
+  const scrubIframeState = (clearAll: boolean) => {
+    if (!inline || clearAll) setActive(false);
+    unread.current = { data: 0, activity: 0 };
+    postUnread();
+    setPending(null);
+    setNavigation(undefined);
+    setComposeBoard(undefined);
+    resetSurveyRef.current();
+  };
 
   const loadConfig = async () => {
     setConfig(null);
@@ -179,13 +192,23 @@ export function WidgetHost({
     if (message.type === "theme") setHostTheme(message.theme);
     if (message.type === "metadata") setContext(message.metadata);
     if (message.type === "capture") capture.receive(message.id, message.image);
-    if (message.type === "identify")
+    if (message.type === "logout") {
+      scrubIframeState(message.clearConversationData);
+      void visitor
+        .logout(message.clearConversationData)
+        .finally(() =>
+          bridge.current?.post({ type: "quackback:logout-complete" }),
+        );
+    }
+    if (message.type === "identify") {
+      if (message.identity === null) scrubIframeState(false);
       void visitor.identify(message.identity).then((result) =>
         bridge.current?.post({
           type: "quackback:identify-result",
           ...result,
         }),
       );
+    }
     if (message.type === "open") {
       setActive(true);
       visitor.activate();
@@ -256,6 +279,23 @@ export function WidgetHost({
       abort.abort();
     };
   }, [active, ready, visitor.session, config, api]);
+  const allowedBoards = useMemo(() => {
+    const items = params
+      .getAll("boardScope")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return items.length ? items : undefined;
+  }, [params]);
+  const changelogCategories = useMemo(() => {
+    const items = params
+      .getAll("category")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return items.length ? items : undefined;
+  }, [params]);
+  const [scopedBoardIds, setScopedBoardIds] = useState<
+    string[] | null | undefined
+  >(() => (allowedBoards ? null : undefined));
   const data = useWidgetData({
     api,
     session: ready ? visitor.session : null,
@@ -265,6 +305,9 @@ export function WidgetHost({
       : { feedback: false, changelog: false, help: false, messenger: false },
     locale,
     board: params.get("board") ?? undefined,
+    allowedBoards,
+    changelogCategories,
+    onScopedBoardIds: setScopedBoardIds,
     composeBoard,
     pollIntervalMs: ready ? config.pollIntervalMs : 10_000,
     context,
@@ -292,6 +335,7 @@ export function WidgetHost({
   });
 
   const survey = useWidgetSurvey(api, ready ? visitor.session : null, active);
+  resetSurveyRef.current = survey.reset;
   const contact = useWidgetContactEmail(
     api,
     ready ? visitor.session : null,
@@ -314,6 +358,7 @@ export function WidgetHost({
       unread.current.activity = count;
       postUnread();
     },
+    scopedBoardIds,
   );
 
   const updatesSubscription = useUpdatesSubscription(
@@ -429,15 +474,16 @@ export function WidgetHost({
       {...data}
       // Images go with feedback and messages, from a visitor that the host app identified: the
       // upload routes refuse an anonymous session (RFC 0003 feature 6). The camera is feedback only.
-      {...(data.onSubmitFeedback &&
-        visitor.identified && {
+      {...(visitor.identified &&
+        (data.onSubmitFeedback || data.onSendMessage) && {
           attachmentsEnabled: data.onSendMessage
             ? (true as const)
             : ("feedback" as const),
           // The SDK in the parent page renders it; a page that is not framed has no parent.
-          ...(window.parent !== window && {
-            onCaptureScreenshot: capture.request,
-          }),
+          ...(data.onSubmitFeedback &&
+            window.parent !== window && {
+              onCaptureScreenshot: capture.request,
+            }),
         })}
       {...(config === "error" || visitor.failed
         ? {

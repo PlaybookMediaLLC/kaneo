@@ -4,7 +4,11 @@ import { apiRouter, z } from "../../openapi";
 import { principal, user as customer } from "../../database/quills/schema/auth";
 import { kvStore } from "../../database/quills/schema/kv";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
-import { portalCaller, type QuillsCaller } from "../framework/audience";
+import {
+  lockIdentifyKeys,
+  portalCaller,
+  type QuillsCaller,
+} from "../framework/audience";
 import { mergeMetadata, parseMetadata } from "../directory/customer";
 import { repoint } from "../directory/lead-merge";
 import { portalLinkKey } from "../widget/portal-link";
@@ -131,15 +135,15 @@ const link = defineQuillsRoute({
     const none = { principalId: caller.principalId, mergedPrincipalId: null };
     if (!eligible(caller)) return none;
     const request = requestOf(db, caller);
-    const requested = await request.requested(true);
+    // Canonical lock order: unlocked read -> advisory (sub, email) -> customer/principal -> kv_store.
+    const requested = await request.requested(false);
     if (!requested) return none;
     const [found] = await request.profile(requested);
     if (!found) return none;
-    // identify.ts takes these locks in this order, so an identify of the same visitor waits for the link.
-    for (const key of [`sub:${found.externalId}`, `email:${request.email}`])
-      await db.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`quills-identify:${key}`}))`,
-      );
+    await lockIdentifyKeys(db, {
+      sub: found.externalId,
+      email: request.email,
+    });
     const [widget] = await request.profile(requested).for("update");
     // The lock covers the sub read before it; a profile whose sub changed meanwhile waits for the next call.
     if (!widget || widget.externalId !== found.externalId) return none;
@@ -152,6 +156,9 @@ const link = defineQuillsRoute({
       .for("update");
     // An earlier link gave the profile another sub; replacing it would orphan that visitor.
     if (own?.externalId && own.externalId !== widget.externalId) return none;
+    // Lock and re-verify the kv_store link token after customer/principal locks so each request links once.
+    const lockedRequested = await request.requested(true);
+    if (lockedRequested !== widget.principalId) return none;
     // The audit row of the change names the portal profile, created here when it was missing.
     caller.customerId = portal.customerId;
     caller.principalId = portal.principalId;

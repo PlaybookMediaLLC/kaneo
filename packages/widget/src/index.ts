@@ -7,6 +7,7 @@ import type {
   InitOptions,
   Identity,
   OpenOptions,
+  DestroyOptions,
   WidgetUser,
   EventName,
   EventMap,
@@ -23,6 +24,7 @@ export type {
   InitOptions,
   Identity,
   OpenOptions,
+  DestroyOptions,
   WidgetUser,
   EventName,
   EventMap,
@@ -31,6 +33,13 @@ export type {
 };
 
 const sdk = createSDK();
+
+function destroy(): void;
+function destroy(options: { clearConversationData: true }): Promise<void>;
+function destroy(options?: DestroyOptions): void | Promise<void>;
+function destroy(options?: DestroyOptions): void | Promise<void> {
+  return sdk.dispatch("destroy", options) as void | Promise<void>;
+}
 
 export const Quills = {
   version: SDK_VERSION,
@@ -41,8 +50,9 @@ export const Quills = {
   identify(identity?: Identity): Promise<IdentifyResult> {
     return sdk.dispatch("identify", identity) as Promise<IdentifyResult>;
   },
-  logout(): void {
-    sdk.dispatch("logout");
+  /** Revokes the active widget session on the server and scrubs host & iframe state. */
+  logout(): Promise<void> {
+    return sdk.dispatch("logout") as Promise<void>;
   },
   open(options?: OpenOptions): void {
     sdk.dispatch("open", options);
@@ -95,9 +105,7 @@ export const Quills = {
   tracking(enabled: boolean): void {
     sdk.dispatch("tracking", enabled);
   },
-  destroy(): void {
-    sdk.dispatch("destroy");
-  },
+  destroy,
 };
 
 /** @deprecated Use `Quills`. The name of the SDK before the rename; it stays for existing imports. */

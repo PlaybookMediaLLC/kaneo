@@ -124,7 +124,9 @@ For headless or sandboxed environments where opening a browser is impractical, s
 - Comments: `list_task_comments`, `create_task_comment`, `update_task_comment`, `delete_task_comment`
 - Labels: `list_workspace_labels`, `create_label`, `attach_label_to_task`, `detach_label_from_task`, `delete_label`
 - Task relations: `create_task_relation`, `get_task_relations`, `delete_task_relation`
-- Albus feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_list_feedback_signals`, `quills_draft_changelog`
+- Albus feedback: `quills_list_boards`, `quills_list_statuses`, `quills_list_tags`, `quills_list_posts`, `quills_get_post`, `quills_create_post`, `quills_add_proxy_vote`, `quills_add_comment`, `quills_set_post_status`, `quills_update_post_tags`, `quills_list_feedback_signals`, `quills_find_similar_feedback`, `get_task_customer_context`
+- Albus changelog & releases: `quills_draft_changelog`, `quills_list_changelog`, `quills_get_changelog`, `quills_list_changelog_categories`, `quills_create_changelog`, `quills_update_changelog`, `quills_list_releases`, `quills_verify_release`
+- Albus directory: `quills_find_user_by_external_id`
 
 Call `list_project_columns` before setting a status: the column slugs it
 returns are the values `create_task` and `update_task_status` accept.
@@ -138,36 +140,37 @@ Call `list_project_custom_fields` for the field IDs and options
 `set_task_custom_field_value` expects. Pass multiselect values as an array of
 options, dates as `YYYY-MM-DD`, and `null` to clear a value.
 
-### Albus feedback tools
+### Albus tools
 
-The `quills_*` tools call the Albus teammate API (`/api/quills/{workspaceId}/...`) with your own
+The `quills_*` tools and `get_task_customer_context` call the Albus teammate API (`/api/quills/{workspaceId}/...`) with your own
 credential. They add no server permission:
 
 1. The API checks your workspace membership and your Albus permission (`read`, `create`,
-   `update`). A Kaneo API key must also have the matching `quills` scope.
-2. A refused or failed call returns `{ "error": "..." }` with the API's message. The credential is
+   `update`, `manage_settings`). A Kaneo API key must also have the matching `quills` scope.
+2. A refused or failed call returns `{ "error": "..." }` with the API's message and error code. The credential is
    never part of the result.
 3. Each tool checks its input first: IDs cannot contain `/` or `.`, text fields have a maximum
    length, and `limit` is at most 100.
 
 Use them in this order:
 
-1. Call `quills_list_boards` and `quills_list_statuses` for the IDs.
-2. Call `quills_list_posts` to search posts (board, status, search, sort and limit), or to rank
-   them by customer value: sort by `votes`, `mrr`, `rice` or `score`, and filter by `minVotes`,
-   `minMrrCents`, `segmentId` or `minScore`. Call
-   `quills_get_post` to read one post. A post from the widget includes `widgetMetadata`, for
-   example the page URL and the browser.
-3. Call `quills_create_post` (with `authorPrincipalId` and `source` to record a customer's
-   request, for example after a sales call), `quills_add_proxy_vote` (a vote for a customer's
-   principal ID, with `source`),
-   `quills_add_comment` or `quills_set_post_status` to change feedback. `quills_add_comment`
-   requires `isPrivate`: `true` keeps the comment inside the team, and `false` shows it to
-   customers.
+1. Call `quills_list_boards`, `quills_list_statuses`, and `quills_list_tags` for the IDs.
+2. Call `quills_list_posts` to search posts (board, status, tag, search, sort, cursor and limit), or to rank
+   them by customer value: sort by `votes`, `mrr`, `rice`, `score`, `trending` or `stale`, and filter by `minVotes`,
+   `minMrrCents`, `segmentId` or `minScore`. Call `quills_get_post` to read one post, or `quills_find_similar_feedback`
+   to detect duplicates.
+3. Call `quills_find_user_by_external_id` to resolve a host-app user ID to an Albus principal ID before calling
+   `quills_create_post` (with `authorPrincipalId` and `source`) or `quills_add_proxy_vote`. Use `quills_add_comment`
+   (`isPrivate` required), `quills_set_post_status`, or `quills_update_post_tags` (atomic `addTagIds`/`removeTagIds`)
+   to update feedback.
 4. Call `quills_list_feedback_signals` to read the requests that the autopilot found in
-   conversations and tickets.
-5. Call `quills_draft_changelog` with up to 25 shipped post IDs to get a draft entry. It saves
-   nothing, so a teammate reviews it before it is published.
+   conversations and tickets, and `get_task_customer_context` to inspect customer demand on a Kaneo task.
+5. Call `quills_list_changelog`, `quills_get_changelog`, `quills_list_changelog_categories`, and `quills_draft_changelog`
+   (AI draft only; not marked read-only). Create or update entries with `quills_create_changelog` (defaults to `draft`;
+   supports retry-safe `idempotencyKey`) and `quills_update_changelog` (additive `addLinkedPostIds`/`removeLinkedPostIds`).
+   Publishing (`status: "published"`) always requires an explicit `notify` boolean.
+6. Call `quills_list_releases` and `quills_verify_release` to inspect or record a verified release draft (draft only;
+   sends zero customer notifications—final release approval stays a human action in Kaneo).
 
 ## Releasing
 

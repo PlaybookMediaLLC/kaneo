@@ -142,12 +142,14 @@ async function requestCode(
       key: `contact-email:sends:${id}`,
       value: { count: 1 },
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      principalId: id,
     })
     .onConflictDoUpdate({
       target: [kvStore.workspaceId, kvStore.workspaceKey, kvStore.key],
       set: {
         value: sql`CASE WHEN ${kvStore.expiresAt} <= now() THEN '{"count":1}'::jsonb ELSE jsonb_build_object('count', (${kvStore.value}->>'count')::int + 1) END`,
         expiresAt: sql`CASE WHEN ${kvStore.expiresAt} <= now() THEN excluded.expires_at ELSE ${kvStore.expiresAt} END`,
+        principalId: id,
       },
     })
     .returning({ value: kvStore.value });
@@ -168,10 +170,11 @@ async function requestCode(
       key: keyOf(purpose, id),
       value,
       expiresAt: new Date(Date.now() + TTL_MS),
+      principalId: id,
     })
     .onConflictDoUpdate({
       target: [kvStore.workspaceId, kvStore.workspaceKey, kvStore.key],
-      set: { value, expiresAt: new Date(Date.now() + TTL_MS) },
+      set: { value, expiresAt: new Date(Date.now() + TTL_MS), principalId: id },
     });
 }
 

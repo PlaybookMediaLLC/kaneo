@@ -666,3 +666,8 @@ export async function registerInboundStorageObject(
     });
   await queueStorageCleanup(mainDb, [key]);
 }
+
+/** Queues orphaned Quills object keys for deletion through the platform storage cleanup table. */
+export async function queueQuillsStorageCleanup(keys: string[]) {
+  await queueStorageCleanup(mainDb, keys);
+}

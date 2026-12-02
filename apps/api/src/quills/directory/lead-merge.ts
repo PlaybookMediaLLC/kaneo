@@ -77,6 +77,11 @@ const steps: { table: string; column: string; unique?: string[] }[] = [
     unique: ["changelog_entry_id", "emoji"],
   },
   { table: "changelog_reads", column: "principal_id", unique: [] },
+  {
+    table: "changelog_scope_reads",
+    column: "principal_id",
+    unique: ["scope_key"],
+  },
   // Issue #129: these cascade on a principal delete too. Unsubscribe links already mailed keep working.
   { table: "unsubscribe_tokens", column: "principal_id" },
   { table: "post_mentions", column: "principal_id", unique: ["post_id"] },

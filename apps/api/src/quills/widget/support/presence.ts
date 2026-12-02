@@ -4,6 +4,7 @@ import { principal, settings } from "../../../database/quills/schema/auth";
 import { widgetEnabled } from "../../framework/audience";
 import { bool, parseJson, record } from "../../settings/area";
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
+import { httpUrl } from "../../portal/feedback/viewer";
 import { notFound } from "../../support/customer/model";
 import { presenceSchema, teamPresence } from "../../support/presence";
 
@@ -81,7 +82,10 @@ const avatars = defineQuillsRoute({
       .orderBy(asc(principal.createdAt), asc(principal.id))
       .limit(4);
     return {
-      items: rows.map((row) => ({ name: row.name!, avatarUrl: row.avatarUrl })),
+      items: rows.map((row) => ({
+        name: row.name!,
+        avatarUrl: httpUrl(row.avatarUrl),
+      })),
     };
   },
 });

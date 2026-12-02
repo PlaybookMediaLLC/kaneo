@@ -404,11 +404,20 @@ const identifyUser = defineQuillsRoute({
         "Name of the customer. 1 to 200 characters. A new profile without a name takes the part of the email before the `@`.",
       example: "Dana Whitfield",
     }),
-    image: z.string().url().max(2048).optional().openapi({
-      description:
-        "URL of the customer's avatar image. Up to 2,048 characters.",
-      example: "https://example.com/avatars/dana.png",
-    }),
+    image: z
+      .string()
+      .url()
+      .max(2048)
+      .refine(
+        (u) => /^https?:\/\//i.test(u),
+        "Image URL must use http or https",
+      )
+      .optional()
+      .openapi({
+        description:
+          "URL of the customer's avatar image, using http or https. Up to 2,048 characters.",
+        example: "https://example.com/avatars/dana.png",
+      }),
     emailVerified: z.boolean().optional().openapi({
       description:
         "Whether the email is verified. Omit to keep the stored value; a new profile defaults to false.",
@@ -557,11 +566,21 @@ const updateUser = defineQuillsRoute({
           "Email address, stored in lowercase. For an identified customer, the account email, which must not belong to another profile (409); for a lead, the contact email. Null clears it.",
         example: "dana@example.com",
       }),
-      image: z.string().url().max(2048).nullable().optional().openapi({
-        description:
-          "URL of the person's avatar image, up to 2,048 characters. Null clears it.",
-        example: "https://example.com/avatars/dana.png",
-      }),
+      image: z
+        .string()
+        .url()
+        .max(2048)
+        .refine(
+          (u) => /^https?:\/\//i.test(u),
+          "Image URL must use http or https",
+        )
+        .nullable()
+        .optional()
+        .openapi({
+          description:
+            "URL of the person's avatar image, using http or https, up to 2,048 characters. Null clears it.",
+          example: "https://example.com/avatars/dana.png",
+        }),
       emailVerified: z.boolean().optional().openapi({
         description: "Whether the account email is verified.",
         example: true,

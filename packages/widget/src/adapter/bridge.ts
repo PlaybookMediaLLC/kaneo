@@ -10,6 +10,7 @@ export type ParentMessage =
       type: "identify";
       identity: RuntimeIdentity | null | "invalid";
     }
+  | { type: "logout"; clearConversationData: boolean }
   | { type: "open"; target: z.infer<typeof openSchema> }
   | { type: "locale"; locale: string }
   | { type: "theme"; theme: "auto" | "light" | "dark" }
@@ -76,6 +77,14 @@ export function createParentBridge(
         identity:
           data === null ? null : parsed.success ? parsed.data : "invalid",
       });
+    } else if (type === "quackback:logout") {
+      const clearConversationData = Boolean(
+        data &&
+        typeof data === "object" &&
+        (data as { clearConversationData?: unknown }).clearConversationData ===
+          true,
+      );
+      onMessage({ type: "logout", clearConversationData });
     } else if (type === "quackback:open") {
       // A bad target still opens the panel; only the deep link is dropped (fail closed).
       const parsed = openSchema.safeParse(data ?? {});

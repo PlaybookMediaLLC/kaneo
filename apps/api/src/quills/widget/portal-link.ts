@@ -79,6 +79,7 @@ const portalLink = defineQuillsRoute({
     const request = {
       value: { principalId: caller.principalId },
       expiresAt: new Date(Date.now() + REQUEST_TTL_MS),
+      principalId: caller.principalId,
     };
     await db
       .insert(kvStore)

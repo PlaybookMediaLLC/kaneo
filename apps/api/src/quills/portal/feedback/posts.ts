@@ -38,7 +38,12 @@ import {
 } from "../../../database/quills/schema/posts";
 import { postStatuses } from "../../../database/quills/schema/statuses";
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
-import { afterCursor, randomSort, sorts } from "../../feedback/post-filters";
+import {
+  afterCursor,
+  idList as queryIdList,
+  randomSort,
+  sorts,
+} from "../../feedback/post-filters";
 import {
   checkValues,
   fieldValueItem,
@@ -488,6 +493,7 @@ export const listPosts = (audience: Customer) =>
           "Only posts on this board. Absent: every board that the caller may see.",
         example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
       }),
+      boardIds: queryIdList("board"),
       stage: z.enum(STAGES).optional().openapi({
         description: "Only posts in this public stage",
         example: "planned",
@@ -534,8 +540,12 @@ export const listPosts = (audience: Customer) =>
         ? boardList.find((b) => b.id === query.boardId)
         : undefined;
       if (query.boardId && !board) throw notFound("Board");
+      const allowed = query.boardIds ? new Set(query.boardIds) : null;
+      const scopedBoards = allowed
+        ? boardList.filter((b) => allowed.has(b.id))
+        : boardList;
       // A cursor is a post the caller can see; a hidden one is 404, not a probe.
-      if (query.cursor) await findPost(db, viewer, boardList, query.cursor);
+      if (query.cursor) await findPost(db, viewer, scopedBoards, query.cursor);
       const name = query.sort ?? board?.voting.defaultSort ?? "newest";
       const sort =
         name === "random"
@@ -548,7 +558,7 @@ export const listPosts = (audience: Customer) =>
         and(
           postVisible(
             viewer,
-            boardList.map((b) => b.id),
+            scopedBoards.map((b) => b.id),
           ),
           isNull(posts.canonicalPostId),
           query.boardId && eq(posts.boardId, query.boardId),
@@ -587,6 +597,7 @@ export const similarPosts = (audience: Customer) =>
         description: "Text to match, usually the title of a draft post",
         example: "Export to CSV",
       }),
+      boardIds: queryIdList("board"),
       limit: pagingNumber(1, 10, 5).openapi({
         description: "Maximum number of matches",
         example: 5,
@@ -629,6 +640,11 @@ export const similarPosts = (audience: Customer) =>
     handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       const boardList = await visibleBoards(db, viewer);
+      const allowed = query.boardIds ? new Set(query.boardIds) : null;
+      const scopedBoardIds = (
+        allowed ? boardList.filter((b) => allowed.has(b.id)) : boardList
+      ).map((b) => b.id);
+      if (!scopedBoardIds.length) return { items: [] };
       // plainto_tsquery sanitizes the text; joining its terms with | matches any word.
       const tsquery = sql`replace(plainto_tsquery('english', ${query.title})::text, '&', '|')::tsquery`;
       const rows = await db
@@ -644,10 +660,7 @@ export const similarPosts = (audience: Customer) =>
         .leftJoin(postStatuses, eq(postStatuses.id, posts.statusId))
         .where(
           and(
-            postVisible(
-              viewer,
-              boardList.map((b) => b.id),
-            ),
+            postVisible(viewer, scopedBoardIds),
             isNull(posts.canonicalPostId),
             sql`${posts.searchVector} @@ ${tsquery}`,
           ),

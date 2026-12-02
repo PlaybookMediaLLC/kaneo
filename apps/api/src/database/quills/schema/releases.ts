@@ -52,6 +52,10 @@ export const verifiedReleases = quillsSchema
       externalUrl: text("external_url"),
       commitSha: text("commit_sha"),
       taskIds: jsonb("task_ids").$type<string[]>().notNull().default([]),
+      shippedRefs: jsonb("shipped_refs")
+        .$type<string[]>()
+        .notNull()
+        .default([]),
       postIds: jsonb("post_ids").$type<string[]>().notNull().default([]),
       ticketIds: jsonb("ticket_ids").$type<string[]>().notNull().default([]),
       changelogEntryId: typeIdColumnNullable("changelog")("changelog_entry_id"),

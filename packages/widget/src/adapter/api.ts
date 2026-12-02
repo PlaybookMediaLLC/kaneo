@@ -170,9 +170,28 @@ export function createApi(
   return {
     request,
     hasSession: () => token !== null,
+    getToken: () => token,
     /** The host sets the token only for the identity that is still current. */
     setToken(next: string | null) {
       token = next;
+    },
+    /** Revokes a widget bearer session on the server using keepalive so redirects never drop it. */
+    async revokeSession(tokenOverride?: string): Promise<void> {
+      const auth = tokenOverride ?? token;
+      if (!auth) return;
+      const normalizedPath = options?.widgetProxied
+        ? "/session"
+        : "/widget/session";
+      try {
+        await fetchImpl(`${base}${normalizedPath}`, {
+          method: "DELETE",
+          credentials: "omit",
+          keepalive: true,
+          headers: { authorization: `Bearer ${auth}` },
+        });
+      } catch {
+        // Best-effort revocation; never block logout teardown.
+      }
     },
     async mintAnonymous(signal?: AbortSignal) {
       const result = await request<{ sessionToken: string }>(

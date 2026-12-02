@@ -17,6 +17,7 @@ import { quillsSchema, workspaceColumn, workspacePolicy } from "../tenancy";
  * carry the TTL semantics, and spelling that in a builder would hide the part
  * that has to be read carefully.
  */
+import { sql } from "drizzle-orm";
 import {
   text,
   jsonb,
@@ -25,8 +26,11 @@ import {
   bigint,
   timestamp,
   index,
+  foreignKey,
+  primaryKey,
 } from "drizzle-orm/pg-core";
-import { primaryKey } from "drizzle-orm/pg-core";
+import { typeIdColumnNullable } from "@kaneo/ids/drizzle";
+import { principal } from "./auth";
 
 /** Generic cache entries, SET-NX locks and single values. */
 export const kvStore = quillsSchema
@@ -41,10 +45,20 @@ export const kvStore = quillsSchema
       value: jsonb("value").notNull(),
       /** Reads filter on this; the sweeper only reclaims space. */
       expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+      /** Optional owning customer/visitor principal; enables indexed & cascading GDPR cleanup. */
+      principalId: typeIdColumnNullable("principal")("principal_id"),
     },
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.workspaceKey, t.key] }),
       index("kv_store_expires_at_idx").on(t.expiresAt),
+      index("kv_store_ws_principal_idx")
+        .on(t.workspaceId, t.principalId)
+        .where(sql`${t.principalId} is not null`),
+      foreignKey({
+        name: "kv_store_principal_fk",
+        columns: [t.workspaceId, t.principalId],
+        foreignColumns: [principal.workspaceId, principal.id],
+      }).onDelete("cascade"),
       workspacePolicy(t.workspaceId),
     ],
   )
