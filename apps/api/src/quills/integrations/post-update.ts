@@ -95,12 +95,31 @@ export const updateChannels = z.object({
 export type UpdateChannels = z.output<typeof updateChannels>;
 
 export const updateCounts = z.object({
-  page: z.number(),
-  email: z.number(),
+  page: z.number().openapi({
+    description:
+      "Public team comments on the request: 1 when `page` is on, else 0.",
+    example: 1,
+  }),
+  email: z.number().openapi({
+    description:
+      "Followers who get the update mail. When `emailEstimated` is true, the number of followers before the send-time checks.",
+    example: 42,
+  }),
   /** True above PREVIEW_EXACT followers: `email` counts the followers, before each send-time check. */
-  emailEstimated: z.boolean(),
-  conversations: z.number(),
-  slack: z.number(),
+  emailEstimated: z.boolean().openapi({
+    description:
+      "True above 1,000 followers: `email` counts every follower, before the checks that each send makes.",
+  }),
+  conversations: z.number().openapi({
+    description:
+      "Support conversations linked to the request that get a reply (at most 100).",
+    example: 3,
+  }),
+  slack: z.number().openapi({
+    description:
+      "Slack connections that post the page comment. 0 unless both `page` and `slack` are on.",
+    example: 1,
+  }),
 });
 
 type Person = {

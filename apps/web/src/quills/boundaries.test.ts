@@ -17,7 +17,7 @@ function sourceFiles(path: string): string[] {
   }
 }
 
-describe("Quills web import boundary", () => {
+describe("Albus web import boundary", () => {
   it("uses the upstream adapter as the only upstream web import", () => {
     const web = resolve(import.meta.dirname, "..");
     const files = [

@@ -3,27 +3,19 @@ import {
   asc,
   desc,
   eq,
-  exists,
   inArray,
   isNotNull,
   isNull,
   lte,
-  or,
   sql,
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import type { ChangelogCategoryId, ChangelogId, PrincipalId } from "@kaneo/ids";
+import type { ChangelogId, PrincipalId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  pagingNumber,
-  responseTimestamp,
-  z,
-} from "../../../openapi";
+import { apiRouter, pagingNumber, z } from "../../../openapi";
 import { principal } from "../../../database/quills/schema/auth";
 import {
-  changelogReactions,
   changelogReads,
   changelogScopeReads,
 } from "../../../database/quills/schema/changelog-engagement";
@@ -38,16 +30,14 @@ import {
 import { posts, postVotes } from "../../../database/quills/schema/posts";
 import { postStatuses } from "../../../database/quills/schema/statuses";
 import { changelogTranslations } from "../../../database/quills/schema/changelog-translations";
-import { idList as queryIdList } from "../../feedback/post-filters";
-import { hashToken } from "../../framework/audience";
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
-import { language } from "../translations";
 import { notFound, notTest } from "../../feedback/visibility";
+import { reactionList, reactionsFor } from "./changelog-reactions";
+import { changelogScopeFields, resolveChangelogScope } from "./changelog-scope";
 import {
   httpUrl,
   postVisible,
   shownVotes,
-  STAGES,
   stageOf,
   title,
   viewerFor,
@@ -55,93 +45,13 @@ import {
   type Customer,
   type Viewer,
 } from "./viewer";
+import { entry, readerLocale } from "./changelog-schema";
 
 // Published changelog entries for customers (audience: "portal" and audience: "widget"). Drafts,
 // scheduled and deleted entries never show. An entry or one of its categories limited to segments
 // shows only to a signed-in member of one of them; the "authenticated" changelog audience hides
 // every entry from a visitor without sign-in. While the portal changelog tab is off, no entry shows
 // and the list is 404.
-
-const categoryToken = z.string().trim().min(1).max(100);
-const changelogCategoryIdSchema = flexibleToTypeIdSchema("changelog_category");
-
-/** Shared query schema for optional multi-brand changelog category scoping. */
-export const changelogScopeFields = {
-  categoryIds: queryIdList("changelog_category"),
-  categories: z
-    .union([categoryToken, z.array(categoryToken).min(1).max(20)])
-    .transform((value) => (Array.isArray(value) ? value : [value]))
-    .optional()
-    .openapi({
-      description:
-        "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
-    }),
-};
-
-export type ChangelogScope =
-  | { scoped: false; scopeKey: null; where: SQL }
-  | {
-      scoped: true;
-      matchedIds: ChangelogCategoryId[];
-      scopeKey: string | null;
-      where: SQL;
-    };
-
-/**
- * Resolves optional `categoryIds` / `categories` query filters into matched category UUIDs and a
- * deterministic `scopeKey` for `quills.changelog_scope_reads`. Partitioning IDs vs names in
- * TypeScript prevents PostgreSQL invalid-uuid errors against the native `uuid` column.
- */
-export async function resolveChangelogScope(
-  db: Database,
-  query: {
-    categoryIds?: ChangelogCategoryId[];
-    categories?: string[];
-  },
-): Promise<ChangelogScope> {
-  const hasIds = Boolean(query.categoryIds?.length);
-  const hasCats = Boolean(query.categories?.length);
-  if (!hasIds && !hasCats) {
-    return { scoped: false, scopeKey: null, where: sql`true` };
-  }
-  const parsedIds = new Set<ChangelogCategoryId>(query.categoryIds ?? []);
-  const lowerNames = new Set<string>();
-  for (const raw of query.categories ?? []) {
-    const parsed = changelogCategoryIdSchema.safeParse(raw);
-    if (parsed.success) parsedIds.add(parsed.data);
-    else lowerNames.add(raw.toLowerCase());
-  }
-  const idList = [...parsedIds];
-  const nameList = [...lowerNames];
-  const conditions: SQL[] = [];
-  if (idList.length) conditions.push(inArray(changelogCategories.id, idList));
-  if (nameList.length)
-    conditions.push(inArray(sql`lower(${changelogCategories.name})`, nameList));
-  if (!conditions.length) {
-    return { scoped: true, matchedIds: [], scopeKey: null, where: sql`false` };
-  }
-  const rows = await db
-    .select({ id: changelogCategories.id })
-    .from(changelogCategories)
-    .where(conditions.length === 1 ? conditions[0]! : or(...conditions)!);
-  const matchedIds = [...new Set(rows.map((row) => row.id))].sort();
-  if (!matchedIds.length) {
-    return { scoped: true, matchedIds: [], scopeKey: null, where: sql`false` };
-  }
-  const scopeKey = hashToken(matchedIds.join(",")).slice(0, 32);
-  const where = exists(
-    db
-      .select({ one: sql`1` })
-      .from(changelogEntryCategories)
-      .where(
-        and(
-          eq(changelogEntryCategories.changelogEntryId, changelogEntries.id),
-          inArray(changelogEntryCategories.categoryId, matchedIds),
-        ),
-      ),
-  );
-  return { scoped: true, matchedIds, scopeKey, where };
-}
 
 /** Segment list gate: [] is everyone, otherwise a signed-in member of one listed segment. */
 type Gate = Pick<Viewer, "changelogPublic" | "signedIn" | "segmentIds"> & {
@@ -171,44 +81,6 @@ export const shownAt =
     changelogEntries.publishedAt,
   );
 
-const entry = z.object({
-  id: z.string(),
-  title: z.string(),
-  content: z.string(),
-  locale: z.string().nullable().openapi({
-    description:
-      "The language of the version that a teammate wrote for the reader's `locale` (issue #76); null for the entry's own text, the default language",
-  }),
-  publishedAt: responseTimestamp,
-  author: z
-    .object({ name: z.string(), avatarUrl: z.string().nullable() })
-    .nullable(),
-  categories: z.array(
-    z.object({ id: z.string(), name: z.string(), color: z.string() }),
-  ),
-  linkedPosts: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      voteCount: z.number().optional().openapi({
-        description: "Left out when the post's board hides vote counts",
-      }),
-      stage: z.enum(STAGES).nullable(),
-    }),
-  ),
-  requesterCount: z.number().openapi({
-    description:
-      "Distinct people who voted on the linked posts that the caller may see, on boards that show vote counts",
-  }),
-  reactions: z.array(
-    z.object({ emoji: z.string(), count: z.number(), reacted: z.boolean() }),
-  ),
-  unread: z.boolean().openapi({
-    description:
-      "Published after the caller last marked the changelog read. False without a profile.",
-  }),
-});
-
 /**
  * The caller's read mark: the last time it marked the changelog (or category scope) read, else the
  * time its profile was created, so a new visitor does not see the whole history as new (RFC 0003, D9).
@@ -217,54 +89,6 @@ export const readMark = (principalId: PrincipalId, scopeKey?: string | null) =>
   scopeKey
     ? sql`coalesce((select ${changelogScopeReads.lastReadAt} from ${changelogScopeReads} where ${changelogScopeReads.principalId} = ${sql.param(principalId, changelogScopeReads.principalId)} and ${changelogScopeReads.scopeKey} = ${scopeKey}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`
     : sql`coalesce((select ${changelogReads.lastReadAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(principalId, changelogReads.principalId)}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`;
-
-/** Reaction counts per entry without test customers, and whether the caller reacted. */
-export async function reactionsFor(
-  db: Database,
-  viewer: Viewer,
-  ids: ChangelogId[],
-) {
-  if (!ids.length) return [];
-  return db
-    .select({
-      entryId: changelogReactions.changelogEntryId,
-      emoji: changelogReactions.emoji,
-      count: sql<number>`count(*)::int`,
-      reacted: viewer.principalId
-        ? sql<boolean>`bool_or(${changelogReactions.principalId} = ${sql.param(viewer.principalId, changelogReactions.principalId)})`
-        : sql<boolean>`false`,
-    })
-    .from(changelogReactions)
-    .where(
-      and(
-        inArray(changelogReactions.changelogEntryId, ids),
-        notTest(changelogReactions.principalId),
-      ),
-    )
-    .groupBy(changelogReactions.changelogEntryId, changelogReactions.emoji)
-    .orderBy(asc(changelogReactions.emoji));
-}
-
-export const reactionList = (
-  counts: Awaited<ReturnType<typeof reactionsFor>>,
-  id: string,
-) =>
-  counts
-    .filter((row) => row.entryId === id)
-    .map(({ emoji, count, reacted }) => ({ emoji, count, reacted }));
-
-/** The reader's language for changelog versions: a BCP 47 tag, stored as its language. */
-const readerLocale = z
-  .string()
-  .trim()
-  .max(35)
-  .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Use a BCP 47 language tag")
-  .transform(language)
-  .optional()
-  .openapi({
-    description:
-      "The reader's language. An entry with a version in this language returns it; others return their own text.",
-  });
 
 /** The versions of these entries in one language, by entry. */
 async function versionsIn(db: Database, ids: ChangelogId[], lang?: string) {
@@ -286,13 +110,17 @@ async function versionsIn(db: Database, ids: ChangelogId[], lang?: string) {
   return new Map(rows.map((row) => [String(row.entryId), row]));
 }
 
+type PresentOptions = {
+  where: SQL;
+  page: { offset: number; limit: number };
+  lang?: string;
+  scopeKey?: string | null;
+};
+
 async function present(
   db: Database,
   viewer: Viewer,
-  where: SQL,
-  page: { offset: number; limit: number },
-  lang?: string,
-  scopeKey?: string | null,
+  { where, page, lang, scopeKey }: PresentOptions,
 ) {
   const rows = await db
     .select({
@@ -413,35 +241,50 @@ export const listChangelog = (audience: Customer) =>
     path: `/${audience}/changelog`,
     operationId: `listQuills${title(audience)}Changelog`,
     summary: "List the published changelog entries that the caller may see",
-    description:
-      "Newest first by the shown date. content is the stored text, not sanitized HTML. With locale, an entry that has a version in the reader's language returns it.",
+    description: `Lists one page of published changelog entries that the caller may see, newest first by the shown date. Drafts, scheduled and deleted entries never show; an entry or category limited to segments shows only to a signed-in member of one of them, and a changelog set to signed-in readers shows nothing without sign-in. content is the stored text, not sanitized HTML. With locale, an entry that has a version in the reader's language returns it. Offset pagination: pass nextOffset as offset. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403."
+    }`,
     action: "read",
     query: z.object({
-      offset: pagingNumber(0, 1000000, 0),
-      limit: pagingNumber(1, 50, 20),
+      offset: pagingNumber(0, 1000000, 0).openapi({
+        description:
+          "Number of entries to skip; use nextOffset from the previous page",
+        example: 0,
+      }),
+      limit: pagingNumber(1, 50, 20).openapi({
+        description: "Maximum number of entries to return",
+        example: 20,
+      }),
       locale: readerLocale,
       ...changelogScopeFields,
     }),
     response: z.object({
-      entries: z.array(entry),
-      nextOffset: z.number().nullable(),
+      entries: z
+        .array(entry)
+        .openapi({ description: "Entries, newest shown date first" }),
+      nextOffset: z.number().nullable().openapi({
+        description: "offset for the next page. Null on the last page.",
+        example: 20,
+      }),
     }),
     responseDescription: "One page of entries",
-    errors: { 404: "The portal changelog tab is off" },
+    errors: {
+      404: "The portal's changelog tab is off, or the portal or widget is off",
+    },
     handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       if (!viewer.tabs.changelog) throw notFound("Changelog");
       const scope = await resolveChangelogScope(db, query);
       if (scope.scoped && !scope.scopeKey)
         return { entries: [], nextOffset: null };
-      const page = await present(
-        db,
-        viewer,
-        scope.where,
-        query,
-        query.locale,
-        scope.scopeKey,
-      );
+      const page = await present(db, viewer, {
+        where: scope.where,
+        page: query,
+        lang: query.locale,
+        scopeKey: scope.scopeKey,
+      });
       return {
         entries: page.items,
         nextOffset: page.hasMore ? query.offset + query.limit : null,
@@ -457,30 +300,33 @@ export const getChangelogEntry = (audience: Customer) =>
     path: `/${audience}/changelog/{entryId}`,
     operationId: `getQuills${title(audience)}ChangelogEntry`,
     summary: "Get a published changelog entry",
-    description:
-      "With locale, the entry's version in the reader's language when a teammate wrote one.",
+    description: `Returns one published changelog entry that the caller may see, with the same visibility rules as the list. With locale, the entry's version in the reader's language when a teammate wrote one. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403."
+    }`,
     action: "read",
-    params: z.object({ entryId: flexibleToTypeIdSchema("changelog") }),
+    params: z.object({
+      entryId: flexibleToTypeIdSchema("changelog").openapi({
+        description: "Changelog entry ID (TypeID or UUID)",
+        example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+      }),
+    }),
     query: z.object({ locale: readerLocale }),
     response: entry,
     responseDescription: "The entry",
     errors: {
-      403: "Blocked account or no portal access",
-      404: "Changelog entry not found, or the portal changelog tab is off",
+      403: "The account is blocked or the portal's access rules do not admit the caller",
+      404: "No published entry with this ID is visible to the caller, the portal's changelog tab is off, or the portal or widget is off",
     },
     handler: async ({ db, caller, params, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       const [found] = (
-        await present(
-          db,
-          viewer,
-          eq(changelogEntries.id, params.entryId as ChangelogId),
-          {
-            offset: 0,
-            limit: 1,
-          },
-          query.locale,
-        )
+        await present(db, viewer, {
+          where: eq(changelogEntries.id, params.entryId as ChangelogId),
+          page: { offset: 0, limit: 1 },
+          lang: query.locale,
+        })
       ).items;
       if (!found) throw notFound("Changelog entry");
       return found;

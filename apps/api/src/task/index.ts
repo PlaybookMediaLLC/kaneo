@@ -123,7 +123,7 @@ const listAssignedTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "List my assigned tasks",
   description:
-    "Get the open tasks assigned to the caller across a workspace's active projects. Completed and archived tasks are excluded. Ordered by due date (undated last), then priority. At most 100 tasks are returned; total counts all of them. Set countOnly=true to return just that total without loading task rows or labels.",
+    "Lists the open tasks assigned to the caller across a workspace's active projects. Tasks in a final column and archived tasks are excluded. Ordered by due date (undated last), then priority (highest first). At most 100 tasks are returned; `total` counts all of them. Set `countOnly=true` to return just that total without loading task rows or labels. Requires the `project:read` and `task:read` workspace permissions.",
   middleware: [
     workspaceAccess.fromQuery(),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),
@@ -144,7 +144,7 @@ const listTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "List tasks",
   description:
-    "Get a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Descriptions larger than 64 KiB are omitted with descriptionDeferred=true; read the task detail or description pages for full text.",
+    "Returns a project's board: its columns, each with the tasks in it, plus the archived and planned buckets. Responses always contain at most 100 tasks (50 by default). Continue through pagination.totalPages for the whole board, and for each task page follow relatedPage through pagination.relatedTotalPages for all labels, links and column metadata. Filters and sorting apply before pagination. Descriptions larger than 64 KiB are omitted with descriptionDeferred=true; read the task detail or description pages for full text. Requires access to the project and the `project:read` and `task:read` workspace permissions.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),
@@ -152,7 +152,7 @@ const listTasksRoute = createRoute({
   request: { params: projectIdParam, query: listTasksQuery },
   responses: {
     200: jsonResponse("The project board", boardSchema),
-    503: errorResponse("Task list request timed out"),
+    503: errorResponse("Task list request took too long; retry later"),
     403: errorResponse("No access to the project, or missing read permission"),
     404: errorResponse("Project not found"),
   },
@@ -165,7 +165,7 @@ const bulkUpdateTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "Bulk update tasks",
   description:
-    "Apply one operation to many tasks at once. Every task must be in the same workspace.",
+    "Applies one operation to many tasks at once. Every task must be in the same workspace, and the caller must be a member of it and able to access the tasks' projects. The permission depends on `operation`: `task:update` for status, priority and due date, `task:assign` for `updateAssignee`, `task:delete` for `delete`, and `label:update` for `addLabel` and `removeLabel`. Changes are applied together or not at all. Publishes the matching event for each changed task, such as `task.status_changed`, `task.priority_changed`, `task.deleted` or `task.label_assigned`. Returns 402 when the workspace's plan has expired, except for `delete`, `addLabel` and `removeLabel`.",
   middleware: [
     workspaceAccess.fromTasks(),
     requireBulkTaskPermission,
@@ -180,12 +180,12 @@ const bulkUpdateTasksRoute = createRoute({
   responses: {
     200: jsonResponse("Bulk operation result", bulkResultSchema),
     400: errorResponse(
-      "Invalid body, or the tasks span more than one workspace",
+      "Invalid body, missing `value` for an operation that needs one, invalid status or priority, or the tasks span more than one workspace",
     ),
     403: errorResponse(
-      "No access to the project, or missing the permission the operation needs",
+      "No access to the project, not a workspace member, missing the permission the operation needs, or the assignee cannot be assigned",
     ),
-    404: errorResponse("No tasks found"),
+    404: errorResponse("None of the tasks exist, or the label was not found"),
     409: errorResponse(
       "Tasks changed projects or labels changed concurrently; retry the operation. If a label is being deleted, finish its deletion before assigning it again",
     ),
@@ -199,7 +199,7 @@ const stagedUploadRoute = createRoute({
   tags: ["Tasks"],
   summary: "Stage a task attachment",
   description:
-    "Upload an attachment before submitting a task. Staged assets are private to the uploader and expire after 24 hours.",
+    "Returns a presigned URL for uploading a file for a task that does not exist yet, such as an image pasted into a new task's description. PUT the bytes to `uploadUrl`, call the finalize route, then pass the asset ID in `draftAssetIds` when creating the task. Staged assets are private to the uploader and expire after 24 hours if no task claims them. Requires the `task:create` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["create"] }),
@@ -214,10 +214,12 @@ const stagedUploadRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Presigned upload", imageUploadSchema),
-    400: errorResponse("Invalid upload"),
+    400: errorResponse(
+      "Missing content type, or a size that is not a positive integer or is above the upload limit",
+    ),
     403: errorResponse("Missing task:create permission"),
     404: errorResponse("Project not found"),
-    503: errorResponse("Storage unavailable"),
+    503: errorResponse("Image uploads are not configured on this instance"),
   },
 });
 const finalizeStagedUploadRoute = createRoute({
@@ -226,6 +228,8 @@ const finalizeStagedUploadRoute = createRoute({
   path: "/draft-upload/{projectId}/finalize",
   tags: ["Tasks"],
   summary: "Finalize a staged task attachment",
+  description:
+    "Confirms a staged upload after its bytes were PUT to the presigned URL, checks the stored object's type and size, and returns the asset ID to pass in `draftAssetIds` when creating the task. Only the user who staged the upload can finalize it. Requires the `task:create` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["create"] }),
@@ -242,11 +246,15 @@ const finalizeStagedUploadRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Staged attachment", finalizedAssetSchema),
-    400: errorResponse("Invalid upload"),
+    400: errorResponse(
+      "Invalid upload, or the stored object does not match the declared type or size",
+    ),
     403: errorResponse("Missing task:create permission"),
     404: errorResponse("Project not found"),
-    409: errorResponse("Upload already attached"),
-    503: errorResponse("Storage unavailable"),
+    409: errorResponse(
+      "The upload was not staged by the caller in this project, or is already attached to a task",
+    ),
+    503: errorResponse("The stored object could not be verified"),
   },
 });
 
@@ -257,7 +265,7 @@ const reorderTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "Reorder or move cards",
   description:
-    "Atomically update positions and optional column status for cards in one project. Other task fields are preserved.",
+    "Atomically updates positions, and optionally columns, for cards in one project. Other task fields are preserved. Send `expectedTasks` with the complete previous contents of the affected columns to get 409 instead of overwriting a concurrent change. Publishes `tasks.reordered`, plus `task.status_changed` for each card that changed column. Requires the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -273,10 +281,25 @@ const reorderTasksRoute = createRoute({
     200: jsonResponse(
       "Updated card positions and statuses",
       z
-        .object({ id: z.string(), position: z.number(), status: z.string() })
+        .object({
+          id: z.string().openapi({
+            description: "ID of the task.",
+            example: "bkh59p9dpz3efjy7e59v55jd",
+          }),
+          position: z.number().openapi({
+            description: "Saved position within the column.",
+            example: 1,
+          }),
+          status: z.string().openapi({
+            description: "Saved column slug of the task.",
+            example: "in-progress",
+          }),
+        })
         .array(),
     ),
-    400: errorResponse("Invalid positions or column"),
+    400: errorResponse(
+      "Duplicate task IDs, a position out of range, or a status that is not a column of the project",
+    ),
     403: errorResponse("Missing task:update permission"),
     404: errorResponse(
       "Project not found, or tasks do not belong to the project",
@@ -293,7 +316,7 @@ const createTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Create task",
   description:
-    "Add a task to a project. It is placed in the column named by `status`.",
+    "Creates a task in a project. It gets the project's next ticket number and is placed at the end of the column named by `status`. Required custom fields must have a value or a default, and an assignee must be able to access the project. Staged images listed in `draftAssetIds` and referenced in the description are attached to the task. Publishes `task.created`. Requires access to the project and the `task:create` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["create"] }),
@@ -308,9 +331,11 @@ const createTaskRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created task", taskSchema),
-    400: errorResponse("Invalid body, or a repeating task in a final column"),
+    400: errorResponse(
+      "Invalid body or date, start date after due date, unknown status, a custom field value that is missing, hidden or invalid, unavailable staged uploads, or a repeating task in a final column",
+    ),
     403: errorResponse(
-      "No access to the project, or missing task:create permission",
+      "No access to the project, missing task:create permission, or the assignee is not a workspace member or cannot access the project",
     ),
     404: errorResponse("Project not found"),
   },
@@ -323,7 +348,7 @@ const duplicateTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Duplicate a task",
   description:
-    "Copy a task into the same project and column, including custom fields, labels, description assets and same-workspace parent links. Copying parent links also requires task:update. Comments, time entries and child tasks are not copied.",
+    "Creates a copy of a task in the same project and column, placed at the end of the column with the project's next ticket number. The copy keeps the description (with its attachments copied in storage), priority, dates, assignee, custom field values and labels, and stays a subtask of the same parent tasks in projects the caller can access. Comments, time entries, subtasks and the repeat rule are not copied. An assignee who can no longer access the project is dropped, and required custom fields without a value take their current default. Publishes `task.created`, plus `task-relation.created` for each copied parent link. Requires access to the task's project and the `task:create` workspace permission, plus `task:update` when there are parent links to copy. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["create"] }),
@@ -338,14 +363,16 @@ const duplicateTaskRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The duplicated task", taskSchema),
-    400: errorResponse("Invalid task fields or request"),
-    401: errorResponse("Unauthorized"),
+    400: errorResponse(
+      "Invalid body, the task's status is no longer valid in the project, or a required custom field has no value or default",
+    ),
+    401: errorResponse("Not signed in"),
     403: errorResponse(
-      "No access to the project, missing task:create, or missing task:update when copying parent links",
+      "No access to the project, missing task:create, missing task:update when copying parent links, or the assignee is no longer a workspace member",
     ),
     404: errorResponse("Task or project not found"),
     409: errorResponse("Task column has reached its capacity"),
-    503: errorResponse("Unable to copy task attachments"),
+    503: errorResponse("The task's attachments could not be copied in storage"),
   },
 });
 
@@ -356,14 +383,20 @@ const getTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Get task",
   description:
-    "Get a single task by ID, with its assignee name. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
+    "Returns a task by ID with its assignee's name, column and workspace. With `view=board` it returns the compact card instead: a description above 64 KiB is omitted with `descriptionDeferred` set, `workspaceId` is left out, and the task's subtask progress and that of its parents in the same project are added. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["read"] }),
   ] as const,
   request: {
     params: taskParam,
-    query: z.object({ view: z.enum(["detail", "board"]).optional() }),
+    query: z.object({
+      view: z.enum(["detail", "board"]).optional().openapi({
+        description:
+          "Response shape. `detail` (the default) returns the full description and `workspaceId`; `board` omits descriptions above 64 KiB and adds `subtaskCounts` and `parentSubtaskCounts`.",
+        example: "detail",
+      }),
+    }),
   },
   responses: {
     200: jsonResponse("Task details", taskWithAssigneeSchema),
@@ -379,11 +412,13 @@ const getTaskByTicketIdRoute = createRoute({
   tags: ["Tasks"],
   summary: "Get task by ticket ID",
   description:
-    "Get a single task by its project key and number, such as KAN-12. Only tasks with current task:read permission and API key scope are considered. A match in an active project takes precedence, then the most recently archived project. If the ticket ID still matches multiple accessible tasks, narrow the lookup to a workspace with workspaceId or workspaceSlug, or to a single project with projectId.",
+    "Returns a task by its ticket ID, such as KAN-12: the project key, matched case-insensitively, and the task number. Only tasks in active workspaces where the caller holds the `task:read` permission (within the API key's scope, when one is used) and in projects the caller can access are considered. A match in an active project takes precedence, then the most recently archived project. If the ticket ID still matches more than one accessible task, narrow the lookup to a workspace with `workspaceId` or `workspaceSlug`, or to a single project with `projectId`. The response is the task's detail view plus the workspace that owns it.",
   request: { params: ticketIdParam, query: ticketIdQuery },
   responses: {
     200: jsonResponse("Task details", taskByTicketIdSchema),
-    400: errorResponse("Invalid ticket ID"),
+    400: errorResponse(
+      "Invalid ticket ID, or a task number outside 1 to 2147483647",
+    ),
     404: errorResponse("No accessible task has this ticket ID"),
     409: errorResponse("Ticket ID matches multiple accessible tasks"),
   },
@@ -396,7 +431,7 @@ const moveTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Move task",
   description:
-    "Move a task to another project, optionally into a named column. Both projects must be in the same workspace.",
+    "Moves a task to another project in the same workspace. The task gets the destination project's next ticket number and goes to the end of the column named by `destinationStatus`, else the column with the slug of its current status, else the first column. An assignee who cannot access the destination project is unassigned, links from integrations not connected to the destination project are removed, and the task's attachments move with it. Moving a repeating task into a final column creates its next occurrence. Publishes `task.moved`. Requires access to both projects and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -414,11 +449,15 @@ const moveTaskRoute = createRoute({
       "The moved task, with both project ids",
       moveTaskResultSchema,
     ),
-    400: errorResponse("Invalid body"),
-    403: errorResponse(
-      "No access to the project, or missing task:update permission",
+    400: errorResponse(
+      "Invalid body, the task is already in that project, the destination project has no columns, or `destinationStatus` is not one of its columns",
     ),
-    404: errorResponse("Task or destination project not found"),
+    403: errorResponse(
+      "No access to the source or destination project, or missing task:update permission",
+    ),
+    404: errorResponse(
+      "Task not found, or the destination project is not in the task's workspace",
+    ),
     409: errorResponse("Task or project moved concurrently; retry the move"),
   },
 });
@@ -430,7 +469,7 @@ const updateTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update task",
   description:
-    "Replace every field of a task. Use the single-field routes for narrower edits.",
+    "Replaces a task's title, status, dates, priority, position and assignee, and its description when one is sent. Omitted dates are cleared and an omitted `userId` unassigns the task. `projectId` must be the task's current project; use the move route to change projects. Records a title change in the task's activity, resets due-date reminders when the due date changes, notifies users newly mentioned in the description, and publishes `task.updated` plus an event for each changed field, such as `task.status_changed`, `task.title_changed`, `task.priority_changed`, `task.assignee_changed`, `task.unassigned`, `task.due_date_changed` or `task.description_changed`. Moving a repeating task into a final column creates its next occurrence. A returned description above 64 KiB is null with `descriptionDeferred` set. Use the single-field routes or PATCH for narrower edits. Requires access to the task's project and the `task:update` workspace permission, plus `task:assign` when the assignee changes. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -446,9 +485,11 @@ const updateTaskRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated task", taskSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse(
+      "Invalid body or date, start date after due date, unknown status, a position out of range, or `projectId` is not the task's project",
+    ),
     403: errorResponse(
-      "No access to the project, or missing task:update or task:assign permission",
+      "No access to the project, missing task:update or task:assign permission, or the assignee is not a workspace member or cannot access the project",
     ),
     404: errorResponse("Task not found"),
   },
@@ -461,7 +502,7 @@ const patchTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update selected task fields",
   description:
-    "Apply all supplied fields together. Omitted fields retain their values. Send null to clear an assignee, description, or date.",
+    "Updates only the fields sent, applying them together; omitted fields keep their values. Send null to clear the description, a date or the assignee. At least one field is required, and the start date must not end up after the due date. Records a title change in the task's activity, resets due-date reminders when the due date changes, notifies users newly mentioned in the description, and publishes `task.updated` plus an event for each changed field, such as `task.status_changed` or `task.assignee_changed`. Moving a repeating task into a final column creates its next occurrence. Requires access to the task's project and the `task:update` workspace permission, plus `task:assign` whenever `userId` is sent. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -476,9 +517,11 @@ const patchTaskRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated task", taskSchema),
-    400: errorResponse("Invalid body or task fields"),
+    400: errorResponse(
+      "Invalid body, no fields sent, an invalid date, start date after due date, or unknown status",
+    ),
     403: errorResponse(
-      "No project access or missing task:update or task:assign permission",
+      "No project access, missing task:update or task:assign permission, or the assignee is not a workspace member or cannot access the project",
     ),
     404: errorResponse("Task not found"),
     409: errorResponse("Task changed projects; retry the update"),
@@ -492,7 +535,7 @@ const exportTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "Export tasks",
   description:
-    "Export a project's tasks, with their labels, as a JSON document.",
+    "Returns a project's tasks as a JSON document: the project's name, key and description, and every task, ordered by position, with its title, description, status, priority, dates, assignee ID and label names and colors. The `tasks` array can be sent to the import route. Requires access to the project and the `project:read` and `task:read` workspace permissions.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),
@@ -512,7 +555,7 @@ const importTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "Import tasks",
   description:
-    "Import tasks into a project. Each task is reported individually, so a partial import still returns 200.",
+    "Creates tasks in a project from a list, such as the `tasks` of an export. Each task is created on its own at the end of its column with the project's next ticket number, so a partial import still returns 200 with a per-task outcome. A status is matched by column slug, then by column name; an unknown status becomes `planned` and an unknown priority `no-priority`, each with a warning. An assignee can be given by user ID or email and must be a workspace member with access to the project, otherwise that task fails. Labels are ignored. Publishes `task.created` for each created task. Requires access to the project and the `task:create` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["create"] }),
@@ -542,7 +585,7 @@ const deleteTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Delete task",
   description:
-    "Permanently delete a task and its comments, labels, and time entries.",
+    "Permanently deletes a task with its comments, activity, labels, time entries, external links, custom field values and relations, and queues its stored attachments for removal. Its subtasks are kept; only the links to them are removed. Returns the task as it was before deletion. Publishes `task.deleted`, plus `task-relation.deleted` for each relation the task had. Requires access to the task's project and the `task:delete` workspace permission.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["delete"] }),
@@ -564,7 +607,8 @@ const updateTaskStatusRoute = createRoute({
   path: "/status/{id}",
   tags: ["Tasks"],
   summary: "Update task status",
-  description: "Move a task to another column in the same project.",
+  description:
+    "Moves a task to another column of its project, or to `planned` or `archived`, keeping its position value. Publishes `task.status_changed` when the status changes. Moving a repeating task into a final column creates its next occurrence. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -579,7 +623,9 @@ const updateTaskStatusRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated task", taskSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse(
+      "Invalid body, or a status that is not a column of the project",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
@@ -593,7 +639,8 @@ const updateTaskPriorityRoute = createRoute({
   path: "/priority/{id}",
   tags: ["Tasks"],
   summary: "Update task priority",
-  description: "Set a task's priority.",
+  description:
+    "Sets a task's priority. Publishes `task.priority_changed` when it changes. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -623,7 +670,7 @@ const updateTaskAssigneeRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update task assignee",
   description:
-    "Assign a task to a workspace member, or send null to unassign it.",
+    "Assigns a task to a workspace member with access to the project, or unassigns it when `userId` is null or empty. Sending the current assignee changes nothing. Publishes `task.assignee_changed` or `task.unassigned` when the assignee changes. Requires access to the task's project and the `task:assign` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["assign"] }),
@@ -640,11 +687,9 @@ const updateTaskAssigneeRoute = createRoute({
     200: jsonResponse("The updated task", taskSchema),
     400: errorResponse("Invalid body"),
     403: errorResponse(
-      "No access to the project, or missing task:assign permission",
+      "No access to the project, missing task:assign permission, or the assignee is not a workspace member or cannot access the project",
     ),
-    404: errorResponse(
-      "Task not found, or assignee is not a member of the workspace",
-    ),
+    404: errorResponse("Task not found"),
   },
 });
 
@@ -654,7 +699,8 @@ const updateTaskDueDateRoute = createRoute({
   path: "/due-date/{id}",
   tags: ["Tasks"],
   summary: "Update task due date",
-  description: "Set or clear a task's due date.",
+  description:
+    "Sets or clears a task's due date. The due date must not be before the start date. When the date changes, the task's due-date reminders are reset and `task.due_date_changed` is published. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -669,7 +715,7 @@ const updateTaskDueDateRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated task", taskSchema),
-    400: errorResponse("Invalid date"),
+    400: errorResponse("Invalid date, or a due date before the start date"),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
@@ -684,7 +730,7 @@ const updateTaskRecurrenceRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update task recurrence",
   description:
-    "Make a task repeat, or stop it repeating. Setting a rule requires task:update and task:create; clearing it requires task:update. When a repeating task moves into a final column, the next task is created in the project's first open column with its dates moved forward one interval from the completed task's due date, and the rule moves to that new task. A completed task cannot start repeating: reopen it, or set the rule on its next task.",
+    "Sets a task's repeat rule, or clears it with null. When a repeating task moves into a final column, the next task is created in the project's first open column with its dates moved forward one interval from the completed task's due date, and the rule moves to that new task. A completed task cannot start repeating: reopen it, or set the rule on its next task. Publishes `task.updated`. Requires access to the task's project and the `task:update` workspace permission, plus `task:create` when setting a rule. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireTaskRecurrencePermission,
@@ -716,7 +762,8 @@ const updateTaskTitleRoute = createRoute({
   path: "/title/{id}",
   tags: ["Tasks"],
   summary: "Update task title",
-  description: "Rename a task.",
+  description:
+    "Renames a task. Records the change in the task's activity and publishes `task.title_changed`; sending the current title changes nothing. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -746,7 +793,7 @@ const createTaskImageUploadRoute = createRoute({
   tags: ["Tasks"],
   summary: "Create image upload URL",
   description:
-    "Get a presigned URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
+    "Returns a presigned URL for uploading a file, such as an image, used in a task's description or in a comment on it. PUT the bytes to `uploadUrl` with the returned headers before it expires, then call the finalize route with the returned `key`. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -761,7 +808,9 @@ const createTaskImageUploadRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The presigned upload", imageUploadSchema),
-    400: errorResponse("Unsupported content type, or the file is too large"),
+    400: errorResponse(
+      "Missing content type, or a size that is not a positive integer or is above the upload limit",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
@@ -777,7 +826,7 @@ const finalizeTaskImageUploadRoute = createRoute({
   tags: ["Tasks"],
   summary: "Finalize image upload",
   description:
-    "Record an uploaded image as a private asset and return the URL to reference it by.",
+    "Confirms an upload after its bytes were PUT to the presigned URL: checks that the stored object exists and matches the declared size and content type, records it as an asset of the task, and returns its ID and the URL to reference it by. Finalizing the same key again updates the existing asset. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -793,7 +842,7 @@ const finalizeTaskImageUploadRoute = createRoute({
   responses: {
     200: jsonResponse("The stored asset", finalizedAssetSchema),
     400: errorResponse(
-      "Invalid upload, or the key does not belong to this task",
+      "Invalid upload, a key issued for another task or surface, or the stored object is missing or does not match the declared size and content type",
     ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
@@ -808,7 +857,8 @@ const updateTaskDescriptionRoute = createRoute({
   path: "/description/{id}",
   tags: ["Tasks"],
   summary: "Update task description",
-  description: "Replace a task's description.",
+  description:
+    "Replaces a task's description. When it changes, publishes `task.description_changed`, notifies users newly mentioned in it, and removes stored attachments that only the old text referenced. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -837,6 +887,8 @@ const descriptionPageRoute = createRoute({
   path: "/{id}/description",
   tags: ["Tasks"],
   summary: "Read a description page",
+  description:
+    "Returns one page of a task's description: up to 32,768 Unicode characters starting at `offset`. Use it to read descriptions that task lists omit. Start at offset 0, then request each `nextOffset` with the `version` from the first page; if the task changes in between, the request fails with 409 and reading must restart from offset 0. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId("id"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -848,7 +900,7 @@ const descriptionPageRoute = createRoute({
     403: errorResponse("No access to the project, or missing read permission"),
     404: errorResponse("Task not found"),
     409: errorResponse("Description changed; reload from offset zero"),
-    503: errorResponse("Description request timed out"),
+    503: errorResponse("Description request took too long; retry later"),
   },
 });
 const descriptionMatchesRoute = createRoute({
@@ -857,6 +909,8 @@ const descriptionMatchesRoute = createRoute({
   path: "/description-matches/{projectId}",
   tags: ["Tasks"],
   summary: "Search descriptions omitted from task lists",
+  description:
+    "Lists the IDs of a project's tasks whose description is above 64 KiB, and so omitted from task lists, and contains `query`, ignoring case. Use it to include those tasks in a text search over a loaded board. Results are sorted by task ID, 100 per page; pass `nextCursor` as `after` for the next page. Requires access to the project and the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -866,7 +920,7 @@ const descriptionMatchesRoute = createRoute({
     200: jsonResponse("Matching task IDs", descriptionMatchesSchema),
     400: errorResponse("Invalid search query or cursor"),
     403: errorResponse("No access to the project, or missing read permission"),
-    503: errorResponse("Description search timed out"),
+    503: errorResponse("Description search took too long; retry later"),
     404: errorResponse("Project not found"),
   },
 });

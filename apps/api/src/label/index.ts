@@ -34,8 +34,9 @@ const getTaskLabelsRoute = createRoute({
   operationId: "getTaskLabels",
   path: "/task/{taskId}",
   tags: ["Labels"],
-  summary: "Get task labels",
-  description: "Get all labels assigned to a specific task",
+  summary: "List task labels",
+  description:
+    "Lists the labels on a task, in no particular order. Requires access to the task's project and the `label:read` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId(),
     requireWorkspacePermission({ label: ["read"] }),
@@ -53,8 +54,9 @@ const getWorkspaceLabelsRoute = createRoute({
   operationId: "getWorkspaceLabels",
   path: "/workspace/{workspaceId}",
   tags: ["Labels"],
-  summary: "Get workspace labels",
-  description: "Get all labels for a specific workspace",
+  summary: "List workspace labels",
+  description:
+    "Lists the workspace's labels together with the task copies on tasks in projects the caller can access, in no particular order. Requires the `label:read` workspace permission.",
   middleware: [
     workspaceAccess.fromParam(),
     requireWorkspacePermission({ label: ["read"] }),
@@ -73,7 +75,8 @@ const createLabelRoute = createRoute({
   path: "/",
   tags: ["Labels"],
   summary: "Create label",
-  description: "Create a new label in a workspace",
+  description:
+    "Creates a workspace label, or a label on a task when `taskId` is set. The request is idempotent by name: if a label with the same name already exists in the same scope, that label is returned unchanged. A new label on a task publishes a `task.label_created` event and is synced to linked GitHub, Gitea and GitLab issues. Requires the `label:create` workspace permission and, for a task label, access to the task's project.",
   middleware: [
     workspaceAccess.fromBody(),
     requireWorkspacePermission({ label: ["create"] }),
@@ -99,7 +102,8 @@ const getLabelRoute = createRoute({
   path: "/{id}",
   tags: ["Labels"],
   summary: "Get label",
-  description: "Get a specific label by ID",
+  description:
+    "Returns one label. Requires the `label:read` workspace permission.",
   middleware: [
     workspaceAccess.fromLabel(),
     requireWorkspacePermission({ label: ["read"] }),
@@ -118,7 +122,8 @@ const attachLabelToTaskRoute = createRoute({
   path: "/{id}/task",
   tags: ["Labels"],
   summary: "Attach label to task",
-  description: "Attach an existing label to a task",
+  description:
+    "Attaches a label to a task by creating a task copy with the label's name and color, and returns that copy, which has its own ID. If the label is already on another task, it moves: the copy on the old task is removed. If the task already has a label with the same name, that label is returned and nothing changes. Publishes `task.label_assigned` and syncs the change to linked GitHub, Gitea and GitLab issues. Requires the `label:update` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromLabel(),
     requireWorkspacePermission({ label: ["update"] }),
@@ -147,7 +152,8 @@ const detachLabelFromTaskRoute = createRoute({
   path: "/{id}/task",
   tags: ["Labels"],
   summary: "Detach label from task",
-  description: "Detach a label from its current task",
+  description:
+    "Removes a task label by deleting the task copy, and returns the deleted label. The workspace label it was copied from is not affected. Publishes `task.label_unassigned` and removes the label from linked GitHub, Gitea and GitLab issues. Requires the `label:update` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromLabel(),
     requireWorkspacePermission({ label: ["update"] }),
@@ -169,7 +175,8 @@ const updateLabelRoute = createRoute({
   path: "/{id}",
   tags: ["Labels"],
   summary: "Update label",
-  description: "Update an existing label",
+  description:
+    "Renames or recolors a label. Changing a workspace label also updates every task copy with the same name, so tasks keep showing the new name and color. Publishes `project.updated` for each affected project. Requires the `label:update` workspace permission.",
   middleware: [
     workspaceAccess.fromLabel(),
     requireWorkspacePermission({ label: ["update"] }),

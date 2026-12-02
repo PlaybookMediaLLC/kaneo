@@ -131,7 +131,7 @@ if (!(Number.isInteger(shard) && shard >= 1 && shard <= shards))
   throw new Error(`QUILLS_CONTRACT_SHARD must be i/n, got ${shardSpec}`);
 const routes = [...registry.keys()].filter((_, i) => i % shards === shard - 1);
 
-describe.skipIf(!url)("Quills route contract", () => {
+describe.skipIf(!url)("Albus route contract", () => {
   beforeAll(async () => {
     // Presigning is local; these values never reach a network.
     vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9");
@@ -152,7 +152,7 @@ describe.skipIf(!url)("Quills route contract", () => {
     await stopContract();
   }, 120000);
 
-  it("mounts every Quills route through defineQuillsRoute", () => {
+  it("mounts every Albus route through defineQuillsRoute", () => {
     expect(registry.size).toBeGreaterThan(0);
     expect(unregisteredRoutes(app)).toEqual([]);
   });

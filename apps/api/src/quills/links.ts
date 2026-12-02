@@ -31,8 +31,8 @@ const boardLink = <M extends "put" | "delete">(method: M) =>
         : "unlinkQuillsBoardFromProject",
     summary:
       method === "put"
-        ? "Link a Quills board to a project"
-        : "Unlink a Quills board from a project",
+        ? "Link an Albus board to a project"
+        : "Unlink an Albus board from a project",
     params: z.object({
       boardId: flexibleToTypeIdSchema("board"),
       projectId: z.string().min(1).max(200),
@@ -79,8 +79,8 @@ const postLink = <M extends "put" | "delete">(method: M) =>
       method === "put" ? "linkQuillsPostToTask" : "unlinkQuillsPostFromTask",
     summary:
       method === "put"
-        ? "Link a Quills post to a task"
-        : "Unlink a Quills post from a task",
+        ? "Link an Albus post to a task"
+        : "Unlink an Albus post from a task",
     params: z.object({
       postId: flexibleToTypeIdSchema("post"),
       taskId: z.string().min(1).max(200),
@@ -126,7 +126,7 @@ const listLinks = defineQuillsRoute({
   method: "get",
   path: "/links",
   operationId: "listQuillsLinks",
-  summary: "List visible Quills board and post links",
+  summary: "List visible Albus board and post links",
   action: "read",
   native,
   query: z.object({

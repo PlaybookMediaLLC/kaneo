@@ -41,11 +41,16 @@ const listWorkspacesRoute = createRoute({
   tags: ["Workspaces"],
   summary: "List workspaces",
   description:
-    "List the workspaces where one of the caller's roles grants workspace:read, with the caller's role, sorted by name. Instance admins get every workspace they are a member of, and only those. Archived workspaces are left out.",
+    "Lists the workspaces the caller is a member of where one of the caller's roles grants `workspace:read`, with the caller's role in each, sorted by name (case-insensitive). Instance admins get every workspace they are a member of, and only those. Archived workspaces are left out. The list is not paginated. With an API key, the key needs the `workspace:read` scope.",
   middleware: [requireApiKeyScope({ workspace: ["read"] })] as const,
   responses: {
-    200: jsonResponse("The caller's workspaces", workspaceListSchema),
-    403: errorResponse("The API key lacks workspace:read"),
+    200: jsonResponse(
+      "The caller's workspaces, sorted by name",
+      workspaceListSchema,
+    ),
+    403: errorResponse(
+      "The API key lacks the `workspace:read` scope (code `API_KEY_SCOPE`)",
+    ),
   },
 });
 
@@ -56,16 +61,16 @@ const getWorkspaceRoute = createRoute({
   tags: ["Workspaces"],
   summary: "Get workspace",
   description:
-    "Get a workspace where one of the caller's roles grants workspace:read, with the caller's role. Instance admins can get any workspace, with a null role when they are not a member. An archived workspace returns 403 with the code WORKSPACE_ARCHIVED to anyone who could otherwise read it.",
+    "Returns a workspace where one of the caller's roles grants `workspace:read`, with the caller's role. Instance admins can get any workspace, with a null role when they are not a member. An archived workspace returns 403 with the code `WORKSPACE_ARCHIVED` to anyone who could otherwise read it. With an API key, the key needs the `workspace:read` scope.",
   middleware: [requireApiKeyScope({ workspace: ["read"] })] as const,
   request: { params: workspaceIdParam },
   responses: {
     200: jsonResponse("The workspace", workspaceSchema),
     403: errorResponse(
-      "The API key lacks workspace:read, or the workspace is archived (code WORKSPACE_ARCHIVED)",
+      "The API key lacks the `workspace:read` scope (code `API_KEY_SCOPE`), or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
     ),
     404: errorResponse(
-      "Workspace not found, the caller is not a member of it, or none of their roles grants workspace:read",
+      "Workspace not found, the caller is not a member of it, or none of their roles grants `workspace:read`",
     ),
   },
 });
@@ -75,19 +80,21 @@ const getWorkspaceMembersRoute = createRoute({
   operationId: "getWorkspaceMembers",
   path: "/{workspaceId}/members",
   tags: ["Workspaces"],
-  summary: "Get workspace members",
+  summary: "List workspace members",
   description:
-    "Get all members of a workspace, with their role. Pass projectId to get only the members who can access that project.",
+    "Lists the members of a workspace with their role, in no particular order. The list is not paginated. Pass `projectId` to get only the members who can access that project; the caller must be able to access that project too. Requires the `workspace:read` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ workspace: ["read"] }),
   ] as const,
   request: { params: workspaceIdParam, query: workspaceMembersQuery },
   responses: {
-    200: jsonResponse("List of workspace members", workspaceMemberListSchema),
-    403: errorResponse("No access to the project, or missing read permission"),
+    200: jsonResponse("Members of the workspace", workspaceMemberListSchema),
+    403: errorResponse(
+      "Missing the `workspace:read` permission, no access to the project in `projectId`, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+    ),
     404: errorResponse(
-      "Workspace not found, or project not found in this workspace",
+      "Workspace not found or the caller is not a member, or the project in `projectId` is not in this workspace",
     ),
   },
 });
@@ -97,9 +104,9 @@ const getWorkspaceProjectAccessRoute = createRoute({
   operationId: "getWorkspaceProjectAccess",
   path: "/{workspaceId}/project-access",
   tags: ["Workspaces"],
-  summary: "Get member project access",
+  summary: "List member project access",
   description:
-    "List the members who are limited to selected projects, with the projects each one can access. Everyone else in the workspace can access every project. A caller whose own access is limited only sees the projects they can access.",
+    "Lists the members who are limited to selected projects, with the projects each one can access, in no particular order. Everyone else in the workspace can access every project. A caller whose own access is limited only sees the projects they can access. Requires the `member:update` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ member: ["update"] }),
@@ -110,8 +117,10 @@ const getWorkspaceProjectAccessRoute = createRoute({
       "Members limited to selected projects",
       memberProjectAccessListSchema,
     ),
-    403: errorResponse("Missing member:update permission"),
-    404: errorResponse("Workspace not found"),
+    403: errorResponse(
+      "Missing the `member:update` permission, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+    ),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 
@@ -122,12 +131,13 @@ const getMyProjectAccessRoute = createRoute({
   tags: ["Workspaces"],
   summary: "Get my project access",
   description:
-    "Get the caller's own project access in the workspace: every project, or the selected projects they're limited to. Owners and instance admins always get every project.",
+    "Returns the caller's own project access in the workspace: every project, or the selected projects they are limited to. Owners and instance admins always get every project. Any member can call it; no workspace permission is needed.",
   middleware: [workspaceAccess.fromParam("workspaceId")] as const,
   request: { params: workspaceIdParam },
   responses: {
     200: jsonResponse("The caller's project access", memberProjectAccessSchema),
-    404: errorResponse("Workspace not found"),
+    403: errorResponse("The workspace is archived (code `WORKSPACE_ARCHIVED`)"),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 
@@ -138,7 +148,7 @@ const getMyCapabilitiesRoute = createRoute({
   tags: ["Workspaces"],
   summary: "Get my workspace capabilities",
   description:
-    "Check every named workspace action for the caller in one request: which of them the caller's roles allow, narrowed by the API key's scope when one is used. Instance admins are allowed everything.",
+    "Checks every named workspace action for the caller in one request and returns which of them the caller's roles allow, narrowed by the API key's scope when one is used. Instance admins are allowed everything. Any member can call it; no workspace permission is needed.",
   middleware: [workspaceAccess.fromParam("workspaceId")] as const,
   request: { params: workspaceIdParam },
   responses: {
@@ -146,7 +156,8 @@ const getMyCapabilitiesRoute = createRoute({
       "The caller's capabilities in the workspace",
       workspaceCapabilitiesSchema,
     ),
-    404: errorResponse("Workspace not found"),
+    403: errorResponse("The workspace is archived (code `WORKSPACE_ARCHIVED`)"),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 
@@ -157,7 +168,7 @@ const updateMemberProjectAccessRoute = createRoute({
   tags: ["Workspaces"],
   summary: "Update member project access",
   description:
-    "Give a member access to every project, or limit them to selected projects. Owners always access every project, and you can't change your own access or give access to projects you can't access yourself.",
+    "Gives a member access to every project, or limits them to selected projects, replacing their previous access. Owners always access every project, you can't change your own access, and you can only give access to projects you can access yourself. A caller whose own access is limited can't limit a member who can access every project, and the member keeps any project grants the caller can't see. Tasks assigned to the member in projects they lose access to are unassigned, each with an `unassigned` activity. Publishes a `project_access.updated` event and, for each project with unassigned tasks, a `task.bulk_unassigned` event. Requires the `member:update` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ member: ["update"] }),
@@ -172,14 +183,19 @@ const updateMemberProjectAccessRoute = createRoute({
     },
   },
   responses: {
-    200: jsonResponse("The member's project access", memberProjectAccessSchema),
+    200: jsonResponse(
+      "The member's project access as requested. Project grants kept because the caller can't see them are not included.",
+      memberProjectAccessSchema,
+    ),
     400: errorResponse(
-      "Invalid body, the member is an owner, or a project is not in this workspace",
+      "Invalid body, the member is an owner and `projectAccess` is `selected`, or some selected projects don't belong to this workspace",
     ),
     403: errorResponse(
-      "Missing member:update permission, changing your own access, or granting a project you can't access",
+      "Missing the `member:update` permission, changing your own access, giving access to projects you can't access yourself, limiting a member who can access every project while your own access is limited, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
     ),
-    404: errorResponse("Workspace or member not found"),
+    404: errorResponse(
+      "Workspace not found or the caller is not a member, or the member is not in this workspace",
+    ),
   },
 });
 

@@ -56,8 +56,21 @@ async function customerPost(
   if (!row) throw notFound("Post");
 }
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
-const level = z.enum(["all", "status_only"]);
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID (TypeID or UUID)",
+    example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+  }),
+});
+const level = z.enum(["all", "status_only"]).openapi({
+  description:
+    "Notification level. all: new comments and status changes. status_only: status changes only.",
+  example: "all",
+});
+const postErrors = {
+  403: "The account is blocked or a private portal does not admit the caller",
+  404: "The post does not exist, is merged, held or not visible to the caller, or the portal is off",
+};
 const mine = (postId: PostId, caller: QuillsCaller) =>
   and(
     eq(postSubscriptions.postId, postId),
@@ -71,12 +84,19 @@ const getPostSubscription = defineQuillsRoute({
   path: "/posts/{postId}/subscription",
   operationId: "getQuillsMyPostSubscription",
   summary: "Get the caller's subscription to a post",
-  description: "level is none for a caller without a sign-in or a profile.",
+  description:
+    "Returns the caller's notification level for a published, unmerged post that they may see. level is none for a caller without a sign-in or a profile. Works without sign-in; a session cookie signs the caller in.",
   action: "read",
   params: postParams,
-  response: z.object({ level: z.enum(["all", "status_only", "none"]) }),
+  response: z.object({
+    level: z.enum(["all", "status_only", "none"]).openapi({
+      description:
+        "all: new comments and status changes. status_only: status changes only. none: not subscribed.",
+      example: "status_only",
+    }),
+  }),
   responseDescription: "The caller's subscription level",
-  errors: { 403: "Portal access denied", 404: "Post or portal not found" },
+  errors: postErrors,
   handler: async ({ db, caller, params }) => {
     await requirePortalAccess(db, caller);
     await customerPost(db, caller, params.postId);
@@ -106,13 +126,15 @@ const setPostSubscription = defineQuillsRoute({
   path: "/posts/{postId}/subscription",
   operationId: "setQuillsMyPostSubscription",
   summary: "Subscribe the caller to a post or change the level",
+  description:
+    "Creates or updates the caller's subscription to a published, unmerged post that they may see. Desired state, so a retry changes nothing. Records no event. Limited to 60 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie; the first write creates their customer profile in the workspace.",
   action: "update",
   rateLimit: { limit: 60, windowSeconds: 600 },
   params: postParams,
   body: z.object({ level }),
   response: z.object({ level }),
   responseDescription: "The caller's subscription level",
-  errors: { 403: "Portal access denied", 404: "Post or portal not found" },
+  errors: postErrors,
   event: personal,
   handler: async ({ db, caller, params, body }) => {
     await requirePortalAccess(db, caller);
@@ -147,11 +169,18 @@ const deletePostSubscription = defineQuillsRoute({
   path: "/posts/{postId}/subscription",
   operationId: "deleteQuillsMyPostSubscription",
   summary: "Unsubscribe the caller from a post",
+  description:
+    "Turns off comment and status notices for the caller on a published, unmerged post that they may see. The subscription row stays with both notices off. Records no event. The caller authenticates with their session cookie.",
   action: "update",
   params: postParams,
-  response: z.object({ changed: z.boolean() }),
+  response: z.object({
+    changed: z.boolean().openapi({
+      description:
+        "Whether the caller followed the post's status changes before this request",
+    }),
+  }),
   responseDescription: "Whether the caller followed the post",
-  errors: { 403: "Portal access denied", 404: "Post or portal not found" },
+  errors: postErrors,
   event: personal,
   handler: async ({ db, caller, params }) => {
     await requirePortalAccess(db, caller);
@@ -213,14 +242,22 @@ const getChangelogSubscription = (audience: Customer) =>
     summary: "Get the caller's changelog subscription",
     description:
       audience === "widget"
-        ? "subscribed is false for an anonymous visitor."
-        : undefined,
+        ? "Returns whether the caller gets updates about new changelog entries. subscribed is false for an anonymous visitor. 404 while the widget or the portal's changelog tab is off. Send the widget session token as `Authorization: Bearer <token>`."
+        : "Returns whether the caller gets updates about new changelog entries; false for a caller without a sign-in or a profile. Works without sign-in; a session cookie signs the caller in.",
     action: "read",
-    response: z.object({ subscribed: z.boolean() }),
+    response: z.object({
+      subscribed: z.boolean().openapi({
+        description:
+          "Whether the caller has a changelog subscription that was not unsubscribed",
+      }),
+    }),
     responseDescription: "Whether the caller hears about new changelog entries",
     errors: {
-      403: "Portal access denied",
-      404: `${where(audience)} not found`,
+      403:
+        audience === "portal"
+          ? "The account is blocked or a private portal does not admit the caller"
+          : "The account is blocked or a private portal does not admit an anonymous session",
+      404: `${where(audience)} is off`,
     },
     handler: async ({ db, caller }) => {
       const known = await changelogCaller(db, audience, caller);
@@ -248,17 +285,21 @@ const subscribeChangelog = (audience: Customer) =>
         ? "subscribeQuillsMyChangelog"
         : "subscribeQuillsWidgetChangelog",
     summary: "Subscribe the caller to the changelog",
-    description: `An explicit subscribe also undoes an earlier unsubscribe.${audience === "widget" ? " Only a visitor that the host app identified, so updates reach their address." : ""}`,
+    description: `Subscribes the caller to updates about new changelog entries. An explicit subscribe also undoes an earlier unsubscribe; a retry changes nothing. Records no event. Limited to 30 requests per 10 minutes per client IP and workspace.${audience === "widget" ? " Only a visitor that the host app identified, so updates reach their address. Send the widget session token as `Authorization: Bearer <token>`." : " The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
-    response: z.object({ subscribed: z.boolean() }),
+    response: z.object({
+      subscribed: z
+        .boolean()
+        .openapi({ description: "Always true: the caller is subscribed" }),
+    }),
     responseDescription: "The caller is subscribed",
     errors: {
       403:
         audience === "portal"
-          ? "Portal access denied"
-          : "Portal access denied, or an anonymous visitor",
-      404: `${where(audience)} not found`,
+          ? "The account is blocked or a private portal does not admit the caller"
+          : "The account is blocked, a private portal does not admit the caller, or the visitor is anonymous",
+      404: `${where(audience)} is off`,
     },
     event: personal,
     handler: async ({ db, caller }) => {
@@ -292,14 +333,25 @@ const unsubscribeChangelog = (audience: Customer) =>
         ? "unsubscribeQuillsMyChangelog"
         : "unsubscribeQuillsWidgetChangelog",
     summary: "Unsubscribe the caller from the changelog",
-    description:
-      "Keeps the row, so an import or auto-subscribe never subscribes the caller again.",
+    description: `Ends the caller's changelog subscription. Keeps the row with an unsubscribe time, so an import or auto-subscribe never subscribes the caller again. A retry changes nothing; records no event. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous visitor gets changed false."
+    }`,
     action: "update",
-    response: z.object({ changed: z.boolean() }),
+    response: z.object({
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request ended an active subscription; false when there was none",
+      }),
+    }),
     responseDescription: "Whether a subscription ended",
     errors: {
-      403: "Portal access denied",
-      404: `${where(audience)} not found`,
+      403:
+        audience === "portal"
+          ? "The account is blocked or a private portal does not admit the caller"
+          : "The account is blocked or a private portal does not admit an anonymous session",
+      404: `${where(audience)} is off`,
     },
     event: personal,
     handler: async ({ db, caller }) => {

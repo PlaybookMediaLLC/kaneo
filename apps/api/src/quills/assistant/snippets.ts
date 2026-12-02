@@ -19,16 +19,43 @@ import { defineQuillsRoute, type Database } from "../framework/define-route";
 
 const MAX_SNIPPETS = 500;
 const params = z.object({
-  snippetId: flexibleToTypeIdSchema("assistant_snippet"),
+  snippetId: flexibleToTypeIdSchema("assistant_snippet").openapi({
+    description: "The snippet's ID (TypeID or UUID)",
+    example: "assistant_snippet_01m8rxfrbhfzr9r837k90wcggm",
+  }),
 });
+const audienceDescription =
+  "Who may be answered from the snippet. public: customers (customer agent) and teammates (copilot). team: teammates only. internal: never used in AI answers.";
 const snippetSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  content: z.string(),
-  audience: z.enum(ASSISTANT_SNIPPET_AUDIENCES),
-  enabled: z.boolean(),
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The snippet's ID",
+    example: "assistant_snippet_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description: "Short title of the fact",
+    example: "Refund window",
+  }),
+  content: z.string().openapi({
+    description: "The fact that the assistant grounds answers on",
+    example: "Annual plans can be refunded in full within 30 days of purchase.",
+  }),
+  audience: z.enum(ASSISTANT_SNIPPET_AUDIENCES).openapi({
+    description: audienceDescription,
+    example: "team",
+  }),
+  enabled: z.boolean().openapi({
+    description:
+      "Whether the assistant uses the snippet. Disabled snippets are kept but ignored.",
+    example: true,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the snippet was created",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the snippet last changed",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 const columns = {
   id: assistantSnippets.id,
@@ -40,12 +67,24 @@ const columns = {
   updatedAt: assistantSnippets.updatedAt,
 };
 const fields = {
-  title: z.string().trim().min(1).max(120),
-  content: z.string().trim().min(1).max(2000),
-  audience: z.enum(ASSISTANT_SNIPPET_AUDIENCES),
-  enabled: z.boolean(),
+  title: z.string().trim().min(1).max(120).openapi({
+    description: "Short title of the fact",
+    example: "Refund window",
+  }),
+  content: z.string().trim().min(1).max(2000).openapi({
+    description: "The fact that the assistant grounds answers on",
+    example: "Annual plans can be refunded in full within 30 days of purchase.",
+  }),
+  audience: z.enum(ASSISTANT_SNIPPET_AUDIENCES).openapi({
+    description: audienceDescription,
+    example: "team",
+  }),
+  enabled: z.boolean().openapi({
+    description: "Whether the assistant uses the snippet",
+    example: true,
+  }),
 };
-const errors = { 404: "Snippet not found" };
+const errors = { 404: "No snippet with this ID in the workspace" };
 type SnippetId = z.output<typeof params>["snippetId"];
 
 async function findSnippet(db: Database, id: SnippetId) {
@@ -62,10 +101,20 @@ const listSnippets = defineQuillsRoute({
   path: "/assistant/snippets",
   operationId: "listQuillsSnippets",
   summary: "List the assistant snippets",
-  description: "Newest first.",
+  description: `Lists the workspace's assistant snippets, newest first, up to ${MAX_SNIPPETS}. Snippets are short facts that the assistant grounds answers on. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
-  query: z.object({ enabled: z.enum(["true", "false"]).optional() }),
-  response: z.object({ items: z.array(snippetSchema) }),
+  query: z.object({
+    enabled: z.enum(["true", "false"]).optional().openapi({
+      description:
+        "true: only enabled snippets. false: only disabled snippets. Omit for both.",
+      example: "true",
+    }),
+  }),
+  response: z.object({
+    items: z
+      .array(snippetSchema)
+      .openapi({ description: "The snippets, newest first" }),
+  }),
   responseDescription: "The snippets",
   handler: async ({ db, query }) => ({
     items: await db
@@ -85,16 +134,20 @@ const createSnippet = defineQuillsRoute({
   path: "/assistant/snippets",
   operationId: "createQuillsSnippet",
   summary: "Create an assistant snippet",
-  description: `A workspace has at most ${MAX_SNIPPETS} snippets.`,
+  description: `Creates an assistant snippet. A workspace has at most ${MAX_SNIPPETS} snippets. Records an \`assistant_snippet.created\` event; when the AI provider has an embedding model, a background job then embeds the title and content for semantic search. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   body: z.object({
     ...fields,
-    audience: fields.audience.default("team"),
+    audience: fields.audience.default("team").openapi({
+      description: `${audienceDescription} Default: team.`,
+    }),
     enabled: fields.enabled.default(true),
   }),
   response: snippetSchema,
   responseDescription: "The new snippet",
-  errors: { 409: `A workspace has at most ${MAX_SNIPPETS} snippets` },
+  errors: {
+    409: `The workspace already has ${MAX_SNIPPETS} snippets`,
+  },
   event: (_input, snippet) => ({
     type: "assistant_snippet.created",
     entityType: "assistant_snippet",
@@ -124,7 +177,8 @@ const updateSnippet = defineQuillsRoute({
   path: "/assistant/snippets/{snippetId}",
   operationId: "updateQuillsSnippet",
   summary: "Update an assistant snippet",
-  description: "A new title or content clears a stored (imported) embedding.",
+  description:
+    "Changes the fields you send; send at least one. A new title or content clears the stored embedding, and a background job embeds the new text when an embedding model is configured. Records an `assistant_snippet.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
@@ -173,9 +227,16 @@ const deleteSnippet = defineQuillsRoute({
   path: "/assistant/snippets/{snippetId}",
   operationId: "deleteQuillsSnippet",
   summary: "Delete an assistant snippet",
+  description:
+    "Deletes the snippet permanently. Records an `assistant_snippet.deleted` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "The deleted snippet's ID",
+      example: "assistant_snippet_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+  }),
   responseDescription: "The deleted snippet's ID",
   errors,
   event: ({ params }) => ({

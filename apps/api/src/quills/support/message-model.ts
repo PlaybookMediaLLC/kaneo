@@ -10,7 +10,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
-import { nullableResponseTimestamp, responseTimestamp, z } from "../../openapi";
+import { z } from "../../openapi";
 import { principal, user } from "../../database/quills/schema/auth";
 import {
   conversationMessageFlags,
@@ -25,80 +25,14 @@ import {
   loadMessageEmailMedia,
   projectEmailMessageFields,
 } from "./message-email-media";
+import { reactions } from "./message-schema";
+export { messageSchema, reactionsSchema } from "./message-schema";
 
 // Message shapes for teammates. Reactions, flags and internal notes are team-only:
 // a later customer route must not reuse this projection.
 
 export type MessageId = TypeId<"conversation_msg">;
 export const reactionEmojis = ["👍", "❤️", "🎉", "😄", "🤔", "👀"] as const;
-const emailAuthResults = ["pass", "fail", "none"] as const;
-
-const reactions = z.array(
-  z.object({ emoji: z.string(), count: z.number(), reacted: z.boolean() }),
-);
-export const messageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  /** Team-only: an internal note or a team-only notice. */
-  isInternal: z.boolean(),
-  authorPrincipalId: z.string().nullable(),
-  authorName: z.string().nullable(),
-  content: z.string(),
-  systemKind: z.string().nullable(),
-  /** The teammate who resolved or reopened, on those notices; null otherwise and on older rows. */
-  systemActorPrincipalId: z.string().nullable(),
-  /** The receiving server's SPF, DKIM and DMARC results of an inbound email; null otherwise. */
-  emailAuth: z
-    .object({
-      spf: z.enum(emailAuthResults),
-      dkim: z.enum(emailAuthResults),
-      dmarc: z.enum(emailAuthResults),
-    })
-    .nullable(),
-  /** Email headers & rendered body fields for connected-mailbox messages (#301). */
-  emailTo: z.array(z.string()).nullable().optional(),
-  emailCc: z.array(z.string()).nullable().optional(),
-  emailBcc: z.array(z.string()).nullable().optional(),
-  htmlBody: z.string().nullable().optional(),
-  quotedText: z.string().nullable().optional(),
-  quotedHtml: z.string().nullable().optional(),
-  unverifiedSender: z.boolean().optional(),
-  hasRawEml: z.boolean().optional(),
-  channelDelivery: z
-    .object({
-      channel: z.string(),
-      status: z.enum(["pending", "sent", "failed"]),
-      errorCode: z.string().nullable(),
-      error: z.string().nullable(),
-      sentAt: z.string().nullable(),
-      failedAt: z.string().nullable(),
-    })
-    .nullable()
-    .optional(),
-  /** Host-page context that the widget sent with a visitor's message, such as pageUrl and browser. */
-  widgetMetadata: z.record(z.string(), z.string()).nullable(),
-  embeds: z.array(z.object({ kind: z.string(), id: z.string() })),
-  attachments: z.array(
-    z.object({
-      fileId: z.string().nullable(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
-    }),
-  ),
-  reactions,
-  flaggedAt: nullableResponseTimestamp,
-  sendStatus: z.enum(["sent", "scheduled", "recalled"]),
-  scheduledSendAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-  editedAt: nullableResponseTimestamp,
-  redactedAt: nullableResponseTimestamp,
-  redactedByPrincipalId: z.string().nullable(),
-  redactedByName: z.string().nullable(),
-  redactionReason: z.string().nullable(),
-});
-export const reactionsSchema = reactions;
 
 /** Messages joined to their author. The caller adds order and limit. */
 export const selectMessages = (db: Database, where: SQL | undefined) =>

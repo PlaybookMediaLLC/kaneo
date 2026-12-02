@@ -21,18 +21,55 @@ import { MAX_DOMAIN_LENGTH, normalizeDomain } from "./normalize-domain";
 type Row = typeof customDomains.$inferSelect;
 
 const domainOut = z.object({
-  kind: z.enum(["portal", "help_center", "widget"]),
-  domain: z.string(),
-  /** True once the TXT record was found. */
-  active: z.boolean(),
-  verifiedAt: z.string().nullable(),
-  checkedAt: z.string().nullable(),
-  checkResult: z.enum(["verified", "missing", "unanswered"]).nullable(),
-  record: z.object({
-    type: z.literal("TXT"),
-    name: z.string(),
-    value: z.string(),
+  kind: z.enum(["portal", "help_center", "widget"]).openapi({
+    description:
+      "Which surface the domain serves: `portal`, `help_center` or `widget`",
+    example: "help_center",
   }),
+  domain: z.string().openapi({
+    description: "The host name, lower case, without a trailing dot",
+    example: "help.example.com",
+  }),
+  /** True once the TXT record was found. */
+  active: z.boolean().openapi({
+    description:
+      "Whether the domain serves: true once a DNS check found the TXT record",
+    example: false,
+  }),
+  verifiedAt: z.string().nullable().openapi({
+    description:
+      "When a DNS check last found the TXT record (ISO 8601). Null until then, and again after a check finds the record missing.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  checkedAt: z.string().nullable().openapi({
+    description:
+      "When the last DNS check finished (ISO 8601). Null when the domain was never checked.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  checkResult: z
+    .enum(["verified", "missing", "unanswered"])
+    .nullable()
+    .openapi({
+      description:
+        "The last DNS check's outcome. `verified`: the TXT record holds the expected value. `missing`: the name or the value is absent, which deactivates the domain. `unanswered`: the lookup timed out or failed, which leaves `active` unchanged. Null when the domain was never checked.",
+      example: "verified",
+    }),
+  record: z
+    .object({
+      type: z.literal("TXT").openapi({ description: "The DNS record type" }),
+      name: z.string().openapi({
+        description:
+          "The record's host name: a fixed verification label followed by the domain",
+      }),
+      value: z.string().openapi({
+        description:
+          "The value the record must hold. Setting a new domain generates a new value.",
+        example: "9f2c4e7a1b3d4c5e8f6a7b9c0d1e2f3a",
+      }),
+    })
+    .openapi({
+      description: "The DNS TXT record that proves control of the domain",
+    }),
 });
 
 const present = (row: Row): z.input<typeof domainOut> => ({
@@ -66,10 +103,19 @@ const list = defineQuillsRoute({
   operationId: "listQuillsCustomDomains",
   summary: "List the portal and help center custom domains",
   description:
-    "A domain serves only when `active` is true. `entitled` is false when the workspace's cloud plan is not active.",
+    "Lists the workspace's custom domains, at most one per kind, ordered by kind. A domain serves only when `active` is true. `entitled` is false when the workspace's cloud plan is not active; it is always true when billing is off. Requires the `manage_settings` permission.",
   action: "manage_settings",
   load: ({ workspaceId }) => hasWorkspaceEntitlement(workspaceId),
-  response: z.object({ entitled: z.boolean(), domains: z.array(domainOut) }),
+  response: z.object({
+    entitled: z.boolean().openapi({
+      description:
+        "Whether the workspace may set and verify custom domains. False when the workspace's cloud plan is not active; always true when billing is off.",
+      example: true,
+    }),
+    domains: z.array(domainOut).openapi({
+      description: "The custom domains, ordered by kind",
+    }),
+  }),
   responseDescription: "The custom domains",
   handler: async ({ db, loaded }) => ({
     entitled: loaded,
@@ -91,8 +137,7 @@ function kindRoutes(
     path,
     operationId: `setQuills${title}Domain`,
     summary: `Set the ${label} custom domain`,
-    description:
-      "A new domain starts inactive with a new TXT value. Sending the current domain again changes nothing. Returns 402 when the workspace's cloud plan is not active.",
+    description: `Sets or replaces the ${label} custom domain. A new domain starts inactive with a new TXT value; add the returned record to DNS, then call the verify operation. Sending the current domain again changes nothing and records no event, so a retry is safe. Returns 402 when the workspace's cloud plan is not active. Requires the \`manage_settings\` permission. Records a \`custom_domain.set\` event when the domain changed.`,
     action: "manage_settings",
     body: z.object({
       domain: z
@@ -102,12 +147,26 @@ function kindRoutes(
         .refine(
           (value) => normalizeDomain(value) !== null,
           `Use a public host name of at most ${MAX_DOMAIN_LENGTH} characters, such as help.example.com`,
-        ),
+        )
+        .openapi({
+          description:
+            "A public host name. It is stored in lower case (punycode) without a trailing dot. Ports, paths, IP addresses and reserved suffixes such as .test and .localhost are refused.",
+          example: "help.example.com",
+        }),
     }),
     load: entitlement,
-    response: z.object({ changed: z.boolean(), domain: domainOut }),
+    response: z.object({
+      changed: z.boolean().openapi({
+        description:
+          "Whether the domain changed. False when the body named the current domain.",
+        example: true,
+      }),
+      domain: domainOut.openapi({ description: `The ${label} custom domain` }),
+    }),
     responseDescription: `The ${label} custom domain`,
-    errors: { 409: "Another workspace or the other custom domain uses it" },
+    errors: {
+      409: "Another workspace, or another custom domain kind of this workspace, already uses the domain",
+    },
     event: (_input, result) =>
       result.changed && {
         type: "custom_domain.set",
@@ -152,10 +211,18 @@ function kindRoutes(
     path,
     operationId: `removeQuills${title}Domain`,
     summary: `Remove the ${label} custom domain`,
-    description:
-      "Always allowed, so a workspace without an active plan can still release its domain.",
+    description: `Removes the ${label} custom domain. Always allowed, so a workspace without an active plan can still release its domain. Removing when no domain is set answers removed false. Requires the \`manage_settings\` permission. Records a \`custom_domain.removed\` event when a domain was removed.`,
     action: "manage_settings",
-    response: z.object({ removed: z.boolean(), domain: z.string().nullable() }),
+    response: z.object({
+      removed: z.boolean().openapi({
+        description: "Whether a domain was removed. False when none was set.",
+        example: true,
+      }),
+      domain: z.string().nullable().openapi({
+        description: "The removed host name. Null when none was set.",
+        example: "help.example.com",
+      }),
+    }),
     responseDescription: "Whether a domain was removed",
     event: (_input, result) =>
       result.removed &&
@@ -179,13 +246,12 @@ function kindRoutes(
     path: `${path}/verify`,
     operationId: `verifyQuills${title}Domain`,
     summary: `Check the ${label} custom domain's TXT record`,
-    description:
-      "Queues a DNS check of the stored domain; the list shows the result after the worker runs. Returns 402 when the workspace's cloud plan is not active.",
+    description: `Queues a DNS check of the stored ${label} domain's TXT record. A background job looks the record up and updates \`active\`, \`checkedAt\` and \`checkResult\`; list the domains to read the result. The response is the domain as stored before the check. Returns 402 when the workspace's cloud plan is not active. Requires the \`manage_settings\` permission. Records a \`custom_domain.verification_requested\` event, which starts the check.`,
     action: "manage_settings",
     load: entitlement,
     response: domainOut,
     responseDescription: "The domain as stored before the check",
-    errors: { 404: "No domain is set" },
+    errors: { 404: `No ${label} custom domain is set` },
     event: (_input, result) => ({
       type: "custom_domain.verification_requested",
       entityType: "custom_domain",

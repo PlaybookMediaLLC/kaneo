@@ -353,7 +353,7 @@ export async function drainQuillsWorkspace(
             error instanceof ZodError
               ? "Invalid job payload"
               : job.queue === "quills.event"
-                ? "Quills event delivery failed"
+                ? "Albus event delivery failed"
                 : `${job.queue} failed`,
             error instanceof ZodError,
           ),

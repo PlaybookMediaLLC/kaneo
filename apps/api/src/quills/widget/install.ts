@@ -22,38 +22,99 @@ const redeem = defineQuillsRoute({
   operationId: "redeemQuillsWidgetInstallCode",
   summary: "Redeem a widget install pairing code",
   description:
-    "Returns the widget signing secret and workspace setup metadata (enabled tabs, portal sign-in flags, defined user attributes and manual segment slugs) to the holder of a live pairing code, and turns the widget on. Use HTTPS.",
+    "Returns the widget signing secret and workspace setup metadata (enabled tabs, portal sign-in flags, defined user attributes and manual segment slugs) to the holder of a live pairing code, and turns the widget on. Needs no other credential: the code from mintQuillsWidgetInstallCode is the grant, redeemable at most twice within 15 minutes. Keep the secret in a server-only environment variable and use HTTPS. Records a `settings.widget_install_code_redeemed` event. Limited to 20 attempts per client IP and workspace per 15 minutes.",
   action: "update",
   rateLimit: { limit: 20, windowSeconds: 15 * 60 },
-  body: z.object({ code: z.string().trim().min(8).max(80) }),
-  response: z.object({
-    signingSecret: z.string(),
-    tabs: z.object({
-      home: z.boolean(),
-      messenger: z.boolean(),
-      feedback: z.boolean(),
-      changelog: z.boolean(),
-      help: z.boolean(),
-      tickets: z.boolean(),
+  body: z.object({
+    code: z.string().trim().min(8).max(80).openapi({
+      description: "The pairing code that a teammate minted",
     }),
-    portalEnabled: z.boolean(),
-    widgetSignIn: z.boolean(),
-    userAttributes: z.array(
-      z.object({
-        key: z.string(),
-        label: z.string(),
-        type: z.string(),
+  }),
+  response: z.object({
+    signingSecret: z.string().openapi({
+      description:
+        "The widget secret that signs identify tokens (HS256). Keep it server-side.",
+    }),
+    tabs: z
+      .object({
+        home: z
+          .boolean()
+          .openapi({ description: "The home tab", example: true }),
+        messenger: z.boolean().openapi({
+          description: "The messenger (chat) tab",
+          example: true,
+        }),
+        feedback: z.boolean().openapi({
+          description: "The feedback tab",
+          example: true,
+        }),
+        changelog: z.boolean().openapi({
+          description: "The changelog tab",
+          example: true,
+        }),
+        help: z.boolean().openapi({
+          description: "The help center tab",
+          example: false,
+        }),
+        tickets: z.boolean().openapi({
+          description: "The tickets tab",
+          example: true,
+        }),
+      })
+      .openapi({ description: "Which widget tabs are on" }),
+    portalEnabled: z.boolean().openapi({
+      description: "Whether the portal is on",
+      example: true,
+    }),
+    widgetSignIn: z.boolean().openapi({
+      description:
+        "Whether the widget may open the portal already signed in. False while the portal is off.",
+      example: false,
+    }),
+    userAttributes: z
+      .array(
+        z.object({
+          key: z.string().openapi({
+            description: "The attribute key to use as an identify claim",
+            example: "plan_tier",
+          }),
+          label: z.string().openapi({
+            description: "The attribute's display label",
+            example: "Plan tier",
+          }),
+          type: z.string().openapi({
+            description:
+              "The attribute's value type: string, number, boolean, date or currency",
+            example: "string",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "The defined user attributes, by key, at most 50; identify claims with these keys are stored",
       }),
-    ),
-    manualSegments: z.array(
-      z.object({
-        slug: z.string(),
-        name: z.string(),
+    manualSegments: z
+      .array(
+        z.object({
+          slug: z.string().openapi({
+            description: "The segment slug to send in the segments claim",
+            example: "beta-testers",
+          }),
+          name: z.string().openapi({
+            description: "The segment name",
+            example: "Beta testers",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Manual segments that identify can assign, by slug, at most 50",
       }),
-    ),
   }),
   responseDescription: "The widget signing secret and workspace setup metadata",
-  errors: { 404: "Invalid or expired install code" },
+  errors: {
+    404: "The code is unknown, expired or already redeemed twice, or no widget secret exists",
+  },
   allowKeys: ["signingSecret"],
   event: ({ workspaceId }) => ({
     type: "settings.widget_install_code_redeemed",

@@ -77,7 +77,7 @@ describe("widget locale", () => {
   });
 });
 
-describe.skipIf(!url)("Quills widget identity", () => {
+describe.skipIf(!url)("Albus widget identity", () => {
   let secret: string;
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });

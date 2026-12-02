@@ -35,29 +35,68 @@ const teamCounts = defineQuillsRoute({
   method: "get",
   path: "/reporting/team-counts",
   operationId: "getQuillsTeamCounts",
-  summary: "Count the views of the teammate app",
+  summary: "Get the navigation counts of the teammate app",
   description:
-    "Open conversations assigned to the caller, unassigned, waiting for a team reply (the queue) and in total (test customers and spam not counted, as in the inbox counts); the posts of each live status in the active category, in position order, as `getQuillsPostFilterCounts` counts them; live tickets in an open status, as `listQuillsTickets` with `statusCategory=open`; pending merge suggestions whose two posts are visible to you; pending feedback signals that the autopilot list shows.",
+    "Returns the badge counts of the teammate app's navigation. Each count follows the rules of the list it counts, so it never includes a row the caller cannot read in that list. Conversations count only open, unarchived conversations with real customers, spam left out, as the inbox counts them. Post counts match `getQuillsPostFilterCounts` without deleted posts, and the open ticket count matches `listQuillsTickets` with `statusCategory=open`. Requires the `quills:read` permission.",
   action: "read",
   load: loadProjects,
   response: z.object({
-    myConversations: count,
-    unassignedConversations: count,
-    openConversations: count,
-    queueConversations: count,
-    openTickets: count,
-    pendingDuplicates: count,
-    pendingSignals: count,
+    myConversations: count.openapi({
+      description: "Open conversations assigned to the caller",
+      example: 4,
+    }),
+    unassignedConversations: count.openapi({
+      description: "Open conversations assigned to no teammate",
+      example: 6,
+    }),
+    openConversations: count.openapi({
+      description: "All open conversations",
+      example: 23,
+    }),
+    queueConversations: count.openapi({
+      description: "Open conversations whose customer is waiting for a reply",
+      example: 9,
+    }),
+    openTickets: count.openapi({
+      description:
+        "Tickets in a status of the `open` category, deleted tickets left out",
+      example: 15,
+    }),
+    pendingDuplicates: count.openapi({
+      description:
+        "Pending duplicate-post (merge) suggestions whose two posts the caller can see",
+      example: 3,
+    }),
+    pendingSignals: count.openapi({
+      description: "Pending feedback signals that the caller can read",
+      example: 11,
+    }),
     postStatuses: z
       .array(
         z.object({
-          id: z.string(),
-          name: z.string(),
-          color: z.string(),
-          count,
+          id: z.string().openapi({
+            description: "Post status ID",
+            example: "post_status_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          name: z.string().openapi({
+            description: "Status name",
+            example: "Under review",
+          }),
+          color: z.string().openapi({
+            description: "Status color as a hex code",
+            example: "#f59e0b",
+          }),
+          count: count.openapi({
+            description: "Posts in this status that the caller can see",
+            example: 18,
+          }),
         }),
       )
-      .max(MAX_STATUSES),
+      .max(MAX_STATUSES)
+      .openapi({
+        description:
+          "Each status of the `active` category that is not deleted, in status position order, with its post count. At most 100.",
+      }),
   }),
   responseDescription: "Counts",
   handler: async ({ db, actor, loaded }) => {

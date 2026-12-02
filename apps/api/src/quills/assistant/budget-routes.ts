@@ -5,24 +5,20 @@ import { aiUsageLog } from "../../database/quills/schema/ai-usage-log";
 import { settings } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
 import {
-  credentialText,
   sealCredentials,
   validateWebhookUrl,
 } from "../framework/integration-config";
 import {
   assistantBudgetConfigSchema,
-  BUDGET_DEGRADE_BEHAVIORS,
   checkAiBudget,
   readBudgetConfig,
 } from "./budget";
-
-const providerViewSchema = z.object({
-  hasCustomKey: z.boolean(),
-  providerName: z.string().nullable(),
-  baseUrl: z.string().nullable(),
-  chatModel: z.string().nullable(),
-  embeddingModel: z.string().nullable(),
-});
+import {
+  budgetResponse,
+  providerKeysBody,
+  providerViewSchema,
+  updateBudgetBody,
+} from "./budget-routes-schema";
 
 function readProviderView(raw: unknown): z.infer<typeof providerViewSchema> {
   let parsed: unknown = raw;
@@ -61,38 +57,9 @@ const getBudget = defineQuillsRoute({
   operationId: "getQuillsAssistantBudget",
   summary: "Get AI spend caps, live usage, projected spend and BYOK status",
   description:
-    "Returns workspace daily/monthly USD caps, token cap, degradation behavior, live cost/token breakdown by feature and conversation, and BYOK provider metadata (never API keys).",
+    "Returns the workspace's AI budget settings, this UTC day's and month's spend and tokens, a month-end spend projection at the current daily rate, spend by feature (top 50) and by conversation (top 20), and the BYOK provider settings. Never returns API keys. Spend uses the provider-reported cost when known, otherwise an estimate. Requires the `read` permission.",
   action: "read",
-  response: z.object({
-    config: assistantBudgetConfigSchema,
-    usage: z.object({
-      dailySpendUsd: z.number(),
-      monthlySpendUsd: z.number(),
-      monthlyTokens: z.number(),
-      projectedMonthlySpendUsd: z.number(),
-      usagePercent: z.number(),
-      alertTriggered: z.boolean(),
-      degradedMode: z.enum(["normal", ...BUDGET_DEGRADE_BEHAVIORS]),
-      reason: z.string().nullable(),
-      byStep: z.array(
-        z.object({
-          step: z.string(),
-          calls: z.number(),
-          totalTokens: z.number(),
-          spendUsd: z.number(),
-        }),
-      ),
-      topConversations: z.array(
-        z.object({
-          conversationId: z.string(),
-          calls: z.number(),
-          totalTokens: z.number(),
-          spendUsd: z.number(),
-        }),
-      ),
-    }),
-    provider: providerViewSchema,
-  }),
+  response: budgetResponse,
   allowKeys: ["monthlyTokenCap", "monthlyTokens", "totalTokens"],
   responseDescription:
     "AI budget configuration, spend telemetry and BYOK status",
@@ -192,28 +159,16 @@ const updateBudget = defineQuillsRoute({
   method: "patch",
   path: "/assistant/budget",
   operationId: "updateQuillsAssistantBudget",
-  summary: "Update AI daily/monthly spend caps and degradation behavior",
+  summary: "Update AI spend caps and degradation behavior",
+  description:
+    "Changes the fields that the request sends and keeps the others. Send null to remove a cap or the cheaper model. At least one field is required. Records a `settings.ai_budget_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  body: z
-    .object({
-      dailyCapUsd: z.number().min(0).max(1_000_000).nullable().optional(),
-      monthlyCapUsd: z.number().min(0).max(1_000_000).nullable().optional(),
-      monthlyTokenCap: z
-        .number()
-        .int()
-        .min(1)
-        .max(1_000_000_000_000)
-        .nullable()
-        .optional(),
-      alertThresholdPercent: z.number().int().min(10).max(100).optional(),
-      degradeBehavior: z.enum(BUDGET_DEGRADE_BEHAVIORS).optional(),
-      cheaperModel: z.string().trim().max(120).nullable().optional(),
-    })
-    .refine(
-      (b) => Object.values(b).some((v) => v !== undefined),
-      "Change at least one field",
-    ),
-  response: z.object({ config: assistantBudgetConfigSchema }),
+  body: updateBudgetBody,
+  response: z.object({
+    config: assistantBudgetConfigSchema.openapi({
+      description: "The saved AI budget settings",
+    }),
+  }),
   responseDescription: "The saved AI budget configuration",
   allowKeys: ["monthlyTokenCap"],
   event: (_input, result) => ({
@@ -263,20 +218,14 @@ const putProviderKeys = defineQuillsRoute({
   operationId: "setQuillsAssistantProviderKeys",
   summary: "Configure workspace BYOK AI provider credentials",
   description:
-    "Encrypts the provider API key with NOTIFICATION_SECRET_ENCRYPTION_KEY and stores only ciphertext. The plaintext key is never returned.",
+    "Replaces the workspace's bring-your-own-key AI provider settings. The API key is encrypted with the server's NOTIFICATION_SECRET_ENCRYPTION_KEY and only the ciphertext is stored; it is never returned. Once saved, the customer agent uses this key, URL and models instead of the server defaults; a key it cannot decrypt falls back to the server defaults. Records a `settings.ai_provider_keys_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({
-    providerName: z.string().trim().min(1).max(60),
-    baseUrl: z.url().max(300).optional(),
-    apiKey: z.string().min(8).max(400).regex(credentialText),
-    chatModel: z.string().trim().min(1).max(120).optional(),
-    embeddingModel: z.string().trim().min(1).max(120).optional(),
-  }),
+  body: providerKeysBody,
   response: z.object({ provider: providerViewSchema }),
   responseDescription: "Saved BYOK provider metadata (never includes apiKey)",
   errors: {
-    400: "Invalid or disallowed provider baseUrl",
-    409: "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store BYOK AI credentials",
+    400: "baseUrl is not a clean https:// URL, carries credentials, or points to a private or disallowed address",
+    409: "The server has no NOTIFICATION_SECRET_ENCRYPTION_KEY, so it cannot store BYOK AI credentials",
   },
   event: ({ body }) => ({
     type: "settings.ai_provider_keys_updated",
@@ -330,9 +279,11 @@ const deleteProviderKeys = defineQuillsRoute({
   path: "/assistant/provider-keys",
   operationId: "deleteQuillsAssistantProviderKeys",
   summary: "Remove workspace BYOK AI provider credentials",
+  description:
+    "Deletes the stored BYOK provider settings and encrypted key; the customer agent goes back to the server defaults. Succeeds when nothing is stored. Records a `settings.ai_provider_keys_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({ provider: providerViewSchema }),
-  responseDescription: "Cleared BYOK provider status",
+  responseDescription: "The cleared BYOK provider settings",
   event: () => ({
     type: "settings.ai_provider_keys_updated",
     entityType: "settings",

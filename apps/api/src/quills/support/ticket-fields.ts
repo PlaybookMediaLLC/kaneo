@@ -26,13 +26,45 @@ export const fieldSchema = z
       .regex(
         /^[a-z0-9_]+$/,
         "Key must be lowercase letters, digits, and underscores",
-      ),
-    label: z.string().trim().min(1).max(120),
-    type: z.enum(FIELD_TYPES),
-    required: z.boolean(),
-    visibleToCustomer: z.boolean(),
-    order: z.number().int().min(-100000).max(100000),
-    options: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+      )
+      .openapi({
+        description:
+          "Machine key of the field, 1 to 64 lowercase letters, digits and underscores. Answers are stored on the ticket's custom attributes under this key, and stay stored if the field is later removed.",
+        example: "order_number",
+      }),
+    label: z.string().trim().min(1).max(120).openapi({
+      description: "Label shown on the form, 1 to 120 characters.",
+      example: "Order number",
+    }),
+    type: z.enum(FIELD_TYPES).openapi({
+      description:
+        "Input type, which decides how answers are checked. `text` and `long_text`: up to 4000 characters; `number`: a finite number (a numeric string is converted); `select`: one of `options`; `date`: an ISO 8601 date (`2026-03-14`) or date-time; `checkbox`: a boolean.",
+      example: "text",
+    }),
+    required: z.boolean().openapi({
+      description:
+        "Whether an answer is required. A required `checkbox` must be checked.",
+      example: true,
+    }),
+    visibleToCustomer: z.boolean().openapi({
+      description:
+        "Whether the field appears on the requester's intake form in the portal and widget. Teammate forms always show every field.",
+      example: true,
+    }),
+    order: z.number().int().min(-100000).max(100000).openapi({
+      description:
+        "Sort order on the form, an integer from -100000 to 100000; lower values come first.",
+      example: 10,
+    }),
+    options: z
+      .array(z.string().trim().min(1).max(200))
+      .max(100)
+      .optional()
+      .openapi({
+        description:
+          "Choices for a `select` field, up to 100 strings of 1 to 200 characters. Required (at least one) for `select`; ignored for other types.",
+        example: ["Billing", "Shipping", "Returns"],
+      }),
   })
   .refine((f) => f.type !== "select" || (f.options?.length ?? 0) > 0, {
     message: "A select field must define at least one option",
@@ -44,7 +76,11 @@ export const fieldsSchema = z
   .refine(
     (fields) => new Set(fields.map((f) => f.key)).size === fields.length,
     "Each field key can appear only once",
-  );
+  )
+  .openapi({
+    description:
+      "Intake form fields of the ticket type, up to 50, each with a unique `key`. Sending the list replaces the whole form.",
+  });
 
 /** Free-form attributes for a ticket with no registry type. */
 export const attributesInput = z
@@ -52,7 +88,12 @@ export const attributesInput = z
     z.string().min(1).max(64),
     z.union([z.string().max(TEXT_MAX), z.number(), z.boolean(), z.null()]),
   )
-  .refine((value) => Object.keys(value).length <= 50, "At most 50 attributes");
+  .refine((value) => Object.keys(value).length <= 50, "At most 50 attributes")
+  .openapi({
+    description:
+      "Map of attribute key (1 to 64 characters) to value: a string of up to 4000 characters, a number, a boolean, or null. At most 50 keys.",
+    example: { order_number: "A-10442", priority_customer: true },
+  });
 
 function isIsoDate(value: string) {
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);

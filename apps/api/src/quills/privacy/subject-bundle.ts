@@ -623,7 +623,7 @@ export async function runPrivacyAccessJob(
       });
     }
   } catch (error) {
-    console.error("Quills privacy access export failed", {
+    console.error("Albus privacy access export failed", {
       requestId: requestId.id,
       name: (error as Error | null)?.name,
     });

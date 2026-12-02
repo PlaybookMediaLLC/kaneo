@@ -111,19 +111,41 @@ const track = defineQuillsRoute({
   path: "/track",
   operationId: "createQuillsTrack",
   summary: "Record a portal or widget page view",
-  description:
-    "Anonymous beacon. The body may be sent as text/plain (sendBeacon). 404 while the surface (portal or widget) is off. Do Not Track, Global Privacy Control, a bot, a widget with visitor analytics off, a URL that is not http(s) and a day with no page-view partition store nothing; the answer is the same. Only the page's origin and path, the referrer's host, the CDN country, coarse device fields and a daily-salted visitor hash are stored with the view. As in the source, the rate limit counts per client IP in rate_bucket until retention removes the expired window.",
+  description: [
+    "Records one anonymous page view for visitor analytics. No sign-in is needed. The body may be sent as `text/plain` JSON (at most 8 KiB), so a browser can send it with `navigator.sendBeacon` without a CORS preflight. Answers 404 while the named surface (portal or widget) is turned off.",
+    "Some views are accepted but not stored, with the same empty answer: requests with Do Not Track or Global Privacy Control, requests from bots or without a User-Agent, widget views when the widget's visitor analytics are off, URLs that are not http or https, and days outside the maintained page-view window.",
+    "Only the page's origin and path, the traffic source (the `utm_source`, `source` or `ref` query parameter, else the external referrer's host name), the CDN country, the device type, browser and operating system, and a visitor hash are stored. The hash uses a salt that changes every UTC day, so visits on different days cannot be linked. The raw IP address, User-Agent and query string are not stored.",
+    "Rate limited to 120 requests per minute per client IP and workspace. Records no event.",
+  ].join("\n\n"),
   action: "create",
   textBody: true,
   rateLimit: { limit: 120, windowSeconds: 60 },
   body: z.object({
-    url: z.string().max(2000),
-    referrer: z.string().max(2000).optional(),
-    surface: z.enum(["portal", "widget"]),
+    url: z.string().max(2000).openapi({
+      description:
+        "Full URL of the viewed page. Only its origin and path are stored; the query string is read for campaign parameters and then dropped.",
+      example: "https://feedback.example.com/roadmap?utm_source=newsletter",
+    }),
+    referrer: z.string().max(2000).optional().openapi({
+      description:
+        "The page's `document.referrer`. Its host name becomes the traffic source when the URL has no campaign parameter; a referrer on the same host counts as direct traffic.",
+      example: "https://www.example.com/blog/launch",
+    }),
+    surface: z.enum(["portal", "widget"]).openapi({
+      description:
+        "Where the view happened. `portal`: the public feedback portal. `widget`: the embedded widget.",
+    }),
     // The source's deviceId. Named as in POST /widget/device: a caller-chosen value, not a reference.
-    device: z.string().min(1).max(128).optional(),
+    device: z.string().min(1).max(128).optional().openapi({
+      description:
+        "Caller-chosen device identifier, the same value sent to the widget device endpoint. Stored with the view, except for widget views when the widget's device tracking is off. When a widget session already linked this device, its last-seen time and country are updated.",
+      example: "d7c1e5a2-4b3f-4e8a-9c6d-2f1b0a9e8d7c",
+    }),
   }),
-  response: z.object({}),
+  response: z.object({}).openapi({
+    description:
+      "Empty object. The answer is the same whether the view was stored or not.",
+  }),
   responseDescription: "Accepted",
   event: { none: "Visitor analytics only; no record of a person changes" },
   handler: async ({ db, body, request, workspaceId }) => {

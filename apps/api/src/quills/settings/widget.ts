@@ -44,61 +44,175 @@ const tabKeys = [
   "tickets",
   "home",
 ] as const;
-const hex = z.union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)]);
+const hex = z
+  .union([z.literal(""), z.string().regex(/^#[0-9a-f]{6}$/i)])
+  .openapi({
+    description: "A #rrggbb color, or an empty string for none",
+    example: "#4f46e5",
+  });
+const cardTypeDoc =
+  "The card kind: feedback (share feedback), new_conversation (start a conversation), article_search (search help articles), latest_updates (recent changelog entries) or link (a custom link; needs url)";
+const cardAudienceDoc =
+  "Who sees the card: everyone, anonymous (visitors that the host app did not identify) or identified (visitors that it identified)";
 const card = z
   .object({
-    id: z.string().min(1).max(64),
-    type: z.enum([
-      "feedback",
-      "new_conversation",
-      "article_search",
-      "latest_updates",
-      "link",
-    ]),
-    enabled: z.boolean().optional(),
-    audience: z.enum(["everyone", "anonymous", "identified"]).optional(),
-    title: z.string().max(80).optional(),
-    subtitle: z.string().max(160).optional(),
+    id: z.string().min(1).max(64).openapi({
+      description: "A client-chosen ID of the card, unique in the list",
+      example: "card-docs",
+    }),
+    type: z
+      .enum([
+        "feedback",
+        "new_conversation",
+        "article_search",
+        "latest_updates",
+        "link",
+      ])
+      .openapi({ description: cardTypeDoc, example: "link" }),
+    enabled: z.boolean().optional().openapi({
+      description: "Whether the card shows. Absent: true.",
+      example: true,
+    }),
+    audience: z
+      .enum(["everyone", "anonymous", "identified"])
+      .optional()
+      .openapi({
+        description: `${cardAudienceDoc}. Absent: everyone.`,
+        example: "everyone",
+      }),
+    title: z.string().max(80).optional().openapi({
+      description: "The card title",
+      example: "Read the docs",
+    }),
+    subtitle: z.string().max(160).optional().openapi({
+      description: "The line under the title",
+      example: "Guides and API reference",
+    }),
     url: z
       .string()
       .url()
       .max(2000)
       .refine((u) => /^https?:\/\//i.test(u), "URL must be http(s)")
-      .optional(),
+      .optional()
+      .openapi({
+        description:
+          "The http(s) URL that a link card opens. Required for link cards.",
+        example: "https://docs.example.com",
+      }),
   })
   .refine((c) => c.type !== "link" || Boolean(c.url), "Link cards need a URL");
 const home = z.object({
-  greeting: z.string().max(120).optional(),
-  subtitle: z.string().max(200).optional(),
-  headerStyle: z.enum(["plain", "gradient", "pattern", "image"]).optional(),
-  gradient: z.object({ from: hex.optional(), to: hex.optional() }).optional(),
-  pattern: z.enum(["dots", "grid", "mesh", "waves"]).optional(),
-  showLogo: z.boolean().optional(),
-  showTeamAvatars: z.boolean().optional(),
-  cards: z.array(card).max(8).optional(),
+  greeting: z.string().max(120).optional().openapi({
+    description: "The greeting at the top of the Home tab",
+    example: "Hi there",
+  }),
+  subtitle: z.string().max(200).optional().openapi({
+    description: "The line under the greeting",
+    example: "Ask us anything or share your feedback.",
+  }),
+  headerStyle: z
+    .enum(["plain", "gradient", "pattern", "image"])
+    .optional()
+    .openapi({
+      description:
+        "The background of the Home header: plain, gradient (gradient.from to gradient.to), pattern, or image (the hero image set with PUT /settings/widget/hero-image)",
+      example: "gradient",
+    }),
+  gradient: z
+    .object({
+      from: hex
+        .optional()
+        .openapi({ description: "The gradient's start color" }),
+      to: hex.optional().openapi({ description: "The gradient's end color" }),
+    })
+    .optional()
+    .openapi({
+      description:
+        "The header gradient colors. Merged into the stored gradient: a color left out keeps its value.",
+    }),
+  pattern: z.enum(["dots", "grid", "mesh", "waves"]).optional().openapi({
+    description: "The header pattern when headerStyle is pattern",
+    example: "mesh",
+  }),
+  showLogo: z.boolean().optional().openapi({
+    description: "Whether the header shows the workspace logo",
+    example: true,
+  }),
+  showTeamAvatars: z.boolean().optional().openapi({
+    description: "Whether the header shows teammates' avatars",
+    example: true,
+  }),
+  cards: z.array(card).max(8).optional().openapi({
+    description:
+      "The Home cards in display order. Replaces the stored list whole.",
+  }),
 });
+const tabDocs: Record<(typeof tabKeys)[number], string> = {
+  feedback: "Whether the widget shows the Feedback tab",
+  changelog: "Whether the widget shows the Changelog tab",
+  help: "Whether the widget shows the Help tab (help center articles)",
+  messenger: "Whether the widget shows the Messages tab (live conversations)",
+  tickets: "Whether the widget shows the Tickets tab",
+  home: "Whether the widget shows the Home tab",
+};
 const tabs = z.object(
-  Object.fromEntries(tabKeys.map((key) => [key, z.boolean()])) as {
+  Object.fromEntries(
+    tabKeys.map((key) => [
+      key,
+      z.boolean().openapi({ description: tabDocs[key], example: true }),
+    ]),
+  ) as {
     [K in (typeof tabKeys)[number]]: z.ZodBoolean;
   },
 );
 
 const rateLimitsSchema = z.object({
-  conversationsPerIp10m: z.number().int().min(1).max(500),
-  sessionsPerIpHour: z.number().int().min(1).max(500),
-  workspaceConversationsPer10m: z.number().int().min(5).max(10_000),
+  conversationsPerIp10m: z.number().int().min(1).max(500).openapi({
+    description:
+      "New conversations allowed from one IP address in 10 minutes. One widget session may start at most this many, and never more than 10. Default 20.",
+    example: 20,
+  }),
+  sessionsPerIpHour: z.number().int().min(1).max(500).openapi({
+    description:
+      "New widget sessions allowed from one IP address in an hour. Default 10.",
+    example: 10,
+  }),
+  workspaceConversationsPer10m: z.number().int().min(5).max(10_000).openapi({
+    description:
+      "New conversations allowed across the workspace in 10 minutes. New sessions across the workspace are limited to six times this number in an hour. Default 200.",
+    example: 200,
+  }),
 });
+const challengeModeDoc =
+  "When a visitor must solve an anti-spam challenge to start a session or a conversation. off: never. adaptive (the default): when traffic passes 75% of the per-IP limit or 50% of the workspace limit. always: every time.";
+const challengeProviderDoc =
+  "The challenge kind. pow (the default): a proof-of-work puzzle that the browser solves, with no third-party service. turnstile: Cloudflare Turnstile.";
 
 const antiSpamResponseSchema = z.object({
-  rateLimits: rateLimitsSchema,
-  challengeMode: z.enum(CHALLENGE_MODES),
-  challengeProvider: z.enum(CHALLENGE_PROVIDERS),
+  rateLimits: rateLimitsSchema.openapi({
+    description: "The widget's flood limits",
+  }),
+  challengeMode: z
+    .enum(CHALLENGE_MODES)
+    .openapi({ description: challengeModeDoc, example: "adaptive" }),
+  challengeProvider: z
+    .enum(CHALLENGE_PROVIDERS)
+    .openapi({ description: challengeProviderDoc, example: "pow" }),
 });
 
 const antiSpamPatchSchema = z.object({
-  rateLimits: rateLimitsSchema.partial().optional(),
-  challengeMode: z.enum(CHALLENGE_MODES).optional(),
-  challengeProvider: z.enum(CHALLENGE_PROVIDERS).optional(),
+  rateLimits: rateLimitsSchema.partial().optional().openapi({
+    description:
+      "The widget's flood limits. Merged into the stored limits: a limit left out keeps its value.",
+  }),
+  challengeMode: z
+    .enum(CHALLENGE_MODES)
+    .optional()
+    .openapi({ description: challengeModeDoc, example: "adaptive" }),
+  challengeProvider: z
+    .enum(CHALLENGE_PROVIDERS)
+    .optional()
+    .openapi({ description: challengeProviderDoc, example: "pow" }),
 });
 
 const originPatternSchema = z
@@ -108,44 +222,140 @@ const originPatternSchema = z
   .refine(
     (v) => normalizeOriginPattern(v) !== null,
     "Must be an http(s) origin such as https://app.example.com or https://*.example.com",
-  );
+  )
+  .openapi({
+    description:
+      "An http(s) origin, or a wildcard origin for every subdomain, with no path",
+    example: "https://*.example.com",
+  });
 
 const config = z.object({
-  enabled: z.boolean(),
-  defaultBoard: z.string().nullable(),
-  position: z.string(),
-  launcherGreeting: z.string(),
-  launcherLabel: z.string(),
+  enabled: z.boolean().openapi({
+    description:
+      "Whether the widget shows on the sites that load it. On until a teammate turns it off.",
+    example: true,
+  }),
+  defaultBoard: z.string().nullable().openapi({
+    description:
+      "The stored default board of the widget's feedback views. Null when none is set.",
+    example: "bugs",
+  }),
+  position: z.string().openapi({
+    description:
+      "Where the launcher button shows on the page: bottom-right (the default) or bottom-left",
+    example: "bottom-right",
+  }),
+  launcherGreeting: z.string().openapi({
+    description: "The greeting next to the launcher. Empty when none is set.",
+    example: "Questions? We're here.",
+  }),
+  launcherLabel: z.string().openapi({
+    description: "The launcher button's label. Empty when none is set.",
+    example: "Feedback",
+  }),
   replyTime: z.enum(REPLY_TIMES).nullable().openapi({
     description:
-      "How soon the team usually replies, shown in the widget; null shows nothing",
+      "How soon the team usually replies, shown in the widget: minutes, hours or day. Null shows nothing.",
+    example: "hours",
   }),
-  tabs,
-  visitorAnalytics: z.boolean(),
-  visitorDeviceTracking: z.boolean(),
-  allowedOrigins: z.array(z.string()),
-  antiSpam: antiSpamResponseSchema,
-  home: z.object({
-    greeting: z.string().nullable(),
-    subtitle: z.string().nullable(),
-    headerStyle: z.string(),
-    gradientFrom: z.string().nullable(),
-    gradientTo: z.string().nullable(),
-    pattern: z.string(),
-    showLogo: z.boolean(),
-    showTeamAvatars: z.boolean(),
-    cards: z.array(
-      z.object({
-        id: z.string(),
-        type: z.string(),
-        enabled: z.boolean(),
-        audience: z.string(),
-        title: z.string().nullable(),
-        subtitle: z.string().nullable(),
-        url: z.string().nullable(),
+  tabs: tabs.openapi({
+    description:
+      "The widget tabs and whether each shows. Before tabs are first saved: Feedback, Changelog, Messages, Tickets and Home show; Help does not.",
+  }),
+  visitorAnalytics: z.boolean().openapi({
+    description:
+      "Whether the widget records the pages that visitors open. Default true.",
+    example: true,
+  }),
+  visitorDeviceTracking: z.boolean().openapi({
+    description:
+      "Whether the widget records each visitor's browser and device. Default true.",
+    example: true,
+  }),
+  allowedOrigins: z.array(z.string()).openapi({
+    description:
+      "The site origins that may load the widget, lowercase. Empty: any origin.",
+    example: ["https://app.example.com", "https://*.example.com"],
+  }),
+  antiSpam: antiSpamResponseSchema.openapi({
+    description: "The widget's flood limits and anti-spam challenge",
+  }),
+  home: z
+    .object({
+      greeting: z.string().nullable().openapi({
+        description:
+          "The greeting at the top of the Home tab. Null when not set.",
+        example: "Hi there",
       }),
-    ),
-  }),
+      subtitle: z.string().nullable().openapi({
+        description: "The line under the greeting. Null when not set.",
+        example: "Ask us anything or share your feedback.",
+      }),
+      headerStyle: z.string().openapi({
+        description:
+          "The background of the Home header: plain (the default), gradient, pattern or image",
+        example: "gradient",
+      }),
+      gradientFrom: z.string().nullable().openapi({
+        description:
+          "The header gradient's start color (#rrggbb). Null or empty when not set.",
+        example: "#4f46e5",
+      }),
+      gradientTo: z.string().nullable().openapi({
+        description:
+          "The header gradient's end color (#rrggbb). Null or empty when not set.",
+        example: "#9333ea",
+      }),
+      pattern: z.string().openapi({
+        description:
+          "The header pattern when headerStyle is pattern: dots, grid, mesh (the default) or waves",
+        example: "mesh",
+      }),
+      showLogo: z.boolean().openapi({
+        description:
+          "Whether the header shows the workspace logo. Default true.",
+        example: true,
+      }),
+      showTeamAvatars: z.boolean().openapi({
+        description:
+          "Whether the header shows teammates' avatars. Default true.",
+        example: true,
+      }),
+      cards: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "The card's ID",
+              example: "card-docs",
+            }),
+            type: z
+              .string()
+              .openapi({ description: cardTypeDoc, example: "link" }),
+            enabled: z.boolean().openapi({
+              description: "Whether the card shows",
+              example: true,
+            }),
+            audience: z
+              .string()
+              .openapi({ description: cardAudienceDoc, example: "everyone" }),
+            title: z.string().nullable().openapi({
+              description: "The card title. Null when not set.",
+              example: "Read the docs",
+            }),
+            subtitle: z.string().nullable().openapi({
+              description: "The line under the title. Null when not set.",
+              example: "Guides and API reference",
+            }),
+            url: z.string().nullable().openapi({
+              description:
+                "The URL that a link card opens. Null for other kinds.",
+              example: "https://docs.example.com",
+            }),
+          }),
+        )
+        .openapi({ description: "The Home cards, in display order" }),
+    })
+    .openapi({ description: "The widget's Home tab" }),
 });
 
 export function readConfig(row: SettingsRow) {
@@ -226,19 +436,64 @@ const area = settingsArea({
   response: config,
   read: readConfig,
   patch: z.object({
-    enabled: z.boolean().optional(),
-    defaultBoard: z.string().max(200).optional(),
-    position: z.enum(["bottom-right", "bottom-left"]).optional(),
-    launcherGreeting: z.string().max(120).optional(),
-    launcherLabel: z.string().max(60).optional(),
-    replyTime: z.enum(REPLY_TIMES).nullable().optional(),
-    visitorAnalytics: z.boolean().optional(),
-    visitorDeviceTracking: z.boolean().optional(),
-    allowedOrigins: z.array(originPatternSchema).max(50).optional(),
-    antiSpam: antiSpamPatchSchema.optional(),
-    tabs: tabs.partial().optional(),
+    enabled: z.boolean().optional().openapi({
+      description:
+        "Turns the widget on or off. A save that leaves the widget on creates the widget signing secret when it is missing.",
+      example: true,
+    }),
+    defaultBoard: z.string().max(200).optional().openapi({
+      description: "The default board of the widget's feedback views",
+      example: "bugs",
+    }),
+    position: z.enum(["bottom-right", "bottom-left"]).optional().openapi({
+      description: "Where the launcher button shows on the page",
+      example: "bottom-right",
+    }),
+    launcherGreeting: z.string().max(120).optional().openapi({
+      description:
+        "The greeting next to the launcher. An empty string removes it.",
+      example: "Questions? We're here.",
+    }),
+    launcherLabel: z.string().max(60).optional().openapi({
+      description: "The launcher button's label. An empty string removes it.",
+      example: "Feedback",
+    }),
+    replyTime: z.enum(REPLY_TIMES).nullable().optional().openapi({
+      description:
+        "How soon the team usually replies: minutes, hours or day. Null hides the reply-time line.",
+      example: "hours",
+    }),
+    visitorAnalytics: z.boolean().optional().openapi({
+      description: "Whether the widget records the pages that visitors open",
+      example: true,
+    }),
+    visitorDeviceTracking: z.boolean().optional().openapi({
+      description:
+        "Whether the widget records each visitor's browser and device",
+      example: true,
+    }),
+    allowedOrigins: z
+      .array(originPatternSchema)
+      .max(50)
+      .optional()
+      .openapi({
+        description:
+          "The site origins that may load the widget. Replaces the stored list; entries are lowercased and duplicates dropped. An empty list allows any origin.",
+        example: ["https://app.example.com", "https://*.example.com"],
+      }),
+    antiSpam: antiSpamPatchSchema.optional().openapi({
+      description:
+        "Flood limits and the anti-spam challenge. A field left out keeps its value.",
+    }),
+    tabs: tabs.partial().optional().openapi({
+      description:
+        "Tabs to show or hide. A tab left out keeps its value; the saved tabs object then names all six.",
+    }),
     /** Merged into the stored Home settings; the hero image key is never written here. */
-    home: home.optional(),
+    home: home.optional().openapi({
+      description:
+        "Home tab settings. Merged into the stored Home settings: a field left out keeps its value. The hero image has its own route.",
+    }),
   }),
   receipt: widgetReceipt,
   apply: (row, patch) => {
@@ -317,7 +572,14 @@ const randomHex = (bytes: number) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 export const newSecret = () => `wgt_${randomHex(32)}`;
-const secretResponse = z.object({ secret: z.string().nullable() });
+const secretResponse = z.object({
+  secret: z.string().nullable().openapi({
+    description:
+      "The secret that signs the host app's widget identify tokens (ssoToken). Null until it is created.",
+    example:
+      "wgt_3f9c2a7d1e8b4c6a9f0e2d4b6a8c0e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d",
+  }),
+});
 
 async function lockedSettings(db: Db) {
   const [row] = await db
@@ -325,7 +587,7 @@ async function lockedSettings(db: Db) {
     .from(settings)
     .limit(1)
     .for("update");
-  if (!row) throw new Error("Quills settings were not initialized");
+  if (!row) throw new Error("Albus settings were not initialized");
   return row;
 }
 
@@ -335,7 +597,7 @@ const getSecret = defineQuillsRoute({
   operationId: "getQuillsWidgetSecret",
   summary: "Get the widget signing secret",
   description:
-    "Null until the secret is created: turning the widget on creates it, and the rotate route creates or replaces it. Requires quills:manage_settings.",
+    "Returns the secret that the host app's server uses to sign widget identify tokens. Null until the secret is created: saving the widget settings with the widget on creates it, and POST /settings/widget/secret creates or replaces it. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: secretResponse,
   responseDescription: "The widget signing secret",
@@ -354,9 +616,16 @@ const rotateSecret = defineQuillsRoute({
   path: "/settings/widget/secret",
   operationId: "rotateQuillsWidgetSecret",
   summary: "Create or replace the widget signing secret",
-  description: "The old secret stops working at once.",
+  description:
+    "Generates a new widget signing secret and returns it. The old secret stops working at once: tokens signed with it are refused, and widget sessions that it verified end. Requires the `manage_settings` permission. Records a `settings.widget_secret_rotated` event.",
   action: "manage_settings",
-  response: z.object({ secret: z.string() }),
+  response: z.object({
+    secret: z.string().openapi({
+      description: "The new widget signing secret",
+      example:
+        "wgt_3f9c2a7d1e8b4c6a9f0e2d4b6a8c0e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d",
+    }),
+  }),
   responseDescription: "The new widget signing secret",
   allowKeys: ["secret"],
   event: ({ workspaceId }) => ({
@@ -383,9 +652,18 @@ const mintInstallCode = defineQuillsRoute({
   operationId: "mintQuillsWidgetInstallCode",
   summary: "Create a short-lived widget install pairing code",
   description:
-    "The code, not the signing secret, goes into an install prompt. It is stored hashed, expires after 15 minutes and can be redeemed twice. Creates the signing secret when it is missing.",
+    "Creates a pairing code to put into an install prompt instead of the signing secret; POST /widget/install-context redeems it for the secret and setup metadata. The code is stored hashed, expires after 15 minutes and can be redeemed twice. Creates the signing secret when it is missing. Requires the `manage_settings` permission. Records a `settings.widget_install_code_minted` event.",
   action: "manage_settings",
-  response: z.object({ code: z.string(), expiresAt: responseTimestamp }),
+  response: z.object({
+    code: z.string().openapi({
+      description: "The pairing code. Shown only in this response.",
+      example: "qbi_q8Xk2mZp4LrT9vWc",
+    }),
+    expiresAt: responseTimestamp.openapi({
+      description: "When the code expires, 15 minutes after it was created",
+      example: "2026-11-30T14:20:00.000Z",
+    }),
+  }),
   responseDescription: "The pairing code",
   event: ({ workspaceId }) => ({
     type: "settings.widget_install_code_minted",

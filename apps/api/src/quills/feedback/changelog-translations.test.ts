@@ -59,7 +59,7 @@ async function call(
   return { status: res.status, body: await res.json() };
 }
 
-describe.skipIf(!url)("Quills changelog translations", () => {
+describe.skipIf(!url)("Albus changelog translations", () => {
   let s: Scene;
   let env: ReturnType<typeof contractEnv>;
   let widgetToken: string;

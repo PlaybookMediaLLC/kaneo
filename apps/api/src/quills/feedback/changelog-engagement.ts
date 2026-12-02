@@ -23,23 +23,61 @@ const list = defineQuillsRoute({
   path: "/changelog-engagement",
   operationId: "listQuillsChangelogEngagement",
   summary: "List published changelog entries with reaction and read counts",
-  description: "Newest publish time first. At most 50 entries per page.",
+  description:
+    "Lists published changelog entries with how many customers read them and their emoji reaction counts, newest publish time first, with offset paging (at most 50 entries per page). Drafts, scheduled and deleted entries are left out, and test customers are not counted. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
     offset: pageQuery.offset,
-    limit: z.coerce.number().int().min(1).max(50).default(20),
+    limit: z.coerce.number().int().min(1).max(50).default(20).openapi({
+      description: "Maximum number of entries to return",
+      example: 20,
+    }),
   }),
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        publishedAt: responseTimestamp,
-        readCount: z.number(),
-        reactions: z.array(z.object({ emoji: z.string(), count: z.number() })),
-      }),
-    ),
-    nextOffset: z.number().nullable(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Changelog entry ID",
+            example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          title: z.string().openapi({
+            description: "Entry title",
+            example: "Faster board filters",
+          }),
+          publishedAt: responseTimestamp.openapi({
+            description: "When the entry was published, in ISO 8601 UTC",
+            example: "2026-11-19T09:10:00.000Z",
+          }),
+          readCount: z.number().openapi({
+            description:
+              "Customers whose changelog read mark is at or after the entry's publish time, that is, who opened the changelog after it was published",
+            example: 214,
+          }),
+          reactions: z
+            .array(
+              z.object({
+                emoji: z.string().openapi({
+                  description: "Reaction emoji",
+                  example: "🎉",
+                }),
+                count: z.number().openapi({
+                  description: "Customers who reacted with this emoji",
+                  example: 18,
+                }),
+              }),
+            )
+            .openapi({
+              description:
+                "Reaction counts per emoji, sorted by emoji. Emojis nobody used are left out.",
+            }),
+        }),
+      )
+      .openapi({ description: "One page of published entries, newest first" }),
+    nextOffset: z.number().nullable().openapi({
+      description: "`offset` value for the next page. Null on the last page.",
+      example: 20,
+    }),
   }),
   responseDescription: "One page of entries with their engagement",
   handler: async ({ db, query }) => {

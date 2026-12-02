@@ -86,7 +86,7 @@ describe("batchable reads", () => {
   });
 });
 
-describe.skipIf(!url)("Quills read batch", () => {
+describe.skipIf(!url)("Albus read batch", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

@@ -74,7 +74,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   task: "Tasks",
   label: "Labels",
   workspace: "Workspace",
-  quills: "Quills",
+  quills: "Albus",
 };
 
 const PERMISSION_LABELS: Record<
@@ -82,25 +82,25 @@ const PERMISSION_LABELS: Record<
   { label: string; description: string }
 > = {
   "quills:read": {
-    label: "View Quills content",
+    label: "View Albus content",
     description:
       "View feedback, conversations, tickets, and knowledge in this workspace.",
   },
   "quills:create": {
-    label: "Create Quills content",
+    label: "Create Albus content",
     description: "Create feedback, conversations, tickets, and knowledge.",
   },
   "quills:update": {
-    label: "Edit Quills content",
-    description: "Update Quills content in this workspace.",
+    label: "Edit Albus content",
+    description: "Update Albus content in this workspace.",
   },
   "quills:delete": {
-    label: "Delete Quills content",
-    description: "Delete Quills content in this workspace.",
+    label: "Delete Albus content",
+    description: "Delete Albus content in this workspace.",
   },
   "quills:manage_settings": {
-    label: "Manage Quills settings",
-    description: "Change Quills configuration for this workspace.",
+    label: "Manage Albus settings",
+    description: "Change Albus configuration for this workspace.",
   },
   "quills:view_revenue": {
     label: "View customer revenue",

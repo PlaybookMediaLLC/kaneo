@@ -13,13 +13,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  pagingNumber,
-  z,
-} from "../../../openapi";
+import { apiRouter, nullableResponseTimestamp, z } from "../../../openapi";
 import {
   boards,
   roadmapColumns,
@@ -46,6 +40,12 @@ import {
   type Viewer,
 } from "./viewer";
 import { postSearch } from "../../feedback/post-search";
+import {
+  bucket,
+  column,
+  listRoadmapsResponse,
+  roadmapPostsQuery,
+} from "./roadmaps-schema";
 
 // Public roadmaps (audience: "portal"). A team roadmap never shows; a segment roadmap shows only
 // to a signed-in member of one of its segments. The admin filter and segment IDs stay server-side.
@@ -53,8 +53,8 @@ import { postSearch } from "../../feedback/post-search";
 
 type Roadmap = Awaited<ReturnType<typeof roadmapById>>;
 const errors = {
-  403: "Blocked account or no portal access",
-  404: "Roadmap or status not found, or the portal roadmap tab is off",
+  403: "The account is blocked or the portal's access rules do not admit the caller",
+  404: "The roadmap does not exist or the caller cannot see it, the status is not one of its columns, the portal's roadmap tab is off, or the portal is off",
 };
 
 const seesRoadmap = (
@@ -97,14 +97,6 @@ function baseFilter(db: Database, { baseFilter: f }: Roadmap): SQL[] {
   return conditions;
 }
 
-const column = z.object({
-  id: z.string(),
-  statusId: z.string(),
-  name: z.string(),
-  icon: z.string().nullable(),
-  color: z.string(),
-  position: z.number(),
-});
 const columnOf = ({
   roadmapId: _,
   ...rest
@@ -117,21 +109,10 @@ const listRoadmaps = defineQuillsRoute({
   path: "/portal/roadmaps",
   operationId: "listQuillsPortalRoadmaps",
   summary: "List the roadmaps that the caller may see, with their columns",
+  description:
+    "Lists the live public roadmaps, and the segment roadmaps whose segments include the signed-in caller, in position order with their columns. Team roadmaps never show. 404 while the portal's roadmap tab is off. Works without sign-in; a session cookie signs the caller in. 403 when a private portal does not admit the caller.",
   action: "read",
-  response: z.object({
-    roadmaps: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        slug: z.string(),
-        description: z.string().nullable(),
-        type: z.enum(["column", "date"]),
-        frequency: z.enum(["monthly", "quarterly", "semiannual"]).nullable(),
-        position: z.number(),
-        columns: z.array(column),
-      }),
-    ),
-  }),
+  response: listRoadmapsResponse,
   responseDescription: "Roadmaps in position order",
   errors,
   handler: async ({ db, caller }) => {
@@ -176,15 +157,6 @@ const listRoadmaps = defineQuillsRoute({
   },
 });
 
-const bucket = z.object({
-  id: z.string(),
-  label: z.string(),
-  start: z.string().nullable(),
-  end: z.string().nullable(),
-  targetMonth: z.string().nullable(),
-  noEta: z.boolean(),
-});
-
 const listRoadmapPosts = defineQuillsRoute({
   audience: "portal",
   signIn: false,
@@ -193,34 +165,70 @@ const listRoadmapPosts = defineQuillsRoute({
   operationId: "listQuillsPortalRoadmapPosts",
   summary: "List the posts of a roadmap column or date bucket",
   description:
-    "Only posts that the caller may see. statusId names one of the roadmap's columns. A date roadmap returns its buckets on the first page without bucketId; other pages return null.",
+    "Lists one page of the unmerged posts on a roadmap that the caller may see and that match the roadmap's stored filter. A column roadmap returns the posts of every column, or of the column that statusId names. A date roadmap returns all its posts, or those whose ETA falls in bucketId; it also returns its buckets on the first page without bucketId, and null on other pages. Offset pagination. 404 while the portal's roadmap tab is off. Works without sign-in; a session cookie signs the caller in. 403 when a private portal does not admit the caller.",
   action: "read",
   params: roadmapParams,
-  query: z.object({
-    statusId: flexibleToTypeIdSchema("post_status").optional(),
-    bucketId: z.string().max(20).optional(),
-    search: z.string().trim().min(1).max(200).optional(),
-    sort: z.enum(["votes", "newest", "oldest"]).default("votes"),
-    offset: pagingNumber(0, 10000000, 0),
-    limit: pagingNumber(1, 100, 20),
-  }),
+  query: roadmapPostsQuery,
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        voteCount: z.number().optional().openapi({
-          description: "Left out when the post's board hides vote counts",
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Dark mode for the dashboard",
+          }),
+          voteCount: z.number().optional().openapi({
+            description:
+              "Number of counted votes. Left out when the post's board hides vote counts.",
+            example: 17,
+          }),
+          commentCount: z.number().openapi({
+            description: "Comment count stored on the post",
+            example: 4,
+          }),
+          statusId: z.string().nullable().openapi({
+            description: "The post's status ID. Null: no status.",
+            example: "post_status_01m8rxmftrfzvv1w9k18evzkhr",
+          }),
+          eta: nullableResponseTimestamp.openapi({
+            description:
+              "Expected delivery date that the team set. Null: none.",
+            example: "2026-12-15T00:00:00.000Z",
+          }),
+          board: z
+            .object({
+              id: z.string().openapi({
+                description: "Board ID",
+                example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
+              }),
+              name: z.string().openapi({
+                description: "Board name",
+                example: "Feature requests",
+              }),
+              slug: z.string().openapi({
+                description: "Board slug",
+                example: "feature-requests",
+              }),
+            })
+            .openapi({ description: "The board that holds the post" }),
         }),
-        commentCount: z.number(),
-        statusId: z.string().nullable(),
-        eta: nullableResponseTimestamp,
-        board: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
-      }),
-    ),
-    total: z.number(),
-    hasMore: z.boolean(),
-    buckets: z.array(bucket).nullable(),
+      )
+      .openapi({ description: "Posts in the requested order" }),
+    total: z.number().openapi({
+      description: "Number of posts that match the filters, across all pages",
+      example: 37,
+    }),
+    hasMore: z
+      .boolean()
+      .openapi({ description: "Whether another page follows this one" }),
+    buckets: z.array(bucket).nullable().openapi({
+      description:
+        "Date roadmap, first page without bucketId: every bucket from the earliest to the latest post ETA (always including the current period, at most 50 periods each side of it), then the no-ETA bucket. Null otherwise.",
+    }),
   }),
   responseDescription: "One page of roadmap posts",
   errors,

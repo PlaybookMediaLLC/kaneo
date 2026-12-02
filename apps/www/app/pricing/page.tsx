@@ -1,0 +1,246 @@
+import { Check } from "lucide-react";
+import type { Metadata } from "next";
+import { FaqList } from "@/components/landing/faq-list";
+import { Footer } from "@/components/landing/footer";
+import { ClosingCta } from "@/components/landing/home/closing-cta";
+import { faqJsonLd, JsonLd } from "@/components/landing/json-ld";
+import { Navbar } from "@/components/landing/navbar";
+import { PageIntro } from "@/components/landing/page-intro";
+import { PricingCompare } from "@/components/landing/pricing-compare";
+import { PricingPlans } from "@/components/landing/pricing-plans";
+import { Headline } from "@/components/landing/stage";
+import { withSocialMetadata } from "@/lib/metadata";
+import { addOns, faq, tiers, trial, usd } from "@/lib/pricing";
+import { SectionNav } from "@/components/landing/section-nav";
+import { pricingNav } from "@/lib/section-navs";
+
+export const metadata: Metadata = withSocialMetadata({
+  title: "Pricing",
+  description:
+    "Starter $10, Growth $40 and Business $120 a month, 20% off yearly, with AI replies included and no seat fees from Growth up. Start a 14-day free trial.",
+  alternates: {
+    canonical: "/pricing",
+  },
+});
+
+const supportEmail = "support@kaneo.app";
+
+// The numbers that decide a plan, one row each.
+const glance: { label: string; values: string[] }[] = [
+  {
+    label: "Price, billed monthly",
+    values: tiers.map((tier) =>
+      tier.price ? `$${tier.price.monthly} a month` : "Custom",
+    ),
+  },
+  {
+    label: "Price, billed yearly",
+    values: tiers.map((tier) =>
+      tier.price
+        ? `${usd(tier.price.annual)} a month (${usd(tier.price.annual * 12)} a year)`
+        : "Custom contract",
+    ),
+  },
+  {
+    label: "AI replies included each month",
+    values: tiers.map((tier) => tier.aiReplies),
+  },
+  {
+    label: "Extra AI replies",
+    values: tiers.map((tier) => (tier.price ? "$10 per 1,000" : "Custom")),
+  },
+  { label: "Members", values: tiers.map((tier) => tier.members) },
+  {
+    label: "Support",
+    values: ["Email", "Email", "Priority email", "Direct line to the team"],
+  },
+  {
+    label: "Hosting",
+    values: [
+      "albus Cloud",
+      "albus Cloud",
+      "albus Cloud",
+      "Dedicated instance in the EU",
+    ],
+  },
+  {
+    label: "Free trial",
+    values: tiers.map((tier) =>
+      tier.price ? "14 days, no card" : "On request",
+    ),
+  },
+  { label: "Best for", values: tiers.map((tier) => tier.bestFor) },
+];
+
+export default function PricingPage() {
+  return (
+    <>
+      <JsonLd data={faqJsonLd(faq)} />
+      <Navbar />
+      <SectionNav {...pricingNav} />
+      <main className="min-h-screen overflow-x-clip bg-background text-foreground">
+        <section
+          id="plans"
+          className="container-site pt-12 pb-16 md:pt-16 md:pb-20"
+        >
+          <PageIntro
+            title="Simple pricing"
+            subtitle="AI replies included, no seat fees from Growth up"
+            description={`Pick the plan that fits your volume. Every paid plan starts with a ${trial}.`}
+          />
+          <div className="mt-12">
+            <PricingPlans />
+          </div>
+          <p className="mt-6 flex items-start gap-3 text-[15px] text-muted-foreground">
+            <Check
+              className="mt-0.5 size-4 shrink-0 text-foreground"
+              aria-hidden="true"
+            />
+            Every plan includes the inbox, the AI assistant, a help center, a
+            status page, feedback boards, a public roadmap, a changelog and
+            project boards.
+          </p>
+        </section>
+
+        <div className="container-site">
+          <section
+            aria-labelledby="glance-title"
+            className="border-t py-20 md:py-28"
+          >
+            <Headline
+              id="glance-title"
+              title="Plans at a glance"
+              subtitle="the numbers that decide a plan"
+            />
+            <div className="mt-12 grid gap-3 md:hidden">
+              {tiers.map((tier, index) => (
+                <div key={tier.id} className="rounded-2xl border bg-card p-5">
+                  <h3 className="text-[17px]">{tier.name}</h3>
+                  <dl className="mt-3 text-[14px]">
+                    {glance.map((row) => (
+                      <div
+                        key={row.label}
+                        className="flex justify-between gap-6 border-t py-2.5"
+                      >
+                        <dt className="shrink-0 text-muted-foreground">
+                          {row.label}
+                        </dt>
+                        <dd className="text-right">{row.values[index]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+            <div className="mt-12 hidden overflow-hidden rounded-2xl border md:block">
+              <table className="w-full border-collapse text-left text-[14px]">
+                <caption className="sr-only">Plans at a glance</caption>
+                <thead className="bg-card">
+                  <tr>
+                    <th scope="col" className="w-[22%] p-4 font-normal">
+                      <span className="sr-only">Detail</span>
+                    </th>
+                    {tiers.map((tier) => (
+                      <th
+                        key={tier.id}
+                        scope="col"
+                        className="p-4 text-[16px] font-normal"
+                      >
+                        {tier.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {glance.map((row) => (
+                    <tr key={row.label} className="border-t">
+                      <th
+                        scope="row"
+                        className="p-4 font-normal text-muted-foreground"
+                      >
+                        {row.label}
+                      </th>
+                      {row.values.map((value, index) => (
+                        <td key={tiers[index].id} className="p-4">
+                          {value}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="addons-title"
+            className="border-t py-20 md:py-28"
+          >
+            <Headline
+              id="addons-title"
+              title="Add-ons"
+              subtitle="get more out of any plan"
+            />
+            <ul className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {addOns.map((addOn) => (
+                <li
+                  key={addOn.name}
+                  className="flex flex-col rounded-2xl border bg-card p-6"
+                >
+                  <h3 className="text-[17px]">{addOn.name}</h3>
+                  <p className="mt-2 flex-1 text-[14px] leading-relaxed text-muted-foreground">
+                    {addOn.body}
+                  </p>
+                  <p className="mt-6 text-display-sm tabular-nums">
+                    {addOn.price}{" "}
+                    <span className="text-[14px] text-muted-foreground">
+                      {addOn.unit}
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section
+            aria-labelledby="compare-title"
+            className="border-t py-20 md:py-28"
+          >
+            <Headline
+              id="compare-title"
+              title="Compare every plan"
+              subtitle="feature by feature"
+            />
+            <div className="mt-10">
+              <PricingCompare />
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="pricing-faq"
+            className="grid gap-8 border-t py-20 md:grid-cols-[1fr_2fr] md:py-28"
+          >
+            <h2 id="pricing-faq" className="text-display-sm md:text-display-md">
+              Questions
+            </h2>
+            <div>
+              <FaqList faq={faq} />
+              <p className="mt-6 text-[15px] text-muted-foreground">
+                We answer billing and pricing questions at{" "}
+                <a
+                  className="text-foreground link-quiet"
+                  href={`mailto:${supportEmail}`}
+                >
+                  {supportEmail}
+                </a>
+                .
+              </p>
+            </div>
+          </section>
+        </div>
+        <ClosingCta />
+      </main>
+      <Footer />
+    </>
+  );
+}

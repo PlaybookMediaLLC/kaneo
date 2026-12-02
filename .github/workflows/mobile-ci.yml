@@ -1,0 +1,75 @@
+name: Mobile CI
+
+# Fork-owned CI checks for apps/mobile so upstream .github/workflows/android.yml
+# stays minimal and conflict-free during nightly syncs.
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - "apps/mobile/**"
+      - "branding/**"
+      - "packages/editor/**"
+      - "packages/typescript-config/**"
+      - "scripts/branding/**"
+      - "scripts/mobile/**"
+      - "i18n/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/mobile-ci.yml"
+      - ".github/workflows/mobile-release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  mobile-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared editor
+        run: pnpm --filter @kaneo/editor build
+
+      - name: Mobile lint
+        run: pnpm --filter @kaneo/mobile lint
+
+      - name: Mobile typecheck
+        run: pnpm --filter @kaneo/mobile typecheck
+
+      - name: Mobile unit tests
+        run: pnpm --filter @kaneo/mobile test
+
+      - name: Verify release brand and mobile config (with negative self-tests)
+        env:
+          MOBILE_RELEASE_BUILD: "1"
+          EXPO_PUBLIC_REVENUECAT_IOS_KEY: ""
+          EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ""
+        run: |
+          pnpm branding:test
+          pnpm branding:release
+          node scripts/mobile/verify-release-config.mjs --self-test

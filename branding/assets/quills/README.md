@@ -1,6 +1,6 @@
-# quills brand assets
+# albus brand assets
 
-Source: masters/quills-logo-v1.png, approved by the user. SVG files contain traced vector paths, not embedded bitmaps or font dependencies. Light and dark artwork shares the same geometry.
+Source: masters/albus-logo-v1.png, approved by the user. SVG files contain traced vector paths, not embedded bitmaps or font dependencies. Light and dark artwork shares the same geometry.
 
 `logo-dark` means dark ink for a light interface; `logo-light` means light ink for a dark interface. Favicons are named by their background. `favicon.svg` follows the browser color scheme. Manifest icons keep the mark inside the central safe circle.
 

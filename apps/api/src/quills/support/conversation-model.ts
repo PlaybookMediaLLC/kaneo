@@ -14,7 +14,7 @@ import {
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import { nullableResponseTimestamp, responseTimestamp, z } from "../../openapi";
+import { z } from "../../openapi";
 import { principal, user } from "../../database/quills/schema/auth";
 import {
   conversationMessages,
@@ -26,6 +26,16 @@ import { conversationSummaries } from "../../database/quills/schema/conversation
 import type { Database } from "../framework/define-route";
 import { realEmail } from "../directory/customer";
 import { assertCurrentActorCanViewConversation } from "./visibility";
+import { attributeValue } from "./conversation-schema";
+export {
+  statuses,
+  priorities,
+  conversationItem,
+  attributeValue,
+  attributeEntry,
+  conversationDetail,
+  changedConversation,
+} from "./conversation-schema";
 
 // Shared shapes and reads for the teammate conversation routes.
 
@@ -33,10 +43,16 @@ export type ConversationId = TypeId<"conversation">;
 export type PrincipalId = TypeId<"principal">;
 
 export const conversationParams = z.object({
-  conversationId: flexibleToTypeIdSchema("conversation"),
+  conversationId: flexibleToTypeIdSchema("conversation").openapi({
+    description: "Conversation ID. Accepts the TypeID or its UUID.",
+    example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+  }),
 });
 export const messageParams = z.object({
-  messageId: flexibleToTypeIdSchema("conversation_msg"),
+  messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+    description: "Conversation message ID. Accepts the TypeID or its UUID.",
+    example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+  }),
 });
 export const notFound = (what: string) =>
   new HTTPException(404, { message: `${what} not found` });
@@ -56,8 +72,6 @@ export const errors = {
   409: "The conversation is not in the required state",
 };
 
-export const statuses = conversations.status.enumValues;
-export const priorities = conversations.priority.enumValues;
 export const endReasons = [
   "resolved",
   "tracked_as_feedback",
@@ -66,84 +80,21 @@ export const endReasons = [
   "spam",
   "other",
 ] as const;
-export const messageText = z.string().trim().min(1).max(10000);
+export const messageText = z.string().trim().min(1).max(10000).openapi({
+  description:
+    "Message text, as plain text. Leading and trailing whitespace is trimmed. 1 to 10,000 characters.",
+  example:
+    "I've reset the password on the account. Please try signing in again.",
+});
 /** `me` or a principal ID; null unassigns. */
 export const assigneeInput = z
   .union([z.literal("me"), flexibleToTypeIdSchema("principal")])
-  .nullable();
-
-const tagRef = z.object({
-  id: z.string(),
-  name: z.string(),
-  color: z.string(),
-});
-export const conversationItem = z.object({
-  id: z.string(),
-  status: z.enum(statuses),
-  priority: z.enum(priorities),
-  channel: z.string(),
-  source: z.string(),
-  subject: z.string().nullable(),
-  lastMessagePreview: z.string().nullable(),
-  lastMessageAt: responseTimestamp,
-  createdAt: responseTimestamp,
-  updatedAt: nullableResponseTimestamp,
-  visitorPrincipalId: z.string(),
-  visitorName: z.string().nullable(),
-  /** The visitor's profile picture, as posts show their author's. */
-  visitorAvatarUrl: z.string().nullable(),
-  visitorEmail: z.string().nullable(),
-  isTest: z.boolean(),
-  assignedAgentPrincipalId: z.string().nullable(),
-  assignedTeamId: z.string().nullable(),
-  mailboxId: z.string().nullable().optional(),
-  visibility: z.enum(["shared", "private"]).optional(),
-  ownerPrincipalId: z.string().nullable().optional(),
-  aiExcluded: z.boolean().optional(),
-  isStarred: z.boolean().optional(),
-  mailboxFolderRole: z
-    .enum(["inbox", "sent", "archive", "spam", "drafts"])
-    .nullable()
-    .optional(),
-  unreadCount: z.number(),
-  waitingSince: nullableResponseTimestamp,
-  snoozedUntil: nullableResponseTimestamp,
-  resolvedAt: nullableResponseTimestamp,
-  /** Set while archived: the conversation lists only in the archived view. */
-  archivedAt: nullableResponseTimestamp,
-  endReason: z.string().nullable(),
-  endNote: z.string().nullable(),
-  spamReason: z.string().nullable(),
-  csatRating: z.number().nullable(),
-  forwardParseFailed: z.boolean(),
-  agentLastReadAt: nullableResponseTimestamp,
-  visitorLastReadAt: nullableResponseTimestamp,
-  tags: z.array(tagRef),
-});
-
-export const attributeValue = z
-  .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
-  .nullable();
-export const attributeEntry = z.object({
-  key: z.string(),
-  value: attributeValue,
-  source: z.string().nullable(),
-  at: z.string().nullable(),
-});
-export const conversationDetail = conversationItem.extend({
-  attributes: z.array(attributeEntry),
-  translation: z.object({
-    enabled: z.boolean(),
-    detectedLanguage: z.string().nullable(),
-    dismissedAt: nullableResponseTimestamp,
-  }),
-  summary: z.string().nullable(),
-  summaryUpdatedAt: nullableResponseTimestamp,
-  csatComment: z.string().nullable(),
-});
-export const changedConversation = conversationDetail.extend({
-  changed: z.boolean(),
-});
+  .nullable()
+  .openapi({
+    description:
+      "Teammate to assign: `me` for the caller, a teammate's principal ID (TypeID or UUID), or null to unassign. The teammate must belong to a current workspace member, otherwise the request fails with 404.",
+    example: "principal_01m8rxv9wze05sk3n53hn2z16n",
+  });
 
 const columns = {
   id: conversations.id,

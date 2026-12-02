@@ -57,8 +57,9 @@ import {
 import { adminUserSecurityRoutes } from "./user-security-routes";
 
 const forbidden = errorResponse(
-  "The caller lacks the instance permission or is authenticated with an API key",
+  "The caller lacks the required instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
 );
+const workspaceNotFound = errorResponse("No workspace has this ID");
 
 const getAccessRoute = createRoute({
   method: "get",
@@ -67,14 +68,16 @@ const getAccessRoute = createRoute({
   tags: ["Admin"],
   summary: "Get your instance permissions",
   description:
-    "List the instance permissions the signed-in user's roles grant. Empty for users without an administrator or custom role. API keys are rejected.",
+    "Returns the instance permissions the signed-in user's roles grant: every permission for the built-in `admin` role, the combined permissions of their custom roles, or an empty list for users with only the `user` role. Permissions are read from the stored role on each request. Needs a user session but no instance permission; API keys are rejected.",
   middleware: [requireUserSession] as const,
   responses: {
     200: jsonResponse(
       "The caller's instance permissions",
       instanceAccessSchema,
     ),
-    403: errorResponse("The request used an API key"),
+    403: errorResponse(
+      "The request used an API key instead of a user session (code SESSION_REQUIRED)",
+    ),
   },
 });
 
@@ -85,7 +88,7 @@ const listUsersRoute = createRoute({
   tags: ["Admin"],
   summary: "List instance users",
   description:
-    "Page through every user account on this instance, newest first, optionally filtered by a case-insensitive name or email search, status, instance role, and email verification. Each user lists their linked sign-in methods and last session activity. Requires the `users:read` instance permission; API keys are rejected.",
+    "Lists the user accounts on this instance one page at a time, newest account first, guests included. Optional filters narrow the list by a case-insensitive name or email search, account status, instance role and email verification, and `total` counts every match. Each user includes their linked sign-in methods and when one of their sessions was last refreshed. Requires the `users:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("users:read"),
@@ -93,7 +96,9 @@ const listUsersRoute = createRoute({
   request: { query: listAdminUsersQuery },
   responses: {
     200: jsonResponse("Users matching the search", adminUserListSchema),
-    400: errorResponse("Invalid search, page, or limit"),
+    400: errorResponse(
+      "Invalid query: a search longer than 200 characters, an unknown status or `emailVerified` value, a role longer than 64 characters, or a page or limit outside its range",
+    ),
     403: forbidden,
   },
 });
@@ -105,7 +110,7 @@ const listWorkspacesRoute = createRoute({
   tags: ["Admin"],
   summary: "List instance workspaces",
   description:
-    "Page through every workspace on this instance with its owners, member count, project count and archive state, optionally filtered by a case-insensitive name or slug search. Requires the `workspaces:read` instance permission; API keys are rejected.",
+    "Lists the workspaces on this instance one page at a time, newest first, archived ones included, with their owners, member and project counts and archive state. An optional case-insensitive search matches the name or slug, and `total` counts every match. The administrator does not need to be a member. Requires the `workspaces:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:read"),
@@ -116,7 +121,9 @@ const listWorkspacesRoute = createRoute({
       "Workspaces matching the search",
       adminWorkspaceListSchema,
     ),
-    400: errorResponse("Invalid search, page, or limit"),
+    400: errorResponse(
+      "Invalid query: a search longer than 200 characters, or a page or limit outside its range",
+    ),
     403: forbidden,
   },
 });
@@ -128,7 +135,7 @@ const listWorkspaceMembersRoute = createRoute({
   tags: ["Admin"],
   summary: "List workspace members",
   description:
-    "List every member of a workspace with their role, whether or not the administrator belongs to it. Requires the `workspaces:read` instance permission; API keys are rejected.",
+    "Lists every member of a workspace with their role, earliest to join first, whether or not the administrator belongs to it. Requires the `workspaces:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:read"),
@@ -137,7 +144,7 @@ const listWorkspaceMembersRoute = createRoute({
   responses: {
     200: jsonResponse("Workspace members", adminWorkspaceMemberListSchema),
     403: forbidden,
-    404: errorResponse("Workspace not found"),
+    404: workspaceNotFound,
   },
 });
 
@@ -148,7 +155,7 @@ const listWorkspaceRolesRoute = createRoute({
   tags: ["Admin"],
   summary: "List assignable workspace roles",
   description:
-    "List the roles an administrator can give members of a workspace: the built-in viewer, member and admin roles plus the workspace's custom roles. Ownership is changed with the ownership transfer instead. Requires the `workspaces:read` instance permission; API keys are rejected.",
+    "Lists the roles an administrator can give members of a workspace: the built-in `viewer`, `collaborator`, `member` and `admin` roles, then the workspace's custom roles in alphabetical order. `owner` is not listed; ownership is changed with the ownership transfer instead. Requires the `workspaces:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:read"),
@@ -157,7 +164,7 @@ const listWorkspaceRolesRoute = createRoute({
   responses: {
     200: jsonResponse("Assignable role names", adminWorkspaceRoleListSchema),
     403: forbidden,
-    404: errorResponse("Workspace not found"),
+    404: workspaceNotFound,
   },
 });
 
@@ -168,7 +175,7 @@ const addWorkspaceMemberRoute = createRoute({
   tags: ["Admin"],
   summary: "Add a user to a workspace",
   description:
-    "Add an existing user to a workspace with a role. They start with access to every project. Returns the updated member list. Requires the `workspaces:manage` instance permission; API keys are rejected.",
+    "Adds an existing user to a workspace with the given role and returns the updated member list. Project access left over from an earlier membership is cleared, so they start with access to every project. Publishes a `project_members.updated` event for the projects they can access, updates the seat count of an active team subscription, and records `workspace.member_added` in the audit log. Requires the `workspaces:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:manage"),
@@ -185,10 +192,12 @@ const addWorkspaceMemberRoute = createRoute({
       "Updated workspace members",
       adminWorkspaceMemberListSchema,
     ),
-    400: errorResponse("Unknown role, or the owner role was requested"),
+    400: errorResponse(
+      "Invalid body, or a role that is not a built-in or custom role of the workspace, including `owner`",
+    ),
     403: forbidden,
-    404: errorResponse("Workspace or user not found"),
-    409: errorResponse("The user is already a member"),
+    404: errorResponse("No workspace or user has this ID"),
+    409: errorResponse("The user is already a member of the workspace"),
   },
 });
 
@@ -199,7 +208,7 @@ const updateWorkspaceMemberRoleRoute = createRoute({
   tags: ["Admin"],
   summary: "Change a workspace member's role",
   description:
-    "Change a member's role. Use the ownership transfer to make someone the owner; the only owner's role can't be changed. Returns the updated member list. Requires the `workspaces:manage` instance permission; API keys are rejected.",
+    "Changes a workspace member's role and returns the updated member list. Use the ownership transfer to make someone the owner; the only owner's role can't be changed. When the role actually changes, the member's open realtime connections are told to reload their permissions, the seat count of an active team subscription is updated, and `workspace.member_role_changed` is recorded in the audit log. Sending the current role changes nothing. Requires the `workspaces:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:manage"),
@@ -218,10 +227,16 @@ const updateWorkspaceMemberRoleRoute = createRoute({
       "Updated workspace members",
       adminWorkspaceMemberListSchema,
     ),
-    400: errorResponse("Unknown role, or the owner role was requested"),
+    400: errorResponse(
+      "Invalid body, or a role that is not a built-in or custom role of the workspace, including `owner`",
+    ),
     403: forbidden,
-    404: errorResponse("Workspace or member not found"),
-    409: errorResponse("The member is the only owner"),
+    404: errorResponse(
+      "No workspace has this ID, or the user is not a member of it",
+    ),
+    409: errorResponse(
+      "The member is the only owner; transfer ownership first",
+    ),
   },
 });
 
@@ -232,7 +247,7 @@ const removeWorkspaceMemberRoute = createRoute({
   tags: ["Admin"],
   summary: "Remove a workspace member",
   description:
-    "Remove a member from a workspace. Their account stays. The only owner can't be removed. Returns the updated member list. Requires the `workspaces:manage` instance permission; API keys are rejected.",
+    "Removes a member from a workspace and returns the updated member list. Their account and their other memberships stay. The only owner can't be removed. Their project access in the workspace is cleared, a `project_members.updated` event is published, their open realtime connections to the workspace are closed unless they are an instance administrator, the seat count of an active team subscription is updated, and `workspace.member_removed` is recorded in the audit log. Requires the `workspaces:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:manage"),
@@ -244,8 +259,12 @@ const removeWorkspaceMemberRoute = createRoute({
       adminWorkspaceMemberListSchema,
     ),
     403: forbidden,
-    404: errorResponse("Workspace or member not found"),
-    409: errorResponse("The member is the only owner"),
+    404: errorResponse(
+      "No workspace has this ID, or the user is not a member of it",
+    ),
+    409: errorResponse(
+      "The member is the only owner; transfer ownership first",
+    ),
   },
 });
 
@@ -256,7 +275,7 @@ const transferWorkspaceOwnershipRoute = createRoute({
   tags: ["Admin"],
   summary: "Transfer workspace ownership",
   description:
-    "Make an existing member the only owner of a workspace, for example when the previous owner has left. Previous owners become admins. Returns the updated member list. Requires the `workspaces:manage` instance permission; API keys are rejected.",
+    "Makes an existing member the only owner of a workspace, for example when the previous owner has left, and returns the updated member list. Previous owners become admins, and the new owner's project restrictions are cleared. Publishes a `project_access.updated` event and records `workspace.owner_transferred` in the audit log. Requires the `workspaces:manage` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:manage"),
@@ -275,9 +294,11 @@ const transferWorkspaceOwnershipRoute = createRoute({
       "Updated workspace members",
       adminWorkspaceMemberListSchema,
     ),
-    400: errorResponse("The member is already the only owner"),
+    400: errorResponse("Invalid body, or the member is already the only owner"),
     403: forbidden,
-    404: errorResponse("Workspace or member not found"),
+    404: errorResponse(
+      "No workspace has this ID, or the user is not a member of it",
+    ),
   },
 });
 
@@ -288,7 +309,7 @@ const archiveWorkspaceRoute = createRoute({
   tags: ["Admin"],
   summary: "Archive a workspace",
   description:
-    "Disable a workspace without deleting anything. Its members, API keys, MCP clients, public links, calendar feeds, notifications, and integrations stop working, and requests for it return 403 with the code WORKSPACE_ARCHIVED. Open realtime connections are closed. Restore it to undo. Requires the `workspaces:archive` instance permission; API keys are rejected.",
+    "Archives a workspace: disables it without deleting anything. Its members, API keys, MCP clients, public links, calendar feeds, notifications, and integrations stop working, and requests for it return 403 with the code WORKSPACE_ARCHIVED. Open realtime connections to it are closed. Publishes a `workspace.archived` event and records `workspace.archived` in the audit log. Restore it to undo. Requires the `workspaces:archive` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:archive"),
@@ -300,7 +321,7 @@ const archiveWorkspaceRoute = createRoute({
       adminWorkspaceArchiveStateSchema,
     ),
     403: forbidden,
-    404: errorResponse("Workspace not found"),
+    404: workspaceNotFound,
     409: errorResponse(
       "The workspace is already archived (code WORKSPACE_ALREADY_ARCHIVED)",
     ),
@@ -314,7 +335,7 @@ const restoreWorkspaceRoute = createRoute({
   tags: ["Admin"],
   summary: "Restore an archived workspace",
   description:
-    "Make an archived workspace usable again, with all of its data, members, and integrations as they were. Requires the `workspaces:archive` instance permission; API keys are rejected.",
+    "Restores an archived workspace so it is usable again, with all of its data, members, and integrations as they were. `archivedAt` in the response is null. Members' open clients are told the workspace is back, a `workspace.restored` event is published, and `workspace.restored` is recorded in the audit log. Requires the `workspaces:archive` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:archive"),
@@ -326,7 +347,7 @@ const restoreWorkspaceRoute = createRoute({
       adminWorkspaceArchiveStateSchema,
     ),
     403: forbidden,
-    404: errorResponse("Workspace not found"),
+    404: workspaceNotFound,
     409: errorResponse(
       "The workspace is not archived (code WORKSPACE_NOT_ARCHIVED)",
     ),
@@ -340,7 +361,7 @@ const deleteWorkspaceRoute = createRoute({
   tags: ["Admin"],
   summary: "Delete a workspace",
   description:
-    "Permanently delete a workspace and everything in it, archived or not, the same way its owner can: projects, tasks, members, invitations and uploaded files go, and open realtime connections are closed. The administrator does not need to be a member. Requires the `workspaces:delete` instance permission; API keys are rejected.",
+    "Permanently deletes a workspace and everything in it, archived or not, the same way its owner can: projects, tasks, members, invitations and uploaded files go, and open realtime connections are closed. Uploaded files are removed in the background. The administrator does not need to be a member. Publishes a `workspace.deleted` event and records `workspace.deleted` in the audit log with the member and project counts. Requires the `workspaces:delete` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("workspaces:delete"),
@@ -349,7 +370,7 @@ const deleteWorkspaceRoute = createRoute({
   responses: {
     200: jsonResponse("The deleted workspace", adminDeletedWorkspaceSchema),
     403: forbidden,
-    404: errorResponse("Workspace not found"),
+    404: workspaceNotFound,
     409: errorResponse(
       "The workspace still has an active subscription (code WORKSPACE_HAS_ACTIVE_SUBSCRIPTION)",
     ),
@@ -363,7 +384,7 @@ const listAuditLogRoute = createRoute({
   tags: ["Admin"],
   summary: "List the admin audit log",
   description:
-    "Page through recorded administrative actions, newest first, optionally filtered by action or category, actor, or target. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
+    "Lists recorded administrative actions one page at a time, newest first. Optional filters match an exact action or a whole category, the acting user, and the target type and ID; `total` counts every match. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("audit:read"),
@@ -371,7 +392,9 @@ const listAuditLogRoute = createRoute({
   request: { query: listAdminAuditLogQuery },
   responses: {
     200: jsonResponse("Audit log entries, newest first", adminAuditLogSchema),
-    400: errorResponse("Invalid filter, page, or limit"),
+    400: errorResponse(
+      "Invalid query: an action that is not lowercase letters and underscores with at most one dot, a filter that is too long, or a page or limit outside its range",
+    ),
     403: forbidden,
   },
 });
@@ -383,7 +406,7 @@ const getSystemStatusRoute = createRoute({
   tags: ["Admin"],
   summary: "Get system status",
   description:
-    "Check this API instance and the services it uses: version, uptime, database, WebSockets, Redis fan-out, SMTP, object storage, sign-in providers and integration providers. Each check gives up after a few seconds, so one unreachable service can't block the response. Only statuses, counts and short error categories are returned, never hosts, credentials or secrets. Requires the `system:read` instance permission; API keys are rejected.",
+    "Returns the health of this API instance and the services it uses: version, uptime, database, WebSockets, Redis fan-out, SMTP, object storage, sign-in options, integration providers and setup diagnostics. The checks run on every request and each gives up after 3 seconds, so one unreachable service can't block the response. Realtime numbers cover only the API instance that answers. Only statuses, counts and short error categories are returned, never hosts, credentials or secrets. Requires the `system:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("system:read"),
@@ -401,7 +424,7 @@ const sendTestEmailRoute = createRoute({
   tags: ["Admin"],
   summary: "Send a test email",
   description:
-    "Send a test email to the calling administrator's own address to check the SMTP settings. There is no recipient parameter. Limited to 5 per administrator every 10 minutes on each API instance. Requires the `system:read` instance permission; API keys are rejected.",
+    "Sends a test email to the calling administrator's own address to check the SMTP settings. There is no recipient parameter and no request body. Limited to 5 per administrator every 10 minutes on each API instance. Records `email.test_sent` in the audit log. Requires the `system:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("system:read"),
@@ -412,9 +435,15 @@ const sendTestEmailRoute = createRoute({
       adminTestEmailResultSchema,
     ),
     403: forbidden,
-    409: errorResponse("SMTP is not configured on this instance"),
-    429: errorResponse("Too many test emails; retry after Retry-After seconds"),
-    502: errorResponse("The mail server did not accept the test email"),
+    409: errorResponse(
+      "SMTP is not configured on this instance (code SMTP_NOT_CONFIGURED)",
+    ),
+    429: errorResponse(
+      "Too many test emails (code RATE_LIMITED); retry after the number of seconds in the `Retry-After` header",
+    ),
+    502: errorResponse(
+      "The mail server did not accept the test email (code SMTP_SEND_FAILED); the message includes the SMTP error code",
+    ),
   },
 });
 
@@ -425,7 +454,7 @@ const getOverviewRoute = createRoute({
   tags: ["Admin"],
   summary: "Get the administration overview",
   description:
-    "User and workspace counts, the five newest users and administrative actions, compact service checks, and configuration warnings. Activity is based on session refreshes within 30 days and excludes deactivated accounts. Requires all four instance permissions: `users:read`, `workspaces:read`, `audit:read`, and `system:read`; API keys are rejected. No credentials or audit metadata are returned.",
+    "Returns a summary for the administration home page: user and workspace counts, the five newest users and administrative actions, compact service checks, and configuration warnings. Activity is based on session refreshes within 30 days and excludes deactivated accounts. The service checks run on every request, as for the system status. No credentials or audit metadata are returned. Requires all four instance permissions: `users:read`, `workspaces:read`, `audit:read`, and `system:read`; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission(

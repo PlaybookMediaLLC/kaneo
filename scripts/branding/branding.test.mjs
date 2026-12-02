@@ -19,6 +19,7 @@ import {
   validateReleaseConfig,
   sourceFindings,
   exceptionValue,
+  checkAssets,
 } from "./check.mjs";
 import { root, safePath, digest } from "./assets.mjs";
 import { transformCopy } from "./source.mjs";
@@ -382,6 +383,68 @@ test("vendored static branding passes artifact validation without the private wo
   }
 });
 
+test("apps/www copy is branded like apps/site and still scanned", async () => {
+  const directory = await mkdtemp(
+    path.join(root, "apps/www/lib/branding-probe-"),
+  );
+  try {
+    const branded = path.join(directory, "branded.ts");
+    const misspelt = path.join(directory, "misspelt.ts");
+    await writeFile(branded, 'export const label = "Kaneo";');
+    await writeFile(misspelt, 'export const label = "Caneo";');
+    const findings = await sourceFindings();
+    assert.ok(
+      !findings.some(
+        (finding) => finding.file === path.relative(root, branded),
+      ),
+    );
+    assert.ok(
+      findings.some(
+        (finding) =>
+          finding.file === path.relative(root, misspelt) &&
+          finding.term === "Caneo",
+      ),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("apps/www assets pass only as exact copies of reviewed apps/site assets", async () => {
+  const probe = path.join(root, "apps/www/public/branding-probe.svg");
+  // A reviewed site asset with no brand replacement, so its www copy is hash-checked.
+  const twin = path.join(root, "apps/www/public/cursors/pointing-hand.svg");
+  const original = await readFile(twin);
+  await writeFile(probe, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await writeFile(
+    twin,
+    '<svg xmlns="http://www.w3.org/2000/svg"><title>changed</title></svg>',
+  );
+  try {
+    assert.ok(
+      (await checkAssets(["apps/www/public"])).some((finding) =>
+        finding.startsWith("apps/www/public/cursors/pointing-hand.svg:"),
+      ),
+      "a www asset that differs from its reviewed site twin is flagged",
+    );
+    await writeFile(twin, original);
+    const findings = await checkAssets(["apps/www/public"]);
+    assert.ok(
+      findings.some((finding) =>
+        finding.startsWith("apps/www/public/branding-probe.svg:"),
+      ),
+    );
+    assert.ok(
+      !findings.some((finding) =>
+        finding.startsWith("apps/www/public/favicon.svg:"),
+      ),
+    );
+  } finally {
+    await writeFile(twin, original);
+    await rm(probe, { force: true });
+  }
+});
+
 test("new non-ignored source files are included in the full source scan", async () => {
   const directory = await mkdtemp(
     path.join(root, "apps/web/src/branding-probe-"),
@@ -676,4 +739,53 @@ test("brandMarkdown keeps internal heading anchors aligned with branded headings
   );
   assert.match(rendered, /\(\/cli\/reference#kaneo-task-repeat\)/);
   assert.match(rendered, new RegExp(`## What ${brand.name} checks at startup`));
+});
+
+test("mobile release gate rejects upstream app.kaneo identifiers, unapproved artwork, and RevenueCat keys", async () => {
+  const { assertMobileReleaseBrand } = await import("../../branding/index.cjs");
+  const { verifyReleaseConfig, runNegativeSelfTests } =
+    await import("../mobile/verify-release-config.mjs");
+  const evaluated = verifyReleaseConfig();
+  assert.equal(
+    evaluated.ios.bundleIdentifier,
+    brand.mobile.iosBundleIdentifier,
+  );
+  assert.equal(evaluated.android.package, brand.mobile.androidPackage);
+  runNegativeSelfTests();
+
+  const iconAsset = brand.assets.find(
+    (item) => item.target === "apps/mobile/assets/images/icon.png",
+  );
+  const previousApproved = iconAsset.approved;
+  try {
+    iconAsset.approved = false;
+    assert.throws(
+      () => assertMobileReleaseBrand({}),
+      /Approve replacement mobile asset/,
+    );
+  } finally {
+    iconAsset.approved = previousApproved;
+  }
+});
+
+test("brandMarkdown removes upstream mobile $9.99 paywall text and links configured stores", async () => {
+  const { brandMarkdown } = await import("./markdown.mjs");
+  const source = await readFile(
+    path.join(root, "apps/docs/core/functional/mobile-app.mdx"),
+    "utf8",
+  );
+  const originalAppStore = brand.appStoreUrl;
+  const originalPlayStore = brand.mobile.playStoreUrl;
+  try {
+    brand.appStoreUrl = "https://apps.apple.com/app/id9999999999";
+    brand.mobile.playStoreUrl = `https://play.google.com/store/apps/details?id=${brand.mobile.androidPackage}`;
+    const rendered = brandMarkdown(source);
+    assert.doesNotMatch(rendered, /\$9\.99|id6828574501/);
+    assert.ok(rendered.includes(brand.appStoreUrl));
+    assert.ok(rendered.includes(brand.mobile.playStoreUrl));
+    assert.match(rendered, /no in-app purchase or paywall/i);
+  } finally {
+    brand.appStoreUrl = originalAppStore;
+    brand.mobile.playStoreUrl = originalPlayStore;
+  }
 });

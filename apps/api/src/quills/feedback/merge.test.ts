@@ -117,7 +117,7 @@ const merge = (user: string, duplicate: string, canonicalPostId: string) =>
     canonicalPostId,
   });
 
-describe.skipIf(!url)("Quills post merge", () => {
+describe.skipIf(!url)("Albus post merge", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

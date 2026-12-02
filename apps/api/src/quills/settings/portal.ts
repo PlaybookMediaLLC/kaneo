@@ -15,26 +15,57 @@ const navTypes = [
   "status",
   "link",
 ] as const;
+const navTypeDoc =
+  "The tab kind: feedback, roadmap, changelog, help (help center), support, status (status page), or link (a custom link tab)";
 const navItem = z.object({
-  id: z.string().min(1).max(64),
-  type: z.enum(navTypes),
-  enabled: z.boolean().optional(),
-  label: z.string().trim().max(30).optional(),
+  id: z.string().min(1).max(64).openapi({
+    description: "A client-chosen ID of the tab, unique in the list",
+    example: "roadmap",
+  }),
+  type: z.enum(navTypes).openapi({ description: navTypeDoc, example: "link" }),
+  enabled: z.boolean().optional().openapi({
+    description: "Whether the tab shows. Absent: true.",
+    example: true,
+  }),
+  label: z.string().trim().max(30).optional().openapi({
+    description: "The tab label. A link tab shows only with a label.",
+    example: "Docs",
+  }),
   url: z
     .string()
     .url()
     .max(2048)
     .refine((u) => /^https?:\/\//i.test(u), "URL must be http(s)")
-    .optional(),
-  newTab: z.boolean().optional(),
+    .optional()
+    .openapi({
+      description:
+        "The http(s) URL that a link tab opens. Ignored for other tab kinds.",
+      example: "https://docs.example.com",
+    }),
+  newTab: z.boolean().optional().openapi({
+    description:
+      "Whether a link tab opens in a new browser tab. Absent: true. Ignored for other tab kinds.",
+    example: true,
+  }),
 });
 const navOut = z.object({
-  id: z.string(),
-  type: z.string(),
-  enabled: z.boolean(),
-  label: z.string().nullable(),
-  url: z.string().nullable(),
-  newTab: z.boolean(),
+  id: z.string().openapi({ description: "The tab's ID", example: "roadmap" }),
+  type: z.string().openapi({ description: navTypeDoc, example: "link" }),
+  enabled: z
+    .boolean()
+    .openapi({ description: "Whether the tab shows", example: true }),
+  label: z.string().nullable().openapi({
+    description: "The tab label. Null when not set.",
+    example: "Docs",
+  }),
+  url: z.string().nullable().openapi({
+    description: "The URL that a link tab opens. Null for other tab kinds.",
+    example: "https://docs.example.com",
+  }),
+  newTab: z.boolean().openapi({
+    description: "Whether a link tab opens in a new browser tab",
+    example: true,
+  }),
 });
 
 const strings = (value: unknown) =>
@@ -60,36 +91,132 @@ export default settingsArea({
   label: "portal",
   response: z.object({
     /** On by default. While a teammate has it off, every portal and public route is 404. */
-    enabled: z.boolean(),
-    features: z.object({
-      allowAnonymous: z.boolean(),
-      allowEditAfterEngagement: z.boolean(),
-      allowDeleteAfterEngagement: z.boolean(),
-      showPublicEditHistory: z.boolean(),
+    enabled: z.boolean().openapi({
+      description:
+        "Whether the portal is on. On by default; while it is off, every portal and public route answers 404.",
+      example: true,
     }),
-    openSignup: z.boolean().nullable(),
-    moderationDefault: z.object({
-      requireApproval: z.string(),
-      holdImages: z.boolean(),
-      holdLinks: z.boolean(),
-      holdSpam: z.boolean(),
-      holdSensitive: z.boolean(),
+    features: z
+      .object({
+        allowAnonymous: z.boolean().openapi({
+          description:
+            "Whether visitors without sign-in may interact on boards whose rules allow it. Default false.",
+          example: false,
+        }),
+        allowEditAfterEngagement: z.boolean().openapi({
+          description:
+            "Whether an author may still edit a post after review, a merge, or votes or comments from others. Default false.",
+          example: false,
+        }),
+        allowDeleteAfterEngagement: z.boolean().openapi({
+          description:
+            "Whether an author may still delete a post after review, a merge, votes from others or any comment. Default false.",
+          example: false,
+        }),
+        showPublicEditHistory: z.boolean().openapi({
+          description:
+            "Whether the portal shows the edit history of posts. Default false.",
+          example: false,
+        }),
+      })
+      .openapi({ description: "Portal feature switches" }),
+    openSignup: z.boolean().nullable().openapi({
+      description:
+        "The stored open sign-up switch. Null when it was never set.",
+      example: true,
     }),
-    access: z.object({
-      visibility: z.string(),
-      allowedDomains: z.array(z.string()),
-      /** signIn.widgetSignIn, kept here for older clients. */
-      widgetSignIn: z.boolean(),
-      allowedSegmentIds: z.array(z.string()),
-    }),
+    moderationDefault: z
+      .object({
+        requireApproval: z.string().openapi({
+          description:
+            "Which new content waits for review unless a board's own rule says otherwise. none (the default): nothing. anonymous: posts by visitors without sign-in. authenticated: posts by signed-in customers. all: every post and comment.",
+          example: "none",
+        }),
+        holdImages: z.boolean().openapi({
+          description:
+            "The stored image hold setting of the moderation defaults",
+          example: false,
+        }),
+        holdLinks: z.boolean().openapi({
+          description:
+            "Whether a post or comment with a link is held for review",
+          example: false,
+        }),
+        holdSpam: z.boolean().openapi({
+          description:
+            "Whether a post or comment that the spam rules flag is held for review",
+          example: false,
+        }),
+        holdSensitive: z.boolean().openapi({
+          description:
+            "Whether a post or comment that shows an email, a phone or card number, an IBAN or a secret key is held for review",
+          example: false,
+        }),
+      })
+      .openapi({
+        description:
+          "The workspace moderation defaults. Read-only here; the moderation settings route writes them.",
+      }),
+    access: z
+      .object({
+        visibility: z.string().openapi({
+          description:
+            "Who may open the portal. public: anyone. private: only workspace members and the customers that allowedDomains, allowedSegmentIds, an accepted portal invite or widget token sign-in admit.",
+          example: "public",
+        }),
+        allowedDomains: z.array(z.string()).openapi({
+          description:
+            "Email domains whose signed-in customers with a verified email may open a private portal",
+          example: ["example.com"],
+        }),
+        /** signIn.widgetSignIn, kept here for older clients. */
+        widgetSignIn: z.boolean().openapi({
+          description:
+            "The same value as signIn.widgetSignIn, kept for older clients",
+          example: false,
+        }),
+        allowedSegmentIds: z.array(z.string()).openapi({
+          description:
+            "Customer segments whose members (with a verified email) may open a private portal",
+          example: ["segment_01m8rxxee8esga9vey4mmseay0"],
+        }),
+      })
+      .openapi({
+        description:
+          "Who may open the portal. Read-only here; PUT /settings/portal/access writes it.",
+      }),
     /** How customers sign in (gaps G-17, G-24); PUT /settings/portal/sign-in writes it. */
-    signIn: z.object({
-      mode: z.enum(SIGN_IN_MODES),
-      widgetSignIn: z.boolean(),
-      ssoUrl: z.string().nullable(),
+    signIn: z
+      .object({
+        mode: z.enum(SIGN_IN_MODES).openapi({
+          description:
+            "account: customers sign in on the sign-in page (the default). sso: the portal's sign-in button opens ssoUrl, the host app's login page. disabled: no customer signs in to the portal. A stored sso without ssoUrl reads as account.",
+          example: "account",
+        }),
+        widgetSignIn: z.boolean().openapi({
+          description:
+            "Whether the widget may open the portal already signed in, through widget token sign-in",
+          example: false,
+        }),
+        ssoUrl: z.string().nullable().openapi({
+          description:
+            "The host app's login page (http or https). Null when none is set.",
+          example: "https://app.example.com/login",
+        }),
+      })
+      .openapi({
+        description:
+          "How customers sign in. Read-only here; PUT /settings/portal/sign-in writes it.",
+      }),
+    nav: z.array(navOut).openapi({
+      description:
+        "The stored portal tabs, in order. A built-in tab that the list does not name shows.",
     }),
-    nav: z.array(navOut),
-    supportEnabled: z.boolean(),
+    supportEnabled: z.boolean().openapi({
+      description:
+        "Whether portal customers can reach support (conversations and tickets) in the portal. Default true.",
+      example: true,
+    }),
   }),
   read: (row) => {
     const config = parseJson(row.portalConfig);
@@ -149,12 +276,30 @@ export default settingsArea({
     };
   },
   patch: z.object({
-    enabled: z.boolean().optional(),
-    allowAnonymous: z.boolean().optional(),
-    openSignup: z.boolean().optional(),
-    supportEnabled: z.boolean().optional(),
+    enabled: z.boolean().optional().openapi({
+      description:
+        "Turns the portal on or off. While it is off, every portal and public route answers 404.",
+      example: true,
+    }),
+    allowAnonymous: z.boolean().optional().openapi({
+      description:
+        "Whether visitors without sign-in may interact on boards whose rules allow it",
+      example: false,
+    }),
+    openSignup: z.boolean().optional().openapi({
+      description: "The open sign-up switch",
+      example: true,
+    }),
+    supportEnabled: z.boolean().optional().openapi({
+      description:
+        "Whether portal customers can reach support (conversations and tickets) in the portal",
+      example: true,
+    }),
     /** The ordered top-nav, saved whole. */
-    nav: z.array(navItem).max(20).optional(),
+    nav: z.array(navItem).max(20).optional().openapi({
+      description:
+        "The portal tabs in display order. Replaces the stored list whole. url and newTab are kept only for link tabs.",
+    }),
   }),
   receipt: portalReceipt,
   apply: (row, patch) => {

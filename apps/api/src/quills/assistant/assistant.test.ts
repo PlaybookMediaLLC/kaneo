@@ -187,7 +187,7 @@ const actionsOn = (conversationId: string) =>
       ),
   );
 
-describe.skipIf(!url)("Quills assistant", () => {
+describe.skipIf(!url)("Albus assistant", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

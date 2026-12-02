@@ -1,7 +1,7 @@
 [package]
 name = "quills-desktop"
 version = "0.1.0"
-description = "The Quills desktop app: a native shell for the Quills web app"
+description = "The Albus desktop app: a native shell for the Albus web app"
 edition = "2021"
 publish = false
 

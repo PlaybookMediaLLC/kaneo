@@ -1,30 +1,17 @@
-import { brandText } from "@kaneo/branding";
 import { and, eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import { publishEvent } from "../events";
 import { integrationTable } from "../database/schema";
-import { scopeToProjectFromBody } from "../integrations/middleware";
-import { projectIdBody, projectIdParam } from "../integrations/schema";
-import {
-  apiRouter,
-  type BaseVariables,
-  createRoute,
-  errorResponse,
-  jsonResponse,
-} from "../openapi";
+import { apiRouter, type BaseVariables } from "../openapi";
 import {
   type GitlabConfig,
   validateGitlabConfig,
 } from "../plugins/gitlab/config";
 import { tokenTypeOf } from "../plugins/gitlab/utils/gitlab-api";
 import { handleGitlabWebhookRequest } from "../plugins/gitlab/webhook-handler";
-import {
-  hasWorkspacePermission,
-  requireWorkspacePermission,
-} from "../utils/require-workspace-permission";
-import { workspaceAccess } from "../utils/workspace-access-middleware";
+import { hasWorkspacePermission } from "../utils/require-workspace-permission";
 import createGitlabIntegration from "./controllers/create-gitlab-integration";
 import deleteGitlabIntegration from "./controllers/delete-gitlab-integration";
 import getGitlabIntegration from "./controllers/get-gitlab-integration";
@@ -32,208 +19,14 @@ import { importGitlabIssues } from "./controllers/import-gitlab-issues";
 import listGitlabProjects from "./controllers/list-gitlab-projects";
 import verifyGitlabAccess from "./controllers/verify-gitlab-access";
 import {
-  gitlabDeleteResultSchema,
-  gitlabImportResultSchema,
-  gitlabIntegrationSchema,
-  gitlabProjectListSchema,
-  gitlabVerificationResultSchema,
-} from "./response";
-import {
-  createGitlabBody,
-  listGitlabProjectsBody,
-  updateGitlabBody,
-  verifyGitlabBody,
-} from "./schema";
-
-const manageAccess = [
-  workspaceAccess.fromProject("projectId"),
-  requireWorkspacePermission({ workspace: ["manage_settings"] }),
-];
-
-const listProjectsRoute = createRoute({
-  method: "post",
-  operationId: "listGitlabProjects",
-  path: "/projects",
-  tags: ["GitLab"],
-  summary: "List GitLab projects",
-  description:
-    "List the projects a GitLab token is a member of, for picking one to link. Sent as a POST because the token travels in the body rather than the URL.",
-  middleware: manageAccess,
-  request: {
-    body: {
-      required: true,
-      content: { "application/json": { schema: listGitlabProjectsBody } },
-    },
-  },
-  responses: {
-    200: jsonResponse("Accessible projects", gitlabProjectListSchema),
-    400: errorResponse("Invalid body"),
-    401: errorResponse(
-      "GitLab rejected the token, or the instance is unreachable",
-    ),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
-    ),
-    404: errorResponse("Project not found"),
-  },
-});
-
-const verifyRoute = createRoute({
-  method: "post",
-  operationId: "verifyGitlabAccess",
-  path: "/verify",
-  tags: ["GitLab"],
-  summary: "Verify GitLab access",
-  description: brandText(
-    "Check that the base URL is a GitLab instance and that the token can reach the project with the permissions Kaneo needs. An unreachable instance, a missing project, or insufficient permissions are reported in a 200 body so the form can explain them; a token GitLab rejects outright is a 401.",
-  ),
-  middleware: manageAccess,
-  request: {
-    body: {
-      required: true,
-      content: { "application/json": { schema: verifyGitlabBody } },
-    },
-  },
-  responses: {
-    200: jsonResponse("Verification result", gitlabVerificationResultSchema),
-    400: errorResponse("Invalid body"),
-    401: errorResponse("GitLab rejected the token"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
-    ),
-    404: errorResponse("Project not found"),
-  },
-});
-
-const getIntegrationRoute = createRoute({
-  method: "get",
-  operationId: "getGitlabIntegration",
-  path: "/project/{projectId}",
-  tags: ["GitLab"],
-  summary: "Get GitLab integration",
-  description:
-    "Get the GitLab integration for a project, or null when none is configured. The masked access token and the webhook secret are included only for callers with workspace:manage_settings.",
-  middleware: [
-    workspaceAccess.fromProject("projectId"),
-    requireWorkspacePermission({ project: ["read"] }),
-  ] as const,
-  request: { params: projectIdParam },
-  responses: {
-    200: jsonResponse(
-      "GitLab integration details, or null",
-      gitlabIntegrationSchema.nullable(),
-    ),
-    403: errorResponse(
-      "No access to the project, or missing project:read permission",
-    ),
-    404: errorResponse("Project not found"),
-  },
-});
-
-const createIntegrationRoute = createRoute({
-  method: "post",
-  operationId: "createGitlabIntegration",
-  path: "/project/{projectId}",
-  tags: ["GitLab"],
-  summary: "Create GitLab integration",
-  description: brandText(
-    "Link a project to a GitLab project. Kaneo generates the secret GitLab must send with each webhook; add the webhook in GitLab afterwards. Use the verify route first to confirm the token really reaches the project.",
-  ),
-  middleware: manageAccess,
-  request: {
-    params: projectIdParam,
-    body: {
-      required: true,
-      content: { "application/json": { schema: createGitlabBody } },
-    },
-  },
-  responses: {
-    200: jsonResponse("The stored integration", gitlabIntegrationSchema),
-    400: errorResponse("Invalid body"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
-    ),
-    409: errorResponse(
-      brandText(
-        "That GitLab project is already linked to another Kaneo project",
-      ),
-    ),
-    404: errorResponse("Project not found"),
-  },
-});
-
-const updateIntegrationRoute = createRoute({
-  method: "patch",
-  operationId: "updateGitlabIntegration",
-  path: "/project/{projectId}",
-  tags: ["GitLab"],
-  summary: "Update GitLab integration",
-  description:
-    "Update the GitLab integration. Omitted fields keep their current value.",
-  middleware: manageAccess,
-  request: {
-    params: projectIdParam,
-    body: {
-      required: true,
-      content: { "application/json": { schema: updateGitlabBody } },
-    },
-  },
-  responses: {
-    200: jsonResponse("The updated integration", gitlabIntegrationSchema),
-    400: errorResponse("The resulting config failed validation"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
-    ),
-    404: errorResponse("Project or integration not found"),
-    409: errorResponse("Integration changed; refresh before updating settings"),
-  },
-});
-
-const deleteIntegrationRoute = createRoute({
-  method: "delete",
-  operationId: "deleteGitlabIntegration",
-  path: "/project/{projectId}",
-  tags: ["GitLab"],
-  summary: "Delete GitLab integration",
-  description: "Unlink a project from its GitLab project.",
-  middleware: manageAccess,
-  request: { params: projectIdParam },
-  responses: {
-    200: jsonResponse("The integration was removed", gitlabDeleteResultSchema),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
-    ),
-    404: errorResponse("Project or GitLab integration not found"),
-  },
-});
-
-const importIssuesRoute = createRoute({
-  method: "post",
-  operationId: "importGitlabIssues",
-  path: "/import-issues",
-  tags: ["GitLab"],
-  summary: "Import GitLab issues",
-  description:
-    "Import the linked project's open issues as tasks. Issues that already have a task are refreshed rather than duplicated. Requires task:create and task:update permissions.",
-  middleware: [
-    scopeToProjectFromBody,
-    requireWorkspacePermission({ task: ["create", "update"] }),
-  ] as const,
-  request: {
-    body: {
-      required: true,
-      content: { "application/json": { schema: projectIdBody } },
-    },
-  },
-  responses: {
-    200: jsonResponse("Import summary", gitlabImportResultSchema),
-    400: errorResponse("projectId is required"),
-    403: errorResponse(
-      "No access to the project, or missing task:create or task:update permission",
-    ),
-    404: errorResponse("Project not found"),
-  },
-});
+  createIntegrationRoute,
+  deleteIntegrationRoute,
+  getIntegrationRoute,
+  importIssuesRoute,
+  listProjectsRoute,
+  updateIntegrationRoute,
+  verifyRoute,
+} from "./gitlab-integration-schema";
 
 const gitlabIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(listProjectsRoute, async (c) => {

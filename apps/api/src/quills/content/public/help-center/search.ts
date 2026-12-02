@@ -11,13 +11,15 @@ import {
 } from "../../../../database/quills/schema/kb";
 import { defineQuillsRoute } from "../../../framework/define-route";
 import { DEFAULT_LOCALE } from "../../help-center/shared";
+import { searchBody, searchHit } from "./search-schema";
 import {
   openHelpCenter,
-  uiLocale,
   visibleArticles,
   type Db,
   type Viewer,
 } from "./visibility";
+
+export { searchBody, searchHit } from "./search-schema";
 
 // Hybrid KB search (#315) shared by the portal and the widget:
 // - Workspace synonym expansion (quills.kb_search_synonyms)
@@ -25,27 +27,6 @@ import {
 // - pg_trgm typo tolerance (word_similarity / similarity)
 // - Click-through tracking on recorded kb_search_queries rows
 
-export const searchBody = z.object({
-  query: z.string().trim().min(1).max(200),
-  locale: uiLocale,
-  limit: z.number().int().min(1).max(20).default(10),
-  record: z.boolean().default(true).openapi({
-    description:
-      "false: leave the search out of the help-center analytics, for suggestions while typing",
-  }),
-});
-export const searchHit = z
-  .object({
-    id: z.string(),
-    urlId: z.number(),
-    slug: z.string(),
-    title: z.string(),
-    description: z.string().nullable(),
-    snippet: z.string().openapi({ description: "The first 200 characters" }),
-    path: z.string(),
-    category: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
-  })
-  .openapi("QuillsPublicHelpCenterSearchHit");
 /** One search attempt per second on average for a client, as in the source widget search. */
 export const searchRateLimit = { limit: 60, windowSeconds: 60 };
 export const searchEvent = {
@@ -269,16 +250,28 @@ const search = defineQuillsRoute({
   operationId: "searchQuillsPublicHelpCenter",
   summary: "Search the public help center",
   description:
-    "Hybrid search (FTS, prefix, pg_trgm typo tolerance and workspace synonyms) over public articles in the locale. Returns queryId for click-through tracking.",
+    "Searches the published articles a visitor can see, in the requested locale (an unsupported or disabled locale searches the default one). Combines full-text search, word-prefix matching, typo-tolerant title matching and the workspace's synonym groups, best match first. Anyone can call it, signed in or not, when the portal and its help center are on and the visitor passes the portal's access rules; a signed-in customer also sees articles limited to their segments. Unless `record` is false, the search is logged for search analytics and `queryId` identifies it for click tracking. Rate limited to 60 requests a minute per client IP address and workspace.",
   action: "read",
   body: searchBody,
   response: z.object({
-    locale: z.string(),
-    queryId: z.string().nullable(),
-    articles: z.array(searchHit),
+    locale: z.string().openapi({
+      description:
+        "The locale searched: the requested one when enabled, otherwise the default",
+      example: "en",
+    }),
+    queryId: z.string().nullable().openapi({
+      description:
+        "ID of the logged search, for `recordQuillsPublicHelpCenterSearchClick`; null when `record` was false",
+      example: "8b2e4c6a-1d3f-4a5b-9c7e-0f2a4b6c8d1e",
+    }),
+    articles: z.array(searchHit).openapi({
+      description: "Matching articles, best match first",
+    }),
   }),
   responseDescription: "Matching articles, best first",
-  errors: { 404: "Help center not found" },
+  errors: {
+    404: "The help center is off, the portal is off, or the visitor fails the portal's access rules",
+  },
   event: searchEvent,
   handler: async ({ db, caller, body }) => {
     const viewer = await openHelpCenter(db, caller, "portal", body.locale, {
@@ -307,12 +300,30 @@ const click = defineQuillsRoute({
   path: "/hc/search/{queryId}/click",
   operationId: "recordQuillsPublicHelpCenterSearchClick",
   summary: "Record which article a visitor clicked from a help-center search",
+  description:
+    "Marks a logged search as clicked through to an article the visitor can see in the default locale. Only the first click on a search is kept; a later click answers success and changes nothing. Feeds the click-through numbers of the search insights. Anyone can call it, signed in or not, under the same help-center and portal access rules as search. Rate limited to 60 requests a minute per client IP address and workspace.",
   action: "update",
-  params: z.object({ queryId: z.uuid() }),
-  body: z.object({ articleId: flexibleToTypeIdSchema("article") }),
-  response: z.object({ recorded: z.literal(true) }),
+  params: z.object({
+    queryId: z.uuid().openapi({
+      description: "The `queryId` that the search returned",
+      example: "8b2e4c6a-1d3f-4a5b-9c7e-0f2a4b6c8d1e",
+    }),
+  }),
+  body: z.object({
+    articleId: flexibleToTypeIdSchema("article").openapi({
+      description: "ID of the article the visitor opened from the results",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+    }),
+  }),
+  response: z.object({
+    recorded: z.literal(true).openapi({
+      description: "Always true: the search has a recorded click",
+    }),
+  }),
   responseDescription: "Click recorded",
-  errors: { 404: "Help center, search query or article not found" },
+  errors: {
+    404: "Help center unavailable to the visitor, search not logged, or article not visible to the visitor",
+  },
   event: { none: "Click-through analytics update on kb_search_queries" },
   handler: async ({ db, caller, params, body }) => {
     const viewer = await openHelpCenter(db, caller, "portal", undefined, {

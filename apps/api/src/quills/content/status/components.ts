@@ -1,20 +1,15 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { StatusComponentGroupId, StatusComponentId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../../openapi";
 import {
   statusComponentGroups,
   statusComponents,
 } from "../../../database/quills/schema/status";
 import { defineQuillsRoute } from "../../framework/define-route";
 import { checkOrder, positionCase } from "../../feedback/id-sets";
-import { idList, someField } from "../../feedback/schemas";
+import { someField } from "../../feedback/schemas";
 import { orderList, requireSegments } from "../help-center/shared";
+import { component, componentTree, fields, params } from "./components-schema";
 import {
   componentStatus,
   notFound,
@@ -22,20 +17,8 @@ import {
   type Db,
 } from "./shared";
 
-export const component = z
-  .object({
-    id: z.string(),
-    groupId: z.string().nullable(),
-    name: z.string(),
-    description: z.string().nullable(),
-    status: componentStatus,
-    position: z.number(),
-    showUptime: z.boolean(),
-    segmentIds: z.array(z.string()),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-  })
-  .openapi("QuillsStatusComponent");
+export { component } from "./components-schema";
+
 export const componentColumns = {
   id: statusComponents.id,
   groupId: statusComponents.groupId,
@@ -48,19 +31,8 @@ export const componentColumns = {
   createdAt: statusComponents.createdAt,
   updatedAt: statusComponents.updatedAt,
 };
-const params = z.object({
-  componentId: flexibleToTypeIdSchema("status_component"),
-});
 const live = (id: StatusComponentId) =>
   and(eq(statusComponents.id, id), isNull(statusComponents.deletedAt));
-const fields = {
-  name: z.string().trim().min(1).max(200),
-  description: z.string().trim().max(2000).nullable().optional(),
-  groupId: flexibleToTypeIdSchema("status_group").nullable().optional(),
-  showUptime: z.boolean().optional(),
-  segmentIds: idList("segment").optional(),
-  status: componentStatus.optional(),
-};
 
 async function requireGroup(
   db: Db,
@@ -91,20 +63,9 @@ const listComponents = defineQuillsRoute({
   operationId: "listQuillsStatusComponents",
   summary: "List status components by group",
   description:
-    "Every group with its live components, then the ungrouped components, in position order. Segment gates do not hide components from teammates.",
+    "Lists every group with its live components, then the ungrouped components, each in position order. Deleted components are left out; segment gates do not hide components from teammates. Not paginated. Requires the `quills:read` permission.",
   action: "read",
-  response: z.object({
-    groups: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        position: z.number(),
-        collapsed: z.boolean(),
-        components: z.array(component),
-      }),
-    ),
-    ungrouped: z.array(component),
-  }),
+  response: componentTree,
   responseDescription: "The component tree",
   handler: async ({ db }) => {
     const groups = await db
@@ -139,11 +100,13 @@ const getComponent = defineQuillsRoute({
   path: "/status/components/{componentId}",
   operationId: "getQuillsStatusComponent",
   summary: "Get a status component",
+  description:
+    "Returns one live status component. Requires the `quills:read` permission.",
   action: "read",
   params,
   response: component,
   responseDescription: "The component",
-  errors: { 404: "Component not found" },
+  errors: { 404: "Component not found or deleted" },
   handler: ({ db, params }) => componentById(db, params.componentId),
 });
 
@@ -153,12 +116,14 @@ const createComponent = defineQuillsRoute({
   operationId: "createQuillsStatusComponent",
   summary: "Create a status component",
   description:
-    "The component goes last. Its starting status writes no history.",
+    "Creates a status component at the end of the order. Its starting status writes no uptime history. Records a `status.component_created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   body: z.object(fields),
   response: component,
   responseDescription: "The created component",
-  errors: { 404: "Group or segment not found" },
+  errors: {
+    404: "The group does not exist, or a segment does not exist or is deleted",
+  },
   event: (_input, result) => ({
     type: "status.component_created",
     entityType: "status_component",
@@ -189,7 +154,7 @@ const updateComponent = defineQuillsRoute({
   operationId: "updateQuillsStatusComponent",
   summary: "Update a status component or set its live status",
   description:
-    "A `status` change appends to the uptime history. A `{ status }` body alone is the monitoring automation hook.",
+    "Updates a component's details or sets its live status; send at least one field. A `status` change appends to the uptime history, records a `status.component_changed` event with the previous and new status, and returns `previousStatus`; other changes record `status.component_updated`. A body with only `status` is the hook for monitoring automation. A later change to an incident or maintenance window that affects the component recomputes its status from the open items. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
@@ -197,11 +162,14 @@ const updateComponent = defineQuillsRoute({
     .refine(someField, "Change at least one field"),
   response: component.extend({
     previousStatus: componentStatus.nullable().openapi({
-      description: "The replaced status when this request changed it",
+      description:
+        "Status before this request, when the request changed it. Null when the status did not change.",
     }),
   }),
   responseDescription: "The updated component",
-  errors: { 404: "Component, group or segment not found" },
+  errors: {
+    404: "Component not found or deleted, the group does not exist, or a segment does not exist or is deleted",
+  },
   event: (_input, result) => ({
     type: result.previousStatus
       ? "status.component_changed"
@@ -249,12 +217,17 @@ const deleteComponent = defineQuillsRoute({
   operationId: "deleteQuillsStatusComponent",
   summary: "Delete a status component",
   description:
-    "A soft delete: incident history keeps its links, and lifecycle writes skip the component.",
+    "Soft-deletes a status component: it leaves the status page and the editor, incident history keeps its links, and incident and maintenance changes skip it. Records a `status.component_deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted component",
+      example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+    }),
+  }),
   responseDescription: "The deleted component",
-  errors: { 404: "Component not found" },
+  errors: { 404: "Component not found or already deleted" },
   event: ({ params }) => ({
     type: "status.component_deleted",
     entityType: "status_component",
@@ -277,12 +250,32 @@ const reorderComponents = defineQuillsRoute({
   operationId: "reorderQuillsStatusComponents",
   summary: "Reorder all status components",
   description:
-    "Send every live component ID once, in the new order. A partial or stale list changes nothing.",
+    "Sets the order of all live status components. Send every live component ID exactly once, in the new order; a partial or stale list changes nothing. Records a `status.components_reordered` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ componentIds: orderList("status_component") }),
-  response: z.object({ componentIds: z.array(z.string()) }),
+  body: z.object({
+    componentIds: orderList("status_component").openapi({
+      description:
+        "Every live component ID exactly once, in the new order, as TypeIDs or UUIDs (1 to 500)",
+      example: [
+        "status_component_11jd3kfbf5kznwj47tan9zt24m",
+        "status_component_11jd3pzx45hy43kwjrp1xpa7z3",
+      ],
+    }),
+  }),
+  response: z.object({
+    componentIds: z.array(z.string()).openapi({
+      description: "Component IDs in their new order",
+      example: [
+        "status_component_11jd3kfbf5kznwj47tan9zt24m",
+        "status_component_11jd3pzx45hy43kwjrp1xpa7z3",
+      ],
+    }),
+  }),
   responseDescription: "The new order",
-  errors: { 404: "Component not found", 409: "The list is partial or stale" },
+  errors: {
+    404: "A listed component does not exist or is deleted",
+    409: "The list does not name every live component exactly once",
+  },
   event: ({ workspaceId, body }) => ({
     type: "status.components_reordered",
     entityType: "workspace",

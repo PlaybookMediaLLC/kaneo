@@ -144,7 +144,7 @@ const matching = (files: typeof quills, rule: RegExp) =>
     .map((file) => file.path)
     .sort();
 
-describe("Quills module boundaries", () => {
+describe("Albus module boundaries", () => {
   it("imports the AI SDK only in the AI layer (assistant/ai/README.md)", () => {
     expect(
       quills

@@ -78,7 +78,7 @@ const stored = () =>
     events: (await db.select({ id: events.id }).from(events)).length,
   }));
 
-describe.skipIf(!url)("Quills AI changelog draft", () => {
+describe.skipIf(!url)("Albus AI changelog draft", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);

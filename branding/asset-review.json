@@ -213,19 +213,23 @@
 	},
 	"apps/site/public/images/blog/best-asana-alternatives.png": {
 		"sha256": "cfec7a862c001362b789ec4e1057d1c62a9138402300afad0e9f8a9ab0eeb1cc",
-		"approved": true
+		"approved": false,
+		"requiresReplacement": true
 	},
 	"apps/site/public/images/blog/best-jira-alternatives.png": {
 		"sha256": "7555f09b7177fe9cd7ea3a102b679e4dd3d570164fafa8b0d7a748ab64abca46",
-		"approved": true
+		"approved": false,
+		"requiresReplacement": true
 	},
 	"apps/site/public/images/blog/best-monday-alternatives.png": {
 		"sha256": "857f9dc864318db2cf4b0f9372581b0d81c6340893d965f40d89a50e516f196f",
-		"approved": true
+		"approved": false,
+		"requiresReplacement": true
 	},
 	"apps/site/public/images/blog/best-trello-alternatives.png": {
 		"sha256": "d7fb00a7dba83b2f16d175d682265adfefcb507d883cbe22734eca81f0c4452c",
-		"approved": true
+		"approved": false,
+		"requiresReplacement": true
 	},
 	"apps/site/public/images/dark.png": {
 		"sha256": "577fe50dd5ab95ab198fe00d179c7a52cd6d1adeab854e4f8c339d931a1817d5",
@@ -233,7 +237,8 @@
 	},
 	"apps/site/public/images/hero.png": {
 		"sha256": "09c56949748907472d293aac54449e7a14eaa0db6b07beffcb3ac64e26d71ce8",
-		"approved": true
+		"approved": false,
+		"requiresReplacement": true
 	},
 	"apps/site/public/images/light.png": {
 		"sha256": "b66268d84681a9f8b69c390c1a86030eccf4a74debaeea16ec41dc638965cea5",
@@ -449,6 +454,262 @@
 	},
 	"apps/site/public/press/kaneo-press-kit.zip": {
 		"sha256": "c10be7f618b62b7f26d4d2563ddabc60cc5dbbacbda993a0f1bd4a30120af2c7",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/assistant.png": {
+		"sha256": "ba8e96ed2d71185467ce5107667d0b406fb266bc608b6f5d1a42ea1f4efc24a9",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/changelog.png": {
+		"sha256": "4e81fda193157e454ce1e788643bbc909f4a2e66a03a0707eb3f4a74f8bb4f67",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/feedback.png": {
+		"sha256": "2380a6a5ab89b1f9cd4d1f62fd4af72f3494587aa7fc8647a456979255035b45",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/help-center.png": {
+		"sha256": "e30a3f8cbf67ff2fc9f71cc09ac60114d2a833f068f3391e1ac4cd723015f71c",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/inbox.png": {
+		"sha256": "17c4de9eed4e5123938972c4b2483b129514f4af0fa7f9bc01243cb4bf0f0920",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/status.png": {
+		"sha256": "739b6879fe1edc343f61ab7d2da6ac32bc8198bac593ed1704c37bfe0ecd75ff",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/canny.png": {
+		"sha256": "062e0e2cf45e6349de718d89f85f05f0ef4849ffaebd3ef7a727613deb875d25",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/chatwoot.png": {
+		"sha256": "0e71179974c264b4f62ebd501c5c100b8b0831e01e9974eea3d8b2007d2b3c4d",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/crisp.png": {
+		"sha256": "0eacfb95e0fc9c5b967b496096f87f28a3cbbc6acce7f741a5b445aea1d5cb60",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/featurebase.png": {
+		"sha256": "536e07e6918c8944788aee1a139878e4f9f708502e4fbbe020d1c4299e8850da",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/freshdesk.png": {
+		"sha256": "fdbf92fdb1f82e514f823026f7f74104b5303f2b237c9d6779e4083b9cdd02e7",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/front.png": {
+		"sha256": "af6512aaf20e212a41ff9d08b0ca4246c59521c516586d785ab07bc6e4d63a19",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/gorgias.png": {
+		"sha256": "5fac29d8aad6010366ad623cf8c0811fec20205c2af6d2ae6ff6934c7893cd6b",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/help-scout.png": {
+		"sha256": "c9f40a67427761b7d488a4c7783f44de329c4ce6c019eda33dc1d309e1d843be",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/intercom.png": {
+		"sha256": "44b50f8dc3eb6b42f782fe70e2a4d1d667a14c86ca218322d1391eb94941f17f",
+		"approved": true
+	},
+	"apps/www/public/images/og/alternatives/zendesk.png": {
+		"sha256": "2aaf4e6685a60fa9a8f6b6ad084f96fcd20fb09a480761166405f5fa59a8c56c",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/ai-customer-support-pricing.png": {
+		"sha256": "b68c0752b0093fef9cd556aa241f6660eefc02b62dfd6d7fa521b8c482bc510f",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/ai-support-agent-on-your-own-docs.png": {
+		"sha256": "567907db13879600267a01303037ccf3f9d2f7ecc18d06659b61777a57516a72",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/changelog-that-notifies-customers.png": {
+		"sha256": "c84fb5e254e3f8b7004bdbd22404f0630d83c7c55102160b96bea62ba1ae163f",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/close-the-feedback-loop.png": {
+		"sha256": "f5eee32eaf1b1e34d25a0cf0070879f097ed5f39d6a3c6d59f9762cd6bf23c7a",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/connect-support-to-engineering.png": {
+		"sha256": "eaa3aa8dc8835c98f45d28d9146da016d12299aa54c20e99a5470ac61cd551e9",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/customer-feedback-board.png": {
+		"sha256": "850fce216031d416debf95487ba029c6de84e5cf8c2634e7fb0a53143cf3e850",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/github-issues-kanban-board.png": {
+		"sha256": "beb22314b6d00a5117d2589b6047b5d0ee776211d995058955ab57778888dc7c",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/how-many-support-tools-do-you-need.png": {
+		"sha256": "5bdd2236a435cd5419555524fde350d887efb9d66cece1992d313f82d01e561a",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/how-to-set-up-a-help-center.png": {
+		"sha256": "b0b746f64841dfcd63403d1556b5492ac215727c71d1ca865d6b939d337eef25",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/prioritize-feature-requests.png": {
+		"sha256": "83e5c7240f01178779d5153c01680584b6d1a00b8588bcc4a70cb5a82ae03c49",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/public-roadmap.png": {
+		"sha256": "6a2a098bc0ebaf84421bb4e8a09c09b9544b6ed384c0ef94fab419fcafa8dec9",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/shared-inbox-for-small-teams.png": {
+		"sha256": "69c91f42bb4cfafa1413cc0606659f54206688c60f9a3c4a79e15184175039cc",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/support-metrics-for-product-teams.png": {
+		"sha256": "9b7236f4c3f2c345286d7091dbd79cdce4c04dc314eb71547e508afe69fcff11",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/tell-customers-when-their-request-ships.png": {
+		"sha256": "3b13187e367bdeef73adcd61c2dd6a54e3b00da149e898eebacc38fa9e3af04c",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/turn-support-conversations-into-product-feedback.png": {
+		"sha256": "9132b2cc37515a9df3e55bf6f5094b7260c3630c0f57f34d7a492abd7bc1e454",
+		"approved": true
+	},
+	"apps/www/public/images/og/guides/why-customer-requests-get-lost.png": {
+		"sha256": "4c8c5bcb1d43138c6df641fa82014d4735077d46bab0ce7c040ed4000774fb4f",
+		"approved": true
+	},
+	"apps/www/public/images/og/site.png": {
+		"sha256": "81ab9331ee0897b61ce5124bcf0e0cb3fb2b6373ab320d45175bf96d4cf28b19",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/assistant-dark.png": {
+		"sha256": "bf209e3d8729e41eb569cc99ab3170c27aa614b3329c3335502da06a455f523b",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/changelog-dark.png": {
+		"sha256": "46d026bc7c2f11358e83fabd53d4edf3cdbc6bd2415bad7f8ca729c51b91e847",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/feedback-dark.png": {
+		"sha256": "fc389ebf1cc3abde18dd52d948176277ff5073ea776322eb70e88eb53a74bfdb",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/help-center-dark.png": {
+		"sha256": "9ae278fb9fa41ea21e6e66e48f69f18a1ece04aafb9d9c295a4d703c4b3ea3b6",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/inbox-dark.png": {
+		"sha256": "53dc070b36fce544448e0e84c10d7ae1001a74d5cb758ce2613ed14780b7f1fd",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/status-dark.png": {
+		"sha256": "6d5439da9ca07fb18bc7084247e2d29d9206d4a8236a231c4d0f01d5c738bb25",
+		"approved": true
+	},
+	"apps/www/public/press/press-kit.zip": {
+		"sha256": "b1195e4c458d2016fbf4adf42fa899122a6ba69d3de5beb43d2339ccf1fa59da",
+		"approved": true
+	},
+	"apps/www/public/videos/tour.mp4": {
+		"sha256": "420156ecc6d38457a18acbde3ac3d4b1dbdfb3ec7c88a0d85a125bf67682e4cc",
+		"approved": true
+	},
+	"apps/www/public/videos/tour-poster.jpg": {
+		"sha256": "15692a41b8833bcea1ccbd5f01aa087af90f331a9b43efc43bacea4e173285c6",
+		"approved": true
+	},
+	"apps/www/public/images/product/board-dark.png": {
+		"sha256": "0644ec13057bfa8081485dd502f0ce684b5203010f3e20a5938f63ce5cf093c9",
+		"approved": true
+	},
+	"apps/www/public/images/product/board-light.png": {
+		"sha256": "6c51e8549c945dcc287b008f9ae332a4cccce9dab9521ff4f192a8cfab4a230a",
+		"approved": true
+	},
+	"apps/www/public/images/product/list-light.png": {
+		"sha256": "b4ee70726d6bc09d470102459c55288fae78088600d58a6a14e9855492c1a716",
+		"approved": true
+	},
+	"apps/www/public/images/texture/folds.webp": {
+		"sha256": "2b0e05eac774a6f22219734cbd6961a6f5cc8371d5acdf6e530295b16ce88afb",
+		"approved": true
+	},
+	"apps/www/public/images/texture/ripples.webp": {
+		"sha256": "a12b6cf949d080fad78a08cd7c07eee5fd4af2193c2a02dcfb66913f84345472",
+		"approved": true
+	},
+	"apps/www/public/images/texture/waves.webp": {
+		"sha256": "8d35eb4185194643d60568958fc04df571d2afa68ae6283213be87811907bbc0",
+		"approved": true
+	},
+	"apps/www/public/images/product/board-dark.webp": {
+		"sha256": "a7c55d42248f17ac41c3c7bfe240aa6e8de50654416fe38bf416c6bec1683e72",
+		"approved": true
+	},
+	"apps/www/public/images/product/board-light.webp": {
+		"sha256": "04f25823e6d017ee1a307fd4402bf497e1dd83535b8479ac952f1251fd38e9fb",
+		"approved": true
+	},
+	"apps/www/public/images/product/list-dark.webp": {
+		"sha256": "b0e27a9425daccbc629c0c113b2189d3414785c7164c6b1651acf144bb011071",
+		"approved": true
+	},
+	"apps/www/public/images/product/list-light.webp": {
+		"sha256": "963afeca6ff5c78762fcf87c9e834bf49ee87b7a04b42e780567dd559e70599d",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/assistant-dark.webp": {
+		"sha256": "6e9731c502eeee7000a5810bb5b549a8771c18398965c7ec81915bb6f131c2a7",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/assistant.webp": {
+		"sha256": "4dfd73b4bd86966e6eccbe4e399618185a12c13a6ff8e2fdf1be5ffbb5dade6a",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/changelog-dark.webp": {
+		"sha256": "ba78907a6ad68e468825351b0ac08e996fb81129f973e694603c67b843131609",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/changelog.webp": {
+		"sha256": "81fee593823c6a2760b5fae4598e8fe6381afffb4eab57e6781c29290e43766d",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/feedback-dark.webp": {
+		"sha256": "52f3aeaa1e3b0922ba2b8d58836cc4f4ef8bac6a5758e6a961f85d87a86adaca",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/feedback.webp": {
+		"sha256": "605cd989a5693878f90f12d704d4acc8cc13f69b60771a2b89c7ae4546a080b7",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/help-center-dark.webp": {
+		"sha256": "7091f880c9082f3182fa8f061b46ba1f836c39861a5e83bfc88b36d9bcebb71b",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/help-center.webp": {
+		"sha256": "95fab7e2847c51b2e72cf17c0703987d02c34cd0369aa6de1c2fe2c5c65d754b",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/inbox-dark.webp": {
+		"sha256": "c3b0cb63773f66ae6f78be4295ad59b9b956a443ccb9ed8d18a9a917e1e60b31",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/inbox.webp": {
+		"sha256": "877437924d4d0f5ad5a0a08f8a3c24e3c5afb53da34c662e1215885ade555fa3",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/status-dark.webp": {
+		"sha256": "9fa077fb10717603d85bfa99c4c66271b3fbf4bb4882a313db04e1a64a74c3df",
+		"approved": true
+	},
+	"apps/www/public/images/product/support/status.webp": {
+		"sha256": "48d6645f78724af88b2886177dbd18bece84bbcf0a2d6e885e7129cdc494b98c",
 		"approved": true
 	}
 }

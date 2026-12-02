@@ -75,7 +75,7 @@ const owners = () => ({
   b: h.principal(h.b, h.outsider),
 });
 
-describe.skipIf(!url)("Quills retention", () => {
+describe.skipIf(!url)("Albus retention", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 4 });
     await h.start(pool, url!);

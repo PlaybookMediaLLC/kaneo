@@ -19,11 +19,33 @@ import { periodQuery, periods, utcDay } from "./analytics";
 // Range uniques are the sum of daily uniques: the visitor hash is salted per day.
 
 const metric = z.object({
-  current: z.number(),
+  current: z.number().openapi({
+    description: "Total for the current period",
+    example: 1840,
+  }),
   /** Period-over-period change in percent; null when the previous period is empty. */
-  delta: z.number().nullable(),
+  delta: z.number().nullable().openapi({
+    description:
+      "Change from the previous period in percent, rounded to a whole number. Null when the previous period had none.",
+    example: -8,
+  }),
 });
-const ranked = z.array(z.object({ label: z.string(), count: z.number() }));
+const ranked = z
+  .array(
+    z.object({
+      label: z.string().openapi({
+        description: "Dimension value, such as a page path or a country code",
+        example: "/roadmap",
+      }),
+      count: z.number().openapi({
+        description: "Unique visitors with this value in the period",
+        example: 312,
+      }),
+    }),
+  )
+  .openapi({
+    description: "Up to 10 values, most unique visitors first, then by label",
+  });
 type Daily = {
   uniqueVisitors: number;
   pageviews: number;
@@ -35,31 +57,66 @@ const visitorAnalytics = defineQuillsRoute({
   path: "/reporting/visitor-analytics",
   operationId: "getQuillsVisitorAnalyticsData",
   summary: "Get portal and widget visitor analytics for a period",
-  description:
-    "Reads the hourly rollup: unique visitors, page views and visits per day, with the top pages, sources, countries, devices, browsers and operating systems.",
+  description: [
+    "Returns unique visitors, page views and visits for the portal and widget, per day and in total with period-over-period deltas, plus the top pages, traffic sources, countries, devices, browsers and operating systems.",
+    "Numbers come from an hourly rollup of the page views that `createQuillsTrack` records, so the last hour may be missing. Test customers' views are left out. A visit starts when a visitor returns after more than 30 minutes without a page view. The visitor hash changes every UTC day, so a period's unique visitors are the sum of its daily unique visitors. Requires the `quills:read` permission.",
+  ].join("\n\n"),
   action: "read",
   query: periodQuery.extend({
-    surface: z.enum(VISITOR_SURFACES).default("all"),
+    surface: z.enum(VISITOR_SURFACES).default("all").openapi({
+      description:
+        "Which views to count. `all`: portal and widget together. `portal`: the public feedback portal only. `widget`: the embedded widget only.",
+    }),
   }),
   response: z.object({
-    uniqueVisitors: metric,
-    pageviews: metric,
-    visits: metric,
-    dailyStats: z.array(
-      z.object({
-        date: z.string(),
-        uniqueVisitors: z.number(),
-        pageviews: z.number(),
-        visits: z.number(),
+    uniqueVisitors: metric.openapi({
+      description: "Unique visitors, summed per day",
+    }),
+    pageviews: metric.openapi({ description: "Page views" }),
+    visits: metric.openapi({
+      description: "Visits (sessions split by 30 minutes of inactivity)",
+    }),
+    dailyStats: z
+      .array(
+        z.object({
+          date: z.string().openapi({
+            description: "UTC day in `YYYY-MM-DD` form",
+            example: "2026-11-18",
+          }),
+          uniqueVisitors: z.number().openapi({
+            description: "Unique visitors that day",
+            example: 96,
+          }),
+          pageviews: z.number().openapi({
+            description: "Page views that day",
+            example: 410,
+          }),
+          visits: z.number().openapi({
+            description: "Visits that day",
+            example: 128,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "One row per UTC day of the period that has rolled-up data, oldest first. Days without data are left out.",
       }),
-    ),
-    top: z.object(
-      Object.fromEntries(dimensions.map((d) => [d, ranked])) as Record<
-        (typeof dimensions)[number],
-        typeof ranked
-      >,
-    ),
-    computedAt: nullableResponseTimestamp,
+    top: z
+      .object(
+        Object.fromEntries(dimensions.map((d) => [d, ranked])) as Record<
+          (typeof dimensions)[number],
+          typeof ranked
+        >,
+      )
+      .openapi({
+        description:
+          "Top values per dimension for the period, ranked by unique visitors. `page`: page path. `source`: campaign source or referrer host. `country`: CDN country code. `device`: `desktop`, `mobile` or `tablet`. `browser` and `os`: browser and operating system names. Views without a value for a dimension are left out of it.",
+      }),
+    computedAt: nullableResponseTimestamp.openapi({
+      description:
+        "When the rollup last computed the newest day, in ISO 8601 UTC. Null when neither this period nor the previous one has rolled-up data.",
+      example: "2026-11-20T08:00:00.000Z",
+    }),
   }),
   responseDescription: "Visitor analytics",
   handler: async ({ db, query }) => {

@@ -7,7 +7,7 @@ describe("config.fetchServerConfig", () => {
     vi.restoreAllMocks();
   });
 
-  it("fetches and returns theme from the workspace's Quills config.json", async () => {
+  it("fetches and returns theme from the workspace's Albus config.json", async () => {
     const mock = vi.fn(async () => ({
       ok: true,
       json: async () => ({

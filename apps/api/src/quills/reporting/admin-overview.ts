@@ -13,13 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
 import {
   changelogEntries,
@@ -36,20 +30,12 @@ import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { loadProjects, notTest, visiblePost } from "../feedback/visibility";
 import { notTestConversation } from "../support/conversation-model";
+import { adminOverviewResponse } from "./admin-overview-schema";
 
 // The admin home: what waits for the team across support, feedback, changelog, help center and
 // status. Feedback rows and counts cover only boards the caller can see; test customers never count.
 
 const LIST = 8;
-const postItem = z.object({
-  id: z.string(),
-  title: z.string(),
-  boardName: z.string(),
-  statusName: z.string(),
-  at: responseTimestamp,
-  mine: z.boolean(),
-});
-
 /** The count and the newest rows of the posts that match `where`. */
 async function postList(
   db: Database,
@@ -85,53 +71,9 @@ const overview = defineQuillsRoute({
   operationId: "fetchQuillsAdminOverview",
   summary: "Get the admin overview",
   description:
-    "Waiting conversations, ideas to review, shipped ideas not yet in a changelog, momentum over the last 7 days, changelog and help-center drafts and open status incidents. Feedback covers only boards that the caller can see. Test customers are left out.",
+    "Returns what waits for the team across support, feedback, changelog, help center and status page: conversations waiting for a reply, new posts to review, shipped posts not yet in a changelog entry, the posts with the most votes in the last 7 days, changelog and help center drafts, open incidents and status subscribers. Feedback lists and counts cover only boards the caller can see and leave out merged posts. Test customers are left out everywhere. Requires the `quills:read` permission.",
   action: "read",
-  response: z.object({
-    support: z.object({
-      waitingCount: z.number(),
-      waiting: z.array(
-        z.object({
-          id: z.string(),
-          title: z.string(),
-          priority: z.string(),
-          waitingSince: nullableResponseTimestamp,
-          mine: z.boolean(),
-        }),
-      ),
-    }),
-    feedback: z.object({
-      reviewCount: z.number(),
-      completeCount: z.number(),
-      review: z.array(postItem),
-      announce: z.array(postItem),
-    }),
-    momentum: z.array(
-      z.object({
-        postId: z.string(),
-        title: z.string(),
-        votesLast7d: z.number(),
-      }),
-    ),
-    changelog: z.object({
-      drafts: z.array(
-        z.object({
-          id: z.string(),
-          title: z.string(),
-          status: z.enum(["draft", "scheduled"]),
-          publishedAt: nullableResponseTimestamp,
-        }),
-      ),
-    }),
-    helpCenter: z.object({
-      draftCount: z.number(),
-      drafts: z.array(z.object({ id: z.string(), title: z.string() })),
-    }),
-    status: z.object({
-      openIncidentCount: z.number(),
-      subscriberCount: z.number(),
-    }),
-  }),
+  response: adminOverviewResponse,
   responseDescription: "Admin overview",
   load: loadProjects,
   handler: async ({ db, actor, loaded: projects }) => {

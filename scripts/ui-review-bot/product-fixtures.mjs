@@ -1,3 +1,4 @@
+import { avatar } from "./avatars.mjs";
 import { fixture } from "./fixtures.mjs";
 import { api } from "./web-app.mjs";
 
@@ -11,9 +12,9 @@ const baseUser = fixture(`${api}/api/auth/get-session`, "GET").user;
 export const people = Object.fromEntries(
   [
     ["AM", "Alex Morgan", "ui-review-user"],
-    ["JC", "Jamie Chen", "product-person-jc"],
-    ["SR", "Sam Rivera", "product-person-sr"],
-    ["TR", "Taylor Reed", "product-person-tr"],
+    ["JC", "Clara Jensen", "product-person-jc"],
+    ["SR", "Rohan Shah", "product-person-sr"],
+    ["TR", "Tom Becker", "product-person-tr"],
   ].map(([initials, name, id]) => [
     initials,
     {
@@ -21,6 +22,7 @@ export const people = Object.fromEntries(
       id,
       name,
       email: `${name.split(" ")[0].toLowerCase()}@example.test`,
+      image: avatar(name),
     },
   ]),
 );
@@ -223,7 +225,7 @@ export const tasks = rows.map(
       userId: user?.id ?? null,
       assigneeName: user?.name ?? null,
       assigneeId: user?.id ?? null,
-      assigneeImage: null,
+      assigneeImage: user?.image ?? null,
       projectId,
       subtaskCounts: { completed: 0, total: 0 },
       labels: taskLabels.map((name) => {

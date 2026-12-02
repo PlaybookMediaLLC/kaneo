@@ -90,7 +90,7 @@ async function deleteReading(workspaceId: string, customerId: string) {
   }
 }
 
-describe.skipIf(!url)("Quills sync purge on a customer delete", () => {
+describe.skipIf(!url)("Albus sync purge on a customer delete", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 3 });
     await h.start(pool, url!);

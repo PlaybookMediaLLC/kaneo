@@ -1,6 +1,6 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
-	"productName": "Quills",
+	"productName": "Albus",
 	"version": "0.1.0",
 	"identifier": "io.playbookmedia.quills.desktop",
 	"build": {
@@ -16,8 +16,8 @@
 		"active": true,
 		"targets": "all",
 		"category": "Productivity",
-		"shortDescription": "Quills for desktop",
-		"longDescription": "Quills feedback, roadmaps, support and projects in a desktop app.",
+		"shortDescription": "Albus for desktop",
+		"longDescription": "Albus feedback, roadmaps, support and projects in a desktop app.",
 		"copyright": "Playbook Media LLC",
 		"icon": [
 			"icons/32x32.png",
@@ -26,6 +26,9 @@
 			"icons/icon.icns",
 			"icons/icon.ico"
 		],
+		"windows": {
+			"wix": { "upgradeCode": "103c56ba-2c17-535e-a950-79082360e78d" }
+		},
 		"macOS": {
 			"minimumSystemVersion": "11.0"
 		}

@@ -169,7 +169,7 @@ export function aiInstallPrompt(
   const safeWorkspace = sanitizeInline(workspace) || encoded;
   const publicBase = `${base}/quills-public/${encoded}/widget`;
   return [
-    `Integrate the Quills support & feedback widget into this app for workspace ${JSON.stringify(safeWorkspace)}.`,
+    `Integrate the Albus support & feedback widget into this app for workspace ${JSON.stringify(safeWorkspace)}.`,
     "",
     "1. Redeem the short-lived install pairing code (works twice, expires in 15 minutes):",
     `   curl -fsS -X POST ${shellQuote(`${publicBase}/install-context`)} \\`,

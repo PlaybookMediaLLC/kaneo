@@ -8,16 +8,7 @@ import {
   z,
   type BaseVariables,
 } from "../../openapi";
-import {
-  conversationMessages,
-  conversations,
-} from "../../database/quills/schema/conversation";
-import {
-  conversationDraftFiles,
-  conversationDrafts,
-} from "../../database/quills/schema/email-mailboxes";
 import { files } from "../../database/quills/schema/files";
-import { tickets } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
   createDownload,
@@ -27,19 +18,35 @@ import {
   verifyUpload,
   type VerifiedUpload,
 } from "../framework/files";
-import {
-  assertTeamVisible,
-  resolveAllowedTeamIds,
-} from "../support/team-scope";
-import { assertConversationVisible } from "../support/visibility";
+import { resolveAllowedTeamIds } from "../support/team-scope";
+import { assertFileVisible } from "./file-visibility";
 
 const file = z.object({
-  id: z.string(),
-  name: z.string(),
-  contentType: z.string(),
-  size: z.number(),
-  family: z.string(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The file's ID",
+    example: "file_01m8rxxee8esga9ve6f0hcvyc0",
+  }),
+  name: z.string().openapi({
+    description: "The file name given at registration",
+    example: "invoice-1042.pdf",
+  }),
+  contentType: z.string().openapi({
+    description: "The MIME type of the stored object",
+    example: "application/pdf",
+  }),
+  size: z.number().openapi({
+    description: "The file size in bytes",
+    example: 48213,
+  }),
+  family: z.string().openapi({
+    description:
+      "The file family, from the content type: image, video, audio, pdf, csv, text or other",
+    example: "pdf",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the file was registered",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 const fileFields = {
   id: files.id,
@@ -49,8 +56,15 @@ const fileFields = {
   family: files.family,
   createdAt: files.createdAt,
 };
-const fileParams = z.object({ fileId: flexibleToTypeIdSchema("file") });
-const notFound = { 404: "File not found" };
+const fileParams = z.object({
+  fileId: flexibleToTypeIdSchema("file").openapi({
+    description: "The file's ID",
+    example: "file_01m8rxxee8esga9ve6f0hcvyc0",
+  }),
+});
+const notFound = {
+  404: "No live file has this ID, or the caller's teams cannot see it",
+};
 const live = (fileId: z.output<typeof fileParams>["fileId"]) =>
   and(eq(files.id, fileId), isNull(files.deletedAt));
 
@@ -77,13 +91,24 @@ export const fileBody = uploadedObject.extend({
     .trim()
     .min(1)
     .max(255)
-    .regex(/^[^\\/\p{Cc}]+$/u, "Invalid file name"),
+    .regex(/^[^\\/\p{Cc}]+$/u, "Invalid file name")
+    .openapi({
+      description:
+        "The file's display name, without slashes or control characters",
+      example: "invoice-1042.pdf",
+    }),
 });
 // `created` is false when a retry finds the file that an earlier request registered.
-export const registeredFile = file.extend({ created: z.boolean() });
+export const registeredFile = file.extend({
+  created: z.boolean().openapi({
+    description:
+      "Whether this request registered the file. False when a retry found the file that an earlier request registered.",
+    example: true,
+  }),
+});
 export const registrationErrors = {
-  404: "Upload not found",
-  409: "The file for this upload was removed",
+  404: "The key is not an upload of the caller, or the uploaded object is missing or does not match",
+  409: "The file that registered this upload was removed",
 };
 export const fileEvent = (
   _input: unknown,
@@ -140,7 +165,7 @@ const createFile = defineQuillsRoute({
   operationId: "createQuillsFiles",
   summary: "Register an uploaded file",
   description:
-    "Verifies an object uploaded with a URL from POST /files/uploads or POST /files/settings-uploads (assistant avatar) and registers it in the workspace's files. A file of the `file` purpose that no reply or note attaches within a day is removed.",
+    "Verifies an object uploaded with a URL from POST /files/uploads or POST /files/settings-uploads (assistant avatar) and registers it in the workspace's files. Idempotent per key: a retry returns the file of the first request with created false. A file of the `file` purpose that no reply or note attaches within a day is removed. Requires the `create` permission. Records a `file.created` event when the file is new.",
   action: "create",
   body: fileBody,
   response: registeredFile,
@@ -158,135 +183,27 @@ const createFile = defineQuillsRoute({
     }),
 });
 
-async function assertMessageFileVisible(
-  db: Database,
-  messageId: NonNullable<typeof files.$inferSelect.messageId>,
-  actorPrincipalId: TypeId<"principal">,
-  allowedTeams: readonly TypeId<"team">[] | null,
-) {
-  const [msg] = await db
-    .select({
-      conversationId: conversationMessages.conversationId,
-      ticketId: conversationMessages.ticketId,
-      sendStatus: conversationMessages.sendStatus,
-    })
-    .from(conversationMessages)
-    .where(eq(conversationMessages.id, messageId))
-    .limit(1);
-  if (!msg) throw new HTTPException(404, { message: "File not found" });
-  if (msg.conversationId) {
-    const [conv] = await db
-      .select({
-        id: conversations.id,
-        visibility: conversations.visibility,
-        ownerPrincipalId: conversations.ownerPrincipalId,
-        assignedTeamId: conversations.assignedTeamId,
-      })
-      .from(conversations)
-      .where(eq(conversations.id, msg.conversationId))
-      .limit(1);
-    if (!conv) throw new HTTPException(404, { message: "File not found" });
-    await assertConversationVisible(
-      db,
-      conv,
-      { principalId: actorPrincipalId },
-      { kind: "File" },
-    );
-    if (allowedTeams === null) return;
-    if (msg.sendStatus !== "sent") {
-      throw new HTTPException(404, { message: "File not found" });
-    }
-    assertTeamVisible(allowedTeams, conv.assignedTeamId ?? null, "File");
-    return;
-  }
-  if (allowedTeams === null) return;
-  if (msg.sendStatus !== "sent") {
-    throw new HTTPException(404, { message: "File not found" });
-  }
-  if (msg.ticketId) {
-    const [ticket] = await db
-      .select({ assignedTeamId: tickets.assigneeTeamId })
-      .from(tickets)
-      .where(eq(tickets.id, msg.ticketId))
-      .limit(1);
-    assertTeamVisible(allowedTeams, ticket?.assignedTeamId ?? null, "File");
-  }
-}
-
-async function assertDraftFileVisible(
-  db: Database,
-  fileId: TypeId<"file">,
-  actorPrincipalId: TypeId<"principal">,
-  allowedTeams: readonly TypeId<"team">[] | null,
-) {
-  const [draftLink] = await db
-    .select({
-      id: conversations.id,
-      visibility: conversations.visibility,
-      ownerPrincipalId: conversations.ownerPrincipalId,
-      assignedTeamId: conversations.assignedTeamId,
-    })
-    .from(conversationDraftFiles)
-    .innerJoin(
-      conversationDrafts,
-      eq(conversationDrafts.id, conversationDraftFiles.draftId),
-    )
-    .innerJoin(
-      conversations,
-      eq(conversations.id, conversationDrafts.conversationId),
-    )
-    .where(eq(conversationDraftFiles.fileId, fileId))
-    .limit(1);
-  if (!draftLink) return false;
-  await assertConversationVisible(db, draftLink, {
-    principalId: actorPrincipalId,
-  });
-  assertTeamVisible(allowedTeams, draftLink.assignedTeamId, "File");
-  return true;
-}
-
-async function assertFileVisible(
-  db: Database,
-  row: {
-    id: TypeId<"file">;
-    messageId: typeof files.$inferSelect.messageId;
-    postId: typeof files.$inferSelect.postId;
-    commentId: typeof files.$inferSelect.commentId;
-    uploadedById: typeof files.$inferSelect.uploadedById;
-  },
-  actorPrincipalId: TypeId<"principal">,
-  allowedTeams: readonly TypeId<"team">[] | null,
-) {
-  if (row.messageId) {
-    await assertMessageFileVisible(
-      db,
-      row.messageId,
-      actorPrincipalId,
-      allowedTeams,
-    );
-    return;
-  }
-  if (
-    await assertDraftFileVisible(db, row.id, actorPrincipalId, allowedTeams)
-  ) {
-    return;
-  }
-  if (!row.postId && !row.commentId && row.uploadedById !== actorPrincipalId) {
-    throw new HTTPException(404, { message: "File not found" });
-  }
-}
-
 const getFile = defineQuillsRoute({
   method: "get",
   path: "/files/{fileId}",
   operationId: "getQuillsFile",
   summary: "Get a file and a short-lived download URL",
+  description:
+    "Returns the file's details and a signed download URL. Images open inline; other files download as attachments. A teammate without the `update` permission who belongs to support teams sees message files only from conversations and tickets of those teams, and unattached files only when they uploaded them. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   params: fileParams,
   response: file.extend({
-    downloadUrl: z.string(),
-    downloadExpiresAt: responseTimestamp,
+    downloadUrl: z.string().openapi({
+      description:
+        "A signed URL that downloads the file until downloadExpiresAt",
+      example:
+        "https://storage.example.com/files/invoice-1042.pdf?X-Amz-Expires=900",
+    }),
+    downloadExpiresAt: responseTimestamp.openapi({
+      description: "When downloadUrl stops working",
+      example: "2026-11-30T14:20:00.000Z",
+    }),
   }),
   responseDescription: "File",
   errors: notFound,
@@ -331,10 +248,17 @@ const openFile = defineQuillsRoute({
   path: "/files/{fileId}/opened",
   operationId: "createQuillsFilesOpened",
   summary: "Count an open of a file",
+  description:
+    "Adds one to the file's open counter and returns the new count. Not idempotent: each call counts. The same team visibility applies as for GET /files/{fileId}. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   params: fileParams,
-  response: z.object({ openCount: z.number() }),
+  response: z.object({
+    openCount: z.number().openapi({
+      description: "How many times the file was opened, including this call",
+      example: 3,
+    }),
+  }),
   responseDescription: "Open count",
   errors: notFound,
   event: { none: "A usage counter, not a change to the file" },

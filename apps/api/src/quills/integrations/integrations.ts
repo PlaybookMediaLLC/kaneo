@@ -25,15 +25,24 @@ import {
 } from "./connect";
 
 // Credentials live encrypted in integrations.secrets; no route selects that column.
-const errors = { 403: "Insufficient permission", 404: "Integration not found" };
+const errors = {
+  403: "The caller lacks the required permission, or the API key lacks its scope",
+  404: "No integration with this ID in the workspace",
+};
 
 const listIntegrations = defineQuillsRoute({
   method: "get",
   path: "/integrations",
   operationId: "listQuillsIntegrations",
   summary: "List connected integrations",
+  description:
+    "Lists the workspace's provider connections, ordered by provider key, at most 100. Credentials are never returned. Requires the `read` permission.",
   action: "read",
-  response: z.object({ integrations: z.array(integrationSummary) }),
+  response: z.object({
+    integrations: z.array(integrationSummary).openapi({
+      description: "Connections, ordered by `integrationType`.",
+    }),
+  }),
   responseDescription: "Connections without their credentials",
   errors: { 403: errors[403] },
   handler: async ({ db }) => ({
@@ -53,19 +62,45 @@ const listCatalog = defineQuillsRoute({
   operationId: "listQuillsIntegrationCatalog",
   summary: "List the integration catalog",
   description:
-    "Static provider metadata. `available` says whether this build can connect the provider; `events` lists the event types it delivers.",
+    "Lists the providers that this build knows, with static metadata: the same for every workspace, and it does not say whether a provider is connected (see `listQuillsIntegrations`). Providers that this build can connect come first, then providers listed as not available yet. Requires the `read` permission.",
   action: "read",
   response: z.object({
-    providers: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        category: z.string(),
-        description: z.string(),
-        available: z.boolean(),
-        events: z.array(z.string()),
+    providers: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description:
+              "Provider key. It is the `integrationType` of a connection to this provider.",
+            example: "slack",
+          }),
+          name: z.string().openapi({
+            description: "Display name of the provider.",
+            example: "Slack",
+          }),
+          category: z.string().openapi({
+            description:
+              "Provider group: `automation`, `notifications`, `issue_tracking`, `support_crm` or `user_data`.",
+            example: "notifications",
+          }),
+          description: z.string().openapi({
+            description:
+              "One sentence about what the connection does. `Not available in this build.` for a provider that cannot be connected yet.",
+          }),
+          available: z.boolean().openapi({
+            description:
+              "True when this build can connect the provider. False for a provider listed for later.",
+          }),
+          events: z.array(z.string()).openapi({
+            description:
+              "Event types that the provider can deliver: `post.created`, `post.status_changed` and `comment.created`. Empty for a provider that only reads data (CRM lookups, Segment) or is not available.",
+            example: ["post.created", "post.status_changed", "comment.created"],
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "The known providers: those this build can connect first, then those not available yet",
       }),
-    ),
   }),
   responseDescription: "The catalog",
   errors: { 403: errors[403] },
@@ -77,17 +112,46 @@ const getIntegration = defineQuillsRoute({
   path: "/integrations/{integrationId}",
   operationId: "getQuillsIntegration",
   summary: "Get an integration with its event mappings and channels",
+  description:
+    "Returns one connection with its delivery health, the event types that it sends to the connection itself, and its channels (targets inside the provider account), ordered by channel, then event type. Credentials are never returned. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   response: z.object({
-    integration: integrationSummary.extend({
-      lastOutboundAt: z.string().nullable(),
-      lastError: z.string().nullable(),
-      lastErrorAt: z.string().nullable(),
-      errorCount: z.number(),
+    integration: integrationSummary
+      .extend({
+        lastOutboundAt: z.string().nullable().openapi({
+          description:
+            "When the last delivery to the provider succeeded (ISO 8601, UTC). Null when none has succeeded yet.",
+          example: "2026-11-30T14:05:00.000Z",
+        }),
+        lastError: z.string().nullable().openapi({
+          description:
+            "Fixed, human-readable text of the last failed delivery. Provider responses never appear here. Null after a successful delivery.",
+          example: "The provider rejected the saved credentials.",
+        }),
+        lastErrorAt: z.string().nullable().openapi({
+          description:
+            "When the last delivery failed (ISO 8601, UTC). Null after a successful delivery.",
+          example: "2026-11-30T14:05:00.000Z",
+        }),
+        errorCount: z.number().openapi({
+          description:
+            "Failed deliveries since the last successful one or the last reconnect.",
+          example: 0,
+        }),
+      })
+      .openapi({
+        description:
+          "The connection, without credentials, with its delivery health, event mappings and channels",
+      }),
+    eventMappings: z.array(eventState).openapi({
+      description:
+        "Event types sent to the connection itself (for example a webhook URL), each on or off. Channel mappings are in `channels`.",
     }),
-    eventMappings: z.array(eventState),
-    channels: z.array(channelView),
+    channels: z.array(channelView).openapi({
+      description:
+        "Targets inside the provider account, such as a Slack channel or a GitHub repository. Empty for a provider that sends to its connection.",
+    }),
   }),
   responseDescription: "The connection without its credentials",
   errors,
@@ -131,20 +195,41 @@ const updateIntegration = defineQuillsRoute({
   operationId: "updateQuillsIntegration",
   summary: "Enable or pause an integration and set its event mappings",
   description:
-    "`eventMappings` turn event types on or off for the connection itself (the default target). A paused integration delivers nothing.",
+    "Pauses or resumes a connection and turns event types on or off for the connection itself (the default target). Send at least one field. A paused integration sends no deliveries and its provider webhooks are refused. An event type that the provider does not deliver is refused. Channel mappings are unchanged. Records an `integration.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   body: z
     .object({
-      enabled: z.boolean().optional(),
+      enabled: z.boolean().optional().openapi({
+        description:
+          "True sets the status to `active`, false to `paused`. Omitted: the status stays.",
+      }),
       eventMappings: z
-        .array(z.object({ eventType: deliveredEvent, enabled: z.boolean() }))
+        .array(
+          z.object({
+            eventType: deliveredEvent.openapi({
+              description: "Event type to turn on or off.",
+              example: "post.created",
+            }),
+            enabled: z.boolean().openapi({
+              description: "True sends this event type; false stops it.",
+            }),
+          }),
+        )
         .min(1)
         .max(20)
-        .optional(),
+        .optional()
+        .openapi({
+          description:
+            "Event types to set for the connection itself. Listed types are created or updated; unlisted ones keep their state. When a type appears twice, the last entry wins. Omitted: no change.",
+        }),
     })
     .refine((value) => Object.keys(value).length > 0, "Nothing to update"),
-  response: z.object({ integration: integrationSummary }),
+  response: z.object({
+    integration: integrationSummary.openapi({
+      description: "The connection after the update.",
+    }),
+  }),
   responseDescription: "The updated connection",
   errors,
   event: ({ params }) => ({
@@ -190,10 +275,14 @@ const deleteIntegration = defineQuillsRoute({
   operationId: "deleteQuillsIntegration",
   summary: "Disconnect an integration",
   description:
-    "Deletes the connection, its credentials, event mappings and external links. Queued deliveries are cancelled. The sync history rows stay as evidence, but no route lists them without the connection.",
+    "Deletes the connection, its credentials, event mappings and external links. Queued deliveries are cancelled. The sync history rows stay as evidence, but no route lists them without the connection. Nothing is sent to the provider: remove any webhook there yourself. Records an `integration.deleted` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
-  response: z.object({ deleted: z.boolean() }),
+  response: z.object({
+    deleted: z.boolean().openapi({
+      description: "Always true. A missing integration gives 404.",
+    }),
+  }),
   responseDescription: "Integration deleted",
   errors,
   event: ({ params }) => ({

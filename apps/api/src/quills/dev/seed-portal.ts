@@ -103,7 +103,7 @@ export async function seedPortal(reset = false) {
     .insert(workspaceTable)
     .values({
       id: WORKSPACE_ID,
-      name: "Quills Portal Demo",
+      name: "Albus Portal Demo",
       slug: WORKSPACE_ID,
       metadata: JSON.stringify({ fixture: FIXTURE }),
       createdAt: new Date(),
@@ -159,7 +159,7 @@ export async function seedPortal(reset = false) {
             primaryForeground: "oklch(1 0 0)",
           },
         }),
-        headerDisplayName: "Quills Portal Demo",
+        headerDisplayName: "Albus Portal Demo",
       });
       await changed("settings.portal_updated", "settings", WORKSPACE_ID);
       await changed("settings.branding_updated", "settings", WORKSPACE_ID);

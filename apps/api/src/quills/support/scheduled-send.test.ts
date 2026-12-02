@@ -63,7 +63,7 @@ async function send(
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
-describe.skipIf(!url)("Quills undo send & scheduled send (#323)", () => {
+describe.skipIf(!url)("Albus undo send & scheduled send (#323)", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

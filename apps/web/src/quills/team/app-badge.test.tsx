@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe("AppBadge", () => {
-  it("adds the Kaneo inbox and the Quills activity, and clears on leave", async () => {
+  it("adds the Kaneo inbox and the Albus activity, and clears on leave", async () => {
     mockApi().reply(getNotificationUnreadCountFixture.ok({ count: 4 }));
     const view = renderComponent(
       <AppBadge workspaceId="workspace_1" viewer={viewer} quills />,
@@ -48,7 +48,7 @@ describe("AppBadge", () => {
     expect(invoke).toHaveBeenLastCalledWith(...badge(null));
   });
 
-  it("counts the Kaneo inbox only without Quills access", async () => {
+  it("counts the Kaneo inbox only without Albus access", async () => {
     const api = mockApi();
     renderComponent(
       <AppBadge workspaceId="workspace_1" viewer={viewer} quills={false} />,

@@ -11,7 +11,6 @@ import { files } from "../../database/quills/schema/files";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
   conflict,
-  errors,
   findConversation,
   notFound,
 } from "../support/conversation-model";
@@ -23,15 +22,41 @@ import {
 } from "../support/message-model";
 
 const redactParams = z.object({
-  conversationId: flexibleToTypeIdSchema("conversation"),
-  messageId: flexibleToTypeIdSchema("conversation_msg"),
+  conversationId: flexibleToTypeIdSchema("conversation").openapi({
+    description: "The conversation that holds the message.",
+    example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
+  }),
+  messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+    description: "The message to redact.",
+    example: "conversation_msg_01m8rxfrbhfzr9r83t8d2n37cb",
+  }),
 });
 
 const redactBody = z.object({
-  mode: z.enum(["text", "attachments", "both"]),
-  replacement: z.string().trim().min(1).max(200).optional(),
-  attachmentIds: z.array(flexibleToTypeIdSchema("file")).max(50).optional(),
-  reason: z.string().trim().min(1).max(200),
+  mode: z.enum(["text", "attachments", "both"]).openapi({
+    description:
+      "What to redact. `text`: replace the message text with `replacement`, drop its rich text and translations, and delete the conversation's cached summary. `attachments`: delete the attachments named in `attachmentIds`, or all of them. `both`: both.",
+    example: "text",
+  }),
+  replacement: z.string().trim().min(1).max(200).optional().openapi({
+    description:
+      "The text that replaces the message content, for `text` and `both`. Default `[Redacted]`.",
+    example: "[Card number removed]",
+  }),
+  attachmentIds: z
+    .array(flexibleToTypeIdSchema("file"))
+    .max(50)
+    .optional()
+    .openapi({
+      description:
+        "The attachment files to delete, for `attachments` and `both`. Leave it out or send an empty list to delete every attachment of the message.",
+      example: ["file_01m8rxfrbhfzr9r83t8d2n37cb"],
+    }),
+  reason: z.string().trim().min(1).max(200).openapi({
+    description:
+      "Why the message is redacted. Stored on the message with the redacting teammate and time.",
+    example: "Customer shared a full card number",
+  }),
 });
 
 async function refreshConversationPreview(
@@ -54,17 +79,30 @@ const redactMessage = defineQuillsRoute({
   operationId: "redactQuillsConversationMessage",
   summary: "Redact sensitive text or attachments from a message",
   description:
-    "Surgically scrubs message text, rich JSON, translations, conversation summaries/embeddings, and/or attached files (queuing storage deletion) while keeping the conversation thread intact.",
+    "Surgically scrubs message text, rich JSON, translations, conversation summaries/embeddings, and/or attached files (queuing storage deletion) while keeping the conversation thread intact. Works on customer messages, teammate replies and internal notes, but not on system notices. Redacting the text of a visible message also refreshes the conversation's last-message preview. The change cannot be undone. Records a `message.redacted` event. Requires the `update` permission.",
   action: "update",
   params: redactParams,
   body: redactBody,
   response: z.object({
-    message: messageSchema,
-    removedFiles: z.number().int().min(0),
-    clearedSummary: z.boolean(),
+    message: messageSchema.openapi({
+      description: "The message after redaction.",
+    }),
+    removedFiles: z.number().int().min(0).openapi({
+      description:
+        "Attachment files deleted. Their stored objects are removed after the request commits.",
+      example: 1,
+    }),
+    clearedSummary: z.boolean().openapi({
+      description:
+        "True when a cached conversation summary was deleted because the text was redacted.",
+      example: true,
+    }),
   }),
   responseDescription: "The redacted message and scrub counts",
-  errors,
+  errors: {
+    404: "The conversation does not exist, or the message does not exist in it or is deleted",
+    409: "The message is a system notice, which cannot be redacted",
+  },
   event: ({ params, body }) => ({
     type: "message.redacted",
     entityType: "conversation_message",

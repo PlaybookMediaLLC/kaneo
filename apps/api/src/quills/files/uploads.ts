@@ -25,8 +25,7 @@ const upload = <
     path: d.path,
     operationId: d.operationId,
     summary: d.summary,
-    description:
-      "Returns a presigned PUT for a server-chosen key in the caller's workspace. Register the upload afterwards; an unregistered upload is not a reference.",
+    description: `Returns a presigned PUT URL for a server-chosen key in the caller's workspace; upload the file there, then register it. An unregistered upload is not a reference. Writes nothing. Requires the \`${d.action}\` permission.`,
     action: d.action,
     body: uploadRequest(d.purposes),
     response: uploadResponse,

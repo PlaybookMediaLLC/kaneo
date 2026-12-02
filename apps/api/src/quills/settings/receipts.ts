@@ -49,18 +49,33 @@ const undo = defineQuillsRoute({
   operationId: "createQuillsSettingsReceiptsUndo",
   summary: "Undo a settings change",
   description:
-    "Restores the values that a settings update changed. receiptId is the update's receiptId. 409 when the change was already undone, when a later change or undo in the area touched the same field, when a field no longer holds the value the change wrote, or when the receipt came in with a workspace import.",
+    "Restores the values that one settings update changed, from the receiptId that the update returned. Undo runs once per receipt. 409 when the change was already undone, when a later change or undo in the area touched the same field, when a field no longer holds the value the change wrote, or when the receipt came in with a workspace import. Requires the `manage_settings` permission. Records a `settings.undone` event whose receipt reverses this one.",
   action: "manage_settings",
-  params: z.object({ receiptId: flexibleToTypeIdSchema("audit") }),
+  params: z.object({
+    receiptId: flexibleToTypeIdSchema("audit").openapi({
+      description: "The receiptId that the settings update returned",
+      example: "audit_01m8rxxee8esga9vd9jq97tmqv",
+    }),
+  }),
   response: z.object({
-    id: z.string(),
-    area: z.string(),
-    undoneAt: responseTimestamp,
+    id: z.string().openapi({
+      description: "The receipt that was undone",
+      example: "audit_01m8rxxee8esga9vd9jq97tmqv",
+    }),
+    area: z.string().openapi({
+      description:
+        "The settings area of the change: portal, branding, widget, developer or labs",
+      example: "branding",
+    }),
+    undoneAt: responseTimestamp.openapi({
+      description: "When the change was undone",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
   }),
   responseDescription: "The undone change",
   errors: {
-    404: "Settings receipt not found",
-    409: "The change cannot be undone",
+    404: "No settings update has this receipt ID",
+    409: "The change was already undone, changed since, or came with a workspace import",
   },
   // The reversed receipt goes only into the new audit row, so a later undo sees this one.
   event: ({ params }, _result, raw) => ({
@@ -72,7 +87,7 @@ const undo = defineQuillsRoute({
   handler: async ({ db, params, workspaceId }) => {
     // Every settings write locks this row too, so writes and undos run one at a time.
     const [row] = await db.select().from(settings).limit(1).for("update");
-    if (!row) throw new Error("Quills settings were not initialized");
+    if (!row) throw new Error("Albus settings were not initialized");
     const [entry] = await db
       .select({
         eventType: auditLog.eventType,

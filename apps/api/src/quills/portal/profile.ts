@@ -18,12 +18,35 @@ const avatarUrl = async (row: {
 // The Kaneo account (its email, password and sessions) belongs to Kaneo and is never changed here.
 
 const profile = z.object({
-  linked: z.boolean(),
-  principalId: z.string().nullable(),
-  customerId: z.string().nullable(),
-  name: z.string(),
-  email: z.string(),
-  avatarUrl: z.string().nullable(),
+  linked: z.boolean().openapi({
+    description:
+      "Whether the account has a customer profile in this workspace. False until the account first acts here.",
+    example: true,
+  }),
+  principalId: z.string().nullable().openapi({
+    description:
+      "The caller's principal ID in this workspace. Null until linked.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  customerId: z.string().nullable().openapi({
+    description:
+      "The caller's customer ID in this workspace. Null until linked.",
+    example: "user_01m8rxfrbhfzr9r84qkepvgcsq",
+  }),
+  name: z.string().openapi({
+    description:
+      "The profile's display name; the account name until the profile has its own",
+    example: "Jane Doe",
+  }),
+  email: z.string().openapi({
+    description: "The account's email address",
+    example: "jane@example.com",
+  }),
+  avatarUrl: z.string().nullable().openapi({
+    description:
+      "The avatar: a short-lived URL for an uploaded image, else an http or https image URL. Null when none is set.",
+    example: "https://cdn.example.com/avatars/jane.png",
+  }),
 });
 
 const getProfile = defineQuillsRoute({
@@ -33,7 +56,7 @@ const getProfile = defineQuillsRoute({
   operationId: "getQuillsCustomerProfile",
   summary: "Get the caller's customer profile",
   description:
-    "linked is false until the account first acts in this workspace; name and email then come from the account.",
+    "Returns the signed-in caller's customer profile in this workspace. The caller authenticates with their session cookie. linked is false until the account first acts in this workspace; name and email then come from the account. Answers 404 while the portal is off.",
   action: "read",
   response: profile,
   responseDescription: "The caller's customer profile",
@@ -70,11 +93,16 @@ const updateProfile = defineQuillsRoute({
   operationId: "updateQuillsCustomerProfile",
   summary: "Update the caller's customer profile",
   description:
-    "Creates the profile when the account has none here. Changes the name in this workspace only.",
+    "Sets the display name of the signed-in caller's customer profile, in this workspace only; the account is not changed. The caller authenticates with their session cookie; creates the caller's customer profile when missing. Records a `customer.profile_updated` event. Limited to 30 attempts per client IP and workspace per 10 minutes.",
   action: "update",
   // Each unlink and update can create a new profile; bound how often one client can do it.
   rateLimit: { limit: 30, windowSeconds: 600 },
-  body: z.object({ name: z.string().trim().min(2).max(100) }),
+  body: z.object({
+    name: z.string().trim().min(2).max(100).openapi({
+      description: "The new display name, trimmed",
+      example: "Jane Doe",
+    }),
+  }),
   response: profile,
   responseDescription: "The caller's customer profile",
   event: (_input, result) => ({
@@ -111,10 +139,16 @@ const unlinkProfile = defineQuillsRoute({
   operationId: "unlinkQuillsCustomerProfile",
   summary: "Unlink the caller's customer profile",
   description:
-    "Removes the link between the account and its customer profile here. The profile, its history and the account stay.",
+    "Removes the link between the signed-in account and its customer profile in this workspace. The profile, its history and the account stay; the account's next action here creates a new profile. The caller authenticates with their session cookie. Records a `customer.profile_unlinked` event when a link was removed. Limited to 30 attempts per client IP and workspace per 10 minutes.",
   action: "delete",
   rateLimit: { limit: 30, windowSeconds: 600 },
-  response: z.object({ changed: z.boolean() }),
+  response: z.object({
+    changed: z.boolean().openapi({
+      description:
+        "Whether a link was removed. False when the account had no profile here.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a link was removed",
   event: ({ workspaceId }, result) =>
     result.changed && {
@@ -144,12 +178,24 @@ const avatar = defineQuillsRoute({
   operationId: "getQuillsCustomerAvatar",
   summary: "Get a customer's avatar URL",
   description:
-    "JSON instead of the source's redirect. Only http(s) URLs are returned.",
+    "Returns the avatar URL of a customer who is a person of this portal. Needs no credential. Answers with JSON rather than a redirect. An uploaded avatar comes as a short-lived URL; otherwise only an http or https image URL is returned. Answers 404 while the portal is off.",
   action: "read",
-  params: z.object({ customerId: flexibleToTypeIdSchema("user") }),
-  response: z.object({ url: z.string().nullable() }),
+  params: z.object({
+    customerId: flexibleToTypeIdSchema("user").openapi({
+      description: "The customer ID",
+      example: "user_01m8rxfrbhfzr9r84qkepvgcsq",
+    }),
+  }),
+  response: z.object({
+    url: z.string().nullable().openapi({
+      description: "The avatar URL. Null when the customer has no avatar.",
+      example: "https://cdn.example.com/avatars/jane.png",
+    }),
+  }),
   responseDescription: "The avatar URL, or null",
-  errors: { 404: "Customer not found" },
+  errors: {
+    404: "No customer with this ID has a principal in this workspace",
+  },
   handler: async ({ db, params }) => {
     await requirePortal(db);
     const [row] = await db

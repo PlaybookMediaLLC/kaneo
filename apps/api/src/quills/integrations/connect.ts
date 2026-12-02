@@ -27,14 +27,39 @@ const text = (value: unknown) => (typeof value === "string" ? value : null);
 /** An integration without credentials. `config` holds only the display name and a non-secret account label. */
 export const integrationSummary = z
   .object({
-    id: z.string(),
-    integrationType: z.string(),
-    status: z.string(),
-    workspaceName: z.string().nullable(),
-    account: z.string().nullable(),
-    connectedAt: z.string().nullable(),
+    id: z.string().openapi({
+      description: "Integration ID.",
+      example: "integration_01m8rxs5z7e8mtfnhk1f9zhgnz",
+    }),
+    integrationType: z.string().openapi({
+      description:
+        "Provider key from the integration catalog, such as `github`, `slack`, `azure_devops` or `zapier`. A workspace has at most one connection per provider.",
+      example: "github",
+    }),
+    status: z.string().openapi({
+      description:
+        "Connection state. `active`: sends deliveries and accepts the provider's signed webhooks. `paused`: sends and accepts nothing (set by a teammate, or on an archive import).",
+      example: "active",
+    }),
+    workspaceName: z.string().nullable().openapi({
+      description:
+        "Display name of the connected provider account, such as the Slack workspace or Freshdesk help desk name. Webhook-URL providers use the provider name. Null when none was recorded.",
+      example: "Acme Corp",
+    }),
+    account: z.string().nullable().openapi({
+      description:
+        "Non-secret label of the connected account, such as the webhook host, the Freshdesk help desk host or the provider login. Null when the provider has none.",
+      example: "acme-corp",
+    }),
+    connectedAt: z.string().nullable().openapi({
+      description:
+        "When the current installation was connected (ISO 8601, UTC). A reconnect sets a new time and starts a new installation. Null when the connection was never completed.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
   })
-  .openapi("QuillsIntegrationSummary");
+  .openapi("QuillsIntegrationSummary", {
+    description: "An integration connection without credentials",
+  });
 export const summary = (row: SummaryRow) => ({
   id: row.id,
   integrationType: row.integrationType,
@@ -44,10 +69,14 @@ export const summary = (row: SummaryRow) => ({
   connectedAt: row.connectedAt?.toISOString() ?? null,
 });
 
-export const connected = z.object({ integration: integrationSummary });
+export const connected = z.object({
+  integration: integrationSummary.openapi({
+    description: "The saved connection, without its credentials.",
+  }),
+});
 export const connectErrors = {
-  403: "Insufficient permission",
-  409: "Set NOTIFICATION_SECRET_ENCRYPTION_KEY first",
+  403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+  409: "The server has no NOTIFICATION_SECRET_ENCRYPTION_KEY, so it cannot store credentials encrypted",
 };
 export const connectedEvent = (
   _input: unknown,
@@ -105,7 +134,10 @@ export async function connect(
 }
 
 export const integrationParams = z.object({
-  integrationId: flexibleToTypeIdSchema("integration"),
+  integrationId: flexibleToTypeIdSchema("integration").openapi({
+    description: "Integration ID (a TypeID; the bare UUID is also accepted).",
+    example: "integration_01m8rxs5z7e8mtfnhk1f9zhgnz",
+  }),
 });
 
 /** A connection of this workspace. 404 otherwise. */
@@ -157,4 +189,9 @@ export function ntfyTopic(url: string) {
   return topic;
 }
 
-export const webhookBody = z.object({ webhookUrl: z.url().max(2048) });
+export const webhookBody = z.object({
+  webhookUrl: z.url().max(2048).openapi({
+    description:
+      "Webhook URL that receives the deliveries. Stored encrypted and never returned.",
+  }),
+});

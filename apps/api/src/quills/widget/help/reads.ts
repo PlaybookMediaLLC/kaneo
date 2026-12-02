@@ -27,7 +27,14 @@ import {
 // content gated to their segments. A locale that is not enabled reads the default locale, as the
 // widget sends its own UI locale.
 
-const missing = { 404: "Help center, category or article not found" };
+const missing = {
+  404: "The help center or widget is off, the caller may not open a private portal, or the category or article is not visible",
+};
+const localeField = z.string().openapi({
+  description:
+    "The help center locale the content is in: the requested locale when enabled, else the default locale",
+  example: "en",
+});
 
 const categories = defineQuillsRoute({
   audience: "widget",
@@ -36,11 +43,15 @@ const categories = defineQuillsRoute({
   path: "/widget/help/categories",
   operationId: "listQuillsWidgetHelpCategories",
   summary: "List the help categories for the widget",
+  description:
+    "Lists the public help categories the caller may see, with article counts. Works without a widget session; send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>` to also see content gated to an identified visitor's segments. Needs the help center module and the widget on, and a private portal must admit the caller.",
   action: "read",
   query: z.object({ locale: uiLocale }),
   response: z.object({
-    locale: z.string(),
-    categories: z.array(publicCategory),
+    locale: localeField,
+    categories: z.array(publicCategory).openapi({
+      description: "The visible categories",
+    }),
   }),
   responseDescription: "Public categories with article counts",
   errors: missing,
@@ -63,18 +74,33 @@ const articles = defineQuillsRoute({
   operationId: "listQuillsWidgetHelpArticles",
   summary: "List help articles for the widget",
   description:
-    "All public articles, or the direct articles of one category, in page order. Items leave out the body.",
+    "Lists all public articles, or the direct articles of one category, in page order; paginate with offset and nextOffset. Items leave out the body. Works without a widget session; send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>` to also see content gated to an identified visitor's segments. Needs the help center module and the widget on, and a private portal must admit the caller.",
   action: "read",
   query: z.object({
     locale: uiLocale,
-    categoryId: flexibleToTypeIdSchema("kb_category").optional(),
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+    categoryId: flexibleToTypeIdSchema("kb_category").optional().openapi({
+      description:
+        "Lists only the direct articles of this category. Omit for all public articles.",
+      example: "kb_category_01m8rxfrbhfzr9r83a29m5ke14",
+    }),
+    offset: z.coerce.number().int().min(0).max(100000).default(0).openapi({
+      description: "Number of articles to skip; pass the previous nextOffset",
+      example: 0,
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+      description: "Maximum number of articles to return",
+      example: 50,
+    }),
   }),
   response: z.object({
-    locale: z.string(),
-    articles: z.array(articleSummary),
-    nextOffset: z.number().nullable(),
+    locale: localeField,
+    articles: z.array(articleSummary).openapi({
+      description: "One page of articles, in page order",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description: "The offset of the next page. Null on the last page.",
+      example: 50,
+    }),
   }),
   responseDescription: "A page of articles",
   errors: missing,
@@ -117,19 +143,27 @@ const article = defineQuillsRoute({
   operationId: "getQuillsWidgetHelpArticle",
   summary: "Get a help article for the widget by ID or slug",
   description:
-    "`ref` is an article TypeID or slug. Without a published translation in the locale the article comes in the default locale; `locale` names the one used. `helpful` is the visitor's own vote.",
+    "Returns one public article with its body. `ref` is an article TypeID or slug. Without a published translation in the locale the article comes in the default locale; `locale` names the one used. `helpful` is the visitor's own vote. Works without a widget session; send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>` to also see content gated to an identified visitor's segments. Needs the help center module and the widget on, and a private portal must admit the caller.",
   action: "read",
   params: z.object({
     ref: z
       .string()
       .min(1)
       .max(200)
-      .regex(/^[a-z0-9][a-z0-9_-]*$/, "Use an article ID or slug"),
+      .regex(/^[a-z0-9][a-z0-9_-]*$/, "Use an article ID or slug")
+      .openapi({
+        description: "The article ID or slug",
+        example: "article_01m8rxfrbhfzr9r837k90wcggm",
+      }),
   }),
   query: z.object({ locale: uiLocale }),
   response: publicArticle.extend({
-    locale: z.string(),
-    helpful: z.boolean().nullable(),
+    locale: localeField,
+    helpful: z.boolean().nullable().openapi({
+      description:
+        "The visitor's own vote: true for helpful, false for not helpful. Null without a vote or a session.",
+      example: null,
+    }),
   }),
   responseDescription: "The article",
   errors: missing,

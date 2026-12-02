@@ -1,6 +1,6 @@
-# Quills desktop app
+# Albus desktop app
 
-The desktop app is a [Tauri 2](https://tauri.app) shell for the Quills web app. It loads the live
+The desktop app is a [Tauri 2](https://tauri.app) shell for the Albus web app. It loads the live
 web app of one server, as [Midday](https://github.com/midday-ai/midday) does. It adds what a
 browser tab cannot do: a Dock badge, native notifications, a browser sign-in for Google, and links
 that open outside the app.
@@ -18,7 +18,7 @@ The command uses a demo stack that already runs. If no stack runs, it starts one
 when you close the app. The first build of the Rust code takes a few minutes. Sign in as
 `portal-demo@example.test`. The password is in `~/.config/kaneo/dev-demo.env`.
 
-The development app has its own name and identifier ("Quills Dev",
+The development app has its own name and identifier ("Albus Dev",
 `io.playbookmedia.quills.desktop.dev`). Thus it never shares cookies or settings with an installed
 app.
 
@@ -106,7 +106,7 @@ request.
 
 ### The badge and the languages
 
-- On macOS, the Dock badge shows the unread Kaneo inbox plus the unread Quills activity of the
+- On macOS, the Dock badge shows the unread Kaneo inbox plus the unread Albus activity of the
   active workspace. The Kaneo sidebar and the teammate app shell show it. In a browser, the badge
   makes no request.
 - The menu, the update dialogs and the server picker use the system language. The app has the
@@ -152,5 +152,5 @@ copies its `latest.json` to the `desktop-latest` release.
   one). Use a host name.
 - A move to a host other than `www.` (for example a new domain) is not followed: enter the new
   address in **Change Server…**.
-- The app picks the language of the system, not the language of the Quills account.
+- The app picks the language of the system, not the language of the Albus account.
 - Windows code signing and a Linux build are not set up. The end-to-end test runs on macOS only.

@@ -172,25 +172,31 @@ function parseWarnings(v: unknown): IdentifyWarning[] | null {
   return list;
 }
 
+/** The `user` field: `{}` when absent, `{ user }` when null or valid, null when malformed or required. */
+function parseUserField(
+  v: unknown,
+  required: boolean,
+): { user?: WidgetUser | null } | null {
+  if (v === null) return { user: null };
+  if (v === undefined) return required ? null : {};
+  const user = parseUser(v);
+  return user ? { user } : null;
+}
+
 function parseIdentifyFields(
   raw: Record<string, unknown>,
   requireUser: boolean,
 ) {
   if (!isBool(raw.success)) return null;
-  let user: WidgetUser | null | undefined;
-  if (raw.user === null) user = null;
-  else if (raw.user !== undefined) {
-    const parsed = parseUser(raw.user);
-    if (!parsed) return null;
-    user = parsed;
-  } else if (requireUser) return null;
+  const user = parseUserField(raw.user, requireUser);
+  if (!user) return null;
   if (raw.error !== undefined && !isStr(raw.error)) return null;
   const warnings =
     raw.warnings === undefined ? undefined : parseWarnings(raw.warnings);
   if (warnings === null) return null;
   return {
     success: raw.success,
-    ...(raw.user !== undefined ? { user } : {}),
+    ...user,
     ...(raw.error !== undefined ? { error: raw.error } : {}),
     ...(warnings !== undefined ? { warnings } : {}),
   };

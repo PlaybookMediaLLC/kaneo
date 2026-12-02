@@ -69,6 +69,10 @@ import {
 import { defineQuillsRoute } from "../framework/define-route";
 import { typingKey } from "../support/customer/model";
 import { portalLinkKey } from "../widget/portal-link";
+import {
+  eraseOrphanedCustomerIdentity,
+  isTeammateAccount,
+} from "./orphaned-identity";
 import { snapshotConversationsIntoDailyStats } from "./stats-snapshot";
 import { getOrCreateDeletedPrincipal, hashSubjectEmail } from "./tombstone";
 
@@ -91,16 +95,6 @@ export type EraseCustomerResult = {
 
 const countRows = (res: { rowCount?: number | null } | unknown[]) =>
   Array.isArray(res) ? res.length : (res.rowCount ?? 0);
-
-async function isTeammateAccount(tx: Database, kaneoUserId: string | null) {
-  if (!kaneoUserId) return false;
-  const [member] = await tx
-    .select({ id: principal.id })
-    .from(principal)
-    .where(eq(principal.kaneoUserId, kaneoUserId))
-    .limit(1);
-  return Boolean(member);
-}
 
 /**
  * Erases a customer across every Quills table in a single workspace-scoped transaction (#329).
@@ -683,64 +677,181 @@ export async function eraseCustomerInTx(
   };
 }
 
+const counted = (what: string, example: number) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .openapi({
+      description: `${what} For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.`,
+      example,
+    });
+const modeDescription =
+  "How the customer's records were erased. `anonymize`: conversations, posts, comments and votes stay, re-attributed to a deleted-user placeholder, with their text replaced by a redaction notice. `delete`: the customer's conversations, posts, comments and votes are permanently deleted; daily reporting totals are kept.";
 export const privacySummarySchema = z.object({
-  mode: z.enum(["anonymize", "delete"]).optional(),
-  conversations: z.number().int().min(0).optional(),
-  messages: z.number().int().min(0).optional(),
-  files: z.number().int().min(0).optional(),
-  posts: z.number().int().min(0).optional(),
-  comments: z.number().int().min(0).optional(),
-  votes: z.number().int().min(0).optional(),
-  tickets: z.number().int().min(0).optional(),
-  surveyResponses: z.number().int().min(0).optional(),
-  aiLogs: z.number().int().min(0).optional(),
-  emailLogs: z.number().int().min(0).optional(),
-  subscriptions: z.number().int().min(0).optional(),
-  exportBytes: z.number().int().min(0).optional(),
-  attachmentCount: z.number().int().min(0).optional(),
+  mode: z
+    .enum(["anonymize", "delete"])
+    .optional()
+    .openapi({
+      description: `Erasures only. ${modeDescription}`,
+      example: "anonymize",
+    }),
+  conversations: counted("Conversations the customer started.", 4),
+  messages: counted(
+    "Conversation messages by the customer or in their conversations (an access export leaves out internal notes).",
+    37,
+  ),
+  files: counted("Files the customer uploaded or that their messages hold.", 3),
+  posts: counted("Feedback posts by the customer.", 2),
+  comments: counted("Post comments by the customer.", 5),
+  votes: counted("Post votes by the customer.", 11),
+  tickets: counted("Tickets the customer requested.", 1),
+  surveyResponses: counted("Survey responses by the customer.", 2),
+  aiLogs: z.number().int().min(0).optional().openapi({
+    description:
+      "Erasures only: AI assistant tool calls and events about the customer or their conversations that were deleted.",
+    example: 12,
+  }),
+  emailLogs: z.number().int().min(0).optional().openapi({
+    description:
+      "Erasures only: email log entries for the customer that were deleted.",
+    example: 6,
+  }),
+  subscriptions: counted(
+    "Post, ticket, changelog and status page subscriptions of the customer.",
+    3,
+  ),
+  exportBytes: z.number().int().min(0).optional().openapi({
+    description: "Completed access exports only: the archive size in bytes.",
+    example: 204800,
+  }),
+  attachmentCount: z.number().int().min(0).optional().openapi({
+    description:
+      "Completed access exports only: attachments included in the archive. Files over 10 MB, and files past a 25 MB total, are left out.",
+    example: 3,
+  }),
 });
 
 export const privacyRequestItemSchema = z.object({
-  id: z.string(),
-  type: z.enum(["erasure", "access"]),
-  mode: z.enum(["anonymize", "delete"]).nullable(),
-  subjectPrincipalId: z.string().nullable(),
-  subjectDigest: z.string().nullable(),
-  status: z.enum(["pending", "running", "completed", "failed"]),
-  requestedByPrincipalId: z.string().nullable(),
-  summary: privacySummarySchema,
-  exportFileName: z.string().nullable(),
-  exportExpiresAt: nullableResponseTimestamp,
-  error: z.string().nullable(),
-  completedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The privacy request ID.",
+    example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  type: z.enum(["erasure", "access"]).openapi({
+    description:
+      "`erasure`: a completed customer erasure, kept as a compliance receipt. `access`: a data access (portability) export of one customer.",
+    example: "access",
+  }),
+  mode: z
+    .enum(["anonymize", "delete"])
+    .nullable()
+    .openapi({
+      description: `${modeDescription} Null for access requests.`,
+      example: null,
+    }),
+  subjectPrincipalId: z.string().nullable().openapi({
+    description:
+      "The customer principal the request is about. Null for erasures, whose receipt keeps no link to the erased customer, and once the principal has been deleted.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  subjectDigest: z.string().nullable().openapi({
+    description:
+      "A SHA-256 hex digest of the customer's trimmed, lowercased email address at the time of the request, so an operator can confirm which address a request covered without storing it. Null when the customer had no email address.",
+    example: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  }),
+  status: z.enum(["pending", "running", "completed", "failed"]).openapi({
+    description:
+      "`pending`: queued. `running`: the export is being built. `completed`: done; an access export is downloadable until `exportExpiresAt`. `failed`: `error` says why. Erasures are always `completed`.",
+    example: "completed",
+  }),
+  requestedByPrincipalId: z.string().nullable().openapi({
+    description:
+      "The principal who made the request: a teammate, or the customer for a portal self-export. Null when unknown or deleted.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  summary: privacySummarySchema.openapi({
+    description: "Counts of what the request erased or exported.",
+  }),
+  exportFileName: z.string().nullable().openapi({
+    description: "Access requests only: the ZIP file name. Null for erasures.",
+    example: "privacy-export-acme-2026-11-30.zip",
+  }),
+  exportExpiresAt: nullableResponseTimestamp.openapi({
+    description:
+      "When a completed access export stops being downloadable: 7 days after it completed. Null otherwise.",
+    example: "2026-12-07T14:05:00.000Z",
+  }),
+  error: z.string().nullable().openapi({
+    description: "Why the request failed. Null unless `status` is `failed`.",
+    example: null,
+  }),
+  completedAt: nullableResponseTimestamp.openapi({
+    description: "When the request completed. Null until then.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the request was made.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 
 const eraseCustomerRoute = defineQuillsRoute({
   method: "post",
   path: "/privacy/erasure",
   operationId: "eraseQuillsCustomer",
-  summary: "Erase a customer's personal data across Quills",
+  summary: "Erase a customer's personal data",
   description:
-    "Requires quills:manage_settings. Removes the customer's PII, attachments, embeddings, logs, and sessions in one transaction, returning a non-PII compliance receipt.",
+    "Erases one customer in a single transaction and returns a compliance receipt that holds no personal data. Deletes the customer's files, conversation summaries, translations and knowledge sources, reactions, mentions, notification preferences, in-app notifications, subscriptions, devices, segment and tag assignments, survey responses, help center article feedback, AI assistant logs, email logs, and finally the customer's principal and sign-in identity. Tickets they requested lose their requester and have their title redacted. Conversations, posts, comments and votes are anonymized or deleted according to `mode`. Teammates cannot be erased this way. The erasure cannot be undone. Records a `privacy.customer_erased` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    principalId: flexibleToTypeIdSchema("principal"),
-    mode: z.enum(["anonymize", "delete"]).default("anonymize"),
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description: "The customer principal to erase.",
+      example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+    }),
+    mode: z
+      .enum(["anonymize", "delete"])
+      .default("anonymize")
+      .openapi({
+        description: `${modeDescription} Default \`anonymize\`.`,
+        example: "anonymize",
+      }),
   }),
   response: z.object({
-    requestId: z.string(),
-    mode: z.enum(["anonymize", "delete"]),
-    subjectDigest: z.string().nullable(),
-    status: z.literal("completed"),
-    summary: privacySummarySchema,
-    completedAt: responseTimestamp,
-    createdAt: responseTimestamp,
+    requestId: z.string().openapi({
+      description:
+        "The ID of the privacy request that keeps this receipt; read it again with `getQuillsPrivacyRequest`.",
+      example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    mode: z
+      .enum(["anonymize", "delete"])
+      .openapi({ description: modeDescription, example: "anonymize" }),
+    subjectDigest: z.string().nullable().openapi({
+      description:
+        "A SHA-256 hex digest of the erased customer's trimmed, lowercased email address. Null when the customer had no email address.",
+      example:
+        "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    }),
+    status: z.literal("completed").openapi({
+      description: "Always `completed`: the erasure ran in this request.",
+      example: "completed",
+    }),
+    summary: privacySummarySchema.openapi({
+      description: "Counts of the records erased or anonymized.",
+    }),
+    completedAt: responseTimestamp.openapi({
+      description: "When the erasure finished.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the receipt was recorded.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
   }),
   responseDescription: "Non-PII compliance receipt for the erased customer",
   errors: {
-    404: "Customer not found",
-    409: "Teammates cannot be erased through customer erasure",
+    404: "No principal with this ID exists in the workspace",
+    409: "The principal is a teammate; teammates are managed through workspace membership",
   },
   event: (_input, result) => ({
     type: "privacy.customer_erased",
@@ -760,6 +871,59 @@ const eraseCustomerRoute = defineQuillsRoute({
     });
   },
 });
+
+/** Resolves an externalId to its customer_identity under the canonical sub -> email advisory locks. */
+async function resolveCustomerByExternalId(tx: Database, externalId: string) {
+  // Canonical lock order: sub -> email -> (quills-privacy-subject ->) customer_identity FOR UPDATE.
+  await lockIdentifyKeys(tx, { sub: externalId });
+
+  const [lookup] = await tx
+    .select({
+      userId: user.id,
+      email: user.email,
+      principalId: principal.id,
+      contactEmail: principal.contactEmail,
+    })
+    .from(user)
+    .leftJoin(principal, eq(principal.userId, user.id))
+    .where(eq(user.externalId, externalId))
+    .limit(1);
+
+  const lockEmail = lookup?.email ?? lookup?.contactEmail ?? null;
+  if (lockEmail) {
+    await lockIdentifyKeys(tx, { email: lockEmail });
+  }
+
+  // Re-read after both advisory locks in case a concurrent identify/link committed before email lock.
+  const [resolved] = await tx
+    .select({
+      userId: user.id,
+      principalId: principal.id,
+    })
+    .from(user)
+    .leftJoin(principal, eq(principal.userId, user.id))
+    .where(eq(user.externalId, externalId))
+    .limit(1);
+  return resolved;
+}
+
+function alreadyErasedOrNotFound(body: {
+  mode: ErasureMode;
+  idempotent: boolean;
+}) {
+  if (!body.idempotent) {
+    throw new HTTPException(404, { message: "Customer not found" });
+  }
+  return {
+    requestId: null,
+    mode: body.mode,
+    subjectDigest: null,
+    status: "already_erased" as const,
+    summary: null,
+    completedAt: null,
+    createdAt: null,
+  };
+}
 
 const eraseCustomerByExternalIdRoute = defineQuillsRoute({
   method: "post",
@@ -805,165 +969,32 @@ const eraseCustomerByExternalIdRoute = defineQuillsRoute({
           },
         }
       : false,
-  handler: async ({ db: tx, actor, body }) =>
-    eraseByExternalIdHandler(tx, actor, body),
+  handler: async ({ db: tx, actor, body }) => {
+    const resolved = await resolveCustomerByExternalId(tx, body.externalId);
+    if (!resolved) return alreadyErasedOrNotFound(body);
+
+    const options = { mode: body.mode, actor };
+    if (resolved.principalId) {
+      return eraseCustomerInTx(tx, resolved.principalId, options);
+    }
+
+    const [matchedUser] = await tx
+      .select({
+        id: user.id,
+        email: user.email,
+        kaneoUserId: user.kaneoUserId,
+      })
+      .from(user)
+      .where(eq(user.id, resolved.userId))
+      .for("update")
+      .limit(1);
+
+    if (!matchedUser) return alreadyErasedOrNotFound(body);
+
+    // Orphaned customer_identity (no principal row yet): enforce teammate guard and scrub email PII.
+    return eraseOrphanedCustomerIdentity(tx, matchedUser, options);
+  },
 });
-
-function alreadyErasedResponse(mode: "anonymize" | "delete") {
-  return {
-    requestId: null,
-    mode,
-    subjectDigest: null,
-    status: "already_erased" as const,
-    summary: null,
-    completedAt: null,
-    createdAt: null,
-  };
-}
-
-async function purgeOrphanedEmailPii(tx: Database, email: string) {
-  await tx
-    .delete(portalInvites)
-    .where(sql`lower(${portalInvites.email}) = ${email}`);
-  const delEmails = await tx
-    .delete(emailLog)
-    .where(sql`lower(${emailLog.address}) = ${email}`)
-    .returning({ id: emailLog.id });
-  await tx
-    .delete(kvStore)
-    .where(
-      and(eq(kvStore.workspaceKey, "_"), eq(kvStore.key, portalLinkKey(email))),
-    );
-  return delEmails.length;
-}
-
-function emptyErasureSummary(
-  mode: "anonymize" | "delete",
-  emailLogs: number,
-): PrivacyRequestSummary {
-  return {
-    mode,
-    conversations: 0,
-    messages: 0,
-    files: 0,
-    posts: 0,
-    comments: 0,
-    votes: 0,
-    tickets: 0,
-    surveyResponses: 0,
-    aiLogs: 0,
-    emailLogs,
-    subscriptions: 0,
-  };
-}
-
-async function eraseOrphanedCustomerIdentity(
-  tx: Database,
-  actor: QuillsActor | undefined,
-  mode: "anonymize" | "delete",
-  matchedUser: {
-    id: typeof user.$inferSelect.id;
-    email: string | null;
-    kaneoUserId: string | null;
-  },
-) {
-  if (await isTeammateAccount(tx, matchedUser.kaneoUserId)) {
-    throw new HTTPException(409, {
-      message:
-        "Teammates, service accounts, and system tombstones cannot be erased through customer erasure",
-    });
-  }
-  const normalizedEmail = matchedUser.email?.trim().toLowerCase() ?? null;
-  const emailHash = hashSubjectEmail(normalizedEmail);
-  const emailLogsCount = normalizedEmail
-    ? await purgeOrphanedEmailPii(tx, normalizedEmail)
-    : 0;
-  if (normalizedEmail) {
-    await scrubCustomerMailboxData(tx, [], [normalizedEmail]);
-  }
-  await tx.delete(user).where(eq(user.id, matchedUser.id));
-  const summary = emptyErasureSummary(mode, emailLogsCount);
-  const completedAt = new Date();
-  const [receipt] = await tx
-    .insert(privacyRequests)
-    .values({
-      type: "erasure",
-      mode,
-      subjectPrincipalId: null,
-      subjectEmailHash: emailHash,
-      status: "completed",
-      requestedByPrincipalId: actor?.principalId ?? null,
-      summary,
-      completedAt,
-    })
-    .returning({
-      id: privacyRequests.id,
-      createdAt: privacyRequests.createdAt,
-    });
-  if (!receipt) throw new Error("Failed to record erasure receipt");
-  return {
-    requestId: receipt.id,
-    mode,
-    subjectDigest: emailHash,
-    status: "completed" as const,
-    summary,
-    completedAt,
-    createdAt: receipt.createdAt,
-  };
-}
-
-async function eraseByExternalIdHandler(
-  tx: Database,
-  actor: QuillsActor | undefined,
-  body: {
-    externalId: string;
-    mode: "anonymize" | "delete";
-    idempotent?: boolean;
-  },
-) {
-  await lockIdentifyKeys(tx, { sub: body.externalId });
-  const [lookup] = await tx
-    .select({
-      userId: user.id,
-      email: user.email,
-      principalId: principal.id,
-      contactEmail: principal.contactEmail,
-    })
-    .from(user)
-    .leftJoin(principal, eq(principal.userId, user.id))
-    .where(eq(user.externalId, body.externalId))
-    .limit(1);
-  const lockEmail = lookup?.email ?? lookup?.contactEmail ?? null;
-  if (lockEmail) await lockIdentifyKeys(tx, { email: lockEmail });
-
-  const [resolved] = await tx
-    .select({ userId: user.id, principalId: principal.id })
-    .from(user)
-    .leftJoin(principal, eq(principal.userId, user.id))
-    .where(eq(user.externalId, body.externalId))
-    .limit(1);
-  if (!resolved) {
-    if (body.idempotent) return alreadyErasedResponse(body.mode);
-    throw new HTTPException(404, { message: "Customer not found" });
-  }
-  if (resolved.principalId) {
-    return eraseCustomerInTx(tx, resolved.principalId, {
-      mode: body.mode,
-      actor: actor ?? null,
-    });
-  }
-  const [matchedUser] = await tx
-    .select({ id: user.id, email: user.email, kaneoUserId: user.kaneoUserId })
-    .from(user)
-    .where(eq(user.id, resolved.userId))
-    .for("update")
-    .limit(1);
-  if (!matchedUser) {
-    if (body.idempotent) return alreadyErasedResponse(body.mode);
-    throw new HTTPException(404, { message: "Customer not found" });
-  }
-  return eraseOrphanedCustomerIdentity(tx, actor, body.mode, matchedUser);
-}
 
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...eraseCustomerRoute)

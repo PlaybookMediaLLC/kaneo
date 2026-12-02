@@ -24,12 +24,16 @@ const sitemap = defineQuillsRoute({
   operationId: "getQuillsPublicHelpCenterSitemap",
   summary: "Get the public help-center sitemap",
   description:
-    "Sitemap XML of the home pages, collections and articles in every enabled locale, with the other locales of each page as hreflang alternates. 404 when indexing or the sitemap is off. At most 50,000 URLs.",
+    "Returns the sitemap XML of the help center's home pages, collections and articles in every enabled locale, with the other locales of each page as hreflang alternates. No sign-in is needed; the sitemap is built as an anonymous visitor sees the help center, so gated content never appears. URLs are absolute portal URLs. Answers 404 when the help center is off, or search-engine indexing or the sitemap is turned off. At most 50,000 URLs.",
   action: "read",
   raw: "application/xml",
-  response: z.string(),
+  response: z.string().openapi({
+    description: "Sitemap protocol XML document (`urlset`)",
+  }),
   responseDescription: "The sitemap document",
-  errors: { 404: "Help center or sitemap not found" },
+  errors: {
+    404: "The help center is off, or indexing or the sitemap is turned off",
+  },
   handler: async ({ db, caller, workspaceId }) => {
     const base = await openHelpCenter(db, caller, "portal", undefined, {
       anonymous: true,

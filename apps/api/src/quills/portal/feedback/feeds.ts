@@ -127,13 +127,17 @@ const feed = defineQuillsRoute({
   operationId: "getQuillsPublicChangelogFeed",
   summary: "Get the changelog RSS feed",
   description:
-    "RSS 2.0 with the 50 newest published entries that an anonymous visitor may see; empty on a private portal; 404 while the portal changelog tab is off. Links point to the portal pages of the web app (/portal/{workspaceId}). The source's /changelog/feed, /changelog/rss and /changelog/rss.xml.",
+    "Returns an RSS 2.0 feed of the 50 newest published changelog entries that an anonymous visitor may see, newest first by the shown date; each item's description is the entry text without markup, cut to 500 characters. The feed has no items on a private portal. Links point to the portal pages of the web app (/portal/{workspaceId}). Public: needs no credential. Limited to 30 requests per minute per client IP and workspace.",
   action: "read",
   rateLimit: { limit: 30, windowSeconds: 60 },
   raw: "application/rss+xml",
-  response: z.string(),
+  response: z.string().openapi({
+    description: "RSS 2.0 XML document",
+    example:
+      '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0">...</rss>',
+  }),
   responseDescription: "The RSS document",
-  errors: { 404: "The portal changelog tab is off" },
+  errors: { 404: "The portal's changelog tab is off, or the portal is off" },
   handler: async ({ db, workspaceId }) => {
     if (!navTabs(await requirePortal(db)).changelog)
       throw notFound("Changelog");
@@ -178,11 +182,15 @@ const sitemap = defineQuillsRoute({
   operationId: "getQuillsPublicSitemap",
   summary: "Get the portal sitemap",
   description:
-    "Sitemap XML of the portal home, the boards, posts and changelog entries that an anonymous visitor may see: at most 10,000 posts (newest created first) and 1,000 entries (none while the portal changelog tab is off). Empty on a private portal.",
+    "Returns sitemap XML of the portal home, the boards, posts and changelog entries that an anonymous visitor may see: at most 10,000 unmerged posts (newest created first) and 1,000 entries (none while the portal changelog tab is off). Posts and entries carry their last update date. Empty on a private portal; 404 while the portal is off. Public: needs no credential. Limited to 30 requests per minute per client IP and workspace.",
   action: "read",
   rateLimit: { limit: 30, windowSeconds: 60 },
   raw: "application/xml",
-  response: z.string(),
+  response: z.string().openapi({
+    description: "Sitemap protocol XML document",
+    example:
+      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">...</urlset>',
+  }),
   responseDescription: "The sitemap document",
   handler: async ({ db, workspaceId }) => {
     const viewer = await anonymous(db);

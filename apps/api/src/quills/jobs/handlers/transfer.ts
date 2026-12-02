@@ -74,7 +74,7 @@ async function initiatorProjects(workspaceId: string, userId: string | null) {
 
 /** Never store a raw storage or database error on the run; operators get its name in the log. */
 const unexpected = (what: string, runId: string) => (error: unknown) => {
-  console.error(`Quills ${what} run failed`, {
+  console.error(`Albus ${what} run failed`, {
     runId,
     name: (error as Error | null)?.name,
   });
@@ -321,7 +321,7 @@ async function runImport(
     const projects = await initiatorProjects(workspaceId, run.userId);
     if (!projects)
       return {
-        error: "The teammate who started this import can no longer read Quills",
+        error: "The teammate who started this import can no longer read Albus",
       };
     if (!run.key) return { error: "The uploaded file is missing" };
     const read = readRecords(

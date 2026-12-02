@@ -241,7 +241,7 @@ const act = (
     idempotencyKey: key,
   });
 
-describe.skipIf(!url)("Quills integration delivery", () => {
+describe.skipIf(!url)("Albus integration delivery", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

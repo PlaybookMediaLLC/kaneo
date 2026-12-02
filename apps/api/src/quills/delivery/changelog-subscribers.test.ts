@@ -43,7 +43,7 @@ const call = (path: string, method = "GET", body?: object) =>
     body: body && JSON.stringify(body),
   });
 
-describe.skipIf(!url)("Quills changelog subscriber import", () => {
+describe.skipIf(!url)("Albus changelog subscriber import", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await h.start(pool, url!);

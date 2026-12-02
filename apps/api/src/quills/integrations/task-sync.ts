@@ -19,33 +19,38 @@ const inProgressDescription =
   "The post status that a linked post gets when its linked task moves to an in-progress column. Null: no change.";
 
 export const taskSyncInput = z.object({
-  statusOnTaskDone: flexibleToTypeIdSchema("post_status")
-    .nullable()
-    .openapi({ description: doneDescription }),
+  statusOnTaskDone: flexibleToTypeIdSchema("post_status").nullable().openapi({
+    description: doneDescription,
+    example: "post_status_01m8rxs5z8e8mtfnjpm7daknbw",
+  }),
   statusOnTaskPlanned: flexibleToTypeIdSchema("post_status")
     .nullable()
     .optional()
-    .openapi({ description: plannedDescription }),
+    .openapi({
+      description: plannedDescription,
+      example: "post_status_01m8rxs5z8e8mtfnjtmnjtr0d0",
+    }),
   statusOnTaskInProgress: flexibleToTypeIdSchema("post_status")
     .nullable()
     .optional()
-    .openapi({ description: inProgressDescription }),
+    .openapi({
+      description: inProgressDescription,
+      example: "post_status_01m8rxs5z8e8mtfnjtmnjtr0d0",
+    }),
 });
 export const taskSyncView = z.object({
-  statusOnTaskDone: z
-    .string()
-    .nullable()
-    .openapi({ description: doneDescription }),
-  statusOnTaskPlanned: z
-    .string()
-    .nullable()
-    .optional()
-    .openapi({ description: plannedDescription }),
-  statusOnTaskInProgress: z
-    .string()
-    .nullable()
-    .optional()
-    .openapi({ description: inProgressDescription }),
+  statusOnTaskDone: z.string().nullable().openapi({
+    description: doneDescription,
+    example: "post_status_01m8rxs5z8e8mtfnjpm7daknbw",
+  }),
+  statusOnTaskPlanned: z.string().nullable().optional().openapi({
+    description: plannedDescription,
+    example: "post_status_01m8rxs5z8e8mtfnjtmnjtr0d0",
+  }),
+  statusOnTaskInProgress: z.string().nullable().optional().openapi({
+    description: inProgressDescription,
+    example: "post_status_01m8rxs5z8e8mtfnjtmnjtr0d0",
+  }),
 });
 
 function readTaskSyncField(

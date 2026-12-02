@@ -26,17 +26,38 @@ export type ChallengeMode = (typeof CHALLENGE_MODES)[number];
 export const CHALLENGE_PROVIDERS = ["pow", "turnstile"] as const;
 export type ChallengeProvider = (typeof CHALLENGE_PROVIDERS)[number];
 
-export const challengeInputSchema = z.discriminatedUnion("provider", [
-  z.object({
-    provider: z.literal("pow"),
-    token: z.string().min(1).max(256),
-    nonce: z.string().min(1).max(64),
-  }),
-  z.object({
-    provider: z.literal("turnstile"),
-    token: z.string().min(1).max(4096),
-  }),
-]);
+export const challengeInputSchema = z
+  .discriminatedUnion("provider", [
+    z.object({
+      provider: z.literal("pow").meta({
+        description: "A proof-of-work challenge that this API issued.",
+      }),
+      token: z.string().min(1).max(256).meta({
+        description:
+          "The challenge token as issued. It is bound to the workspace and the client IP address, expires, and works once.",
+        example:
+          "tz4a98xxat96iws9zmbrgj3a.Q2hhbGxlbmdlSVA.18.1767225600.c2FsdHNhbHQ.c2lnbmF0dXJl",
+      }),
+      nonce: z.string().min(1).max(64).meta({
+        description:
+          "A value whose SHA-256 hash of `token:nonce` starts with the required number of zero bits.",
+        example: "48213",
+      }),
+    }),
+    z.object({
+      provider: z.literal("turnstile").meta({
+        description: "A Cloudflare Turnstile challenge.",
+      }),
+      token: z.string().min(1).max(4096).meta({
+        description: "The token that the Turnstile widget returned.",
+        example: "0.ZmFrZS10dXJuc3RpbGUtdG9rZW4",
+      }),
+    }),
+  ])
+  .meta({
+    description:
+      "A solved anti-spam challenge. Needed only when the widget's anti-spam settings ask for one. A missing or wrong one then gets 403 with CHALLENGE_REQUIRED or CHALLENGE_INVALID.",
+  });
 export type ChallengeInput = z.infer<typeof challengeInputSchema>;
 
 export type WidgetRateLimits = {

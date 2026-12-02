@@ -38,7 +38,7 @@ describe("isOtherQuillsScope", () => {
     ).toBe(false);
   });
 
-  it("leaves Kaneo and older Quills keys alone", () => {
+  it("leaves Kaneo and older Albus keys alone", () => {
     expect(
       isOtherQuillsScope(
         ["quills-context", "user_2", "workspace_2"],

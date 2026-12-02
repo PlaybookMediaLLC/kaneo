@@ -138,7 +138,7 @@ const shuffled = (seed: string, ids: PostId[]) =>
     return rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : a < b ? -1 : 1;
   });
 
-describe.skipIf(!url)("Quills customer voting", () => {
+describe.skipIf(!url)("Albus customer voting", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

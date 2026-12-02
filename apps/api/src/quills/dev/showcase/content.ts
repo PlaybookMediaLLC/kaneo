@@ -202,7 +202,7 @@ export const helpGroups = [
       "Submit your first request",
       "Follow product updates",
       "Find an answer in the help center",
-      "Your first week with Quills",
+      "Your first week with Albus",
     ],
   },
   {

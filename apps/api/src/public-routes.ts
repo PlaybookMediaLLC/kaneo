@@ -41,14 +41,27 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
       tags: ["Instance"],
       summary: "Get instance status",
       description:
-        "Public instance setup status. When hasUsers is false the next signup becomes the instance admin.",
+        "Returns the setup state of the instance: whether any user account exists and whether an instance administrator exists. Needs no authentication. While `hasUsers` is false, the next account to sign up becomes the instance administrator.",
       security: [],
       responses: {
         200: jsonResponse(
           "Instance status",
           z
-            .object({ hasUsers: z.boolean(), hasAdmin: z.boolean() })
-            .openapi("InstanceStatus"),
+            .object({
+              hasUsers: z.boolean().openapi({
+                description:
+                  "Whether at least one user account exists. Anonymous accounts are not counted.",
+                example: true,
+              }),
+              hasAdmin: z.boolean().openapi({
+                description:
+                  "Whether at least one user has the instance `admin` role.",
+                example: true,
+              }),
+            })
+            .openapi("InstanceStatus", {
+              description: "Setup state of the instance.",
+            }),
         ),
       },
     }),
@@ -64,10 +77,15 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
         tags: ["Projects"],
         summary: "Get a public project board",
         description:
-          "Read a public board in bounded task pages. Visibility is checked before loading tasks. Continue through pagination.totalPages for all tasks and through relatedPage/pagination.relatedTotalPages for their complete related records.",
+          "Returns one page of a public project's board without authentication. The project must be public and its workspace not archived; visibility is checked before tasks are loaded. The query parameters filter, sort and paginate tasks as on the private board. On public boards `isSubtask` is always false and external links leave out the integration ID and private sync metadata. Continue through `pagination.totalPages` for all tasks and, for each task page, through `relatedPage` up to `pagination.relatedTotalPages` for all labels, external links and columns. Start over if `pagination.revision` or `pagination.relatedRevision` changes between pages.",
         security: [],
         request: {
-          params: z.object({ id: z.string() }),
+          params: z.object({
+            id: z.string().openapi({
+              description: "ID of the public project.",
+              example: "cef5d6uaajgxwpe38vkp4khl",
+            }),
+          }),
           query: listTasksQuery,
         },
         responses: {
@@ -75,12 +93,15 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
             "A public board page",
             boardSchema.shape.data
               .extend({ pagination: boardSchema.shape.pagination })
-              .openapi("PublicBoardPage"),
+              .openapi("PublicBoardPage", {
+                description:
+                  "One page of a public project board: the project, its columns with this page's tasks, and the pagination state.",
+              }),
           ),
           403: errorResponse("Project is not public"),
-          404: errorResponse("Project not found"),
-          400: errorResponse("Invalid pagination or filters"),
-          503: errorResponse("Task list request timed out"),
+          404: errorResponse("Project not found, or its workspace is archived"),
+          400: errorResponse("Invalid pagination or filter parameters"),
+          503: errorResponse("Task list request took too long; retry later"),
         },
       }),
       async (c) => {
@@ -97,9 +118,16 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
         path: "/public-project/{id}/description",
         tags: ["Projects"],
         summary: "Read a public project description page",
+        description:
+          "Returns one page of up to 32,768 Unicode characters of a public project's description, without authentication. Use it when the board leaves out a long description (`descriptionDeferred` is true). Start at `offset` 0, then pass each page's `nextOffset` and the first page's `version` until `nextOffset` is null. The project must be public and its workspace not archived.",
         security: [],
         request: {
-          params: z.object({ id: z.string() }),
+          params: z.object({
+            id: z.string().openapi({
+              description: "ID of the public project.",
+              example: "cef5d6uaajgxwpe38vkp4khl",
+            }),
+          }),
           query: descriptionPageQuery,
         },
         responses: {
@@ -107,10 +135,14 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
             "Public project description page",
             descriptionPageSchema,
           ),
-          400: errorResponse("Invalid description cursor"),
-          404: errorResponse("Public project not found"),
-          409: errorResponse("Description changed or no longer public"),
-          503: errorResponse("Description request timed out"),
+          400: errorResponse("Invalid `offset` or `version`"),
+          404: errorResponse(
+            "Project not found, not public, or its workspace is archived",
+          ),
+          409: errorResponse(
+            "The description changed since `version` was issued, or the project is no longer public",
+          ),
+          503: errorResponse("Description request timed out; retry later"),
         },
       }),
       async (c) =>
@@ -130,9 +162,20 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
         path: "/public-project/{id}/task/{taskId}/description",
         tags: ["Projects"],
         summary: "Read a public task description page",
+        description:
+          "Returns one page of up to 32,768 Unicode characters of a task's description on a public board, without authentication. Use it when the board leaves out a long description (`descriptionDeferred` is true). Start at `offset` 0, then pass each page's `nextOffset` and the first page's `version` until `nextOffset` is null. The task must belong to the project, and the project must be public and its workspace not archived.",
         security: [],
         request: {
-          params: z.object({ id: z.string(), taskId: z.string() }),
+          params: z.object({
+            id: z.string().openapi({
+              description: "ID of the public project.",
+              example: "cef5d6uaajgxwpe38vkp4khl",
+            }),
+            taskId: z.string().openapi({
+              description: "ID of a task in the public project.",
+              example: "bkh59p9dpz3efjy7e59v55jd",
+            }),
+          }),
           query: descriptionPageQuery,
         },
         responses: {
@@ -140,10 +183,14 @@ export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
             "Public task description page",
             descriptionPageSchema,
           ),
-          400: errorResponse("Invalid description cursor"),
-          404: errorResponse("Public task not found"),
-          409: errorResponse("Description changed or no longer public"),
-          503: errorResponse("Description request timed out"),
+          400: errorResponse("Invalid `offset` or `version`"),
+          404: errorResponse(
+            "Task not found in the project, the project is not public, or its workspace is archived",
+          ),
+          409: errorResponse(
+            "The description changed since `version` was issued, or the project is no longer public",
+          ),
+          503: errorResponse("Description request timed out; retry later"),
         },
       }),
       async (c) => {

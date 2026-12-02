@@ -125,7 +125,7 @@ async function fingerprint() {
   return (await pool.query(sql, [contractEnv().a])).rows[0].h as string;
 }
 
-describe.skipIf(!url)("Quills customer feedback", () => {
+describe.skipIf(!url)("Albus customer feedback", () => {
   beforeAll(async () => {
     // The upload fixtures sign their keys locally; these values never reach a network.
     vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9");

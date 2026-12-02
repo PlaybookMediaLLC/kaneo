@@ -24,7 +24,7 @@ const api = process.env.E2E_API_URL ?? "http://127.0.0.1:1390";
 const email = "portal-demo@example.test";
 const binary = join(
   desktop,
-  "src-tauri/target/debug/bundle/macos/Quills E2E.app/Contents/MacOS/quills-desktop",
+  "src-tauri/target/debug/bundle/macos/Albus E2E.app/Contents/MacOS/quills-desktop",
 );
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const results = [];
@@ -123,7 +123,7 @@ async function main() {
       "--features",
       "e2e",
       "--config",
-      JSON.stringify({ identifier: id, productName: "Quills E2E" }),
+      JSON.stringify({ identifier: id, productName: "Albus E2E" }),
     ],
     { cwd: desktop, stdio: "inherit" },
   );

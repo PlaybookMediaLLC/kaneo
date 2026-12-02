@@ -14,7 +14,6 @@ import { hexColor, someField } from "../feedback/schemas";
 import {
   conflict,
   conversationParams,
-  errors,
   findConversation,
   notFound,
   notTestConversation,
@@ -23,10 +22,35 @@ import {
 import { attachTag, resolveLiveTag } from "./conversation-ops";
 
 const tagParams = z.object({
-  tagId: flexibleToTypeIdSchema("conversation_tag"),
+  tagId: flexibleToTypeIdSchema("conversation_tag").openapi({
+    description: "Conversation tag ID. Accepts the TypeID or its UUID.",
+    example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
+  }),
 });
-const name = z.string().trim().min(1).max(50);
-const tag = z.object({ id: z.string(), name: z.string(), color: z.string() });
+const name = z.string().trim().min(1).max(50).openapi({
+  description:
+    "Tag name, 1 to 50 characters after trimming. Names are unique in the workspace regardless of case among live tags, and exactly among archived ones.",
+  example: "Billing",
+});
+const tag = z
+  .object({
+    id: z.string().openapi({
+      description: "Conversation tag ID (TypeID).",
+      example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
+    }),
+    name: z.string().openapi({
+      description: "Tag name as shown to teammates.",
+      example: "Billing",
+    }),
+    color: z.string().openapi({
+      description: "Badge color as a six-digit hex code in `#RRGGBB` form.",
+      example: "#6b7280",
+    }),
+  })
+  .openapi({ description: "A conversation tag." });
+const tagMissing = "The tag doesn't exist in this workspace";
+const tagReferenced =
+  "A live workflow or a macro uses the tag; the message names it. Update it first";
 const tagFields = {
   id: conversationTags.id,
   name: conversationTags.name,
@@ -124,14 +148,33 @@ const listTags = defineQuillsRoute({
   operationId: "listQuillsConversationTags",
   summary: "List conversation tags",
   description:
-    "Live tags by name. counts=true adds the number of open conversations per tag, without test conversations.",
+    "Lists the workspace's live (not archived) conversation tags, ordered by name, at most 1,000 with no pagination. With `counts=true`, each tag also carries the number of open conversations that have it, excluding test customers' conversations. Requires the `read` permission.",
   action: "read",
-  query: z.object({ counts: z.enum(["true", "false"]).default("false") }),
-  response: z.object({
-    items: z.array(tag.extend({ count: z.number().nullable() })),
+  query: z.object({
+    counts: z.enum(["true", "false"]).default("false").openapi({
+      description:
+        "Whether to count open conversations per tag. `true`: fill in `count`; `false`: leave `count` null, which is faster. Defaults to `false`.",
+      example: "true",
+    }),
   }),
-  responseDescription: "Tags",
-  errors,
+  response: z.object({
+    items: z
+      .array(
+        tag.extend({
+          count: z.number().nullable().openapi({
+            description:
+              "Number of open conversations with this tag, excluding test customers' conversations. Null unless `counts=true`.",
+            example: 12,
+          }),
+        }),
+      )
+      .openapi({ description: "Live tags, ordered by name." }),
+  }),
+  responseDescription: "The live conversation tags",
+  errors: {
+    404: "Not returned by this route",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, query }) => {
     const live = isNull(conversationTags.deletedAt);
     // The picker asks without counts: no join at all.
@@ -154,15 +197,33 @@ const tagUsage = defineQuillsRoute({
   method: "get",
   path: "/conversation-tags/usage",
   operationId: "listQuillsConversationTagUsage",
-  summary: "List every conversation tag with its use",
+  summary: "List every conversation tag with its usage",
   description:
-    "Archived tags included, with the number of conversations each is applied to (test conversations not counted).",
+    "Lists every conversation tag of the workspace, archived ones included, with the number of conversations in any status that have it (test customers' conversations aren't counted). Ordered by name, at most 1,000 with no pagination. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({
-    items: z.array(tag.extend({ count: z.number(), archived: z.boolean() })),
+    items: z
+      .array(
+        tag.extend({
+          count: z.number().openapi({
+            description:
+              "Number of conversations in any status that have the tag, excluding test customers' conversations.",
+            example: 48,
+          }),
+          archived: z.boolean().openapi({
+            description:
+              "Whether the tag is archived. An archived tag is hidden from pickers and lists, and its name stays reserved.",
+            example: false,
+          }),
+        }),
+      )
+      .openapi({ description: "Every tag, archived ones included, by name." }),
   }),
-  responseDescription: "Tags",
-  errors,
+  responseDescription: "Every conversation tag with its usage",
+  errors: {
+    404: "Not returned by this route",
+    409: "Not returned by this route",
+  },
   handler: async ({ db }) => ({ items: await withCounts(db, false) }),
 });
 
@@ -172,12 +233,28 @@ const createTag = defineQuillsRoute({
   operationId: "createQuillsConversationTag",
   summary: "Create a conversation tag, or reuse one with the same name",
   description:
-    "A live tag with the same name (any case) is returned unchanged. An archived tag with the exact name is restored.",
+    "Creates a conversation tag. Idempotent by name: when a live tag already has the name in any case, it's returned unchanged with `created: false` and its color isn't updated. An archived tag with exactly this name is restored with the given color instead of creating a new one. Requires the `manage_settings` permission. Records a `conversation_tag.created` event when `created` is true.",
   action: "manage_settings",
-  body: z.object({ name, color: hexColor.default("#6b7280") }),
-  response: tag.extend({ created: z.boolean() }),
-  responseDescription: "Tag",
-  errors,
+  body: z.object({
+    name,
+    color: hexColor.default("#6b7280").openapi({
+      description:
+        "Badge color as a six-digit hex code in `#RRGGBB` form. Defaults to `#6b7280` (gray).",
+      example: "#2563eb",
+    }),
+  }),
+  response: tag.extend({
+    created: z.boolean().openapi({
+      description:
+        "Whether this request created the tag or restored an archived one. False when a live tag with the same name was returned.",
+      example: true,
+    }),
+  }),
+  responseDescription: "The new, restored or existing tag",
+  errors: {
+    404: "Not returned by this route",
+    409: "A concurrent request created a tag with the same name in another case",
+  },
   event: (_input, result) =>
     result.created && {
       type: "conversation_tag.created",
@@ -217,15 +294,25 @@ const updateTag = defineQuillsRoute({
   operationId: "updateQuillsConversationTag",
   summary: "Rename or recolor a conversation tag",
   description:
-    "A name another tag already uses (any case among live tags, exact among archived ones) returns 409.",
+    "Renames or recolors a live conversation tag. Send at least one of `name` and `color`. Conversations, workflows and macros reference the tag by ID, so they follow the change. Requires the `manage_settings` permission. Records a `conversation_tag.updated` event.",
   action: "manage_settings",
   params: tagParams,
   body: z
-    .object({ name: name.optional(), color: hexColor.optional() })
+    .object({
+      name: name.optional(),
+      color: hexColor.optional().openapi({
+        description:
+          "New badge color as a six-digit hex code in `#RRGGBB` form. Omit to keep the current color.",
+        example: "#16a34a",
+      }),
+    })
     .refine(someField, { message: "Provide a name or color" }),
   response: tag,
-  responseDescription: "Tag",
-  errors,
+  responseDescription: "The updated tag",
+  errors: {
+    404: "The tag doesn't exist in this workspace or is archived",
+    409: "Another tag already uses the name (any case among live tags, exactly among archived ones)",
+  },
   event: tagEvent("conversation_tag.updated"),
   handler: async ({ db, params, body }) => {
     const current = await findTag(db, params.tagId);
@@ -265,12 +352,15 @@ const archiveTag = defineQuillsRoute({
   operationId: "archiveQuillsConversationTag",
   summary: "Archive a conversation tag",
   description:
-    "Soft delete: the tag leaves pickers and lists, assignments stay inert, the name stays reserved. 409 while a live workflow or macro uses it.",
+    "Archives (soft-deletes) a live conversation tag. It leaves pickers and lists, and conversations stop showing it, but their assignments are kept and come back if the tag is restored. The name stays reserved. Refused while a live workflow or any macro uses the tag. Requires the `manage_settings` permission. Records a `conversation_tag.archived` event.",
   action: "manage_settings",
   params: tagParams,
   response: tag,
-  responseDescription: "Archived tag",
-  errors,
+  responseDescription: "The archived tag",
+  errors: {
+    404: "The tag doesn't exist in this workspace or is already archived",
+    409: tagReferenced,
+  },
   event: tagEvent("conversation_tag.archived"),
   handler: async ({ db, params }) => {
     const current = await findTag(db, params.tagId);
@@ -296,11 +386,16 @@ const restoreTag = defineQuillsRoute({
   path: "/conversation-tags/{tagId}/restore",
   operationId: "restoreQuillsConversationTag",
   summary: "Restore an archived conversation tag",
+  description:
+    "Restores an archived conversation tag with its name and color. Conversations that had it show it again. Requires the `manage_settings` permission. Records a `conversation_tag.restored` event.",
   action: "manage_settings",
   params: tagParams,
   response: tag,
-  responseDescription: "Restored tag",
-  errors,
+  responseDescription: "The restored tag",
+  errors: {
+    404: "The tag doesn't exist in this workspace or isn't archived",
+    409: "A live tag already uses this name in another case",
+  },
   event: tagEvent("conversation_tag.restored"),
   handler: async ({ db, params }) => {
     const current = await findTag(db, params.tagId);
@@ -339,12 +434,20 @@ const deleteTag = defineQuillsRoute({
   operationId: "deleteQuillsConversationTag",
   summary: "Delete an archived conversation tag for good",
   description:
-    "Archive first (409 otherwise). Conversations lose the tag. 409 while a live workflow or macro uses it.",
+    "Permanently deletes an archived conversation tag and removes it from every conversation. This can't be undone, and it frees the name. Archive the tag first. Refused while a live workflow or any macro uses the tag. Requires the `manage_settings` permission. Records a `conversation_tag.deleted` event.",
   action: "manage_settings",
   params: tagParams,
-  response: z.object({ id: z.string() }),
-  responseDescription: "Deleted tag",
-  errors,
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted tag (TypeID).",
+      example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
+    }),
+  }),
+  responseDescription: "The deleted tag's ID",
+  errors: {
+    404: tagMissing,
+    409: "The tag isn't archived yet, or a live workflow or a macro uses it; the message says which",
+  },
   event: tagEvent("conversation_tag.deleted"),
   handler: async ({ db, params }) => {
     const current = await findTag(db, params.tagId);
@@ -375,9 +478,19 @@ const tagsOf = (db: Database, conversationId: TypeId<"conversation">) =>
     .orderBy(asc(conversationTags.name));
 
 const assignmentResult = z.object({
-  conversationId: z.string(),
-  changed: z.boolean(),
-  tags: z.array(tag),
+  conversationId: z.string().openapi({
+    description: "Conversation ID (TypeID).",
+    example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+  }),
+  changed: z.boolean().openapi({
+    description:
+      "Whether the request added or removed the tag. False when the conversation already had it (add) or didn't have it (remove).",
+    example: true,
+  }),
+  tags: z.array(tag).openapi({
+    description:
+      "The conversation's live tags after the request, ordered by name. Archived tags are left out.",
+  }),
 });
 const assignmentEvent = (
   { params }: { params: { conversationId: string } },
@@ -395,13 +508,21 @@ const addTag = defineQuillsRoute({
   operationId: "addQuillsConversationTag",
   summary: "Tag a conversation",
   description:
-    "Idempotent. The tag must be live. To tag with a new name, create the tag first.",
+    "Adds a live tag to a conversation. Idempotent: tagging a conversation that already has the tag changes nothing (`changed: false`). To tag with a new name, create the tag first. Requires the `update` permission. Records a `conversation.tags_changed` event when something changed.",
   action: "update",
   params: conversationParams,
-  body: z.object({ tagId: flexibleToTypeIdSchema("conversation_tag") }),
+  body: z.object({
+    tagId: flexibleToTypeIdSchema("conversation_tag").openapi({
+      description: "ID of the live tag to add. Accepts the TypeID or its UUID.",
+      example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
+    }),
+  }),
   response: assignmentResult,
-  responseDescription: "The conversation's tags",
-  errors,
+  responseDescription: "The conversation's tags after the request",
+  errors: {
+    404: "The conversation doesn't exist in this workspace, or the tag doesn't exist or is archived",
+    409: "Not returned by this route",
+  },
   event: assignmentEvent,
   handler: async ({ db, params, body }) => {
     const conversation = await findConversation(db, params.conversationId);
@@ -420,12 +541,16 @@ const removeTag = defineQuillsRoute({
   path: "/conversations/{conversationId}/tags/{tagId}",
   operationId: "removeQuillsConversationTag",
   summary: "Remove a tag from a conversation",
-  description: "Idempotent. The tag must exist in this workspace.",
+  description:
+    "Removes a tag from a conversation. The tag may be archived. Idempotent: removing a tag the conversation doesn't have changes nothing (`changed: false`). Requires the `update` permission. Records a `conversation.tags_changed` event when something changed.",
   action: "update",
   params: conversationParams.extend(tagParams.shape),
   response: assignmentResult,
-  responseDescription: "The conversation's tags",
-  errors,
+  responseDescription: "The conversation's tags after the request",
+  errors: {
+    404: "The conversation or the tag doesn't exist in this workspace",
+    409: "Not returned by this route",
+  },
   event: assignmentEvent,
   handler: async ({ db, params }) => {
     const conversation = await findConversation(db, params.conversationId);

@@ -5,6 +5,11 @@ import { supportDailyStats } from "../../database/quills/schema/privacy";
 import { slaEvents, slaPolicies } from "../../database/quills/schema/sla";
 import { defineQuillsRoute } from "../framework/define-route";
 import { notTestConversation } from "./conversation-model";
+import {
+  attainment,
+  reportingResponse,
+  breakdownResponse,
+} from "./support-reporting-schema";
 
 const CLOCKS = [
   ["firstResponse", "first_response"],
@@ -30,8 +35,16 @@ const realTicket = sql`not exists (
       where tl.ticket_id = tt.id and tl.workspace_id = tt.workspace_id and tp.test_owner_principal_id is not null)))`;
 
 const dates = {
-  from: z.iso.datetime({ offset: true }).max(64),
-  to: z.iso.datetime({ offset: true }).max(64),
+  from: z.iso.datetime({ offset: true }).max(64).openapi({
+    description:
+      "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+    example: "2026-02-01T00:00:00Z",
+  }),
+  to: z.iso.datetime({ offset: true }).max(64).openapi({
+    description:
+      "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+    example: "2026-03-01T00:00:00Z",
+  }),
 };
 const withinRange = (q: { from: string; to: string }) => {
   const span = Date.parse(q.to) - Date.parse(q.from);
@@ -39,19 +52,6 @@ const withinRange = (q: { from: string; to: string }) => {
 };
 const rangeMessage = "`to` must be after `from` and at most 400 days later";
 const BUCKETS = 100;
-
-const attainment = z.object({
-  met: z.number(),
-  breached: z.number(),
-  rate: z.number().nullable(),
-});
-const clocks = <T extends z.ZodType>(item: T) =>
-  z.object({
-    firstResponse: item,
-    nextResponse: item,
-    resolution: item,
-    timeToResolve: item,
-  });
 
 function fold(rows: { kind: string; n: number }[]) {
   const n = (kind: string) =>
@@ -74,29 +74,10 @@ const reporting = defineQuillsRoute({
   operationId: "getQuillsSupportReporting",
   summary: "Get SLA reporting for a date range",
   description:
-    "Counts SLA events in [from, to), at most 400 days. Test customers' conversations and tickets are left out. The heatmap uses UTC days (ISO 1 = Monday) and hours.",
+    "Returns SLA reporting for the SLA events in `[from, to)`, a range of at most 400 days: attainment per clock overall and per policy, breaches by UTC day of week and hour, and how late missed clocks settled. Test customers' conversations and tickets are left out. The overall `sla` totals also add the archived daily totals kept after old conversations and SLA events are purged, for every UTC day the range touches; the other parts count stored events only. Requires the `read` permission.",
   action: "read",
   query: z.object(dates).refine(withinRange, rangeMessage),
-  response: z.object({
-    sla: clocks(attainment),
-    slaByPolicy: z.array(
-      clocks(attainment).extend({
-        policyId: z.string(),
-        policyName: z.string(),
-      }),
-    ),
-    slaHeatmap: z.array(
-      z.object({
-        dow: z.number(),
-        hour: z.number(),
-        count: z.number(),
-        byClock: clocks(z.number()),
-      }),
-    ),
-    slaTimeAfterMiss: clocks(
-      z.object({ count: z.number(), avgOverdueSecs: z.number().nullable() }),
-    ),
-  }),
+  response: reportingResponse,
   responseDescription:
     "SLA attainment, per policy, by hour and time after a miss",
   handler: async ({ db, query }) => {
@@ -272,7 +253,7 @@ const breakdown = defineQuillsRoute({
   operationId: "attributeQuillsBreakdown",
   summary: "Count conversations per value of one attribute",
   description:
-    "Conversations created in [from, to), at most 400 days, without test conversations. A multi-select value counts the conversation once for each option. unset counts conversations with no value. values holds the 100 most frequent values, most frequent first; truncated is true when more exist.",
+    "Counts the conversations created in `[from, to)`, a range of at most 400 days, per stored value of one custom attribute, excluding test customers' conversations. The key needn't have a definition, so imported keys work too. A list value (multi-select) counts the conversation once for each member. Null and empty values count as unset. `values` holds the 100 most frequent values, most frequent first and then by value; `truncated` is true when more exist. Select values are option IDs, not labels. Requires the `read` permission.",
   action: "read",
   query: z
     .object({
@@ -281,14 +262,15 @@ const breakdown = defineQuillsRoute({
         .string()
         .min(1)
         .max(64)
-        .regex(/^[a-z0-9_.-]+$/),
+        .regex(/^[a-z0-9_.-]+$/)
+        .openapi({
+          description:
+            "Custom attribute key to break down, 1 to 64 lowercase letters, digits, `_`, `.` or `-`.",
+          example: "plan_tier",
+        }),
     })
     .refine(withinRange, rangeMessage),
-  response: z.object({
-    unset: z.number(),
-    values: z.array(z.object({ value: z.string(), count: z.number() })),
-    truncated: z.boolean(),
-  }),
+  response: breakdownResponse,
   responseDescription: "Conversation counts per attribute value",
   handler: async ({ db, query }) => {
     // The filter runs before the counts: this workspace (RLS), the window, no test conversations.

@@ -15,7 +15,7 @@ import {
 } from "./settings/schema";
 
 const forbidden = errorResponse(
-  "The caller lacks the instance permission or used an API key",
+  "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
 );
 
 const getSettingsRoute = createRoute({
@@ -25,7 +25,7 @@ const getSettingsRoute = createRoute({
   tags: ["Admin"],
   summary: "Get instance settings",
   description:
-    "Read the instance-wide settings, which ones an environment variable locks, and the choices for the default role and integrations. Requires the `instance:settings` instance permission; API keys are rejected.",
+    "Returns the instance-wide settings with environment overrides applied, which settings an environment variable locks, and the choices for the default role and turned-off integrations. Requires the `instance:settings` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("instance:settings"),
@@ -43,7 +43,7 @@ const updateSettingsRoute = createRoute({
   tags: ["Admin"],
   summary: "Update instance settings",
   description:
-    "Change one or more instance-wide settings. Other API instances apply a change within a few seconds. Requires the `instance:settings` instance permission; API keys are rejected.",
+    "Changes one or more instance-wide settings and returns all of them. Other API instances apply a change within a few seconds. Changed settings are recorded in the audit log as `instance.settings_updated`; a request that changes nothing records nothing. Requires the `instance:settings` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("instance:settings"),
@@ -57,10 +57,10 @@ const updateSettingsRoute = createRoute({
   responses: {
     200: jsonResponse("The saved settings", instanceSettingsSchema),
     400: errorResponse(
-      "Invalid value, `admin` as the default role, an unknown role or integration, or email verification without SMTP",
+      "Invalid or empty body, `admin` as the default role (code ADMIN_DEFAULT_ROLE), an unknown role (code UNKNOWN_ROLE), an unknown integration type (code UNKNOWN_INTEGRATION), or email verification without SMTP (code EMAIL_DELIVERY_NOT_CONFIGURED)",
     ),
     403: errorResponse(
-      "The caller lacks the instance permission, used an API key, or chose a default role with permissions they lack",
+      "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), chose a default role with permissions they lack (code ROLE_EXCEEDS_YOUR_PERMISSIONS), or used an API key (code SESSION_REQUIRED)",
     ),
     409: errorResponse(
       "An environment variable locks the setting (code SETTING_LOCKED_BY_ENV)",

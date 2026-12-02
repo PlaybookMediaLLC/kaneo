@@ -64,7 +64,7 @@ const get = (user: string, path: string) =>
 const postIds = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
 
 describe.skipIf(!url)(
-  "Quills taxonomy reads hide what the caller may not see",
+  "Albus taxonomy reads hide what the caller may not see",
   () => {
     beforeAll(async () => {
       pool = new Pool({ connectionString: url, max: 5 });

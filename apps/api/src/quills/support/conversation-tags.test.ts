@@ -64,7 +64,7 @@ async function racing(name: string, request: () => ReturnType<typeof send>) {
   return pending!;
 }
 
-describe.skipIf(!url)("Quills conversation tag names", () => {
+describe.skipIf(!url)("Albus conversation tag names", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);

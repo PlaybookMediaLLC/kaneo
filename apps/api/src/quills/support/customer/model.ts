@@ -102,71 +102,248 @@ export const idempotencyKey = z
   .string()
   .min(8)
   .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/, "Letters, digits, _ and - only");
+  .regex(/^[A-Za-z0-9_-]+$/, "Letters, digits, _ and - only")
+  .openapi({
+    description:
+      "Client-generated key that makes the request safe to retry: 8 to 128 letters, digits, `_` or `-`. Use a new key for each new message. A retry with the same key, text and attachments returns the first result with `replayed: true` and writes nothing. The key is scoped to the caller and, for a reply, to the conversation. Reusing it with other text or attachments fails with 409, and so does a key whose 7-day receipt has expired.",
+    example: "msg-7f3c9a2e41b8",
+  });
 
-export const customerMessageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string(),
-  /** True for the caller's own messages. */
-  fromVisitor: z.boolean(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  /** A teammate's display name and avatar; never a principal ID or an email. Null for notices. */
-  author: z
-    .object({ name: z.string().nullable(), avatarUrl: z.string().nullable() })
-    .nullable(),
-  content: z.string(),
-  /** Records a teammate shared into the thread, for example a post (the text may be empty). */
-  embeds: z.array(z.object({ kind: z.string(), id: z.string() })),
-  attachments: z.array(
-    z.object({
-      /** Downloads through the conversation file route; null for refs older than the file pipeline. */
-      fileId: z.string().nullable(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
+export const customerMessageSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Message ID.",
+      example: "conversation_msg_01m8rzbs0tfk1asn07n6kkzr8g",
     }),
-  ),
-  createdAt: responseTimestamp,
-  editedAt: nullableResponseTimestamp,
-  /** The customer agent wrote it (gap G-31). */
-  fromAssistant: z.boolean(),
-  /** A feedback request the customer agent proposed; the visitor confirms it once. */
-  feedbackCard: z
-    .object({
-      title: z.string(),
-      body: z.string(),
-      status: z.enum(["proposed", "confirmed"]),
-      postId: z.string().nullable(),
-    })
-    .nullable(),
-  /** Verified sources cited by the customer AI agent; empty for human messages. */
-  citations: z.array(
-    z.object({
-      title: z.string(),
-      url: z.string(),
-      sourceType: z.string(),
+    conversationId: z.string().openapi({
+      description: "ID of the conversation the message belongs to.",
+      example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
     }),
-  ),
-});
+    /** True for the caller's own messages. */
+    fromVisitor: z.boolean().openapi({
+      description: "Whether the caller wrote the message.",
+      example: false,
+    }),
+    senderType: z.enum(conversationMessages.senderType.enumValues).openapi({
+      description:
+        "Who wrote the message. `visitor`: the customer; `agent`: a teammate or the AI assistant; `system`: an automatic notice, such as an away reply or a confirmed solution.",
+      example: "agent",
+    }),
+    /** A teammate's display name and avatar; never a principal ID or an email. Null for notices. */
+    author: z
+      .object({
+        name: z.string().nullable().openapi({
+          description:
+            "Display name of the author. Null when none is known, for example for an AI assistant reply.",
+          example: "Dana Whitfield",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description:
+            "URL of the author's avatar image. Null when there's none.",
+          example: "https://cdn.example.com/avatars/dana.png",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Name and avatar of the message's author. Null for `system` notices. Never carries a principal ID or an email address.",
+      }),
+    content: z.string().openapi({
+      description:
+        "Message text, as plain text. Empty for a message that only shares a record (see `embeds`). AI assistant replies can carry `[n]` markers that point into `citations`.",
+      example:
+        "I've reset the password on the account. Please try signing in again.",
+    }),
+    /** Records a teammate shared into the thread, for example a post (the text may be empty). */
+    embeds: z
+      .array(
+        z.object({
+          kind: z.string().openapi({
+            description: "Kind of the shared record, such as `post`.",
+            example: "post",
+          }),
+          id: z.string().openapi({
+            description: "ID of the shared record.",
+            example: "post_01m8rzbs0tfk1asn14jynra3xh",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Records a teammate shared into the thread, such as a feedback post. Empty for most messages.",
+      }),
+    attachments: z
+      .array(
+        z.object({
+          /** Downloads through the conversation file route; null for refs older than the file pipeline. */
+          fileId: z.string().nullable().openapi({
+            description:
+              "ID of the file, for the conversation file route. Null for older attachments and inline images that have no file record; those can't be downloaded through the API.",
+            example: "file_01m8rzbs0tfk1asn0bv9at97rj",
+          }),
+          name: z.string().openapi({
+            description: "File name.",
+            example: "invoice-2026-03.pdf",
+          }),
+          contentType: z.string().openapi({
+            description: "MIME type of the file.",
+            example: "application/pdf",
+          }),
+          size: z.number().openapi({
+            description: "File size in bytes.",
+            example: 48213,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Files attached to the message, in the order they were attached. Only name, type and size; download a file through the conversation file route.",
+      }),
+    createdAt: responseTimestamp.openapi({
+      description:
+        "Time the message was written, in ISO 8601 UTC. It's the start of the writer's transaction, so a message can commit shortly after one with a later time.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    editedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the message was last edited, in ISO 8601 UTC. Null when it hasn't been edited.",
+      example: null,
+    }),
+    /** The customer agent wrote it (gap G-31). */
+    fromAssistant: z.boolean().openapi({
+      description: "Whether the AI assistant wrote the message.",
+      example: false,
+    }),
+    /** A feedback request the customer agent proposed; the visitor confirms it once. */
+    feedbackCard: z
+      .object({
+        title: z.string().openapi({
+          description: "Proposed title of the feedback post.",
+          example: "Export boards to CSV",
+        }),
+        body: z.string().openapi({
+          description: "Proposed text of the feedback post.",
+          example:
+            "I'd like to export a board with all its posts to a CSV file.",
+        }),
+        status: z.enum(["proposed", "confirmed"]).openapi({
+          description:
+            "State of the card. `proposed`: not posted yet; `confirmed`: the visitor posted it.",
+          example: "proposed",
+        }),
+        postId: z.string().nullable().openapi({
+          description:
+            "ID of the visitor's post made from the card. Null until the card is confirmed.",
+          example: null,
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Feedback request that the AI assistant proposed in this message, for the visitor to post once. Null for other messages.",
+      }),
+    /** Verified sources cited by the customer AI agent; empty for human messages. */
+    citations: z
+      .array(
+        z.object({
+          title: z.string().openapi({
+            description: "Title of the cited source.",
+            example: "Reset your password",
+          }),
+          url: z.string().openapi({
+            description: "URL of the cited source.",
+            example: "https://help.example.com/articles/reset-your-password",
+          }),
+          sourceType: z.string().openapi({
+            description:
+              "Kind of source: `article`, `post`, `snippet`, `summary`, `ticket`, `changelog`, `document` or `webpage`.",
+            example: "article",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Verified sources the AI assistant cited, in the order the `[n]` markers in `content` refer to. Empty for messages written by people.",
+      }),
+  })
+  .openapi({
+    description:
+      "A conversation message as the customer sees it. Internal notes, team-only notices, deleted, scheduled and recalled messages never appear.",
+  });
 
-export const customerConversationSchema = z.object({
-  id: z.string(),
-  status: z.enum(conversations.status.enumValues),
-  customerStatus: z
-    .enum(["received", "in_progress", "awaiting_requester", "resolved"])
-    .optional(),
-  /** A closed conversation is read-only in the source; a new message still reopens it here. */
-  isReadOnly: z.boolean(),
-  subject: z.string().nullable(),
-  preview: z.string().nullable(),
-  lastMessageAt: responseTimestamp,
-  createdAt: responseTimestamp,
-  updatedAt: nullableResponseTimestamp.optional(),
-  solutionOfferedAt: nullableResponseTimestamp.optional(),
-  unreadCount: z.number(),
-  csatRating: z.number().nullable(),
-  csatSubmittedAt: nullableResponseTimestamp,
-});
+export const customerConversationSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Conversation ID.",
+      example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+    }),
+    status: z.enum(conversations.status.enumValues).openapi({
+      description:
+        "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
+      example: "open",
+    }),
+    customerStatus: z
+      .enum(["received", "in_progress", "awaiting_requester", "resolved"])
+      .optional()
+      .openapi({
+        description:
+          "Progress as shown to the customer. `received`: no teammate has answered or taken it yet; `in_progress`: a teammate answered or was assigned; `awaiting_requester`: a teammate offered a solution that waits for the customer's confirmation; `resolved`: the conversation is closed.",
+        example: "in_progress",
+      }),
+    /** A closed conversation is read-only in the source; a new message still reopens it here. */
+    isReadOnly: z.boolean().openapi({
+      description:
+        "Whether the conversation is closed. The customer can still send a message: it reopens the conversation or, under the workspace's reopen policy, starts a follow-up conversation.",
+      example: false,
+    }),
+    subject: z.string().nullable().openapi({
+      description:
+        "Subject of the conversation. For one the customer started, the first 140 characters of the first message. Null when it has none.",
+      example: "I can't sign in after resetting my password",
+    }),
+    preview: z.string().nullable().openapi({
+      description:
+        "Preview of the latest message, up to 140 characters. Null when there's none.",
+      example:
+        "I've reset the password on the account. Please try signing in again.",
+    }),
+    lastMessageAt: responseTimestamp.openapi({
+      description: "Time of the latest message, in ISO 8601 UTC.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the conversation was created, in ISO 8601 UTC.",
+      example: "2026-03-14T09:02:11.000Z",
+    }),
+    updatedAt: nullableResponseTimestamp.optional().openapi({
+      description:
+        "Time the conversation last changed, in ISO 8601 UTC. Null when it hasn't changed since it was created.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    solutionOfferedAt: nullableResponseTimestamp.optional().openapi({
+      description:
+        "Time a teammate offered a solution that waits for the customer's confirmation, in ISO 8601 UTC. Null when no solution is pending.",
+      example: null,
+    }),
+    unreadCount: z.number().openapi({
+      description: "Number of team messages after the caller's read watermark.",
+      example: 1,
+    }),
+    csatRating: z.number().nullable().openapi({
+      description:
+        "Customer's satisfaction rating, from 1 (worst) to 5 (best). Null until rated.",
+      example: null,
+    }),
+    csatSubmittedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time of the first rating, in ISO 8601 UTC. Null until rated.",
+      example: null,
+    }),
+  })
+  .openapi({
+    description:
+      "A conversation as the customer sees it. Assignees, tags and internal fields never appear.",
+  });
 
 /** The caller's own conversation, or 404. A foreign, private, or another customer's ID looks missing. */
 export async function ownConversation(

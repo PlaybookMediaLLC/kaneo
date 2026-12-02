@@ -47,6 +47,7 @@ import {
   type RequestMeta,
 } from "./audience";
 import { registry } from "./registry";
+import { routeTag } from "./route-tag";
 import {
   deliverySeen,
   internalTokenValid,
@@ -683,7 +684,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/${audience}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: [routeTag(audience, d.path)],
       summary: d.summary,
       description: [
         d.description,
@@ -908,7 +909,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/{workspace}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: [routeTag(audience, d.path)],
       summary: d.summary,
       description: d.description,
       // Portal callers use their Kaneo session; widget callers use a widget session Bearer token.
@@ -918,11 +919,10 @@ export function buildQuillsRoute<
       }),
       request: {
         params: z.object({
-          workspace: z
-            .string()
-            .min(1)
-            .max(200)
-            .openapi({ description: "Workspace ID or slug" }),
+          workspace: z.string().min(1).max(200).openapi({
+            description: "The workspace's ID or its slug.",
+            example: "acme",
+          }),
           ...d.params?.shape,
         }),
         query: d.query,
@@ -1188,7 +1188,7 @@ export function buildQuillsRoute<
     // App routes share one prefix, so a later CORS rule can name them.
     path: `/{workspaceId}${app ? "/apps" : ""}${d.path}`,
     operationId: d.operationId,
-    tags: ["Quills"],
+    tags: [routeTag(audience, d.path)],
     summary: d.summary,
     description: app
       ? [
@@ -1204,7 +1204,11 @@ export function buildQuillsRoute<
     ],
     request: {
       params: z.object({
-        workspaceId: z.string().min(1).max(200),
+        workspaceId: z.string().min(1).max(200).openapi({
+          description:
+            "ID of the workspace. The caller must be a member with the permission that the action needs.",
+          example: "tz4a98xxat96iws9zmbrgj3a",
+        }),
         ...d.params?.shape,
       }),
       query: d.query,

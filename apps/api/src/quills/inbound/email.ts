@@ -277,29 +277,52 @@ const inbound = defineQuillsRoute({
   path: "/chat/email/inbound",
   operationId: "receiveQuillsInboundEmail",
   summary: "Receive a mail for a workspace address (Resend inbound webhook)",
-  description:
-    "404 until EMAIL_INBOUND_SIGNING_SECRET and EMAIL_INBOUND_DOMAIN are set. Fetches body/HTML/attachments from Resend when absent, supports teammate-forwarded customer emails (#325), and preserves inline images (#326).",
+  description: [
+    "Receives mail that Resend accepted for a workspace address and stores it as a support conversation message, or as a feedback comment when it answers a post notification.",
+    "Not called with a session or API key: Resend signs each request the Svix way, with `webhook-id`, `webhook-timestamp` (Unix seconds, within 5 minutes of the server's clock) and `webhook-signature` headers (`svix-` names are also accepted). The signature is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}`, keyed with EMAIL_INBOUND_SIGNING_SECRET.",
+    "Answers 404 while EMAIL_INBOUND_SIGNING_SECRET or EMAIL_INBOUND_DOMAIN is unset, or when no `to` address on EMAIL_INBOUND_DOMAIN names a workspace by slug or ID (`<workspace>@domain` or `<workspace>+tag@domain`).",
+    "The JSON body is Resend's `email.received` event: `{ type, data: { email_id, from, to, cc, subject, text, html, message_id, attachments, headers } }`. Other event types are acknowledged as `ignored`.",
+    "When the event carries no text or HTML, the mail is fetched from Resend's Received Emails API; a failure there answers 500 so Resend delivers again. Up to 10 attachments and inline images (10 MB each, 25 MB per mail) are stored as files, and the HTML is sanitized with its inline images pointed at the stored files.",
+    "A mail sent to a post's signed reply address becomes a comment by the subscribed customer who sent it, under the workspace's moderation rules. Other mail joins an email or messenger conversation when it's sent to that conversation's signed reply address, or when its In-Reply-To or References header names an earlier message of it; the sender must be the conversation's requester or a CC'd participant. Otherwise it opens a new email conversation for the sender, whose customer profile is found by email or created unverified; mail that looks like spam opens the conversation closed as spam.",
+    "A customer mail forwarded by a workspace teammate, when the receiving server's Authentication-Results header (trusted through EMAIL_INBOUND_AUTHSERV_ID) reports a DMARC pass, opens the conversation for the original customer, adds the teammate as a follower and saves their note as an internal note.",
+    "A reply reopens a closed conversation and the solved or closed tickets linked to it, or starts a follow-up conversation when the workspace's reopen policy says so; automated mail (out-of-office replies, bounces) and conversations closed as spam stay closed.",
+    "A repeated Message-ID, or a `webhook-id` already processed in the last 30 days, answers `duplicate`. Records a `conversation.email_received` event for a stored message, or a `comment.created` event for a comment.",
+  ].join(" "),
   action: "create",
   body: received,
   response: z.object({
-    status: z.enum([
-      "received",
-      "duplicate",
-      "ignored",
-      "empty",
-      "rejected",
-      "blocked",
-      "from_mismatch",
-    ]),
-    messageId: z.string().nullable(),
+    status: z
+      .enum([
+        "received",
+        "duplicate",
+        "ignored",
+        "empty",
+        "rejected",
+        "blocked",
+        "from_mismatch",
+      ])
+      .openapi({
+        description:
+          "What happened to the mail. `received`: stored as a conversation message or a comment; `duplicate`: already stored, or this delivery was already processed; `ignored`: not an `email.received` event; `empty`: no text to store; `rejected`: the From address can't be read, or the post of a reply is deleted, locked, merged or not published; `blocked`: the sender, their domain or the forwarded customer is blocked; `from_mismatch`: the sender isn't a participant of the conversation, or doesn't follow the post they replied to.",
+        example: "received",
+      }),
+    messageId: z.string().nullable().openapi({
+      description:
+        "ID of the stored conversation message (TypeID). Null unless `status` is `received` and the mail became a message.",
+      example: "conversation_msg_01m8rz8mp3eshrhd2yvprvnnzq",
+    }),
     commentId: z.string().nullable().optional().openapi({
-      description: "The comment that a reply to a post notification became",
+      description:
+        "ID of the feedback comment that a reply to a post notification became (TypeID). Present only in that case.",
+      example: "post_comment_01m8rz8mp3eshrhd1wpq1mqfd9",
     }),
   }),
   responseDescription:
     "What happened to the mail. A refused mail is acknowledged so the provider stops retrying.",
   replay: { status: "duplicate", messageId: null },
-  errors: { 409: "A concurrent copy of this mail is being stored; retry" },
+  errors: {
+    409: "Another copy of this new mail is being stored at the same moment; nothing was saved, and a retry finds the stored mail",
+  },
   prepare: async ({ workspaceId, body }) => ({
     workspaceId,
     isReceived: body.type === "email.received",

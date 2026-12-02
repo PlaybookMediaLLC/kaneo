@@ -12,7 +12,7 @@ const getConfigRoute = createRoute({
   tags: ["Config"],
   summary: "Get config",
   description:
-    "Public instance settings: the instance name, which sign-in methods, registration paths, integrations, and features are enabled.",
+    "Returns the public settings of the server: its name and which sign-in methods, registration paths, integrations, and features are enabled. Needs no authentication; the sign-in page reads it to decide which sign-in methods to show.",
   security: [],
   responses: {
     200: jsonResponse("Application settings", configSchema),

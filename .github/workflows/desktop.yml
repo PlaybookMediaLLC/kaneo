@@ -1,6 +1,6 @@
 name: Desktop release
 
-# Builds the Quills desktop app (apps/desktop) for macOS and Windows. A manual run adds the
+# Builds the Albus desktop app (apps/desktop) for macOS and Windows. A manual run adds the
 # installers to a draft GitHub release. A staging-to-main pull request that changes the app builds
 # the same installers and keeps them as workflow artifacts, so a release never meets an untested build.
 # Code signing, notarization and updates turn on only when their secrets and variables are set,
@@ -132,8 +132,8 @@ jobs:
           tauriScript: pnpm tauri
           # A pull request only builds: no tag and no release name means no release.
           tagName: ${{ github.event_name == 'workflow_dispatch' && 'desktop-v__VERSION__' || '' }}
-          releaseName: ${{ github.event_name == 'workflow_dispatch' && 'Quills desktop __VERSION__' || '' }}
-          releaseBody: The Quills desktop app. Download the installer for your system.
+          releaseName: ${{ github.event_name == 'workflow_dispatch' && 'Albus desktop __VERSION__' || '' }}
+          releaseBody: The Albus desktop app. Download the installer for your system.
           releaseDraft: true
           uploadWorkflowArtifacts: ${{ github.event_name == 'pull_request' }}
           args: ${{ matrix.args }} --config ${{ env.QUILLS_DESKTOP_CONFIG }}

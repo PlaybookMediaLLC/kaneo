@@ -29,7 +29,7 @@ interface EmailLayoutProps {
 export function EmailLayout({
   preview,
   logoUrl,
-  logoAlt = "Quills",
+  logoAlt = "Albus",
   children,
   footer,
   showPoweredBy: showPoweredByOverride,
@@ -60,7 +60,7 @@ export function EmailLayout({
           }}
         >
           <Link href="https://quills.io" className="k-link" style={utils.link}>
-            Powered by Quills
+            Powered by Albus
           </Link>
         </Text>
       ) : null}

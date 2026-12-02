@@ -196,7 +196,14 @@ describe("multi-brand widget scoping (PR-3b)", () => {
     // Loading state (null): zero network calls
     const { result, rerender } = renderHook(
       ({ scope }: { scope: string[] | null | undefined }) =>
-        useWidgetActivity(api, 1, true, true, onUnread, scope),
+        useWidgetActivity({
+          api,
+          session: 1,
+          identified: true,
+          active: true,
+          onUnread,
+          scopedBoardIds: scope,
+        }),
       { initialProps: { scope: null as string[] | null | undefined } },
     );
     expect(calls).toHaveLength(0);

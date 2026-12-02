@@ -100,7 +100,7 @@ const postBy = (principalId: string) =>
     return post!.id;
   });
 
-describe.skipIf(!url)("Quills directory", () => {
+describe.skipIf(!url)("Albus directory", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

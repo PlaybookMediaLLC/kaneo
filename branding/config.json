@@ -1,279 +1,279 @@
 {
-	"name": "quills",
-	"publicUrl": "https://quills-site.playbookmedia.io",
-	"clientUrl": "https://quills.playbookmedia.io",
-	"docsUrl": "https://quills-site.playbookmedia.io/docs",
-	"supportUrl": "https://quills-support.playbookmedia.io",
+	"name": "albus",
+	"publicUrl": "https://usealbus.app",
+	"clientUrl": "https://app.usealbus.app",
+	"docsUrl": "https://docs.usealbus.app",
+	"supportUrl": "https://usealbus.app/support",
 	"assetsUrl": "https://quills-assets.playbookmedia.io",
 	"assets": [
 		{
 			"source": "assets/quills/public/logo-dark.svg",
 			"target": "apps/web/public/logo-dark.svg",
-			"sha256": "4cd8af34bc28b51e5f3d6672a6fbf972380e5030b7c55a15a4f1af63ced70135",
+			"sha256": "f660e20e8e0f6a25f7f33174ded5af5c60235550853294e0b643dc0982029cb6",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-light.svg",
 			"target": "apps/web/public/logo-light.svg",
-			"sha256": "5ef42cdf5e5305462d623cf357e262fe0291c107e958e05c8bf30eb81d3bcfbd",
+			"sha256": "ffa8a259eb0acac7daffb563e7dbdebc5364e52ad76e840c787b4a27dafa030d",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-dark.png",
 			"target": "apps/web/public/logo-dark.png",
-			"sha256": "c97c0231cf8b662a85fde824b2db856a01e96d3c8be7b3e9ef222a16651d1ebc",
+			"sha256": "1d0fd5ccd86b0ef4fcfa5e702a8de53538f9d93c1a62cf0bb32123a1f3b6e26e",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-light.png",
 			"target": "apps/web/public/logo-light.png",
-			"sha256": "4b12d3c3d5aa4f76569f6bcfec7cb9f0d91c5af885c479e58b24047722351cbd",
+			"sha256": "cb173f6df26c6d78fd20638003e66b62f3d28ba425e6412862c0114ade9e86d7",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/mark-dark.svg",
 			"target": "apps/web/public/mark-dark.svg",
-			"sha256": "d3acf66b166ee50fcb4d14667499379fe487b06d449e3daf7b5ea68cde181d65",
+			"sha256": "66b17a77463b27a05e65f37b6c165589e67c57e0c5f3550fb24e7441bea8fdc0",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/mark-light.svg",
 			"target": "apps/web/public/mark-light.svg",
-			"sha256": "5b82128c43b4ec6b75458e62478b9b1ca4c926a1eea21c1d3af9a817ed5e422c",
+			"sha256": "c82a9509808ff8010a1241af52f2109ed75a1721326ce18761646cebff1a8e05",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/mark-dark.png",
 			"target": "apps/web/public/mark-dark.png",
-			"sha256": "c01a5b1f9c2326e52700cbf3fb0329a0064166ae2402fb5f8d8010c4c15eb818",
+			"sha256": "56ba902496c53c14235766118767ab514d67cc5206ed2f1eb4ad76e3c99b7d8a",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/mark-light.png",
 			"target": "apps/web/public/mark-light.png",
-			"sha256": "22f9d82dd016430c11a8461dad4f6ebdc6ebedf1a1aff857ace4659498419e81",
+			"sha256": "f2dcc2e4ea5013c24f3c60af75eb115c7455f34e6ee6edb5c88be5ad5272089f",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon.svg",
 			"target": "apps/web/public/favicon.svg",
-			"sha256": "15172b242089dcafca6eb6919b19c44a993505471cae74bc4309696f1499ad52",
+			"sha256": "110424f84ad19132a009e25ad9618e824144d5454ec99fa4346752b90f128aac",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-dark.svg",
 			"target": "apps/web/public/favicon-dark.svg",
-			"sha256": "eb5e62a4b03604461b98d306cba3c08b9a143bfbefce49be997690a4251961cc",
+			"sha256": "6ea4c94d823fc21c1e942941d99addb2ff33e4fb9b793a34cbc6fb30722af82d",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-light.svg",
 			"target": "apps/web/public/favicon-light.svg",
-			"sha256": "925677c5f9afbbce30632f257bbfebe00b0ccb3e1ce7fb7674c00f0d08abd1ed",
+			"sha256": "02a36fa6d85a46841e34243c859b15413841f9b2743322e2e3c34f41e7d33cf3",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon.ico",
 			"target": "apps/web/public/favicon.ico",
-			"sha256": "468ab8441da748f5d46e01dd225722519d6f3b98bc06ae59a3db1eef715599e2",
+			"sha256": "fd8597e999799aca320ad00392643ee04e32318c419792c66e0fba862b8e09a5",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-16x16.png",
 			"target": "apps/web/public/favicon-16x16.png",
-			"sha256": "13014861c5188b52e21eb8b49f3f4a9c1a451dd3b9883f482012da9b754573d2",
+			"sha256": "c461c48daa1412901adff7e75bd0796c3fb3850a4e3e08a7de5da6899d05f2ff",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-32x32.png",
 			"target": "apps/web/public/favicon-32x32.png",
-			"sha256": "15b4d7844efb91c830176b2453459b3278ab1dc449a10b8e21afcc72d4867bd8",
+			"sha256": "1617fbe329f4232385a2b4e47542236db5aebc819efd2fa545d5630b02e273e3",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-48x48.png",
 			"target": "apps/web/public/favicon-48x48.png",
-			"sha256": "e52acd3adc59066abda7d3f3429518b0601a1c3d84baecef61559d740939f0ca",
+			"sha256": "190360b80c19967544a67027f2ccfd4371e26aafde791d4db03a9c587d682026",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-96x96.png",
 			"target": "apps/web/public/favicon-96x96.png",
-			"sha256": "fc6fc64234532dbe6cc806066a053bafefd03bb0ab2c8a4ec601306f4c5053dc",
+			"sha256": "623f6a7afc6b2413a7bf4906dc49c3db30cf018e84ee05947d0c6c54fd766c31",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-256x256.png",
 			"target": "apps/web/public/favicon-256x256.png",
-			"sha256": "f0ca7fbaf18f246215a4c7c7e2db2b090381232d7ebf4c4227111921628768c4",
+			"sha256": "c05aff6ebb78cca76c43b1aa3bcd93390a37665592f833d3e4f93b90cf222cbd",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/apple-touch-icon.png",
 			"target": "apps/web/public/apple-touch-icon.png",
-			"sha256": "09f59ec6f7ba10bd992c0e9ff3b0552934bbb385cf4fdb38aec724503d93bc7b",
+			"sha256": "4a664d4daa1062d24040a0b6fa00cfcf5f3b2811e33b245cd56efbdc7ca00c8f",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/web-app-manifest-192x192.png",
 			"target": "apps/web/public/web-app-manifest-192x192.png",
-			"sha256": "7b87a473265d9d01a69c9de29c8b9ce96eae842d2ddfb5c0da68b2dc127dc146",
+			"sha256": "9ddad093be0c7e20334aeba389e1904f536d2658adfd1a8885f559bd9accd6de",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/web-app-manifest-512x512.png",
 			"target": "apps/web/public/web-app-manifest-512x512.png",
-			"sha256": "4b6f0b563c91525daf6e02b21a3a67d1e2d86ab463e4d21d04fe0a4e95554122",
+			"sha256": "50791b1569b4c322ef2e7a136de1e7bce3d8fcf54d2829970499a7ca8d7d8af1",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/icon-1024.png",
 			"target": "apps/web/public/icon-1024.png",
-			"sha256": "e6a248cbec4003f902e9d5a6c5130ac18fbd2c5663cfe7ab414968b94ad7cdc9",
+			"sha256": "ec4c409c94769a54ce17a99081149e29cb44a5c826b05123b7a88a74f7745b5c",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/email/mark.png",
 			"target": "apps/web/public/email/mark.png",
-			"sha256": "8c9fe610c67da46b6528eb0ee4f34ff94dda84ab12074f31fb42fb42cfee91f6",
+			"sha256": "536592f3742324d39626e35f2292f7aeb91eb0101680e94c6b26dbe8504bbffc",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/readme.png",
 			"target": "apps/web/public/readme.png",
-			"sha256": "3c7f7e2b64ae92bef1b7aa2f5b505e1d9ebb118419ed9aca13e4d074e107bea0",
+			"sha256": "b7a4c3f9e91b33ad941239f1532685b35eaa5e04ad38b8acb901b8aef72fa283",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/site.webmanifest",
 			"target": "apps/web/public/site.webmanifest",
-			"sha256": "df522089efada7e68228cd57463275751c63a3fd3a3c5dbed38611f33fb66402",
+			"sha256": "589a0d2859bec3aa99e44b0b594ffb766ee5d20c0fb6ee02e018babee769296a",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/quills-brand-kit.html",
 			"target": "apps/web/public/quills-brand-kit.html",
-			"sha256": "04735fe967e01880e48cc484960379cf5435b83ace5e3e8a6c5c4512e6679d8e",
+			"sha256": "adb5008d4fa578a352401bd79cb61f04ab70eef0ceef48c8972c71ef5913583c",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-dark-16x16.png",
 			"target": "apps/web/public/favicon-dark-16x16.png",
-			"sha256": "13014861c5188b52e21eb8b49f3f4a9c1a451dd3b9883f482012da9b754573d2",
+			"sha256": "c461c48daa1412901adff7e75bd0796c3fb3850a4e3e08a7de5da6899d05f2ff",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-dark-32x32.png",
 			"target": "apps/web/public/favicon-dark-32x32.png",
-			"sha256": "15b4d7844efb91c830176b2453459b3278ab1dc449a10b8e21afcc72d4867bd8",
+			"sha256": "1617fbe329f4232385a2b4e47542236db5aebc819efd2fa545d5630b02e273e3",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-dark-48x48.png",
 			"target": "apps/web/public/favicon-dark-48x48.png",
-			"sha256": "e52acd3adc59066abda7d3f3429518b0601a1c3d84baecef61559d740939f0ca",
+			"sha256": "190360b80c19967544a67027f2ccfd4371e26aafde791d4db03a9c587d682026",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-dark-96x96.png",
 			"target": "apps/web/public/favicon-dark-96x96.png",
-			"sha256": "fc6fc64234532dbe6cc806066a053bafefd03bb0ab2c8a4ec601306f4c5053dc",
+			"sha256": "623f6a7afc6b2413a7bf4906dc49c3db30cf018e84ee05947d0c6c54fd766c31",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-light-16x16.png",
 			"target": "apps/web/public/favicon-light-16x16.png",
-			"sha256": "905274ba8e06cfad85ea5068bc717bc91bdf4d52bae301f748fd75f8dfffb9ba",
+			"sha256": "1b001ff2fb644d1f1b890bd865aded6de655bbd2bbb080bed4a5b0a2c79046aa",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-light-32x32.png",
 			"target": "apps/web/public/favicon-light-32x32.png",
-			"sha256": "9a8a93b4b9908e2a99905cd8dfffa3aefced8fe8a6199da564c0f65bcc649b20",
+			"sha256": "4ebb962b210acd056785679439289c628bdfcefcfd45c318d1aa9b5e08fabad0",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-light-48x48.png",
 			"target": "apps/web/public/favicon-light-48x48.png",
-			"sha256": "7149449bbc456f29e7385ba56a085ef313d0aa226d4be77c7e8d1b74a08a57df",
+			"sha256": "32a4577c17e94287746bcdcf3d1d389dadabcefd72e8c25d17fe406f251e2ee4",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon-light-96x96.png",
 			"target": "apps/web/public/favicon-light-96x96.png",
-			"sha256": "f9733be7127c17fbcb074364ad8eb7bdc04ed0b20447f1a4d8a84d31c73ba498",
+			"sha256": "3a70c6dab625fbc039cc3767013fd82c84bbf8f4a7ad309350dc0a7f43845c7e",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-dark.svg",
 			"target": "apps/site/public/logo-dark.svg",
-			"sha256": "4cd8af34bc28b51e5f3d6672a6fbf972380e5030b7c55a15a4f1af63ced70135",
+			"sha256": "f660e20e8e0f6a25f7f33174ded5af5c60235550853294e0b643dc0982029cb6",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-light.svg",
 			"target": "apps/site/public/logo-light.svg",
-			"sha256": "5ef42cdf5e5305462d623cf357e262fe0291c107e958e05c8bf30eb81d3bcfbd",
+			"sha256": "ffa8a259eb0acac7daffb563e7dbdebc5364e52ad76e840c787b4a27dafa030d",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon.svg",
 			"target": "apps/site/public/favicon.svg",
-			"sha256": "15172b242089dcafca6eb6919b19c44a993505471cae74bc4309696f1499ad52",
+			"sha256": "110424f84ad19132a009e25ad9618e824144d5454ec99fa4346752b90f128aac",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon.ico",
 			"target": "apps/site/public/favicon.ico",
-			"sha256": "468ab8441da748f5d46e01dd225722519d6f3b98bc06ae59a3db1eef715599e2",
+			"sha256": "fd8597e999799aca320ad00392643ee04e32318c419792c66e0fba862b8e09a5",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/apple-touch-icon.png",
 			"target": "apps/site/public/apple-touch-icon.png",
-			"sha256": "09f59ec6f7ba10bd992c0e9ff3b0552934bbb385cf4fdb38aec724503d93bc7b",
+			"sha256": "4a664d4daa1062d24040a0b6fa00cfcf5f3b2811e33b245cd56efbdc7ca00c8f",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/web-app-manifest-512x512.png",
 			"target": "apps/site/public/logo-512.png",
-			"sha256": "4b6f0b563c91525daf6e02b21a3a67d1e2d86ab463e4d21d04fe0a4e95554122",
+			"sha256": "50791b1569b4c322ef2e7a136de1e7bce3d8fcf54d2829970499a7ca8d7d8af1",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-dark.svg",
 			"target": "apps/docs/logo/dark.svg",
-			"sha256": "4cd8af34bc28b51e5f3d6672a6fbf972380e5030b7c55a15a4f1af63ced70135",
+			"sha256": "f660e20e8e0f6a25f7f33174ded5af5c60235550853294e0b643dc0982029cb6",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-dark.svg",
 			"target": "apps/mobile/assets/brand/logo-dark.svg",
-			"sha256": "4cd8af34bc28b51e5f3d6672a6fbf972380e5030b7c55a15a4f1af63ced70135",
+			"sha256": "f660e20e8e0f6a25f7f33174ded5af5c60235550853294e0b643dc0982029cb6",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-light.svg",
 			"target": "apps/docs/logo/light.svg",
-			"sha256": "5ef42cdf5e5305462d623cf357e262fe0291c107e958e05c8bf30eb81d3bcfbd",
+			"sha256": "ffa8a259eb0acac7daffb563e7dbdebc5364e52ad76e840c787b4a27dafa030d",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/logo-light.svg",
 			"target": "apps/mobile/assets/brand/logo-light.svg",
-			"sha256": "5ef42cdf5e5305462d623cf357e262fe0291c107e958e05c8bf30eb81d3bcfbd",
+			"sha256": "ffa8a259eb0acac7daffb563e7dbdebc5364e52ad76e840c787b4a27dafa030d",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/favicon.svg",
 			"target": "apps/docs/favicon.svg",
-			"sha256": "15172b242089dcafca6eb6919b19c44a993505471cae74bc4309696f1499ad52",
+			"sha256": "110424f84ad19132a009e25ad9618e824144d5454ec99fa4346752b90f128aac",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/icon-1024.png",
 			"target": "apps/mobile/assets/images/icon.png",
-			"sha256": "e6a248cbec4003f902e9d5a6c5130ac18fbd2c5663cfe7ab414968b94ad7cdc9",
+			"sha256": "ec4c409c94769a54ce17a99081149e29cb44a5c826b05123b7a88a74f7745b5c",
 			"approved": true
 		},
 		{
@@ -291,75 +291,117 @@
 		{
 			"source": "assets/quills/public/native/android-icon-foreground.png",
 			"target": "apps/mobile/assets/images/android-icon-foreground.png",
-			"sha256": "7f24d4981e6048f4af51e16aec46fd3415809ad3b46654f333e8c70f5a7f0752",
+			"sha256": "ea75dc559b15a75db7219ec415878d7b51ca1cb444192ca6d90e739f3fbeddcc",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/android-icon-foreground.png",
 			"target": "apps/web/public/native/android-icon-foreground.png",
-			"sha256": "7f24d4981e6048f4af51e16aec46fd3415809ad3b46654f333e8c70f5a7f0752",
+			"sha256": "ea75dc559b15a75db7219ec415878d7b51ca1cb444192ca6d90e739f3fbeddcc",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/android-icon-monochrome.png",
 			"target": "apps/mobile/assets/images/android-icon-monochrome.png",
-			"sha256": "fc6d2d7f497292cad0d36b4bb2bb68feb6b03e875751ad356ad5ba167c95fdfb",
+			"sha256": "898d5d2177da4f50cd449a9a2c80755a02fbf3e962de30bf2b9cc1b77571c1eb",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/android-icon-monochrome.png",
 			"target": "apps/web/public/native/android-icon-monochrome.png",
-			"sha256": "fc6d2d7f497292cad0d36b4bb2bb68feb6b03e875751ad356ad5ba167c95fdfb",
+			"sha256": "898d5d2177da4f50cd449a9a2c80755a02fbf3e962de30bf2b9cc1b77571c1eb",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/notification-icon.png",
 			"target": "apps/mobile/assets/images/notification-icon.png",
-			"sha256": "4f4eb744f2ec1461913336c8b314b438f9344b416048a0ec7eea286656866a62",
+			"sha256": "ad36a528869baaf14437b2e1595366ac95fcd1e1aa299950220a0c7d2f64661c",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/notification-icon.png",
 			"target": "apps/web/public/native/notification-icon.png",
-			"sha256": "4f4eb744f2ec1461913336c8b314b438f9344b416048a0ec7eea286656866a62",
+			"sha256": "ad36a528869baaf14437b2e1595366ac95fcd1e1aa299950220a0c7d2f64661c",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/splash-icon.png",
 			"target": "apps/mobile/assets/images/splash-icon.png",
-			"sha256": "8c35daa7e377eb6be0f6e7015447a63d49dfe474c33964a11ea4a2dafb9b11a4",
+			"sha256": "be3a2cfa6c291a4ce6a9b48cdcb551a959bc781b0f8c4949e18934091edf13e4",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/splash-icon.png",
 			"target": "apps/web/public/native/splash-icon.png",
-			"sha256": "8c35daa7e377eb6be0f6e7015447a63d49dfe474c33964a11ea4a2dafb9b11a4",
+			"sha256": "be3a2cfa6c291a4ce6a9b48cdcb551a959bc781b0f8c4949e18934091edf13e4",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/splash-icon-dark.png",
 			"target": "apps/mobile/assets/images/splash-icon-dark.png",
-			"sha256": "f708efbfde66d062302f1b33c5ad6ffe028181c6800faa5f76b1efd3e81a04ec",
+			"sha256": "a7d26db61ee6ea90c62319d11ca4b9009535d04b22ea85615dbcbf9dba7d6887",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/public/native/splash-icon-dark.png",
 			"target": "apps/web/public/native/splash-icon-dark.png",
-			"sha256": "f708efbfde66d062302f1b33c5ad6ffe028181c6800faa5f76b1efd3e81a04ec",
+			"sha256": "a7d26db61ee6ea90c62319d11ca4b9009535d04b22ea85615dbcbf9dba7d6887",
 			"approved": true
 		},
 		{
 			"source": "assets/quills/quills-brand-kit.zip",
 			"target": "apps/web/public/quills-brand-kit.zip",
-			"sha256": "3c7001de75071c181da97bdf3adb19cb4cc80456503ecab764fc6be238baef48",
+			"sha256": "734fa184e1161521fe324db37fc29e2881111b3c007123c714586ce8b493ec86",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/site.png",
+			"target": "apps/site/public/images/hero.png",
+			"sha256": "81ab9331ee0897b61ce5124bcf0e0cb3fb2b6373ab320d45175bf96d4cf28b19",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-asana-alternatives.png",
+			"target": "apps/site/public/images/blog/best-asana-alternatives.png",
+			"sha256": "0992aec22d74dc23302bff8d7b1b633aca57ebc28b891a0c59e0595827096d92",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-jira-alternatives.png",
+			"target": "apps/site/public/images/blog/best-jira-alternatives.png",
+			"sha256": "b24b6ed578d42bbe42386321b63f58f78e364a25e044a38db6185cde328f2d44",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-monday-alternatives.png",
+			"target": "apps/site/public/images/blog/best-monday-alternatives.png",
+			"sha256": "df39d27839b6090960d6d46c62d5dcec21583d6d407fefcc55199aac49504e9e",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-trello-alternatives.png",
+			"target": "apps/site/public/images/blog/best-trello-alternatives.png",
+			"sha256": "159639a934a0c0288de1693ff0423b53b4ea315c37fa2b57f26f588695b8577a",
 			"approved": true
 		}
 	],
 	"repositoryUrl": "https://repository.playbookmedia.io",
-	"supportEmail": "support@playbookmedia.io",
+	"supportEmail": "support@usealbus.app",
 	"releaseApiUrl": "https://quills-release.playbookmedia.io",
 	"imageBase": "ghcr.io/playbookmediallc",
-	"mcpRegistryName": "io.github.playbookmediallc/quills",
+	"mcpRegistryName": "io.github.playbookmediallc/albus",
 	"appStoreUrl": null,
-	"npmScope": ""
+	"npmScope": "",
+	"mobile": {
+		"displayName": "Albus",
+		"slug": "albus",
+		"scheme": "albus",
+		"iosBundleIdentifier": "app.usealbus.mobile",
+		"androidPackage": "app.usealbus.mobile",
+		"version": "1.0.0",
+		"iosBuildNumber": "1",
+		"androidVersionCode": 1,
+		"easProjectId": null,
+		"playStoreUrl": null
+	}
 }

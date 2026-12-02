@@ -1,7 +1,6 @@
 import { lockStorageObjects } from "../../storage/cleanup-queue";
 import { verifyPrivateObjectExists } from "../../storage/s3";
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Database, QuillsActor } from "../../database/quills/client";
 import { principal } from "../../database/quills/schema/auth";
 import { importRuns } from "../../database/quills/schema/import-runs";
@@ -19,17 +18,9 @@ import {
   quote,
   type WorkspaceArchive,
 } from "./archive";
+import { mappingSchema } from "./import-mapping";
 import { remapArchiveNativeRefs } from "./remap-links";
 
-export const mappingSchema = z
-  .object({
-    actors: z.record(z.string(), z.string().min(1)).default({}),
-    projects: z.record(z.string(), z.string().min(1)).default({}),
-    tasks: z.record(z.string(), z.string().min(1)).default({}),
-    teams: z.record(z.string(), z.string().min(1)).default({}),
-    storage: z.record(z.string(), z.string().min(1)).default({}),
-  })
-  .strict();
 export type CanonicalMember = {
   id: string;
   name: string;
