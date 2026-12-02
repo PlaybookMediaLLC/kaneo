@@ -36,6 +36,17 @@ const metadataOf = (data: unknown): Record<string, string> =>
       )
     : {};
 
+/** `quackback:logout` clears the stored conversation only when `data.clearConversationData` is true. */
+const clearsConversationData = (data: unknown) =>
+  Boolean(
+    data &&
+    typeof data === "object" &&
+    (data as { clearConversationData?: unknown }).clearConversationData ===
+      true,
+  );
+
+type Envelope = { type?: unknown; data?: unknown };
+
 /** A TypeID, UUID or slug. No dots or slashes, so a deep link cannot move up the API path. */
 const ref = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,200}$/));
 // Composer text is bounded like a post: a title of 200 and a body of 10,000 characters.
@@ -66,10 +77,7 @@ export function createParentBridge(
     if (window.parent === window || event.source !== window.parent) return;
     if (origin === null) origin = event.origin;
     else if (event.origin !== origin) return;
-    const { type, data } = (event.data ?? {}) as {
-      type?: unknown;
-      data?: unknown;
-    };
+    const { type, data } = (event.data ?? {}) as Envelope;
     if (type === "quackback:identify") {
       const parsed = identitySchema.safeParse(data);
       onMessage({
@@ -78,13 +86,10 @@ export function createParentBridge(
           data === null ? null : parsed.success ? parsed.data : "invalid",
       });
     } else if (type === "quackback:logout") {
-      const clearConversationData = Boolean(
-        data &&
-        typeof data === "object" &&
-        (data as { clearConversationData?: unknown }).clearConversationData ===
-          true,
-      );
-      onMessage({ type: "logout", clearConversationData });
+      onMessage({
+        type: "logout",
+        clearConversationData: clearsConversationData(data),
+      });
     } else if (type === "quackback:open") {
       // A bad target still opens the panel; only the deep link is dropped (fail closed).
       const parsed = openSchema.safeParse(data ?? {});

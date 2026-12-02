@@ -64,6 +64,15 @@ function loadCaptureScript(url: string): Promise<CaptureGlobal> {
   return pendingLoad;
 }
 
+/** The box has an area and some of it is inside the `width` by `height` viewport. */
+const inViewport = (box: DOMRect, width: number, height: number) =>
+  box.width > 0 &&
+  box.height > 0 &&
+  box.right > 0 &&
+  box.bottom > 0 &&
+  box.left < width &&
+  box.top < height;
+
 function pageBackground() {
   for (const element of [document.documentElement, document.body]) {
     const color = element ? getComputedStyle(element).backgroundColor : "";
@@ -103,16 +112,7 @@ export async function capturePage(
         const style = getComputedStyle(el);
         if (style.visibility !== "hidden" && style.display !== "none") {
           const box = el.getBoundingClientRect();
-          if (
-            box.width > 0 &&
-            box.height > 0 &&
-            box.right > 0 &&
-            box.bottom > 0 &&
-            box.left < width &&
-            box.top < height
-          ) {
-            masks.push(box);
-          }
+          if (inViewport(box, width, height)) masks.push(box);
         }
         return;
       }

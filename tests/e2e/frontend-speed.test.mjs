@@ -15,6 +15,15 @@ const { frontendSpeed } = loadBudgets();
 
 async function measureWarmNavigation(browser, page, url, waitReady) {
   const monitor = browser.monitor(page);
+  // The previous page's trailing fetches land after its first card renders;
+  // wait out a quiet window so they are not counted as this navigation's.
+  let seen = monitor.responses.length;
+  await until(async () => {
+    await new Promise((r) => setTimeout(r, 400));
+    const quiet = monitor.responses.length === seen;
+    seen = monitor.responses.length;
+    return quiet;
+  }, "Previous navigation network-quiet");
   const startResponses = monitor.responses.length;
 
   await page.goto(url);

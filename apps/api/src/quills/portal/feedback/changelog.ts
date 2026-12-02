@@ -3,17 +3,15 @@ import {
   asc,
   desc,
   eq,
-  exists,
   inArray,
   isNotNull,
   isNull,
   lte,
-  or,
   sql,
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import type { ChangelogCategoryId, ChangelogId, PrincipalId } from "@kaneo/ids";
+import type { ChangelogId, PrincipalId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -23,7 +21,6 @@ import {
 } from "../../../openapi";
 import { principal } from "../../../database/quills/schema/auth";
 import {
-  changelogReactions,
   changelogReads,
   changelogScopeReads,
 } from "../../../database/quills/schema/changelog-engagement";
@@ -38,11 +35,11 @@ import {
 import { posts, postVotes } from "../../../database/quills/schema/posts";
 import { postStatuses } from "../../../database/quills/schema/statuses";
 import { changelogTranslations } from "../../../database/quills/schema/changelog-translations";
-import { idList as queryIdList } from "../../feedback/post-filters";
-import { hashToken } from "../../framework/audience";
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
 import { language } from "../translations";
 import { notFound, notTest } from "../../feedback/visibility";
+import { reactionList, reactionsFor } from "./changelog-reactions";
+import { changelogScopeFields, resolveChangelogScope } from "./changelog-scope";
 import {
   httpUrl,
   postVisible,
@@ -61,87 +58,6 @@ import {
 // shows only to a signed-in member of one of them; the "authenticated" changelog audience hides
 // every entry from a visitor without sign-in. While the portal changelog tab is off, no entry shows
 // and the list is 404.
-
-const categoryToken = z.string().trim().min(1).max(100);
-const changelogCategoryIdSchema = flexibleToTypeIdSchema("changelog_category");
-
-/** Shared query schema for optional multi-brand changelog category scoping. */
-export const changelogScopeFields = {
-  categoryIds: queryIdList("changelog_category"),
-  categories: z
-    .union([categoryToken, z.array(categoryToken).min(1).max(20)])
-    .transform((value) => (Array.isArray(value) ? value : [value]))
-    .optional()
-    .openapi({
-      description:
-        "Category names (case-insensitive) or changelog_category IDs to scope the feed (1..20 items, each 1..100 chars). Pass repeated ?categories=A&categories=B to preserve commas.",
-    }),
-};
-
-export type ChangelogScope =
-  | { scoped: false; scopeKey: null; where: SQL }
-  | {
-      scoped: true;
-      matchedIds: ChangelogCategoryId[];
-      scopeKey: string | null;
-      where: SQL;
-    };
-
-/**
- * Resolves optional `categoryIds` / `categories` query filters into matched category UUIDs and a
- * deterministic `scopeKey` for `quills.changelog_scope_reads`. Partitioning IDs vs names in
- * TypeScript prevents PostgreSQL invalid-uuid errors against the native `uuid` column.
- */
-export async function resolveChangelogScope(
-  db: Database,
-  query: {
-    categoryIds?: ChangelogCategoryId[];
-    categories?: string[];
-  },
-): Promise<ChangelogScope> {
-  const hasIds = Boolean(query.categoryIds?.length);
-  const hasCats = Boolean(query.categories?.length);
-  if (!hasIds && !hasCats) {
-    return { scoped: false, scopeKey: null, where: sql`true` };
-  }
-  const parsedIds = new Set<ChangelogCategoryId>(query.categoryIds ?? []);
-  const lowerNames = new Set<string>();
-  for (const raw of query.categories ?? []) {
-    const parsed = changelogCategoryIdSchema.safeParse(raw);
-    if (parsed.success) parsedIds.add(parsed.data);
-    else lowerNames.add(raw.toLowerCase());
-  }
-  const idList = [...parsedIds];
-  const nameList = [...lowerNames];
-  const conditions: SQL[] = [];
-  if (idList.length) conditions.push(inArray(changelogCategories.id, idList));
-  if (nameList.length)
-    conditions.push(inArray(sql`lower(${changelogCategories.name})`, nameList));
-  if (!conditions.length) {
-    return { scoped: true, matchedIds: [], scopeKey: null, where: sql`false` };
-  }
-  const rows = await db
-    .select({ id: changelogCategories.id })
-    .from(changelogCategories)
-    .where(conditions.length === 1 ? conditions[0]! : or(...conditions)!);
-  const matchedIds = [...new Set(rows.map((row) => row.id))].sort();
-  if (!matchedIds.length) {
-    return { scoped: true, matchedIds: [], scopeKey: null, where: sql`false` };
-  }
-  const scopeKey = hashToken(matchedIds.join(",")).slice(0, 32);
-  const where = exists(
-    db
-      .select({ one: sql`1` })
-      .from(changelogEntryCategories)
-      .where(
-        and(
-          eq(changelogEntryCategories.changelogEntryId, changelogEntries.id),
-          inArray(changelogEntryCategories.categoryId, matchedIds),
-        ),
-      ),
-  );
-  return { scoped: true, matchedIds, scopeKey, where };
-}
 
 /** Segment list gate: [] is everyone, otherwise a signed-in member of one listed segment. */
 type Gate = Pick<Viewer, "changelogPublic" | "signedIn" | "segmentIds"> & {
@@ -218,41 +134,6 @@ export const readMark = (principalId: PrincipalId, scopeKey?: string | null) =>
     ? sql`coalesce((select ${changelogScopeReads.lastReadAt} from ${changelogScopeReads} where ${changelogScopeReads.principalId} = ${sql.param(principalId, changelogScopeReads.principalId)} and ${changelogScopeReads.scopeKey} = ${scopeKey}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`
     : sql`coalesce((select ${changelogReads.lastReadAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(principalId, changelogReads.principalId)}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`;
 
-/** Reaction counts per entry without test customers, and whether the caller reacted. */
-export async function reactionsFor(
-  db: Database,
-  viewer: Viewer,
-  ids: ChangelogId[],
-) {
-  if (!ids.length) return [];
-  return db
-    .select({
-      entryId: changelogReactions.changelogEntryId,
-      emoji: changelogReactions.emoji,
-      count: sql<number>`count(*)::int`,
-      reacted: viewer.principalId
-        ? sql<boolean>`bool_or(${changelogReactions.principalId} = ${sql.param(viewer.principalId, changelogReactions.principalId)})`
-        : sql<boolean>`false`,
-    })
-    .from(changelogReactions)
-    .where(
-      and(
-        inArray(changelogReactions.changelogEntryId, ids),
-        notTest(changelogReactions.principalId),
-      ),
-    )
-    .groupBy(changelogReactions.changelogEntryId, changelogReactions.emoji)
-    .orderBy(asc(changelogReactions.emoji));
-}
-
-export const reactionList = (
-  counts: Awaited<ReturnType<typeof reactionsFor>>,
-  id: string,
-) =>
-  counts
-    .filter((row) => row.entryId === id)
-    .map(({ emoji, count, reacted }) => ({ emoji, count, reacted }));
-
 /** The reader's language for changelog versions: a BCP 47 tag, stored as its language. */
 const readerLocale = z
   .string()
@@ -286,13 +167,17 @@ async function versionsIn(db: Database, ids: ChangelogId[], lang?: string) {
   return new Map(rows.map((row) => [String(row.entryId), row]));
 }
 
+type PresentOptions = {
+  where: SQL;
+  page: { offset: number; limit: number };
+  lang?: string;
+  scopeKey?: string | null;
+};
+
 async function present(
   db: Database,
   viewer: Viewer,
-  where: SQL,
-  page: { offset: number; limit: number },
-  lang?: string,
-  scopeKey?: string | null,
+  { where, page, lang, scopeKey }: PresentOptions,
 ) {
   const rows = await db
     .select({
@@ -434,14 +319,12 @@ export const listChangelog = (audience: Customer) =>
       const scope = await resolveChangelogScope(db, query);
       if (scope.scoped && !scope.scopeKey)
         return { entries: [], nextOffset: null };
-      const page = await present(
-        db,
-        viewer,
-        scope.where,
-        query,
-        query.locale,
-        scope.scopeKey,
-      );
+      const page = await present(db, viewer, {
+        where: scope.where,
+        page: query,
+        lang: query.locale,
+        scopeKey: scope.scopeKey,
+      });
       return {
         entries: page.items,
         nextOffset: page.hasMore ? query.offset + query.limit : null,
@@ -471,16 +354,11 @@ export const getChangelogEntry = (audience: Customer) =>
     handler: async ({ db, caller, params, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       const [found] = (
-        await present(
-          db,
-          viewer,
-          eq(changelogEntries.id, params.entryId as ChangelogId),
-          {
-            offset: 0,
-            limit: 1,
-          },
-          query.locale,
-        )
+        await present(db, viewer, {
+          where: eq(changelogEntries.id, params.entryId as ChangelogId),
+          page: { offset: 0, limit: 1 },
+          lang: query.locale,
+        })
       ).items;
       if (!found) throw notFound("Changelog entry");
       return found;

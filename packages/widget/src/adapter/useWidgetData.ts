@@ -25,6 +25,7 @@ import {
   VOTE_EMOJI,
   type ApiMessage,
 } from "./map.js";
+import { matchesBoardRef, scopeBoards, submitTarget } from "./board-scope.js";
 import { postMetadata } from "./post-context.js";
 import { uploadImage } from "./uploads.js";
 import { writes, type Sent } from "./writes.js";
@@ -85,9 +86,6 @@ const upsert = <T extends { id: string }>(
       ? [item, ...list]
       : [...list, item];
 
-const matchesBoardRef = (item: WidgetBoard, ref: string) =>
-  item.id === ref || item.slug.toLowerCase() === ref.toLowerCase();
-
 /**
  * The widget's data and actions over the real routes, in the shape of WidgetViewProps. Each
  * action resolves only after the API saved it and the snapshot shows the result.
@@ -124,8 +122,9 @@ export function useWidgetData({
   );
   const [boards, setBoards] = useState<WidgetBoard[]>([]);
   const current = state.session === session;
+  const shown = current ? state.data : emptySnapshot;
   const data = useRef(state.data);
-  data.current = current ? state.data : emptySnapshot;
+  data.current = shown;
   const events = useRef(host);
   events.current = host;
   const page = useRef(context);
@@ -209,56 +208,66 @@ export function useWidgetData({
       if (!signal.aborted) events.current.announce(announce, autoOpen);
     }
   };
-  const load = (signal: AbortSignal) =>
-    run(async () => {
-      let fields: Promise<void> | undefined;
-      const filterBoards = (items: WidgetBoard[]) =>
-        allowedBoards?.length
-          ? items.filter((item) =>
-              allowedBoards.some((ref) => matchesBoardRef(item, ref)),
-            )
-          : items;
-      let boardsAvailable = surfaces.feedback;
-      if (surfaces.feedback) {
-        const boardsPromise = loadBoards(api, signal).then(
-          (items) => {
-            const scoped = filterBoards(items);
-            if (!signal.aborted) {
-              setBoards(scoped);
-              const ids = allowedBoards?.length
-                ? scoped.map((b) => b.id)
-                : undefined;
-              scopedBoardIdsRef.current = ids;
-              reportScoped.current?.(ids);
-            }
-            return scoped;
-          },
-          (error) => {
-            if (!unavailable(error)) throw error;
-            boardsAvailable = false;
-            if (!signal.aborted) {
-              setBoards([]);
-              if (allowedBoards?.length) {
-                scopedBoardIdsRef.current = [];
-                reportScoped.current?.([]);
-              }
-            }
-            return null;
-          },
-        );
-        if (allowedBoards?.length || (board && boardId.current === undefined)) {
-          const scoped = await boardsPromise;
-          if (board) {
-            boardId.current =
-              scoped?.find((item) => matchesBoardRef(item, board))?.id ?? "";
-          }
-        } else {
-          fields = boardsPromise.then(() => undefined);
-        }
-      } else if (allowedBoards?.length) {
+  /**
+   * Starts reading the boards that the visitor sees and reports the board scope. `wait` is set
+   * when the scope or the init board must resolve before the load goes on, else `fields` is.
+   * `available` turns false when the feedback module is off; read it only after the waits.
+   */
+  const syncBoards = (signal: AbortSignal) => {
+    const result: {
+      available: boolean;
+      wait?: Promise<void>;
+      fields?: Promise<void>;
+    } = { available: surfaces.feedback };
+    if (!surfaces.feedback) {
+      if (allowedBoards?.length) {
         scopedBoardIdsRef.current = [];
         reportScoped.current?.([]);
       }
+      return result;
+    }
+    const boardsPromise = loadBoards(api, signal).then(
+      (items) => {
+        const scoped = scopeBoards(items, allowedBoards);
+        if (!signal.aborted) {
+          setBoards(scoped);
+          const ids = allowedBoards?.length
+            ? scoped.map((b) => b.id)
+            : undefined;
+          scopedBoardIdsRef.current = ids;
+          reportScoped.current?.(ids);
+        }
+        return scoped;
+      },
+      (error) => {
+        if (!unavailable(error)) throw error;
+        result.available = false;
+        if (!signal.aborted) {
+          setBoards([]);
+          if (allowedBoards?.length) {
+            scopedBoardIdsRef.current = [];
+            reportScoped.current?.([]);
+          }
+        }
+        return null;
+      },
+    );
+    if (allowedBoards?.length || (board && boardId.current === undefined)) {
+      result.wait = boardsPromise.then((scoped) => {
+        if (board) {
+          boardId.current =
+            scoped?.find((item) => matchesBoardRef(item, board))?.id ?? "";
+        }
+      });
+    } else {
+      result.fields = boardsPromise.then(() => undefined);
+    }
+    return result;
+  };
+  const load = (signal: AbortSignal) =>
+    run(async () => {
+      const scope = syncBoards(signal);
+      if (scope.wait) await scope.wait;
       // Read the count first: a reply that lands during the load makes the next poll read again.
       if (surfaces.messenger)
         await reportUnread(signal).catch((error) => {
@@ -268,7 +277,7 @@ export function useWidgetData({
         loadSnapshot(
           api,
           {
-            surfaces: boardsAvailable
+            surfaces: scope.available
               ? surfaces
               : { ...surfaces, feedback: false },
             locale,
@@ -278,7 +287,7 @@ export function useWidgetData({
           },
           signal,
         ),
-        fields,
+        scope.fields,
       ]);
       if (!signal.aborted) {
         setState({ session, data: next, loadState: "ready" });
@@ -324,6 +333,40 @@ export function useWidgetData({
       .catch(() => null);
     if (page?.items.length && !signal.aborted) merge(page.items);
   };
+  /** One poll: reads the unread count, then the threads only when it changed since the last read. */
+  const poll = async (signal: AbortSignal) => {
+    const before = unread.current;
+    if ((await reportUnread(signal)) !== before) stale.current = true;
+    if (loaded.current && stale.current) {
+      const threads = await syncConversations(
+        api,
+        data.current.conversations,
+        signal,
+      );
+      // Keep what the visitor sent while the sync ran: merge, never replace.
+      patch(signal, (value) => ({
+        ...value,
+        conversations: [
+          ...threads.map((thread) => {
+            const now = value.conversations.find(
+              (item) => item.id === thread.id,
+            );
+            return now
+              ? {
+                  ...thread,
+                  messages: mergeMessages(now.messages, thread.messages),
+                }
+              : thread;
+          }),
+          ...value.conversations.filter(
+            (item) => !threads.some((thread) => thread.id === item.id),
+          ),
+        ],
+      }));
+      stale.current = false;
+    }
+    if (!signal.aborted) setConnection("online");
+  };
 
   useEffect(() => {
     if (session === null) return;
@@ -352,40 +395,7 @@ export function useWidgetData({
         (loaded.current && !data.current.available.messenger)
       )
         return;
-      void (async () => {
-        const before = unread.current;
-        if ((await reportUnread(controller.signal)) !== before)
-          stale.current = true;
-        if (loaded.current && stale.current) {
-          const threads = await syncConversations(
-            api,
-            data.current.conversations,
-            controller.signal,
-          );
-          // Keep what the visitor sent while the sync ran: merge, never replace.
-          patch(controller.signal, (value) => ({
-            ...value,
-            conversations: [
-              ...threads.map((thread) => {
-                const now = value.conversations.find(
-                  (item) => item.id === thread.id,
-                );
-                return now
-                  ? {
-                      ...thread,
-                      messages: mergeMessages(now.messages, thread.messages),
-                    }
-                  : thread;
-              }),
-              ...value.conversations.filter(
-                (item) => !threads.some((thread) => thread.id === item.id),
-              ),
-            ],
-          }));
-          stale.current = false;
-        }
-        if (!controller.signal.aborted) setConnection("online");
-      })().catch((error) => {
+      void poll(controller.signal).catch((error) => {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 401)
           events.current.expired(session);
@@ -402,13 +412,13 @@ export function useWidgetData({
   }, [session, active]);
 
   // Actions only for surfaces that loaded: a denied surface stays hidden instead of failing.
-  const { available, ...snapshot } = current ? state.data : emptySnapshot;
-  // The board a new post goes to: the init board, else the first that takes the visitor's posts,
-  // as the API picks it. Its public fields show in the composer.
-  const target =
-    boards.find((item) => item.id === boardId.current && item.canSubmit) ??
-    boards.find((item) => item.canSubmit);
-  const canSubmitInScope = !allowedBoards?.length || Boolean(target);
+  const { available, ...snapshot } = shown;
+  // The target board's public fields show in the composer.
+  const { target, feedbackFields, canSubmitInScope } = submitTarget(
+    boards,
+    boardId.current,
+    allowedBoards,
+  );
   const inScopedBoards = (id?: string) =>
     id && (!allowedBoards?.length || boards.some((b) => b.id === id))
       ? id
@@ -464,7 +474,7 @@ export function useWidgetData({
         }).catch(() => {});
     },
     ...(available.feedback && {
-      feedbackFields: target?.fields ?? [],
+      feedbackFields,
       ...(canSubmitInScope && {
         onSubmitFeedback: (body: string, options: SubmissionOptions) =>
           run(async (signal) => {
