@@ -11,6 +11,7 @@ import { mergeAnonymousSession } from "./anonymous-merge";
 import { votedPostIds } from "./identify-claims";
 import { identifyCustomer } from "./identify-customer";
 import { portalSignIn } from "../portal/sign-in-settings";
+import { httpUrl } from "../portal/feedback/viewer";
 import { signInLinkAvailable } from "../framework/sign-in-link";
 import { portalOn } from "../settings/area";
 
@@ -143,7 +144,7 @@ const identify = defineQuillsRoute({
         id: identity.id,
         name: identity.name,
         email: identity.email,
-        avatarUrl: identity.image,
+        avatarUrl: httpUrl(identity.image),
       },
       // Gap G-17: widget/portal-sign-in.ts signs the visitor in at once; else portal-link.ts mails a
       // Kaneo sign-in link and the portal links the profiles (portal/widget-link.ts).

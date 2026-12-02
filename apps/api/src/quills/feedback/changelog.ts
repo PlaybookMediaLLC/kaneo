@@ -41,11 +41,13 @@ import {
 import { posts } from "../../database/quills/schema/posts";
 import { segments } from "../../database/quills/schema/segments";
 import { postStatuses } from "../../database/quills/schema/statuses";
+import { hashToken } from "../framework/audience";
 import {
   defineQuillsRoute,
   type AnyQuillsRoute,
 } from "../framework/define-route";
 import { requireAll } from "./id-sets";
+import { idList as queryIdList } from "./post-filters";
 import { idList, someField } from "./schemas";
 import { boardVisible, loadProjects, visiblePost } from "./visibility";
 
@@ -332,8 +334,9 @@ const changeEvent =
   (otherwise: "changelog.created" | "changelog.updated") =>
   (
     { body }: { body: { notify?: boolean } },
-    result: { id: string; publishedNow: boolean },
+    result: { id: string; publishedNow: boolean; replayed?: boolean },
   ) => {
+    if (result.replayed) return false as const;
     const payload: Record<string, string> = result.publishedNow
       ? { notify: String(body.notify ?? true) }
       : {};
@@ -345,6 +348,125 @@ const changeEvent =
     };
   };
 
+function changelogCreateHash(input: {
+  title: string;
+  content: string;
+  publishState: z.output<typeof publishState>;
+  displayDate?: string | null;
+  notify?: boolean;
+  linkedPostIds?: PostId[];
+  categoryIds?: ChangelogCategoryId[];
+  segmentIds?: SegmentId[];
+}) {
+  return hashToken(
+    JSON.stringify({
+      title: input.title,
+      content: input.content,
+      publishState: input.publishState,
+      displayDate: input.displayDate ?? null,
+      notify: input.notify ?? null,
+      linkedPostIds: [...new Set(input.linkedPostIds ?? [])].sort(),
+      categoryIds: [...new Set(input.categoryIds ?? [])].sort(),
+      segmentIds: [...new Set(input.segmentIds ?? [])].sort(),
+    }),
+  );
+}
+
+/** The entry that an earlier request created with this idempotency key, else undefined. */
+async function replayCreate(
+  db: Db,
+  projects: string[],
+  key: string | undefined,
+  payloadHash: string | null,
+) {
+  if (!key) return undefined;
+  const [earlier] = await db
+    .select({
+      id: changelogEntries.id,
+      deletedAt: changelogEntries.deletedAt,
+      idempotencyHash: changelogEntries.idempotencyHash,
+    })
+    .from(changelogEntries)
+    .where(eq(changelogEntries.idempotencyKey, key))
+    .limit(1);
+  if (!earlier) return undefined;
+  if (earlier.idempotencyHash && earlier.idempotencyHash !== payloadHash) {
+    throw new HTTPException(409, {
+      message: "Idempotency key already used with different payload",
+    });
+  }
+  if (earlier.deletedAt) {
+    throw new HTTPException(409, {
+      message: "Idempotency key belongs to a deleted changelog entry",
+    });
+  }
+  const existing = await entryById(db, earlier.id, projects);
+  return { ...existing, publishedNow: false, replayed: true };
+}
+
+type PostDiff = { addLinkedPostIds?: PostId[]; removeLinkedPostIds?: PostId[] };
+
+/** Posts added or removed one by one must be visible to the caller. */
+async function requireDiffPosts(
+  db: Db,
+  projects: string[],
+  { addLinkedPostIds, removeLinkedPostIds }: PostDiff,
+) {
+  const diffPostIds = [
+    ...new Set([...(addLinkedPostIds ?? []), ...(removeLinkedPostIds ?? [])]),
+  ];
+  if (!diffPostIds.length) return;
+  requireAll(
+    diffPostIds,
+    await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(inArray(posts.id, diffPostIds), visiblePost(projects))),
+    "Post",
+  );
+}
+
+async function applyPostDiff(
+  db: Db,
+  id: ChangelogId,
+  { addLinkedPostIds, removeLinkedPostIds }: PostDiff,
+) {
+  if (removeLinkedPostIds?.length) {
+    await db
+      .delete(changelogEntryPosts)
+      .where(
+        and(
+          eq(changelogEntryPosts.changelogEntryId, id),
+          inArray(changelogEntryPosts.postId, removeLinkedPostIds),
+        ),
+      );
+  }
+  if (addLinkedPostIds?.length) {
+    await db
+      .insert(changelogEntryPosts)
+      .values(
+        addLinkedPostIds.map((postId) => ({ changelogEntryId: id, postId })),
+      )
+      .onConflictDoNothing();
+  }
+}
+
+/** Help-center articles linked to a shipped entry or its posts get flagged for review. */
+async function flagLinkedArticles(
+  db: Db,
+  entry: { id: string; title: string },
+  postIds: string[],
+) {
+  const { flagLinkedArticlesOnChangelogPublish } =
+    await import("../content/help-center/freshness");
+  await flagLinkedArticlesOnChangelogPublish(
+    db,
+    entry.id,
+    entry.title,
+    postIds,
+  );
+}
+
 const listChangelog = defineQuillsRoute({
   method: "get",
   path: "/changelog",
@@ -354,6 +476,7 @@ const listChangelog = defineQuillsRoute({
   query: z.object({
     status: z.enum(["draft", "scheduled", "published", "all"]).default("all"),
     sort: z.enum(["newest", "oldest"]).default("newest"),
+    categoryIds: queryIdList("changelog_category"),
     search: z.string().trim().min(1).max(200).optional(),
     cursor: flexibleToTypeIdSchema("changelog").optional(),
     limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -372,6 +495,10 @@ const listChangelog = defineQuillsRoute({
     const conditions: (SQL | undefined)[] = [
       isNull(changelogEntries.deletedAt),
     ];
+    if (query.categoryIds?.length)
+      conditions.push(
+        sql`exists (select 1 from ${changelogEntryCategories} where ${and(eq(changelogEntryCategories.changelogEntryId, changelogEntries.id), inArray(changelogEntryCategories.categoryId, query.categoryIds))})`,
+      );
     if (query.search)
       conditions.push(
         sql`to_tsvector('english', coalesce(${changelogEntries.title}, '') || ' ' || coalesce(${changelogEntries.content}, '')) @@ websearch_to_tsquery('english', ${query.search})`,
@@ -441,7 +568,7 @@ const createEntry = defineQuillsRoute({
   operationId: "createQuillsChangelogEntry",
   summary: "Create a changelog entry",
   description:
-    "Publishing records changelog.published for the subscriber mail handler; this request sends no mail.",
+    "Publishing records changelog.published for the subscriber mail handler; this request sends no mail. Supply `idempotencyKey` (or an `Idempotency-Key` header) for retry-safe CI publishing.",
   action: "create",
   body: z.object({
     title: z.string().trim().min(1).max(200),
@@ -449,16 +576,33 @@ const createEntry = defineQuillsRoute({
     publishState,
     displayDate: date.nullable().optional(),
     notify: z.boolean().optional(),
+    idempotencyKey: z.string().trim().min(8).max(100).optional(),
     ...links,
   }),
   load: loadProjects,
-  response: changed,
+  response: changed.extend({
+    replayed: z.boolean().optional().openapi({
+      description:
+        "True when an earlier entry was returned for the same idempotency key",
+    }),
+  }),
   responseDescription: "The created entry",
-  errors: { 404: "A linked post, category or segment was not found" },
+  errors: {
+    404: "A linked post, category or segment was not found",
+    409: "Idempotency key already used with different payload",
+  },
   event: changeEvent("changelog.created"),
   handler: async ({ db, actor, body, loaded }) => {
+    const key = body.idempotencyKey;
+    const payloadHash = key ? changelogCreateHash(body) : null;
+    const replay = () => replayCreate(db, loaded, key, payloadHash);
+
+    const earlier = await replay();
+    if (earlier) return earlier;
+
     const publishedAt = publishedAtOf(body.publishState);
     const displayDate = displayDateOf(body.displayDate ?? null, publishedAt);
+
     await requireLinks(db, loaded, body);
     const [row] = await db
       .insert(changelogEntries)
@@ -469,21 +613,27 @@ const createEntry = defineQuillsRoute({
         publishedAt,
         displayDate,
         segmentIds: body.segmentIds ?? [],
+        idempotencyKey: key ?? null,
+        idempotencyHash: payloadHash,
       })
+      .onConflictDoNothing()
       .returning({ id: changelogEntries.id });
-    await replaceLinks(db, row!.id, loaded, body);
-    const created = await entryById(db, row!.id, loaded);
+    if (!row) {
+      const raced = await replay();
+      if (raced) return raced;
+      throw new HTTPException(409, {
+        message: "Idempotency key already used",
+      });
+    }
+    await replaceLinks(db, row.id, loaded, body);
+    const created = await entryById(db, row.id, loaded);
     const publishedNow = created.status === "published";
-    if (publishedNow) {
-      const { flagLinkedArticlesOnChangelogPublish } =
-        await import("../content/help-center/freshness");
-      await flagLinkedArticlesOnChangelogPublish(
+    if (publishedNow)
+      await flagLinkedArticles(
         db,
-        created.id,
-        created.title,
+        created,
         created.linkedPosts.map((p) => p.id),
       );
-    }
     return { ...created, publishedNow };
   },
 });
@@ -494,7 +644,7 @@ const updateEntry = defineQuillsRoute({
   operationId: "updateQuillsChangelogEntry",
   summary: "Update a changelog entry and its publish state",
   description:
-    "Lists replace the stored set; links to posts that the caller cannot see stay. Publishing records changelog.published instead of changelog.updated.",
+    "Lists replace the stored set; links to posts that the caller cannot see stay. Use `addLinkedPostIds`/`removeLinkedPostIds` for atomic diff updates instead of `linkedPostIds`. Publishing records changelog.published instead of changelog.updated.",
   action: "update",
   params,
   body: z
@@ -504,9 +654,24 @@ const updateEntry = defineQuillsRoute({
       publishState: publishState.optional(),
       displayDate: date.nullable().optional(),
       notify: z.boolean().optional(),
+      addLinkedPostIds: idList("post").min(1).optional(),
+      removeLinkedPostIds: idList("post").min(1).optional(),
       ...links,
     })
-    .refine(someField, "Change at least one field"),
+    .refine(someField, "Change at least one field")
+    .refine(
+      (b) =>
+        b.linkedPostIds === undefined ||
+        (b.addLinkedPostIds === undefined &&
+          b.removeLinkedPostIds === undefined),
+      "Cannot combine linkedPostIds with addLinkedPostIds or removeLinkedPostIds",
+    )
+    .refine((b) => {
+      if (!b.addLinkedPostIds?.length || !b.removeLinkedPostIds?.length)
+        return true;
+      const removeSet = new Set(b.removeLinkedPostIds);
+      return !b.addLinkedPostIds.some((id) => removeSet.has(id));
+    }, "addLinkedPostIds and removeLinkedPostIds cannot overlap"),
   load: loadProjects,
   response: changed,
   responseDescription: "The updated entry",
@@ -529,6 +694,7 @@ const updateEntry = defineQuillsRoute({
         ? undefined
         : displayDateOf(body.displayDate, publishedAt);
     await requireLinks(db, loaded, body);
+    await requireDiffPosts(db, loaded, body);
     await db
       .update(changelogEntries)
       .set({
@@ -543,21 +709,22 @@ const updateEntry = defineQuillsRoute({
       })
       .where(live(entryId));
     await replaceLinks(db, entryId, loaded, body);
+    await applyPostDiff(db, entryId, body);
     const updated = await entryById(db, entryId, loaded);
     const publishedNow =
       body.publishState !== undefined &&
       updated.status === "published" &&
       statusOf(current.publishedAt) !== "published";
-    if (publishedNow) {
-      const { flagLinkedArticlesOnChangelogPublish } =
-        await import("../content/help-center/freshness");
-      await flagLinkedArticlesOnChangelogPublish(
+    const { addLinkedPostIds } = body;
+    if (
+      publishedNow ||
+      (updated.status === "published" && addLinkedPostIds?.length)
+    )
+      await flagLinkedArticles(
         db,
-        updated.id,
-        updated.title,
-        updated.linkedPosts.map((p) => p.id),
+        updated,
+        publishedNow ? updated.linkedPosts.map((p) => p.id) : addLinkedPostIds!,
       );
-    }
     return {
       ...updated,
       publishedNow,

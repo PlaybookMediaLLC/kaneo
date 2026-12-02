@@ -436,4 +436,67 @@ describe.skipIf(!url)("Quills widget identity", () => {
       ),
     ).toHaveLength(50);
   });
+
+  it("revokes only the caller's own session via DELETE /widget/session and requires https:// for identify avatarUrl", async () => {
+    const env = contractEnv();
+    const visitorA = await env.widgetVisitor(env.a);
+    const visitorB = await env.widgetVisitor(env.a);
+
+    expect(
+      (await call("GET", "/widget/session", { bearer: visitorA.token })).status,
+    ).toBe(200);
+    expect(
+      (await call("GET", "/widget/session", { bearer: visitorB.token })).status,
+    ).toBe(200);
+
+    // Revoking visitor A immediately invalidates visitor A's token while leaving visitor B active.
+    const revoked = await call("DELETE", "/widget/session", {
+      bearer: visitorA.token,
+    });
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({ revoked: true });
+    expect(
+      (await call("GET", "/widget/session", { bearer: visitorA.token })).status,
+    ).toBe(401);
+    expect(
+      (await call("GET", "/widget/session", { bearer: visitorB.token })).status,
+    ).toBe(200);
+
+    // Plaintext http:// avatarUrl is dropped on signed identify; https:// is accepted.
+    const subHttp = env.id("sub_http");
+    const httpAvatar = await call("POST", "/widget/identify", {
+      body: {
+        ssoToken: signIdentity(
+          {
+            sub: subHttp,
+            email: `${subHttp}@example.test`,
+            avatarUrl: "http://cdn.example.test/avatar.png",
+            exp: exp(),
+          },
+          secret,
+        ),
+      },
+    });
+    expect(httpAvatar.status).toBe(200);
+    expect(httpAvatar.body.user.avatarUrl).toBeNull();
+
+    const subHttps = env.id("sub_https");
+    const httpsAvatar = await call("POST", "/widget/identify", {
+      body: {
+        ssoToken: signIdentity(
+          {
+            sub: subHttps,
+            email: `${subHttps}@example.test`,
+            avatarUrl: "https://cdn.example.test/avatar.png",
+            exp: exp(),
+          },
+          secret,
+        ),
+      },
+    });
+    expect(httpsAvatar.status).toBe(200);
+    expect(httpsAvatar.body.user.avatarUrl).toBe(
+      "https://cdn.example.test/avatar.png",
+    );
+  });
 });

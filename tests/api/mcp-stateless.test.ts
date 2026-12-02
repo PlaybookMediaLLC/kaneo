@@ -115,6 +115,24 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
         annotations: expect.objectContaining({ readOnlyHint: true }),
       }),
     );
+    expect(firstBody.result.tools).toContainEqual(
+      expect.objectContaining({
+        name: "quills_list_releases",
+        annotations: expect.objectContaining({ readOnlyHint: true }),
+      }),
+    );
+    expect(firstBody.result.tools).toContainEqual(
+      expect.objectContaining({ name: "quills_verify_release" }),
+    );
+    expect(firstBody.result.tools).not.toContainEqual(
+      expect.objectContaining({
+        name: "quills_draft_changelog",
+        annotations: expect.objectContaining({ readOnlyHint: true }),
+      }),
+    );
+    expect(firstBody.result.tools).not.toContainEqual(
+      expect.objectContaining({ name: "quills_approve_release" }),
+    );
   });
 
   it("handles concurrent read-only calls with per-request authentication", async () => {

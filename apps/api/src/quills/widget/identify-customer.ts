@@ -4,7 +4,10 @@ import { z } from "../../openapi";
 import { principal, user as customer } from "../../database/quills/schema/auth";
 import type { Database } from "../../database/quills/client";
 import { mergeMetadata } from "../directory/customer";
-import type { verifyIdentityToken } from "../framework/audience";
+import {
+  lockIdentifyKeys,
+  type verifyIdentityToken,
+} from "../framework/audience";
 import {
   attributeClaims,
   autoSubscribeChangelog,
@@ -28,7 +31,7 @@ const claimsSchema = z.object({
     .string()
     .url()
     .max(2048)
-    .refine((u) => /^https?:\/\//i.test(u))
+    .refine((u) => /^https:\/\//i.test(u))
     .optional()
     .catch(undefined),
 });
@@ -62,11 +65,8 @@ export function parseCoreIdentityClaims(raw: Raw) {
 export async function identifyCustomer(db: Database, raw: Raw) {
   const { sub, email, name, avatarUrl } = parseCoreIdentityClaims(raw);
 
-  // Two identifies of a new visitor at once would both insert; take the sub and the email in order.
-  for (const key of [`sub:${sub}`, `email:${email}`])
-    await db.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`quills-identify:${key}`}))`,
-    );
+  // Two identifies of a new visitor at once would both insert; take sub and email in canonical order.
+  await lockIdentifyKeys(db, { sub, email });
   // The signed sub is the durable key; the signed email is the fallback for a first visit.
   const [match] = await db
     .select({

@@ -40,7 +40,15 @@
 		"branding",
 		"packages/libs/src/hono.test.ts",
 		"tests/api/openapi-cache.test.ts",
-		"apps/web/src/fetchers/quills"
+		"apps/web/src/fetchers/quills",
+		"apps/mobile/app.config.js",
+		"apps/mobile/eas.json",
+		"apps/mobile/plugins/with-fork-mobile.js",
+		"apps/mobile/src/quills",
+		"scripts/mobile",
+		".github/workflows/mobile-ci.yml",
+		".github/workflows/mobile-release.yml",
+		"docs/mobile"
 	],
 	"seams": [
 		{
@@ -288,6 +296,60 @@
 			"state": "generated",
 			"lines": "the @quills/desktop importer, @tauri-apps/cli, and @kaneo/branding in packages/libs",
 			"plannedChange": "regenerate with pnpm install after an upstream conflict"
+		},
+		{
+			"file": "apps/mobile/package.json",
+			"state": "existing",
+			"lines": "1 dependency (\"@kaneo/branding\": \"workspace:*\") + 1 script (\"eas-build-post-install\": \"pnpm --filter @kaneo/editor build\")",
+			"plannedChange": "none. Keep upstream dependencies intact; on an upstream conflict take upstream and restore @kaneo/branding and eas-build-post-install"
+		},
+		{
+			"file": "apps/mobile/plugins/with-permission-locales.js",
+			"state": "existing",
+			"lines": "1 import + brandText(permissions.photos) for localized iOS photo permission copy",
+			"plannedChange": "none. All new fork native plugins live in apps/mobile/plugins/with-fork-mobile.js"
+		},
+		{
+			"file": "apps/mobile/src/app/sign-in.tsx",
+			"state": "existing",
+			"lines": "1 line: self-hosted placeholder projects.example.com instead of kaneo.example.com",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/mobile/src/components/brand.tsx",
+			"state": "existing",
+			"lines": "1-line re-export shim to fork-owned apps/mobile/src/quills/brand.tsx",
+			"plannedChange": "none. Edit apps/mobile/src/quills/brand.tsx instead"
+		},
+		{
+			"file": "apps/mobile/src/features/task/sections.tsx",
+			"state": "existing",
+			"lines": "1 import + brandText(\"Kaneo\") fallback author label in ActivityFeed",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/mobile/src/lib/api/client.ts",
+			"state": "existing",
+			"lines": "1 import + CLOUD_URL = brandText(\"https://cloud.kaneo.app\")",
+			"plannedChange": "none. Resolves automatically to branding/config.json#clientUrl"
+		},
+		{
+			"file": "apps/mobile/src/lib/background.ts",
+			"state": "existing",
+			"lines": "1 import + brandText(\"Kaneo\") summary notification title",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/mobile/src/lib/i18n/index.ts",
+			"state": "existing",
+			"lines": "1 import + missingTranslation and brandResources wrapping loaded locale catalogs",
+			"plannedChange": "none"
+		},
+		{
+			"file": ".github/workflows/android.yml",
+			"state": "existing",
+			"lines": "ubuntu-24.04 runner, main-only PR trigger, NODE_ENV=production, and pnpm branding:release gate",
+			"plannedChange": "none. Fork store releases live in .github/workflows/mobile-release.yml; keep this file minimal"
 		}
 	]
 }

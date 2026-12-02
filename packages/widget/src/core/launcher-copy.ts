@@ -2,93 +2,69 @@
 // the panel's copy comes with the iframe page (src/ui/i18n).
 
 type Copy = { open: string; close: string; dismiss: string; newUpdate: string };
+type Row = readonly [string, string, string, string];
 
-const COPY: Record<string, Copy> = {
-  en: {
-    open: "Open feedback widget",
-    close: "Close feedback widget",
-    dismiss: "Dismiss",
-    newUpdate: "New: {title}",
-  },
-  fr: {
-    open: "Ouvrir le widget d’aide",
-    close: "Fermer le widget d’aide",
-    dismiss: "Ignorer",
-    newUpdate: "Nouveau : {title}",
-  },
-  de: {
-    open: "Feedback-Widget öffnen",
-    close: "Feedback-Widget schließen",
-    dismiss: "Schließen",
-    newUpdate: "Neu: {title}",
-  },
-  es: {
-    open: "Abrir el widget de ayuda",
-    close: "Cerrar el widget de ayuda",
-    dismiss: "Descartar",
-    newUpdate: "Nuevo: {title}",
-  },
-  ar: {
-    open: "فتح أداة المساعدة",
-    close: "إغلاق أداة المساعدة",
-    dismiss: "تجاهل",
-    newUpdate: "جديد: {title}",
-  },
-  ru: {
-    open: "Открыть виджет поддержки",
-    close: "Закрыть виджет поддержки",
-    dismiss: "Скрыть",
-    newUpdate: "Новое: {title}",
-  },
-  pt: {
-    open: "Abrir widget de ajuda",
-    close: "Fechar widget de ajuda",
-    dismiss: "Dispensar",
-    newUpdate: "Novo: {title}",
-  },
-  zh: {
-    open: "打开帮助小组件",
-    close: "关闭帮助小组件",
-    dismiss: "关闭提示",
-    newUpdate: "新：{title}",
-  },
-  "zh-tw": {
-    open: "開啟說明小工具",
-    close: "關閉說明小工具",
-    dismiss: "關閉提示",
-    newUpdate: "新：{title}",
-  },
-  nl: {
-    open: "Hulpwidget openen",
-    close: "Hulpwidget sluiten",
-    dismiss: "Negeren",
-    newUpdate: "Nieuw: {title}",
-  },
-  pl: {
-    open: "Otwórz widżet pomocy",
-    close: "Zamknij widżet pomocy",
-    dismiss: "Odrzuć",
-    newUpdate: "Nowość: {title}",
-  },
-  th: {
-    open: "เปิดวิดเจ็ตช่วยเหลือ",
-    close: "ปิดวิดเจ็ตช่วยเหลือ",
-    dismiss: "ปิด",
-    newUpdate: "ใหม่: {title}",
-  },
-  uk: {
-    open: "Відкрити віджет підтримки",
-    close: "Закрити віджет підтримки",
-    dismiss: "Сховати",
-    newUpdate: "Нове: {title}",
-  },
+const COPY: Record<string, Row> = {
+  en: [
+    "Open feedback widget",
+    "Close feedback widget",
+    "Dismiss",
+    "New: {title}",
+  ],
+  fr: [
+    "Ouvrir le widget d’aide",
+    "Fermer le widget d’aide",
+    "Ignorer",
+    "Nouveau : {title}",
+  ],
+  de: [
+    "Feedback-Widget öffnen",
+    "Feedback-Widget schließen",
+    "Schließen",
+    "Neu: {title}",
+  ],
+  es: [
+    "Abrir el widget de ayuda",
+    "Cerrar el widget de ayuda",
+    "Descartar",
+    "Nuevo: {title}",
+  ],
+  ar: ["فتح أداة المساعدة", "إغلاق أداة المساعدة", "تجاهل", "جديد: {title}"],
+  ru: [
+    "Открыть виджет поддержки",
+    "Закрыть виджет поддержки",
+    "Скрыть",
+    "Новое: {title}",
+  ],
+  pt: [
+    "Abrir widget de ajuda",
+    "Fechar widget de ajuda",
+    "Dispensar",
+    "Novo: {title}",
+  ],
+  zh: ["打开帮助小组件", "关闭帮助小组件", "关闭提示", "新：{title}"],
+  "zh-tw": ["開啟說明小工具", "關閉說明小工具", "關閉提示", "新：{title}"],
+  nl: ["Hulpwidget openen", "Hulpwidget sluiten", "Negeren", "Nieuw: {title}"],
+  pl: [
+    "Otwórz widżet pomocy",
+    "Zamknij widżet pomocy",
+    "Odrzuć",
+    "Nowość: {title}",
+  ],
+  th: ["เปิดวิดเจ็ตช่วยเหลือ", "ปิดวิดเจ็ตช่วยเหลือ", "ปิด", "ใหม่: {title}"],
+  uk: [
+    "Відкрити віджет підтримки",
+    "Закрити віджет підтримки",
+    "Сховати",
+    "Нове: {title}",
+  ],
 };
 
 /** The launcher copy for a language tag; English when the language is not supported. */
 export function launcherCopy(locale: string | undefined): Copy {
   const tag = (locale ?? "").toLowerCase();
   const traditional = /^zh-(tw|hk|mo|hant)/.test(tag);
-  return (
-    COPY[traditional ? "zh-tw" : tag] ?? COPY[tag.split("-")[0]!] ?? COPY.en!
-  );
+  const [open, close, dismiss, newUpdate] =
+    COPY[traditional ? "zh-tw" : tag] ?? COPY[tag.split("-")[0]!] ?? COPY.en!;
+  return { open, close, dismiss, newUpdate };
 }

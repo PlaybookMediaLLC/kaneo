@@ -29,7 +29,18 @@
     "build:dependencies": "vp run --fail-if-no-match --filter \"./packages/*\" --filter \"./plugins/*\" build",
     "branding:check": "node scripts/branding/check.mjs",
     "branding:test": "node --test scripts/branding/*.test.mjs",
-    "branding:release": "node scripts/branding/check.mjs --release"
+    "branding:release": "node scripts/branding/check.mjs --release",
+    "guardrails": "node scripts/guardrails/run.mjs --changed",
+    "guardrails:all": "node scripts/guardrails/run.mjs --all",
+    "guardrails:migrations": "node scripts/guardrails/check-migrations.mjs",
+    "guardrails:test": "node --test scripts/guardrails/*.test.mjs",
+    "perf:bundle": "node scripts/guardrails/check-bundle-budgets.mjs",
+    "perf:queries": "pnpm --filter @kaneo/api exec vp test run --config vitest.perf.config.ts ../../tests/api-perf/query-performance.test.ts",
+    "perf:api": "pnpm --filter @kaneo/api exec vp test run --config vitest.perf.config.ts ../../tests/api-perf/api-latency-budget.test.ts",
+    "perf:all": "pnpm perf:bundle && pnpm perf:queries && pnpm perf:api",
+    "ship-check": "node scripts/guardrails/ship-check.mjs --profile=pr",
+    "ship-check:fast": "node scripts/guardrails/ship-check.mjs --profile=fast",
+    "ship-check:full": "node scripts/guardrails/ship-check.mjs --profile=full"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.9",

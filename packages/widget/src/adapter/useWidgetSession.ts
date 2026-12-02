@@ -18,6 +18,14 @@ const refused = (error: unknown) =>
   error.status >= 400 &&
   error.status < 500 &&
   error.status !== 429;
+/** The identity's signed ssoToken, or null for a logout, an anonymous or an invalid identity. */
+const signedToken = (identity: Identity) =>
+  identity &&
+  identity !== "invalid" &&
+  "ssoToken" in identity &&
+  typeof identity.ssoToken === "string"
+    ? identity.ssoToken
+    : null;
 const toUser = (user: WidgetUserView): WidgetUser => ({
   id: user.id,
   name: user.name,
@@ -34,6 +42,7 @@ const toUser = (user: WidgetUserView): WidgetUser => ({
 export function useWidgetSession(
   api: Api,
   onAuthChange: (user: WidgetUser | null) => void,
+  inline = false,
 ) {
   const [session, setSession] = useState<number | null>(null);
   /** Changes with every identity: the view remounts and drops the old visitor's drafts. */
@@ -69,7 +78,11 @@ export function useWidgetSession(
     signed = true,
     how: "sign-in" | "link" | null = null,
   ) => {
-    if (mine !== epoch.current) return;
+    if (mine !== epoch.current) {
+      // A logout or newer identify superseded this request: revoke the newly minted bearer server-side.
+      void api.revokeSession(token);
+      return;
+    }
     api.setToken(token);
     anonymous.current = signed ? null : token;
     starting.current = false;
@@ -133,18 +146,32 @@ export function useWidgetSession(
       reset();
       void establish();
     },
+    /** Revokes the current server bearer session and scrubs client session state. */
+    async logout(clearConversationData = false): Promise<void> {
+      const prevToken = api.getToken();
+      ssoToken.current = null;
+      active.current = !clearConversationData && inline;
+      reset();
+      onAuthChange(null);
+      if (prevToken) await api.revokeSession(prevToken);
+      if (active.current) void establish();
+    },
     async identify(identity: Identity): Promise<IdentifyResult> {
+      const prevToken = api.getToken();
       const previous = anonymous.current;
       const mine = reset();
-      const signed =
-        identity &&
-        identity !== "invalid" &&
-        "ssoToken" in identity &&
-        typeof identity.ssoToken === "string"
-          ? identity.ssoToken
-          : null;
+      const signed = signedToken(identity);
       // Kept until the API refuses it, so the panel can retry after a transient failure.
       ssoToken.current = signed;
+      if (identity === null) {
+        active.current = inline;
+        onAuthChange(null);
+        if (prevToken) await api.revokeSession(prevToken);
+        if (active.current) void establish();
+        return { success: true, user: null };
+      }
+      // Replacing an already-identified session revokes the previous token (keeping anonymous merge intact).
+      if (prevToken && !previous) void api.revokeSession(prevToken);
       if (signed) {
         // Blocks an anonymous start from the panel while the signed identify runs.
         starting.current = true;
@@ -154,8 +181,10 @@ export function useWidgetSession(
             undefined,
             previous ?? undefined,
           );
-          if (mine !== epoch.current)
+          if (mine !== epoch.current) {
+            void api.revokeSession(token);
             return { success: false, user: null, error: "Superseded" };
+          }
           begin(mine, token, true, portal);
           return {
             success: true,
@@ -178,8 +207,7 @@ export function useWidgetSession(
         }
       }
       if (active.current) void establish();
-      return identity === null ||
-        (identity !== "invalid" && "anonymous" in identity)
+      return identity !== "invalid" && "anonymous" in identity
         ? { success: true, user: null }
         : {
             success: false,

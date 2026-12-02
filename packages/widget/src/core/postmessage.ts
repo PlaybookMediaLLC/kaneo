@@ -4,6 +4,10 @@ export type { OutboundMessage } from "./protocol.js";
 export type InboundMessage =
   | { type: "quackback:init"; data?: unknown }
   | { type: "quackback:identify"; data: unknown }
+  | {
+      type: "quackback:logout";
+      data?: { clearConversationData?: boolean };
+    }
   | { type: "quackback:device"; data: string | null }
   | { type: "quackback:metadata"; data: Record<string, string> }
   | { type: "quackback:open"; data?: unknown }

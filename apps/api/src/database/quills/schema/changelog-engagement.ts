@@ -85,3 +85,34 @@ export const changelogReads = quillsSchema
     ],
   )
   .enableRLS();
+
+/**
+ * Per-category-scope changelog read/announcement watermarks for multi-brand widgets.
+ * `scopeKey` is a deterministic 32-char SHA-256 hex digest of the sorted matched category IDs.
+ */
+export const changelogScopeReads = quillsSchema
+  .table(
+    "changelog_scope_reads",
+    {
+      workspaceId: workspaceColumn(),
+      principalId: typeIdColumn("principal")("principal_id").notNull(),
+      scopeKey: text("scope_key").notNull(),
+      lastReadAt: timestamp("last_read_at", { withTimezone: true })
+        .defaultNow()
+        .notNull(),
+      announcedAt: timestamp("announced_at", { withTimezone: true }),
+    },
+    (table) => [
+      primaryKey({
+        name: "changelog_scope_reads_pk",
+        columns: [table.workspaceId, table.principalId, table.scopeKey],
+      }),
+      foreignKey({
+        name: "changelog_scope_reads_principal_fk",
+        columns: [table.workspaceId, table.principalId],
+        foreignColumns: [principal.workspaceId, principal.id],
+      }).onDelete("cascade"),
+      workspacePolicy(table.workspaceId),
+    ],
+  )
+  .enableRLS();

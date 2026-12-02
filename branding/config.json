@@ -361,5 +361,17 @@
 	"imageBase": "ghcr.io/playbookmediallc",
 	"mcpRegistryName": "io.github.playbookmediallc/quills",
 	"appStoreUrl": null,
-	"npmScope": ""
+	"npmScope": "",
+	"mobile": {
+		"displayName": "Albus",
+		"slug": "albus",
+		"scheme": "albus",
+		"iosBundleIdentifier": "app.usealbus.mobile",
+		"androidPackage": "app.usealbus.mobile",
+		"version": "1.0.0",
+		"iosBuildNumber": "1",
+		"androidVersionCode": 1,
+		"easProjectId": null,
+		"playStoreUrl": null
+	}
 }

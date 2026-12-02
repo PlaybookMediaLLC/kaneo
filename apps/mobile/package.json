@@ -9,7 +9,8 @@
 		"ios": "expo run:ios",
 		"lint": "vp check .",
 		"typecheck": "vp run check:types",
-		"test": "vp run test:run"
+		"test": "vp run test:run",
+		"eas-build-post-install": "pnpm --filter @kaneo/editor build"
 	},
 	"dependencies": {
 		"@expo-google-fonts/geist": "^0.4.2",

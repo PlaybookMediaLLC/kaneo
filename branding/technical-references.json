@@ -5553,27 +5553,9 @@
 	},
 	{
 		"file": "apps/mobile/app.json",
-		"value": "expo.slug: \"kaneo\"",
+		"value": "expo.scheme.1: \"kaneo\"",
 		"term": "kaneo",
-		"reason": "Existing Expo project, deep-link, application or notification-channel identifier; preserve installed-client compatibility."
-	},
-	{
-		"file": "apps/mobile/app.json",
-		"value": "expo.scheme: \"kaneo\"",
-		"term": "kaneo",
-		"reason": "Existing Expo project, deep-link, application or notification-channel identifier; preserve installed-client compatibility."
-	},
-	{
-		"file": "apps/mobile/app.json",
-		"value": "expo.ios.bundleIdentifier: \"app.kaneo\"",
-		"term": "kaneo",
-		"reason": "Existing Expo project, deep-link, application or notification-channel identifier; preserve installed-client compatibility."
-	},
-	{
-		"file": "apps/mobile/app.json",
-		"value": "expo.android.package: \"app.kaneo\"",
-		"term": "kaneo",
-		"reason": "Existing Expo project, deep-link, application or notification-channel identifier; preserve installed-client compatibility."
+		"reason": "Secondary URL scheme retained alongside fork scheme so self-hosted upstream servers can return from device authorization via kaneo://."
 	},
 	{
 		"file": "apps/mobile/app.json",

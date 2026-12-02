@@ -21,8 +21,8 @@ import {
 } from "../../../openapi";
 import { principal } from "../../../database/quills/schema/auth";
 import {
-  changelogReactions,
   changelogReads,
+  changelogScopeReads,
 } from "../../../database/quills/schema/changelog-engagement";
 import {
   changelogEntries,
@@ -38,6 +38,8 @@ import { changelogTranslations } from "../../../database/quills/schema/changelog
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
 import { language } from "../translations";
 import { notFound, notTest } from "../../feedback/visibility";
+import { reactionList, reactionsFor } from "./changelog-reactions";
+import { changelogScopeFields, resolveChangelogScope } from "./changelog-scope";
 import {
   httpUrl,
   postVisible,
@@ -124,46 +126,13 @@ const entry = z.object({
 });
 
 /**
- * The caller's read mark: the last time it marked the changelog read, else the time its profile
- * was created, so a new visitor does not see the whole history as new (RFC 0003, D9).
+ * The caller's read mark: the last time it marked the changelog (or category scope) read, else the
+ * time its profile was created, so a new visitor does not see the whole history as new (RFC 0003, D9).
  */
-export const readMark = (principalId: PrincipalId) =>
-  sql`coalesce((select ${changelogReads.lastReadAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(principalId, changelogReads.principalId)}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`;
-
-/** Reaction counts per entry without test customers, and whether the caller reacted. */
-export async function reactionsFor(
-  db: Database,
-  viewer: Viewer,
-  ids: ChangelogId[],
-) {
-  if (!ids.length) return [];
-  return db
-    .select({
-      entryId: changelogReactions.changelogEntryId,
-      emoji: changelogReactions.emoji,
-      count: sql<number>`count(*)::int`,
-      reacted: viewer.principalId
-        ? sql<boolean>`bool_or(${changelogReactions.principalId} = ${sql.param(viewer.principalId, changelogReactions.principalId)})`
-        : sql<boolean>`false`,
-    })
-    .from(changelogReactions)
-    .where(
-      and(
-        inArray(changelogReactions.changelogEntryId, ids),
-        notTest(changelogReactions.principalId),
-      ),
-    )
-    .groupBy(changelogReactions.changelogEntryId, changelogReactions.emoji)
-    .orderBy(asc(changelogReactions.emoji));
-}
-
-export const reactionList = (
-  counts: Awaited<ReturnType<typeof reactionsFor>>,
-  id: string,
-) =>
-  counts
-    .filter((row) => row.entryId === id)
-    .map(({ emoji, count, reacted }) => ({ emoji, count, reacted }));
+export const readMark = (principalId: PrincipalId, scopeKey?: string | null) =>
+  scopeKey
+    ? sql`coalesce((select ${changelogScopeReads.lastReadAt} from ${changelogScopeReads} where ${changelogScopeReads.principalId} = ${sql.param(principalId, changelogScopeReads.principalId)} and ${changelogScopeReads.scopeKey} = ${scopeKey}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`
+    : sql`coalesce((select ${changelogReads.lastReadAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(principalId, changelogReads.principalId)}), (select ${principal.createdAt} from ${principal} where ${principal.id} = ${sql.param(principalId, principal.id)}))`;
 
 /** The reader's language for changelog versions: a BCP 47 tag, stored as its language. */
 const readerLocale = z
@@ -198,12 +167,17 @@ async function versionsIn(db: Database, ids: ChangelogId[], lang?: string) {
   return new Map(rows.map((row) => [String(row.entryId), row]));
 }
 
+type PresentOptions = {
+  where: SQL;
+  page: { offset: number; limit: number };
+  lang?: string;
+  scopeKey?: string | null;
+};
+
 async function present(
   db: Database,
   viewer: Viewer,
-  where: SQL,
-  page: { offset: number; limit: number },
-  lang?: string,
+  { where, page, lang, scopeKey }: PresentOptions,
 ) {
   const rows = await db
     .select({
@@ -214,7 +188,7 @@ async function present(
       authorName: principal.displayName,
       authorAvatar: principal.avatarUrl,
       unread: viewer.principalId
-        ? sql<boolean>`coalesce(${changelogEntries.publishedAt} > ${readMark(viewer.principalId)}, false)`
+        ? sql<boolean>`coalesce(${changelogEntries.publishedAt} > ${readMark(viewer.principalId, scopeKey)}, false)`
         : sql<boolean>`false`,
     })
     .from(changelogEntries)
@@ -331,6 +305,7 @@ export const listChangelog = (audience: Customer) =>
       offset: pagingNumber(0, 1000000, 0),
       limit: pagingNumber(1, 50, 20),
       locale: readerLocale,
+      ...changelogScopeFields,
     }),
     response: z.object({
       entries: z.array(entry),
@@ -341,7 +316,15 @@ export const listChangelog = (audience: Customer) =>
     handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       if (!viewer.tabs.changelog) throw notFound("Changelog");
-      const page = await present(db, viewer, sql`true`, query, query.locale);
+      const scope = await resolveChangelogScope(db, query);
+      if (scope.scoped && !scope.scopeKey)
+        return { entries: [], nextOffset: null };
+      const page = await present(db, viewer, {
+        where: scope.where,
+        page: query,
+        lang: query.locale,
+        scopeKey: scope.scopeKey,
+      });
       return {
         entries: page.items,
         nextOffset: page.hasMore ? query.offset + query.limit : null,
@@ -371,16 +354,11 @@ export const getChangelogEntry = (audience: Customer) =>
     handler: async ({ db, caller, params, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       const [found] = (
-        await present(
-          db,
-          viewer,
-          eq(changelogEntries.id, params.entryId as ChangelogId),
-          {
-            offset: 0,
-            limit: 1,
-          },
-          query.locale,
-        )
+        await present(db, viewer, {
+          where: eq(changelogEntries.id, params.entryId as ChangelogId),
+          page: { offset: 0, limit: 1 },
+          lang: query.locale,
+        })
       ).items;
       if (!found) throw notFound("Changelog entry");
       return found;

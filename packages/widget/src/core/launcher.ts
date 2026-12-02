@@ -70,6 +70,17 @@ function rectsOverlap(a: DOMRect, b: DOMRect, margin = 8): boolean {
   );
 }
 
+const GREETING_DISMISS_KEY = "quackback:launcher-greeting-dismissed";
+
+/** Clears the host sessionStorage greeting dismissal flag during logout/teardown. */
+export function clearGreetingDismissed(): void {
+  try {
+    sessionStorage.removeItem(GREETING_DISMISS_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 export function createLauncher(opts: LauncherOptions): LauncherHandle {
   ensureStyles(opts.placement);
   const listeners = new AbortController();
@@ -89,7 +100,6 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   const contained = Boolean(opts.root);
   const edge = contained ? "0px" : `${opts.offset?.side ?? 20}px`;
   const bottom = contained ? 0 : (opts.offset?.bottom ?? 20);
-  const GREETING_DISMISS_KEY = "quackback:launcher-greeting-dismissed";
   const greetingDismissed = (): boolean => {
     if (contained) return localDismissed;
     try {
@@ -99,36 +109,20 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     }
   };
 
-  const btn = document.createElement("button");
+  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, css: string) => {
+    const n = document.createElement(tag);
+    n.style.cssText = css;
+    return n;
+  };
+  const side = opts.placement === "left" ? "left" : "right";
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+  const btn = mk(
+    "button",
+    `position:${contained ? "absolute" : "fixed"};bottom:${bottom}px;${side}:${edge};z-index:2147483647;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background-color:${bg};color:${fg};font-size:14px;font-weight:600;font-family:${font};cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13),0 1px 1.5px rgba(0,0,0,.04),0 8px 16px rgba(0,0,0,.05);opacity:0;transition:opacity 450ms ease,background-color 200ms cubic-bezier(.32,.72,0,1),transform 150ms ease-out`,
+  );
   btn.type = "button";
   btn.className = "quackback-launcher";
   btn.inert = true;
-  Object.assign(btn.style, {
-    position: contained ? "absolute" : "fixed",
-    bottom: `${bottom}px`,
-    [opts.placement === "left" ? "left" : "right"]: edge,
-    zIndex: "2147483647",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: "40px",
-    height: "40px",
-    padding: "0",
-    border: "none",
-    borderRadius: "50%",
-    backgroundColor: bg,
-    color: fg,
-    fontSize: "14px",
-    fontWeight: "600",
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    cursor: "pointer",
-    boxShadow:
-      "inset 0 0 0 .5px rgba(0,0,0,.13), 0 1px 1.5px rgba(0,0,0,.04), 0 8px 16px rgba(0,0,0,.05)",
-    opacity: "0",
-    transition:
-      "opacity 450ms ease, background-color 200ms cubic-bezier(0.32,0.72,0,1), transform 150ms ease-out",
-  });
   let copy = launcherCopy(opts.locale ?? navigator.language);
 
   const syncAriaLabel = () => {
@@ -141,53 +135,25 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   syncAriaLabel();
   btn.setAttribute("aria-expanded", "false");
 
-  const wrapper = document.createElement("div");
-  Object.assign(wrapper.style, {
-    position: "relative",
-    display: "flex",
-    width: "22px",
-    height: "22px",
-    flexShrink: "0",
-  });
-
+  const wrapper = mk(
+    "div",
+    "position:relative;display:flex;width:22px;height:22px;flex-shrink:0",
+  );
   wrapper.innerHTML = MESSENGER_ICON;
   btn.appendChild(wrapper);
 
-  // Optional text label next to the icon. Hidden until setLabel arrives with
-  // the server config; the badge stays the last child either way.
-  const labelSpan = document.createElement("span");
-  Object.assign(labelSpan.style, {
-    display: "none",
-    maxWidth: "180px",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  });
+  const labelSpan = mk(
+    "span",
+    "display:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
+  );
   btn.appendChild(labelSpan);
 
   // Unread-count badge, top-right of the button. High-contrast red (#dc2626 on #fff >= 4.8:1).
-  const badge = document.createElement("span");
+  const badge = mk(
+    "span",
+    "position:absolute;top:-2px;right:-2px;display:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;align-items:center;justify-content:center;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none",
+  );
   badge.setAttribute("aria-hidden", "true");
-  Object.assign(badge.style, {
-    position: "absolute",
-    top: "-2px",
-    right: "-2px",
-    display: "none",
-    minWidth: "20px",
-    height: "20px",
-    padding: "0 5px",
-    boxSizing: "border-box",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "10px",
-    backgroundColor: "#dc2626",
-    color: "#ffffff",
-    fontSize: "11px",
-    fontWeight: "700",
-    lineHeight: "1",
-    boxShadow: "0 0 0 2px rgba(255,255,255,0.9)",
-    pointerEvents: "none",
-  });
   btn.appendChild(badge);
 
   const renderBadge = () => {
@@ -198,43 +164,18 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   };
 
   // Proactive greeting bubble — WCAG 2.2 AA: role="status", dismissible via >=24px button & Escape.
-  const side = opts.placement === "left" ? "left" : "right";
-  const bubble = document.createElement("div");
+  const bubble = mk(
+    "div",
+    `position:${contained ? "absolute" : "fixed"};bottom:${bottom + 64}px;${side}:${edge};z-index:2147483646;display:none;align-items:center;gap:8px;max-width:260px;padding:10px 12px;border-radius:14px;background:#fff;color:#111827;font-size:13px;line-height:1.35;font-family:${font};box-shadow:0 12px 32px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.12)`,
+  );
   bubble.className = "quackback-greeting quackback-bubble";
   bubble.setAttribute("role", "status");
   bubble.setAttribute("aria-live", "polite");
-  Object.assign(bubble.style, {
-    position: contained ? "absolute" : "fixed",
-    bottom: `${bottom + 64}px`,
-    [side]: edge,
-    zIndex: "2147483646",
-    display: "none",
-    alignItems: "center",
-    gap: "8px",
-    maxWidth: "260px",
-    padding: "10px 12px",
-    borderRadius: "14px",
-    backgroundColor: "#ffffff",
-    color: "#111827",
-    fontSize: "13px",
-    lineHeight: "1.35",
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    boxShadow: "0 12px 32px rgba(0,0,0,0.22), 0 4px 12px rgba(0,0,0,0.12)",
-  });
-  const bubbleText = document.createElement("button");
+  const bubbleText = mk(
+    "button",
+    "cursor:pointer;flex:1;border:0;background:transparent;color:inherit;font:inherit;text-align:start;padding:2px 0;min-height:24px",
+  );
   bubbleText.type = "button";
-  Object.assign(bubbleText.style, {
-    cursor: "pointer",
-    flex: "1",
-    border: "none",
-    background: "transparent",
-    color: "inherit",
-    font: "inherit",
-    textAlign: "start",
-    padding: "2px 0",
-    minHeight: "24px",
-  });
   bubbleText.addEventListener(
     "click",
     () => {
@@ -246,27 +187,14 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     listen,
   );
-  const bubbleClose = document.createElement("button");
+  // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast (#374151 on #ffffff = 10.3:1).
+  const bubbleClose = mk(
+    "button",
+    "flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#374151;font-size:16px;line-height:1;cursor:pointer",
+  );
   bubbleClose.type = "button";
   bubbleClose.setAttribute("aria-label", copy.dismiss);
   bubbleClose.innerHTML = `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="${X}"/></svg>`;
-  // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast (#374151 on #ffffff = 10.3:1).
-  Object.assign(bubbleClose.style, {
-    flexShrink: "0",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: "28px",
-    height: "28px",
-    padding: "0",
-    border: "none",
-    borderRadius: "50%",
-    background: "transparent",
-    color: "#374151",
-    fontSize: "16px",
-    lineHeight: "1",
-    cursor: "pointer",
-  });
   const renderGreeting = () => {
     bubbleText.textContent = announcement?.text ?? greetingText ?? "";
     const show =
@@ -303,8 +231,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     listen,
   );
-  bubble.appendChild(bubbleText);
-  bubble.appendChild(bubbleClose);
+  bubble.append(bubbleText, bubbleClose);
   const mount = opts.root ?? document.body;
   mount.appendChild(bubble);
 
@@ -328,72 +255,64 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
           : ignoreActiveElement
             ? null
             : document.activeElement;
-      const isWidgetEl = (node: Element | null) =>
+      const isOwn = (node: Element | null) =>
         Boolean(node && (btn.contains(node) || bubble.contains(node)));
-      const candidates: Element[] = [];
-      if (
-        el instanceof HTMLElement &&
-        !isWidgetEl(el) &&
-        el.matches(
-          'input, textarea, select, [contenteditable=""], [contenteditable="true"], [aria-invalid="true"]',
-        )
-      ) {
-        candidates.push(el);
-      }
-      for (const err of document.querySelectorAll(
-        '[aria-invalid="true"], [role="alert"]',
-      )) {
-        if (!isWidgetEl(err)) candidates.push(err);
-      }
       const btnRect = btn.getBoundingClientRect();
-      const bubbleVisible = bubble.style.display !== "none";
-      const bubbleRect = bubbleVisible ? bubble.getBoundingClientRect() : null;
+      const bubbleRect =
+        bubble.style.display !== "none" ? bubble.getBoundingClientRect() : null;
       let hideBtn = false;
       let hideBubble = false;
-      for (const candidate of candidates) {
-        const rect = candidate.getBoundingClientRect();
+      const test = (node: Element) => {
+        if (isOwn(node)) return;
+        const rect = node.getBoundingClientRect();
         if (rectsOverlap(btnRect, rect)) hideBtn = true;
         if (bubbleRect && rectsOverlap(bubbleRect, rect)) hideBubble = true;
+      };
+      if (
+        el instanceof HTMLElement &&
+        el.matches(
+          'input,textarea,select,[contenteditable=""],[contenteditable="true"],[aria-invalid="true"]',
+        )
+      ) {
+        test(el);
+      }
+      for (const err of document.querySelectorAll(
+        '[aria-invalid="true"],[role="alert"]',
+      )) {
+        test(err);
         if (hideBtn && hideBubble) break;
       }
-      const btnFocused = btn.contains(document.activeElement);
-      const bubbleFocused = bubble.contains(document.activeElement);
-      const nextHideBtn = hideBtn && !btnFocused;
-      const nextHideBubble = hideBubble && !bubbleFocused;
+      const nextHideBtn = hideBtn && !btn.contains(document.activeElement);
+      const nextHideBubble =
+        hideBubble && !bubble.contains(document.activeElement);
       btn.classList.toggle("quackback-occluded", nextHideBtn);
       bubble.classList.toggle("quackback-occluded", nextHideBubble);
       btn.inert = !revealed || isOpen || nextHideBtn;
       bubble.inert = nextHideBubble;
     };
-    const scheduleOcclusionCheck = () => {
+    const schedule = () => {
       if (occlusionRaf) cancelAnimationFrame(occlusionRaf);
       occlusionRaf = requestAnimationFrame(() => {
         occlusionRaf = 0;
         checkOcclusion();
       });
     };
+    const passive = { ...listen, passive: true };
     document.addEventListener(
       "focusin",
-      (event) => checkOcclusion(event.target),
-      { ...listen, passive: true },
+      (e) => checkOcclusion(e.target),
+      passive,
     );
     document.addEventListener(
       "focusout",
-      (event) => {
-        const next = (event as FocusEvent).relatedTarget;
+      (e) => {
+        const next = (e as FocusEvent).relatedTarget;
         checkOcclusion(next, !(next instanceof Element));
       },
-      { ...listen, passive: true },
+      passive,
     );
-    window.addEventListener("scroll", scheduleOcclusionCheck, {
-      ...listen,
-      passive: true,
-      capture: true,
-    });
-    window.addEventListener("resize", scheduleOcclusionCheck, {
-      ...listen,
-      passive: true,
-    });
+    addEventListener("scroll", schedule, { ...passive, capture: true });
+    addEventListener("resize", schedule, passive);
   }
 
   mount.appendChild(btn);
@@ -404,7 +323,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       isOpen = open;
       btn.style.visibility = open ? "hidden" : "visible";
       btn.inert = !revealed || open || isHidden;
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-expanded", String(open));
       syncAriaLabel();
       renderBadge();
       renderGreeting();
@@ -438,7 +357,6 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       const show = labelText.length > 0;
       labelSpan.textContent = labelText;
       labelSpan.style.display = show ? "block" : "none";
-      // Pill vs. icon-only circle.
       btn.style.width = show ? "auto" : "40px";
       btn.style.borderRadius = show ? "20px" : "50%";
       btn.style.padding = show ? "0 16px 0 10px" : "0";
@@ -450,11 +368,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       bubbleClose.setAttribute("aria-label", copy.dismiss);
       syncAriaLabel();
     },
-    setPlacement(side) {
-      btn.style.left = side === "left" ? edge : "";
-      btn.style.right = side === "right" ? edge : "";
-      bubble.style.left = side === "left" ? edge : "";
-      bubble.style.right = side === "right" ? edge : "";
+    setPlacement(s) {
+      for (const node of [btn, bubble]) {
+        node.style.left = s === "left" ? edge : "";
+        node.style.right = s === "right" ? edge : "";
+      }
     },
     reveal() {
       revealed = true;
@@ -468,10 +386,8 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       renderGreeting();
     },
     remove() {
-      if (occlusionRaf) {
-        cancelAnimationFrame(occlusionRaf);
-        occlusionRaf = 0;
-      }
+      if (occlusionRaf) cancelAnimationFrame(occlusionRaf);
+      occlusionRaf = 0;
       listeners.abort();
       btn.remove();
       bubble.remove();

@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { conversations } from "../../database/quills/schema/conversation";
+import { kvStore } from "../../database/quills/schema/kv";
+import { hashToken } from "../framework/audience";
 import { fixture } from "../framework/contract";
 import { mintWidgetResumeToken } from "../framework/signed";
 import { enableWidget } from "./seed.fixture";
@@ -6,6 +9,18 @@ import { enableWidget } from "./seed.fixture";
 export const getQuillsWidgetSession = fixture({
   seed: (env) => env.widgetVisitor(env.a),
   valid: (ids) => ({ bearer: ids.token }),
+});
+
+export const revokeQuillsWidgetSession = fixture({
+  seed: (env) => env.widgetVisitor(env.a),
+  valid: (ids) => ({ bearer: ids.token }),
+  probe: (env, ids) =>
+    env.scoped(env.a, (db) =>
+      db
+        .select({ key: kvStore.key })
+        .from(kvStore)
+        .where(eq(kvStore.key, `widget:session:${hashToken(ids.token)}`)),
+    ),
 });
 
 export const linkQuillsWidgetDevice = fixture({

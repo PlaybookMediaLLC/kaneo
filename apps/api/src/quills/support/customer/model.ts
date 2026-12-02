@@ -29,6 +29,7 @@ import {
   conversationMessages,
   conversations,
 } from "../../../database/quills/schema/conversation";
+import { httpUrl } from "../../portal/feedback/viewer";
 import { kvStore } from "../../../database/quills/schema/kv";
 import {
   ticketConversations,
@@ -294,7 +295,7 @@ export const toMessages = (rows: MessageRow[]) =>
     author:
       row.senderType === "system"
         ? null
-        : { name: row.authorName, avatarUrl: row.authorAvatarUrl },
+        : { name: row.authorName, avatarUrl: httpUrl(row.authorAvatarUrl) },
     content: row.content,
     embeds: embedsOf(row.contentJson),
     attachments: (row.attachments ?? []).map((file) => ({
@@ -376,6 +377,7 @@ export async function claimReceipt(
       key: name,
       value: { hash, ...ids },
       expiresAt: new Date(Date.now() + RECEIPT_TTL_MS),
+      principalId: me,
     })
     .onConflictDoNothing()
     .returning({ key: kvStore.key });

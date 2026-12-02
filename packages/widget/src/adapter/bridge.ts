@@ -10,6 +10,7 @@ export type ParentMessage =
       type: "identify";
       identity: RuntimeIdentity | null | "invalid";
     }
+  | { type: "logout"; clearConversationData: boolean }
   | { type: "open"; target: z.infer<typeof openSchema> }
   | { type: "locale"; locale: string }
   | { type: "theme"; theme: "auto" | "light" | "dark" }
@@ -34,6 +35,17 @@ const metadataOf = (data: unknown): Record<string, string> =>
           .map(([key, value]) => [key, value.slice(0, 500)]),
       )
     : {};
+
+/** `quackback:logout` clears the stored conversation only when `data.clearConversationData` is true. */
+const clearsConversationData = (data: unknown) =>
+  Boolean(
+    data &&
+    typeof data === "object" &&
+    (data as { clearConversationData?: unknown }).clearConversationData ===
+      true,
+  );
+
+type Envelope = { type?: unknown; data?: unknown };
 
 /** A TypeID, UUID or slug. No dots or slashes, so a deep link cannot move up the API path. */
 const ref = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,200}$/));
@@ -65,16 +77,18 @@ export function createParentBridge(
     if (window.parent === window || event.source !== window.parent) return;
     if (origin === null) origin = event.origin;
     else if (event.origin !== origin) return;
-    const { type, data } = (event.data ?? {}) as {
-      type?: unknown;
-      data?: unknown;
-    };
+    const { type, data } = (event.data ?? {}) as Envelope;
     if (type === "quackback:identify") {
       const parsed = identitySchema.safeParse(data);
       onMessage({
         type: "identify",
         identity:
           data === null ? null : parsed.success ? parsed.data : "invalid",
+      });
+    } else if (type === "quackback:logout") {
+      onMessage({
+        type: "logout",
+        clearConversationData: clearsConversationData(data),
       });
     } else if (type === "quackback:open") {
       // A bad target still opens the panel; only the deep link is dropped (fail closed).

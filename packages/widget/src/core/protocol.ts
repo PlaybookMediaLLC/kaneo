@@ -118,6 +118,7 @@ export type OutboundMessage =
       warnings?: IdentifyWarning[];
     }
   | { type: "quackback:auth-change"; user: WidgetUser | null }
+  | { type: "quackback:logout-complete" }
   | { type: "quackback:unread"; count: number }
   | {
       type: "quackback:announce";
@@ -128,6 +129,8 @@ export type OutboundMessage =
   | { type: "quackback:capture"; id: string }
   | EventMessage;
 
+import { isRec, isStr } from "./options.js";
+
 const VIEWS = new Set<string>(WIDGET_VIEWS);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NO = { success: false as const };
@@ -137,9 +140,6 @@ const ev = <K extends EventMessage["name"]>(
   payload: EventMap[K],
 ): EventMessage => ({ type: "quackback:event", name, payload }) as EventMessage;
 
-const isRec = (v: unknown): v is Record<string, unknown> =>
-  !!v && typeof v === "object" && !Array.isArray(v);
-const isStr = (v: unknown): v is string => typeof v === "string";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isCount = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -172,13 +172,42 @@ function parseWarnings(v: unknown): IdentifyWarning[] | null {
   return list;
 }
 
+/** The `user` field: `{}` when absent, `{ user }` when null or valid, null when malformed or required. */
+function parseUserField(
+  v: unknown,
+  required: boolean,
+): { user?: WidgetUser | null } | null {
+  if (v === null) return { user: null };
+  if (v === undefined) return required ? null : {};
+  const user = parseUser(v);
+  return user ? { user } : null;
+}
+
+function parseIdentifyFields(
+  raw: Record<string, unknown>,
+  requireUser: boolean,
+) {
+  if (!isBool(raw.success)) return null;
+  const user = parseUserField(raw.user, requireUser);
+  if (!user) return null;
+  if (raw.error !== undefined && !isStr(raw.error)) return null;
+  const warnings =
+    raw.warnings === undefined ? undefined : parseWarnings(raw.warnings);
+  if (warnings === null) return null;
+  return {
+    success: raw.success,
+    ...user,
+    ...(raw.error !== undefined ? { error: raw.error } : {}),
+    ...(warnings !== undefined ? { warnings } : {}),
+  };
+}
+
 function parseEventPayload(name: string, p: unknown): EventMessage | null {
   if (!isRec(p)) return null;
   switch (name) {
     case "ready":
-      return ev("ready", {});
     case "close":
-      return ev("close", {});
+      return ev(name, {});
     case "open": {
       if (p.view !== undefined && (!isStr(p.view) || !VIEWS.has(p.view)))
         return null;
@@ -239,19 +268,13 @@ function parseEventPayload(name: string, p: unknown): EventMessage | null {
         parentId: p.parentId,
       });
     case "identify": {
-      if (!isBool(p.success) || !isBool(p.anonymous)) return null;
-      const user = p.user === null ? null : parseUser(p.user);
-      if (p.user !== null && !user) return null;
-      if (p.error !== undefined && !isStr(p.error)) return null;
-      const warnings =
-        p.warnings === undefined ? undefined : parseWarnings(p.warnings);
-      if (warnings === null) return null;
+      if (!isBool(p.anonymous)) return null;
+      const base = parseIdentifyFields(p, true);
+      if (!base) return null;
       return ev("identify", {
-        success: p.success,
-        user,
+        ...base,
+        user: base.user ?? null,
         anonymous: p.anonymous,
-        ...(p.error !== undefined ? { error: p.error } : {}),
-        ...(warnings !== undefined ? { warnings } : {}),
       });
     }
     case "email-submitted":
@@ -277,9 +300,9 @@ export const outboundMessageSchema = {
     if (!isRec(raw) || !isStr(raw.type)) return NO;
     switch (raw.type) {
       case "quackback:ready":
-        return ok({ type: "quackback:ready" });
       case "quackback:close":
-        return ok({ type: "quackback:close" });
+      case "quackback:logout-complete":
+        return ok({ type: raw.type });
       case "quackback:navigate":
         return isStr(raw.url)
           ? ok({ type: "quackback:navigate", url: raw.url })
@@ -289,25 +312,8 @@ export const outboundMessageSchema = {
           ? ok({ type: "quackback:expand", expanded: raw.expanded })
           : NO;
       case "quackback:identify-result": {
-        if (!isBool(raw.success)) return NO;
-        let user: WidgetUser | null | undefined;
-        if (raw.user === null) user = null;
-        else if (raw.user !== undefined) {
-          const parsed = parseUser(raw.user);
-          if (!parsed) return NO;
-          user = parsed;
-        }
-        if (raw.error !== undefined && !isStr(raw.error)) return NO;
-        const warnings =
-          raw.warnings === undefined ? undefined : parseWarnings(raw.warnings);
-        if (warnings === null) return NO;
-        return ok({
-          type: "quackback:identify-result",
-          success: raw.success,
-          ...(raw.user !== undefined ? { user } : {}),
-          ...(raw.error !== undefined ? { error: raw.error } : {}),
-          ...(warnings !== undefined ? { warnings } : {}),
-        });
+        const base = parseIdentifyFields(raw, false);
+        return base ? ok({ type: "quackback:identify-result", ...base }) : NO;
       }
       case "quackback:auth-change": {
         const user = raw.user === null ? null : parseUser(raw.user);

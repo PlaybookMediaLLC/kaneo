@@ -854,6 +854,57 @@ const setOwner = defineQuillsRoute({
   },
 });
 
+async function applyTagDiff(
+  db: Database,
+  actor: QuillsActor,
+  postId: TypeId<"post">,
+  toAdd: TypeId<"post_tag">[],
+  toRemove: TypeId<"post_tag">[],
+) {
+  // The activity names only rows this request changed, so a parallel write neither fails nor repeats it.
+  const removed = toRemove.length
+    ? (
+        await db
+          .delete(postTagAssignments)
+          .where(
+            and(
+              eq(postTagAssignments.postId, postId),
+              inArray(postTagAssignments.tagId, toRemove),
+            ),
+          )
+          .returning({ tagId: postTagAssignments.tagId })
+      ).map((row) => row.tagId)
+    : [];
+  const added = toAdd.length
+    ? (
+        await db
+          .insert(postTagAssignments)
+          .values(toAdd.map((tagId) => ({ postId, tagId })))
+          .onConflictDoNothing()
+          .returning({ tagId: postTagAssignments.tagId })
+      ).map((row) => row.tagId)
+    : [];
+  const names =
+    added.length + removed.length
+      ? await db
+          .select({ id: postTags.id, name: postTags.name })
+          .from(postTags)
+          .where(inArray(postTags.id, [...added, ...removed]))
+      : [];
+  const tagNames = (ids: string[]) =>
+    ids.map((id) => names.find((tag) => tag.id === id)?.name ?? "Unknown");
+  if (added.length)
+    await recordActivity(db, actor, postId, {
+      type: "tags.added",
+      metadata: { tagNames: tagNames(added) },
+    });
+  if (removed.length)
+    await recordActivity(db, actor, postId, {
+      type: "tags.removed",
+      metadata: { tagNames: tagNames(removed) },
+    });
+}
+
 const setTags = defineQuillsRoute({
   method: "put",
   path: "/posts/{postId}/tags",
@@ -886,48 +937,61 @@ const setTags = defineQuillsRoute({
     ).map((row) => row.tagId);
     const toAdd = next.filter((id) => !current.includes(id));
     const toRemove = current.filter((id) => !next.includes(id));
-    // The activity names only rows this request changed, so a parallel PUT neither fails nor repeats it.
-    const removed = toRemove.length
-      ? (
-          await db
-            .delete(postTagAssignments)
-            .where(
-              and(
-                eq(postTagAssignments.postId, post.id),
-                inArray(postTagAssignments.tagId, toRemove),
-              ),
-            )
-            .returning({ tagId: postTagAssignments.tagId })
-        ).map((row) => row.tagId)
+    await applyTagDiff(db, actor, post.id, toAdd, toRemove);
+    return loadPost(db, post.id);
+  },
+});
+
+const patchTags = defineQuillsRoute({
+  method: "patch",
+  path: "/posts/{postId}/tags",
+  operationId: "patchQuillsPostTags",
+  summary: "Atomically add or remove tags on a post",
+  description:
+    "Adds `addTagIds` and removes `removeTagIds` without replacing unrelated tags or touching soft-deleted tag history. Rejects unknown/foreign tags with 404.",
+  action: "update",
+  params: postParams,
+  body: z
+    .object({
+      addTagIds: z
+        .array(flexibleToTypeIdSchema("post_tag"))
+        .min(1)
+        .max(50)
+        .optional(),
+      removeTagIds: z
+        .array(flexibleToTypeIdSchema("post_tag"))
+        .min(1)
+        .max(50)
+        .optional(),
+    })
+    .refine(
+      (b) =>
+        (b.addTagIds?.length ?? 0) > 0 || (b.removeTagIds?.length ?? 0) > 0,
+      "Provide addTagIds or removeTagIds",
+    )
+    .refine((b) => {
+      if (!b.addTagIds?.length || !b.removeTagIds?.length) return true;
+      const removeSet = new Set(b.removeTagIds);
+      return !b.addTagIds.some((id) => removeSet.has(id));
+    }, "addTagIds and removeTagIds cannot overlap"),
+  response: postSchema,
+  responseDescription: "Updated post",
+  errors,
+  event: ({ params }) => ({
+    type: "post.tags_changed",
+    entityType: "post",
+    entityId: params.postId,
+  }),
+  load: loadProjects,
+  handler: async ({ db, actor, params, body, loaded: projects }) => {
+    const post = await findPost(db, params.postId, projects);
+    const toAdd = body.addTagIds?.length
+      ? await checkTags(db, body.addTagIds)
       : [];
-    const added = toAdd.length
-      ? (
-          await db
-            .insert(postTagAssignments)
-            .values(toAdd.map((tagId) => ({ postId: post.id, tagId })))
-            .onConflictDoNothing()
-            .returning({ tagId: postTagAssignments.tagId })
-        ).map((row) => row.tagId)
+    const toRemove = body.removeTagIds?.length
+      ? await checkTags(db, body.removeTagIds)
       : [];
-    const names =
-      added.length + removed.length
-        ? await db
-            .select({ id: postTags.id, name: postTags.name })
-            .from(postTags)
-            .where(inArray(postTags.id, [...added, ...removed]))
-        : [];
-    const tagNames = (ids: string[]) =>
-      ids.map((id) => names.find((tag) => tag.id === id)?.name ?? "Unknown");
-    if (added.length)
-      await recordActivity(db, actor, post.id, {
-        type: "tags.added",
-        metadata: { tagNames: tagNames(added) },
-      });
-    if (removed.length)
-      await recordActivity(db, actor, post.id, {
-        type: "tags.removed",
-        metadata: { tagNames: tagNames(removed) },
-      });
+    await applyTagDiff(db, actor, post.id, toAdd, toRemove);
     return loadPost(db, post.id);
   },
 });
@@ -1069,6 +1133,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...setBoard)
   .openapi(...setOwner)
   .openapi(...setTags)
+  .openapi(...patchTags)
   .openapi(...deletePost)
   .openapi(...restorePost)
   .openapi(...listActivity);

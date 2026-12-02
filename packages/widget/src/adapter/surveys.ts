@@ -13,6 +13,37 @@ function dismissedIds(): string[] {
   }
 }
 
+/** Remembers the dismissals; without storage the survey stays hidden until the widget reloads. */
+function storeDismissed(ids: readonly string[]) {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(ids));
+  } catch {
+    // Storage is optional: the in-memory list still hides the survey.
+  }
+}
+
+/** Forgets the dismissals, for a logout or a new identity. */
+function clearDismissed() {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Sends the visitor's answer; an earlier answer (409) counts as answered. */
+async function sendAnswer(api: Api, surveyId: string, answer: SurveyAnswer) {
+  await api
+    .request(
+      "POST",
+      `/widget/surveys/${encodeURIComponent(surveyId)}/responses`,
+      answer,
+    )
+    .catch((error) => {
+      if (!(error instanceof ApiError && error.status === 409)) throw error;
+    });
+}
+
 /**
  * The survey that waits for the visitor, read once for each session after the panel opens. The
  * API gives one only to an identified visitor. A failed read shows no survey.
@@ -30,7 +61,12 @@ export function useWidgetSurvey(
   // Answered in this session: the home tab thanks the visitor instead of asking again.
   const [answered, setAnswered] = useState<readonly string[]>([]);
   useEffect(() => {
-    if (session === null || !active) return;
+    if (session === null) {
+      setFound(null);
+      setAnswered([]);
+      return;
+    }
+    if (!active) return;
     const controller = new AbortController();
     api
       .request<{ survey: WidgetSurvey | null }>(
@@ -49,27 +85,21 @@ export function useWidgetSurvey(
       survey && !dismissed.includes(survey.id)
         ? { ...survey, answered: answered.includes(survey.id) }
         : null,
+    reset: () => {
+      setFound(null);
+      setAnswered([]);
+      setDismissed([]);
+      clearDismissed();
+    },
     /** An earlier answer (409) counts as answered. */
     onAnswerSurvey: async (surveyId: string, answer: SurveyAnswer) => {
-      await api
-        .request(
-          "POST",
-          `/widget/surveys/${encodeURIComponent(surveyId)}/responses`,
-          answer,
-        )
-        .catch((error) => {
-          if (!(error instanceof ApiError && error.status === 409)) throw error;
-        });
+      await sendAnswer(api, surveyId, answer);
       setAnswered((list) => [...list, surveyId]);
     },
     onDismissSurvey: (surveyId: string) => {
       const next = [...dismissed, surveyId];
       setDismissed(next);
-      try {
-        sessionStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // Without storage the survey stays hidden until the widget reloads.
-      }
+      storeDismissed(next);
     },
   };
 }

@@ -9,6 +9,7 @@ import {
 } from "../../assistant/provider";
 import { logUsage } from "../../assistant/runs";
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
+import { idList } from "../../feedback/schemas";
 import { notFound } from "../../feedback/visibility";
 import {
   releaseAiBudget,
@@ -36,12 +37,21 @@ const answer = z.object({
   boardId: z.string().nullable().optional(),
 });
 
-/** The boards that take the caller's posts. A given board must be one of them. */
-async function submittable(db: Database, viewer: Viewer, boardId?: string) {
+/** The boards that take the caller's posts. A given board or boardIds scope must intersect them. */
+async function submittable(
+  db: Database,
+  viewer: Viewer,
+  boardId?: string,
+  boardIds?: readonly string[],
+) {
   const visible = await visibleBoards(db, viewer);
-  const boards = visible.filter(
+  let boards = visible.filter(
     (board) => capabilities(viewer, board.access).canSubmit,
   );
+  if (boardIds) {
+    const allowed = new Set(boardIds);
+    boards = boards.filter((board) => allowed.has(board.id));
+  }
   if (boardId && !visible.some((board) => board.id === boardId))
     throw notFound("Board");
   if (boardId && !boards.some((board) => board.id === boardId))
@@ -66,6 +76,7 @@ export const improvePostDraft = (audience: Customer) =>
         title: z.string().trim().max(200),
         details: z.string().trim().max(4000),
         boardId: flexibleToTypeIdSchema("board").optional(),
+        boardIds: idList("board").min(1).optional(),
       })
       .refine((body) => body.title || body.details, {
         message: "Provide a title or details",
@@ -73,7 +84,7 @@ export const improvePostDraft = (audience: Customer) =>
     prepare: async ({ db, caller, body }) => {
       // A closed portal or widget is 404 before the AI check, like every customer route.
       const viewer = await viewerFor(db, audience, caller);
-      const boards = await submittable(db, viewer, body.boardId);
+      const boards = await submittable(db, viewer, body.boardId, body.boardIds);
       requireAi();
       // shortcut: the first 50 boards by name reach the prompt; send a shortlist if workspaces have more.
       const shown = boards.slice(0, 50).map((board) => ({
@@ -132,7 +143,7 @@ export const improvePostDraft = (audience: Customer) =>
     },
     handler: async ({ db, caller, body, called }) => {
       const viewer = await viewerFor(db, audience, caller);
-      const boards = await submittable(db, viewer, body.boardId);
+      const boards = await submittable(db, viewer, body.boardId, body.boardIds);
       await releaseAiBudget(db, called.reservation);
       await logUsage(db, [
         {

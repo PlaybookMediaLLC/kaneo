@@ -305,9 +305,12 @@ describe("MCP tool catalog", () => {
     expect(lastRequest().url).toBe("http://api.test/api/notification");
   });
 
-  it("surfaces an API failure as a tool error", async () => {
+  it("surfaces an API failure as a tool error with code parity", async () => {
     apiFetch.mockResolvedValueOnce(
-      Response.json({ message: "Task not found" }, { status: 404 }),
+      Response.json(
+        { message: "Task not found", code: "NOT_FOUND" },
+        { status: 404 },
+      ),
     );
 
     const result = await call("delete_task", { taskId: "missing" });
@@ -316,8 +319,41 @@ describe("MCP tool catalog", () => {
     expect(result.content).toContainEqual(
       expect.objectContaining({
         type: "text",
-        text: expect.stringContaining("Task not found"),
+        text: expect.stringContaining("Task not found (NOT_FOUND)"),
       }),
     );
+
+    // Non-string message field falls back safely to HTTP status.
+    apiFetch.mockResolvedValueOnce(
+      Response.json(
+        { message: { nested: true }, code: "BAD" },
+        { status: 400 },
+      ),
+    );
+    const nonString = await call("delete_task", { taskId: "bad" });
+    expect(nonString.isError).toBe(true);
+    expect(nonString.content[0]!.text).toContain("HTTP 400 (BAD)");
+  });
+
+  it("exposes Quills read-only annotations accurately while excluding billable and write tools", () => {
+    expect(
+      configs.get("quills_list_changelog")?.annotations?.readOnlyHint,
+    ).toBe(true);
+    expect(configs.get("quills_list_releases")?.annotations?.readOnlyHint).toBe(
+      true,
+    );
+    expect(
+      configs.get("quills_find_user_by_external_id")?.annotations?.readOnlyHint,
+    ).toBe(true);
+    expect(
+      configs.get("quills_draft_changelog")?.annotations?.readOnlyHint,
+    ).toBeUndefined();
+    expect(
+      configs.get("quills_create_changelog")?.annotations?.readOnlyHint,
+    ).toBeUndefined();
+    expect(
+      configs.get("quills_verify_release")?.annotations?.readOnlyHint,
+    ).toBeUndefined();
+    expect(tools.has("quills_approve_release")).toBe(false);
   });
 });

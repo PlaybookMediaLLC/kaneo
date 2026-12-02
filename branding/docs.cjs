@@ -97,13 +97,21 @@ function brandMarkdown(source) {
     }
     return line;
   });
+  const playStoreUrl = brand.mobile?.playStoreUrl ?? null;
+  const storeLine =
+    brand.appStoreUrl && playStoreUrl
+      ? `Download the mobile app from the [App Store](${brand.appStoreUrl}) or [Google Play](${playStoreUrl}).`
+      : brand.appStoreUrl
+        ? `Download the mobile app from the [App Store](${brand.appStoreUrl}).`
+        : playStoreUrl
+          ? `Download the mobile app from [Google Play](${playStoreUrl}).`
+          : "Mobile app distribution is supplied by your instance operator.";
   const branded = brandText(
     markdown
+      .replace(/^.*id6828574501.*$/gm, storeLine)
       .replace(
-        /^.*id6828574501.*$/gm,
-        brand.appStoreUrl
-          ? `Download the mobile app from the [App Store](${brand.appStoreUrl}).`
-          : "Mobile app distribution is supplied by your instance operator.",
+        /Connecting to a self-hosted server is a one-time \$9\.99 purchase[\s\S]*?(?=\n\nThe app is open source|\n## |$)/,
+        "Connecting the app to a self-hosted server is included at no extra cost, with no in-app purchase or paywall.",
       )
       .replace(/\n## Install with Homebrew[\s\S]*?(?=\n## |$)/g, "")
       .replace(

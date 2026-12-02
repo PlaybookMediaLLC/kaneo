@@ -279,3 +279,89 @@ it("a failed identity send does not block later identity changes or logout", () 
     ORIGIN,
   );
 });
+
+it("keeps plain destroy() synchronous with 0 timers while destroy({ clearConversationData: true }) awaits logout-complete and isolates re-init from oldBridge", async () => {
+  localStorage.setItem("quackback:device-id", "dev-123");
+  sessionStorage.setItem("quackback:launcher-greeting-dismissed", "1");
+
+  sdk.dispatch("init", { instanceUrl: ORIGIN, workspace: WORKSPACE });
+  sdk.dispatch("open");
+  message({ type: "quackback:ready" });
+
+  // Plain destroy() is strictly synchronous (returns undefined).
+  expect(sdk.dispatch("destroy")).toBeUndefined();
+  expect(document.querySelector("iframe")).toBeNull();
+  // Plain destroy does not scrub host storage.
+  expect(localStorage.getItem("quackback:device-id")).toBe("dev-123");
+
+  // destroy({ clearConversationData: true }) scrubs host storage, detaches oldBridge before re-init, and awaits logout-complete.
+  sdk.dispatch("init", { instanceUrl: ORIGIN, workspace: WORKSPACE });
+  sdk.dispatch("open");
+  const oldFrame = document.querySelector("iframe")!;
+  const post = vi.spyOn(oldFrame.contentWindow!, "postMessage");
+  message({ type: "quackback:ready" });
+  post.mockClear();
+
+  const teardown = sdk.dispatch("destroy", {
+    clearConversationData: true,
+  }) as Promise<void>;
+  expect(teardown).toBeInstanceOf(Promise);
+  expect(localStorage.getItem("quackback:device-id")).toBeNull();
+  expect(
+    sessionStorage.getItem("quackback:launcher-greeting-dismissed"),
+  ).toBeNull();
+  expect(post).toHaveBeenCalledWith(
+    { type: "quackback:logout", data: { clearConversationData: true } },
+    ORIGIN,
+  );
+
+  // Immediately re-init while oldFrame teardown is still awaiting ack.
+  sdk.dispatch("init", { instanceUrl: ORIGIN, workspace: WORKSPACE });
+  // Stale unread message from oldFrame must NOT mutate the new instance!
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      origin: ORIGIN,
+      source: oldFrame.contentWindow,
+      data: { type: "quackback:unread", count: 9 },
+    }),
+  );
+  expect(sdk.getState().unreadCount).toBe(0);
+
+  // Acknowledge oldFrame teardown -> resolves and removes oldFrame without touching new instance.
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      origin: ORIGIN,
+      source: oldFrame.contentWindow,
+      data: { type: "quackback:logout-complete" },
+    }),
+  );
+  await teardown;
+  expect(oldFrame.isConnected).toBe(false);
+  expect(sdk.getState().initialized).toBe(true);
+});
+
+it("logout() scrubs host storage/unread/announcements and resolves on identify-result or 500ms timeout", async () => {
+  localStorage.setItem("quackback:device-id", "dev-abc");
+  sessionStorage.setItem("quackback:launcher-greeting-dismissed", "1");
+  sdk.dispatch("init", { instanceUrl: ORIGIN, workspace: WORKSPACE });
+  sdk.dispatch("open");
+  message({ type: "quackback:ready" });
+  message({ type: "quackback:identify-result", success: true, user: null });
+  message({ type: "quackback:unread", count: 4 });
+  expect(sdk.getState().unreadCount).toBe(4);
+
+  const p = sdk.dispatch("logout") as Promise<void>;
+  expect(p).toBeInstanceOf(Promise);
+  expect(sdk.getState().unreadCount).toBe(0);
+  expect(localStorage.getItem("quackback:device-id")).toBeNull();
+  expect(
+    sessionStorage.getItem("quackback:launcher-greeting-dismissed"),
+  ).toBeNull();
+
+  // Stale unread while logout is in flight is ignored.
+  message({ type: "quackback:unread", count: 3 });
+  expect(sdk.getState().unreadCount).toBe(0);
+
+  message({ type: "quackback:identify-result", success: true, user: null });
+  await p;
+});
