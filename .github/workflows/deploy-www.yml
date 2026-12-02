@@ -1,0 +1,92 @@
+name: Deploy www to Cloudflare Pages
+
+# Builds the marketing site (apps/www, a static export) and uploads it to the Cloudflare Pages
+# project. A push to main deploys production on usealbus.app and www.usealbus.app; a push to
+# staging deploys a preview (staging.albus-www.pages.dev).
+#
+# Needs two repository secrets:
+#   CLOUDFLARE_API_TOKEN  Account > Cloudflare Pages: Edit; Zone usealbus.app > DNS: Edit, Zone: Read
+#   CLOUDFLARE_ACCOUNT_ID the account that owns the usealbus.app zone
+# Without them the check job leaves a notice and the deploy is skipped, so CI stays green.
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-www-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  credentials:
+    name: Check Cloudflare credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Look for the API token and account ID
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy apps/www; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Build and deploy apps/www
+    needs: credentials
+    if: needs.credentials.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref_name == 'main' && 'www-production' || 'www-preview' }}
+      url: ${{ github.ref_name == 'main' && 'https://usealbus.app' || format('https://{0}.albus-www.pages.dev', github.ref_name) }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PAGES_PROJECT: albus-www
+      WRANGLER: wrangler@4.170.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+
+      - name: Install the site and its workspace dependencies
+        run: pnpm install --frozen-lockfile --filter "@kaneo/www..."
+
+      - name: Build the static site
+        run: pnpm --filter @kaneo/www build
+
+      - name: Check metadata and internal links
+        run: pnpm --filter @kaneo/www seo:check
+
+      # Production attaches the custom domains and their DNS; previews only need the project.
+      - name: Ready the Pages project, domains and DNS
+        env:
+          PAGES_DOMAINS: ${{ github.ref_name == 'main' && 'usealbus.app www.usealbus.app' || '' }}
+        run: node scripts/deploy/www-pages.mjs
+
+      - name: Upload to Cloudflare Pages
+        env:
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: >-
+          npx --yes "$WRANGLER" pages deploy apps/www/out
+          --project-name "$PAGES_PROJECT"
+          --branch "$BRANCH"
+          --commit-hash "$COMMIT"
+          --commit-dirty=true
