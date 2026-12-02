@@ -353,10 +353,40 @@
 			"target": "apps/web/public/quills-brand-kit.zip",
 			"sha256": "734fa184e1161521fe324db37fc29e2881111b3c007123c714586ce8b493ec86",
 			"approved": true
+		},
+		{
+			"source": "assets/albus/og/site.png",
+			"target": "apps/site/public/images/hero.png",
+			"sha256": "81ab9331ee0897b61ce5124bcf0e0cb3fb2b6373ab320d45175bf96d4cf28b19",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-asana-alternatives.png",
+			"target": "apps/site/public/images/blog/best-asana-alternatives.png",
+			"sha256": "0992aec22d74dc23302bff8d7b1b633aca57ebc28b891a0c59e0595827096d92",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-jira-alternatives.png",
+			"target": "apps/site/public/images/blog/best-jira-alternatives.png",
+			"sha256": "b24b6ed578d42bbe42386321b63f58f78e364a25e044a38db6185cde328f2d44",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-monday-alternatives.png",
+			"target": "apps/site/public/images/blog/best-monday-alternatives.png",
+			"sha256": "df39d27839b6090960d6d46c62d5dcec21583d6d407fefcc55199aac49504e9e",
+			"approved": true
+		},
+		{
+			"source": "assets/albus/og/best-trello-alternatives.png",
+			"target": "apps/site/public/images/blog/best-trello-alternatives.png",
+			"sha256": "159639a934a0c0288de1693ff0423b53b4ea315c37fa2b57f26f588695b8577a",
+			"approved": true
 		}
 	],
 	"repositoryUrl": "https://repository.playbookmedia.io",
-	"supportEmail": "support@playbookmedia.io",
+	"supportEmail": "support@usealbus.app",
 	"releaseApiUrl": "https://quills-release.playbookmedia.io",
 	"imageBase": "ghcr.io/playbookmediallc",
 	"mcpRegistryName": "io.github.playbookmediallc/albus",
