@@ -32,6 +32,8 @@ import * as ticketFixtures from "../support/tickets-router.fixture";
 import * as supportFixtures from "../support/index.fixture";
 import * as privacyFixtures from "../privacy/index.fixture";
 import * as releaseFixtures from "../releases/index.fixture";
+import * as agentIntakeFixtures from "../agent-intake/routes.fixture";
+import * as shareFixtures from "../shares.fixture";
 import {
   checkRoute,
   contractApp,
@@ -79,7 +81,10 @@ vi.spyOn(S3Client.prototype, "send").mockImplementation((async (
     Body: Readable.from([
       command.input.Key?.endsWith(".pdf")
         ? Buffer.from(samplePdf("Refunds take 5 business days."))
-        : Buffer.from("image"),
+        : Buffer.from([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
+            0x0d,
+          ]),
     ]),
   };
 }) as never);
@@ -114,6 +119,8 @@ const fixtures: Record<string, Fixture> = {
   ...appFixtures,
   ...privacyFixtures,
   ...releaseFixtures,
+  ...agentIntakeFixtures,
+  ...shareFixtures,
 };
 const app = contractApp(quillsRouter, publicRouter);
 // CI runs the routes in shards ("2/3"). Each fingerprint hashes every row that earlier routes seeded.

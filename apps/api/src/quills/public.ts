@@ -1,6 +1,7 @@
 import { apiRouter } from "../openapi";
 import { connectorOAuthCallback } from "./assistant/connectors";
 import avatarImage from "./files/avatar-image";
+import brandingImage from "./files/branding-image";
 import customerFiles from "./files/customer";
 import publicMedia from "./files/public-media";
 import inboundEmail from "./inbound/email";
@@ -51,6 +52,7 @@ export type QuillsPublicRouters = [
   typeof widgetSupport,
   typeof customerFiles,
   typeof avatarImage,
+  typeof brandingImage,
   typeof publicMedia,
   typeof track,
   typeof portalSurveys,
@@ -80,6 +82,7 @@ quillsPublicRouter.route("/", portalSupport);
 quillsPublicRouter.route("/", widgetSupport);
 quillsPublicRouter.route("/", customerFiles);
 quillsPublicRouter.route("/", avatarImage);
+quillsPublicRouter.route("/", brandingImage);
 quillsPublicRouter.route("/", publicMedia);
 quillsPublicRouter.route("/", track);
 quillsPublicRouter.route("/", portalSurveys);

@@ -1,4 +1,4 @@
-import { Globe, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { shortDate } from "../../core/short-date";
 import { useGetEmailChannelConfig } from "../../hooks/team/use-get-email-channel-config";
@@ -15,7 +15,7 @@ import {
   SettingsSection,
   StatusBadge,
 } from "../../ui/upstream";
-import { DomainRows } from "./parts/domain-rows";
+import { DomainsSection } from "./parts/domains-section";
 import { InboundSection } from "./parts/inbound-section";
 import { SendingSection } from "./parts/sending-section";
 
@@ -36,7 +36,6 @@ export function SettingsConversationsEmailPage({
   const config = useGetEmailChannelConfig(input, team.viewer);
   const log = useListRecentEmailLog(input, team.viewer);
   const queries = [status, config, log];
-  const domains = config.data?.domains ?? [];
   return (
     <PageFrame
       titleKey="settings-conversations.email.title"
@@ -86,25 +85,10 @@ export function SettingsConversationsEmailPage({
             workspaceId={workspaceId}
             addresses={config.data?.sendingAddresses ?? []}
           />
-          <SettingsSection title={t("settings-conversations.email.domains")}>
-            <SettingsCard>
-              {domains.length ? (
-                domains.map((domain) => (
-                  <DomainRows
-                    key={domain.id}
-                    workspaceId={workspaceId}
-                    domain={domain}
-                  />
-                ))
-              ) : (
-                <SettingsEmpty
-                  icon={<Globe />}
-                  title={t("settings-conversations.email.noDomains")}
-                  description={t("settings-conversations.email.noDomainsText")}
-                />
-              )}
-            </SettingsCard>
-          </SettingsSection>
+          <DomainsSection
+            workspaceId={workspaceId}
+            domains={config.data?.domains ?? []}
+          />
           <SettingsSection title={t("settings-conversations.email.log")}>
             <SettingsCard>
               {log.data?.items.length ? (

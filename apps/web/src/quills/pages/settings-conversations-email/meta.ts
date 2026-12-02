@@ -13,6 +13,7 @@ export const meta = {
     "setQuillsInboundForwarding",
     "clearQuillsInboundForwarding",
     "setQuillsInboundTrust",
+    "createQuillsSendingDomain",
     "createQuillsSendingAddress",
     "deleteQuillsChannelAccount",
     "restartQuillsSendingDomainChecks",

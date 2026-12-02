@@ -37,6 +37,7 @@ type BuildSettingsNavInput = {
   workspaceName?: string;
   billingEnabled: boolean;
   canImport: boolean;
+  canReadRoles?: boolean;
   /** The signed-in user's instance permissions. */
   adminPermissions: readonly InstancePermission[];
   projects: { id: string; name: string; icon?: string | null }[];
@@ -132,6 +133,7 @@ export function buildSettingsNav({
   workspaceName,
   billingEnabled,
   canImport,
+  canReadRoles = true,
   adminPermissions,
   projects,
 }: BuildSettingsNavInput): SettingsNav {
@@ -189,12 +191,16 @@ export function buildSettingsNav({
           to: "/dashboard/settings/workspace/general",
           icon: Settings,
         },
-        {
-          id: "workspace-roles",
-          label: t("settings:workspaceRoles.title"),
-          to: "/dashboard/settings/workspace/roles",
-          icon: Shield,
-        },
+        ...(canReadRoles
+          ? [
+              {
+                id: "workspace-roles",
+                label: t("settings:workspaceRoles.title"),
+                to: "/dashboard/settings/workspace/roles",
+                icon: Shield,
+              },
+            ]
+          : []),
         {
           id: "workspace-labels",
           label: t("settings:workspaceLabels.title"),

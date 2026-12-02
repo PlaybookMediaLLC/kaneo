@@ -33,6 +33,7 @@ import {
 } from "../../portal/unsubscribe-token";
 import { portalPaths } from "../../portal/paths";
 import type { DeliveryEvent, Subscribers } from "../fanout";
+import { resolveWorkspaceMailContext } from "./mail-sender";
 
 // Status-page subscriber mail: an incident published or updated, and a maintenance window that
 // starts. Recipients are the live subscriptions. Each mail shows only what the subscriber may see
@@ -150,6 +151,69 @@ async function statusAddress(workspaceId: string, principalId: PrincipalId) {
   return realEmail(account ? account.email : person.email) ?? undefined;
 }
 
+function buildStatusMailSend(
+  mail: Mail,
+  common: {
+    workspaceName: string;
+    logoUrl: string | undefined;
+    from: import("@kaneo/email/quills").SendingIdentity | undefined;
+    showPoweredBy: boolean;
+    body: string;
+    incidentUrl: string;
+    unsubscribeUrl: string;
+    oneClickUnsubscribeUrl: string;
+  },
+  shown: Awaited<ReturnType<typeof publicIncidents>>[number],
+) {
+  const when = (at: Date | string | null) =>
+    at ? new Date(at).toUTCString() : "";
+  return (to: string) =>
+    mail === "incident"
+      ? sendStatusIncidentPublishedEmail({
+          ...common,
+          to,
+          incidentTitle: shown.title,
+          impact: (shown.impact === "maintenance"
+            ? "none"
+            : shown.impact) as IncidentImpact,
+          statusLabel: label(shown.status),
+          affectedComponents: shown.affectedComponents.map((c) => ({
+            name: c.name,
+            status: label(c.componentStatus),
+          })),
+        })
+      : sendStatusMaintenanceScheduledEmail({
+          ...common,
+          to,
+          maintenanceTitle: shown.title,
+          startLabel: when(shown.scheduledStartAt ?? shown.startedAt),
+          endLabel: when(shown.scheduledEndAt),
+          affectedComponents: shown.affectedComponents.map((c) => c.name),
+        });
+}
+
+async function loadStatusSubscription(db: Database, principalId: PrincipalId) {
+  const [[subscription], [workspace]] = await Promise.all([
+    db
+      .select({
+        scope: statusSubscriptions.scope,
+        componentIds: statusSubscriptions.componentIds,
+      })
+      .from(statusSubscriptions)
+      .where(
+        and(
+          eq(statusSubscriptions.principalId, principalId),
+          isNull(statusSubscriptions.unsubscribedAt),
+        ),
+      ),
+    db
+      .select({ id: settings.workspaceId, name: settings.name })
+      .from(settings)
+      .limit(1),
+  ]);
+  return subscription && workspace ? { subscription, workspace } : undefined;
+}
+
 /**
  * The subscriber's mail, with only the components they may see. A components subscription hears
  * only about incidents that affect one of its components.
@@ -159,27 +223,13 @@ const statusMail: NonNullable<Subscribers["mail"]> = async (
   event,
   principalId,
 ) => {
-  const incident = await notifyingIncident(db, event);
-  const mail = incident?.mail;
-  const [subscription] = principalId
-    ? await db
-        .select({
-          scope: statusSubscriptions.scope,
-          componentIds: statusSubscriptions.componentIds,
-        })
-        .from(statusSubscriptions)
-        .where(
-          and(
-            eq(statusSubscriptions.principalId, principalId),
-            isNull(statusSubscriptions.unsubscribedAt),
-          ),
-        )
-    : [];
-  const [workspace] = await db
-    .select({ id: settings.workspaceId, name: settings.name })
-    .from(settings)
-    .limit(1);
-  if (!mail || !incident || !subscription || !workspace || !principalId) return;
+  if (!principalId) return;
+  const [incident, target] = await Promise.all([
+    notifyingIncident(db, event),
+    loadStatusSubscription(db, principalId),
+  ]);
+  if (!incident || !target) return;
+  const { subscription, workspace } = target;
   const [shown] = await publicIncidents(
     db,
     [incident.id],
@@ -193,50 +243,28 @@ const statusMail: NonNullable<Subscribers["mail"]> = async (
     )
   )
     return;
-  const token = await mintUnsubscribeToken(
-    db,
-    principalId,
-    "unsubscribe_status",
-  );
+  const [mailCtx, token] = await Promise.all([
+    resolveWorkspaceMailContext(db, workspace.id, "support"),
+    mintUnsubscribeToken(db, principalId, "unsubscribe_status"),
+  ]);
   const common = {
-    workspaceName: workspace.name,
+    workspaceName: mailCtx.brandName || workspace.name,
+    logoUrl: mailCtx.logoUrl,
+    from: mailCtx.from,
+    showPoweredBy: mailCtx.showPoweredBy,
     body: shown.updates.at(-1)?.body ?? "",
     incidentUrl: incidentUrl(workspace.id, shown.id),
     unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
     oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
   };
-  const when = (at: Date | string | null) =>
-    at ? new Date(at).toUTCString() : "";
   return {
     type: "status_incident",
     emailType:
-      mail === "incident"
+      incident.mail === "incident"
         ? "StatusIncidentPublishedEmail"
         : "StatusMaintenanceScheduledEmail",
     customerAddress: statusAddress,
-    send: (to) =>
-      mail === "incident"
-        ? sendStatusIncidentPublishedEmail({
-            ...common,
-            to,
-            incidentTitle: shown.title,
-            impact: (shown.impact === "maintenance"
-              ? "none"
-              : shown.impact) as IncidentImpact,
-            statusLabel: label(shown.status),
-            affectedComponents: shown.affectedComponents.map((c) => ({
-              name: c.name,
-              status: label(c.componentStatus),
-            })),
-          })
-        : sendStatusMaintenanceScheduledEmail({
-            ...common,
-            to,
-            maintenanceTitle: shown.title,
-            startLabel: when(shown.scheduledStartAt ?? shown.startedAt),
-            endLabel: when(shown.scheduledEndAt),
-            affectedComponents: shown.affectedComponents.map((c) => c.name),
-          }),
+    send: buildStatusMailSend(incident.mail, common, shown),
   };
 };
 

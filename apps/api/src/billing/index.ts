@@ -11,6 +11,7 @@ import {
   jsonResponse,
 } from "../openapi";
 import { requireUserSession } from "../utils/require-user-session";
+import { isLimitedCollaboratorMemberRole } from "../utils/task-share-access";
 import { validateWorkspaceAccess } from "../utils/validate-workspace-access";
 import { creemWebhookSecret, isBillingEnabled } from "./config";
 import createCheckout from "./controllers/create-checkout";
@@ -164,7 +165,15 @@ const billing = apiRouter<BaseVariables>()
   })
   .openapi(getWorkspaceBillingRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
-    await validateWorkspaceAccess(c.get("userId"), workspaceId);
+    const access = await validateWorkspaceAccess(c.get("userId"), workspaceId);
+    if (
+      !access.isInstanceAdmin &&
+      isLimitedCollaboratorMemberRole(access.role)
+    ) {
+      throw new HTTPException(403, {
+        message: "Limited collaborators cannot access workspace billing",
+      });
+    }
     return c.json(await getWorkspaceBilling(workspaceId), 200);
   })
   .openapi(createCheckoutRoute, async (c) => {

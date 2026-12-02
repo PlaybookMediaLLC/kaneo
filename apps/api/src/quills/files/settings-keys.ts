@@ -47,6 +47,15 @@ export const fields = {
     updated: "settings.widget_hero_image_updated",
     removed: "settings.widget_hero_image_removed",
   },
+  widget_icon: {
+    path: "/settings/widget/icon",
+    label: "widget icon",
+    property: "widgetIconKey",
+    save: "saveQuillsWidgetIconKey",
+    remove: "deleteQuillsWidgetIcon",
+    updated: "settings.widget_icon_updated",
+    removed: "settings.widget_icon_removed",
+  },
 } as const;
 type Purpose = keyof typeof fields;
 const changed = z.object({ changed: z.boolean() });
@@ -125,4 +134,6 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...saveKey("header_logo"))
   .openapi(...removeKey("header_logo"))
   .openapi(...saveKey("widget_hero"))
-  .openapi(...removeKey("widget_hero"));
+  .openapi(...removeKey("widget_hero"))
+  .openapi(...saveKey("widget_icon"))
+  .openapi(...removeKey("widget_icon"));

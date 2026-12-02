@@ -26,6 +26,7 @@ import { PortalAccountMenu } from "./portal-account-menu";
 import { PortalSearch } from "./portal-search";
 import { PortalWidgetLink } from "./widget-link";
 import { PortalRuntimeProvider } from "./runtime";
+import { usePortalDocumentBranding } from "./use-portal-document-branding";
 import { usePortalRealtime } from "./use-portal-realtime";
 
 export interface PortalLayoutProps {
@@ -81,6 +82,11 @@ export function PortalRoute() {
       else root.setAttribute("dir", previous);
     };
   }, [direction]);
+  usePortalDocumentBranding({
+    brandName:
+      config.data?.branding.headerDisplayName?.trim() || config.data?.name,
+    faviconUrl: config.data?.branding.faviconUrl,
+  });
   // The portal pages read the nav from the runtime, so this one fallback covers them all.
   const nav = navOf(config.data?.nav);
   const basePath = currentPath.split(/[?#]/)[0]!;

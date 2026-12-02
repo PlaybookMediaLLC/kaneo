@@ -19,6 +19,8 @@ export interface ConversationReplyEmailProps {
   agentName: string;
   /** Second signature line: team or workspace name. */
   teamName: string;
+  /** Custom workspace logo URL. */
+  logoUrl?: string;
   /** Portal or widget deep link; omitted when the visitor has no web surface. */
   viewUrl?: string;
   quotedPrevious?: {
@@ -91,6 +93,7 @@ export function ConversationReplyEmail({
   messagePreview,
   agentName,
   teamName,
+  logoUrl,
   viewUrl,
   quotedPrevious,
 }: ConversationReplyEmailProps) {
@@ -98,7 +101,7 @@ export function ConversationReplyEmail({
   const quoteDate = quotedPrevious ? formatQuoteDate(quotedPrevious.date) : "";
 
   return (
-    <EmailLayout preview={preview} logoAlt={teamName}>
+    <EmailLayout preview={preview} logoUrl={logoUrl} logoAlt={teamName}>
       <EmailIntro title={`A reply from ${agentName}`} />
       <Frame title={teamName}>
         {bodyHtml ? (

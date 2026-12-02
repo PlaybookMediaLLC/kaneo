@@ -1379,7 +1379,7 @@ describe("widget host page", () => {
     it("lays the panel out right to left for Arabic", async () => {
       const view = mountWith("ar");
       // The panel's label is in Arabic too.
-      const panel = await view.findByRole("region", { name: "دعم Quills" });
+      const panel = await view.findByRole("region", { name: "الدعم" });
       expect(panel.getAttribute("dir")).toBe("rtl");
       expect(document.documentElement.getAttribute("dir")).toBe("rtl");
       // Each icon names itself, so the stylesheet mirrors the ones that point the way of reading.
@@ -1388,9 +1388,32 @@ describe("widget host page", () => {
 
     it("keeps a left-to-right language left to right", async () => {
       const view = mountWith("en-US");
-      const panel = await view.findByRole("region", { name: /support/ });
+      const panel = await view.findByRole("region", { name: /support/i });
       expect(panel.getAttribute("dir")).toBe("ltr");
       expect(document.documentElement.getAttribute("dir")).toBe("ltr");
     });
+  });
+
+  it("applies brandName and hides Powered by Quills when config sets showPoweredBy: false (#95)", async () => {
+    table["GET /widget/config.json"] = () => ({
+      body: {
+        enabled: true,
+        config: {
+          tabs: {
+            feedback: true,
+            changelog: false,
+            help: false,
+            messenger: true,
+          },
+          theme: { themeMode: "user" },
+          brandName: "Acme",
+          showPoweredBy: false,
+        },
+      },
+    });
+    const view = mount();
+    const panel = await view.findByRole("region", { name: "Acme support" });
+    expect(panel.querySelector(".qb-footer")).toBeNull();
+    expect(panel.innerHTML).not.toMatch(/Quills|Powered by/i);
   });
 });

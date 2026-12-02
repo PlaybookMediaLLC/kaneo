@@ -8,6 +8,7 @@ import {
 import { principal } from "../../database/quills/schema/auth";
 import { conversationMessages } from "../../database/quills/schema/conversation";
 import { defineQuillsRoute } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { listConversations, listFilters } from "./conversation-list";
 import {
   conversationDetail,
@@ -55,20 +56,37 @@ const getRoute = defineQuillsRoute({
   description:
     "Includes tags, attribute values, the stored summary and the translation state.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: conversationParams,
   response: conversationDetail,
   responseDescription: "Conversation",
   errors,
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const detail = await loadConversation(db, params.conversationId);
-    assertTeamVisible(allowedTeams, detail.assignedTeamId, "Conversation");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(
+        db,
+        actor.userId,
+        "conversation",
+        params.conversationId,
+      );
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, detail.assignedTeamId, "Conversation");
+    }
     return detail;
   },
 });
@@ -91,6 +109,12 @@ const transcriptRoute = defineQuillsRoute({
   }),
   responseDescription: "Transcript",
   errors,
+  auditRead: ({ params }) => ({
+    type: "conversation.transcript_exported",
+    entityType: "conversation",
+    entityId: params.conversationId,
+    payload: { format: "markdown" },
+  }),
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,

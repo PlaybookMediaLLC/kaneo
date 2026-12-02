@@ -26,6 +26,9 @@ function answer(showPoweredBy = true, entitled = true) {
       name: "Acme",
       branding: {
         logoUrl: "https://cdn.test/logo.png",
+        faviconUrl: null,
+        headerLogoUrl: null,
+        showPoweredBy: true,
         theme: { themeMode: "user", light: {}, dark: {} },
         headerDisplayMode: "logo_and_name",
         headerDisplayName: null,

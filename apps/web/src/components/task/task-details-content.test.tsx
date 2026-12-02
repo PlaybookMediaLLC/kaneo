@@ -43,6 +43,12 @@ vi.mock("./task-relations", () => ({ default: () => null }));
 vi.mock("./task-subtasks", () => ({ default: () => null }));
 vi.mock("./task-title", () => ({ default: () => null }));
 vi.mock("./task-time-tracking", () => ({ TaskTimeTracking: () => null }));
+vi.mock("./share-task-dialog", () => ({ ShareTaskDialog: () => null }));
+vi.mock("@/hooks/use-workspace-permission", () => ({
+  useWorkspacePermission: () => ({
+    canUpdateTasks: () => true,
+  }),
+}));
 
 beforeEach(() => {
   mocks.getRelations.mockReturnValue({

@@ -213,6 +213,20 @@ export const emailSendingDomains = quillsSchema
        * re-key the identity after this row proves ownership, then cleared. Never
        * returned, logged or sent anywhere else.
        */
+      /** Optional DKIM selector for DNS-only / SMTP domain verification (e.g. default, s1, k1). */
+      dkimSelector: text("dkim_selector"),
+      /** Active mail provider mode that provisioned or verified this domain. */
+      provider: text("provider", {
+        enum: ["ses", "resend", "smtp", "dns_only"],
+      }),
+      /** Provider region (e.g. AWS SES region) used when provisioning the identity. */
+      providerRegion: text("provider_region"),
+      /** Provider-side identity reference (never secret). */
+      providerRef: text("provider_ref"),
+      /** Stable machine-readable failure code (e.g. claimed_elsewhere, dns_missing). */
+      failureReason: text("failure_reason"),
+      /** First consecutive answered DNS failure on a previously verified domain (24h demotion window). */
+      failingSince: timestamp("failing_since", { withTimezone: true }),
       pendingSigningKey: text("pending_signing_key"),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
@@ -226,6 +240,31 @@ export const emailSendingDomains = quillsSchema
         table.workspaceId,
         table.owningTeamId,
         table.domain,
+      ),
+      // Global on purpose: one verified sending domain belongs to one workspace at a time.
+      uniqueIndex("email_sending_domains_verified_domain_unique")
+        .on(table.domain)
+        .where(sql`${table.status} = 'verified'`),
+      index("email_sending_domains_check_due_idx")
+        .on(table.workspaceId, table.lastCheckedAt)
+        .where(
+          sql`(${table.status} = 'pending' AND ${table.autoCheckUntil} IS NOT NULL) OR ${table.status} = 'verified'`,
+        ),
+      check(
+        "email_sending_domains_status_check",
+        sql`${table.status} IN ('pending', 'verified', 'failed')`,
+      ),
+      check(
+        "email_sending_domains_verified_at_check",
+        sql`${table.status} <> 'verified' OR ${table.verifiedAt} IS NOT NULL`,
+      ),
+      check(
+        "email_sending_domains_provider_check",
+        sql`${table.provider} IS NULL OR ${table.provider} IN ('ses', 'resend', 'smtp', 'dns_only')`,
+      ),
+      check(
+        "email_sending_domains_domain_normalized_check",
+        sql`${table.domain} = lower(${table.domain}) AND right(${table.domain}, 1) <> '.' AND char_length(${table.domain}) BETWEEN 3 AND 253`,
       ),
       foreignKey({
         name: "email_sending_domains_owning_team_id_fkey",

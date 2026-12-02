@@ -19,6 +19,7 @@ import getWorkspaceMembersCtrl from "./controllers/get-workspace-members";
 import listWorkspacesCtrl from "./controllers/list-workspaces";
 import updateMemberProjectAccessCtrl from "./controllers/update-member-project-access";
 import oidcMappingRoutes from "./oidc-mappings";
+import ownershipTransferRoutes from "./ownership-transfer";
 import {
   memberProjectAccessListSchema,
   memberProjectAccessSchema,
@@ -139,7 +140,7 @@ const getMyCapabilitiesRoute = createRoute({
   summary: "Get my workspace capabilities",
   description:
     "Check every named workspace action for the caller in one request: which of them the caller's roles allow, narrowed by the API key's scope when one is used. Instance admins are allowed everything.",
-  middleware: [workspaceAccess.fromParam("workspaceId")] as const,
+  middleware: [workspaceAccess.fromParamAllowLimited("workspaceId")] as const,
   request: { params: workspaceIdParam },
   responses: {
     200: jsonResponse(
@@ -232,6 +233,7 @@ const workspace = apiRouter<BaseVariables & { workspaceId: string }>()
       200,
     );
   })
-  .route("/", oidcMappingRoutes);
+  .route("/", oidcMappingRoutes)
+  .route("/", ownershipTransferRoutes);
 
 export default workspace;

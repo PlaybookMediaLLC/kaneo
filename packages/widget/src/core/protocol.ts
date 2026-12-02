@@ -135,10 +135,6 @@ const VIEWS = new Set<string>(WIDGET_VIEWS);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NO = { success: false as const };
 const ok = (data: OutboundMessage) => ({ success: true as const, data });
-const ev = <K extends EventMessage["name"]>(
-  name: K,
-  payload: EventMap[K],
-): EventMessage => ({ type: "quackback:event", name, payload }) as EventMessage;
 
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isCount = (v: unknown): v is number =>
@@ -202,12 +198,12 @@ function parseIdentifyFields(
   };
 }
 
-function parseEventPayload(name: string, p: unknown): EventMessage | null {
+function parseEventPayload(name: string, p: unknown): unknown {
   if (!isRec(p)) return null;
   switch (name) {
     case "ready":
     case "close":
-      return ev(name, {});
+      return {};
     case "open": {
       if (p.view !== undefined && (!isStr(p.view) || !VIEWS.has(p.view)))
         return null;
@@ -224,7 +220,7 @@ function parseEventPayload(name: string, p: unknown): EventMessage | null {
           out[k] = p[k];
         }
       }
-      return ev("open", out);
+      return out;
     }
     case "post:created":
       if (
@@ -237,56 +233,42 @@ function parseEventPayload(name: string, p: unknown): EventMessage | null {
         (p.statusId !== null && !isStr(p.statusId))
       )
         return null;
-      return ev("post:created", {
+      return {
         id: p.id,
         title: p.title,
         board: { id: p.board.id, name: p.board.name, slug: p.board.slug },
         statusId: p.statusId,
-      });
+      };
     case "vote":
-      if (
-        !isStr(p.postId) ||
-        !isBool(p.voted) ||
-        (p.voteCount !== undefined && !isCount(p.voteCount))
-      )
-        return null;
-      return ev("vote", {
-        postId: p.postId,
-        voted: p.voted,
-        ...(p.voteCount !== undefined ? { voteCount: p.voteCount } : {}),
-      });
+      return isStr(p.postId) &&
+        isBool(p.voted) &&
+        (p.voteCount === undefined || isCount(p.voteCount))
+        ? {
+            postId: p.postId,
+            voted: p.voted,
+            ...(p.voteCount !== undefined && { voteCount: p.voteCount }),
+          }
+        : null;
     case "comment:created":
-      if (
-        !isStr(p.postId) ||
-        !isStr(p.commentId) ||
-        (p.parentId !== null && !isStr(p.parentId))
-      )
-        return null;
-      return ev("comment:created", {
-        postId: p.postId,
-        commentId: p.commentId,
-        parentId: p.parentId,
-      });
+      return isStr(p.postId) &&
+        isStr(p.commentId) &&
+        (p.parentId === null || isStr(p.parentId))
+        ? { postId: p.postId, commentId: p.commentId, parentId: p.parentId }
+        : null;
     case "identify": {
       if (!isBool(p.anonymous)) return null;
       const base = parseIdentifyFields(p, true);
-      if (!base) return null;
-      return ev("identify", {
-        ...base,
-        user: base.user ?? null,
-        anonymous: p.anonymous,
-      });
+      return base
+        ? { ...base, user: base.user ?? null, anonymous: p.anonymous }
+        : null;
     }
     case "email-submitted":
-      return isStr(p.email) ? ev("email-submitted", { email: p.email }) : null;
+      return isStr(p.email) ? { email: p.email } : null;
     case "unread":
-      return isCount(p.count) ? ev("unread", { count: p.count }) : null;
+      return isCount(p.count) ? { count: p.count } : null;
     case "presence":
       return isBool(p.online) && isBool(p.withinOfficeHours)
-        ? ev("presence", {
-            online: p.online,
-            withinOfficeHours: p.withinOfficeHours,
-          })
+        ? { online: p.online, withinOfficeHours: p.withinOfficeHours }
         : null;
     default:
       return null;
@@ -297,35 +279,37 @@ export const outboundMessageSchema = {
   safeParse(
     raw: unknown,
   ): { success: true; data: OutboundMessage } | { success: false } {
-    if (!isRec(raw) || !isStr(raw.type)) return NO;
-    switch (raw.type) {
-      case "quackback:ready":
-      case "quackback:close":
-      case "quackback:logout-complete":
-        return ok({ type: raw.type });
-      case "quackback:navigate":
+    if (!isRec(raw) || !isStr(raw.type) || !raw.type.startsWith("quackback:"))
+      return NO;
+    const type = raw.type;
+    switch (type.slice(10)) {
+      case "ready":
+      case "close":
+      case "logout-complete":
+        return ok({ type } as OutboundMessage);
+      case "navigate":
         return isStr(raw.url)
-          ? ok({ type: "quackback:navigate", url: raw.url })
+          ? ok({ type, url: raw.url } as OutboundMessage)
           : NO;
-      case "quackback:expand":
+      case "expand":
         return isBool(raw.expanded)
-          ? ok({ type: "quackback:expand", expanded: raw.expanded })
+          ? ok({ type, expanded: raw.expanded } as OutboundMessage)
           : NO;
-      case "quackback:identify-result": {
+      case "identify-result": {
         const base = parseIdentifyFields(raw, false);
-        return base ? ok({ type: "quackback:identify-result", ...base }) : NO;
+        return base ? ok({ type, ...base } as OutboundMessage) : NO;
       }
-      case "quackback:auth-change": {
+      case "auth-change": {
         const user = raw.user === null ? null : parseUser(raw.user);
         return raw.user !== null && !user
           ? NO
-          : ok({ type: "quackback:auth-change", user });
+          : ok({ type, user } as OutboundMessage);
       }
-      case "quackback:unread":
+      case "unread":
         return isCount(raw.count)
-          ? ok({ type: "quackback:unread", count: raw.count })
+          ? ok({ type, count: raw.count } as OutboundMessage)
           : NO;
-      case "quackback:announce":
+      case "announce":
         return isStr(raw.entryId) &&
           SAFE_ID.test(raw.entryId) &&
           isStr(raw.title) &&
@@ -333,21 +317,23 @@ export const outboundMessageSchema = {
           raw.title.length <= 300 &&
           isBool(raw.open)
           ? ok({
-              type: "quackback:announce",
+              type,
               entryId: raw.entryId,
               title: raw.title,
               open: raw.open,
-            })
+            } as OutboundMessage)
           : NO;
-      case "quackback:capture":
+      case "capture":
         return isStr(raw.id) && SAFE_ID.test(raw.id)
-          ? ok({ type: "quackback:capture", id: raw.id })
+          ? ok({ type, id: raw.id } as OutboundMessage)
           : NO;
-      case "quackback:event": {
-        const evt = isStr(raw.name)
+      case "event": {
+        const payload = isStr(raw.name)
           ? parseEventPayload(raw.name, raw.payload)
           : null;
-        return evt ? ok(evt) : NO;
+        return payload
+          ? ok({ type, name: raw.name, payload } as OutboundMessage)
+          : NO;
       }
       default:
         return NO;

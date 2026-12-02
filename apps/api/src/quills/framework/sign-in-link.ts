@@ -43,12 +43,24 @@ export async function sendSignInLink(email: string, workspaceId: string) {
       message: "This instance cannot send sign-in links",
     });
   // Loaded on use: the auth module needs the server configuration, which most Quills tests do not load.
-  const [{ auth }, { APIError }] = await Promise.all([
+  const [
+    { auth },
+    { APIError },
+    { withQuillsSystemWorkspace },
+    { resolveWorkspaceMailContext },
+    { withPortalMagicLinkBrand },
+  ] = await Promise.all([
     import("../../auth"),
     import("better-auth/api"),
+    import("../../database/quills/client"),
+    import("../jobs/handlers/mail-sender"),
+    import("../../utils/portal-magic-link-brand"),
   ]);
-  try {
-    await auth.api.signInMagicLink({
+  const mailCtx = await withQuillsSystemWorkspace(workspaceId, (db) =>
+    resolveWorkspaceMailContext(db, workspaceId, "feedback"),
+  ).catch(() => undefined);
+  const runSignIn = () =>
+    auth.api.signInMagicLink({
       body: {
         email,
         callbackURL: portalPaths.myFeedback(workspaceId),
@@ -56,6 +68,20 @@ export async function sendSignInLink(email: string, workspaceId: string) {
       },
       headers: new Headers(),
     });
+  try {
+    if (mailCtx && mailCtx.brandName) {
+      await withPortalMagicLinkBrand(
+        {
+          workspaceName: mailCtx.brandName,
+          logoUrl: mailCtx.logoUrl,
+          showPoweredBy: mailCtx.showPoweredBy,
+          from: mailCtx.from,
+        },
+        runSignIn,
+      );
+    } else {
+      await runSignIn();
+    }
   } catch (error) {
     // A captcha, a disabled local sign-in or a disposable address: Kaneo refuses the link.
     if (

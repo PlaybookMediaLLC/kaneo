@@ -26,6 +26,10 @@ const list = defineQuillsRoute({
         id: z.string(),
         domain: z.string(),
         status: z.string(),
+        dkimSelector: z.string().nullable(),
+        provider: z.string().nullable(),
+        failureReason: z.string().nullable(),
+        sendsFromPlatform: z.boolean(),
         verifiedAt: z.string().nullable(),
         autoCheckUntil: z.string().nullable(),
         /** The local parts of the addresses that send from it, as "help@". */
@@ -41,6 +45,9 @@ const list = defineQuillsRoute({
         id: emailSendingDomains.id,
         domain: emailSendingDomains.domain,
         status: emailSendingDomains.status,
+        dkimSelector: emailSendingDomains.dkimSelector,
+        provider: emailSendingDomains.provider,
+        failureReason: emailSendingDomains.failureReason,
         verifiedAt: emailSendingDomains.verifiedAt,
         autoCheckUntil: emailSendingDomains.autoCheckUntil,
       })
@@ -77,6 +84,12 @@ const list = defineQuillsRoute({
           id: d.id,
           domain: d.domain,
           status: d.status,
+          dkimSelector: d.dkimSelector,
+          provider: d.provider,
+          failureReason: d.failureReason,
+          sendsFromPlatform: !(
+            d.status === "verified" && d.verifiedAt !== null
+          ),
           verifiedAt: d.verifiedAt?.toISOString() ?? null,
           autoCheckUntil: d.autoCheckUntil?.toISOString() ?? null,
           localParts: [...parts].sort(),

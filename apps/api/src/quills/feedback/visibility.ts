@@ -123,6 +123,7 @@ export async function findPost(
   id: TypeId<"post">,
   projects: string[],
   includeDeleted = false,
+  skipBoardVisibility = false,
 ) {
   const [post] = await db
     .select({
@@ -145,7 +146,7 @@ export async function findPost(
       and(
         eq(posts.id, id),
         includeDeleted ? undefined : isNull(posts.deletedAt),
-        boardVisible(projects),
+        skipBoardVisibility ? undefined : boardVisible(projects),
       ),
     )
     .limit(1);
@@ -159,6 +160,7 @@ export async function findComment(
   id: TypeId<"post_comment">,
   projects: string[],
   includeDeleted = false,
+  skipBoardVisibility = false,
 ) {
   const [comment] = await db
     .select({
@@ -181,7 +183,7 @@ export async function findComment(
         eq(postComments.id, id),
         includeDeleted ? undefined : isNull(postComments.deletedAt),
         isNull(posts.deletedAt),
-        boardVisible(projects),
+        skipBoardVisibility ? undefined : boardVisible(projects),
       ),
     )
     .limit(1);

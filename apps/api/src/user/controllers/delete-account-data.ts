@@ -14,6 +14,7 @@ import {
 } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { instanceAdminRoleSql } from "../../utils/instance-admin-role";
+import { cancelPendingOwnershipTransfersForUser } from "../../workspace/ownership-transfer-helpers";
 import {
   formatBlockedWorkspacesMessage,
   hasOwnerRole,
@@ -90,6 +91,8 @@ export async function deleteAccountData(userId: string, database: DbOrTx = db) {
       ),
     });
   }
+
+  await cancelPendingOwnershipTransfersForUser(database, null, userId);
 
   if (plan.workspaceIdsToDelete.length > 0) {
     const admins = await database

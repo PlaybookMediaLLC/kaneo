@@ -9,6 +9,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import type { FileId, PrincipalId, TeamId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -25,7 +26,12 @@ import {
   conversationMessages,
   conversations,
 } from "../../database/quills/schema/conversation";
-import { defineQuillsRoute, type Database } from "../framework/define-route";
+import {
+  defineQuillsRoute,
+  type Database,
+  type QuillsActor,
+} from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   conflict,
@@ -71,6 +77,7 @@ const listMessages = defineQuillsRoute({
   description:
     "Internal notes and team-only notices appear only with includeInternal=true. Deleted messages are left out. `before` is a message of this conversation.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: conversationParams,
   query: z.object({
@@ -88,19 +95,36 @@ const listMessages = defineQuillsRoute({
   }),
   responseDescription: "One page of messages",
   errors,
-  handler: async ({ db, workspaceId, actor, actions, params, query }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    query,
+    isLimitedCollaborator,
+  }) => {
     const conversation = await findConversation(db, params.conversationId);
-    assertTeamVisible(
-      allowedTeams,
-      conversation.assignedTeamId,
-      "Conversation",
-    );
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(
+        db,
+        actor.userId,
+        "conversation",
+        params.conversationId,
+      );
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(
+        allowedTeams,
+        conversation.assignedTeamId,
+        "Conversation",
+      );
+    }
     // The cursor may have been deleted since the last page; it must still belong to this conversation.
     if (query.before) {
       const [cursor] = await db
@@ -215,6 +239,81 @@ const reply = defineQuillsRoute({
   },
 });
 
+async function assertConversationNoteAccess(input: {
+  db: Database;
+  workspaceId: string;
+  actor: QuillsActor;
+  actions: ReadonlySet<string>;
+  conversationId: ConversationId;
+  assignedTeamId: TeamId | null;
+  mentionCount: number;
+  isLimitedCollaborator?: boolean;
+}) {
+  if (input.isLimitedCollaborator) {
+    await assertQuillsItemShare(
+      input.db,
+      input.actor.userId,
+      "conversation",
+      input.conversationId,
+    );
+    if (input.mentionCount > 0) {
+      throw new HTTPException(403, {
+        message: "Limited collaborators cannot mention workspace teammates",
+      });
+    }
+    return;
+  }
+  const allowedTeams = await resolveAllowedTeamIds(
+    input.db,
+    input.workspaceId,
+    input.actor,
+    input.actions,
+  );
+  assertTeamVisible(allowedTeams, input.assignedTeamId, "Conversation");
+}
+
+async function persistConversationNote(input: {
+  db: Database;
+  actor: QuillsActor;
+  conversationId: ConversationId;
+  content: string;
+  attachmentIds: FileId[];
+  mentioned: Array<{ id: PrincipalId }>;
+}) {
+  const [message] = await input.db
+    .insert(conversationMessages)
+    .values({
+      conversationId: input.conversationId,
+      principalId: input.actor.principalId,
+      senderType: "agent",
+      isInternal: true,
+      content: input.content,
+    })
+    .returning({
+      id: conversationMessages.id,
+      createdAt: conversationMessages.createdAt,
+    });
+  await attachMessageFiles(
+    input.db,
+    input.actor.principalId,
+    message!.id,
+    input.attachmentIds,
+  );
+  if (input.mentioned.length) {
+    await input.db.insert(conversationMessageMentions).values(
+      input.mentioned.map((teammate) => ({
+        conversationMessageId: message!.id,
+        principalId: teammate.id,
+      })),
+    );
+  }
+  await input.db
+    .update(conversations)
+    .set({ updatedAt: message!.createdAt })
+    .where(eq(conversations.id, input.conversationId));
+  return loadMessage(input.db, input.actor, message!.id);
+}
+
 const note = defineQuillsRoute({
   method: "post",
   path: "/conversations/{conversationId}/note",
@@ -223,6 +322,7 @@ const note = defineQuillsRoute({
   description:
     "Team-only: never sent to the customer and never changes the customer-facing preview. Each mentioned principal must be a teammate of a current workspace member. Up to 10 of the caller's registered uploads can ride along as attachments.",
   action: ["comment_internal", "update"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: conversationParams,
   body: z.object({
@@ -255,23 +355,23 @@ const note = defineQuillsRoute({
     params,
     body,
     loaded: members,
+    isLimitedCollaborator,
   }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
     const conversation = await findConversation(
       db,
       params.conversationId,
       true,
     );
-    assertTeamVisible(
-      allowedTeams,
-      conversation.assignedTeamId,
-      "Conversation",
-    );
+    await assertConversationNoteAccess({
+      db,
+      workspaceId,
+      actor,
+      actions,
+      conversationId: params.conversationId,
+      assignedTeamId: conversation.assignedTeamId,
+      mentionCount: body.mentionPrincipalIds.length,
+      isLimitedCollaborator,
+    });
     const mentioned = await currentTeammates(
       db,
       members,
@@ -279,37 +379,16 @@ const note = defineQuillsRoute({
     );
     if (mentioned.length !== body.mentionPrincipalIds.length)
       throw notFound("Teammate");
-    const [message] = await db
-      .insert(conversationMessages)
-      .values({
+    return {
+      message: await persistConversationNote({
+        db,
+        actor,
         conversationId: conversation.id,
-        principalId: actor.principalId,
-        senderType: "agent",
-        isInternal: true,
         content: body.content,
-      })
-      .returning({
-        id: conversationMessages.id,
-        createdAt: conversationMessages.createdAt,
-      });
-    await attachMessageFiles(
-      db,
-      actor.principalId,
-      message!.id,
-      body.attachmentIds,
-    );
-    if (mentioned.length)
-      await db.insert(conversationMessageMentions).values(
-        mentioned.map((teammate) => ({
-          conversationMessageId: message!.id,
-          principalId: teammate.id,
-        })),
-      );
-    await db
-      .update(conversations)
-      .set({ updatedAt: message!.createdAt })
-      .where(eq(conversations.id, conversation.id));
-    return { message: await loadMessage(db, actor, message!.id) };
+        attachmentIds: body.attachmentIds,
+        mentioned,
+      }),
+    };
   },
 });
 

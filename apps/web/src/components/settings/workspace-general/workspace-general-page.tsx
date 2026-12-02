@@ -4,7 +4,9 @@ import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { AutosaveNote } from "@/components/settings/autosave-note";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { OwnershipSection } from "@/components/settings/workspace-general/ownership-section";
+import { PendingOwnershipTransferBanner } from "@/components/settings/workspace-general/pending-ownership-transfer-banner";
 import { useWorkspaceAutosave } from "@/components/settings/workspace-general/use-workspace-autosave";
+import { useWorkspaceDeepLink } from "@/components/settings/workspace-general/use-workspace-deep-link";
 import { WorkspaceDangerZone } from "@/components/settings/workspace-general/workspace-danger-zone";
 import { WorkspaceDetailsSection } from "@/components/settings/workspace-general/workspace-details-section";
 import { getWorkspaceDescription } from "@/components/settings/workspace-general/workspace-form-values";
@@ -12,10 +14,15 @@ import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetFullWorkspace from "@/hooks/queries/workspace/use-get-full-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
-export function WorkspaceGeneralPage() {
+export function WorkspaceGeneralPage({
+  requestedWorkspaceId,
+}: {
+  requestedWorkspaceId?: string;
+} = {}) {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
   const { data: workspace } = useActiveWorkspace();
+  useWorkspaceDeepLink(workspace?.id, requestedWorkspaceId);
   const { data: fullWorkspace } = useGetFullWorkspace({
     workspaceId: workspace?.id,
   });
@@ -43,9 +50,15 @@ export function WorkspaceGeneralPage() {
         }
         actions={canEdit ? <AutosaveNote /> : undefined}
       >
+        <PendingOwnershipTransferBanner
+          workspaceId={workspace?.id}
+          workspaceName={workspaceName}
+          currentUserId={currentUser?.id}
+        />
         <WorkspaceDetailsSection form={form} canEdit={canEdit} />
         {isOwner ? (
           <OwnershipSection
+            key={workspace?.id}
             workspaceId={workspace?.id}
             workspaceName={workspaceName}
             members={fullWorkspace?.members ?? []}

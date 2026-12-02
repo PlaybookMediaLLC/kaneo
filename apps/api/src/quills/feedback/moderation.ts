@@ -116,7 +116,7 @@ const setPostVisibility = defineQuillsRoute({
     409: "The post is neither published nor hidden",
   },
   event: ({ params }) => ({
-    type: "post.updated",
+    type: "post.visibility_changed",
     entityType: "post",
     entityId: params.postId,
     payload: { fields: "visibility" },

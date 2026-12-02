@@ -10,7 +10,8 @@
 			"markAllRead": "全部标为已读",
 			"remove": "移除",
 			"reset": "重置",
-			"filter": "筛选"
+			"filter": "筛选",
+			"retry": "Retry"
 		},
 		"a11y": {
 			"toggleSidebar": "切换侧边栏"
@@ -864,7 +865,37 @@
 				"dialogTitle": "转移所有权？",
 				"dialogDescription": "{{name}} 将成为 {{workspace}} 的唯一所有者。你将保留管理员权限，但会失去删除工作区或再次转移等所有者专属权限。",
 				"transferring": "正在转移…",
-				"confirm": "转移所有权"
+				"confirm": "转移所有权",
+				"acceptButton": "Accept ownership",
+				"acceptedToast": "You are now the owner of {{workspace}}",
+				"acceptError": "Failed to accept ownership transfer",
+				"accepting": "Accepting…",
+				"adminRoleNote": "After confirmation, you'll become an admin (keeping billing access until your role changes) and any workspace app keys you created will be revoked.",
+				"apiKeysEmpty": "You have no active API keys.",
+				"apiKeysHeading": "Your active API keys ({{count}})",
+				"apiKeysKeyFallback": "Unnamed key",
+				"apiKeysLastUsed": "Last used {{date}}",
+				"apiKeysNeverUsed": "Never used",
+				"bannerDescription": "{{name}} wants to transfer ownership of {{workspace}} to you. Accepting makes you the workspace owner and demotes them to admin. Expires {{expiresAt}}.",
+				"bannerTitle": "Ownership transfer pending",
+				"cancelButton": "Cancel transfer",
+				"canceledToast": "Ownership transfer canceled",
+				"cancelError": "Failed to cancel ownership transfer",
+				"canceling": "Canceling…",
+				"copiedLink": "Confirmation link copied",
+				"copyLink": "Copy confirmation link",
+				"copyLinkError": "Couldn't copy confirmation link",
+				"declineButton": "Decline",
+				"declinedToast": "Ownership transfer declined",
+				"declineError": "Failed to decline ownership transfer",
+				"declining": "Declining…",
+				"initiatedNoEmailToast": "Ownership transfer requested. Email isn't configured, so copy and share the confirmation link.",
+				"initiatedToast": "Ownership transfer requested",
+				"pendingStatusDescription": "Waiting for {{name}} to confirm ownership of {{workspace}}. Expires {{expiresAt}}.",
+				"pendingStatusRevokeTokens": "Your personal API keys will be revoked when accepted.",
+				"pendingStatusTitle": "Pending ownership transfer",
+				"revokeTokensHint": "Personal API keys work across all your workspaces. Check this to delete them automatically on acceptance.",
+				"revokeTokensLabel": "Revoke all my personal API keys when transfer completes"
 			},
 			"ownershipSubtitle": "只有所有者能看到此部分。",
 			"ownershipTitle": "所有权"
@@ -910,7 +941,8 @@
 				"invitation": "邀请",
 				"team": "团队",
 				"ac": "角色与权限",
-				"quills": "Quills"
+				"quills": "Quills",
+				"shared_item": "Shared items"
 			},
 			"permissions": {
 				"project": {
@@ -937,24 +969,28 @@
 				},
 				"task": {
 					"create": {
-						"label": "创建",
-						"description": "可以创建任务"
+						"label": "Create",
+						"description": "Can create tasks"
 					},
 					"read": {
-						"label": "查看",
-						"description": "可以查看任务"
+						"label": "Read",
+						"description": "Can view tasks"
 					},
 					"update": {
-						"label": "更新",
-						"description": "可以编辑任务"
+						"label": "Update",
+						"description": "Can edit tasks"
 					},
 					"delete": {
-						"label": "删除",
-						"description": "可以删除任务"
+						"label": "Delete",
+						"description": "Can delete tasks"
 					},
 					"assign": {
-						"label": "指派",
-						"description": "可以将任务指派给成员"
+						"label": "Assign",
+						"description": "Can assign tasks to members"
+					},
+					"comment": {
+						"description": "Post, edit, and delete own comments on tasks without broader task edit permissions.",
+						"label": "Comment"
 					}
 				},
 				"label": {
@@ -1083,6 +1119,16 @@
 					"comment_internal": {
 						"description": "Add internal notes and @mention teammates without sending external customer replies.",
 						"label": "Comment internally"
+					}
+				},
+				"shared_item": {
+					"comment": {
+						"description": "Post comments and internal notes on explicitly shared items.",
+						"label": "Comment on shared items"
+					},
+					"read": {
+						"description": "View tasks, feedback posts, tickets, and conversations explicitly shared with this member.",
+						"label": "View shared items"
 					}
 				}
 			},
@@ -2565,7 +2611,82 @@
 				"webhookCreated": "创建了 Webhook",
 				"webhookDeleted": "删除了 Webhook",
 				"webhookSecretRotated": "轮换了 Webhook 密钥",
-				"webhookUpdated": "更新了 Webhook"
+				"webhookUpdated": "更新了 Webhook",
+				"apiKeyCreated": "Created an API key",
+				"feedbackAiProviderKeysUpdated": "Updated AI provider keys",
+				"feedbackApiKeyCreated": "Created app API key",
+				"feedbackApiKeyRevoked": "Revoked app API key",
+				"feedbackAppUpdated": "Updated workspace app",
+				"feedbackBoardCreated": "Created feedback board",
+				"feedbackBoardDeleted": "Deleted feedback board",
+				"feedbackBoardProjectLinked": "Linked board to project",
+				"feedbackBoardProjectUnlinked": "Unlinked board from project",
+				"feedbackBoardSettingsUpdated": "Updated board settings",
+				"feedbackBoardUpdated": "Updated feedback board",
+				"feedbackBrandUpdated": "Updated brand settings",
+				"feedbackCommentApproved": "Approved feedback comment",
+				"feedbackCommentDeleted": "Deleted feedback comment",
+				"feedbackCommentRejected": "Rejected feedback comment",
+				"feedbackCompanyImported": "Imported companies",
+				"feedbackConnectorChanged": "Updated assistant connector",
+				"feedbackConversationMerged": "Merged conversation",
+				"feedbackConversationMergeUndone": "Undid conversation merge",
+				"feedbackDomainUpdated": "Updated custom domain",
+				"feedbackExportCompleted": "Completed data export",
+				"feedbackExportDownloaded": "Downloaded data export",
+				"feedbackExportRequested": "Requested data export",
+				"feedbackExportScheduleDeleted": "Deleted export schedule",
+				"feedbackExportScheduleUpdated": "Updated export schedule",
+				"feedbackImportCompleted": "Completed data import",
+				"feedbackImportRequested": "Requested data import",
+				"feedbackIntegrationChannelChanged": "Updated integration channel",
+				"feedbackIntegrationConnected": "Connected integration",
+				"feedbackIntegrationCredentialsChanged": "Updated integration credentials",
+				"feedbackIntegrationDeleted": "Removed integration",
+				"feedbackIntegrationStatusSyncChanged": "Updated integration status sync",
+				"feedbackIntegrationSyncRecovered": "Recovered integration sync",
+				"feedbackIntegrationUpdated": "Updated integration",
+				"feedbackModerationSettingsUpdated": "Updated moderation settings",
+				"feedbackPortalInviteRevoked": "Canceled portal invitation",
+				"feedbackPortalInviteSent": "Sent portal invitation",
+				"feedbackPostApproved": "Approved feedback post",
+				"feedbackPostDeleted": "Deleted feedback post",
+				"feedbackPostMerged": "Merged feedback post",
+				"feedbackPostRejected": "Rejected feedback post",
+				"feedbackPostUnmerged": "Unmerged feedback post",
+				"feedbackPostVisibilityChanged": "Changed feedback post visibility",
+				"feedbackPrivacyExportCompleted": "Completed privacy data export",
+				"feedbackPrivacyExportDownloaded": "Downloaded privacy data export",
+				"feedbackPrivacyExportRequested": "Requested privacy data export",
+				"feedbackSendingDomainUpdated": "Updated email sending domain",
+				"feedbackSettingsUpdated": "Updated feedback settings",
+				"feedbackSpamBlockCreated": "Created spam block",
+				"feedbackSpamBlockDeleted": "Deleted spam block",
+				"feedbackStatusCreated": "Created feedback status",
+				"feedbackStatusDeleted": "Deleted feedback status",
+				"feedbackStatusUpdated": "Updated feedback status",
+				"feedbackSubscribersExported": "Exported status subscribers",
+				"feedbackSubscribersImported": "Imported subscribers",
+				"feedbackTicketMerged": "Merged ticket",
+				"feedbackTicketMergeUndone": "Undid ticket merge",
+				"feedbackTranscriptExported": "Exported conversation transcript",
+				"feedbackUserBlocked": "Blocked portal user",
+				"feedbackUserMerged": "Merged contact",
+				"feedbackUserMergeUndone": "Undid contact merge",
+				"feedbackUserUnblocked": "Unblocked portal user",
+				"feedbackWebhookCreated": "Created feedback webhook",
+				"feedbackWebhookDeleted": "Deleted feedback webhook",
+				"feedbackWebhookSecretRotated": "Rotated feedback webhook secret",
+				"feedbackWebhookUpdated": "Updated feedback webhook",
+				"feedbackWidgetInstallCodeMinted": "Created widget install code",
+				"feedbackWidgetInstallCodeRedeemed": "Redeemed widget install code",
+				"feedbackWidgetSecretRead": "Viewed widget secret",
+				"feedbackWidgetSecretRotated": "Rotated widget secret",
+				"feedbackWorkspaceImported": "Imported workspace data",
+				"workspaceOwnerTransferAccepted": "Accepted workspace ownership transfer",
+				"workspaceOwnerTransferCanceled": "Canceled workspace ownership transfer",
+				"workspaceOwnerTransferDeclined": "Declined workspace ownership transfer",
+				"workspaceOwnerTransferInitiated": "Requested workspace ownership transfer"
 			},
 			"categories": {
 				"all": "所有操作",
@@ -2576,7 +2697,8 @@
 				"email": "邮件",
 				"role": "角色",
 				"instance": "实例设置",
-				"webhook": "Webhook"
+				"webhook": "Webhook",
+				"feedback": "Feedback"
 			},
 			"categoryLabel": "按类别筛选",
 			"clearFilter": "显示全部操作",
@@ -2597,7 +2719,8 @@
 				"createdWithRole": "角色：{{role}}",
 				"sessionCount_other": "{{count}} 个会话",
 				"workspaceContents": "{{members}} 名成员，{{projects}} 个项目",
-				"permissionsChanged": "新增 {{added}} 项权限，移除 {{removed}} 项"
+				"permissionsChanged": "新增 {{added}} 项权限，移除 {{removed}} 项",
+				"moderationApproval": "Approval mode: {{mode}}"
 			},
 			"directoryTitle": "已记录的操作",
 			"emptyTitle": "暂无操作记录",
@@ -2619,7 +2742,31 @@
 				"workspace": "工作区",
 				"role": "角色",
 				"instance": "实例",
-				"webhook": "Webhook"
+				"webhook": "Webhook",
+				"apiKey": "API key",
+				"app": "App",
+				"assistantConnector": "Assistant connector",
+				"board": "Board",
+				"brand": "Brand",
+				"comment": "Comment",
+				"contactMerge": "Contact merge",
+				"conversation": "Conversation",
+				"customDomain": "Custom domain",
+				"exportRun": "Export",
+				"exportSchedule": "Export schedule",
+				"importRun": "Import",
+				"integration": "Integration",
+				"integrationSync": "Integration sync",
+				"portalInvite": "Portal invitation",
+				"post": "Feedback post",
+				"principal": "Customer",
+				"privacyRequest": "Privacy request",
+				"sendingDomain": "Sending domain",
+				"settings": "Settings",
+				"spamBlock": "Spam rule",
+				"status": "Status",
+				"supportMerge": "Support merge",
+				"ticket": "Ticket"
 			},
 			"title": "审计日志",
 			"unknownActor": "未知"
@@ -2908,6 +3055,11 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"workspaceSettings": {
+			"transfer": {
+				"switchWorkspaceError": "Could not switch to the requested workspace."
+			}
 		}
 	},
 	"navigation": {
@@ -3913,6 +4065,21 @@
 			"durationSeconds": "{{seconds, number}}秒",
 			"durationMinutes": "{{minutes, number}}分",
 			"durationHoursMinutes": "{{hours, number}}小时 {{minutes, number}}分"
+		},
+		"share": {
+			"add": "Share",
+			"added": "Task shared with member",
+			"button": "Share",
+			"description": "Grant a limited collaborator or teammate access to view and comment on this task.",
+			"empty": "Not shared with any individual members yet.",
+			"error": "Failed to share task",
+			"revokeAria": "Revoke access",
+			"revoked": "Share revoked",
+			"revokeError": "Failed to revoke share",
+			"selectMember": "Select a workspace member",
+			"title": "Share task",
+			"loadError": "Could not load task shares.",
+			"loading": "Loading…"
 		}
 	},
 	"invitations": {
@@ -4078,7 +4245,8 @@
 			"admin": "管理员",
 			"member": "成员",
 			"viewer": "访客",
-			"collaborator": "Collaborator"
+			"collaborator": "Collaborator",
+			"limited_collaborator": "Limited collaborator (free)"
 		},
 		"members": {
 			"pageTitle": "成员",
@@ -4102,7 +4270,9 @@
 			"error": "邀请团队成员失败",
 			"createdTitle": "邀请已创建",
 			"shareLinkDescription": "将此链接分享给 {{email}}，以便对方加入工作区。",
-			"done": "完成"
+			"done": "完成",
+			"limitedCollaboratorHint": "Free seat with access only to tasks, posts, tickets, and conversations explicitly shared with them.",
+			"roleLabel": "Role"
 		},
 		"membersTable": {
 			"emptyTitle": "暂无团队成员",
@@ -4129,7 +4299,8 @@
 			"cancelInviteSuccess": "邀请已取消",
 			"cancelInviteError": "取消邀请失败",
 			"roleUpdateSuccess": "角色已更新",
-			"roleUpdateError": "更新角色失败"
+			"roleUpdateError": "更新角色失败",
+			"changeRoleAria": "Role for {{name}}"
 		},
 		"projectAccess": {
 			"allProjects": "所有项目",
@@ -4150,6 +4321,18 @@
 			"updateSuccess": "项目访问权限已更新",
 			"archived": "已归档",
 			"allProjectsUnavailable": "你自己的访问权限有限，所以只能授予指定项目。"
+		},
+		"sharedWithMe": {
+			"conversationsHeading": "Conversations",
+			"empty": "Nothing has been shared with you in this workspace yet.",
+			"pageTitle": "Shared with me",
+			"postsHeading": "Feedback posts",
+			"subtitle": "Tasks, feedback posts, tickets, and conversations explicitly shared with you in this workspace.",
+			"tasksHeading": "Tasks",
+			"ticketsHeading": "Support tickets",
+			"title": "Shared with me",
+			"error": "Could not load items shared with you.",
+			"loading": "Loading shared items…"
 		}
 	},
 	"publicProject": {

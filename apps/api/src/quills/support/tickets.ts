@@ -15,6 +15,7 @@ import {
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   attributesInput,
@@ -105,20 +106,32 @@ const getTicket = defineQuillsRoute({
   operationId: "getQuillsTicket",
   summary: "Get a support ticket",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   response: ticketSchema,
   responseDescription: "The ticket",
   errors,
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeamIds = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+    } else {
+      const allowedTeamIds = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    }
     return ticketView(db, ticket);
   },
 });

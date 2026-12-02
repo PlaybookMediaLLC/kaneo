@@ -25,6 +25,14 @@ import {
 import { emailLog } from "../../database/quills/schema/email-log";
 import { teams } from "../../database/quills/schema/teams";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { verifySmtpHostPublicDns } from "../framework/platform-writes";
+import {
+  assertPublicSmtpHost,
+  buildInitialSendingDomainRecords,
+  ensureDefaultTeam,
+  normalizeDkimSelector,
+  normalizeSendingDomain,
+} from "./sending-domain-helpers";
 import { notFound } from "./ticket-view";
 
 // Email channel configuration only: no mail is sent, no DNS is queried and no provider identity is
@@ -33,6 +41,7 @@ import { notFound } from "./ticket-view";
 type Account = typeof channelAccounts.$inferSelect;
 type Domain = typeof emailSendingDomains.$inferSelect;
 const errors = {
+  400: "Invalid sending domain, DKIM selector, or SMTP host",
   404: "Sending address or sending domain not found",
   409: "No default team owns email, or the address or domain is in use",
 };
@@ -52,6 +61,12 @@ const accountSchema = z.object({
     .nullable(),
   createdAt: responseTimestamp,
 });
+const recordCheckSchema = z.object({
+  state: z.enum(["found", "missing", "mismatch", "proxied"]),
+  seen: z.string().optional(),
+  reason: z.enum(["doubled-name", "proxied", "quoted", "truncated"]).optional(),
+  checkedAt: z.string(),
+});
 const domainSchema = z.object({
   id: z.string(),
   domain: z.string(),
@@ -63,8 +78,14 @@ const domainSchema = z.object({
       value: z.string(),
       purpose: z.string(),
       priority: z.number().optional(),
+      check: recordCheckSchema.optional(),
     }),
   ),
+  dkimSelector: z.string().nullable(),
+  provider: z.string().nullable(),
+  failureReason: z.string().nullable(),
+  failingSince: nullableResponseTimestamp,
+  sendsFromPlatform: z.boolean(),
   verifiedAt: nullableResponseTimestamp,
   mailFromLabel: z.string(),
   dkimMode: z.enum(["easy", "byo", "shared"]),
@@ -103,8 +124,16 @@ const domainView = (d: Domain) => ({
     host: r.host,
     value: r.value,
     purpose: r.purpose,
-    ...("priority" in r && { priority: r.priority }),
+    ...("priority" in r && r.priority !== undefined
+      ? { priority: r.priority }
+      : {}),
+    ...(r.check ? { check: r.check } : {}),
   })),
+  dkimSelector: d.dkimSelector,
+  provider: d.provider,
+  failureReason: d.failureReason,
+  failingSince: d.failingSince,
+  sendsFromPlatform: !(d.status === "verified" && d.verifiedAt !== null),
   verifiedAt: d.verifiedAt,
   mailFromLabel: d.mailFromLabel,
   dkimMode: d.dkimMode,
@@ -113,17 +142,9 @@ const domainView = (d: Domain) => ({
   lastCheckedAt: d.lastCheckedAt,
 });
 
-/** The workspace's default team owns its email configuration. */
+/** The workspace's default team owns its email configuration (lazily created on first use). */
 async function defaultTeam(db: Database) {
-  const [team] = await db
-    .select({ id: teams.id })
-    .from(teams)
-    .where(and(eq(teams.isDefault, true), isNull(teams.deletedAt)));
-  if (!team)
-    throw new HTTPException(409, {
-      message: "No default team is configured for email.",
-    });
-  return team.id;
+  return ensureDefaultTeam(db);
 }
 
 async function inboundRoute(db: Database, teamId: TypeId<"team">) {
@@ -216,17 +237,21 @@ const getConfig = defineQuillsRoute({
   }),
   responseDescription: "The email channel configuration",
   handler: async ({ db }) => {
+    const domains = await db
+      .select()
+      .from(emailSendingDomains)
+      .orderBy(desc(emailSendingDomains.createdAt))
+      .limit(100);
     const [team] = await db
       .select({ id: teams.id })
       .from(teams)
       .where(and(eq(teams.isDefault, true), isNull(teams.deletedAt)));
-    if (!team) return { inboundRoute: null, sendingAddresses: [], domains: [] };
-    const domains = await db
-      .select()
-      .from(emailSendingDomains)
-      .where(eq(emailSendingDomains.owningTeamId, team.id))
-      .orderBy(desc(emailSendingDomains.createdAt))
-      .limit(100);
+    if (!team)
+      return {
+        inboundRoute: null,
+        sendingAddresses: [],
+        domains: domains.map(domainView),
+      };
     const accounts = await db
       .select()
       .from(channelAccounts)
@@ -317,17 +342,131 @@ const setTrust = defineQuillsRoute({
     })),
 });
 
+async function updateDomainDkimSelector(
+  db: Database,
+  domain: typeof emailSendingDomains.$inferSelect,
+  domainName: string,
+  dkimSelector: string,
+  autoCheckUntil: Date,
+) {
+  const existingOwnership = domain.dnsRecords.find(
+    (record) => record.purpose === "ownership",
+  );
+  const [updated] = await db
+    .update(emailSendingDomains)
+    .set({
+      dkimSelector,
+      status: "pending",
+      verifiedAt: null,
+      failureReason: null,
+      failingSince: null,
+      dnsRecords: buildInitialSendingDomainRecords(
+        domainName,
+        dkimSelector,
+        existingOwnership,
+      ),
+      autoCheckUntil,
+      updatedAt: new Date(),
+    })
+    .where(eq(emailSendingDomains.id, domain.id))
+    .returning();
+  return updated!;
+}
+
+async function upsertPendingDomain(
+  db: Database,
+  teamId: TypeId<"team">,
+  domainName: string,
+  dkimSelector: string | null,
+) {
+  let [domain] = await db
+    .select()
+    .from(emailSendingDomains)
+    .where(
+      and(
+        eq(emailSendingDomains.owningTeamId, teamId),
+        eq(emailSendingDomains.domain, domainName),
+      ),
+    );
+  const autoCheckUntil = new Date(Date.now() + 72 * 3600000);
+  if (domain) {
+    return dkimSelector && dkimSelector !== domain.dkimSelector
+      ? updateDomainDkimSelector(
+          db,
+          domain,
+          domainName,
+          dkimSelector,
+          autoCheckUntil,
+        )
+      : domain;
+  }
+  domain = (
+    await db
+      .insert(emailSendingDomains)
+      .values({
+        owningTeamId: teamId,
+        domain: domainName,
+        dkimSelector,
+        dnsRecords: buildInitialSendingDomainRecords(domainName, dkimSelector),
+        autoCheckUntil,
+      })
+      .onConflictDoNothing()
+      .returning()
+  )[0];
+  if (!domain) {
+    throw new HTTPException(409, {
+      message: "The sending domain is being added",
+    });
+  }
+  return domain;
+}
+
+const createDomain = defineQuillsRoute({
+  method: "post",
+  path: "/support/email-channel/domains",
+  operationId: "createQuillsSendingDomain",
+  summary: "Add or configure a custom email sending domain",
+  description:
+    "Creates a pending sending domain with ownership, SPF, and optional DKIM DNS records, and queues background verification.",
+  action: "manage_settings",
+  body: z.object({
+    domain: z.string().trim().min(3).max(255),
+    dkimSelector: z.string().trim().max(63).optional().nullable(),
+  }),
+  response: domainSchema,
+  responseDescription: "The sending domain",
+  errors,
+  event: (_input, domain) => ({
+    type: "sending_domain.created",
+    entityType: "sending_domain",
+    entityId: domain.id,
+  }),
+  handler: async ({ db, body }) => {
+    const teamId = await defaultTeam(db);
+    const domainName = normalizeSendingDomain(body.domain);
+    const dkimSelector = normalizeDkimSelector(body.dkimSelector);
+    const domain = await upsertPendingDomain(
+      db,
+      teamId,
+      domainName,
+      dkimSelector,
+    );
+    return domainView(domain);
+  },
+});
+
 const addAddress = defineQuillsRoute({
   method: "post",
   path: "/support/email-channel/sending-addresses",
   operationId: "createQuillsSendingAddress",
   summary: "Add or move a sending address",
   description:
-    "Adding an address again moves it to the new module. Its domain is recorded as a pending sending domain when it is new; the API does not yet create provider identities or check DNS for it.",
+    "Adding an address again moves it to the new module. Its domain is recorded as a pending sending domain with ownership and SPF/DKIM records and queued for background verification.",
   action: "manage_settings",
   body: z.object({
     address: z.string().trim().toLowerCase().email().max(320),
     module: z.enum(["support", "feedback", "changelog"]),
+    dkimSelector: z.string().trim().max(63).optional().nullable(),
   }),
   response: accountSchema,
   responseDescription: "The sending address",
@@ -340,27 +479,16 @@ const addAddress = defineQuillsRoute({
   }),
   handler: async ({ db, body }) => {
     const teamId = await defaultTeam(db);
-    const domainName = body.address.slice(body.address.lastIndexOf("@") + 1);
-    let [domain] = await db
-      .select()
-      .from(emailSendingDomains)
-      .where(
-        and(
-          eq(emailSendingDomains.owningTeamId, teamId),
-          eq(emailSendingDomains.domain, domainName),
-        ),
-      );
-    domain ??= (
-      await db
-        .insert(emailSendingDomains)
-        .values({ owningTeamId: teamId, domain: domainName })
-        .onConflictDoNothing()
-        .returning()
-    )[0];
-    if (!domain)
-      throw new HTTPException(409, {
-        message: "The sending domain is being added",
-      });
+    const domainName = normalizeSendingDomain(
+      body.address.slice(body.address.lastIndexOf("@") + 1),
+    );
+    const dkimSelector = normalizeDkimSelector(body.dkimSelector);
+    const domain = await upsertPendingDomain(
+      db,
+      teamId,
+      domainName,
+      dkimSelector,
+    );
     const [existing] = await db
       .select()
       .from(channelAccounts)
@@ -435,14 +563,24 @@ const setSmtp = defineQuillsRoute({
     entityType: "channel_account",
     entityId: params.channelAccountId,
   }),
-  handler: async ({ db, params, body }) => {
+  prepare: async ({ db, params }) => {
+    await findSendingAddress(db, params.channelAccountId);
+    return true;
+  },
+  call: async (_prepared, { body }) => {
+    if (!body.smtp) return null;
+    const host = assertPublicSmtpHost(body.smtp.host);
+    await verifySmtpHostPublicDns(host);
+    return host;
+  },
+  handler: async ({ db, params, body, called }) => {
     const existing = await findSendingAddress(db, params.channelAccountId);
     const { smtp: _old, ...rest } = existing.config;
     const config = body.smtp
       ? {
           ...rest,
           smtp: {
-            host: body.smtp.host,
+            host: called ?? assertPublicSmtpHost(body.smtp.host),
             port: body.smtp.port,
             secure: body.smtp.secure,
             user: body.smtp.user,
@@ -577,6 +715,13 @@ const restartChecks = defineQuillsRoute({
     const [row] = await db
       .update(emailSendingDomains)
       .set({
+        ...(domain.status === "failed"
+          ? {
+              status: "pending" as const,
+              failureReason: null,
+              failingSince: null,
+            }
+          : {}),
         autoCheckUntil: new Date(Date.now() + 72 * 3600000),
         updatedAt: new Date(),
       })
@@ -638,6 +783,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...setForwarding)
   .openapi(...clearForwarding)
   .openapi(...setTrust)
+  .openapi(...createDomain)
   .openapi(...addAddress)
   .openapi(...setSmtp)
   .openapi(...removeAddress)

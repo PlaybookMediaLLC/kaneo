@@ -53,7 +53,16 @@ export type DispatchOptions = Omit<EmailInput, "from"> & {
 export type TemplateEmailOptions = Omit<
   DispatchOptions,
   "html" | "text" | "react"
-> & { react: ReactElement };
+> & {
+  react: ReactElement;
+  showPoweredBy?: boolean;
+};
+
+export interface BrandedSendOptions {
+  from?: SendingIdentity;
+  fromDisplayName?: string;
+  showPoweredBy?: boolean;
+}
 
 export const rawEmailInputSchema = emailInputSchema
   .pick({

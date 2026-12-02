@@ -285,6 +285,7 @@ const nl: Catalog = {
   "Connecting you with the team…": "Verbinden met het team…",
   "Could not connect to a person. Please try again.":
     "Kan geen verbinding maken met een persoon. Probeer het opnieuw.",
+  Support: "Support",
 };
 
 export default nl;

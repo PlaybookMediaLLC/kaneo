@@ -6,6 +6,7 @@ export const brand: {
   supportUrl: string;
   assetsUrl: string;
   repositoryUrl: string;
+  repositoryId?: string;
   supportEmail: string;
   releaseApiUrl: string;
   imageBase: string;

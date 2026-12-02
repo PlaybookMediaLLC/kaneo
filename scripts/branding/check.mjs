@@ -54,7 +54,8 @@ export function exceptionValue(value) {
   for (const key of ["publicUrl", "clientUrl", "docsUrl", "assetsUrl"])
     pairs.push([new URL(brand[key]).host, `{{${key}Host}}`]);
   pairs.push([
-    new URL(brand.repositoryUrl).pathname.replace(/^\/|\/$/g, "") ||
+    brand.repositoryId ||
+      new URL(brand.repositoryUrl).pathname.replace(/^\/|\/$/g, "") ||
       "OWNER/REPOSITORY",
     "{{repositoryId}}",
   ]);

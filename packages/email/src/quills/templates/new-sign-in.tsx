@@ -41,6 +41,7 @@ export function NewSignInEmail({
     <EmailLayout
       preview="A new sign-in was detected on your account"
       logoUrl={logoUrl}
+      logoAlt={workspaceName}
     >
       <EmailIntro title="New sign-in to your account" />
       <Text className="k-text-85" style={typography.text}>

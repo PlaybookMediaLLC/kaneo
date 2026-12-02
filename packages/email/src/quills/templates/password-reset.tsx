@@ -7,14 +7,24 @@ import { EmailLayout } from "./email-layout";
 void React;
 interface PasswordResetEmailProps {
   resetLink: string;
+  workspaceName?: string;
   logoUrl?: string;
 }
 export function PasswordResetEmail({
   resetLink,
+  workspaceName,
   logoUrl,
 }: PasswordResetEmailProps) {
   return (
-    <EmailLayout preview="Reset your Quills password" logoUrl={logoUrl}>
+    <EmailLayout
+      preview={
+        workspaceName
+          ? `Reset your ${workspaceName} password`
+          : "Reset your password"
+      }
+      logoUrl={logoUrl}
+      logoAlt={workspaceName}
+    >
       <EmailIntro
         title="Reset your password"
         subtitle="Use the button below to choose a new password for your account. This link expires in 24 hours."

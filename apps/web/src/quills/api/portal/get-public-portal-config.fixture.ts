@@ -25,6 +25,9 @@ export const getPublicPortalConfigFixture = {
         },
         branding: {
           logoUrl: "value",
+          faviconUrl: null,
+          headerLogoUrl: null,
+          showPoweredBy: true,
           theme: { themeMode: "light", light: {}, dark: {} },
           headerDisplayMode: "logo_and_name",
           headerDisplayName: "value",

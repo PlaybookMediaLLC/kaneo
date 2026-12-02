@@ -16,6 +16,7 @@ import {
 } from "../framework/brand-mail";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { imageUrl } from "../framework/files";
+import { requireWorkspaceEntitlement } from "../framework/platform-reads";
 
 // Multi-brand settings and visual email template editor (#332).
 
@@ -60,6 +61,7 @@ async function assertVerifiedFromEmail(
     .where(
       and(
         eq(emailSendingDomains.domain, domain),
+        eq(emailSendingDomains.status, "verified"),
         isNotNull(emailSendingDomains.verifiedAt),
       ),
     )
@@ -190,6 +192,9 @@ const createBrand = defineQuillsRoute({
   response: z.object({ brand: brandOut }),
   responseDescription: "The created brand",
   errors: { ...errors, 409: "Brand slug already exists or limit reached" },
+  load: async ({ body, workspaceId }) => {
+    if (body.hidePoweredBy) await requireWorkspaceEntitlement(workspaceId);
+  },
   event: (_input, result) => ({
     type: "brand.created",
     entityType: "brand",
@@ -271,6 +276,9 @@ const updateBrand = defineQuillsRoute({
   response: z.object({ brand: brandOut }),
   responseDescription: "The updated brand",
   errors,
+  load: async ({ body, workspaceId }) => {
+    if (body.hidePoweredBy) await requireWorkspaceEntitlement(workspaceId);
+  },
   event: ({ params }) => ({
     type: "brand.updated",
     entityType: "brand",
@@ -474,6 +482,10 @@ const previewTemplate = defineQuillsRoute({
   }),
   responseDescription: "Rendered email subject, HTML, and plain text",
   errors,
+  load: async ({ body, workspaceId }) => {
+    if (body.brand?.hidePoweredBy)
+      await requireWorkspaceEntitlement(workspaceId);
+  },
   event: { none: "Read-only template preview; writes nothing." },
   handler: async ({ db, body }) => {
     let brandStyle = body.brand ?? { name: "Support" };
@@ -515,6 +527,10 @@ const sendTestEmail = defineQuillsRoute({
   body: renderInputSchema.extend({
     to: z.email().max(320),
   }),
+  load: async ({ body, workspaceId }) => {
+    if (body.brand?.hidePoweredBy)
+      await requireWorkspaceEntitlement(workspaceId);
+  },
   prepare: async ({ db, body }) => {
     let brandStyle = body.brand ?? { name: "Support" };
     let fromEmail: string | null = null;

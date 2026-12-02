@@ -14,6 +14,13 @@ export interface PortalShellProps {
   navigation?: ReactNode;
 }
 
+function resolveHeaderLogoUrl(branding: PortalBranding): string | null {
+  if (branding.headerDisplayMode === "custom_logo" && branding.headerLogoUrl) {
+    return branding.headerLogoUrl;
+  }
+  return branding.logoUrl;
+}
+
 export function PortalShell({
   workspaceName,
   branding,
@@ -23,6 +30,7 @@ export function PortalShell({
 }: PortalShellProps) {
   const { t } = useTranslation("quills");
   const displayName = branding.headerDisplayName?.trim() || workspaceName;
+  const headerLogo = resolveHeaderLogoUrl(branding);
   const dark = useDarkTheme();
   const rawTheme =
     branding.theme.themeMode === "dark" ||
@@ -54,18 +62,17 @@ export function PortalShell({
       <header className="portal-header sticky top-0 z-20 shrink-0 border-b border-border/60 bg-background/85 backdrop-blur">
         <div className="portal-header-inner mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-5 py-4 lg:flex-nowrap lg:gap-6">
           <div className="portal-brand flex min-w-0 flex-1 items-center gap-2 text-base tracking-tight lg:flex-none">
-            {branding.logoUrl ? (
+            {headerLogo ? (
               <img
                 className="h-auto max-h-8 w-auto max-w-32 object-contain"
-                src={branding.logoUrl}
+                src={headerLogo}
                 alt={displayName}
                 width={128}
                 height={32}
                 decoding="async"
               />
             ) : null}
-            {branding.headerDisplayMode === "logo_and_name" ||
-            !branding.logoUrl ? (
+            {branding.headerDisplayMode === "logo_and_name" || !headerLogo ? (
               <span className="truncate font-semibold">{displayName}</span>
             ) : null}
           </div>
@@ -82,9 +89,11 @@ export function PortalShell({
       >
         {children}
       </main>
-      <footer className="portal-footer mx-auto w-full max-w-5xl px-5 py-6 text-xs text-muted-foreground max-sm:pb-24">
-        {t("core.poweredBy")} {brand.name}
-      </footer>
+      {branding.showPoweredBy !== false ? (
+        <footer className="portal-footer mx-auto w-full max-w-5xl px-5 py-6 text-xs text-muted-foreground max-sm:pb-24">
+          {t("core.poweredBy")} {brand.name}
+        </footer>
+      ) : null}
     </div>
   );
   return (

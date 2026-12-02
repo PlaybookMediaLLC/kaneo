@@ -21,6 +21,23 @@ const m = vi.hoisted(() => ({
   error: vi.fn(),
   isOwner: true,
   canDelete: true,
+  transferState: { transfer: null, activeApiKeys: [] } as {
+    transfer: {
+      id: string;
+      workspaceId: string;
+      fromUserId: string;
+      toUserId: string;
+      fromUser: { id: string; name: string; email: string } | null;
+      toUser: { id: string; name: string; email: string } | null;
+      status: string;
+      revokeOldOwnerTokens: boolean;
+      expiresAt: string;
+      createdAt: string;
+      resolvedAt: string | null;
+    } | null;
+    activeApiKeys?: unknown[];
+    confirmUrl?: string;
+  },
   members: [] as Array<{
     id: string;
     role: string;
@@ -31,6 +48,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({
@@ -48,6 +66,10 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 vi.mock("@/hooks/queries/workspace/use-get-full-workspace", () => ({
   default: () => ({ data: { members: m.members } }),
 }));
+vi.mock("@/hooks/queries/workspace/use-workspace-ownership-transfer", () => ({
+  default: () => ({ data: m.transferState }),
+  useWorkspaceOwnershipTransfer: () => ({ data: m.transferState }),
+}));
 vi.mock("@/hooks/use-workspace-permission", () => ({
   useWorkspacePermission: () => ({
     canManageWorkspace: () => true,
@@ -63,6 +85,22 @@ vi.mock("@/hooks/mutations/workspace/use-delete-workspace", () => ({
 }));
 vi.mock("@/hooks/mutations/workspace/use-transfer-workspace-ownership", () => ({
   default: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTransferWorkspaceOwnership: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useConfirmWorkspaceOwnershipTransfer: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useDeclineWorkspaceOwnershipTransfer: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useCancelWorkspaceOwnershipTransfer: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
 }));
 vi.mock("@/lib/toast", () => ({
   toast: { success: m.success, error: m.error },
@@ -83,6 +121,7 @@ describe("WorkspaceGeneralPage", () => {
     m.update.mockResolvedValue(undefined);
     m.isOwner = true;
     m.canDelete = true;
+    m.transferState = { transfer: null, activeApiKeys: [] };
     m.members = [owner];
   });
 
@@ -112,6 +151,41 @@ describe("WorkspaceGeneralPage", () => {
     ).toBeNull();
     expect(
       screen.queryByText("settings:workspaceGeneral.dangerZone"),
+    ).toBeNull();
+  });
+
+  it("renders the pending transfer confirmation banner for a nominated non-owner", () => {
+    m.isOwner = false;
+    m.canDelete = false;
+    m.transferState = {
+      transfer: {
+        id: "tr-1",
+        workspaceId: "w1",
+        fromUserId: "u2",
+        toUserId: "u1",
+        fromUser: { id: "u2", name: "Agency Lead", email: "lead@agency.co" },
+        toUser: { id: "u1", name: "Client Admin", email: "client@acme.co" },
+        status: "pending",
+        revokeOldOwnerTokens: false,
+        expiresAt: "2026-12-10T00:00:00.000Z",
+        createdAt: "2026-12-03T00:00:00.000Z",
+        resolvedAt: null,
+      },
+    };
+    render(<WorkspaceGeneralPage />);
+
+    expect(
+      screen.getByText(
+        "settings:workspaceGeneral.transferOwnership.bannerTitle",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "settings:workspaceGeneral.transferOwnership.acceptButton",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("settings:workspaceGeneral.ownershipTitle"),
     ).toBeNull();
   });
 

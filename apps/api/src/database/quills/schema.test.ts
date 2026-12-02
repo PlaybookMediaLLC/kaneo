@@ -3,11 +3,14 @@ import { is } from "drizzle-orm";
 import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 const tables = Object.values(schema).filter((value) => is(value, PgTable));
-/** Unique across workspaces on purpose: one custom domain belongs to one workspace. */
-const globalUnique = { custom_domains_domain_unique: "domain" };
+/** Unique across workspaces on purpose: one custom/verified sending domain belongs to one workspace. */
+const globalUnique = {
+  custom_domains_domain_unique: "domain",
+  email_sending_domains_verified_domain_unique: "domain",
+};
 describe("Quills schema ownership", () => {
   it("keeps every feature table tenant-scoped and outside Kaneo's namespace", () => {
-    expect(tables.length).toBe(182);
+    expect(tables.length).toBe(185);
     for (const table of tables) {
       const config = getTableConfig(table);
       expect(config.schema, config.name).toBe("quills");

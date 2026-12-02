@@ -1,9 +1,21 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ZodError } from "zod";
+import type {
+  ConversationId,
+  ConversationMessageId,
+  PostCommentId,
+  PostId,
+  PrincipalId,
+  TicketId,
+} from "@kaneo/ids";
 import db from "../../database";
 import { withQuillsSystemWorkspace } from "../../database/quills/client";
+import { principal } from "../../database/quills/schema/auth";
+import { conversationMessages } from "../../database/quills/schema/conversation";
 import { events } from "../../database/quills/schema/events";
+import { itemShares } from "../../database/quills/schema/item-shares";
 import type { JobQueueRow } from "../../database/quills/schema/job-queue";
+import { postComments } from "../../database/quills/schema/posts";
 import {
   workspaceRoleTable,
   workspaceUserTable,
@@ -11,8 +23,12 @@ import {
 } from "../../database/schema";
 import { rolesAllow } from "../../utils/role-permissions";
 import { splitRoles } from "../../utils/split-roles";
-import { broadcastToUserAndWait } from "../../ws";
+import { broadcastToUserAndWait, revokeItemShare } from "../../ws";
 import { subscribeToEvent } from "../../events";
+import {
+  projectQuillsEventToAdminAudit,
+  type QuillsAuditProjectionActorInfo,
+} from "./admin-audit-projection";
 import { fanOut } from "./fanout";
 import { deliverCustomerChange } from "./handlers/customer-stream";
 import { fanOutIntegrations, runIntegrationJob } from "./handlers/integration";
@@ -93,15 +109,96 @@ void subscribeToEvent("task.moved", handOffTaskStatus);
 
 export type QuillsChangeMeta = {
   entityType?: string;
+  entityId?: string;
   eventType?: string;
 };
 
-export async function deliverQuillsChange(
-  workspaceId: string,
-  eventId: string,
-  meta?: QuillsChangeMeta,
+async function resolveSharedItemCondition(
+  tx: Parameters<Parameters<typeof withQuillsSystemWorkspace>[1]>[0],
+  meta: QuillsChangeMeta,
 ) {
-  const [members, storedRoles] = await Promise.all([
+  if (!meta.entityId) return null;
+  if (meta.entityType === "post") {
+    return eq(itemShares.postId, meta.entityId as PostId);
+  }
+  if (meta.entityType === "ticket") {
+    return eq(itemShares.ticketId, meta.entityId as TicketId);
+  }
+  if (meta.entityType === "conversation") {
+    return eq(itemShares.conversationId, meta.entityId as ConversationId);
+  }
+  if (meta.entityType === "comment") {
+    const [comment] = await tx
+      .select({ postId: postComments.postId })
+      .from(postComments)
+      .where(eq(postComments.id, meta.entityId as PostCommentId))
+      .limit(1);
+    return comment ? eq(itemShares.postId, comment.postId) : null;
+  }
+  if (meta.entityType === "conversation_message") {
+    const [msg] = await tx
+      .select({
+        conversationId: conversationMessages.conversationId,
+        ticketId: conversationMessages.ticketId,
+      })
+      .from(conversationMessages)
+      .where(
+        eq(conversationMessages.id, meta.entityId as ConversationMessageId),
+      )
+      .limit(1);
+    if (msg?.conversationId) {
+      return eq(itemShares.conversationId, msg.conversationId);
+    }
+    if (msg?.ticketId) {
+      return eq(itemShares.ticketId, msg.ticketId);
+    }
+  }
+  return null;
+}
+
+async function sharedItemRecipientIds(
+  workspaceId: string,
+  meta?: QuillsChangeMeta,
+): Promise<string[]> {
+  if (!meta?.entityId || !meta.entityType) return [];
+  if (
+    meta.entityType !== "post" &&
+    meta.entityType !== "ticket" &&
+    meta.entityType !== "conversation" &&
+    meta.entityType !== "comment" &&
+    meta.entityType !== "conversation_message"
+  ) {
+    return [];
+  }
+  return withQuillsSystemWorkspace(workspaceId, async (tx) => {
+    const cond = await resolveSharedItemCondition(tx, meta);
+    if (!cond) return [];
+    const rows = await tx
+      .select({ kaneoUserId: itemShares.kaneoUserId })
+      .from(itemShares)
+      .where(cond);
+    return rows.map((row) => row.kaneoUserId);
+  });
+}
+
+async function resolveActorInfo(
+  kaneoUserId: string | null,
+): Promise<QuillsAuditProjectionActorInfo | undefined> {
+  if (!kaneoUserId) return undefined;
+  const [user] = await db
+    .select({ id: userTable.id, name: userTable.name, email: userTable.email })
+    .from(userTable)
+    .where(eq(userTable.id, kaneoUserId))
+    .limit(1);
+  if (!user) return { userId: kaneoUserId };
+  return { userId: user.id, name: user.name, email: user.email };
+}
+
+async function resolveQuillsChangeRecipients(
+  workspaceId: string,
+  meta?: QuillsChangeMeta,
+): Promise<string[]> {
+  const [members, storedRoles, sharedUserIds] = await Promise.all([
     db
       .select({
         userId: workspaceUserTable.userId,
@@ -122,15 +219,62 @@ export async function deliverQuillsChange(
       })
       .from(workspaceRoleTable)
       .where(eq(workspaceRoleTable.workspaceId, workspaceId)),
+    sharedItemRecipientIds(workspaceId, meta),
   ]);
-  const recipients = members
-    .filter((member) =>
-      rolesAllow(splitRoles(member.role), storedRoles, {
-        workspace: ["read"],
-        quills: ["read"],
-      }),
-    )
+  const sharedSet = new Set(sharedUserIds);
+  return members
+    .filter((member) => {
+      const roles = splitRoles(member.role);
+      if (
+        rolesAllow(roles, storedRoles, {
+          workspace: ["read"],
+          quills: ["read"],
+        })
+      ) {
+        return true;
+      }
+      return (
+        sharedSet.has(member.userId) &&
+        rolesAllow(roles, storedRoles, { shared_item: ["read"] })
+      );
+    })
     .map((member) => member.userId);
+}
+
+async function maybeRevokeItemShareEvent(
+  workspaceId: string,
+  event: { type: string; payload: unknown },
+): Promise<void> {
+  if (event.type !== "item_share.revoked") return;
+  const evPayload = (event.payload ?? {}) as Record<string, unknown>;
+  if (
+    typeof evPayload.targetUserId !== "string" ||
+    typeof evPayload.targetId !== "string"
+  ) {
+    return;
+  }
+  const targetType = evPayload.targetType;
+  if (
+    targetType !== "post" &&
+    targetType !== "ticket" &&
+    targetType !== "conversation"
+  ) {
+    return;
+  }
+  await revokeItemShare(
+    evPayload.targetUserId,
+    workspaceId,
+    targetType,
+    evPayload.targetId,
+  );
+}
+
+export async function deliverQuillsChange(
+  workspaceId: string,
+  eventId: string,
+  meta?: QuillsChangeMeta,
+) {
+  const recipients = await resolveQuillsChangeRecipients(workspaceId, meta);
   // Fan out concurrently in bounded batches instead of serializing Redis RTTs per member.
   const BATCH = 20;
   for (let i = 0; i < recipients.length; i += BATCH) {
@@ -190,23 +334,59 @@ export async function drainQuillsWorkspace(
         continue;
       }
       const payload = eventPayloadSchema.parse(job.payload);
-      const event = await withQuillsSystemWorkspace(
+      const loaded = await withQuillsSystemWorkspace(
         workspaceId,
-        async (tx) =>
-          (
-            await tx
-              .select({
-                id: events.id,
-                publishedAt: events.publishedAt,
-                type: events.type,
-                entityType: events.entityType,
-              })
-              .from(events)
-              .where(eq(events.eventId, payload.eventId))
-          )[0],
+        async (tx) => {
+          const [ev] = await tx
+            .select({
+              id: events.id,
+              eventId: events.eventId,
+              publishedAt: events.publishedAt,
+              type: events.type,
+              entityType: events.entityType,
+              entityId: events.entityId,
+              actorId: events.actorId,
+              actorType: events.actorType,
+              payload: events.payload,
+              context: events.context,
+              occurredAt: events.occurredAt,
+            })
+            .from(events)
+            .where(eq(events.eventId, payload.eventId));
+          if (!ev) return null;
+          let actorKaneoUserId: string | null = null;
+          if (ev.actorId && ev.actorType === "user") {
+            const [p] = await tx
+              .select({ kaneoUserId: principal.kaneoUserId })
+              .from(principal)
+              .where(eq(principal.id, ev.actorId as PrincipalId))
+              .limit(1);
+            actorKaneoUserId = p?.kaneoUserId ?? null;
+          }
+          return { event: ev, actorKaneoUserId };
+        },
       );
-      if (!event) throw new Error("Outbox event missing");
+      if (!loaded) throw new Error("Outbox event missing");
+      const { event, actorKaneoUserId } = loaded;
       if (!event.publishedAt) {
+        // Project into public.admin_audit_log idempotently via sourceEventId (#126).
+        const actorInfo = await resolveActorInfo(actorKaneoUserId);
+        await projectQuillsEventToAdminAudit(
+          workspaceId,
+          {
+            eventId: event.eventId,
+            type: event.type,
+            entityType: event.entityType,
+            entityId: event.entityId,
+            actorId: event.actorId,
+            actorType: event.actorType,
+            payload: (event.payload ?? {}) as Record<string, unknown>,
+            context: (event.context ?? {}) as Record<string, unknown>,
+            occurredAt: event.occurredAt,
+          },
+          actorInfo,
+        );
+        await maybeRevokeItemShareEvent(workspaceId, event);
         // Before the broadcast, so a websocket or Redis outage cannot lose deliveries.
         // Enqueue is deduplicated, so a rerun after a failure below adds no second delivery.
         await fanOut(workspaceId, payload.eventId);
@@ -216,6 +396,7 @@ export async function drainQuillsWorkspace(
           await Promise.race([
             deliver(workspaceId, payload.eventId, {
               entityType: event.entityType,
+              entityId: event.entityId,
               eventType: event.type,
             }),
             new Promise<never>((_, reject) => {

@@ -293,6 +293,7 @@ const pl: Catalog = {
   "Connecting you with the team…": "Łączenie z zespołem…",
   "Could not connect to a person. Please try again.":
     "Nie udało się połączyć z człowiekiem. Spróbuj ponownie.",
+  Support: "Wsparcie",
 };
 
 export default pl;

@@ -363,7 +363,7 @@ const listAuditLogRoute = createRoute({
   tags: ["Admin"],
   summary: "List the admin audit log",
   description:
-    "Page through recorded administrative actions, newest first, optionally filtered by action or category, actor, or target. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
+    "Page through recorded administrative actions, newest first, optionally filtered by action or category, actor, target, or workspace. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("audit:read"),
@@ -372,6 +372,7 @@ const listAuditLogRoute = createRoute({
   responses: {
     200: jsonResponse("Audit log entries, newest first", adminAuditLogSchema),
     400: errorResponse("Invalid filter, page, or limit"),
+    401: errorResponse("Authentication required"),
     403: forbidden,
   },
 });

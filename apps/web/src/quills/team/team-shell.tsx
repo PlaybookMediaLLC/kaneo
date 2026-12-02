@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetTeamCounts } from "../hooks/team/use-get-team-counts";
+import { useListSettings } from "../hooks/team/use-list-settings";
 import { IconButton } from "../ui/inbox/icon-button";
 import {
   cn,
@@ -66,8 +67,12 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     document.documentElement.setAttribute("data-quills-shell", "");
     return () => document.documentElement.removeAttribute("data-quills-shell");
   }, []);
-  // The counts are only labels: a refused or failed request shows none.
+  // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
   const counts = useGetTeamCounts(
+    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
+    team.viewer,
+  );
+  const settings = useListSettings(
     { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
     team.viewer,
   );
@@ -92,6 +97,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
             workspaceId={rail.workspaceId}
             section={section}
             counts={counts.data}
+            modules={settings.data?.modules}
             favorites={favorites}
             onNavigate={onNavigate}
           />

@@ -8,7 +8,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { renderComponent } from "../../../test/render";
 import { ViewLinks } from "./view-links";
 
-const render = (counts?: { pendingDuplicates: number }) =>
+const render = (
+  counts?: { pendingDuplicates: number },
+  modules?: Partial<Record<"supportTickets" | "surveys" | "ai", boolean>>,
+) =>
   renderComponent(
     <RouterContextProvider
       router={createRouter({
@@ -16,7 +19,11 @@ const render = (counts?: { pendingDuplicates: number }) =>
         history: createMemoryHistory(),
       })}
     >
-      <ViewLinks workspaceId="workspace_test_1" counts={counts} />
+      <ViewLinks
+        workspaceId="workspace_test_1"
+        counts={counts}
+        modules={modules}
+      />
     </RouterContextProvider>,
   );
 
@@ -39,5 +46,17 @@ describe("ViewLinks", () => {
   it("shows no count before the counts load", () => {
     const view = render();
     expect(view.getByRole("link", { name: "Duplicates" })).toBeInTheDocument();
+  });
+
+  it("hides disabled modules such as tickets, surveys and autopilot", () => {
+    const view = render(undefined, {
+      supportTickets: false,
+      surveys: false,
+      ai: false,
+    });
+    expect(view.queryByRole("link", { name: /Tickets/ })).toBeNull();
+    expect(view.queryByRole("link", { name: /Surveys/ })).toBeNull();
+    expect(view.queryByRole("link", { name: /Autopilot/ })).toBeNull();
+    expect(view.getByRole("link", { name: "Duplicates" })).toBeVisible();
   });
 });

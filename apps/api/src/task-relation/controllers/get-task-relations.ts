@@ -3,6 +3,7 @@ import db from "../../database";
 import {
   projectTable,
   taskRelationTable,
+  taskShareTable,
   taskTable,
   userTable,
 } from "../../database/schema";
@@ -13,6 +14,7 @@ async function getTaskRelations(
   taskId: string,
   workspaceId: string,
   userId: string,
+  options?: { limitedOnly?: boolean },
 ) {
   const relations = await db
     .select({
@@ -52,7 +54,7 @@ async function getTaskRelations(
   >();
 
   if (taskIds.size > 0) {
-    const taskRows = await db
+    const baseQuery = db
       .select({
         id: taskTable.id,
         title: taskTable.title,
@@ -66,14 +68,32 @@ async function getTaskRelations(
       })
       .from(taskTable)
       .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      .where(
-        and(
-          inArray(taskTable.id, [...taskIds]),
-          eq(projectTable.workspaceId, workspaceId),
-          projectAccessCondition(userId, projectTable.id),
-        ),
-      );
+      .leftJoin(userTable, eq(taskTable.userId, userTable.id));
+
+    const taskRows = options?.limitedOnly
+      ? await baseQuery
+          .innerJoin(
+            taskShareTable,
+            and(
+              eq(taskShareTable.taskId, taskTable.id),
+              eq(taskShareTable.projectId, taskTable.projectId),
+              eq(taskShareTable.workspaceId, workspaceId),
+              eq(taskShareTable.userId, userId),
+            ),
+          )
+          .where(
+            and(
+              inArray(taskTable.id, [...taskIds]),
+              eq(projectTable.workspaceId, workspaceId),
+            ),
+          )
+      : await baseQuery.where(
+          and(
+            inArray(taskTable.id, [...taskIds]),
+            eq(projectTable.workspaceId, workspaceId),
+            projectAccessCondition(userId, projectTable.id),
+          ),
+        );
 
     for (const task of taskRows) {
       tasks.set(task.id, task);

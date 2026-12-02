@@ -5150,6 +5150,9 @@
           "assignTasks": {
             "type": "boolean"
           },
+          "commentTasks": {
+            "type": "boolean"
+          },
           "createLabels": {
             "type": "boolean"
           },
@@ -5179,6 +5182,24 @@
           },
           "removeMembers": {
             "type": "boolean"
+          },
+          "readRoles": {
+            "type": "boolean"
+          },
+          "createRoles": {
+            "type": "boolean"
+          },
+          "updateRoles": {
+            "type": "boolean"
+          },
+          "deleteRoles": {
+            "type": "boolean"
+          },
+          "readSharedItems": {
+            "type": "boolean"
+          },
+          "commentSharedItems": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5198,6 +5219,7 @@
           "createTasks",
           "deleteTasks",
           "assignTasks",
+          "commentTasks",
           "createLabels",
           "updateLabels",
           "deleteLabels",
@@ -5207,7 +5229,13 @@
           "inviteUsers",
           "manageTeam",
           "updateMembers",
-          "removeMembers"
+          "removeMembers",
+          "readRoles",
+          "createRoles",
+          "updateRoles",
+          "deleteRoles",
+          "readSharedItems",
+          "commentSharedItems"
         ],
         "description": "Whether the caller's roles (and API key scope, if any) allow each named action in the workspace. Mirrors the checks the API enforces."
       },
@@ -5246,6 +5274,154 @@
           "priority",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "WorkspaceOwnershipTransfer": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "fromUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromUser": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "email"
+            ]
+          },
+          "toUser": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "email"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "canceled",
+              "expired"
+            ]
+          },
+          "revokeOldOwnerTokens": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "fromUserId",
+          "toUserId",
+          "fromUser",
+          "toUser",
+          "status",
+          "revokeOldOwnerTokens",
+          "expiresAt",
+          "createdAt",
+          "resolvedAt"
+        ]
+      },
+      "OwnershipTransferApiKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastRequest": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start",
+          "createdAt",
+          "lastRequest",
+          "expiresAt"
         ]
       },
       "QuillsBrand": {
@@ -9790,6 +9966,13 @@
             ],
             "description": "The target's name or email when the action happened."
           },
+          "workspaceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Workspace id for workspace-scoped actions, or null for instance-wide actions."
+          },
           "metadata": {
             "type": [
               "object",
@@ -9818,6 +10001,7 @@
           "targetType",
           "targetId",
           "targetLabel",
+          "workspaceId",
           "metadata",
           "ipAddress",
           "userAgent"
@@ -10196,11 +10380,12 @@
                 "role",
                 "instance",
                 "email",
-                "webhook"
+                "webhook",
+                "feedback"
               ]
             },
             "minItems": 1,
-            "maxItems": 8
+            "maxItems": 9
           },
           "enabled": {
             "type": "boolean"
@@ -12840,6 +13025,21 @@
                             "null"
                           ]
                         },
+                        "faviconUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "headerLogoUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showPoweredBy": {
+                          "type": "boolean"
+                        },
                         "theme": {
                           "type": "object",
                           "properties": {
@@ -13089,6 +13289,9 @@
                       },
                       "required": [
                         "logoUrl",
+                        "faviconUrl",
+                        "headerLogoUrl",
+                        "showPoweredBy",
                         "theme",
                         "headerDisplayMode",
                         "headerDisplayName"
@@ -15975,6 +16178,24 @@
                         "launcherLabel": {
                           "type": "string"
                         },
+                        "launcherIconUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "brandName": {
+                          "type": "string"
+                        },
+                        "logoUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showPoweredBy": {
+                          "type": "boolean"
+                        },
                         "replyTime": {
                           "type": [
                             "string",
@@ -16104,6 +16325,10 @@
                         "visitorDeviceTracking",
                         "launcherGreeting",
                         "launcherLabel",
+                        "launcherIconUrl",
+                        "brandName",
+                        "logoUrl",
+                        "showPoweredBy",
                         "replyTime",
                         "home",
                         "position",
@@ -42522,6 +42747,262 @@
         }
       }
     },
+    "/quills-public/{workspace}/branding/logo": {
+      "get": {
+        "operationId": "getQuillsBrandingLogo",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Open the workspace's uploaded logo",
+        "description": "Durable public branding image URL carrying a content version query param. Redirects on demand to a short-lived signed storage URL so email clients and cached widget configs never see expired signatures.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Workspace ID or slug"
+            },
+            "required": true,
+            "description": "Workspace ID or slug",
+            "name": "workspace",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the branding image",
+            "headers": {
+              "Location": {
+                "description": "The target URL",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Cache-Control": {
+                "description": "Private, until shortly before the target expires",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No uploaded branding image; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quills-public/{workspace}/branding/favicon": {
+      "get": {
+        "operationId": "getQuillsBrandingFavicon",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Open the workspace's uploaded favicon",
+        "description": "Durable public branding image URL carrying a content version query param. Redirects on demand to a short-lived signed storage URL so email clients and cached widget configs never see expired signatures.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Workspace ID or slug"
+            },
+            "required": true,
+            "description": "Workspace ID or slug",
+            "name": "workspace",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the branding image",
+            "headers": {
+              "Location": {
+                "description": "The target URL",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Cache-Control": {
+                "description": "Private, until shortly before the target expires",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No uploaded branding image; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quills-public/{workspace}/branding/header-logo": {
+      "get": {
+        "operationId": "getQuillsBrandingHeaderLogo",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Open the workspace's uploaded header logo",
+        "description": "Durable public branding image URL carrying a content version query param. Redirects on demand to a short-lived signed storage URL so email clients and cached widget configs never see expired signatures.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Workspace ID or slug"
+            },
+            "required": true,
+            "description": "Workspace ID or slug",
+            "name": "workspace",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the branding image",
+            "headers": {
+              "Location": {
+                "description": "The target URL",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Cache-Control": {
+                "description": "Private, until shortly before the target expires",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No uploaded branding image; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quills-public/{workspace}/widget/launcher-icon": {
+      "get": {
+        "operationId": "getQuillsWidgetLauncherIcon",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Open the workspace's uploaded widget launcher icon",
+        "description": "Durable public branding image URL carrying a content version query param. Redirects on demand to a short-lived signed storage URL so email clients and cached widget configs never see expired signatures.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Workspace ID or slug"
+            },
+            "required": true,
+            "description": "Workspace ID or slug",
+            "name": "workspace",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the branding image",
+            "headers": {
+              "Location": {
+                "description": "The target URL",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Cache-Control": {
+                "description": "Private, until shortly before the target expires",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No uploaded branding image; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quills-public/{workspace}/media/{token}": {
       "get": {
         "operationId": "getQuillsPublicMedia",
@@ -50697,7 +51178,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing task:update permission",
+            "description": "No access to the project, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -50822,7 +51303,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing task:update permission",
+            "description": "No access to the project, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -50926,6 +51407,656 @@
           },
           "404": {
             "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/{taskId}/shares": {
+      "get": {
+        "operationId": "listTaskShares",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "List task shares",
+        "description": "List workspace members who have been granted item-level access to this task.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task share grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "workspaceId": {
+                        "type": "string"
+                      },
+                      "projectId": {
+                        "type": "string"
+                      },
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "userId": {
+                        "type": "string"
+                      },
+                      "userName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "userEmail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sharedByUserId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workspaceId",
+                      "projectId",
+                      "taskId",
+                      "userId",
+                      "userName",
+                      "userEmail",
+                      "sharedByUserId",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:update permission or project access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTaskShare",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Share a task with a workspace member",
+        "description": "Grant an active workspace member (including limited collaborators) access to view and comment on this task.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "userId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created or existing task share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspaceId": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "taskId": {
+                      "type": "string"
+                    },
+                    "userId": {
+                      "type": "string"
+                    },
+                    "userName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "userEmail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sharedByUserId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspaceId",
+                    "projectId",
+                    "taskId",
+                    "userId",
+                    "userName",
+                    "userEmail",
+                    "sharedByUserId",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:update permission or project access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task or workspace member not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/{taskId}/shares/{userId}": {
+      "delete": {
+        "operationId": "deleteTaskShare",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Revoke a task share",
+        "description": "Revoke a workspace member's item-level access to this task and broadcast immediate revocation.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revocation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task:update permission or project access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/shared/tasks/{workspaceId}": {
+      "get": {
+        "operationId": "listSharedTasks",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "List tasks shared with me",
+        "description": "List tasks explicitly shared with the caller in this workspace, including embedded project and column names so limited collaborators never need project list access.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "workspaceId": {
+                        "type": "string"
+                      },
+                      "projectId": {
+                        "type": "string"
+                      },
+                      "projectName": {
+                        "type": "string"
+                      },
+                      "projectSlug": {
+                        "type": "string"
+                      },
+                      "columnName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "priority": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "dueDate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "assigneeName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sharedByUserId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sharedAt": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "taskId",
+                      "workspaceId",
+                      "projectId",
+                      "projectName",
+                      "projectSlug",
+                      "columnName",
+                      "title",
+                      "status",
+                      "priority",
+                      "number",
+                      "dueDate",
+                      "assigneeName",
+                      "sharedByUserId",
+                      "sharedAt",
+                      "updatedAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/shared/tasks/{workspaceId}/{taskId}": {
+      "get": {
+        "operationId": "getSharedTask",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Get a task shared with me",
+        "description": "Get a single task explicitly shared with the caller in this workspace, with embedded project and column names.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared task detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "taskId": {
+                      "type": "string"
+                    },
+                    "workspaceId": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "projectName": {
+                      "type": "string"
+                    },
+                    "projectSlug": {
+                      "type": "string"
+                    },
+                    "columnName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "dueDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "assigneeName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sharedByUserId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sharedAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "taskId",
+                    "workspaceId",
+                    "projectId",
+                    "projectName",
+                    "projectSlug",
+                    "columnName",
+                    "title",
+                    "status",
+                    "priority",
+                    "number",
+                    "dueDate",
+                    "assigneeName",
+                    "sharedByUserId",
+                    "sharedAt",
+                    "updatedAt",
+                    "description"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Shared task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -51724,7 +52855,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing task:update permission",
+            "description": "No access to the project, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -51810,7 +52941,7 @@
             }
           },
           "403": {
-            "description": "Not the author, no access to the project, or missing task:update permission",
+            "description": "Not the author, no access to the project, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -51891,7 +53022,7 @@
             }
           },
           "403": {
-            "description": "Not the author, no access to the project, or missing task:update permission",
+            "description": "Not the author, no access to the project, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -52069,7 +53200,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, missing task:update permission, or external attribution without workspace:manage_settings",
+            "description": "No access to the project, missing task:update/task:comment permission, or external attribution without workspace:manage_settings",
             "content": {
               "application/json": {
                 "schema": {
@@ -52164,7 +53295,7 @@
             }
           },
           "403": {
-            "description": "Not the author, or missing task:update permission",
+            "description": "Not the author, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -52227,7 +53358,7 @@
             }
           },
           "403": {
-            "description": "Not the author, or missing task:update permission",
+            "description": "Not the author, or missing task:update/task:comment permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -61196,6 +62327,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid role: owner and comma-separated roles cannot be mapped via OIDC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -61290,6 +62431,522 @@
           },
           "404": {
             "description": "Mapping not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/workspace/{workspaceId}/ownership-transfer": {
+      "get": {
+        "operationId": "getWorkspaceOwnershipTransfer",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Get active workspace ownership transfer",
+        "description": "Returns the active pending ownership transfer only to the initiating owner or nominated recipient. Returns the initiating owner's sanitized active API keys strictly to the initiating owner.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending ownership transfer state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transfer": {
+                      "$ref": "#/components/schemas/WorkspaceOwnershipTransfer"
+                    },
+                    "activeApiKeys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OwnershipTransferApiKey"
+                      }
+                    },
+                    "confirmUrl": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "transfer"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "User session required, workspace archived, or caller is not a workspace member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "initiateWorkspaceOwnershipTransfer",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Initiate workspace ownership transfer",
+        "description": "Start a two-step ownership transfer to another active workspace member. Ownership does not change until the recipient confirms.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "toUserId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "revokeOldOwnerTokens": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "toUserId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pending ownership transfer created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transfer": {
+                      "$ref": "#/components/schemas/WorkspaceOwnershipTransfer"
+                    },
+                    "emailSent": {
+                      "type": "boolean"
+                    },
+                    "confirmUrl": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "transfer",
+                    "emailSent",
+                    "confirmUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid target user (self, already sole owner, banned, or anonymous)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "User session required, workspace archived, or caller is not a workspace owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or target member not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An ownership transfer is already pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many ownership transfer requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/{workspaceId}/ownership-transfer/{transferId}/confirm": {
+      "post": {
+        "operationId": "confirmWorkspaceOwnershipTransfer",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Confirm workspace ownership transfer",
+        "description": "Accept a pending ownership transfer as the nominated recipient, promoting the recipient to owner and demoting previous owners to admin.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "transferId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ownership transfer completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transfer": {
+                      "$ref": "#/components/schemas/WorkspaceOwnershipTransfer"
+                    },
+                    "revokedKeyCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "transfer",
+                    "revokedKeyCount"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "User session required or caller is not the recipient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or ownership transfer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ownership transfer is no longer pending or valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Ownership transfer has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/workspace/{workspaceId}/ownership-transfer/{transferId}/decline": {
+      "post": {
+        "operationId": "declineWorkspaceOwnershipTransfer",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Decline workspace ownership transfer",
+        "description": "Decline a pending ownership transfer as the nominated recipient.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "transferId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ownership transfer declined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transfer": {
+                      "$ref": "#/components/schemas/WorkspaceOwnershipTransfer"
+                    }
+                  },
+                  "required": [
+                    "transfer"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "User session required or caller is not the recipient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or ownership transfer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ownership transfer is no longer pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Ownership transfer has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/workspace/{workspaceId}/ownership-transfer/{transferId}": {
+      "delete": {
+        "operationId": "cancelWorkspaceOwnershipTransfer",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Cancel workspace ownership transfer",
+        "description": "Cancel a pending ownership transfer as the initiating workspace owner.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "transferId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ownership transfer canceled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transfer": {
+                      "$ref": "#/components/schemas/WorkspaceOwnershipTransfer"
+                    }
+                  },
+                  "required": [
+                    "transfer"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "User session required or caller is not the initiator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or ownership transfer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ownership transfer is no longer pending",
             "content": {
               "application/json": {
                 "schema": {
@@ -61526,7 +63183,8 @@
                       "favicon",
                       "header_logo",
                       "assistant_avatar",
-                      "widget_hero"
+                      "widget_hero",
+                      "widget_icon"
                     ]
                   },
                   "filename": {
@@ -62580,6 +64238,175 @@
           "Quills"
         ],
         "summary": "Remove the workspace widget hero image",
+        "description": "The removed key is queued for cleanup.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether a key was removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "changed"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/settings/widget/icon": {
+      "put": {
+        "operationId": "saveQuillsWidgetIconKey",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Set the workspace widget icon to an uploaded image",
+        "description": "Verifies an image uploaded with a URL from POST /files/settings-uploads (purpose widget_icon). The replaced key is queued for cleanup.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*\\/[a-z0-9][a-z0-9!#$&^_.+-]*$"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1073741824
+                  }
+                },
+                "required": [
+                  "key",
+                  "contentType",
+                  "size"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the key changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "changed"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Upload not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteQuillsWidgetIcon",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Remove the workspace widget icon",
         "description": "The removed key is queued for cleanup.",
         "parameters": [
           {
@@ -76556,6 +78383,12 @@
                     "launcherLabel": {
                       "type": "string"
                     },
+                    "launcherIconUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "replyTime": {
                       "type": [
                         "string",
@@ -76768,6 +78601,7 @@
                     "position",
                     "launcherGreeting",
                     "launcherLabel",
+                    "launcherIconUrl",
                     "replyTime",
                     "tabs",
                     "visitorAnalytics",
@@ -77095,6 +78929,12 @@
                     "launcherLabel": {
                       "type": "string"
                     },
+                    "launcherIconUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "replyTime": {
                       "type": [
                         "string",
@@ -77314,6 +79154,7 @@
                     "position",
                     "launcherGreeting",
                     "launcherLabel",
+                    "launcherIconUrl",
                     "replyTime",
                     "tabs",
                     "visitorAnalytics",
@@ -89550,6 +91391,8 @@
                         "channel_account.sending_address_saved",
                         "channel_account.smtp_updated",
                         "channel_account.deleted",
+                        "sending_domain.created",
+                        "sending_domain.checked",
                         "sending_domain.deleted",
                         "sending_domain.checks_restarted",
                         "conversation.status_changed",
@@ -89597,6 +91440,8 @@
                         "portal.invite_accepted",
                         "settings.widget_hero_image_updated",
                         "settings.widget_hero_image_removed",
+                        "settings.widget_icon_updated",
+                        "settings.widget_icon_removed",
                         "export.requested",
                         "export.finished",
                         "import.requested",
@@ -89724,7 +91569,19 @@
                         "conversation.handed_off",
                         "release.verified",
                         "release.shipped",
-                        "ticket.post_linked"
+                        "ticket.post_linked",
+                        "item_share.created",
+                        "item_share.revoked",
+                        "post.visibility_changed",
+                        "export.downloaded",
+                        "privacy.export_downloaded",
+                        "status.subscribers_exported",
+                        "conversation.transcript_exported",
+                        "settings.widget_secret_viewed",
+                        "agent_intake.config_updated",
+                        "agent_intake.run_recorded",
+                        "agent_intake.triggered",
+                        "agent_intake.canceled"
                       ]
                     },
                     "minItems": 1,
@@ -90191,6 +92048,8 @@
                         "channel_account.sending_address_saved",
                         "channel_account.smtp_updated",
                         "channel_account.deleted",
+                        "sending_domain.created",
+                        "sending_domain.checked",
                         "sending_domain.deleted",
                         "sending_domain.checks_restarted",
                         "conversation.status_changed",
@@ -90238,6 +92097,8 @@
                         "portal.invite_accepted",
                         "settings.widget_hero_image_updated",
                         "settings.widget_hero_image_removed",
+                        "settings.widget_icon_updated",
+                        "settings.widget_icon_removed",
                         "export.requested",
                         "export.finished",
                         "import.requested",
@@ -90365,7 +92226,19 @@
                         "conversation.handed_off",
                         "release.verified",
                         "release.shipped",
-                        "ticket.post_linked"
+                        "ticket.post_linked",
+                        "item_share.created",
+                        "item_share.revoked",
+                        "post.visibility_changed",
+                        "export.downloaded",
+                        "privacy.export_downloaded",
+                        "status.subscribers_exported",
+                        "conversation.transcript_exported",
+                        "settings.widget_secret_viewed",
+                        "agent_intake.config_updated",
+                        "agent_intake.run_recorded",
+                        "agent_intake.triggered",
+                        "agent_intake.canceled"
                       ]
                     },
                     "minItems": 1,
@@ -113790,6 +115663,27 @@
                           "status": {
                             "type": "string"
                           },
+                          "dkimSelector": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "provider": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "failureReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sendsFromPlatform": {
+                            "type": "boolean"
+                          },
                           "verifiedAt": {
                             "type": [
                               "string",
@@ -113813,6 +115707,10 @@
                           "id",
                           "domain",
                           "status",
+                          "dkimSelector",
+                          "provider",
+                          "failureReason",
+                          "sendsFromPlatform",
                           "verifiedAt",
                           "autoCheckUntil",
                           "localParts"
@@ -125294,6 +127192,39 @@
                                 },
                                 "priority": {
                                   "type": "number"
+                                },
+                                "check": {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "found",
+                                        "missing",
+                                        "mismatch",
+                                        "proxied"
+                                      ]
+                                    },
+                                    "seen": {
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "doubled-name",
+                                        "proxied",
+                                        "quoted",
+                                        "truncated"
+                                      ]
+                                    },
+                                    "checkedAt": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "state",
+                                    "checkedAt"
+                                  ]
                                 }
                               },
                               "required": [
@@ -125303,6 +127234,34 @@
                                 "purpose"
                               ]
                             }
+                          },
+                          "dkimSelector": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "provider": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "failureReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "failingSince": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "sendsFromPlatform": {
+                            "type": "boolean"
                           },
                           "verifiedAt": {
                             "type": [
@@ -125345,6 +127304,11 @@
                           "domain",
                           "status",
                           "dnsRecords",
+                          "dkimSelector",
+                          "provider",
+                          "failureReason",
+                          "failingSince",
+                          "sendsFromPlatform",
                           "verifiedAt",
                           "mailFromLabel",
                           "dkimMode",
@@ -125546,6 +127510,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required",
             "content": {
@@ -125728,6 +127702,16 @@
                     "sendingDomain",
                     "createdAt"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -125936,6 +127920,287 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sending address or sending domain not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No default team owns email, or the address or domain is in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/support/email-channel/domains": {
+      "post": {
+        "operationId": "createQuillsSendingDomain",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Add or configure a custom email sending domain",
+        "description": "Creates a pending sending domain with ownership, SPF, and optional DKIM DNS records, and queues background verification.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  },
+                  "dkimSelector": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 63
+                  }
+                },
+                "required": [
+                  "domain"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sending domain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "verified",
+                        "failed"
+                      ]
+                    },
+                    "dnsRecords": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "priority": {
+                            "type": "number"
+                          },
+                          "check": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "found",
+                                  "missing",
+                                  "mismatch",
+                                  "proxied"
+                                ]
+                              },
+                              "seen": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "doubled-name",
+                                  "proxied",
+                                  "quoted",
+                                  "truncated"
+                                ]
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "checkedAt"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "host",
+                          "value",
+                          "purpose"
+                        ]
+                      }
+                    },
+                    "dkimSelector": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failureReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failingSince": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "sendsFromPlatform": {
+                      "type": "boolean"
+                    },
+                    "verifiedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "mailFromLabel": {
+                      "type": "string"
+                    },
+                    "dkimMode": {
+                      "type": "string",
+                      "enum": [
+                        "easy",
+                        "byo",
+                        "shared"
+                      ]
+                    },
+                    "signingKeyPending": {
+                      "type": "boolean"
+                    },
+                    "autoCheckUntil": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "lastCheckedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "domain",
+                    "status",
+                    "dnsRecords",
+                    "dkimSelector",
+                    "provider",
+                    "failureReason",
+                    "failingSince",
+                    "sendsFromPlatform",
+                    "verifiedAt",
+                    "mailFromLabel",
+                    "dkimMode",
+                    "signingKeyPending",
+                    "autoCheckUntil",
+                    "lastCheckedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required",
             "content": {
@@ -125989,7 +128254,7 @@
           "Quills"
         ],
         "summary": "Add or move a sending address",
-        "description": "Adding an address again moves it to the new module. Its domain is recorded as a pending sending domain when it is new; the API does not yet create provider identities or check DNS for it.",
+        "description": "Adding an address again moves it to the new module. Its domain is recorded as a pending sending domain with ownership and SPF/DKIM records and queued for background verification.",
         "parameters": [
           {
             "schema": {
@@ -126020,6 +128285,13 @@
                       "feedback",
                       "changelog"
                     ]
+                  },
+                  "dkimSelector": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 63
                   }
                 },
                 "required": [
@@ -126143,6 +128415,16 @@
                     "sendingDomain",
                     "createdAt"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -126384,6 +128666,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required",
             "content": {
@@ -126496,6 +128788,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required",
             "content": {
@@ -126585,6 +128887,16 @@
                   "required": [
                     "id"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -126704,6 +129016,39 @@
                           },
                           "priority": {
                             "type": "number"
+                          },
+                          "check": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "found",
+                                  "missing",
+                                  "mismatch",
+                                  "proxied"
+                                ]
+                              },
+                              "seen": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "doubled-name",
+                                  "proxied",
+                                  "quoted",
+                                  "truncated"
+                                ]
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "checkedAt"
+                            ]
                           }
                         },
                         "required": [
@@ -126713,6 +129058,34 @@
                           "purpose"
                         ]
                       }
+                    },
+                    "dkimSelector": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failureReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failingSince": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "sendsFromPlatform": {
+                      "type": "boolean"
                     },
                     "verifiedAt": {
                       "type": [
@@ -126755,6 +129128,11 @@
                     "domain",
                     "status",
                     "dnsRecords",
+                    "dkimSelector",
+                    "provider",
+                    "failureReason",
+                    "failingSince",
+                    "sendsFromPlatform",
                     "verifiedAt",
                     "mailFromLabel",
                     "dkimMode",
@@ -126762,6 +129140,16 @@
                     "autoCheckUntil",
                     "lastCheckedAt"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid sending domain, DKIM selector, or SMTP host",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -149927,7 +152315,7 @@
           "Quills"
         ],
         "summary": "Count the views of the teammate app",
-        "description": "Open conversations assigned to the caller, unassigned, waiting for a team reply (the queue) and in total (test customers and spam not counted, as in the inbox counts); the posts of each live status in the active category, in position order, as `getQuillsPostFilterCounts` counts them; live tickets in an open status, as `listQuillsTickets` with `statusCategory=open`; pending merge suggestions whose two posts are visible to you; pending feedback signals that the autopilot list shows.",
+        "description": "Open conversations assigned to the caller, unassigned, waiting for a team reply (the queue) and in total (test customers and spam not counted, as in the inbox counts); the posts of each live status in the active category, in position order, as `getQuillsPostFilterCounts` counts them; live tickets in an open status, as `listQuillsTickets` with `statusCategory=open`; pending merge suggestions whose two posts are visible to you; pending feedback signals that the autopilot list shows; draft verified releases waiting for approval.",
         "parameters": [
           {
             "schema": {
@@ -149976,6 +152364,10 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "draftReleases": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "postStatuses": {
                       "type": "array",
                       "items": {
@@ -150013,6 +152405,7 @@
                     "openTickets",
                     "pendingDuplicates",
                     "pendingSignals",
+                    "draftReleases",
                     "postStatuses"
                   ]
                 }
@@ -169974,6 +172367,8 @@
                             "channel_account.sending_address_saved",
                             "channel_account.smtp_updated",
                             "channel_account.deleted",
+                            "sending_domain.created",
+                            "sending_domain.checked",
                             "sending_domain.deleted",
                             "sending_domain.checks_restarted",
                             "conversation.status_changed",
@@ -170021,6 +172416,8 @@
                             "portal.invite_accepted",
                             "settings.widget_hero_image_updated",
                             "settings.widget_hero_image_removed",
+                            "settings.widget_icon_updated",
+                            "settings.widget_icon_removed",
                             "export.requested",
                             "export.finished",
                             "import.requested",
@@ -170148,7 +172545,19 @@
                             "conversation.handed_off",
                             "release.verified",
                             "release.shipped",
-                            "ticket.post_linked"
+                            "ticket.post_linked",
+                            "item_share.created",
+                            "item_share.revoked",
+                            "post.visibility_changed",
+                            "export.downloaded",
+                            "privacy.export_downloaded",
+                            "status.subscribers_exported",
+                            "conversation.transcript_exported",
+                            "settings.widget_secret_viewed",
+                            "agent_intake.config_updated",
+                            "agent_intake.run_recorded",
+                            "agent_intake.triggered",
+                            "agent_intake.canceled"
                           ]
                         },
                         "entityType": {
@@ -171017,6 +173426,8 @@
                             "channel_account.sending_address_saved",
                             "channel_account.smtp_updated",
                             "channel_account.deleted",
+                            "sending_domain.created",
+                            "sending_domain.checked",
                             "sending_domain.deleted",
                             "sending_domain.checks_restarted",
                             "conversation.status_changed",
@@ -171064,6 +173475,8 @@
                             "portal.invite_accepted",
                             "settings.widget_hero_image_updated",
                             "settings.widget_hero_image_removed",
+                            "settings.widget_icon_updated",
+                            "settings.widget_icon_removed",
                             "export.requested",
                             "export.finished",
                             "import.requested",
@@ -171191,7 +173604,19 @@
                             "conversation.handed_off",
                             "release.verified",
                             "release.shipped",
-                            "ticket.post_linked"
+                            "ticket.post_linked",
+                            "item_share.created",
+                            "item_share.revoked",
+                            "post.visibility_changed",
+                            "export.downloaded",
+                            "privacy.export_downloaded",
+                            "status.subscribers_exported",
+                            "conversation.transcript_exported",
+                            "settings.widget_secret_viewed",
+                            "agent_intake.config_updated",
+                            "agent_intake.run_recorded",
+                            "agent_intake.triggered",
+                            "agent_intake.canceled"
                           ]
                         },
                         "entityType": {
@@ -184707,6 +187132,22 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "postCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "ticketCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "taskCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "notifiedCount": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         },
                         "required": [
@@ -184724,13 +187165,40 @@
                           "verifiedAt",
                           "approvedAt",
                           "shippedAt",
-                          "createdAt"
+                          "createdAt",
+                          "postCount",
+                          "ticketCount",
+                          "taskCount",
+                          "notifiedCount"
                         ]
                       }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "draft": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "shipped": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "draft",
+                        "shipped"
+                      ]
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "summary"
                   ]
                 }
               }
@@ -184748,6 +187216,352 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/releases/{releaseId}": {
+      "get": {
+        "operationId": "getQuillsVerifiedRelease",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Get a verified release with hydrated changelog, posts, tickets and tasks",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "releaseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hydrated verified release detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "release": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "github_release",
+                            "github_tag",
+                            "github_deployment",
+                            "manual"
+                          ]
+                        },
+                        "externalUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "commitSha": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "taskIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "postIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ticketIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "changelogEntryId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "shipped"
+                          ]
+                        },
+                        "verifiedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "approvedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "shippedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "title",
+                        "source",
+                        "externalUrl",
+                        "commitSha",
+                        "taskIds",
+                        "postIds",
+                        "ticketIds",
+                        "changelogEntryId",
+                        "status",
+                        "verifiedAt",
+                        "approvedAt",
+                        "shippedAt",
+                        "createdAt"
+                      ]
+                    },
+                    "changelog": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "publishedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "content",
+                        "publishedAt"
+                      ]
+                    },
+                    "posts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "boardName": {
+                            "type": "string"
+                          },
+                          "statusId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "boardName",
+                          "statusId"
+                        ]
+                      }
+                    },
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "statusId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "title",
+                          "statusId"
+                        ]
+                      }
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "columnName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "columnColor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "done": {
+                            "type": "boolean"
+                          },
+                          "assigneeName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "title",
+                          "key",
+                          "projectId",
+                          "columnName",
+                          "columnColor",
+                          "done",
+                          "assigneeName"
+                        ]
+                      }
+                    },
+                    "hiddenTaskCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingRequesterCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "notifiedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "release",
+                    "changelog",
+                    "posts",
+                    "tickets",
+                    "tasks",
+                    "hiddenTaskCount",
+                    "pendingRequesterCount",
+                    "notifiedCount"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Verified release not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -185247,6 +188061,1376 @@
           },
           "409": {
             "description": "Release was already shipped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/agent-intake/projects/{projectId}": {
+      "get": {
+        "operationId": "getQuillsAgentIntakeConfig",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Get optional GitHub agent intake configuration for a project",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project GitHub agent intake configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "intakeLabel": {
+                      "type": "string"
+                    },
+                    "intakeAssignee": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "githubConnected": {
+                      "type": "boolean"
+                    },
+                    "repositoryOwner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositoryName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "projectId",
+                    "enabled",
+                    "intakeLabel",
+                    "intakeAssignee",
+                    "configured",
+                    "githubConnected",
+                    "repositoryOwner",
+                    "repositoryName"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateQuillsAgentIntakeConfig",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Configure optional GitHub agent intake settings for a project",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "intakeLabel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,49}$"
+                  },
+                  "intakeAssignee": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "intakeLabel"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated project GitHub agent intake configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "intakeLabel": {
+                      "type": "string"
+                    },
+                    "intakeAssignee": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "githubConnected": {
+                      "type": "boolean"
+                    },
+                    "repositoryOwner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositoryName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "projectId",
+                    "enabled",
+                    "intakeLabel",
+                    "intakeAssignee",
+                    "configured",
+                    "githubConnected",
+                    "repositoryOwner",
+                    "repositoryName"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/agent-intake/tasks/{taskId}": {
+      "get": {
+        "operationId": "listQuillsTaskAgentIntakeRuns",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "List GitHub agent intake runs for a task",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent intake runs for this task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "idempotencyKey": {
+                            "type": "string"
+                          },
+                          "githubIssueNumber": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "githubPrNumber": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "githubPrUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "awaiting_runner",
+                              "pr_opened",
+                              "merged",
+                              "canceled",
+                              "failed"
+                            ]
+                          },
+                          "approvedByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "approvedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "taskId",
+                          "idempotencyKey",
+                          "githubIssueNumber",
+                          "githubPrNumber",
+                          "githubPrUrl",
+                          "status",
+                          "approvedByPrincipalId",
+                          "approvedAt",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "triggerQuillsTaskAgentIntake",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Approve and hand off a task into the project's GitHub issue intake queue",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "extraContext": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created or replayed GitHub agent intake run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "idempotencyKey": {
+                          "type": "string"
+                        },
+                        "githubIssueNumber": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "githubPrNumber": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "githubPrUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "awaiting_runner",
+                            "pr_opened",
+                            "merged",
+                            "canceled",
+                            "failed"
+                          ]
+                        },
+                        "approvedByPrincipalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "approvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "taskId",
+                        "idempotencyKey",
+                        "githubIssueNumber",
+                        "githubPrNumber",
+                        "githubPrUrl",
+                        "status",
+                        "approvedByPrincipalId",
+                        "approvedAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "created": {
+                      "type": "boolean"
+                    },
+                    "reusedExistingIssue": {
+                      "type": "boolean"
+                    },
+                    "assigneeWarning": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "created",
+                    "reusedExistingIssue",
+                    "assigneeWarning"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Intake not enabled, GitHub not connected, or an active run already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelQuillsTaskAgentIntake",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Cancel an active GitHub agent intake run for a task",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canceled GitHub agent intake run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "idempotencyKey": {
+                          "type": "string"
+                        },
+                        "githubIssueNumber": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "githubPrNumber": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "githubPrUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "awaiting_runner",
+                            "pr_opened",
+                            "merged",
+                            "canceled",
+                            "failed"
+                          ]
+                        },
+                        "approvedByPrincipalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "approvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "taskId",
+                        "idempotencyKey",
+                        "githubIssueNumber",
+                        "githubPrNumber",
+                        "githubPrUrl",
+                        "status",
+                        "approvedByPrincipalId",
+                        "approvedAt",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task or active agent intake run not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agent intake run is no longer active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/shares/{entityType}/{entityId}": {
+      "get": {
+        "operationId": "listQuillsItemShares",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "List item shares",
+        "description": "List workspace members granted explicit item-level access to a post, ticket, or conversation.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "post",
+                "ticket",
+                "conversation"
+              ]
+            },
+            "required": true,
+            "name": "entityType",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "entityId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item shares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "entityType": {
+                            "type": "string",
+                            "enum": [
+                              "post",
+                              "ticket",
+                              "conversation"
+                            ]
+                          },
+                          "entityId": {
+                            "type": "string"
+                          },
+                          "userId": {
+                            "type": "string"
+                          },
+                          "userName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "userEmail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityType",
+                          "entityId",
+                          "userId",
+                          "userName",
+                          "userEmail",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid entity ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createQuillsItemShare",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Share an item with a workspace member",
+        "description": "Grant an active workspace member (including limited collaborators) item-level access to a post, ticket, or conversation.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "post",
+                "ticket",
+                "conversation"
+              ]
+            },
+            "required": true,
+            "name": "entityType",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "entityId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "userId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created or existing item share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entityType": {
+                      "type": "string",
+                      "enum": [
+                        "post",
+                        "ticket",
+                        "conversation"
+                      ]
+                    },
+                    "entityId": {
+                      "type": "string"
+                    },
+                    "userId": {
+                      "type": "string"
+                    },
+                    "userName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "userEmail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entityType",
+                    "entityId",
+                    "userId",
+                    "userName",
+                    "userEmail",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid entity ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target item or workspace member not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/shares/{entityType}/{entityId}/{userId}": {
+      "delete": {
+        "operationId": "deleteQuillsItemShare",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "Revoke an item share",
+        "description": "Revoke a workspace member's item-level access to a post, ticket, or conversation.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "post",
+                "ticket",
+                "conversation"
+              ]
+            },
+            "required": true,
+            "name": "entityType",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "entityId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revocation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid entity ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/shared-with-me": {
+      "get": {
+        "operationId": "listQuillsSharedWithMe",
+        "tags": [
+          "Quills"
+        ],
+        "summary": "List Quills items shared with me",
+        "description": "List feedback posts, support tickets, and conversations explicitly shared with the caller.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Items shared with the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "posts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "boardId": {
+                            "type": "string"
+                          },
+                          "sharedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "boardId",
+                          "sharedAt"
+                        ]
+                      }
+                    },
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "number"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "sharedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "title",
+                          "sharedAt"
+                        ]
+                      }
+                    },
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "sharedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "status",
+                          "sharedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "posts",
+                    "tickets",
+                    "conversations"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
             "content": {
               "application/json": {
                 "schema": {
@@ -188182,7 +192366,7 @@
           "Admin"
         ],
         "summary": "List the admin audit log",
-        "description": "Page through recorded administrative actions, newest first, optionally filtered by action or category, actor, or target. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
+        "description": "Page through recorded administrative actions, newest first, optionally filtered by action or category, actor, target, or workspace. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -188231,6 +192415,17 @@
           },
           {
             "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Only entries scoped to this workspace id."
+            },
+            "required": false,
+            "description": "Only entries scoped to this workspace id.",
+            "name": "workspaceId",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "minimum": 1,
               "maximum": 1000000,
@@ -188274,7 +192469,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid credentials",
+            "description": "Authentication required",
             "content": {
               "application/json": {
                 "schema": {
@@ -189983,11 +194178,12 @@
                         "role",
                         "instance",
                         "email",
-                        "webhook"
+                        "webhook",
+                        "feedback"
                       ]
                     },
                     "minItems": 1,
-                    "maxItems": 8
+                    "maxItems": 9
                   },
                   "enabled": {
                     "type": "boolean"
@@ -190112,11 +194308,12 @@
                         "role",
                         "instance",
                         "email",
-                        "webhook"
+                        "webhook",
+                        "feedback"
                       ]
                     },
                     "minItems": 1,
-                    "maxItems": 8
+                    "maxItems": 9
                   },
                   "enabled": {
                     "type": "boolean"

@@ -29,6 +29,7 @@ import {
 } from "../framework/anti-spam";
 import { widgetTabs } from "./widget-tabs";
 import { REPLY_TIMES, replyTimeOf } from "./widget-reply-time";
+import { durableBrandingImageUrl } from "../framework/files";
 
 // Widget configuration and its signing secret. The secret is returned only by the
 // secret routes below, never by the configuration read. Messenger settings and
@@ -116,6 +117,7 @@ const config = z.object({
   position: z.string(),
   launcherGreeting: z.string(),
   launcherLabel: z.string(),
+  launcherIconUrl: z.string().nullable(),
   replyTime: z.enum(REPLY_TIMES).nullable().openapi({
     description:
       "How soon the team usually replies, shown in the widget; null shows nothing",
@@ -159,6 +161,11 @@ export function readConfig(row: SettingsRow) {
     position: str(stored.position) ?? "bottom-right",
     launcherGreeting: str(stored.launcherGreeting) ?? "",
     launcherLabel: str(stored.launcherLabel) ?? "",
+    launcherIconUrl: durableBrandingImageUrl(
+      row.workspaceId,
+      "widget_icon",
+      row.widgetIconKey,
+    ),
     replyTime: replyTimeOf(stored.replyTime),
     tabs: widgetTabs(stored),
     visitorAnalytics: bool(stored.visitorAnalytics, true),
@@ -340,6 +347,12 @@ const getSecret = defineQuillsRoute({
   response: secretResponse,
   responseDescription: "The widget signing secret",
   allowKeys: ["secret"],
+  auditRead: ({ workspaceId }) => ({
+    type: "settings.widget_secret_viewed",
+    entityType: "settings",
+    entityId: workspaceId,
+    payload: {},
+  }),
   handler: async ({ db }) => {
     const [row] = await db
       .select({ secret: settings.widgetSecret })

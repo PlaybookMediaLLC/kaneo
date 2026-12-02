@@ -79,6 +79,9 @@ export const listAdminAuditLogQuery = z.object({
   targetId: z.string().max(200).optional().openapi({
     description: "Only entries about this target id.",
   }),
+  workspaceId: z.string().max(200).optional().openapi({
+    description: "Only entries scoped to this workspace id.",
+  }),
   page: pagingNumber(1, 1_000_000, 1),
   limit: pagingNumber(1, 100, 25),
 });

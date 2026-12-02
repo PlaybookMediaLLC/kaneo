@@ -9,6 +9,7 @@ import useInviteWorkspaceUser from "@/hooks/mutations/workspace-user/use-invite-
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useGetMyProjectAccess from "@/hooks/queries/workspace-users/use-get-my-project-access";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import useWorkspaceRoles from "@/hooks/queries/workspace/use-workspace-roles";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import { Button } from "../ui/button";
@@ -31,6 +32,7 @@ import {
 } from "../ui/form";
 import { Input } from "../ui/input";
 import InvitationLinkField from "./invitation-link-field";
+import { InviteRoleField } from "./invite-role-field";
 import {
   ALL_PROJECTS_ACCESS,
   type ProjectAccessValue,
@@ -51,6 +53,40 @@ const teamMemberSchema = z.object({
 
 type TeamMemberFormValues = z.infer<typeof teamMemberSchema>;
 
+function resolveInviteAccess(
+  isLimitedRole: boolean,
+  projectAccess: ProjectAccessValue,
+  projects: Array<{ id: string }> | undefined,
+) {
+  if (isLimitedRole) {
+    return {
+      ok: true as const,
+      access: {
+        projectAccess: "selected" as const,
+        projectIds: [] as string[],
+      },
+    };
+  }
+  const access = toProjectAccessRequest(
+    projectAccess,
+    (projects ?? []).map((project) => project.id),
+  );
+  return { ok: isProjectAccessComplete(access), access };
+}
+
+function getInviteErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+function isInviteSubmitDisabled(
+  workspaceId: string | undefined,
+  canInvite: boolean,
+  isLimitedRole: boolean,
+  isMyAccessPending: boolean,
+): boolean {
+  return !workspaceId || !canInvite || (!isLimitedRole && isMyAccessPending);
+}
+
 function InviteTeamMemberModal({ open, onClose }: Props) {
   const { t } = useTranslation();
   const { mutateAsync } = useInviteWorkspaceUser();
@@ -59,6 +95,10 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
   const workspaceId = workspace?.id;
   const { canInviteUsers } = useWorkspacePermission();
   const canInvite = canInviteUsers();
+  const [role, setRole] = useState("member");
+  const { data: workspaceRoles = [] } = useWorkspaceRoles(
+    open ? (workspaceId ?? "") : "",
+  );
   const [createdInvitation, setCreatedInvitation] = useState<{
     id: string;
     email: string;
@@ -82,38 +122,33 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
 
   const form = useForm<TeamMemberFormValues>({
     resolver: standardSchemaResolver(teamMemberSchema),
-    defaultValues: {
-      email: "",
-    },
+    defaultValues: { email: "" },
   });
 
+  const isLimitedRole = role === "limited_collaborator";
+
   const onSubmit = async ({ email }: TeamMemberFormValues) => {
-    if (!workspaceId) {
+    if (!workspaceId || !canInvite) {
       toast.error(t("team:inviteModal.error"));
       return;
     }
-    if (!canInvite) {
-      // Defense-in-depth: parent gates the trigger, but if the modal is
-      // somehow open without permission we refuse rather than firing a
-      // mutation the server will reject.
-      toast.error(t("team:inviteModal.error"));
-      return;
-    }
-    const access = toProjectAccessRequest(
+    const resolved = resolveInviteAccess(
+      isLimitedRole,
       projectAccess,
-      (projects ?? []).map((project) => project.id),
+      projects,
     );
-    if (!isProjectAccessComplete(access)) {
+    if (!resolved.ok) {
       setShowProjectAccessError(true);
       return;
     }
+    const access = resolved.access;
     try {
       const invitation = await mutateAsync({
         email,
         workspaceId,
-        role: "member",
+        role,
         ...access,
-      }); // TODO: role and email
+      });
       await queryClient.refetchQueries({
         queryKey: ["workspace-users", workspaceId],
       });
@@ -126,15 +161,14 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
       if (invitation?.id) {
         setCreatedInvitation({ id: invitation.id, email });
         form.reset();
+        setRole("member");
         setProjectAccess(null);
         return;
       }
 
       closeModal();
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : t("team:inviteModal.error"),
-      );
+      toast.error(getInviteErrorMessage(error, t("team:inviteModal.error")));
     }
   };
 
@@ -151,9 +185,17 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
     if (isOpen) return;
     setCreatedInvitation(null);
     form.reset();
+    setRole("member");
     setProjectAccess(null);
     setShowProjectAccessError(false);
   };
+
+  const submitDisabled = isInviteSubmitDisabled(
+    workspaceId,
+    canInvite,
+    isLimitedRole,
+    isMyAccessPending,
+  );
 
   return (
     <Dialog
@@ -171,81 +213,163 @@ function InviteTeamMemberModal({ open, onClose }: Props) {
               : t("team:inviteModal.title")}
           </DialogTitle>
         </DialogHeader>
-
         {createdInvitation ? (
-          <>
-            <DialogPanel className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                {t("team:inviteModal.shareLinkDescription", {
-                  email: createdInvitation.email,
-                })}
-              </p>
-              <InvitationLinkField invitationId={createdInvitation.id} />
-            </DialogPanel>
-            <DialogFooter>
-              <Button size="sm" onClick={closeModal}>
-                {t("team:inviteModal.done")}
-              </Button>
-            </DialogFooter>
-          </>
+          <InviteCreatedPanel
+            invitation={createdInvitation}
+            onDone={closeModal}
+          />
         ) : (
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="contents">
-              <DialogPanel className="space-y-5">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("team:inviteModal.emailLabel")}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder={t("team:inviteModal.emailPlaceholder")}
-                          autoFocus
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <ProjectAccessFields
-                  allowAll={!inviterLimited}
-                  value={projectAccess}
-                  onChange={(next) => {
-                    setProjectAccess(next);
-                    setShowProjectAccessError(false);
-                  }}
-                  projects={projects}
-                  isLoadingProjects={isLoadingProjects}
-                  disabled={form.formState.isSubmitting || isMyAccessPending}
-                  error={
-                    showProjectAccessError
-                      ? t("team:projectAccess.selectAtLeastOne")
-                      : undefined
-                  }
-                />
-              </DialogPanel>
-
-              <DialogFooter>
-                <DialogClose
-                  render={<Button variant="outline" size="sm" type="button" />}
-                >
-                  {t("common:actions.cancel")}
-                </DialogClose>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!workspaceId || !canInvite || isMyAccessPending}
-                >
-                  {t("team:inviteModal.sendInvitation")}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          <InviteFormBody
+            form={form}
+            onSubmit={onSubmit}
+            role={role}
+            onRoleChange={setRole}
+            workspaceRoles={workspaceRoles}
+            isLimitedRole={isLimitedRole}
+            inviterLimited={inviterLimited}
+            projectAccess={projectAccess}
+            onProjectAccessChange={(next) => {
+              setProjectAccess(next);
+              setShowProjectAccessError(false);
+            }}
+            projects={projects}
+            isLoadingProjects={isLoadingProjects}
+            isMyAccessPending={isMyAccessPending}
+            showProjectAccessError={showProjectAccessError}
+            submitDisabled={submitDisabled}
+          />
         )}
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function InviteCreatedPanel({
+  invitation,
+  onDone,
+}: {
+  invitation: { id: string; email: string };
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <DialogPanel className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          {t("team:inviteModal.shareLinkDescription", {
+            email: invitation.email,
+          })}
+        </p>
+        <InvitationLinkField invitationId={invitation.id} />
+      </DialogPanel>
+      <DialogFooter>
+        <Button size="sm" onClick={onDone}>
+          {t("team:inviteModal.done")}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function InviteFormBody({
+  form,
+  onSubmit,
+  role,
+  onRoleChange,
+  workspaceRoles,
+  isLimitedRole,
+  inviterLimited,
+  projectAccess,
+  onProjectAccessChange,
+  projects,
+  isLoadingProjects,
+  isMyAccessPending,
+  showProjectAccessError,
+  submitDisabled,
+}: {
+  form: ReturnType<typeof useForm<TeamMemberFormValues>>;
+  onSubmit: (values: TeamMemberFormValues) => Promise<void>;
+  role: string;
+  onRoleChange: (role: string) => void;
+  workspaceRoles: Array<{ id: string; role: string }>;
+  isLimitedRole: boolean;
+  inviterLimited: boolean;
+  projectAccess: ProjectAccessValue;
+  onProjectAccessChange: (next: ProjectAccessValue) => void;
+  projects:
+    | Array<{
+        id: string;
+        name: string;
+        icon?: string | null;
+        archivedAt?: string | null;
+      }>
+    | undefined;
+  isLoadingProjects: boolean;
+  isMyAccessPending: boolean;
+  showProjectAccessError: boolean;
+  submitDisabled: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="contents">
+        <DialogPanel className="space-y-5">
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("team:inviteModal.emailLabel")}</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    placeholder={t("team:inviteModal.emailPlaceholder")}
+                    autoFocus
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <InviteRoleField
+            value={role}
+            onChange={onRoleChange}
+            workspaceRoles={workspaceRoles}
+            disabled={form.formState.isSubmitting}
+          />
+          {!isLimitedRole ? (
+            <ProjectAccessFields
+              allowAll={!inviterLimited}
+              value={projectAccess}
+              onChange={onProjectAccessChange}
+              projects={projects}
+              isLoadingProjects={isLoadingProjects}
+              disabled={form.formState.isSubmitting || isMyAccessPending}
+              error={
+                showProjectAccessError
+                  ? t("team:projectAccess.selectAtLeastOne")
+                  : undefined
+              }
+            />
+          ) : null}
+        </DialogPanel>
+
+        <DialogFooter>
+          <DialogClose
+            render={<Button variant="outline" size="sm" type="button" />}
+          >
+            {t("common:actions.cancel")}
+          </DialogClose>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={submitDisabled || form.formState.isSubmitting}
+          >
+            {t("team:inviteModal.sendInvitation")}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
 }
 

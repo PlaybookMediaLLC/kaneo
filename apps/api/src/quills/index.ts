@@ -48,6 +48,8 @@ import postSummary from "./feedback/post-summary";
 import assistantGuardrails from "./assistant/guardrails";
 import privacy from "./privacy/index";
 import releases from "./releases/routes";
+import agentIntake from "./agent-intake/routes";
+import shares from "./shares";
 import { brandText } from "@kaneo/branding";
 import { apiRouter, z, type BaseVariables } from "../openapi";
 import { settings } from "../database/quills/schema/auth";
@@ -145,6 +147,8 @@ export type QuillsTeammateRouters = [
   typeof assistantGuardrails,
   typeof privacy,
   typeof releases,
+  typeof agentIntake,
+  typeof shares,
   typeof contextRouter,
 ];
 
@@ -205,6 +209,10 @@ quillsRouter.route("/", postSummary);
 quillsRouter.route("/", privacy);
 // #298: Verified release loop (drafts, human approval, deduplicated notifications).
 quillsRouter.route("/", releases);
+// #12: Optional GitHub agent intake queue.
+quillsRouter.route("/", agentIntake);
+// #94: Item-scoped shares for limited collaborators.
+quillsRouter.route("/", shares);
 quillsRouter.route("/", contextRouter);
 
 export default quillsRouter;

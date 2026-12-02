@@ -47,3 +47,32 @@ export async function commentOnKaneoTask(
 export async function deleteKaneoTask(taskId: string, userId: string) {
   await deleteTask(taskId, userId);
 }
+
+export {
+  cancelGitHubAgentIntake,
+  dispatchGitHubAgentIntake,
+  loadProjectGithubIntegration,
+  loadTaskForAgentIntake,
+  type AgentIntakeTaskSnapshot,
+  type ProjectGithubIntegration,
+} from "../../plugins/github/services/agent-intake-github";
+export { revokeItemShare } from "../../ws";
+
+import { HTTPException } from "hono/http-exception";
+import { assertPublicDestination } from "../../utils/assert-public-destination";
+import { DestinationLookupError } from "../../utils/destination-lookup-error";
+
+/** Verify an SMTP hostname does not resolve via DNS to private, loopback, or metadata IPs. */
+export async function verifySmtpHostPublicDns(host: string): Promise<void> {
+  const bracketed =
+    host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+  try {
+    await assertPublicDestination(`https://${bracketed}`, "SMTP");
+  } catch (error) {
+    if (error instanceof DestinationLookupError) return;
+    throw new HTTPException(400, {
+      message:
+        "SMTP host cannot resolve to private, loopback, or metadata IP ranges.",
+    });
+  }
+}

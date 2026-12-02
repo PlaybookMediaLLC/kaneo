@@ -261,6 +261,7 @@ const zh_TW: Catalog = {
   "Connecting you with the team…": "正在為您轉接團隊…",
   "Could not connect to a person. Please try again.":
     "無法聯絡真人客服，請再試一次。",
+  Support: "支援",
 };
 
 export default zh_TW;

@@ -226,6 +226,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/portal/invites/{inviteId}",
   },
   {
+    operationId: "cancelQuillsTaskAgentIntake",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/agent-intake/tasks/{taskId}",
+  },
+  {
     operationId: "captureQuillsVisitorContactEmail",
     method: "PUT",
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/contact-email",
@@ -426,6 +431,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/transfer/import-runs",
   },
   {
+    operationId: "createQuillsItemShare",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/shares/{entityType}/{entityId}",
+  },
+  {
     operationId: "createQuillsMacro",
     method: "POST",
     path: "/api/quills/{workspaceId}/macros",
@@ -509,6 +519,11 @@ export const quillsOperationRoutes = [
     operationId: "createQuillsSendingAddress",
     method: "POST",
     path: "/api/quills/{workspaceId}/support/email-channel/sending-addresses",
+  },
+  {
+    operationId: "createQuillsSendingDomain",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/support/email-channel/domains",
   },
   {
     operationId: "createQuillsSettingsReceiptsUndo",
@@ -836,6 +851,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/integrations/{integrationId}",
   },
   {
+    operationId: "deleteQuillsItemShare",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/shares/{entityType}/{entityId}/{userId}",
+  },
+  {
     operationId: "deleteQuillsLogo",
     method: "DELETE",
     path: "/api/quills/{workspaceId}/settings/logo",
@@ -999,6 +1019,11 @@ export const quillsOperationRoutes = [
     operationId: "deleteQuillsWidgetHeroImage",
     method: "DELETE",
     path: "/api/quills/{workspaceId}/settings/widget/hero-image",
+  },
+  {
+    operationId: "deleteQuillsWidgetIcon",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/settings/widget/icon",
   },
   {
     operationId: "deleteQuillsWorkflow",
@@ -1191,6 +1216,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/help-center/articles/{articleId}/flag-stale",
   },
   {
+    operationId: "getQuillsAgentIntakeConfig",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/agent-intake/projects/{projectId}",
+  },
+  {
     operationId: "getQuillsAnalyticsData",
     method: "GET",
     path: "/api/quills/{workspaceId}/reporting/analytics",
@@ -1239,6 +1269,21 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsBoardSettings",
     method: "GET",
     path: "/api/quills/{workspaceId}/boards/{boardId}/settings",
+  },
+  {
+    operationId: "getQuillsBrandingFavicon",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/branding/favicon",
+  },
+  {
+    operationId: "getQuillsBrandingHeaderLogo",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/branding/header-logo",
+  },
+  {
+    operationId: "getQuillsBrandingLogo",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/branding/logo",
   },
   {
     operationId: "getQuillsBrandingSettings",
@@ -1896,6 +1941,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/users/{principalId}/timeline",
   },
   {
+    operationId: "getQuillsVerifiedRelease",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/releases/{releaseId}",
+  },
+  {
     operationId: "getQuillsVisitorAnalyticsData",
     method: "GET",
     path: "/api/quills/{workspaceId}/reporting/visitor-analytics",
@@ -1964,6 +2014,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsWidgetKbAsk",
     method: "GET",
     path: "/api/quills-public/{workspace}/widget/kb-ask/{runId}",
+  },
+  {
+    operationId: "getQuillsWidgetLauncherIcon",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/widget/launcher-icon",
   },
   {
     operationId: "getQuillsWidgetLocale",
@@ -2436,6 +2491,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/integrations/{integrationId}/syncs",
   },
   {
+    operationId: "listQuillsItemShares",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/shares/{entityType}/{entityId}",
+  },
+  {
     operationId: "listQuillsJobs",
     method: "GET",
     path: "/api/quills/{workspaceId}/jobs",
@@ -2671,6 +2731,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/settings",
   },
   {
+    operationId: "listQuillsSharedWithMe",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/shared-with-me",
+  },
+  {
     operationId: "listQuillsSimilarPosts",
     method: "GET",
     path: "/api/quills/{workspaceId}/posts/{postId}/similar",
@@ -2734,6 +2799,11 @@ export const quillsOperationRoutes = [
     operationId: "listQuillsTags",
     method: "GET",
     path: "/api/quills/{workspaceId}/tags",
+  },
+  {
+    operationId: "listQuillsTaskAgentIntakeRuns",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/agent-intake/tasks/{taskId}",
   },
   {
     operationId: "listQuillsTeams",
@@ -3646,6 +3716,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/settings/widget/hero-image",
   },
   {
+    operationId: "saveQuillsWidgetIconKey",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/settings/widget/icon",
+  },
+  {
     operationId: "saveQuillsZapierWebhook",
     method: "PUT",
     path: "/api/quills/{workspaceId}/integrations/zapier/connection",
@@ -4291,6 +4366,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/{workspace}/portal/translations",
   },
   {
+    operationId: "triggerQuillsTaskAgentIntake",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/agent-intake/tasks/{taskId}",
+  },
+  {
     operationId: "unarchiveQuillsConversation",
     method: "POST",
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/unarchive",
@@ -4429,6 +4509,11 @@ export const quillsOperationRoutes = [
     operationId: "unwatchQuillsWidgetMyTicket",
     method: "DELETE",
     path: "/api/quills-public/{workspace}/widget/tickets/{ticketId}/watch",
+  },
+  {
+    operationId: "updateQuillsAgentIntakeConfig",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/agent-intake/projects/{projectId}",
   },
   {
     operationId: "updateQuillsAppRegistration",

@@ -175,6 +175,12 @@ const download = defineQuillsRoute({
     404: "Export run not found",
     409: "The export is not finished, failed or expired",
   },
+  auditRead: ({ params }) => ({
+    type: "export.downloaded",
+    entityType: "export_run",
+    entityId: params.runId,
+    payload: {},
+  }),
   handler: async ({ db, actor, params }) => {
     const run = await ownRun(db, actor, params.runId);
     if (run.status !== "completed" || !run.s3Key)

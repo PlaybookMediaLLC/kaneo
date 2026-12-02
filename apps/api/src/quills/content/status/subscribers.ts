@@ -185,6 +185,12 @@ const exportSubscribers = defineQuillsRoute({
   }),
   responseDescription: "All subscribers, newest first",
   errors: { 409: `More than ${BATCH_LIMIT} subscribers` },
+  auditRead: ({ workspaceId }, result) => ({
+    type: "status.subscribers_exported",
+    entityType: "workspace",
+    entityId: workspaceId,
+    payload: { count: String(result.subscribers.length) },
+  }),
   handler: async ({ db }) => {
     const [total] = await db
       .select({ n: sql<number>`count(*)::int` })

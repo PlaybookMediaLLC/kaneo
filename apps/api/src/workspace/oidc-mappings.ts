@@ -13,6 +13,7 @@ import {
 } from "../openapi";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
+import { isOwnerRole } from "./ownership-transfer-helpers";
 import { workspaceIdParam } from "./schema";
 
 const oidcMappingSchema = z
@@ -74,6 +75,9 @@ const upsertMappingRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Saved OIDC group mapping", oidcMappingSchema),
+    400: errorResponse(
+      "Invalid role: owner and comma-separated roles cannot be mapped via OIDC",
+    ),
     403: errorResponse("Missing workspace:update permission"),
   },
 });
@@ -113,12 +117,23 @@ const oidcMappingRoutes = apiRouter<BaseVariables>()
   .openapi(upsertMappingRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
     const body = c.req.valid("json");
+    const normalizedRole = body.role.trim();
+    if (
+      normalizedRole.includes(",") ||
+      normalizedRole.toLowerCase() === "owner" ||
+      isOwnerRole(normalizedRole)
+    ) {
+      throw new HTTPException(400, {
+        message:
+          "OIDC group mappings cannot assign the owner role or comma-separated roles",
+      });
+    }
     const [row] = await db
       .insert(oidcGroupRoleMappingTable)
       .values({
         workspaceId,
         groupName: body.groupName,
-        role: body.role,
+        role: normalizedRole,
         priority: body.priority,
       })
       .onConflictDoUpdate({
@@ -127,7 +142,7 @@ const oidcMappingRoutes = apiRouter<BaseVariables>()
           oidcGroupRoleMappingTable.groupName,
         ],
         set: {
-          role: body.role,
+          role: normalizedRole,
           priority: body.priority,
           updatedAt: new Date(),
         },

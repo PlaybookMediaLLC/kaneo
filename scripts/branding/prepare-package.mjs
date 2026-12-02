@@ -43,6 +43,8 @@ export function packageMetadata(manifest, workspaceVersions = {}) {
     }
     result.dependencies = rewritten;
   }
+  if (Array.isArray(result.files) && !result.files.includes("NOTICE"))
+    result.files = [...result.files, "NOTICE"];
   delete result.devDependencies;
   delete result.scripts;
   return result;
@@ -111,6 +113,7 @@ export async function preparePackage(directory) {
       recursive: true,
     });
   }
+  await cp(safePath(root, "NOTICE"), safePath(output, "NOTICE"));
   for (const file of await filesUnder(path.join(output, "dist")))
     if (file.endsWith(".map")) await rm(file);
   if (hasReadme) {

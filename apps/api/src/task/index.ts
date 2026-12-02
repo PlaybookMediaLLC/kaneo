@@ -31,6 +31,10 @@ import {
   requireWorkspacePermission,
 } from "../utils/require-workspace-permission";
 import {
+  requireTaskImageUploadPermission,
+  requireTaskReadOrShared,
+} from "../utils/task-share-access";
+import {
   validateAndParseDate,
   validateDateRange,
 } from "../utils/validate-dates";
@@ -71,6 +75,7 @@ import {
   getDescriptionPage,
 } from "./description-pages";
 import "./recurrence/subscribe";
+import { taskShareRoutes } from "./shares";
 import {
   assignedTasksSchema,
   boardSchema,
@@ -358,8 +363,8 @@ const getTaskRoute = createRoute({
   description:
     "Get a single task by ID, with its assignee name. The board view omits descriptions above 64 KiB and includes task and same-project parent subtask progress.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskReadOrShared(),
   ] as const,
   request: {
     params: taskParam,
@@ -748,8 +753,8 @@ const createTaskImageUploadRoute = createRoute({
   description:
     "Get a presigned URL for uploading an image used in a task description or comment. PUT the bytes to it, then call the finalize route.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskImageUploadPermission(),
     requireEntitlement,
   ] as const,
   request: {
@@ -763,7 +768,7 @@ const createTaskImageUploadRoute = createRoute({
     200: jsonResponse("The presigned upload", imageUploadSchema),
     400: errorResponse("Unsupported content type, or the file is too large"),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Task not found"),
     503: errorResponse("Image uploads are not configured on this instance"),
@@ -779,8 +784,8 @@ const finalizeTaskImageUploadRoute = createRoute({
   description:
     "Record an uploaded image as a private asset and return the URL to reference it by.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskImageUploadPermission(),
     requireEntitlement,
   ] as const,
   request: {
@@ -796,7 +801,7 @@ const finalizeTaskImageUploadRoute = createRoute({
       "Invalid upload, or the key does not belong to this task",
     ),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Task not found"),
   },
@@ -838,8 +843,8 @@ const descriptionPageRoute = createRoute({
   tags: ["Tasks"],
   summary: "Read a description page",
   middleware: [
-    workspaceAccess.fromTaskId("id"),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTaskId("id"),
+    requireTaskReadOrShared(),
   ] as const,
   request: { params: taskParam, query: descriptionPageQuery },
   responses: {
@@ -1406,6 +1411,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     });
 
     return c.json(task, 200);
-  });
+  })
+  .route("/", taskShareRoutes);
 
 export default task;

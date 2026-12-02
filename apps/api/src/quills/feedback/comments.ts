@@ -34,6 +34,7 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { recordActivity } from "./activity";
 import { lockMergeTarget, recount } from "./thread-counts";
 import {
@@ -206,6 +207,7 @@ const listComments = defineQuillsRoute({
   description:
     "A flat list; `parentId` builds the thread. Internal comments are marked `isPrivate`. Deleted comments keep their place without their text.",
   action: "read",
+  allowItemScoped: "read",
   params: postParams,
   query: z.object({
     offset: pagingNumber(0, 1000000, 0),
@@ -218,8 +220,24 @@ const listComments = defineQuillsRoute({
   responseDescription: "Comments",
   errors,
   load: loadProjects,
-  handler: async ({ db, actor, params, query, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    params,
+    query,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     return loadComments(db, actor, eq(postComments.postId, post.id), query);
   },
 });
@@ -249,6 +267,7 @@ const createComment = defineQuillsRoute({
   description:
     "The caller is the author. A reply to an internal comment is internal too. Customer-visible comments require quills:create; internal notes also accept quills:comment_internal (collaborators). The parent must be a comment of the same post.",
   action: ["comment_internal", "create"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: postParams,
   body: z.object({
@@ -261,10 +280,33 @@ const createComment = defineQuillsRoute({
   errors,
   event: commentEvent("comment.created"),
   load: loadProjects,
-  handler: async ({ db, actor, actions, params, body, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    actions,
+    params,
+    body,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     const parent = body.parentId
-      ? await findComment(db, body.parentId, projects, true)
+      ? await findComment(
+          db,
+          body.parentId,
+          projects,
+          true,
+          Boolean(isLimitedCollaborator),
+        )
       : undefined;
     if (parent && parent.postId !== post.id) throw notFound("Parent comment");
     const isPrivate = body.isPrivate || !!parent?.isPrivate;

@@ -8,6 +8,7 @@ import {
 } from "../framework/anti-spam";
 import { widgetEnabled } from "../framework/audience";
 import { defineQuillsRoute } from "../framework/define-route";
+import { durableBrandingImageUrl } from "../framework/files";
 import { bool, parseJson, record, str } from "../settings/area";
 import { REPLY_TIMES, replyTimeOf } from "../settings/widget-reply-time";
 import { widgetTabs } from "../settings/widget-tabs";
@@ -51,6 +52,10 @@ const widgetConfig = defineQuillsRoute({
         visitorDeviceTracking: z.boolean(),
         launcherGreeting: z.string(),
         launcherLabel: z.string(),
+        launcherIconUrl: z.string().nullable(),
+        brandName: z.string(),
+        logoUrl: z.string().nullable(),
+        showPoweredBy: z.boolean(),
         replyTime: z.enum(REPLY_TIMES).nullable().openapi({
           description:
             "How soon the team usually replies; null shows no reply-time line",
@@ -77,9 +82,14 @@ const widgetConfig = defineQuillsRoute({
       .nullable(),
   }),
   responseDescription: "The public widget configuration",
-  handler: async ({ db }) => {
+  handler: async ({ db, workspaceId }) => {
     const [row] = await db
       .select({
+        name: settings.name,
+        headerDisplayName: settings.headerDisplayName,
+        logoKey: settings.logoKey,
+        widgetIconKey: settings.widgetIconKey,
+        showPoweredBy: settings.showPoweredBy,
         widgetConfig: settings.widgetConfig,
         brandingConfig: settings.brandingConfig,
       })
@@ -87,57 +97,79 @@ const widgetConfig = defineQuillsRoute({
       .limit(1);
     if (!widgetEnabled(row?.widgetConfig ?? null))
       return { enabled: false, config: null };
-    const stored = parseJson(row?.widgetConfig ?? null);
-    const branding = parseJson(row?.brandingConfig ?? null);
-    const antiSpam = readWidgetAntiSpam(stored);
-    const mode = branding.themeMode;
-    return {
-      enabled: true,
-      config: {
-        // The same tab defaults as the settings read.
-        tabs: widgetTabs(stored),
-        hmacRequired: true,
-        ai: aiConfig() !== null,
-        visitorAnalytics: bool(stored.visitorAnalytics, true),
-        visitorDeviceTracking: bool(stored.visitorDeviceTracking, true),
-        launcherGreeting: str(stored.launcherGreeting) ?? "",
-        launcherLabel: str(stored.launcherLabel) ?? "",
-        replyTime: replyTimeOf(stored.replyTime),
-        home: {
-          greeting: str(record(stored.home).greeting) ?? null,
-          subtitle: str(record(stored.home).subtitle) ?? null,
-          showTeamAvatars: bool(record(stored.home).showTeamAvatars, true),
-        },
-        position:
-          stored.position === "bottom-left"
-            ? ("left" as const)
-            : ("right" as const),
-        antiSpam: {
-          challengeMode: antiSpam.challengeMode,
-          challengeProvider: antiSpam.challengeProvider,
-          turnstileSiteKey:
-            antiSpam.challengeProvider === "turnstile"
-              ? (process.env.CLOUDFLARE_TURNSTILE_SITE_KEY ?? null)
-              : null,
-        },
-        theme: {
-          themeMode:
-            mode === "light" || mode === "dark"
-              ? (mode as "light" | "dark")
-              : ("user" as const),
-          lightPrimary: hexColor(record(branding.light).primary),
-          lightPrimaryForeground: hexColor(
-            record(branding.light).primaryForeground,
-          ),
-          darkPrimary: hexColor(record(branding.dark).primary),
-          darkPrimaryForeground: hexColor(
-            record(branding.dark).primaryForeground,
-          ),
-        },
-      },
-    };
+    return { enabled: true, config: buildWidgetConfig(workspaceId, row) };
   },
 });
+
+function buildWidgetTheme(branding: Record<string, unknown>) {
+  const mode = branding.themeMode;
+  return {
+    themeMode:
+      mode === "light" || mode === "dark"
+        ? (mode as "light" | "dark")
+        : ("user" as const),
+    lightPrimary: hexColor(record(branding.light).primary),
+    lightPrimaryForeground: hexColor(record(branding.light).primaryForeground),
+    darkPrimary: hexColor(record(branding.dark).primary),
+    darkPrimaryForeground: hexColor(record(branding.dark).primaryForeground),
+  };
+}
+
+function buildWidgetConfig(
+  workspaceId: string,
+  row:
+    | {
+        name: string;
+        headerDisplayName: string | null;
+        logoKey: string | null;
+        widgetIconKey: string | null;
+        showPoweredBy: boolean;
+        widgetConfig: string | null;
+        brandingConfig: string | null;
+      }
+    | undefined,
+) {
+  const stored = parseJson(row?.widgetConfig ?? null);
+  const branding = parseJson(row?.brandingConfig ?? null);
+  const antiSpam = readWidgetAntiSpam(stored);
+  const home = record(stored.home);
+  return {
+    tabs: widgetTabs(stored),
+    hmacRequired: true,
+    ai: aiConfig() !== null,
+    visitorAnalytics: bool(stored.visitorAnalytics, true),
+    visitorDeviceTracking: bool(stored.visitorDeviceTracking, true),
+    launcherGreeting: str(stored.launcherGreeting) ?? "",
+    launcherLabel: str(stored.launcherLabel) ?? "",
+    launcherIconUrl: durableBrandingImageUrl(
+      workspaceId,
+      "widget_icon",
+      row?.widgetIconKey,
+    ),
+    brandName: row?.headerDisplayName?.trim() || row?.name || "",
+    logoUrl: durableBrandingImageUrl(workspaceId, "logo", row?.logoKey),
+    showPoweredBy: row?.showPoweredBy !== false,
+    replyTime: replyTimeOf(stored.replyTime),
+    home: {
+      greeting: str(home.greeting) ?? null,
+      subtitle: str(home.subtitle) ?? null,
+      showTeamAvatars: bool(home.showTeamAvatars, true),
+    },
+    position:
+      stored.position === "bottom-left"
+        ? ("left" as const)
+        : ("right" as const),
+    antiSpam: {
+      challengeMode: antiSpam.challengeMode,
+      challengeProvider: antiSpam.challengeProvider,
+      turnstileSiteKey:
+        antiSpam.challengeProvider === "turnstile"
+          ? (process.env.CLOUDFLARE_TURNSTILE_SITE_KEY ?? null)
+          : null,
+    },
+    theme: buildWidgetTheme(branding),
+  };
+}
 
 const capabilities = defineQuillsRoute({
   audience: "public",

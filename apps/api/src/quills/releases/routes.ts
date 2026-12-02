@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
@@ -9,7 +9,6 @@ import {
   type BaseVariables,
 } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
-import { boardProjects } from "../../database/quills/schema/platform-links";
 import { posts } from "../../database/quills/schema/posts";
 import {
   RELEASE_SOURCES,
@@ -17,11 +16,22 @@ import {
   verifiedReleases,
 } from "../../database/quills/schema/releases";
 import { tickets } from "../../database/quills/schema/tickets";
-import { notTest } from "../feedback/visibility";
 import { defineQuillsRoute } from "../framework/define-route";
-import { assertAccessibleTaskIds } from "../framework/platform-reads";
+import {
+  assertAccessibleTaskIds,
+  linkedTasks,
+} from "../framework/platform-reads";
+import { publicReleasePostFilter } from "../integrations/work-item-graph";
+import { resolveAllowedTeamIds } from "../support/team-scope";
 import { createVerifiedReleaseDraft } from "./create-draft";
 import { approveAndShipRelease } from "./draft-and-ship";
+import {
+  hydrateVerifiedRelease,
+  scopeReleaseListIds,
+  summarizeReleases,
+} from "./hydrate";
+
+const count = z.number().int().nonnegative();
 
 const verifiedReleaseSchema = z.object({
   id: z.string(),
@@ -41,31 +51,171 @@ const verifiedReleaseSchema = z.object({
   createdAt: responseTimestamp,
 });
 
+const releaseListItemSchema = verifiedReleaseSchema.extend({
+  postCount: count,
+  ticketCount: count,
+  taskCount: count,
+  notifiedCount: count,
+});
+
+const hydratedReleaseSchema = z.object({
+  release: verifiedReleaseSchema,
+  changelog: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      content: z.string(),
+      publishedAt: nullableResponseTimestamp,
+    })
+    .nullable(),
+  posts: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      boardName: z.string(),
+      statusId: z.string().nullable(),
+    }),
+  ),
+  tickets: z.array(
+    z.object({
+      id: z.string(),
+      number: z.number().int(),
+      title: z.string(),
+      statusId: z.string().nullable(),
+    }),
+  ),
+  tasks: z.array(
+    z.object({
+      taskId: z.string(),
+      title: z.string(),
+      key: z.string().nullable(),
+      projectId: z.string(),
+      columnName: z.string().nullable(),
+      columnColor: z.string().nullable(),
+      done: z.boolean(),
+      assigneeName: z.string().nullable(),
+    }),
+  ),
+  hiddenTaskCount: count,
+  pendingRequesterCount: count,
+  notifiedCount: count,
+});
+
 const listReleases = defineQuillsRoute({
   method: "get",
   path: "/releases",
   operationId: "listQuillsVerifiedReleases",
   summary: "List verified releases and their approval/shipped status",
   action: "read",
+  callerActions: true,
   query: z.object({
     status: z.enum(VERIFIED_RELEASE_STATUSES).optional(),
     version: z.string().trim().min(1).max(120).optional(),
   }),
-  response: z.object({ items: z.array(verifiedReleaseSchema) }),
+  response: z.object({
+    items: z.array(releaseListItemSchema),
+    summary: z.object({
+      total: count,
+      draft: count,
+      shipped: count,
+    }),
+  }),
   responseDescription: "Verified releases for this workspace",
-  handler: async ({ db, query }) => {
+  handler: async ({ db, actor, actions, query }) => {
     const conditions: SQL[] = [];
     if (query.status)
       conditions.push(eq(verifiedReleases.status, query.status));
     if (query.version)
       conditions.push(eq(verifiedReleases.version, query.version));
-    const items = await db
+    const rows = await db
       .select()
       .from(verifiedReleases)
       .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(desc(verifiedReleases.verifiedAt), desc(verifiedReleases.id))
       .limit(50);
-    return { items };
+    const [
+      { summary, notifiedByRelease },
+      { visiblePostSet, visibleTicketSet },
+    ] = await Promise.all([
+      summarizeReleases(
+        db,
+        rows.map((r) => r.id),
+      ),
+      scopeReleaseListIds(db, actor, actions, rows),
+    ]);
+    return {
+      items: rows.map((row) => {
+        const postIds = row.postIds.filter((id) => visiblePostSet.has(id));
+        const ticketIds = row.ticketIds.filter((id) =>
+          visibleTicketSet.has(id),
+        );
+        return {
+          ...row,
+          postIds,
+          ticketIds,
+          postCount: postIds.length,
+          ticketCount: ticketIds.length,
+          taskCount: row.taskIds.length,
+          notifiedCount: notifiedByRelease.get(row.id) ?? 0,
+        };
+      }),
+      summary,
+    };
+  },
+  after: async (result, { workspaceId, userId }) => {
+    const allTaskIds = [
+      ...new Set(result.items.flatMap((item) => item.taskIds)),
+    ];
+    if (!allTaskIds.length) return result;
+    const resolved = await linkedTasks(workspaceId, userId, allTaskIds);
+    const visibleTaskSet = new Set(resolved.items.map((item) => item.taskId));
+    return {
+      ...result,
+      items: result.items.map((item) => {
+        const taskIds = item.taskIds.filter((id) => visibleTaskSet.has(id));
+        return {
+          ...item,
+          taskIds,
+          taskCount: taskIds.length,
+        };
+      }),
+    };
+  },
+});
+
+const getRelease = defineQuillsRoute({
+  method: "get",
+  path: "/releases/{releaseId}",
+  operationId: "getQuillsVerifiedRelease",
+  summary:
+    "Get a verified release with hydrated changelog, posts, tickets and tasks",
+  action: "read",
+  callerActions: true,
+  params: z.object({
+    releaseId: flexibleToTypeIdSchema("verified_release"),
+  }),
+  response: hydratedReleaseSchema,
+  responseDescription: "Hydrated verified release detail",
+  errors: {
+    404: "Verified release not found",
+  },
+  handler: async ({ db, actor, actions, params }) =>
+    hydrateVerifiedRelease(db, actor, actions, params.releaseId),
+  after: async (result, { workspaceId, userId }) => {
+    const resolved = await linkedTasks(
+      workspaceId,
+      userId,
+      result.release.taskIds,
+    );
+    return {
+      ...result,
+      release: {
+        ...result.release,
+        taskIds: resolved.items.map((item) => item.taskId),
+      },
+      tasks: resolved.items,
+      hiddenTaskCount: resolved.hidden,
+    };
   },
 });
 
@@ -78,6 +228,7 @@ const verifyRelease = defineQuillsRoute({
   description:
     "Creates a verified release in `draft` status with an unpublished changelog draft linking every affected feedback post and support ticket. Sends zero customer notifications until approved.",
   action: "manage_settings",
+  callerActions: true,
   body: z.object({
     version: z.string().trim().min(1).max(120),
     title: z.string().trim().min(1).max(200).optional(),
@@ -118,7 +269,7 @@ const verifyRelease = defineQuillsRoute({
         source: result.release.source,
       },
     },
-  handler: async ({ db, actor, body }) => {
+  handler: async ({ db, actor, actions, body }) => {
     const uniquePostIds = [...new Set(body.postIds)];
     if (uniquePostIds.length) {
       const validPosts = await db
@@ -126,13 +277,7 @@ const verifyRelease = defineQuillsRoute({
         .from(posts)
         .innerJoin(boards, eq(boards.id, posts.boardId))
         .where(
-          and(
-            inArray(posts.id, uniquePostIds),
-            isNull(posts.deletedAt),
-            isNull(boards.deletedAt),
-            notTest(posts.principalId),
-            sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
-          ),
+          and(inArray(posts.id, uniquePostIds), publicReleasePostFilter()),
         );
       if (validPosts.length !== uniquePostIds.length) {
         throw new HTTPException(404, { message: "Post not found" });
@@ -140,11 +285,23 @@ const verifyRelease = defineQuillsRoute({
     }
     const uniqueTicketIds = [...new Set(body.ticketIds)];
     if (uniqueTicketIds.length) {
+      const allowedTeamIds = await resolveAllowedTeamIds(
+        db,
+        actor.workspaceId,
+        actor,
+        actions,
+      );
       const validTickets = await db
         .select({ id: tickets.id })
         .from(tickets)
         .where(
-          and(inArray(tickets.id, uniqueTicketIds), isNull(tickets.deletedAt)),
+          and(
+            inArray(tickets.id, uniqueTicketIds),
+            isNull(tickets.deletedAt),
+            allowedTeamIds
+              ? inArray(tickets.assigneeTeamId, allowedTeamIds)
+              : undefined,
+          ),
         );
       if (validTickets.length !== uniqueTicketIds.length) {
         throw new HTTPException(404, { message: "Ticket not found" });
@@ -234,5 +391,6 @@ const approveRelease = defineQuillsRoute({
 
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...listReleases)
+  .openapi(...getRelease)
   .openapi(...verifyRelease)
   .openapi(...approveRelease);

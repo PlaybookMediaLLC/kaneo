@@ -262,6 +262,7 @@ const th: Catalog = {
   "Connecting you with the team…": "กำลังเชื่อมต่อคุณกับทีมงาน…",
   "Could not connect to a person. Please try again.":
     "ไม่สามารถเชื่อมต่อกับเจ้าหน้าที่ได้ โปรดลองอีกครั้ง",
+  Support: "ฝ่ายสนับสนุน",
 };
 
 export default th;

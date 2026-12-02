@@ -22,6 +22,14 @@ vi.mock("@/hooks/mutations/comment/use-update-comment", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-workspace-permission", () => ({
+  useWorkspacePermission: () => ({
+    canCommentTasks: () => true,
+    canUpdateTasks: () => true,
+    canCommentSharedItems: () => false,
+  }),
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>

@@ -29,6 +29,12 @@ const statusKeys: Record<string, string> = {
   failed: "settings-conversations.email.failedCheck",
 };
 
+const recordTone = (state?: string): StatusTone => {
+  if (state === "found") return "success";
+  if (state === "mismatch") return "destructive";
+  return "warning";
+};
+
 /** A sending domain, its check state and, until it is verified, the DNS records to add. */
 export function DomainRows({ workspaceId, domain }: DomainRowsProps) {
   const { t } = useTranslation("quills");
@@ -37,10 +43,20 @@ export function DomainRows({ workspaceId, domain }: DomainRowsProps) {
   const remove = useDeleteSendingDomain(team.viewer);
   const param = { workspaceId, sendingDomainId: domain.id };
   const failed = (key: string) => () => toast.error(t(key));
+  const detailParts: string[] = [];
+  if (domain.sendsFromPlatform) {
+    detailParts.push(t("settings-conversations.email.platformFallback"));
+  }
+  if (domain.failureReason === "claimed_elsewhere") {
+    detailParts.push(t("settings-conversations.email.claimedElsewhere"));
+  } else if (domain.failureReason === "dkim_selector_required") {
+    detailParts.push(t("settings-conversations.email.dkimSelectorRequired"));
+  }
   return (
     <>
       <SettingsRow
         title={<span className="font-mono">{domain.domain}</span>}
+        description={detailParts.length ? detailParts.join(" · ") : undefined}
         badge={
           <StatusBadge tone={tones[domain.status] ?? "neutral"}>
             {t(statusKeys[domain.status] ?? domain.status)}
@@ -85,25 +101,44 @@ export function DomainRows({ workspaceId, domain }: DomainRowsProps) {
       </SettingsRow>
       {domain.status === "verified"
         ? null
-        : domain.dnsRecords.map((record) => (
-            <SettingsRow
-              key={`${record.type}:${record.host}:${record.value}`}
-              className="ps-8"
-              title={
-                <span className="font-mono text-xs">
-                  {record.type} {record.host}
-                </span>
-              }
-              description={record.purpose}
-            >
-              <CopyField
-                label={t("settings-conversations.email.recordValue", {
-                  type: record.type,
-                })}
-                value={record.value}
-              />
-            </SettingsRow>
-          ))}
+        : domain.dnsRecords.map((record) => {
+            const hint =
+              record.check?.reason === "doubled-name"
+                ? `${record.purpose} · ${t("settings-conversations.email.doubledNameHint")}`
+                : record.purpose;
+            return (
+              <SettingsRow
+                key={`${record.type}:${record.host}:${record.value}`}
+                className="ps-8"
+                title={
+                  <span className="font-mono text-xs">
+                    {record.type} {record.host}
+                  </span>
+                }
+                description={hint}
+                badge={
+                  record.check ? (
+                    <StatusBadge tone={recordTone(record.check.state)}>
+                      {t(
+                        record.check.state === "found"
+                          ? "settings-conversations.email.recordFound"
+                          : record.check.state === "mismatch"
+                            ? "settings-conversations.email.recordMismatch"
+                            : "settings-conversations.email.recordMissing",
+                      )}
+                    </StatusBadge>
+                  ) : undefined
+                }
+              >
+                <CopyField
+                  label={t("settings-conversations.email.recordValue", {
+                    type: record.type,
+                  })}
+                  value={record.value}
+                />
+              </SettingsRow>
+            );
+          })}
     </>
   );
 }

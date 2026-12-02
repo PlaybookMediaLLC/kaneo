@@ -158,6 +158,10 @@ it.each([
   { visitorAnalytics: 1 },
   { visitorAnalytics: true, theme: null },
   { visitorAnalytics: true, launcherLabel: 42 },
+  { showPoweredBy: "false" },
+  { launcherIconUrl: 123 },
+  { brandName: true },
+  { logoUrl: {} },
   { position: "center" },
 ])("invalid config fails closed: %j", async (input) => {
   vi.stubGlobal(
@@ -170,4 +174,38 @@ it.each([
   expect(await fetchServerConfig("https://feedback.acme.com", "acme")).toEqual(
     {},
   );
+});
+
+it("parses white-label and launcher icon fields in serverConfigSchema (#95)", async () => {
+  const { serverConfigSchema } = await import("../src/core/config");
+  const parsed = serverConfigSchema.safeParse({
+    launcherIconUrl: "https://cdn.acme.com/icon.png",
+    brandName: "Acme",
+    logoUrl: "https://cdn.acme.com/logo.png",
+    showPoweredBy: false,
+  });
+  expect(parsed).toEqual({
+    success: true,
+    data: {
+      launcherIconUrl: "https://cdn.acme.com/icon.png",
+      brandName: "Acme",
+      logoUrl: "https://cdn.acme.com/logo.png",
+      showPoweredBy: false,
+    },
+  });
+  const nullable = serverConfigSchema.safeParse({
+    launcherIconUrl: null,
+    brandName: null,
+    logoUrl: null,
+    showPoweredBy: true,
+  });
+  expect(nullable).toEqual({
+    success: true,
+    data: {
+      launcherIconUrl: null,
+      brandName: null,
+      logoUrl: null,
+      showPoweredBy: true,
+    },
+  });
 });

@@ -16,6 +16,7 @@ type EmailShellProps = {
   brandName?: string;
   logoUrl?: string;
   logoAlt?: string;
+  hideDefaultMark?: boolean;
   children: React.ReactNode;
 };
 
@@ -27,9 +28,14 @@ export function EmailShell({
   brandName,
   logoUrl,
   logoAlt = "",
+  hideDefaultMark = false,
   children,
 }: EmailShellProps) {
   const instanceName = useContext(BrandNameContext);
+  const showMark = Boolean(logoUrl) || !hideDefaultMark;
+  const displayBrandName =
+    brandName !== undefined ? brandName : hideDefaultMark ? "" : instanceName;
+  const showHeader = showMark || displayBrandName.length > 0;
   return (
     <Html lang={lang} dir={dir}>
       <Head>
@@ -55,20 +61,26 @@ export function EmailShell({
           style={page}
         >
           <Container style={container}>
-            <Row style={brand}>
-              <Column style={markCell}>
-                <Img
-                  src={logoUrl ?? emailAsset("mark")}
-                  width="28"
-                  height="28"
-                  alt={logoAlt}
-                  style={mark}
-                />
-              </Column>
-              <Column className="k-text" style={wordmark}>
-                {brandName ?? instanceName}
-              </Column>
-            </Row>
+            {showHeader ? (
+              <Row style={brand}>
+                {showMark ? (
+                  <Column style={markCell}>
+                    <Img
+                      src={logoUrl ?? emailAsset("mark")}
+                      width="28"
+                      height="28"
+                      alt={logoAlt}
+                      style={mark}
+                    />
+                  </Column>
+                ) : null}
+                {displayBrandName ? (
+                  <Column className="k-text" style={wordmark}>
+                    {displayBrandName}
+                  </Column>
+                ) : null}
+              </Row>
+            ) : null}
             {children}
           </Container>
         </div>

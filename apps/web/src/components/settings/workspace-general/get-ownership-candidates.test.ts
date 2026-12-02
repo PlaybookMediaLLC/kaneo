@@ -27,4 +27,14 @@ describe("getOwnershipCandidates", () => {
       getOwnershipCandidates([members[0]], "u1").eligibleNewOwners,
     ).toEqual([]);
   });
+
+  it("handles comma-separated multi-role owner strings", () => {
+    const multiRoleMembers = [
+      { id: "m1", role: "owner,admin", userId: "u1" },
+      { id: "m2", role: "admin,member", userId: "u2" },
+    ];
+    const result = getOwnershipCandidates(multiRoleMembers, "u1");
+    expect(result.currentOwner?.id).toBe("m1");
+    expect(result.eligibleNewOwners.map((member) => member.id)).toEqual(["m2"]);
+  });
 });

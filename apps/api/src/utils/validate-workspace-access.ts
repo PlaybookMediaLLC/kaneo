@@ -8,12 +8,17 @@ type ValidateWorkspaceAccessOptions = {
   notFoundMessage?: string;
 };
 
+export type WorkspaceAccessResult = {
+  role: string | null;
+  isInstanceAdmin: boolean;
+};
+
 export async function validateWorkspaceAccess(
   userId: string,
   workspaceId: string,
   apiKeyId?: string,
   options: ValidateWorkspaceAccessOptions = {},
-): Promise<void> {
+): Promise<WorkspaceAccessResult> {
   if (apiKeyId) {
     const apiKey = await db
       .select()
@@ -48,14 +53,19 @@ export async function validateWorkspaceAccess(
     .where(eq(schema.userTable.id, userId))
     .limit(1);
 
-  const [workspace] = hasInstanceAdminRole(user?.role)
+  const isInstanceAdmin = hasInstanceAdminRole(user?.role);
+
+  const [workspace] = isInstanceAdmin
     ? await db
         .select({ archivedAt: schema.workspaceTable.archivedAt })
         .from(schema.workspaceTable)
         .where(eq(schema.workspaceTable.id, workspaceId))
         .limit(1)
     : await db
-        .select({ archivedAt: schema.workspaceTable.archivedAt })
+        .select({
+          archivedAt: schema.workspaceTable.archivedAt,
+          role: schema.workspaceUserTable.role,
+        })
         .from(schema.workspaceUserTable)
         .innerJoin(
           schema.workspaceTable,
@@ -77,4 +87,12 @@ export async function validateWorkspaceAccess(
   if (workspace.archivedAt) {
     throw workspaceArchivedError();
   }
+
+  return {
+    role:
+      "role" in workspace && typeof workspace.role === "string"
+        ? workspace.role
+        : null,
+    isInstanceAdmin,
+  };
 }

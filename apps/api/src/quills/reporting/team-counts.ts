@@ -14,6 +14,7 @@ import { conversations } from "../../database/quills/schema/conversation";
 import { feedbackSignals } from "../../database/quills/schema/feedback-signals";
 import { mergeSuggestions } from "../../database/quills/schema/merge-suggestions";
 import { posts } from "../../database/quills/schema/posts";
+import { verifiedReleases } from "../../database/quills/schema/releases";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { tickets } from "../../database/quills/schema/tickets";
 import { bothVisible } from "../assistant/suggestions";
@@ -37,7 +38,7 @@ const teamCounts = defineQuillsRoute({
   operationId: "getQuillsTeamCounts",
   summary: "Count the views of the teammate app",
   description:
-    "Open conversations assigned to the caller, unassigned, waiting for a team reply (the queue) and in total (test customers and spam not counted, as in the inbox counts); the posts of each live status in the active category, in position order, as `getQuillsPostFilterCounts` counts them; live tickets in an open status, as `listQuillsTickets` with `statusCategory=open`; pending merge suggestions whose two posts are visible to you; pending feedback signals that the autopilot list shows.",
+    "Open conversations assigned to the caller, unassigned, waiting for a team reply (the queue) and in total (test customers and spam not counted, as in the inbox counts); the posts of each live status in the active category, in position order, as `getQuillsPostFilterCounts` counts them; live tickets in an open status, as `listQuillsTickets` with `statusCategory=open`; pending merge suggestions whose two posts are visible to you; pending feedback signals that the autopilot list shows; draft verified releases waiting for approval.",
   action: "read",
   load: loadProjects,
   response: z.object({
@@ -48,6 +49,7 @@ const teamCounts = defineQuillsRoute({
     openTickets: count,
     pendingDuplicates: count,
     pendingSignals: count,
+    draftReleases: count,
     postStatuses: z
       .array(
         z.object({
@@ -119,6 +121,10 @@ const teamCounts = defineQuillsRoute({
       pendingSignals: await db.$count(
         feedbackSignals,
         and(eq(feedbackSignals.status, "pending"), readable),
+      ),
+      draftReleases: await db.$count(
+        verifiedReleases,
+        eq(verifiedReleases.status, "draft"),
       ),
       postStatuses: statuses.map((status) => ({
         ...status,

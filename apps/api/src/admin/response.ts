@@ -125,6 +125,10 @@ export const adminAuditLogEntrySchema = z
     targetLabel: z.string().nullable().openapi({
       description: "The target's name or email when the action happened.",
     }),
+    workspaceId: z.string().nullable().openapi({
+      description:
+        "Workspace id for workspace-scoped actions, or null for instance-wide actions.",
+    }),
     metadata: z.record(z.string(), z.unknown()).nullable(),
     ipAddress: z.string().nullable(),
     userAgent: z.string().nullable(),

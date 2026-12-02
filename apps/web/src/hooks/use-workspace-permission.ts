@@ -8,6 +8,7 @@ import getMyCapabilities from "@/fetchers/workspace/get-my-capabilities";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useGetActiveWorkspaceUser } from "@/hooks/queries/workspace-users/use-active-workspace-user";
 import { authClient } from "@/lib/auth-client";
+import { hasWorkspaceRole, isOwnerRole } from "@/lib/is-owner-role";
 
 export type PermissionLevel = "owner" | "admin" | "member";
 
@@ -68,6 +69,7 @@ export function useWorkspacePermission() {
       canCreateTasks: () => can.createTasks,
       canDeleteTasks: () => can.deleteTasks,
       canAssignTasks: () => can.assignTasks,
+      canCommentTasks: () => can.commentTasks,
       canCreateLabels: () => can.createLabels,
       canUpdateLabels: () => can.updateLabels,
       canDeleteLabels: () => can.deleteLabels,
@@ -78,6 +80,12 @@ export function useWorkspacePermission() {
       canManageTeam: () => can.manageTeam,
       canUpdateMembers: () => can.updateMembers,
       canRemoveMembers: () => can.removeMembers,
+      canReadRoles: () => can.readRoles,
+      canCreateRoles: () => can.createRoles,
+      canUpdateRoles: () => can.updateRoles,
+      canDeleteRoles: () => can.deleteRoles,
+      canReadSharedItems: () => can.readSharedItems,
+      canCommentSharedItems: () => can.commentSharedItems,
       // Escape hatch for ad-hoc permission checks (uncached). Prefer adding
       // a capability above.
       hasPermission: async (permissions: Record<string, string[]>) => {
@@ -100,8 +108,9 @@ export function useWorkspacePermission() {
     workspace: activeWorkspace,
     member: activeMember,
     role,
-    isOwner: role === "owner",
-    isAdmin: role === "owner" || role === "admin",
+    isOwner: isOwnerRole(role),
+    isAdmin: isOwnerRole(role) || hasWorkspaceRole(role, "admin"),
+    isLimitedCollaborator: hasWorkspaceRole(role, "limited_collaborator"),
     // True while the first capability fetch is in flight. Useful for hiding
     // action UI during the initial render instead of flashing it on then
     // off when the server check resolves. A failed check settles to

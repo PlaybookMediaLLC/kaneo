@@ -34,6 +34,7 @@ export function Composer({
   onBrowseHelp,
   offline = false,
   teamMember,
+  brandName,
   attachmentsEnabled = false,
   attachmentReset,
   onFilesChange,
@@ -58,6 +59,7 @@ export function Composer({
   onBrowseHelp?: () => void;
   offline?: boolean;
   teamMember?: WidgetPerson;
+  brandName?: string;
   attachmentsEnabled?: boolean;
   attachmentReset?: number;
   onFilesChange?: (files: readonly File[]) => void;
@@ -135,7 +137,7 @@ export function Composer({
     >
       {kind === "message" && (
         <div className="qb-conversation-intro">
-          <Avatar {...(teamMember ?? { name: "Quills" })} />
+          <Avatar {...(teamMember ?? { name: brandName || t("Support") })} />
           <h1>{t("What can we help you with?")}</h1>
           <p id={`${fieldId}-hint`}>
             {t("Ask a question or share what you need.")}

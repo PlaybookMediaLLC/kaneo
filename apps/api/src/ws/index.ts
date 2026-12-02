@@ -11,6 +11,7 @@ import {
   apikeyTable,
   projectTable,
   sessionTable,
+  taskShareTable,
   userTable,
   workspaceUserTable,
 } from "../database/schema";
@@ -369,6 +370,7 @@ export async function initializeWebSocketAdapter() {
           recheckLocalProjectAccess(),
           recheckLocalSessions(),
           recheckLocalApiKeys(),
+          recheckLocalSharedItems(),
         ]);
       },
     );
@@ -620,6 +622,35 @@ export async function revokeApiKeyConnections(
  * Immediately close workspace project sockets and notify user sockets on every API instance
  * when a member's workspace role or custom role permissions change (#306).
  */
+function recheckLocalSharedItems() {
+  const payload = JSON.stringify({ type: "SHARED_ITEMS_SYNC_REQUIRED" });
+  for (const connections of userConnections.values()) {
+    for (const { ws } of connections) {
+      try {
+        ws.send(payload);
+      } catch {
+        /* Already closed. */
+      }
+    }
+  }
+}
+
+export async function revokeItemShare(
+  userId: string,
+  workspaceId: string,
+  itemType: "task" | "post" | "ticket" | "conversation",
+  itemId: string,
+) {
+  const message = {
+    type: "ITEM_SHARE_REVOKED",
+    workspaceId,
+    itemType,
+    itemId,
+  };
+  deliverToLocalUserConnections(userId, message);
+  await revocationDelivery?.send({ userId, message, origin: INSTANCE_ID });
+}
+
 export async function revokeWorkspaceRoleChange(
   userId: string,
   workspaceId: string,
@@ -1195,6 +1226,27 @@ subscribeToEvent<{
   else broadcastToProject(projectId, message, initiatorId);
 });
 
+async function fanoutSharedTaskUpdate(
+  taskId: string,
+  eventType: ProjectBroadcastMessage["type"],
+) {
+  const shares = await db
+    .select({
+      userId: taskShareTable.userId,
+      workspaceId: taskShareTable.workspaceId,
+    })
+    .from(taskShareTable)
+    .where(eq(taskShareTable.taskId, taskId));
+  for (const share of shares) {
+    broadcastToUser(share.userId, {
+      type: "SHARED_TASK_UPDATED",
+      workspaceId: share.workspaceId,
+      taskId,
+      eventType,
+    });
+  }
+}
+
 for (const eventName of taskUpdateEvents) {
   subscribeToEvent<TaskEvent>(eventName, async (data, options) => {
     const { projectId, initiatorId } = data;
@@ -1253,6 +1305,9 @@ for (const eventName of taskUpdateEvents) {
     if (options?.requireDelivery)
       await publishRequiredProjectBroadcast(message, initiatorId);
     else broadcastToProject(projectId, message, initiatorId);
+    void fanoutSharedTaskUpdate(taskId, type).catch((error) => {
+      console.error("Failed to fan out shared task update:", error);
+    });
     if (eventName === "task.status_changed" && !data.skipSubtaskParentRefresh) {
       refreshParentBoards(await getSubtaskParentProjects([taskId]), projectId);
     } else if (eventName === "task-relation.deleted" && data.sourceTaskId) {

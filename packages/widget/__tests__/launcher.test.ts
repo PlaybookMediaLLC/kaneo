@@ -254,3 +254,64 @@ describe("launcher contained in a root", () => {
     ).toBeNull();
   });
 });
+
+describe("launcher setIcon (#95)", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("renders a safe raster img with referrerPolicy=no-referrer and restores SVG on null or error", () => {
+    const l = make();
+    expect(l.el.querySelector("svg")).not.toBeNull();
+    expect(l.el.querySelector("img")).toBeNull();
+
+    l.setIcon("https://cdn.acme.com/launcher.png");
+    const img = l.el.querySelector("img") as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(l.el.querySelector("svg")).toBeNull();
+    expect(img?.src).toBe("https://cdn.acme.com/launcher.png");
+    expect(img?.alt).toBe("");
+    expect(img?.getAttribute("aria-hidden")).toBe("true");
+    expect(img?.referrerPolicy).toBe("no-referrer");
+    expect(img?.style.width).toBe("22px");
+    expect(img?.style.height).toBe("22px");
+
+    // Image load failure falls back cleanly to the SVG icon.
+    img?.dispatchEvent(new Event("error"));
+    expect(l.el.querySelector("img")).toBeNull();
+    expect(l.el.querySelector("svg")).not.toBeNull();
+
+    // Relative paths and localhost http URLs are allowed; null restores SVG.
+    l.setIcon("/assets/icon.png");
+    expect(l.el.querySelector("img")?.getAttribute("src")).toBe(
+      "/assets/icon.png",
+    );
+    l.setIcon("http://localhost:3000/icon.png");
+    expect(l.el.querySelector("img")?.src).toBe(
+      "http://localhost:3000/icon.png",
+    );
+    l.setIcon("http://127.0.0.1:8787/icon.png");
+    expect(l.el.querySelector("img")?.src).toBe(
+      "http://127.0.0.1:8787/icon.png",
+    );
+    l.setIcon(null);
+    expect(l.el.querySelector("img")).toBeNull();
+    expect(l.el.querySelector("svg")).not.toBeNull();
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "data:image/svg+xml,<svg onload=alert(1)>",
+    "http://evil.example/icon.png",
+    "//evil.example/icon.png",
+    "/\\evil.example/icon.png",
+    "   ",
+  ])("rejects unsafe or invalid icon URL and restores SVG: %s", (badUrl) => {
+    const l = make();
+    l.setIcon("https://cdn.acme.com/valid.png");
+    expect(l.el.querySelector("img")).not.toBeNull();
+    l.setIcon(badUrl);
+    expect(l.el.querySelector("img")).toBeNull();
+    expect(l.el.querySelector("svg")).not.toBeNull();
+  });
+});

@@ -28,6 +28,7 @@ import quills from "./quills";
 import search from "./search";
 import slackIntegration from "./slack-integration";
 import task from "./task";
+import { sharedTaskRoutes } from "./task/shared-tasks";
 import taskRelation from "./task-relation";
 import tangledIntegration from "./tangled-integration";
 import telegramIntegration from "./telegram-integration";
@@ -44,6 +45,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
   const projectApi = api.route("/project", project);
   const calendarFeedApi = api.route("/calendar-feed", calendarFeed);
   const taskApi = api.route("/task", task);
+  const sharedApi = api.route("/shared", sharedTaskRoutes);
   const columnApi = api.route("/column", column);
   const activityApi = api.route("/activity", activity);
   const commentApi = api.route("/comment", comment);
@@ -119,6 +121,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     projectApi,
     calendarFeedApi,
     taskApi,
+    sharedApi,
     columnApi,
     activityApi,
     commentApi,

@@ -18,6 +18,7 @@ import {
 } from "../portal/feedback/attachments";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import type { TypeId } from "@kaneo/ids";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import {
   apiRouter,
   pagingNumber,
@@ -376,6 +377,7 @@ const getPost = defineQuillsRoute({
   operationId: "getQuillsPost",
   summary: "Get a feedback post",
   action: "read",
+  allowItemScoped: "read",
   params: postParams,
   response: postSchema.extend({
     hasVoted: z.boolean(),
@@ -389,8 +391,23 @@ const getPost = defineQuillsRoute({
   responseDescription: "Post",
   errors,
   load: loadProjects,
-  handler: async ({ db, actor, params, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    params,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     // Votes count on the post a merged post points to, as the vote routes store them.
     const voted = await db
       .select({ id: postVotes.id })

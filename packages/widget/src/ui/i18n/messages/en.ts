@@ -278,6 +278,7 @@ export const en = {
   "Connecting you with the team…": "Connecting you with the team…",
   "Could not connect to a person. Please try again.":
     "Could not connect to a person. Please try again.",
+  Support: "Support",
 } as const;
 
 export type MessageKey = keyof typeof en;

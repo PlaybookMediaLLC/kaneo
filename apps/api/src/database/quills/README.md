@@ -5,13 +5,15 @@ Imported from `quackback/packages/db/src` at source commit `42ef2e01b2b48db87f1a
 ## Ownership and identity
 
 Kaneo owns authentication, user accounts, workspaces, membership and workspace
-access. All 160 feature tables live in PostgreSQL schema `quills`.
+access. All 185 feature tables live in PostgreSQL schema `quills`.
 Every table has a text `workspace_id` referencing Kaneo's workspace. Domain IDs
 retain their UUID-backed TypeID representation. Keys, unique constraints and
-feature foreign keys include workspace ownership. Nullable composite foreign
-keys clear only the optional reference, never the workspace discriminator.
-One unique index is global on purpose: `custom_domains_domain_unique` keeps a
-custom domain in one workspace. Row security does not filter a unique index.
+feature foreign keys include workspace ownership. Two unique indexes are global
+on purpose: `custom_domains_domain_unique` keeps a custom portal/help-center
+domain in one workspace, and `email_sending_domains_verified_domain_unique`
+(`email_sending_domains (domain) WHERE status = 'verified'`) keeps a verified
+custom email sending domain in at most one workspace. Row security does not
+filter a unique index.
 
 Teammate actors in `principal` link directly to Kaneo through `kaneo_user_id`.
 Membership creation and existing-member migration provision these actors atomically.
@@ -135,9 +137,12 @@ Quills-specific portal branding remains separate configuration.
 Managed Quills uploads use Kaneo's configured storage provider and its existing
 verified-upload/object-lock protocol. Originals must be registered in `files` or
 the relevant document/export table; arbitrary remote URLs are not storage keys.
-The lifecycle tracks originals, file/message previews, avatars, portal branding,
-assistant documents and exports. Removing or replacing a reference queues cleanup
-in the same transaction. Workspace deletion also collects these keys through the
+The lifecycle tracks originals, file/message previews, avatars, portal branding
+(including `settings.widget_icon_key` for raster-only custom widget launcher
+icons added in migration `0069_widget_icon_and_sending_domains`, indexed via
+`settings_widget_icon_key_lookup_idx` and registered in all four storage SQL
+functions and `STORAGE_FIELDS.settings`), assistant documents and exports.
+Removing or replacing a reference queues cleanup in the same transaction. Workspace deletion also collects these keys through the
 existing deletion flow. The cleanup worker retains any object still referenced by
 either Kaneo or Quills, including another workspace.
 
@@ -307,7 +312,15 @@ handlers when those features are connected.
 
 Two operations queues run requested work after commit. `quills.domain_check` looks up the
 TXT record of a stored custom domain (five-second cap) and activates the domain when the
-record holds its value. `quills.wipe` deletes a workspace's Quills feature data in one
+record holds its value. It also verifies custom email sending domains in
+`email_sending_domains` (migration `0069_widget_icon_and_sending_domains`, adding
+`dkim_selector`, `provider`, `provider_region`, `provider_ref`, `failure_reason`, and
+`failing_since`): every domain requires per-row ownership proof via `_quills-mail.<domain>`
+TXT before AWS SES Easy DKIM or DNS-only/SMTP SPF+DKIM checks can mark it `verified`.
+`quills.runnable_workspaces` includes both pending sending domains and periodic re-checks
+of `verified` domains, automatically demoting a domain back to the platform sender
+(`verified_at = NULL`) after 24 hours of answered DNS failures while tolerating transient
+DNS timeouts. `quills.wipe` deletes a workspace's Quills feature data in one
 transaction; a failure, or a lease that another worker took, rolls the whole wipe back for
 the retry. The wipe keeps settings, the seeded catalogues, teammate actors, custom domains,
 the outbox, the delivery ledger and audit history; it deletes all other Quills data,
@@ -387,8 +400,12 @@ Targets must contain no feature data beyond initialized defaults and canonical
 staff actors. Imports hold an exclusive workspace lock, defer foreign keys until
 all rows are present, and commit atomically. Dry runs execute the complete import
 then roll back. Canonical profiles, workspace metadata and shared rosters are
-reapplied. Runtime jobs, sessions, API keys, outbox history and other ephemeral
-tables listed in `omittedTables` are excluded. The translation cache
+reapplied. Runtime jobs, sessions, API keys, outbox history, `item_shares`, and
+other ephemeral tables listed in `omittedTables` are excluded. `channel_accounts.config`
+is redacted on export, and imported `email_sending_domains` rows are reset to
+`status = 'pending'` (`verified_at = null`, provider metadata cleared) so ownership
+must be re-verified on the target workspace without colliding with
+`email_sending_domains_verified_domain_unique`. The translation cache
 `content_translations` is excluded too: the target translates again on request.
 The Teach-the-AI review state (`ai_knowledge_suggestions`, `ai_knowledge_questions`,
 `ai_knowledge_sources`) is excluded: approved knowledge already transfers as assistant snippets.
@@ -573,11 +590,39 @@ All entries are workspace-owned, including per-workspace reference catalogues.
 | `visitor_stats_daily` | `visitor-analytics.ts` |
 | `visitor_top_stats` | `visitor-analytics.ts` |
 | `webhooks` | `webhooks.ts` |
+| `webhook_deliveries` | `webhooks.ts` |
 | `workflows` | `workflows.ts` |
 | `workflow_runs` | `workflows.ts` |
 | `workflow_run_events` | `workflows.ts` |
 | `workflow_versions` | `workflows.ts` |
 | `workspace_assistant_threads` | `workspace-assistant.ts` |
+| `agent_decline_topics` | `agent-guardrails.ts` |
+| `ai_eval_runs` | `agent-guardrails.ts` |
+| `assistant_draft_replies` | `agent-guardrails.ts` |
+| `github_agent_intake_configs` | `agent-intake.ts` |
+| `github_agent_intake_runs` | `agent-intake.ts` |
+| `brands` | `brands.ts` |
+| `email_templates` | `brands.ts` |
+| `changelog_scope_reads` | `changelog-engagement.ts` |
+| `contact_identities` | `contact-identities.ts` |
+| `contact_merges` | `contact-identities.ts` |
+| `conversation_followers` | `conversation.ts` |
+| `request_access_links` | `conversation.ts` |
+| `export_schedules` | `export-runs.ts` |
+| `item_shares` | `item-shares.ts` |
+| `kb_article_links` | `kb.ts` |
+| `kb_search_synonyms` | `kb.ts` |
+| `portal_invites` | `portal-invites.ts` |
+| `post_updates` | `post-updates.ts` |
+| `privacy_requests` | `privacy.ts` |
+| `retention_policies` | `privacy.ts` |
+| `support_daily_stats` | `privacy.ts` |
+| `verified_releases` | `releases.ts` |
+| `ticket_posts` | `releases.ts` |
+| `release_notifications` | `releases.ts` |
+| `spam_blocks` | `spam-blocks.ts` |
+| `support_merge_records` | `support-merges.ts` |
+
 
 ## AI provider
 

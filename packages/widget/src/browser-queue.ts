@@ -59,22 +59,15 @@ const served =
   /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js(?:[?#]|$)/.exec(
     scriptEl?.src ?? "",
   );
-const rawDataUrl = (
-  scriptEl?.dataset.quillsInstanceUrl ||
-  scriptEl?.dataset.instanceUrl ||
-  ""
-).trim();
+const ds = scriptEl?.dataset;
+const rawDataUrl = (ds?.quillsInstanceUrl || ds?.instanceUrl || "").trim();
 const resolvedData = rawDataUrl
   ? parseHttp(rawDataUrl, rawDataUrl.startsWith("/"))
   : null;
 const dataUrl = resolvedData
   ? `${resolvedData.origin}${resolvedData.pathname.replace(/\/+$/, "")}`
   : undefined;
-const rawWorkspace = (
-  scriptEl?.dataset.quillsWorkspace ||
-  scriptEl?.dataset.workspace ||
-  ""
-).trim();
+const rawWorkspace = (ds?.quillsWorkspace || ds?.workspace || "").trim();
 const dataWorkspace = isWorkspaceRef(rawWorkspace) ? rawWorkspace : undefined;
 const scriptOrigin =
   !dataUrl && !served && dataWorkspace && scriptEl?.src

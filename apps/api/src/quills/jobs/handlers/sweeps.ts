@@ -35,6 +35,7 @@ import { recordQuillsChange } from "../../events";
 import { requireClosable, setStatus } from "../../support/conversation-ops";
 import { readReopenPolicy } from "../../support/support-settings";
 import { queueWeeklyDigests } from "./digest";
+import { queueDueSendingDomainChecks } from "./sending-domain-check";
 
 // Timed work that the earlier slices store but nothing ran. quills.runnable_workspaces (migration
 // 0013) lists a workspace when one of these is due; its predicates match the queries below.
@@ -636,6 +637,10 @@ const SWEEPS = [
   // RFC 0003: the weekly digest. quills.runnable_workspaces lists a workspace until its digest
   // of the last week is done (migration 0027).
   (db: Database) => queueWeeklyDigests(db),
+  // M6-03 (#95): check pending sending domains and re-check verified domains every 24h.
+  async (db: Database) => {
+    await queueDueSendingDomainChecks(db);
+  },
 ];
 
 /**

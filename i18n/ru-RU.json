@@ -10,7 +10,8 @@
 			"markAllRead": "Отметить все как прочитанные",
 			"remove": "Убрать",
 			"reset": "Сбросить",
-			"filter": "Фильтр"
+			"filter": "Фильтр",
+			"retry": "Retry"
 		},
 		"a11y": {
 			"toggleSidebar": "Переключить боковую панель"
@@ -888,7 +889,37 @@
 				"dialogTitle": "Передать права владельца?",
 				"dialogDescription": "{{name}} станет единственным владельцем рабочей области {{workspace}}. Вы сохраните права администратора, но потеряете возможности владельца, такие как удаление рабочей области или её повторная передача.",
 				"transferring": "Передача…",
-				"confirm": "Передать права владельца"
+				"confirm": "Передать права владельца",
+				"acceptButton": "Accept ownership",
+				"acceptedToast": "You are now the owner of {{workspace}}",
+				"acceptError": "Failed to accept ownership transfer",
+				"accepting": "Accepting…",
+				"adminRoleNote": "After confirmation, you'll become an admin (keeping billing access until your role changes) and any workspace app keys you created will be revoked.",
+				"apiKeysEmpty": "You have no active API keys.",
+				"apiKeysHeading": "Your active API keys ({{count}})",
+				"apiKeysKeyFallback": "Unnamed key",
+				"apiKeysLastUsed": "Last used {{date}}",
+				"apiKeysNeverUsed": "Never used",
+				"bannerDescription": "{{name}} wants to transfer ownership of {{workspace}} to you. Accepting makes you the workspace owner and demotes them to admin. Expires {{expiresAt}}.",
+				"bannerTitle": "Ownership transfer pending",
+				"cancelButton": "Cancel transfer",
+				"canceledToast": "Ownership transfer canceled",
+				"cancelError": "Failed to cancel ownership transfer",
+				"canceling": "Canceling…",
+				"copiedLink": "Confirmation link copied",
+				"copyLink": "Copy confirmation link",
+				"copyLinkError": "Couldn't copy confirmation link",
+				"declineButton": "Decline",
+				"declinedToast": "Ownership transfer declined",
+				"declineError": "Failed to decline ownership transfer",
+				"declining": "Declining…",
+				"initiatedNoEmailToast": "Ownership transfer requested. Email isn't configured, so copy and share the confirmation link.",
+				"initiatedToast": "Ownership transfer requested",
+				"pendingStatusDescription": "Waiting for {{name}} to confirm ownership of {{workspace}}. Expires {{expiresAt}}.",
+				"pendingStatusRevokeTokens": "Your personal API keys will be revoked when accepted.",
+				"pendingStatusTitle": "Pending ownership transfer",
+				"revokeTokensHint": "Personal API keys work across all your workspaces. Check this to delete them automatically on acceptance.",
+				"revokeTokensLabel": "Revoke all my personal API keys when transfer completes"
 			},
 			"ownershipSubtitle": "Это видит только владелец.",
 			"ownershipTitle": "Владение"
@@ -1344,7 +1375,8 @@
 				"invitation": "Приглашения",
 				"team": "Команды",
 				"ac": "Роли и права",
-				"quills": "Quills"
+				"quills": "Quills",
+				"shared_item": "Shared items"
 			},
 			"permissions": {
 				"project": {
@@ -1371,24 +1403,28 @@
 				},
 				"task": {
 					"create": {
-						"label": "Создание",
-						"description": "Может создавать задачи"
+						"label": "Create",
+						"description": "Can create tasks"
 					},
 					"read": {
-						"label": "Просмотр",
-						"description": "Может просматривать задачи"
+						"label": "Read",
+						"description": "Can view tasks"
 					},
 					"update": {
-						"label": "Изменение",
-						"description": "Может редактировать задачи"
+						"label": "Update",
+						"description": "Can edit tasks"
 					},
 					"delete": {
-						"label": "Удаление",
-						"description": "Может удалять задачи"
+						"label": "Delete",
+						"description": "Can delete tasks"
 					},
 					"assign": {
-						"label": "Назначение",
-						"description": "Может назначать задачи участникам"
+						"label": "Assign",
+						"description": "Can assign tasks to members"
+					},
+					"comment": {
+						"description": "Post, edit, and delete own comments on tasks without broader task edit permissions.",
+						"label": "Comment"
 					}
 				},
 				"label": {
@@ -1517,6 +1553,16 @@
 					"comment_internal": {
 						"description": "Add internal notes and @mention teammates without sending external customer replies.",
 						"label": "Comment internally"
+					}
+				},
+				"shared_item": {
+					"comment": {
+						"description": "Post comments and internal notes on explicitly shared items.",
+						"label": "Comment on shared items"
+					},
+					"read": {
+						"description": "View tasks, feedback posts, tickets, and conversations explicitly shared with this member.",
+						"label": "View shared items"
 					}
 				}
 			},
@@ -2662,7 +2708,82 @@
 				"webhookDeleted": "Вебхук удалён",
 				"webhookSecretRotated": "Секрет подписи вебхука заменён",
 				"webhookUpdated": "Вебхук обновлён",
-				"pluginDataPurged": "Данные плагина удалены"
+				"pluginDataPurged": "Данные плагина удалены",
+				"apiKeyCreated": "Created an API key",
+				"feedbackAiProviderKeysUpdated": "Updated AI provider keys",
+				"feedbackApiKeyCreated": "Created app API key",
+				"feedbackApiKeyRevoked": "Revoked app API key",
+				"feedbackAppUpdated": "Updated workspace app",
+				"feedbackBoardCreated": "Created feedback board",
+				"feedbackBoardDeleted": "Deleted feedback board",
+				"feedbackBoardProjectLinked": "Linked board to project",
+				"feedbackBoardProjectUnlinked": "Unlinked board from project",
+				"feedbackBoardSettingsUpdated": "Updated board settings",
+				"feedbackBoardUpdated": "Updated feedback board",
+				"feedbackBrandUpdated": "Updated brand settings",
+				"feedbackCommentApproved": "Approved feedback comment",
+				"feedbackCommentDeleted": "Deleted feedback comment",
+				"feedbackCommentRejected": "Rejected feedback comment",
+				"feedbackCompanyImported": "Imported companies",
+				"feedbackConnectorChanged": "Updated assistant connector",
+				"feedbackConversationMerged": "Merged conversation",
+				"feedbackConversationMergeUndone": "Undid conversation merge",
+				"feedbackDomainUpdated": "Updated custom domain",
+				"feedbackExportCompleted": "Completed data export",
+				"feedbackExportDownloaded": "Downloaded data export",
+				"feedbackExportRequested": "Requested data export",
+				"feedbackExportScheduleDeleted": "Deleted export schedule",
+				"feedbackExportScheduleUpdated": "Updated export schedule",
+				"feedbackImportCompleted": "Completed data import",
+				"feedbackImportRequested": "Requested data import",
+				"feedbackIntegrationChannelChanged": "Updated integration channel",
+				"feedbackIntegrationConnected": "Connected integration",
+				"feedbackIntegrationCredentialsChanged": "Updated integration credentials",
+				"feedbackIntegrationDeleted": "Removed integration",
+				"feedbackIntegrationStatusSyncChanged": "Updated integration status sync",
+				"feedbackIntegrationSyncRecovered": "Recovered integration sync",
+				"feedbackIntegrationUpdated": "Updated integration",
+				"feedbackModerationSettingsUpdated": "Updated moderation settings",
+				"feedbackPortalInviteRevoked": "Canceled portal invitation",
+				"feedbackPortalInviteSent": "Sent portal invitation",
+				"feedbackPostApproved": "Approved feedback post",
+				"feedbackPostDeleted": "Deleted feedback post",
+				"feedbackPostMerged": "Merged feedback post",
+				"feedbackPostRejected": "Rejected feedback post",
+				"feedbackPostUnmerged": "Unmerged feedback post",
+				"feedbackPostVisibilityChanged": "Changed feedback post visibility",
+				"feedbackPrivacyExportCompleted": "Completed privacy data export",
+				"feedbackPrivacyExportDownloaded": "Downloaded privacy data export",
+				"feedbackPrivacyExportRequested": "Requested privacy data export",
+				"feedbackSendingDomainUpdated": "Updated email sending domain",
+				"feedbackSettingsUpdated": "Updated feedback settings",
+				"feedbackSpamBlockCreated": "Created spam block",
+				"feedbackSpamBlockDeleted": "Deleted spam block",
+				"feedbackStatusCreated": "Created feedback status",
+				"feedbackStatusDeleted": "Deleted feedback status",
+				"feedbackStatusUpdated": "Updated feedback status",
+				"feedbackSubscribersExported": "Exported status subscribers",
+				"feedbackSubscribersImported": "Imported subscribers",
+				"feedbackTicketMerged": "Merged ticket",
+				"feedbackTicketMergeUndone": "Undid ticket merge",
+				"feedbackTranscriptExported": "Exported conversation transcript",
+				"feedbackUserBlocked": "Blocked portal user",
+				"feedbackUserMerged": "Merged contact",
+				"feedbackUserMergeUndone": "Undid contact merge",
+				"feedbackUserUnblocked": "Unblocked portal user",
+				"feedbackWebhookCreated": "Created feedback webhook",
+				"feedbackWebhookDeleted": "Deleted feedback webhook",
+				"feedbackWebhookSecretRotated": "Rotated feedback webhook secret",
+				"feedbackWebhookUpdated": "Updated feedback webhook",
+				"feedbackWidgetInstallCodeMinted": "Created widget install code",
+				"feedbackWidgetInstallCodeRedeemed": "Redeemed widget install code",
+				"feedbackWidgetSecretRead": "Viewed widget secret",
+				"feedbackWidgetSecretRotated": "Rotated widget secret",
+				"feedbackWorkspaceImported": "Imported workspace data",
+				"workspaceOwnerTransferAccepted": "Accepted workspace ownership transfer",
+				"workspaceOwnerTransferCanceled": "Canceled workspace ownership transfer",
+				"workspaceOwnerTransferDeclined": "Declined workspace ownership transfer",
+				"workspaceOwnerTransferInitiated": "Requested workspace ownership transfer"
 			},
 			"categories": {
 				"all": "Все действия",
@@ -2673,7 +2794,8 @@
 				"email": "Электронная почта",
 				"role": "Роли",
 				"instance": "Настройки экземпляра",
-				"webhook": "Вебхуки"
+				"webhook": "Вебхуки",
+				"feedback": "Feedback"
 			},
 			"categoryLabel": "Фильтр по категории",
 			"clearFilter": "Показать все действия",
@@ -2697,7 +2819,8 @@
 				"sessionCount_one": "{{count}} сеанс",
 				"sessionCount_other": "{{count}} сеанса",
 				"workspaceContents": "Участников: {{members}}, проектов: {{projects}}",
-				"permissionsChanged": "Прав добавлено: {{added}}, удалено: {{removed}}"
+				"permissionsChanged": "Прав добавлено: {{added}}, удалено: {{removed}}",
+				"moderationApproval": "Approval mode: {{mode}}"
 			},
 			"directoryTitle": "Записанные действия",
 			"emptyTitle": "В журнале пока нет действий",
@@ -2719,7 +2842,31 @@
 				"workspace": "Рабочая область",
 				"role": "Роль",
 				"instance": "Экземпляр",
-				"webhook": "Вебхук"
+				"webhook": "Вебхук",
+				"apiKey": "API key",
+				"app": "App",
+				"assistantConnector": "Assistant connector",
+				"board": "Board",
+				"brand": "Brand",
+				"comment": "Comment",
+				"contactMerge": "Contact merge",
+				"conversation": "Conversation",
+				"customDomain": "Custom domain",
+				"exportRun": "Export",
+				"exportSchedule": "Export schedule",
+				"importRun": "Import",
+				"integration": "Integration",
+				"integrationSync": "Integration sync",
+				"portalInvite": "Portal invitation",
+				"post": "Feedback post",
+				"principal": "Customer",
+				"privacyRequest": "Privacy request",
+				"sendingDomain": "Sending domain",
+				"settings": "Settings",
+				"spamBlock": "Spam rule",
+				"status": "Status",
+				"supportMerge": "Support merge",
+				"ticket": "Ticket"
 			},
 			"title": "Журнал аудита",
 			"unknownActor": "Неизвестно"
@@ -3063,6 +3210,11 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"workspaceSettings": {
+			"transfer": {
+				"switchWorkspaceError": "Could not switch to the requested workspace."
+			}
 		}
 	},
 	"navigation": {
@@ -4181,6 +4333,21 @@
 			"durationSeconds": "{{seconds, number}} с",
 			"durationMinutes": "{{minutes, number}} мин",
 			"durationHoursMinutes": "{{hours, number}} ч {{minutes, number}} мин"
+		},
+		"share": {
+			"add": "Share",
+			"added": "Task shared with member",
+			"button": "Share",
+			"description": "Grant a limited collaborator or teammate access to view and comment on this task.",
+			"empty": "Not shared with any individual members yet.",
+			"error": "Failed to share task",
+			"revokeAria": "Revoke access",
+			"revoked": "Share revoked",
+			"revokeError": "Failed to revoke share",
+			"selectMember": "Select a workspace member",
+			"title": "Share task",
+			"loadError": "Could not load task shares.",
+			"loading": "Loading…"
 		}
 	},
 	"invitations": {
@@ -4358,7 +4525,8 @@
 			"admin": "Администратор",
 			"member": "Участник",
 			"viewer": "Наблюдатель",
-			"collaborator": "Collaborator"
+			"collaborator": "Collaborator",
+			"limited_collaborator": "Limited collaborator (free)"
 		},
 		"members": {
 			"pageTitle": "Участники",
@@ -4382,7 +4550,9 @@
 			"error": "Не удалось пригласить участника команды",
 			"createdTitle": "Приглашение создано",
 			"shareLinkDescription": "Поделитесь этой ссылкой с {{email}}, чтобы этот пользователь мог присоединиться к рабочей области.",
-			"done": "Готово"
+			"done": "Готово",
+			"limitedCollaboratorHint": "Free seat with access only to tasks, posts, tickets, and conversations explicitly shared with them.",
+			"roleLabel": "Role"
 		},
 		"membersTable": {
 			"emptyTitle": "Участников команды пока нет",
@@ -4409,7 +4579,8 @@
 			"cancelInviteError": "Не удалось отменить приглашение",
 			"ariaInvitationActions": "Действия с приглашением",
 			"roleUpdateSuccess": "Роль обновлена",
-			"roleUpdateError": "Не удалось обновить роль"
+			"roleUpdateError": "Не удалось обновить роль",
+			"changeRoleAria": "Role for {{name}}"
 		},
 		"projectAccess": {
 			"allProjects": "Все проекты",
@@ -4433,6 +4604,18 @@
 			"updateSuccess": "Доступ к проектам обновлён",
 			"archived": "В архиве",
 			"allProjectsUnavailable": "Ваш собственный доступ ограничен, поэтому вы можете открыть доступ только к выбранным проектам."
+		},
+		"sharedWithMe": {
+			"conversationsHeading": "Conversations",
+			"empty": "Nothing has been shared with you in this workspace yet.",
+			"pageTitle": "Shared with me",
+			"postsHeading": "Feedback posts",
+			"subtitle": "Tasks, feedback posts, tickets, and conversations explicitly shared with you in this workspace.",
+			"tasksHeading": "Tasks",
+			"ticketsHeading": "Support tickets",
+			"title": "Shared with me",
+			"error": "Could not load items shared with you.",
+			"loading": "Loading shared items…"
 		}
 	},
 	"publicProject": {

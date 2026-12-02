@@ -13,8 +13,10 @@ import {
   conversations,
 } from "../../database/quills/schema/conversation";
 import { files } from "../../database/quills/schema/files";
+import { postComments } from "../../database/quills/schema/posts";
 import { tickets } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import {
   createDownload,
   filePurposes,
@@ -201,12 +203,66 @@ async function assertFileVisible(
   }
 }
 
+async function assertSharedFileVisible(
+  db: Database,
+  row: {
+    messageId: typeof files.$inferSelect.messageId;
+    postId: typeof files.$inferSelect.postId;
+    commentId: typeof files.$inferSelect.commentId;
+  },
+  kaneoUserId: string,
+) {
+  if (row.postId) {
+    await assertQuillsItemShare(db, kaneoUserId, "post", row.postId);
+    return;
+  }
+  if (row.commentId) {
+    const [comment] = await db
+      .select({ postId: postComments.postId })
+      .from(postComments)
+      .where(eq(postComments.id, row.commentId))
+      .limit(1);
+    if (!comment) throw new HTTPException(404, { message: "File not found" });
+    await assertQuillsItemShare(db, kaneoUserId, "post", comment.postId);
+    return;
+  }
+  if (row.messageId) {
+    const [msg] = await db
+      .select({
+        conversationId: conversationMessages.conversationId,
+        ticketId: conversationMessages.ticketId,
+        sendStatus: conversationMessages.sendStatus,
+      })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.id, row.messageId))
+      .limit(1);
+    if (!msg || msg.sendStatus !== "sent") {
+      throw new HTTPException(404, { message: "File not found" });
+    }
+    if (msg.conversationId) {
+      await assertQuillsItemShare(
+        db,
+        kaneoUserId,
+        "conversation",
+        msg.conversationId,
+      );
+      return;
+    }
+    if (msg.ticketId) {
+      await assertQuillsItemShare(db, kaneoUserId, "ticket", msg.ticketId);
+      return;
+    }
+  }
+  throw new HTTPException(404, { message: "File not found" });
+}
+
 const getFile = defineQuillsRoute({
   method: "get",
   path: "/files/{fileId}",
   operationId: "getQuillsFile",
   summary: "Get a file and a short-lived download URL",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: fileParams,
   response: file.extend({
@@ -215,13 +271,14 @@ const getFile = defineQuillsRoute({
   }),
   responseDescription: "File",
   errors: notFound,
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const [row] = await db
       .select({
         ...fileFields,
@@ -235,7 +292,17 @@ const getFile = defineQuillsRoute({
       .where(live(params.fileId))
       .limit(1);
     if (!row) throw new HTTPException(404, { message: "File not found" });
-    await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    if (isLimitedCollaborator) {
+      await assertSharedFileVisible(db, row, actor.userId);
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    }
     const {
       storageKey,
       messageId: _m,

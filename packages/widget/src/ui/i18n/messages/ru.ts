@@ -289,6 +289,7 @@ const ru: Catalog = {
   "Connecting you with the team…": "Соединяем с командой…",
   "Could not connect to a person. Please try again.":
     "Не удалось связаться с оператором. Попробуйте ещё раз.",
+  Support: "Поддержка",
 };
 
 export default ru;

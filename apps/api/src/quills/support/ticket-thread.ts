@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
+import { HTTPException } from "hono/http-exception";
 import {
   apiRouter,
   nullableResponseTimestamp,
@@ -34,6 +35,7 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import { currentTeammates, findConversation } from "./conversation-model";
 import { insertReply as replyToConversation } from "./conversation-ops";
@@ -145,6 +147,7 @@ const listMessages = defineQuillsRoute({
   description:
     "Oldest first. A customer ticket's thread includes its conversation's messages. Internal notes need includeInternal=true. Pass the oldest message ID as `before` for the previous page.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   query: z.object({
@@ -159,15 +162,27 @@ const listMessages = defineQuillsRoute({
   }),
   responseDescription: "One page of the thread",
   errors,
-  handler: async ({ db, workspaceId, actor, actions, params, query }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    query,
+    isLimitedCollaborator,
+  }) => {
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    }
     const thread = await threadOf(db, params.ticketId);
     const visible = and(
       thread,
@@ -368,6 +383,7 @@ const note = defineQuillsRoute({
   description:
     "Never customer-visible. shareWithConversation=true also copies the note, as an internal note, onto each conversation the ticket was opened from (not a customer pair's conversation). Each mentioned principal must be a teammate of a current workspace member.",
   action: ["comment_internal", "update"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: ticketParams,
   body: z.object({
@@ -400,15 +416,31 @@ const note = defineQuillsRoute({
     params,
     body,
     loaded: members,
+    isLimitedCollaborator,
   }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
     const ticket = await findTicket(db, params.ticketId, true);
-    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+      if (body.shareWithConversation) {
+        throw new HTTPException(403, {
+          message:
+            "Limited collaborators cannot cross-post ticket notes to conversations",
+        });
+      }
+      if (body.mentionPrincipalIds.length > 0) {
+        throw new HTTPException(403, {
+          message: "Limited collaborators cannot mention workspace teammates",
+        });
+      }
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    }
     const mentioned = await currentTeammates(
       db,
       members,

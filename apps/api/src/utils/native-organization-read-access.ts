@@ -87,6 +87,7 @@ export async function assertNativeOrganizationReadAllowed(
 ) {
   const needsRead =
     [
+      "/organization/get-organization",
       "/organization/get-full-organization",
       "/organization/list-members",
       "/organization/get-active-member",

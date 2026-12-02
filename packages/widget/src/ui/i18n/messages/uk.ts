@@ -291,6 +291,7 @@ const uk: Catalog = {
   "Connecting you with the team…": "З’єднуємо вас із командою…",
   "Could not connect to a person. Please try again.":
     "Не вдалося з’єднатися з оператором. Спробуйте ще раз.",
+  Support: "Підтримка",
 };
 
 export default uk;

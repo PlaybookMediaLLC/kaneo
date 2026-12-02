@@ -8,5 +8,6 @@ export type ApiEnvironment = {
   Variables: BaseVariables & {
     apiKeyHeaders?: Record<string, string>;
     workspaceId?: string;
+    workspaceMemberRole?: string | null;
   };
 };

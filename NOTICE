@@ -1,0 +1,71 @@
+Quills
+Copyright (c) 2024-2026 Playbook Interactive Media, LLC. All rights reserved.
+
+This repository and its packaged distributions combine Playbook Media original
+work and commercial hosted service terms with upstream open-source components.
+The applicable open-source licenses and copyright notices below remain in full
+effect and are not superseded by any commercial or hosted-service terms.
+
+================================================================================
+1. Playbook Interactive Media, LLC — Commercial Terms & Trademarks
+================================================================================
+
+The Quills hosted service (https://quills.playbookmedia.io) is operated by
+Playbook Interactive Media, LLC ("Playbook Media") and is governed by the
+Playbook Media Terms of Service (apps/web/public/terms/index.html) and Privacy
+Policy (apps/web/public/privacy/index.html).
+
+Original product names, marks, logos, icons, and visual brand assets stored
+under branding/ and distributed under the Quills identity are the property of
+Playbook Interactive Media, LLC. Permissive open-source source licenses do not
+grant rights to use Playbook Media trademarks or suggest endorsement.
+
+================================================================================
+2. Kaneo (MIT License)
+================================================================================
+
+This project is derived from Kaneo (https://github.com/usekaneo/kaneo; fork at
+https://github.com/PlaybookMediaLLC/kaneo), licensed under the MIT License:
+
+  Copyright (c) 2024 Andrej Acevski
+
+See the LICENSE file in this repository (and in packaged npm distributions) for
+the full MIT License text. Upstream Kaneo names and trademarks remain the
+property of their respective owners.
+
+================================================================================
+3. Agent Orchestrator / Orchestrator.inc (Apache License, Version 2.0)
+================================================================================
+
+Optional GitHub issue-intake workflows in this product integrate with the
+unmodified official Agent Orchestrator desktop/daemon application:
+
+  https://github.com/OrchestratorInc/agent-orchestrator
+  Licensed under the Apache License, Version 2.0
+
+Agent Orchestrator is treated strictly as an unmodified, user-installed
+external dependency. This repository does NOT patch, bundle, relabel, or
+redistribute Agent Orchestrator source code, binaries, or its separate private
+cloud submodule. If a source pin or downstream distribution is introduced in
+the future, its Apache-2.0 license, NOTICE file, and modification disclosures
+must be preserved in full.
+
+================================================================================
+4. Adapted Feedback & Support Modules
+================================================================================
+
+Workspace-scoped feedback, portal, widget, and support modules under
+apps/api/src/database/quills/ and apps/api/src/quills/ include local
+adaptations derived from upstream open-source Quackback schemas and modules
+(provenance recorded in apps/api/src/database/quills/README.md). No UserJot
+source code, icons, copy, trademarks, or visual assets are included or licensed
+through this project.
+
+================================================================================
+5. Third-Party Dependencies
+================================================================================
+
+Additional third-party npm packages, fonts, and icons are governed by their
+respective licenses in the dependency lockfile (pnpm-lock.yaml). Before any
+binary or container redistribution, verify all pinned dependency licenses and
+retain required attribution notices.

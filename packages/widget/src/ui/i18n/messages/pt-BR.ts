@@ -284,6 +284,7 @@ const pt_BR: Catalog = {
   "Connecting you with the team…": "Conectando você à equipe…",
   "Could not connect to a person. Please try again.":
     "Não foi possível conectar com uma pessoa. Tente novamente.",
+  Support: "Suporte",
 };
 
 export default pt_BR;

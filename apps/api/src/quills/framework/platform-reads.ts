@@ -18,6 +18,7 @@ import { rolesAllow, type PermissionMap } from "../../utils/role-permissions";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import { roleHasWorkspacePermission } from "../../utils/require-workspace-permission";
 import { splitRoles } from "../../utils/split-roles";
+import { notBannedCondition } from "../../utils/user-ban";
 import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { PORTAL_TOKEN_PROVIDER } from "./portal-sign-in";
 import type { QuillsAction } from "../with-quills-request";
@@ -735,4 +736,55 @@ export async function recentTaskWithMarker(
     .orderBy(sql`${taskTable.createdAt} desc`)
     .limit(1);
   return task?.id;
+}
+
+/** Active, unbanned member summary for item-share creation (#94). */
+export async function activeWorkspaceMember(
+  workspaceId: string,
+  userId: string,
+): Promise<{ userId: string; name: string | null; email: string } | null> {
+  const [row] = await platformDb
+    .select({
+      userId: workspaceUserTable.userId,
+      name: userTable.name,
+      email: userTable.email,
+    })
+    .from(workspaceUserTable)
+    .innerJoin(userTable, eq(userTable.id, workspaceUserTable.userId))
+    .where(
+      and(
+        eq(workspaceUserTable.workspaceId, workspaceId),
+        eq(workspaceUserTable.userId, userId),
+        notBannedCondition(),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/** Batched name/email lookup for a list of workspace member user IDs (#94). */
+export async function workspaceMemberSummaries(
+  workspaceId: string,
+  userIds: readonly string[],
+) {
+  const unique = [...new Set(userIds.filter(Boolean))];
+  if (!unique.length)
+    return new Map<string, { name: string | null; email: string }>();
+  const rows = await platformDb
+    .select({
+      userId: workspaceUserTable.userId,
+      name: userTable.name,
+      email: userTable.email,
+    })
+    .from(workspaceUserTable)
+    .innerJoin(userTable, eq(userTable.id, workspaceUserTable.userId))
+    .where(
+      and(
+        eq(workspaceUserTable.workspaceId, workspaceId),
+        inArray(workspaceUserTable.userId, unique),
+      ),
+    );
+  return new Map(
+    rows.map((row) => [row.userId, { name: row.name, email: row.email }]),
+  );
 }
