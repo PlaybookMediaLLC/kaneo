@@ -11,7 +11,7 @@ import {
   redirectMetadata,
 } from "@/components/landing/redirect-page";
 import { SectionNav } from "@/components/landing/section-nav";
-import { PillCta } from "@/components/landing/stage";
+import { Cta } from "@/components/landing/stage";
 import { track } from "@/lib/analytics";
 import { productPages, productPath } from "@/lib/features";
 import { guidePath, guides } from "@/lib/guides";
@@ -95,19 +95,19 @@ export default async function SolutionPage({
             </p>
           )}
           <div className="mt-10 flex flex-wrap items-center gap-3">
-            <PillCta
+            <Cta
               href={links.signUp}
               className={track("Start free", "solution")}
             >
               {home.hero.primaryCta}
-            </PillCta>
-            <PillCta
+            </Cta>
+            <Cta
               href="/demo"
               variant="outline"
               className={track("Talk to us", "solution")}
             >
               {home.hero.secondaryCta}
-            </PillCta>
+            </Cta>
           </div>
         </section>
 

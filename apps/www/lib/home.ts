@@ -136,10 +136,10 @@ export const home = {
   hero: {
     title: `Meet ${name}`,
     titleAccent: "Support that ships what customers ask for",
-    lead: "Answer customers. Then ship what they asked for.",
+    // The phrase in titleAccent the hero marks with the highlighter.
+    titleHighlight: "ships",
     leadMuted:
       "Inbox, AI assistant and help center, with feedback boards, a roadmap and a changelog built in.",
-    productLabel: "Product",
     description: `${name} is customer support with the feedback loop built in. Inbox, AI assistant and help center, plus feedback boards, a roadmap and a changelog that tells people when their request ships.`,
     primaryCta: "Start free",
     secondaryCta: "Talk to us",
@@ -305,33 +305,39 @@ export const home = {
     subtitle: "the people who asked hear when it ships",
     description:
       "Most support tools stop at the reply. Here a request keeps moving until it ships, and the people who asked hear about it.",
+    // One tab per step on the homepage, each over the real screen for that step.
     steps: [
       {
         label: "Conversation",
-        body: "A customer asks for something.",
-        visual: "loop-conversation",
+        title: "A customer asks for something",
+        subtitle: "in chat, email, the portal or a GitHub issue",
+        body: "Every channel lands in one shared queue, so the request starts as a conversation your team answers.",
       },
       {
         label: "Feedback post",
-        body: "It joins a board. Duplicates merge and votes add up.",
-        visual: "loop-post",
+        title: "It becomes a request",
+        subtitle: "counted once, with every vote",
+        body: "Link the conversation to a feedback post, or add the requests Autopilot finds in your conversations. Duplicates merge and votes add up.",
       },
       {
         label: "Roadmap",
-        body: "The post moves through planned, in progress and done.",
-        visual: "loop-roadmap",
+        title: "It moves on the roadmap",
+        subtitle: "planned, in progress, done",
+        body: "Your team moves the post through its statuses, and the people following it get each update.",
       },
       {
         label: "Task",
-        body: "Create or link a task in your project boards.",
-        visual: "loop-task",
+        title: "Your team builds it",
+        subtitle: "linked to a task on your boards",
+        body: "Create a task from the post or link one in your project boards, so the work and the request stay connected.",
       },
       {
         label: "Changelog",
-        body: "Publish the entry and notify subscribers.",
-        visual: "loop-changelog",
+        title: "You ship it and say so",
+        subtitle: "the people who asked are told",
+        body: "Publish a changelog entry that names the request. Subscribers and the customers who asked get the update.",
       },
-    ] satisfies { label: string; body: string; visual: Visual }[],
+    ],
   },
   // Shown under the inbox points: the small things that make a shared queue work.
   workflows: {

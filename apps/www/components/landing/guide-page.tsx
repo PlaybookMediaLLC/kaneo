@@ -9,7 +9,7 @@ import {
 import { Navbar } from "@/components/landing/navbar";
 import { SectionNav } from "@/components/landing/section-nav";
 import { ShareRow } from "@/components/landing/share-row";
-import { ArrowLink, PillCta } from "@/components/landing/stage";
+import { ArrowLink, Cta } from "@/components/landing/stage";
 import { StoryCard } from "@/components/landing/story-card";
 import { track } from "@/lib/analytics";
 import type { Guide } from "@/lib/guides";
@@ -192,9 +192,9 @@ export function GuidePage({ data }: { data: Guide }) {
             </p>
 
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <PillCta href={SIGN_UP} className={track("Start free", "guide")}>
+              <Cta href={SIGN_UP} className={track("Start free", "guide")}>
                 Start free
-              </PillCta>
+              </Cta>
               <ArrowLink href="/pricing">See pricing</ArrowLink>
             </div>
 

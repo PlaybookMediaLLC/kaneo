@@ -23,6 +23,25 @@
   color: var(--muted-foreground);
 }
 
+/* A highlighter pass over a key phrase, after unkey.com: dark text on signal lime, wrapping
+ * cleanly across lines. */
+@utility highlight {
+  background-color: var(--color-signal);
+  color: var(--color-ink-950);
+  padding-inline: 0.06em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Diagonal hairlines for the bands between blocks. */
+@utility bg-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--border) 0 1px,
+    transparent 1px 9px
+  );
+}
+
 /* The page column: 1280px of content with 80px gutters on a 1440px screen. */
 @utility container-site {
   margin-inline: auto;
@@ -101,6 +120,8 @@
    other stops keep the anchor hue and step lightness in OKLCH. scripts/check-contrast.mjs guards text pairs. */
 @theme {
   --color-paper-50: #ffffff;
+  /* The one accent colour: a highlighter lime for key phrases and section chips. */
+  --color-signal: #e4ff5c;
   --color-paper-100: oklch(92.4% 0.004 264);
   --color-paper-200: oklch(86.6% 0.004 264);
   --color-paper-300: oklch(78.5% 0.004 264);
@@ -199,14 +220,11 @@
   /* Motion: quick out-curves; durations stay short so nothing feels floaty. */
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
-  --animate-progress: progress linear forwards;
-  /* Autoplay timers: the bar fills over the item's duration, set inline. */
-  @keyframes progress {
-    from {
-      transform: scaleX(0);
-    }
+  /* The hero's feature field drifts one copy's width, then repeats seamlessly. */
+  --animate-drift: drift 90s linear infinite;
+  @keyframes drift {
     to {
-      transform: scaleX(1);
+      transform: translateX(-50%);
     }
   }
 }

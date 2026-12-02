@@ -1,12 +1,12 @@
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Shot, type ScreenshotSource } from "@/components/landing/home/kit";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// The marketing site's building blocks: quiet two-tone headlines, numbered chapters split by
-// hairlines, and real product screens framed as app windows over grayscale texture.
+// The marketing site's building blocks, after unkey.com: square corners, hairline cells, mono
+// section chips, two-tone headlines, and real product screens over grayscale texture.
 
 /** A headline in two lines: the statement, then a muted continuation at the same size. */
 export function Headline({
@@ -40,8 +40,21 @@ export function Headline({
   );
 }
 
-/** The primary call to action: a pill with a chevron that nudges on hover. */
-export function PillCta({
+/** Marks one phrase of a text with the highlighter; the text is unchanged if it's missing. */
+export function Highlight({ text, phrase }: { text: string; phrase: string }) {
+  const at = text.indexOf(phrase);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="highlight">{phrase}</mark>
+      {text.slice(at + phrase.length)}
+    </>
+  );
+}
+
+/** A call to action: a square solid button, or an outlined one beside it. */
+export function Cta({
   href,
   children,
   className,
@@ -57,17 +70,36 @@ export function PillCta({
       size="lg"
       variant={variant}
       className={cn(
-        "group h-12 gap-1 rounded-full pr-4 pl-5 text-[15px] font-medium",
+        "h-11 rounded-none px-5 text-[15px] font-medium",
+        variant === "outline" &&
+          "border-foreground/60 bg-transparent hover:border-foreground",
         className,
       )}
       render={<a href={href} />}
     >
       {children}
-      <ChevronRight
-        className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-        aria-hidden="true"
-      />
     </Button>
+  );
+}
+
+/** The chip that heads a section: a lime square and a mono uppercase label in a hairline box. */
+export function Eyebrow({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        "inline-flex h-7 items-center gap-2 border px-2.5 font-mono text-[11px] tracking-[0.08em] text-foreground uppercase",
+        className,
+      )}
+    >
+      <span aria-hidden="true" className="size-1.5 bg-signal" />
+      {children}
+    </p>
   );
 }
 
@@ -99,8 +131,8 @@ export function ArrowLink({
 }
 
 /**
- * A numbered chapter: a hairline, the chapter's name on the left, a two-tone headline and a
- * muted description on the right, then the chapter's pictures at full column width.
+ * A numbered chapter: a hairline, the chapter's chip, a two-tone headline with a short muted
+ * description beside it, then the chapter's pictures at full column width.
  */
 export function Chapter({
   id,
@@ -127,23 +159,22 @@ export function Chapter({
       aria-labelledby={`${id}-title`}
       className="border-t py-20 md:py-28"
     >
-      <div className="grid gap-8 lg:grid-cols-2 lg:gap-6">
-        {name ? (
-          <p className="hidden text-display-sm md:block md:text-display-md">
-            {index && (
-              <span className="mr-4 text-muted-foreground tabular-nums">
-                {index}
-              </span>
-            )}
-            {name}
-          </p>
-        ) : (
-          <span className="hidden lg:block" />
-        )}
-        <div className="flex flex-col items-start gap-10">
-          <Headline id={`${id}-title`} title={title} subtitle={subtitle} />
+      {name && (
+        <Eyebrow>
+          {index && <span className="text-muted-foreground">{index}</span>}
+          {name}
+        </Eyebrow>
+      )}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-16">
+        <Headline
+          id={`${id}-title`}
+          size="lg"
+          title={title}
+          subtitle={subtitle}
+        />
+        <div className="flex flex-col items-start gap-6">
           {description && (
-            <p className="max-w-[40rem] text-pretty text-[19px] leading-[1.45] text-muted-foreground md:text-display-sm">
+            <p className="max-w-md text-pretty text-[17px] leading-relaxed text-muted-foreground">
               {description}
             </p>
           )}
@@ -154,14 +185,14 @@ export function Chapter({
           )}
         </div>
       </div>
-      {children && <div className="mt-16 md:mt-20">{children}</div>}
+      {children && <div className="mt-14 md:mt-16">{children}</div>}
     </section>
   );
 }
 
 export type Texture = "waves" | "ripples" | "folds";
 
-/** A rounded panel over grayscale texture that holds a product window. */
+/** A square panel over grayscale texture that holds a product window. */
 export function MediaPanel({
   texture,
   children,
@@ -177,7 +208,7 @@ export function MediaPanel({
   return (
     <div
       className={cn(
-        "relative isolate flex items-center justify-center overflow-hidden rounded-2xl bg-stone-100 px-4 py-10 sm:px-10 md:px-16 md:py-16 dark:bg-ink-900",
+        "relative isolate flex items-center justify-center overflow-hidden bg-stone-100 px-4 py-10 sm:px-10 md:px-16 md:py-16 dark:bg-ink-900",
         className,
       )}
     >
@@ -196,7 +227,7 @@ export function MediaPanel({
 }
 
 /**
- * A real product screen in a clean rounded frame, like the product pictures on Apple Newsroom.
+ * A real product screen in a clean frame.
  * The caption under it names the screen and says the data is sample data, so nobody reads the
  * names as customers.
  */
@@ -218,7 +249,7 @@ export function AppWindow({
 }) {
   return (
     <figure className={cn("mx-auto w-full max-w-4xl", className)}>
-      <div className="overflow-hidden rounded-xl border border-black/10 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.45)] dark:border-white/10">
+      <div className="overflow-hidden rounded-md border border-black/10 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.45)] dark:border-white/10">
         <Shot
           shot={shot}
           crop={crop}
@@ -234,18 +265,23 @@ export function AppWindow({
   );
 }
 
-/** Three short points under a chapter's picture, each with an optional link. */
+/**
+ * Short points in a row of hairline cells, each opening with its title as a bold lead-in
+ * ("Title. Body"), with an optional link.
+ */
 export function CardTrio({
   cards,
 }: {
   cards: { title: string; body: string; href?: string }[];
 }) {
   return (
-    <ul className="mt-12 grid gap-10 md:grid-cols-3 md:gap-6">
+    <ul className="mt-12 grid border-t border-l md:grid-cols-3">
       {cards.map((card) => (
-        <li key={card.title}>
-          <h3 className="text-[17px] text-foreground">{card.title}</h3>
-          <p className="mt-1.5 max-w-sm text-pretty text-[15px] leading-relaxed text-muted-foreground">
+        <li key={card.title} className="border-r border-b p-6">
+          <h3 className="inline text-[15px] leading-relaxed text-foreground">
+            {card.title}.
+          </h3>{" "}
+          <p className="inline text-pretty text-[15px] leading-relaxed text-muted-foreground">
             {card.body}
           </p>
           {card.href && (

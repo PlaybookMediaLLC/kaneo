@@ -3,7 +3,6 @@
 import {
   Activity,
   ArrowRight,
-  ChevronRight,
   ArrowUpRight,
   BookOpen,
   Braces,
@@ -298,16 +297,12 @@ export function Navbar() {
           </a>
           <Button
             className={cn(
-              "group h-10 gap-1 rounded-full pr-3 pl-4 text-[14px] font-medium",
+              "h-10 rounded-none px-4 text-[14px] font-medium",
               track("Start free", "nav"),
             )}
             render={<a href={links.signUp} />}
           >
             {home.hero.primaryCta}
-            <ChevronRight
-              className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-              aria-hidden="true"
-            />
           </Button>
           <MobileNavigation pathname={pathname} />
         </div>
