@@ -6,6 +6,40 @@ Brand note: Round 1 below says quills and `quills-site.playbookmedia.io`. The pr
 
 ---
 
+# Round 8: portions taken from unkey.com (2026-12-02)
+
+The home page and the shared building blocks now follow unkey.com's design language. Round 7's card radii still apply where this round didn't reach (index cards, story cards).
+
+- **Shared parts** (`components/landing/stage.tsx`, `app/site.css`):
+  - `PillCta` became `Cta`: a square solid button, or a square outlined one, with no chevron. The navbar's "Start free" matches it.
+  - `Eyebrow` is a hairline chip with a lime square and a mono uppercase label. Every home section opens with one.
+  - `Highlight` and the `highlight` utility add a signal-lime marker (`--color-signal`). It is used once, on "ships" in the hero.
+  - `bg-hatch` draws the diagonal hairlines for bands between blocks.
+  - `MediaPanel` is square, and `AppWindow` frames use a 6px radius.
+  - `CardTrio` became a row of hairline cells, each opening with a bold lead-in ("Title. Body").
+- **Hero** (`home/sections.tsx`, `home/chip-field.tsx`):
+  - Behind the headline is a field of chips naming real capabilities, taken from every product page's `capabilities` list. It drifts slowly, holds still for reduced motion, and screen readers skip it.
+  - The headline sits at the bottom left, with the two calls to action at the bottom right, then the product screenshot.
+  - The four proof facts follow as a row of hairline cells (`home/proof-strip.tsx`).
+- **Chapters:** a chip ("01 The feedback loop"), then the headline with a short muted paragraph beside it.
+- **The feedback loop** (`home/loop-tabs.tsx`):
+  - A row of square tabs (Conversation, Feedback post, Roadmap, Task, Changelog) over one panel, with a hatched band under it.
+  - Each panel has the step's words and its real screen: Inbox, Autopilot, Roadmap, Project board, Changelog.
+  - All panels stay in the HTML. Phones scroll the tab row.
+- **Square hairline cells** replace the rounded cards in the security list, the product bento and the pricing teaser.
+- **Closing call to action** (every page): left-aligned over the "folds" light texture, with a gradient that keeps the headline readable.
+- **Removed as dead code:** `FeatureTabs` and its autoplay chain (`use-autoplay`, `lib/autoplay` and its test, `autoplay-stop`, `progress-line`, the `progress` keyframes), plus `chat-playback`.
+
+**Checked:**
+- Lint, tsc, tests (45) and the contrast check pass.
+- The build, the SEO check (86 pages) and the branding check pass.
+- No phone overflow on home, a product page, a solution page, pricing and guides.
+- The tabs switch, verified in the browser.
+- Lighthouse:
+  - Home: 92 / 100 / 100 / 100, CLS 0, DOM 1,128.
+  - Product page: 93.
+  - Pricing: 94.
+
 # Round 7: Apple Newsroom polish across the whole site (2026-12-01)
 
 The same finish on every page, taken from apple.com/newsroom:

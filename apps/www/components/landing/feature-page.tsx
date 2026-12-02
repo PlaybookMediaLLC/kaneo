@@ -20,7 +20,7 @@ import {
   AppWindow,
   Headline,
   MediaPanel,
-  PillCta,
+  Cta,
   type Texture,
 } from "@/components/landing/stage";
 import { vignettes } from "@/components/landing/vignettes/registry";
@@ -131,19 +131,19 @@ export function FeaturePage({ page }: { page: ProductPage }) {
               className="max-w-4xl"
             />
             <div className="mt-10 flex flex-wrap items-center gap-3">
-              <PillCta
+              <Cta
                 href={links.signUp}
                 className={track("Start free", "feature")}
               >
                 {home.hero.primaryCta}
-              </PillCta>
-              <PillCta
+              </Cta>
+              <Cta
                 href="/demo"
                 variant="outline"
                 className={track("Talk to us", "feature")}
               >
                 {home.hero.secondaryCta}
-              </PillCta>
+              </Cta>
             </div>
           </FadeIn>
         </section>
@@ -234,12 +234,12 @@ export function FeaturePage({ page }: { page: ProductPage }) {
                   </span>
                 </h2>
                 <div className="mt-8">
-                  <PillCta
+                  <Cta
                     href={links.signUp}
                     className={track("Start free", "feature-steps")}
                   >
                     {home.hero.primaryCta}
-                  </PillCta>
+                  </Cta>
                 </div>
               </div>
               <ol className="border-b">
