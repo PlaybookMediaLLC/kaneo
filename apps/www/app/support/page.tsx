@@ -9,7 +9,7 @@ import { companyNav } from "@/lib/section-navs";
 
 export const metadata: Metadata = withSocialMetadata({
   title: "Support",
-  description: `Get help with ${brand.name}: email support, documentation, signing in on web and mobile, deleting your account, and privacy or security requests.`,
+  description: `Get help with ${brand.name}: email support, documentation, signing in, deleting your account, and privacy or security requests.`,
   alternates: { canonical: "/support" },
 });
 
@@ -30,12 +30,12 @@ const topics = [
   },
   {
     title: "Signing in",
-    body: `Use the web app at ${app} or the iOS and Android apps. On a self-hosted instance, enter your server's address on the mobile sign-in screen.`,
+    body: `Sign in with the web app at ${app}.`,
     link: { href: brand.clientUrl, label: `Open ${app}` },
   },
   {
     title: "Delete your account",
-    body: "Delete it yourself in the web app under Settings → Profile, or in the mobile app under Account.",
+    body: "Delete it yourself in the web app under Settings → Account, or in the mobile app under Account.",
   },
   {
     title: "Privacy requests",

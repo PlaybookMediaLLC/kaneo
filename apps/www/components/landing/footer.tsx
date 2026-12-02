@@ -36,6 +36,7 @@ const groups: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/demo", label: "Talk to us" },
       { href: "/press", label: press.title },
+      { href: "/support", label: "Support" },
     ],
   },
   {
@@ -52,7 +53,6 @@ const groups: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/privacy", label: "Privacy policy" },
       { href: "/terms", label: "Terms of service" },
-      { href: "/support", label: "Support" },
     ],
   },
 ];
