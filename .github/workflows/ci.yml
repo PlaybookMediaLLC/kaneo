@@ -260,6 +260,12 @@ jobs:
       - name: Check site metadata and internal links
         run: pnpm --filter @kaneo/site seo:check
 
+      # The marketing site: metadata, then every external link it ships (DNS and 404s fail).
+      - name: Check www metadata and links
+        run: |
+          pnpm --filter @kaneo/www seo:check
+          pnpm --filter @kaneo/www links:check
+
   integration:
     needs: detect-pr-changes
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
