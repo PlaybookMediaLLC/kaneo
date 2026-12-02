@@ -53,14 +53,6 @@ import {
   type Viewer,
 } from "./viewer";
 
-// Kept for importers of this module (changelog engagement routes).
-export { reactionList, reactionsFor } from "./changelog-reactions";
-export {
-  changelogScopeFields,
-  resolveChangelogScope,
-  type ChangelogScope,
-} from "./changelog-scope";
-
 // Published changelog entries for customers (audience: "portal" and audience: "widget"). Drafts,
 // scheduled and deleted entries never show. An entry or one of its categories limited to segments
 // shows only to a signed-in member of one of them; the "authenticated" changelog audience hides

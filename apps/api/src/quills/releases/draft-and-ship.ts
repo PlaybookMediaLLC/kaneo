@@ -19,8 +19,6 @@ import { linkChangelogPosts } from "./changelog-draft";
 import { buildPersonalReleaseMessage } from "./release-copy";
 import { readInAppShippedPreferences } from "./shipped-preferences";
 
-export { createVerifiedReleaseDraft } from "./create-draft";
-
 function resolveBackdatedDisplayDate(
   existing: Date | null,
   now: Date,

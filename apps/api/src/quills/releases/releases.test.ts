@@ -43,10 +43,8 @@ import {
 } from "../../database/quills/schema/tickets";
 import { recordQuillsChange } from "../events";
 import { drainQuillsWorkspace } from "../jobs/worker";
-import {
-  approveAndShipRelease,
-  createVerifiedReleaseDraft,
-} from "./draft-and-ship";
+import { createVerifiedReleaseDraft } from "./create-draft";
+import { approveAndShipRelease } from "./draft-and-ship";
 import { insertVisitorMessage } from "../support/customer/model";
 import { createId } from "@kaneo/ids";
 
