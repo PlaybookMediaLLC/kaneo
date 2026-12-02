@@ -95,6 +95,13 @@ Administration > Settings. Set `DISABLE_REGISTRATION=true` or
 `DISABLE_PASSWORD_REGISTRATION=true` only when those settings must be locked off
 by the deployment. Claim the first administrator account promptly on a new instance.
 
+`DO_APP_DOMAIN` and `DO_APP_ALIASES` can also be set as variables of the
+`digitalocean-production` environment (`gh variable set DO_APP_DOMAIN --env
+digitalocean-production --body app.usealbus.app`); a variable that is set takes
+precedence over the same key in `KANEO_DEPLOY_ENV`, so a domain change needs no
+secret edit. Deployment verification waits for App Platform to report the primary
+domain active (its certificate issued) before checking it over HTTPS.
+
 Set `DO_APP_DOMAIN=app.usealbus.app` to register a primary custom hostname
 and use it for auth, email links, the web API URL and deployment verification.
 Create its DNS CNAME pointing to the app's `ondigitalocean.app` hostname with DNS

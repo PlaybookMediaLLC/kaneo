@@ -83,8 +83,16 @@ jobs:
           QUILLS_AI_MODEL_DEEP: ${{ vars.QUILLS_AI_MODEL_DEEP }}
           QUILLS_AI_EMBEDDING_MODEL: ${{ vars.QUILLS_AI_EMBEDDING_MODEL }}
           QUILLS_AI_PRICES: ${{ vars.QUILLS_AI_PRICES }}
+          # The app's hostnames, as environment variables so a domain change needs no secret edit.
+          # When set, they take precedence over the same keys in KANEO_DEPLOY_ENV.
+          DO_APP_DOMAIN: ${{ vars.DO_APP_DOMAIN }}
+          DO_APP_ALIASES: ${{ vars.DO_APP_ALIASES }}
         run: |
           umask 077
+          # node --env-file never overrides a variable that is set, even to an empty string, so an
+          # unset environment variable must not hide the value in KANEO_DEPLOY_ENV.
+          [ -n "$DO_APP_DOMAIN" ] || unset DO_APP_DOMAIN
+          [ -n "$DO_APP_ALIASES" ] || unset DO_APP_ALIASES
           # Without a key, AI stays off: a provider URL alone would make every AI call fail.
           if [ -z "$QUILLS_AI_API_KEY" ]; then
             unset QUILLS_AI_API_KEY QUILLS_AI_BASE_URL QUILLS_AI_MODEL QUILLS_AI_MODEL_FAST \
