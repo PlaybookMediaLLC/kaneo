@@ -232,6 +232,21 @@ export const ID_PREFIXES = {
   // ============================================
 
   app: "app",
+
+  // ============================================
+  // Unified work-item links & sync (#297)
+  // ============================================
+
+  work_item_link: "wil",
+  project_status_map: "psmap",
+
+  // ============================================
+  // Shared mailbox sync & collaboration (#301)
+  // ============================================
+
+  email_mailbox: "mbx",
+  conversation_share: "cshr",
+  conversation_draft: "cdrf",
 } as const;
 
 /**

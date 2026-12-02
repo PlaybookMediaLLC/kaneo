@@ -73,6 +73,7 @@ async function liveClaims(db: Database, token: string, lock = false) {
       and(
         eq(conversations.id, parsed.data.conversationId),
         eq(conversations.visitorPrincipalId, parsed.data.principalId),
+        eq(conversations.visibility, "shared"),
       ),
     )
     .limit(1);

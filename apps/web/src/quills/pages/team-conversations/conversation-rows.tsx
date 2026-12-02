@@ -41,6 +41,8 @@ export function ConversationRows(props: ConversationRowsProps) {
               href={conversationHref(props.workspaceId, item.id, props.context)}
               onOpen={() => props.onOpen(item.id)}
               selected={item.id === props.activeId}
+              isPrivate={item.visibility === "private"}
+              starred={item.isStarred}
               {...rowData(item, people, labels)}
             />
           </li>

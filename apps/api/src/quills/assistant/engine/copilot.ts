@@ -72,6 +72,69 @@ type Proposal = {
   procedureId: string | null;
 };
 
+async function loadCopilotContext(
+  workspaceId: string,
+  item: { conversationId?: string | null; ticketId?: string | null },
+) {
+  return withQuillsSystemWorkspace(workspaceId, async (db) => {
+    const [row] = await db
+      .select({ config: settings.assistantConfig })
+      .from(settings)
+      .limit(1);
+    const config = readConfig(row!.config);
+    const guidance = await loadGuidance(db, "copilot");
+    const [conversation] = item.conversationId
+      ? await db
+          .select()
+          .from(conversations)
+          .where(eq(conversations.id, item.conversationId as never))
+          .limit(1)
+      : [];
+    if (
+      conversation &&
+      (conversation.visibility !== "shared" || conversation.aiExcluded)
+    ) {
+      return null;
+    }
+    return {
+      config,
+      guidance,
+      conversation: conversation ?? null,
+      thread: await transcript(
+        db,
+        item,
+        config.copilot.knowledge.internalNotes,
+      ),
+    };
+  });
+}
+
+function computeCopilotToolPolicies(
+  config: ReturnType<typeof readConfig>,
+  guidance: Awaited<ReturnType<typeof loadGuidance>>,
+) {
+  const rulesByTool = new Map<string, string>(
+    config.copilot.toolRules.map((rule) => [rule.tool, rule.mode]),
+  );
+  const constrainedSkills = guidance.skills.filter(
+    (s) => Array.isArray(s.allowedTools) && s.allowedTools.length > 0,
+  );
+  const procedureAllowedTools = constrainedSkills.length
+    ? new Set(constrainedSkills.flatMap((s) => s.allowedTools))
+    : null;
+  const activeProcedureId = constrainedSkills[0]?.id ?? null;
+  const off = new Set<string>();
+  for (const [toolName, tool] of Object.entries(nativeTools)) {
+    const effective = resolveToolPolicy(
+      tool,
+      [rulesByTool.get(toolName)],
+      procedureAllowedTools,
+    );
+    if (effective === "disabled") off.add(toolName);
+  }
+  return { off, activeProcedureId, procedureAllowedTools, rulesByTool };
+}
+
 export async function answerCopilot(
   workspaceId: string,
   runId: string,
@@ -91,54 +154,16 @@ export async function answerCopilot(
       error: "You no longer have access to this workspace",
     });
   const item = ask.data;
-  const context = await withQuillsSystemWorkspace(workspaceId, async (db) => {
-    const [row] = await db
-      .select({ config: settings.assistantConfig })
-      .from(settings)
-      .limit(1);
-    const config = readConfig(row!.config);
-    const guidance = await loadGuidance(db, "copilot");
-    const [conversation] = item.conversationId
-      ? await db
-          .select()
-          .from(conversations)
-          .where(eq(conversations.id, item.conversationId as never))
-          .limit(1)
-      : [];
-    return {
-      config,
-      guidance,
-      conversation: conversation ?? null,
-      thread: await transcript(
-        db,
-        item,
-        config.copilot.knowledge.internalNotes,
-      ),
-    };
-  });
-  const { config } = context;
-  const rulesByTool = new Map<string, string>(
-    config.copilot.toolRules.map((rule) => [rule.tool, rule.mode]),
-  );
-  // Code-enforced procedure allowlist (#300): when any active skill/procedure specifies
-  // allowedTools, write tools outside the union are disabled in code regardless of prompting.
-  const constrainedSkills = context.guidance.skills.filter(
-    (s) => Array.isArray(s.allowedTools) && s.allowedTools.length > 0,
-  );
-  const procedureAllowedTools = constrainedSkills.length
-    ? new Set(constrainedSkills.flatMap((s) => s.allowedTools))
-    : null;
-  const activeProcedureId = constrainedSkills[0]?.id ?? null;
-
-  const off = new Set<string>();
-  for (const [toolName, tool] of Object.entries(nativeTools)) {
-    const effective = resolveToolPolicy(
-      tool,
-      [rulesByTool.get(toolName)],
-      procedureAllowedTools,
-    );
-    if (effective === "disabled") off.add(toolName);
+  const context = await loadCopilotContext(workspaceId, item);
+  if (!context) {
+    return done({
+      status: "failed",
+      error: "AI features are disabled for this conversation",
+    });
   }
+  const { config, conversation: loadedConversation } = context;
+  const { off, activeProcedureId, procedureAllowedTools, rulesByTool } =
+    computeCopilotToolPolicies(config, context.guidance);
   const toolContext: ToolContext = {
     workspaceId,
     principalId: run.principalId,
@@ -385,7 +410,7 @@ export async function answerCopilot(
       return `Applies when the answer is stored: ${summary}.`;
     }
     const previewDiff = tool.previewDiff
-      ? tool.previewDiff(context.conversation, args as never)
+      ? tool.previewDiff(loadedConversation, args as never)
       : null;
     proposals.push({
       toolName: tool.name,

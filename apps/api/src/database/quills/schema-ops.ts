@@ -94,6 +94,41 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS events_workspace_pending_idx ON quills.events (workspace_id, id) WHERE published_at IS NULL",
   },
   {
+    name: "events_workspace_unsequenced_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS events_workspace_unsequenced_idx ON quills.events (workspace_id, id) WHERE seq IS NULL",
+  },
+  {
+    name: "conversations_shared_inbox_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_shared_inbox_idx ON quills.conversations (workspace_id, last_message_at DESC, id) WHERE visibility = 'shared' AND archived_at IS NULL",
+  },
+  {
+    name: "conversations_private_owner_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_private_owner_idx ON quills.conversations (workspace_id, owner_principal_id, last_message_at DESC, id) WHERE visibility = 'private' AND owner_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversations_mailbox_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_mailbox_id_idx ON quills.conversations (workspace_id, mailbox_id) WHERE mailbox_id IS NOT NULL",
+  },
+  {
+    name: "conversations_owner_principal_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_owner_principal_idx ON quills.conversations (workspace_id, owner_principal_id) WHERE owner_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversation_messages_mailbox_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversation_messages_mailbox_id_idx ON quills.conversation_messages (workspace_id, mailbox_id) WHERE mailbox_id IS NOT NULL",
+  },
+  {
+    name: "conversation_messages_mailbox_thread_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversation_messages_mailbox_thread_idx ON quills.conversation_messages (workspace_id, mailbox_id, external_thread_id) WHERE mailbox_id IS NOT NULL AND external_thread_id IS NOT NULL",
+  },
+  {
     name: "email_log_workspace_retention_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_workspace_retention_idx ON quills.email_log (workspace_id, created_at)",

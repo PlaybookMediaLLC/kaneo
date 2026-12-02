@@ -55,6 +55,11 @@ export const files = quillsSchema
       textExcerpt: text("text_excerpt"),
       /** Viewer opens, so usage by format is measurable. */
       openCount: integer("open_count").notNull().default(0),
+      /** File role: normal attachment vs immutable archived raw RFC 5322 .eml (#301). */
+      kind: text("kind")
+        .$type<"attachment" | "raw_eml">()
+        .notNull()
+        .default("attachment"),
       createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
@@ -64,6 +69,15 @@ export const files = quillsSchema
       uniqueIndex("files_storage_key_idx").on(
         table.workspaceId,
         table.storageKey,
+      ),
+      uniqueIndex("files_raw_eml_message_uq")
+        .on(table.workspaceId, table.messageId)
+        .where(
+          sql`${table.kind} = 'raw_eml' AND ${table.messageId} IS NOT NULL`,
+        ),
+      check(
+        "files_kind_check",
+        sql`${table.kind} IN ('attachment', 'raw_eml')`,
       ),
       index("files_message_id_idx").on(table.messageId),
       index("files_unattached_created_at_idx")

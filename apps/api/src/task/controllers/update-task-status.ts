@@ -10,10 +10,12 @@ async function updateTaskStatus({
   id,
   status,
   currentUserId,
+  sourceOrigin,
 }: {
   id: string;
   status: string;
   currentUserId: string;
+  sourceOrigin?: string;
 }) {
   const {
     before: existingTask,
@@ -44,6 +46,7 @@ async function updateTaskStatus({
   await publishTaskMutation(existingTask, updatedTask, currentUserId, {
     workspaceId,
     fields: ["status"],
+    ...(sourceOrigin ? { sourceOrigin } : {}),
   });
 
   if (

@@ -16,9 +16,15 @@ import {
   conversationMessageFlags,
   conversationMessageReactions,
   conversationMessages,
+  conversations,
 } from "../../database/quills/schema/conversation";
 import type { Database, QuillsActor } from "../framework/define-route";
 import { conflict, notFound } from "./conversation-model";
+import { assertCurrentActorCanViewConversation } from "./visibility";
+import {
+  loadMessageEmailMedia,
+  projectEmailMessageFields,
+} from "./message-email-media";
 import { reactions } from "./message-schema";
 export { messageSchema, reactionsSchema } from "./message-schema";
 
@@ -129,18 +135,21 @@ export async function toMessages(
         .filter((id): id is NonNullable<typeof id> => Boolean(id)),
     ),
   ];
-  const redactors = redactorIds.length
-    ? await db
-        .select({
-          id: principal.id,
-          name: sql<
-            string | null
-          >`coalesce(${user.name}, ${principal.displayName})`,
-        })
-        .from(principal)
-        .leftJoin(user, eq(user.id, principal.userId))
-        .where(inArray(principal.id, redactorIds))
-    : [];
+  const [redactors, emailMedia] = await Promise.all([
+    redactorIds.length
+      ? db
+          .select({
+            id: principal.id,
+            name: sql<
+              string | null
+            >`coalesce(${user.name}, ${principal.displayName})`,
+          })
+          .from(principal)
+          .leftJoin(user, eq(user.id, principal.userId))
+          .where(inArray(principal.id, redactorIds))
+      : Promise.resolve([]),
+    loadMessageEmailMedia(db, rows),
+  ]);
   const redactorMap = new Map(redactors.map((r) => [r.id, r.name]));
   return rows.map(({ contentJson, metadata, attachments, ...row }) => ({
     ...row,
@@ -148,6 +157,7 @@ export async function toMessages(
     systemKind: metadata?.systemEvent?.kind ?? null,
     systemActorPrincipalId: metadata?.systemEvent?.actorPrincipalId ?? null,
     emailAuth: metadata?.emailAuth ?? null,
+    ...projectEmailMessageFields(row.id, metadata, emailMedia),
     // Only string values: the column also holds other channels' structured metadata.
     widgetMetadata: metadata?.widgetMetadata
       ? Object.fromEntries(
@@ -194,8 +204,14 @@ export async function findMessage(db: Database, id: MessageId) {
       scheduledSendAt: conversationMessages.scheduledSendAt,
       createdAt: conversationMessages.createdAt,
       metadata: conversationMessages.metadata,
+      visibility: conversations.visibility,
+      ownerPrincipalId: conversations.ownerPrincipalId,
     })
     .from(conversationMessages)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, conversationMessages.conversationId),
+    )
     .where(
       and(
         eq(conversationMessages.id, id),
@@ -206,6 +222,15 @@ export async function findMessage(db: Database, id: MessageId) {
     )
     .limit(1);
   if (!message) throw notFound("Message");
+  await assertCurrentActorCanViewConversation(
+    db,
+    {
+      id: message.conversationId!,
+      visibility: message.visibility,
+      ownerPrincipalId: message.ownerPrincipalId,
+    },
+    "Message",
+  );
   return { ...message, conversationId: message.conversationId! };
 }
 

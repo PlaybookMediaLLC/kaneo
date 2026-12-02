@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { RouteHandler } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
@@ -11,6 +12,12 @@ import {
 } from "../../database/quills/client";
 import { ApiError } from "../../errors/api-error";
 import { validationError } from "../../errors/validation-error";
+
+const actorStorage = new AsyncLocalStorage<QuillsActor>();
+/** The authenticated teammate/app actor for the active `defineQuillsRoute` call, if any. */
+export function currentQuillsActor(): QuillsActor | undefined {
+  return actorStorage.getStore();
+}
 /** For a handler that finds an invalid input the schema cannot see, such as a CSV row. */
 export { validationError };
 import { boundedRequestBody } from "../../utils/bounded-request-body";
@@ -1293,7 +1300,9 @@ export function buildQuillsRoute<
         { ...access, readOnly: false },
         async (db, actor) => {
           await gate(db);
-          return prepare({ ...input, db, actor, loaded, actions });
+          return actorStorage.run(actor, () =>
+            prepare({ ...input, db, actor, loaded, actions }),
+          );
         },
       );
       called = await d.call!(prepared, input);
@@ -1301,14 +1310,16 @@ export function buildQuillsRoute<
     let teammateRecordedEvents = false;
     const result = await withQuillsRequest(c, access, async (db, actor) => {
       const appId = await gate(db);
-      const raw = await handle({
-        ...input,
-        db,
-        actor,
-        loaded,
-        actions,
-        called,
-      });
+      const raw = await actorStorage.run(actor, () =>
+        handle({
+          ...input,
+          db,
+          actor,
+          loaded,
+          actions,
+          called,
+        }),
+      );
       const result = d.response.parse(raw) as z.output<R>;
       const change =
         typeof d.event === "function" && d.event(input, result, raw);

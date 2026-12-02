@@ -10,6 +10,7 @@ import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
 import { SettingSwitchRow } from "../../ui/setting-switch-row";
 import { SettingsCard, SettingsPage, SettingsSection } from "../../ui/upstream";
+import { ProjectStatusSyncCard } from "../../team/status-sync/project-status-sync-card";
 import { BoardsSection } from "./parts/boards-section";
 import { ScoringSection } from "./parts/scoring-section";
 import { TagsSection } from "./parts/tags-section";
@@ -90,6 +91,7 @@ export function SettingsFeedbackPage({
             workspaceId={workspaceId}
             boards={boards.data?.items ?? []}
           />
+          <ProjectStatusSyncCard workspaceId={workspaceId} />
           <TagsSection workspaceId={workspaceId} tags={tags.data?.tags ?? []} />
           <ScoringSection
             workspaceId={workspaceId}

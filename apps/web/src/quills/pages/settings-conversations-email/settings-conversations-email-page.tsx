@@ -1,22 +1,27 @@
-import { Globe, Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { shortDate } from "../../core/short-date";
+import type { GetEmailChannelConfigResponse } from "../../api/team/get-email-channel-config";
+import type { GetEmailChannelStatusResponse } from "../../api/team/get-email-channel-status";
+import type { ListOffboardingMailboxesResponse } from "../../api/team/list-offboarding-mailboxes";
+import type { ListRecentEmailLogResponse } from "../../api/team/list-recent-email-log";
 import { useGetEmailChannelConfig } from "../../hooks/team/use-get-email-channel-config";
 import { useGetEmailChannelStatus } from "../../hooks/team/use-get-email-channel-status";
+import { useListMailboxes } from "../../hooks/team/use-list-mailboxes";
+import { useListOffboardingMailboxes } from "../../hooks/team/use-list-offboarding-mailboxes";
 import { useListRecentEmailLog } from "../../hooks/team/use-list-recent-email-log";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
 import {
   SettingsCard,
-  SettingsEmpty,
   SettingsPage,
   SettingsRow,
   SettingsSection,
   StatusBadge,
 } from "../../ui/upstream";
-import { DomainRows } from "./parts/domain-rows";
+import { ConnectedMailboxesSection } from "./parts/connected-mailboxes-section";
+import { EmailDomainsLogSection } from "./parts/email-domains-log-section";
 import { InboundSection } from "./parts/inbound-section";
+import { OffboardingMailboxesSection } from "./parts/offboarding-mailboxes-section";
 import { SendingSection } from "./parts/sending-section";
 
 export interface SettingsConversationsEmailPageProps {
@@ -25,18 +30,81 @@ export interface SettingsConversationsEmailPageProps {
   search: Record<string, unknown>;
 }
 
-/** Settings › Email (settings spec B12): the email channel, its addresses, domains and log. */
+function renderAdminEmailSections(opts: {
+  workspaceId: string;
+  t: (k: string) => string;
+  status?: GetEmailChannelStatusResponse;
+  config?: GetEmailChannelConfigResponse;
+  log?: ListRecentEmailLogResponse;
+  offboarding?: ListOffboardingMailboxesResponse;
+}) {
+  const { workspaceId, t, status, config, log, offboarding } = opts;
+  return (
+    <>
+      <OffboardingMailboxesSection
+        workspaceId={workspaceId}
+        items={offboarding?.items ?? []}
+      />
+      <SettingsSection title={t("settings-conversations.email.channel")}>
+        <SettingsCard>
+          <SettingsRow
+            title={t("settings-conversations.email.provider")}
+            description={t("settings-conversations.email.providerText")}
+          >
+            <span className="text-sm text-muted-foreground">
+              {status?.provider ?? t("settings-conversations.email.none")}
+            </span>
+          </SettingsRow>
+          <SettingsRow
+            title={t("settings-conversations.email.from")}
+            description={status?.fromAddress ?? undefined}
+          >
+            <StatusBadge
+              tone={status?.inboundConfigured ? "success" : "neutral"}
+            >
+              {t(
+                status?.inboundConfigured
+                  ? "settings-conversations.email.receiving"
+                  : "settings-conversations.email.notReceiving",
+              )}
+            </StatusBadge>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+      <InboundSection
+        workspaceId={workspaceId}
+        route={config?.inboundRoute ?? null}
+      />
+      <SendingSection
+        workspaceId={workspaceId}
+        addresses={config?.sendingAddresses ?? []}
+      />
+      <EmailDomainsLogSection
+        workspaceId={workspaceId}
+        domains={config?.domains ?? []}
+        log={log}
+      />
+    </>
+  );
+}
+
+/** Settings › Email (settings spec B12): connected mailboxes, admin channel, domains, and log. */
 export function SettingsConversationsEmailPage({
   workspaceId,
 }: SettingsConversationsEmailPageProps) {
-  const { t, i18n } = useTranslation("quills");
+  const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const input = { param: { workspaceId } };
-  const status = useGetEmailChannelStatus(input, team.viewer);
-  const config = useGetEmailChannelConfig(input, team.viewer);
-  const log = useListRecentEmailLog(input, team.viewer);
-  const queries = [status, config, log];
-  const domains = config.data?.domains ?? [];
+  const manage = team.permissions.manageSettings;
+  const adminInput = { param: { workspaceId: manage ? workspaceId : "" } };
+  const status = useGetEmailChannelStatus(adminInput, team.viewer);
+  const config = useGetEmailChannelConfig(adminInput, team.viewer);
+  const log = useListRecentEmailLog(adminInput, team.viewer);
+  const mailboxes = useListMailboxes({ param: { workspaceId } }, team.viewer);
+  const offboarding = useListOffboardingMailboxes(adminInput, team.viewer);
+  const queries = manage
+    ? [status, config, log, mailboxes, offboarding]
+    : [mailboxes];
+
   return (
     <PageFrame
       titleKey="settings-conversations.email.title"
@@ -51,82 +119,21 @@ export function SettingsConversationsEmailPage({
           loading={queries.some((query) => query.isPending)}
           problem={queries.find((query) => query.error)?.error}
         >
-          <SettingsSection title={t("settings-conversations.email.channel")}>
-            <SettingsCard>
-              <SettingsRow
-                title={t("settings-conversations.email.provider")}
-                description={t("settings-conversations.email.providerText")}
-              >
-                <span className="text-sm text-muted-foreground">
-                  {status.data?.provider ??
-                    t("settings-conversations.email.none")}
-                </span>
-              </SettingsRow>
-              <SettingsRow
-                title={t("settings-conversations.email.from")}
-                description={status.data?.fromAddress ?? undefined}
-              >
-                <StatusBadge
-                  tone={status.data?.inboundConfigured ? "success" : "neutral"}
-                >
-                  {t(
-                    status.data?.inboundConfigured
-                      ? "settings-conversations.email.receiving"
-                      : "settings-conversations.email.notReceiving",
-                  )}
-                </StatusBadge>
-              </SettingsRow>
-            </SettingsCard>
-          </SettingsSection>
-          <InboundSection
+          <ConnectedMailboxesSection
             workspaceId={workspaceId}
-            route={config.data?.inboundRoute ?? null}
+            mailboxes={mailboxes.data?.items ?? []}
+            personalOnly={!manage}
           />
-          <SendingSection
-            workspaceId={workspaceId}
-            addresses={config.data?.sendingAddresses ?? []}
-          />
-          <SettingsSection title={t("settings-conversations.email.domains")}>
-            <SettingsCard>
-              {domains.length ? (
-                domains.map((domain) => (
-                  <DomainRows
-                    key={domain.id}
-                    workspaceId={workspaceId}
-                    domain={domain}
-                  />
-                ))
-              ) : (
-                <SettingsEmpty
-                  icon={<Globe />}
-                  title={t("settings-conversations.email.noDomains")}
-                  description={t("settings-conversations.email.noDomainsText")}
-                />
-              )}
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection title={t("settings-conversations.email.log")}>
-            <SettingsCard>
-              {log.data?.items.length ? (
-                log.data.items.map((entry) => (
-                  <SettingsRow
-                    key={entry.id}
-                    title={entry.subject ?? entry.address}
-                    description={`${entry.address} · ${shortDate(entry.createdAt, i18n.language)}`}
-                    badge={
-                      <StatusBadge tone="neutral">{entry.status}</StatusBadge>
-                    }
-                  />
-                ))
-              ) : (
-                <SettingsEmpty
-                  icon={<Inbox />}
-                  title={t("settings-conversations.email.noLog")}
-                  description={t("settings-conversations.email.noLogText")}
-                />
-              )}
-            </SettingsCard>
-          </SettingsSection>
+          {manage
+            ? renderAdminEmailSections({
+                workspaceId,
+                t,
+                status: status.data,
+                config: config.data,
+                log: log.data,
+                offboarding: offboarding.data,
+              })
+            : null}
         </TeamStateView>
       </SettingsPage>
     </PageFrame>

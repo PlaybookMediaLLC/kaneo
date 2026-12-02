@@ -13,6 +13,14 @@ export {
 } from "./input";
 export { emailAttachmentSchema } from "./attachment";
 export { directionOf } from "./direction";
+export {
+  buildRawMimeMessage,
+  openSmtpLookupSocket,
+  sendPerMailboxSmtp,
+  type PerMailboxSmtpConfig,
+  type PerMailboxSmtpSendResult,
+  type RawMimeBuildInput,
+} from "./mailbox-mime";
 /**
  * Email sending module for Quackback
  *

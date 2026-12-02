@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   affectsQuillsLinks,
   matchesQuillsEntityChange,
+  matchesShareRevocationEviction,
   needsFullQuillsInvalidation,
 } from "./quills-realtime-scope";
 
@@ -19,6 +20,9 @@ describe("quills realtime invalidation scoping", () => {
           "changelog",
           "article",
           "status_group",
+          "email_mailbox",
+          "conversation_share",
+          "conversation_draft",
         ]),
       ),
     ).toBe(false);
@@ -28,6 +32,8 @@ describe("quills realtime invalidation scoping", () => {
     expect(affectsQuillsLinks(new Set(["post"]))).toBe(true);
     expect(affectsQuillsLinks(new Set(["board"]))).toBe(true);
     expect(affectsQuillsLinks(new Set(["ticket"]))).toBe(true);
+    expect(affectsQuillsLinks(new Set(["work_item_link"]))).toBe(true);
+    expect(affectsQuillsLinks(new Set(["project_status_map"]))).toBe(true);
     expect(affectsQuillsLinks(new Set(["conversation_message"]))).toBe(false);
     expect(affectsQuillsLinks(new Set(["article"]))).toBe(false);
   });
@@ -43,6 +49,30 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(true);
     expect(
       matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "listQuillsWorkItemLinks", null],
+        "ws1",
+        "u1",
+        new Set(["work_item_link"]),
+      ),
+    ).toBe(true);
+    expect(
+      matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "getQuillsProjectStatusMap", null],
+        "ws1",
+        "u1",
+        new Set(["project_status_map"]),
+      ),
+    ).toBe(true);
+    expect(
+      matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "listPosts", null],
+        "ws1",
+        "u1",
+        new Set(["project_status_map"]),
+      ),
+    ).toBe(false);
+    expect(
+      matchesQuillsEntityChange(
         ["quills", "ws1", "u1", "help-center", "listArticles", null],
         "ws1",
         "u1",
@@ -55,6 +85,47 @@ describe("quills realtime invalidation scoping", () => {
         "ws1",
         "u1",
         new Set(["article"]),
+      ),
+    ).toBe(false);
+  });
+
+  it("scopes mailbox, share, and draft events without invalidating unrelated queries", () => {
+    expect(
+      matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "listMailboxes", null],
+        "ws1",
+        "u1",
+        new Set(["email_mailbox"]),
+      ),
+    ).toBe(true);
+    expect(
+      matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "listPosts", null],
+        "ws1",
+        "u1",
+        new Set(["email_mailbox"]),
+      ),
+    ).toBe(false);
+    expect(
+      matchesQuillsEntityChange(
+        ["quills", "ws1", "u1", "team", "getConversationDraft", null],
+        "ws1",
+        "u1",
+        new Set(["conversation_draft"]),
+      ),
+    ).toBe(true);
+    expect(
+      matchesShareRevocationEviction(
+        ["quills", "ws1", "u1", "team", "getConversation", null],
+        "ws1",
+        "u1",
+      ),
+    ).toBe(true);
+    expect(
+      matchesShareRevocationEviction(
+        ["quills", "ws1", "u1", "team", "listPosts", null],
+        "ws1",
+        "u1",
       ),
     ).toBe(false);
   });

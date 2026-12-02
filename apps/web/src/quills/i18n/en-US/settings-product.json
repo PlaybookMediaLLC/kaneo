@@ -198,6 +198,37 @@
 		"weightHead": "Weight",
 		"weightRange": "Use a whole number from -10 to 10, other than 0."
 	},
+	"statusSync": {
+		"title": "Project status sync",
+		"description": "Map project columns to request and ticket statuses so task progress flows automatically.",
+		"projectLabel": "Project",
+		"noProjects": "No projects available to configure.",
+		"noColumns": "This project has no columns yet.",
+		"columnHead": "Project column",
+		"postStatusHead": "Request status",
+		"ticketStatusHead": "Ticket status",
+		"directionHead": "Direction",
+		"policyHead": "Multi-task rule",
+		"reopenHead": "Reopen on regress",
+		"unmapped": "No change",
+		"directions": {
+			"task_to_quills": "Task to request/ticket",
+			"quills_to_task": "Request/ticket to task",
+			"both": "Two-way sync",
+			"none": "Off"
+		},
+		"policies": {
+			"all_final": "When all tasks finish",
+			"any_final": "When any task finishes"
+		},
+		"reopenAria": "Reopen completed items when {{column}} moves back",
+		"postStatusAria": "Request status for {{column}}",
+		"ticketStatusAria": "Ticket status for {{column}}",
+		"directionAria": "Sync direction for {{column}}",
+		"policyAria": "Multi-task rule for {{column}}",
+		"save": "Save status map",
+		"saved": "Status map saved."
+	},
 	"tags": {
 		"actions": "Actions for {{name}}",
 		"createText": "Tags sort posts by topic.",

@@ -179,5 +179,31 @@
 	"voters": "Voters",
 	"votes_one": "{{count}} vote",
 	"votes_other": "{{count}} votes",
+	"workLinks": {
+		"title": "Linked work items",
+		"empty": "No linked work items yet.",
+		"linkTask": "Link task",
+		"unlink": "Unlink {{label}}",
+		"syncModeAria": "Sync mode for {{label}}",
+		"modes": {
+			"both": "Two-way",
+			"pull": "Pull status",
+			"push": "Push status",
+			"none": "Manual"
+		},
+		"types": {
+			"task": "Task",
+			"post": "Request",
+			"ticket": "Ticket",
+			"conversation": "Conversation",
+			"gh_issue": "GitHub",
+			"external": "External",
+			"board": "Board",
+			"project": "Project"
+		},
+		"stateOpen": "Open",
+		"stateClosed": "Closed",
+		"failed": "Could not update linked work items."
+	},
 	"writeComment": "Write a comment…"
 }

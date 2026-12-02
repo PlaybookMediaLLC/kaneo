@@ -113,6 +113,7 @@ async function applyLabelFields(
           afterCommit(() =>
             publishEvent("task.status_changed", {
               workspaceId,
+              sourceIntegrationId: integration.id,
               taskId: result.after.id,
               projectId: result.after.projectId,
               userId: null,

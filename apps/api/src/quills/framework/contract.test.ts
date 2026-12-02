@@ -32,6 +32,8 @@ import * as ticketFixtures from "../support/tickets-router.fixture";
 import * as supportFixtures from "../support/index.fixture";
 import * as privacyFixtures from "../privacy/index.fixture";
 import * as releaseFixtures from "../releases/index.fixture";
+import * as workItemLinkFixtures from "../links/index.fixture";
+import * as mailboxFixtures from "../mailboxes/index.fixture";
 import {
   checkRoute,
   contractApp,
@@ -74,12 +76,16 @@ vi.spyOn(S3Client.prototype, "send").mockImplementation((async (
 ) => {
   if (!(command instanceof GetObjectCommand))
     throw new Error("Unexpected storage call");
-  // A PDF upload (assistant documents) must parse.
+  const key = command.input.Key ?? "";
   return {
     Body: Readable.from([
-      command.input.Key?.endsWith(".pdf")
+      key.endsWith(".pdf")
         ? Buffer.from(samplePdf("Refunds take 5 business days."))
-        : Buffer.from("image"),
+        : key.endsWith(".eml")
+          ? Buffer.from(
+              "From: vip@client.test\r\nTo: support@acme.test\r\nSubject: Private Thread\r\nMessage-ID: <reproc@client.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nReprocessed body",
+            )
+          : Buffer.from("image"),
     ]),
   };
 }) as never);
@@ -114,6 +120,8 @@ const fixtures: Record<string, Fixture> = {
   ...appFixtures,
   ...privacyFixtures,
   ...releaseFixtures,
+  ...workItemLinkFixtures,
+  ...mailboxFixtures,
 };
 const app = contractApp(quillsRouter, publicRouter);
 // CI runs the routes in shards ("2/3"). Each fingerprint hashes every row that earlier routes seeded.
@@ -131,6 +139,10 @@ describe.skipIf(!url)("Albus route contract", () => {
     vi.stubEnv("S3_ACCESS_KEY_ID", "contract");
     vi.stubEnv("S3_SECRET_ACCESS_KEY", "contract-secret");
     vi.stubEnv("S3_KEY_PREFIX", "");
+    vi.stubEnv(
+      "MAILBOX_CREDENTIAL_ENCRYPTION_KEY",
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    );
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);
   }, 120000);

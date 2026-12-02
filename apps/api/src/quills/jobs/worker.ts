@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import db from "../../database";
 import { withQuillsSystemWorkspace } from "../../database/quills/client";
-import { events } from "../../database/quills/schema/events";
+import { events, workspaceEventSeq } from "../../database/quills/schema/events";
 import type { JobQueueRow } from "../../database/quills/schema/job-queue";
 import {
   workspaceRoleTable,
@@ -14,6 +14,7 @@ import { splitRoles } from "../../utils/split-roles";
 import { broadcastToUserAndWait } from "../../ws";
 import { subscribeToEvent } from "../../events";
 import { fanOut } from "./fanout";
+import { resolvePrivateEventRecipients } from "./private-recipients";
 import { deliverCustomerChange } from "./handlers/customer-stream";
 import { fanOutIntegrations, runIntegrationJob } from "./handlers/integration";
 import { runAiJob } from "./handlers/ai";
@@ -30,11 +31,16 @@ import { runWorkflowJob } from "./handlers/workflow";
 import { runScheduledSendJob } from "./handlers/scheduled-send";
 import { runCrmNoteJob } from "../integrations/crm-notes";
 import {
+  handOffColumnFinality,
   handOffTaskStatus,
   runTaskSyncJob,
 } from "../integrations/task-sync-job";
 import { runTaskRuleJob } from "../integrations/task-rule-job";
+import { runQuillsToTaskJob } from "../links/quills-to-task-job";
+import { runLinkReconcile } from "./handlers/link-reconcile";
+import { runMailboxBackgroundDrain } from "./background-drain";
 import { runUpdateMailPage } from "./handlers/update-mail";
+import { runMailboxStateJob } from "./handlers/mailbox-state-sync";
 import {
   claimFrom,
   enqueueQuillsEvent,
@@ -60,48 +66,87 @@ const handlers: Record<
         : "crm" in (job.payload as object)
           ? runCrmNoteJob(workspaceId, job)
           : runGitHubCommentJob(workspaceId, job),
-  // The weekly digest (handlers/digest.ts) and an update's mail pages (handlers/update-mail.ts) share
-  // the mail queue; a digest job names a week, a page job its update event.
-  "quills.mail": (workspaceId, job) =>
-    "digest" in (job.payload as object)
-      ? runDigestJob(workspaceId, job)
-      : "updateMail" in (job.payload as object)
-        ? runUpdateMailPage(workspaceId, job)
-        : runMailJob(workspaceId, job),
+  // The weekly digest (handlers/digest.ts), update mail pages (handlers/update-mail.ts), and
+  // connected-mailbox state/draft sync jobs (handlers/mailbox-state-sync.ts) share quills.mail.
+  "quills.mail": (workspaceId, job) => {
+    const payload = job.payload as object;
+    if ("mailboxStateSync" in payload || "mailboxDraftDelete" in payload) {
+      return runMailboxStateJob(workspaceId, job);
+    }
+    if ("digest" in payload) return runDigestJob(workspaceId, job);
+    if ("updateMail" in payload) return runUpdateMailPage(workspaceId, job);
+    return runMailJob(workspaceId, job);
+  },
   "quills.notification": runNotificationJob,
   "quills.domain_check": runDomainCheckJob,
   "quills.wipe": runWipeJob,
   "quills.transfer": runTransferJob,
-  // A task-sync job (RFC 0003, D12) names its Kaneo task; a board task rule job (RFC 0005) names its rule;
-  // a scheduled/undo-send reply (#323) names `scheduledMessageId`.
+  // A task-sync job (RFC 0003, D12 / #297) names its Kaneo task; quillsToTask pushes back to Kaneo;
+  // a board task rule job (RFC 0005) names its rule; a scheduled/undo-send reply (#323) names `scheduledMessageId`.
   "quills.workflow": (workspaceId, job) =>
     "scheduledMessageId" in (job.payload as object)
       ? runScheduledSendJob(workspaceId, job)
-      : "taskId" in (job.payload as object)
-        ? runTaskSyncJob(workspaceId, job)
-        : "rule" in (job.payload as object)
-          ? runTaskRuleJob(workspaceId, job)
-          : runWorkflowJob(workspaceId, job),
+      : "quillsToTask" in (job.payload as object)
+        ? runQuillsToTaskJob(workspaceId, job)
+        : "taskId" in (job.payload as object)
+          ? runTaskSyncJob(workspaceId, job)
+          : "rule" in (job.payload as object)
+            ? runTaskRuleJob(workspaceId, job)
+            : runWorkflowJob(workspaceId, job),
   "quills.ai": runAiJob,
 };
 
-// Task sync (RFC 0003, D12): the Kaneo paths that change a task's status publish this event after
+// Task sync (RFC 0003, D12 / #297): the Kaneo paths that change a task's status publish this event after
 // their commit (task controllers, bulk updates and the GitHub, GitLab and Gitea webhooks).
 void subscribeToEvent("task.status_changed", handOffTaskStatus);
 // A move to another project can put the task in a done column without a status change event.
 void subscribeToEvent("task.moved", handOffTaskStatus);
+// Toggling column.is_final re-evaluates linked posts & tickets for tasks in that column (#297).
+void subscribeToEvent("column.finality_changed", handOffColumnFinality);
 
 export type QuillsChangeMeta = {
   entityType?: string;
   eventType?: string;
 };
 
+async function broadcastQuillsChangeToUsers(args: {
+  workspaceId: string;
+  eventId: string;
+  userIds: readonly string[];
+  privateTarget: Awaited<ReturnType<typeof resolvePrivateEventRecipients>>;
+  meta?: QuillsChangeMeta;
+}) {
+  const { workspaceId, eventId, userIds, privateTarget, meta } = args;
+  const isPrivate = privateTarget.kind === "private";
+  const BATCH = 20;
+  for (let i = 0; i < userIds.length; i += BATCH) {
+    await Promise.all(
+      userIds.slice(i, i + BATCH).map((userId) => {
+        const isRevoked = isPrivate && privateTarget.revokedUserIds.has(userId);
+        // Only send eventType: "conversation.share_revoked" to revoked users so the owner
+        // and remaining shared teammates keep their open thread and local drafts intact.
+        const eventType =
+          meta?.eventType === "conversation.share_revoked" && !isRevoked
+            ? undefined
+            : meta?.eventType;
+        return broadcastToUserAndWait(userId, {
+          type: "QUILLS_CHANGED",
+          workspaceId,
+          eventId,
+          ...(meta?.entityType ? { entityType: meta.entityType } : {}),
+          ...(eventType ? { eventType } : {}),
+        });
+      }),
+    );
+  }
+}
+
 export async function deliverQuillsChange(
   workspaceId: string,
   eventId: string,
   meta?: QuillsChangeMeta,
 ) {
-  const [members, storedRoles] = await Promise.all([
+  const [members, storedRoles, privateTarget] = await Promise.all([
     db
       .select({
         userId: workspaceUserTable.userId,
@@ -122,40 +167,98 @@ export async function deliverQuillsChange(
       })
       .from(workspaceRoleTable)
       .where(eq(workspaceRoleTable.workspaceId, workspaceId)),
+    resolvePrivateEventRecipients(workspaceId, eventId),
   ]);
-  const recipients = members
-    .filter((member) =>
-      rolesAllow(splitRoles(member.role), storedRoles, {
+  const isPrivate = privateTarget.kind === "private";
+  const authorizedMembers = members
+    .filter((member) => {
+      if (
+        isPrivate &&
+        !privateTarget.authorizedUserIds.has(member.userId) &&
+        !privateTarget.revokedUserIds.has(member.userId)
+      ) {
+        return false;
+      }
+      return rolesAllow(splitRoles(member.role), storedRoles, {
         workspace: ["read"],
         quills: ["read"],
-      }),
-    )
+      });
+    })
     .map((member) => member.userId);
-  // Fan out concurrently in bounded batches instead of serializing Redis RTTs per member.
-  const BATCH = 20;
-  for (let i = 0; i < recipients.length; i += BATCH) {
-    await Promise.all(
-      recipients.slice(i, i + BATCH).map((userId) =>
-        // Only invalidate caches: no feature data or credentials cross this channel.
-        broadcastToUserAndWait(userId, {
-          type: "QUILLS_CHANGED",
-          workspaceId,
-          eventId,
-          ...(meta?.entityType ? { entityType: meta.entityType } : {}),
-          ...(meta?.eventType ? { eventType: meta.eventType } : {}),
-        }),
-      ),
-    );
+  await broadcastQuillsChangeToUsers({
+    workspaceId,
+    eventId,
+    userIds: authorizedMembers,
+    privateTarget,
+    meta,
+  });
+  // Private mailbox conversations never push customer stream updates (#301).
+  if (!isPrivate) {
+    await deliverCustomerChange(workspaceId, eventId);
   }
-  // The portal customer who owns the conversation or ticket, on the same socket kind.
-  await deliverCustomerChange(workspaceId, eventId);
 }
+/**
+ * Post-commit single-writer sequencer (#297): assigns contiguous per-workspace `events.seq`
+ * values in `ORDER BY id ASC` under a workspace advisory lock, keeping API mutation transactions
+ * completely lock-free and replay provably gap-free across MVCC commit reordering.
+ */
+export async function assignWorkspaceEventSeq(
+  workspaceId: string,
+): Promise<number> {
+  return withQuillsSystemWorkspace(workspaceId, async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('quills_event_seq'), hashtext(${workspaceId}))`,
+    );
+    const [counter] = await tx
+      .insert(workspaceEventSeq)
+      .values({ workspaceId, lastSeq: 0n })
+      .onConflictDoNothing()
+      .returning({ lastSeq: workspaceEventSeq.lastSeq });
+    const current =
+      counter ??
+      (
+        await tx
+          .select({ lastSeq: workspaceEventSeq.lastSeq })
+          .from(workspaceEventSeq)
+          .where(eq(workspaceEventSeq.workspaceId, workspaceId))
+          .limit(1)
+      )[0];
+    const baseSeq = current?.lastSeq ?? 0n;
+    const assigned = await tx.execute<{ max_seq: string | null; cnt: string }>(
+      sql`WITH batch AS (
+        SELECT id, (${baseSeq}::bigint + row_number() OVER (ORDER BY id ASC)) AS next_seq
+        FROM quills.events
+        WHERE workspace_id = ${workspaceId} AND seq IS NULL
+        ORDER BY id ASC
+        LIMIT 500
+      ), updated AS (
+        UPDATE quills.events e
+        SET seq = b.next_seq
+        FROM batch b
+        WHERE e.workspace_id = ${workspaceId} AND e.id = b.id
+        RETURNING e.seq
+      )
+      SELECT max(seq)::text AS max_seq, count(*)::text AS cnt FROM updated`,
+    );
+    const count = Number(assigned.rows[0]?.cnt ?? 0);
+    const maxSeq = assigned.rows[0]?.max_seq;
+    if (count > 0 && maxSeq) {
+      await tx
+        .update(workspaceEventSeq)
+        .set({ lastSeq: BigInt(maxSeq), updatedAt: new Date() })
+        .where(eq(workspaceEventSeq.workspaceId, workspaceId));
+    }
+    return count;
+  });
+}
+
 export async function drainQuillsWorkspace(
   workspaceId: string,
   deliver = deliverQuillsChange,
   queues: readonly QuillsQueue[] = QUILLS_QUEUES,
 ) {
   if (queues.includes("quills.event")) {
+    await assignWorkspaceEventSeq(workspaceId);
     await withQuillsSystemWorkspace(workspaceId, async (tx) => {
       const pending = await tx
         .select({ eventId: events.eventId })
@@ -386,6 +489,16 @@ function drainBackgroundQueue(
     }
   })();
 }
+let mailboxDrainRunning = false;
+function triggerMailboxBackgroundDrain() {
+  if (mailboxDrainRunning) return;
+  mailboxDrainRunning = true;
+  void runMailboxBackgroundDrain()
+    .catch(() => {})
+    .finally(() => {
+      mailboxDrainRunning = false;
+    });
+}
 let cursor = "";
 let pass: Promise<{ degraded: boolean }> | undefined;
 /**
@@ -399,6 +512,8 @@ export function runQuillsJobs() {
   return pass;
 }
 async function runPass() {
+  // Mailbox polling runs on its own isolated drainer (concurrency 4) outside DELIVERY (#301).
+  triggerMailboxBackgroundDrain();
   const page = await db.execute<{ workspaceId: string }>(
     sql`SELECT quills.runnable_workspaces(${cursor}) AS "workspaceId"`,
   );
@@ -416,6 +531,8 @@ async function runPass() {
     try {
       // Timed work first (snooze wakes, scheduled publishes, maintenance bounds): it can queue jobs.
       degraded = (await runQuillsSweeps(row.workspaceId)).degraded || degraded;
+      // Out-of-tx task-link reconciliation (#297): reads platformDb outside any Quills tx.
+      await runLinkReconcile(row.workspaceId);
       degraded =
         (
           await drainQuillsWorkspace(

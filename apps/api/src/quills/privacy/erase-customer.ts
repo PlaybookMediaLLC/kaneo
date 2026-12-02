@@ -29,6 +29,7 @@ import {
 import { conversationSummaries } from "../../database/quills/schema/conversation-summary";
 import { emailLog } from "../../database/quills/schema/email-log";
 import { files } from "../../database/quills/schema/files";
+import { scrubCustomerMailboxData } from "./erase-mailbox-data";
 import { helpCenterArticleFeedback } from "../../database/quills/schema/kb";
 import { knowledgeSources } from "../../database/quills/schema/knowledge-suggestions";
 import { kvStore, presenceStream } from "../../database/quills/schema/kv";
@@ -490,6 +491,7 @@ export async function eraseCustomerInTx(
   await tx
     .delete(conversationParticipants)
     .where(eq(conversationParticipants.principalId, subjectPrincipalId));
+  await scrubCustomerMailboxData(tx, conversationIds, emails);
   await tx
     .delete(conversationMessageMentions)
     .where(eq(conversationMessageMentions.principalId, subjectPrincipalId));

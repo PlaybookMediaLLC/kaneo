@@ -12,6 +12,7 @@ export async function handleTaskStatusChanged(
   event: TaskStatusChangedEvent,
   context: PluginContext,
 ): Promise<void> {
+  if (event.sourceIntegrationId === context.integrationId) return;
   if (
     !(await canSyncTask(
       event.taskId,

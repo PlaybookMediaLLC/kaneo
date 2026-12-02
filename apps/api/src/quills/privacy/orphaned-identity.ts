@@ -10,6 +10,7 @@ import {
   type PrivacyRequestSummary,
 } from "../../database/quills/schema/privacy";
 import { portalLinkKey } from "../widget/portal-link";
+import { scrubCustomerMailboxData } from "./erase-mailbox-data";
 import { hashSubjectEmail } from "./tombstone";
 
 type OrphanedIdentity = Pick<
@@ -48,6 +49,7 @@ async function scrubEmailPii(tx: Database, normalizedEmail: string | null) {
         eq(kvStore.key, portalLinkKey(normalizedEmail)),
       ),
     );
+  await scrubCustomerMailboxData(tx, [], [normalizedEmail]);
   return delEmails.length;
 }
 

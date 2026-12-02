@@ -4,7 +4,10 @@ import {
   type Database,
 } from "../../../database/quills/client";
 import { principal } from "../../../database/quills/schema/auth";
-import { conversationMessages } from "../../../database/quills/schema/conversation";
+import {
+  conversationMessages,
+  conversations,
+} from "../../../database/quills/schema/conversation";
 import type { DeliveryEvent } from "../../jobs/fanout";
 import { memberQuillsActions } from "../../framework/platform-reads";
 import { AiError } from "../provider";
@@ -75,6 +78,19 @@ export async function transcript(
   internal: boolean,
   limit = 40,
 ) {
+  if (ref.conversationId) {
+    const [conv] = await db
+      .select({
+        visibility: conversations.visibility,
+        aiExcluded: conversations.aiExcluded,
+      })
+      .from(conversations)
+      .where(eq(conversations.id, ref.conversationId as never))
+      .limit(1);
+    if (!conv || conv.visibility !== "shared" || conv.aiExcluded) {
+      return "";
+    }
+  }
   const rows = await db
     .select({
       senderType: conversationMessages.senderType,

@@ -14,6 +14,7 @@ import {
   findConversation,
   notFound,
 } from "../support/conversation-model";
+import { assertConversationVisible } from "../support/visibility";
 import {
   loadMessage,
   messageSchema,
@@ -117,6 +118,9 @@ const redactMessage = defineQuillsRoute({
       params.conversationId,
       true,
     );
+    await assertConversationVisible(db, conversation, actor, {
+      requireReply: true,
+    });
     const [message] = await db
       .select({
         id: conversationMessages.id,
@@ -182,12 +186,24 @@ const redactMessage = defineQuillsRoute({
       removedFiles = deletedFiles.length;
     }
 
+    if (redactText || redactAttachments) {
+      // Delete archived raw .eml so redacted text or attachments cannot be downloaded or reprocessed (#301).
+      const deletedRaw = await db
+        .delete(files)
+        .where(and(eq(files.messageId, message.id), eq(files.kind, "raw_eml")))
+        .returning({ id: files.id });
+      removedFiles += deletedRaw.length;
+    }
+
     let nextMetadata = message.metadata;
-    if (redactText && nextMetadata && "translatedFrom" in nextMetadata) {
-      const { translatedFrom: _, ...rest } = nextMetadata as Record<
-        string,
-        unknown
-      >;
+    if (redactText && nextMetadata) {
+      const {
+        translatedFrom: _t,
+        htmlBody: _h,
+        quotedText: _qt,
+        quotedHtml: _qh,
+        ...rest
+      } = nextMetadata as Record<string, unknown>;
       nextMetadata = rest as typeof message.metadata;
     }
 

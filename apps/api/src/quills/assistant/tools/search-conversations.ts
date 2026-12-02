@@ -22,8 +22,15 @@ export const searchConversations = defineReadTool({
       } as never,
       // The filters parse a query string, so the limit is text.
       listFilters.parse({ search: args.query, limit: "5" }),
+      null,
+      { aiOnly: true },
     );
-    const found = items.filter((item) => item.id !== context.conversationId);
+    const found = items.filter(
+      (item) =>
+        item.id !== context.conversationId &&
+        item.visibility === "shared" &&
+        !item.aiExcluded,
+    );
     return {
       content: found.length
         ? found

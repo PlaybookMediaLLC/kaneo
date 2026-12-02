@@ -5,8 +5,13 @@ import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { assistantEvents } from "../../database/quills/schema/assistant-events";
 import { settings } from "../../database/quills/schema/auth";
 import { conversations } from "../../database/quills/schema/conversation";
-import { tickets } from "../../database/quills/schema/tickets";
+import {
+  ticketConversations,
+  tickets,
+} from "../../database/quills/schema/tickets";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { findConversation } from "../support/conversation-model";
+import { assertAiAllowedOnConversation } from "../support/visibility";
 import { chatJson, requireAi, toHttp, untrusted } from "./provider";
 import { createRun, logUsage, readRun, runSchema, runView } from "./runs";
 import { readConfig } from "./settings";
@@ -35,28 +40,40 @@ const errors = {
   409: "No AI provider is configured, or copilot Q&A is turned off in the assistant settings",
 };
 
-/** The conversation or ticket exists in this workspace: 404 otherwise. */
+/** The conversation or ticket exists in this workspace and permits AI: 404/403 otherwise. */
 export async function requireItem(
   db: Database,
   ref: { conversationId?: string; ticketId?: string },
 ) {
-  const found = ref.conversationId
-    ? await db
-        .select({ id: conversations.id })
-        .from(conversations)
-        .where(eq(conversations.id, ref.conversationId as never))
-    : await db
-        .select({ id: tickets.id })
-        .from(tickets)
-        .where(
-          and(eq(tickets.id, ref.ticketId as never), isNull(tickets.deletedAt)),
-        );
-  if (!found.length)
-    throw new HTTPException(404, {
-      message: ref.conversationId
-        ? "Conversation not found"
-        : "Ticket not found",
-    });
+  if (ref.conversationId) {
+    const conv = await findConversation(db, ref.conversationId as never);
+    assertAiAllowedOnConversation(conv);
+    return;
+  }
+  const found = await db
+    .select({ id: tickets.id })
+    .from(tickets)
+    .where(
+      and(eq(tickets.id, ref.ticketId as never), isNull(tickets.deletedAt)),
+    );
+  if (!found.length) {
+    throw new HTTPException(404, { message: "Ticket not found" });
+  }
+  const [paired] = await db
+    .select({
+      visibility: conversations.visibility,
+      aiExcluded: conversations.aiExcluded,
+    })
+    .from(ticketConversations)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, ticketConversations.conversationId),
+    )
+    .where(eq(ticketConversations.ticketId, ref.ticketId as never))
+    .limit(1);
+  if (paired) {
+    assertAiAllowedOnConversation(paired);
+  }
 }
 
 const askCopilot = defineQuillsRoute({

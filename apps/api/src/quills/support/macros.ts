@@ -11,7 +11,9 @@ import { macros } from "../../database/quills/schema/macros";
 import { teams } from "../../database/quills/schema/teams";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { memberUserIds } from "../framework/platform-reads";
+import { findConversation } from "./conversation-model";
 import { findTeam, findTeammate, notFound, PRIORITIES } from "./ticket-view";
+import { assertConversationVisible } from "./visibility";
 
 type Action = (typeof macros.$inferSelect)["actions"][number];
 const SCOPES = ["support", "feedback", "both"] as const;
@@ -522,14 +524,10 @@ const applyMacro = defineQuillsRoute({
     payload: { conversationId: input.conversationId },
   }),
   load: loadMembers,
-  handler: async ({ db, params, body: input, loaded }) => {
+  handler: async ({ db, actor, params, body: input, loaded }) => {
     const macro = await findMacro(db, params.macroId);
-    const [locked] = await db
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(eq(conversations.id, input.conversationId))
-      .for("update");
-    if (!locked) throw notFound("Conversation");
+    const locked = await findConversation(db, input.conversationId, true);
+    await assertConversationVisible(db, locked, actor, { requireReply: true });
     const [conversation] = await db
       .select({
         id: conversations.id,

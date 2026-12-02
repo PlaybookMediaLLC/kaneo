@@ -7,6 +7,7 @@ import { importRuns } from "../../database/quills/schema/import-runs";
 import { initializeQuillsWorkspace } from "../../database/quills/initialize-workspace";
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
 import { recordQuillsChange } from "../events";
+import { suppressLinkMirrorForTransaction } from "../framework/link-mirror";
 import {
   collectStorageKeys,
   storageValues,
@@ -17,11 +18,8 @@ import {
   quote,
   type WorkspaceArchive,
 } from "./archive";
-import {
-  mappingSchema,
-  remapReleaseTaskIds,
-  requiredMapping,
-} from "./import-mapping";
+import { mappingSchema } from "./import-mapping";
+import { remapArchiveNativeRefs } from "./remap-links";
 
 export type CanonicalMember = {
   id: string;
@@ -151,30 +149,7 @@ export function prepareArchive(
         row.avatar_url = user.image;
         row.avatar_key = null;
       }
-      if (name === "board_projects")
-        row.project_id = requiredMapping(
-          mapping.projects,
-          String(row.project_id),
-          "project",
-        );
-      if (name === "post_tasks")
-        row.task_id = requiredMapping(
-          mapping.tasks,
-          String(row.task_id),
-          "task",
-        );
-      if (name === "verified_releases") {
-        // Assign only when present: an absent key must keep its database default on insert.
-        if (row.task_ids !== undefined && row.task_ids !== null)
-          row.task_ids = remapReleaseTaskIds(row.task_ids, mapping.tasks);
-        row.shipped_refs = [];
-      }
-      if (name === "teams" && row.kaneo_team_id)
-        row.kaneo_team_id = requiredMapping(
-          mapping.teams,
-          String(row.kaneo_team_id),
-          "team",
-        );
+      remapArchiveNativeRefs(name, row, mapping);
     }
   }
   // Live conversation tags that differ only in case would break the unique index on lower(name).
@@ -274,6 +249,7 @@ export async function importWorkspaceArchive(
   await lockStorageObjects(db, archive.storageKeys);
   for (const key of archive.storageKeys) await verifyPrivateObjectExists(key);
   await db.execute(sql`SET CONSTRAINTS ALL DEFERRED`);
+  await suppressLinkMirrorForTransaction(db);
   for (const name of [
     "principal_role_assignments",
     "role_permissions",

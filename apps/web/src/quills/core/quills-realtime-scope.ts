@@ -8,9 +8,13 @@ const CONVERSATION_ENTITIES = new Set([
   "conversation_view",
   "conversation_tag",
   "conversation_attribute",
+  "conversation_share",
+  "conversation_draft",
   "macro",
   "channel_account",
 ]);
+
+const MAILBOX_ENTITIES = new Set(["email_mailbox"]);
 
 const TICKET_ENTITIES = new Set([
   "ticket",
@@ -55,7 +59,16 @@ const DIRECTORY_ENTITIES = new Set([
   "company_attribute",
 ]);
 
-const LINK_ENTITIES = new Set(["post", "board", "ticket"]);
+const LINK_ENTITIES = new Set([
+  "post",
+  "board",
+  "ticket",
+  "work_item_link",
+  "project_status_map",
+]);
+
+const WORK_ITEM_LINK_ENTITIES = new Set(["work_item_link"]);
+const STATUS_MAP_ENTITIES = new Set(["project_status_map"]);
 
 const SCOPED_PATTERNS: ReadonlyArray<{
   entities: ReadonlySet<string>;
@@ -66,7 +79,12 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: CONVERSATION_ENTITIES,
     areas: new Set(["support", "notifications"]),
     operationPattern:
-      /Conversation|Inbox|Message|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport/i,
+      /Conversation|Inbox|Message|Share|Draft|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport/i,
+  },
+  {
+    entities: MAILBOX_ENTITIES,
+    areas: new Set(),
+    operationPattern: /Mailbox/i,
   },
   {
     entities: TICKET_ENTITIES,
@@ -79,6 +97,17 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     areas: new Set(["feedback", "notifications"]),
     operationPattern:
       /Post|Comment|Tag|Status|Merge|Feedback|Insight|Link|Roadmap|Signal|Survey|Demand|Revenue|Board|Moderation|TeamCounts|Notification|AdminOverview|Analytics/i,
+  },
+  {
+    entities: WORK_ITEM_LINK_ENTITIES,
+    areas: new Set(["feedback", "support"]),
+    operationPattern:
+      /WorkItemLink|PostTask|Ticket|Post|Link|Conversation|AdminOverview/i,
+  },
+  {
+    entities: STATUS_MAP_ENTITIES,
+    areas: new Set(),
+    operationPattern: /ProjectStatusMap/i,
   },
   {
     entities: CHANGELOG_ENTITIES,
@@ -161,4 +190,24 @@ export function matchesQuillsEntityChange(
     if (!matchedAnyGroup) return true;
   }
   return false;
+}
+
+/**
+ * Matches cached conversation detail, message, draft, and share queries for a workspace+user
+ * so `removeQueries` immediately evicts private thread content when a share is revoked (#301).
+ */
+export function matchesShareRevocationEviction(
+  queryKey: readonly unknown[],
+  workspaceId: string,
+  userId: string,
+): boolean {
+  if (
+    queryKey[0] !== "quills" ||
+    queryKey[1] !== workspaceId ||
+    queryKey[2] !== userId
+  ) {
+    return false;
+  }
+  const operation = typeof queryKey[4] === "string" ? queryKey[4] : "";
+  return /Conversation|Message|Draft|Share/i.test(operation);
 }

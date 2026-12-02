@@ -221,7 +221,7 @@ const restoreSpamRoute = defineQuillsRoute({
       type: "conversation.status_changed",
       entityType: "conversation",
       entityId: params.conversationId,
-      payload: { status: "open" },
+      payload: { status: "open", fromSpam: "true" },
     },
   handler: ({ db, params }) =>
     apply(db, params.conversationId, (conversation) =>

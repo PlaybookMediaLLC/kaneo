@@ -82,3 +82,24 @@ export function clearThreadDraft(
     // Ignore storage access errors.
   }
 }
+
+/** Clears all local conversation drafts in a workspace for the viewer (e.g. on share revocation). */
+export function clearWorkspaceConversationDrafts(
+  workspaceId: string,
+  userId?: string,
+): void {
+  if (!workspaceId) return;
+  try {
+    const store = storage();
+    if (!store) return;
+    const prefix = `quills:thread-draft:${userId || "anon"}:${workspaceId}:conversation:`;
+    const toRemove: string[] = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const k = store.key(i);
+      if (k?.startsWith(prefix)) toRemove.push(k);
+    }
+    for (const k of toRemove) store.removeItem(k);
+  } catch {
+    // Ignore storage access errors.
+  }
+}

@@ -1308,10 +1308,23 @@ export interface ConversationMessageMetadata {
    *  and the full References chain (bare ids). Populated on the email channel. */
   inReplyTo?: string;
   references?: string[];
-  /** The email Subject + Cc participants at the time this message arrived
-   *  (§4.8). Bcc is never stored — it is stripped at ingest. */
+  /** The email Subject + To/Cc/Bcc participants at the time this message arrived or was sent (#301).
+   *  `bcc` is strictly teammate-only and never exposed to customers or DSAR exports. */
   subject?: string;
+  to?: string[];
   cc?: string[];
+  bcc?: string[];
+  /** Synced mailbox folder role at ingest/move time (#301). */
+  mailboxFolder?: "inbox" | "sent" | "archive" | "spam" | "drafts";
+  /** True when the message was ingested from a provider sync (Sent echo guard: never re-sends outbound email). */
+  syncedFromProvider?: boolean;
+  /** True when sender failed DMARC / known-participant verification on a synced thread (#301). */
+  unverifiedSender?: boolean;
+  /** Sanitized HTML body for rich email rendering inside sandboxed iframe (#301). */
+  htmlBody?: string;
+  /** Stripped quoted reply history kept collapsible in UI (#301). */
+  quotedText?: string;
+  quotedHtml?: string;
   /** A customer agent's answer (G-31); the visitor sees it as the assistant's. */
   assistantReply?: boolean;
   /** A feedback request the customer agent proposed; the visitor confirms it once. */
@@ -1481,3 +1494,17 @@ export interface InboxPostListResult {
   /** Set when no post matched every word of the search and it was widened. */
   searchMode?: "most" | "similar";
 }
+
+export type {
+  EmailMailboxAccountKind,
+  EmailMailboxProvider,
+  EmailMailboxStatus,
+  ImapFolderCursor,
+  MailboxFolderRole,
+  MailboxHealthMeta,
+  MailboxHealthRunSummary,
+  MailboxPoisonEntry,
+  MailboxProvider,
+  MailboxProviderConfig,
+  MailboxSyncCursor,
+} from "./schema/email-mailboxes";

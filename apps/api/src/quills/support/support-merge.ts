@@ -27,6 +27,11 @@ import {
 } from "../../database/quills/schema/tickets";
 import { ticketSubscriptions } from "../../database/quills/schema/ticket-subscriptions";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import {
+  reparentWorkItemLinks,
+  restoreReparentedLinks,
+  type ReparentedLinkRecord,
+} from "../links/lifecycle";
 import { findConversation, preview } from "./conversation-model";
 
 // Reversible conversation and ticket merges (#322):
@@ -173,6 +178,15 @@ async function mergeOneConversation(
   const source = await findConversation(db, sourceId as never, true);
   const target = await findConversation(db, targetId as never, true);
 
+  if (
+    source.visibility !== target.visibility ||
+    source.visibility === "private"
+  ) {
+    throw new HTTPException(409, {
+      message: "Private conversations cannot be merged",
+    });
+  }
+
   if (source.mergedIntoConversationId) {
     throw new HTTPException(409, {
       message: "Source conversation is already merged",
@@ -298,6 +312,13 @@ async function mergeOneConversation(
     })
     .returning({ id: conversationMessages.id });
 
+  const reparentedWorkItemLinks = await reparentWorkItemLinks(
+    db,
+    "conversation",
+    source.id,
+    target.id,
+  );
+
   const now = new Date();
   const snapshot: SupportMergeSnapshot = {
     movedMessageIds: movedMsgs.map((m) => m.id),
@@ -305,6 +326,7 @@ async function mergeOneConversation(
     addedParticipantIds,
     targetNoticeMessageId: targetNotice?.id ?? null,
     sourceNoticeMessageId: sourceNotice?.id ?? null,
+    reparentedWorkItemLinks,
     sourceBefore: {
       status: source.status,
       resolvedAt: source.resolvedAt?.toISOString() ?? null,
@@ -452,6 +474,15 @@ async function undoOneConversationMerge(
           ),
         ),
       );
+  }
+  if (snap.reparentedWorkItemLinks?.length) {
+    await restoreReparentedLinks(
+      db,
+      "conversation",
+      row.sourceId,
+      row.targetId,
+      snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
+    );
   }
   // Restore exact original source state
   await db
@@ -1046,6 +1077,13 @@ const mergeTickets = defineQuillsRoute({
         })
         .returning({ id: conversationMessages.id });
 
+      const reparentedWorkItemLinks = await reparentWorkItemLinks(
+        db,
+        "ticket",
+        src.id,
+        target.id,
+      );
+
       const now = new Date();
       const snapshot: SupportMergeSnapshot = {
         movedMessageIds: movedMsgs.map((m) => m.id),
@@ -1057,6 +1095,7 @@ const mergeTickets = defineQuillsRoute({
           resolvedAt: src.resolvedAt?.toISOString() ?? null,
         },
         linkedConversationMergeId,
+        reparentedWorkItemLinks,
       };
 
       await db
@@ -1208,6 +1247,15 @@ const undoTicketMerge = defineQuillsRoute({
           snap.linkedConversationMergeId,
         );
       }
+    }
+    if (snap.reparentedWorkItemLinks?.length) {
+      await restoreReparentedLinks(
+        db,
+        "ticket",
+        row.sourceId,
+        row.targetId,
+        snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
+      );
     }
     await db
       .update(tickets)

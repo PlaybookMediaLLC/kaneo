@@ -94,10 +94,6 @@ export async function handleIssueClosed(payload: IssueClosedPayload) {
               source: "issue_closed",
             });
 
-            if (existingMetadata.createdFrom === "kaneo") {
-              return;
-            }
-
             if (
               inboundEcho(
                 existingMetadata.lastSync?.state,
@@ -136,6 +132,7 @@ export async function handleIssueClosed(payload: IssueClosedPayload) {
                 afterCommit(() =>
                   publishEvent("task.status_changed", {
                     workspaceId: integration.project?.workspaceId,
+                    sourceIntegrationId: integration.id,
                     taskId: statusResult.after.id,
                     projectId: statusResult.after.projectId,
                     userId: null,

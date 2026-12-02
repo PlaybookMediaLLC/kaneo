@@ -84,6 +84,7 @@ export async function snapshotConversationsIntoDailyStats(
     .where(
       and(
         inArray(conversations.id, [...conversationIds]),
+        eq(conversations.visibility, "shared"),
         isNull(principal.testOwnerPrincipalId),
       ),
     );

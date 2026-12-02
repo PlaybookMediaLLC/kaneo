@@ -3,6 +3,7 @@ import { Building2, MessageSquare, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getTaskCustomerContext } from "@/fetchers/task/get-task-customer-context";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { authClient } from "@/lib/auth-client";
 
 type TaskCustomerContextProps = {
   workspaceId: string;
@@ -19,12 +20,14 @@ export function TaskCustomerContext({
   taskId,
 }: TaskCustomerContextProps) {
   const { t } = useTranslation();
+  const { data: session } = authClient.useSession();
+  const userId = session?.user?.id ?? "";
   const { canReadQuills } = useWorkspacePermission();
   const canRead = canReadQuills();
   const { data } = useQuery({
-    queryKey: ["task", "customer-context", workspaceId, taskId],
+    queryKey: ["task", "customer-context", workspaceId, userId, taskId],
     queryFn: () => getTaskCustomerContext(workspaceId, taskId),
-    enabled: Boolean(workspaceId && taskId && canRead),
+    enabled: Boolean(workspaceId && userId && taskId && canRead),
     staleTime: 60_000,
     retry: false,
   });
