@@ -34,11 +34,12 @@ const getCurrentUserRoute = createRoute({
   path: "/me",
   tags: ["User"],
   summary: "Get current user",
-  description: "Return the currently authenticated user.",
+  description:
+    "Returns the signed-in user's profile and instance role, with the profile fields a custom OAuth/OIDC provider manages for them. Works with a session or an API key.",
   responses: {
     200: jsonResponse("Current user", currentUserSchema),
-    401: errorResponse("Unauthorized"),
-    404: errorResponse("User not found"),
+    401: errorResponse("Not signed in"),
+    404: errorResponse("The authenticated user no longer exists"),
   },
 });
 
@@ -48,9 +49,9 @@ const uploadAvatarRoute = createRoute({
   path: "/avatar",
   tags: ["User"],
   summary: "Upload avatar",
-  description: `Store a base64 encoded avatar (PNG, JPEG, or WebP, up to ${Math.floor(
+  description: `Stores a base64 encoded avatar (PNG, JPEG, or WebP, up to ${Math.floor(
     MAX_AVATAR_BYTES / 1024,
-  )}KB) for the current user and return its public URL. Replaces any existing avatar.`,
+  )}KB) for the current user and returns its public URL. Replaces any existing avatar and issues it a new ID, so the old URL stops working. The user's \`image\` is not changed by this request. Refused when the custom OAuth/OIDC provider manages the profile picture.`,
   middleware: [
     requireUnmanagedAvatar,
     boundedRequestBody(MAX_AVATAR_REQUEST_BYTES),
@@ -64,12 +65,12 @@ const uploadAvatarRoute = createRoute({
   responses: {
     200: jsonResponse("Avatar stored", avatarSchema),
     403: errorResponse(
-      "The custom OAuth/OIDC provider manages the profile picture",
+      "The custom OAuth/OIDC provider manages the profile picture (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
     ),
     408: errorResponse("Request body timed out"),
     413: errorResponse("Request body exceeds the upload limit"),
     400: errorResponse(
-      "Unsupported content type, malformed base64, or too large",
+      "Unsupported content type, data that is not valid base64, an empty image, an image over the size limit, or bytes that don't match the declared type",
     ),
   },
 });
@@ -81,12 +82,12 @@ const deleteAvatarRoute = createRoute({
   tags: ["User"],
   summary: "Delete avatar",
   description:
-    "Remove the uploaded avatar of the current user. Succeeds even when there was nothing to remove.",
+    "Removes the uploaded avatar of the current user, so its URL stops working. Succeeds even when there was nothing to remove. The user's `image` is not changed by this request. When the custom OAuth/OIDC provider manages the profile picture, removal is allowed only while the user's picture is empty or an uploaded avatar.",
   middleware: [requireRemovableAvatar] as const,
   responses: {
     200: jsonResponse("Avatar removed", avatarDeletedSchema),
     403: errorResponse(
-      "The custom OAuth/OIDC provider manages the profile picture",
+      "The custom OAuth/OIDC provider manages the profile picture and the user's picture comes from the provider (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
     ),
   },
 });
@@ -98,15 +99,17 @@ const listSessionsRoute = createRoute({
   tags: ["User"],
   summary: "List your active sessions",
   description:
-    "List the current user's signed-in sessions with device, IP address, and activity, marking the one making the request. Tokens are never returned. Requires a user session; API keys are rejected.",
+    "Lists the current user's unexpired sessions with device, IP address, and activity, marking the one making the request. The current session comes first, then the others from most to least recently active. Tokens are never returned. The list is not paginated. Requires a user session; API keys are rejected.",
   middleware: [requireUserSession] as const,
   responses: {
     200: jsonResponse(
       "Active sessions, current first",
       activeSessionListSchema,
     ),
-    401: errorResponse("Unauthorized"),
-    403: errorResponse("Authenticated with an API key"),
+    401: errorResponse("Not signed in"),
+    403: errorResponse(
+      "Authenticated with an API key instead of a user session (code `SESSION_REQUIRED`)",
+    ),
   },
 });
 
@@ -117,15 +120,19 @@ const revokeSessionRoute = createRoute({
   tags: ["User"],
   summary: "Sign out one of your sessions",
   description:
-    "End another of the current user's sessions by id and close its realtime connections. To end every other session use better-auth's `POST /api/auth/revoke-other-sessions`; to end the current one, sign out.",
+    "Ends another of the current user's sessions by ID and closes its realtime connections. The session is deleted, so its token stops working at once. To end every other session use better-auth's `POST /api/auth/revoke-other-sessions`; to end the current one, sign out. Requires a user session; API keys are rejected.",
   middleware: [requireUserSession] as const,
   request: { params: userSessionParam },
   responses: {
     200: jsonResponse("Session signed out", revokedSessionsSchema),
-    401: errorResponse("Unauthorized"),
-    403: errorResponse("Authenticated with an API key"),
-    404: errorResponse("No such session for this user"),
-    409: errorResponse("The session is the one making the request"),
+    401: errorResponse("Not signed in"),
+    403: errorResponse(
+      "Authenticated with an API key instead of a user session (code `SESSION_REQUIRED`)",
+    ),
+    404: errorResponse("Session not found among the current user's sessions"),
+    409: errorResponse(
+      "The session is the one making the request; sign out to end it",
+    ),
   },
 });
 

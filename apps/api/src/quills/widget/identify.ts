@@ -38,49 +38,109 @@ const identify = defineQuillsRoute({
   operationId: "identifyQuillsWidgetVisitor",
   summary: "Identify a widget visitor with a signed token",
   description:
-    "Creates or updates the customer that the host app's signed ssoToken names and returns a widget session token for the Authorization header. The token needs sub (or id), email and exp, at most one hour after iat (or after now without iat); a future iat is refused. Optional claims: name, or firstName and lastName; avatarURL (or avatar); custom attributes, top level or in a traits object, that match a user attribute definition (at most 50; others are dropped and reported in warnings); companies (the first, by its id, becomes the person's company), segments (at most 50 manual segment slugs; it replaces the widget-sourced memberships, and a missing claim removes them). Identify also subscribes the person to the changelog when the workspace auto-subscribes. A profile that a portal sign-in linked to an account resolves only by its sub and email together, and the token never changes its name, email or avatar. canPortalHandoff is true while the portal is on and the widget can take the visitor there: portalSignIn says it signs them in at once (POST /widget/portal-sign-in, when a teammate turned widget sign-in on); otherwise POST /widget/portal-link mails a sign-in link, when the instance can mail one (mail delivery on, login form on, no captcha).",
+    "Creates or updates the customer that the host app's signed ssoToken names and returns a 7-day widget session token to send as `Authorization: Bearer <token>`. Works without a session; an anonymous session token sent as the Bearer token and as previousToken is merged into the identified person. The token needs sub (or id), email and exp, at most one hour after iat (or after now without iat); a future iat is refused. Optional claims: name, or firstName and lastName; avatarURL (or avatar); custom attributes, top level or in a traits object, that match a user attribute definition (at most 50; others are dropped and reported in warnings); companies (the first, by its id, becomes the person's company), segments (at most 50 manual segment slugs; it replaces the widget-sourced memberships, and a missing claim removes them). Identify also subscribes the person to the changelog when the workspace auto-subscribes. A profile that a portal sign-in linked to an account resolves only by its sub and email together, and the token never changes its name, email or avatar. canPortalHandoff is true while the portal is on and the widget can take the visitor there: portalSignIn says it signs them in at once (POST /widget/portal-sign-in, when a teammate turned widget sign-in on); otherwise POST /widget/portal-link mails a sign-in link, when the instance can mail one (mail delivery on, login form on, no captcha). Records a `user.identified` event, and a `user.lead_merged` event when an anonymous session was merged. Limited to 60 attempts per client IP and workspace per 15 minutes.",
   action: "create",
   rateLimit: { limit: 60, windowSeconds: 15 * 60 },
   body: z.object({
-    ssoToken: z.string().min(1).max(8192),
+    ssoToken: z.string().min(1).max(8192).openapi({
+      description:
+        "An HS256 JWT that the host app's backend signed with the widget secret",
+      example:
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjdXN0LTQyIiwiZW1haWwiOiJqYW5lQGV4YW1wbGUuY29tIiwiZXhwIjoxNzk2MTM4MDAwfQ.c2lnbmF0dXJl",
+    }),
     /**
      * The widget's anonymous session token, sent also as the Bearer token: its conversations,
      * votes and other activity move to the identified person, and the anonymous session ends.
      */
-    previousToken: z.string().min(1).max(200).optional(),
+    previousToken: z.string().min(1).max(200).optional().openapi({
+      description:
+        "The widget's anonymous session token, also sent as the Bearer token. Its activity moves to the identified person and the anonymous session ends. Omit when there was no anonymous session.",
+    }),
   }),
   response: z.object({
-    sessionToken: z.string(),
-    principalId: z.string(),
-    /** The anonymous principal whose activity moved to this person, or null. */
-    mergedPrincipalId: z.string().nullable(),
-    user: z.object({
-      id: z.string(),
-      name: z.string(),
-      email: z.string().nullable(),
-      avatarUrl: z.string().nullable(),
+    sessionToken: z.string().openapi({
+      description:
+        "The widget session token for `Authorization: Bearer <token>`, valid for 7 days",
+      example: "Xk2v9QpL0sR4tW8yZ1aB3cD5eF7gH9jK2mN4pQ6rS8u",
     }),
-    canPortalHandoff: z.boolean(),
+    principalId: z.string().openapi({
+      description: "The identified person's principal ID",
+      example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+    }),
+    /** The anonymous principal whose activity moved to this person, or null. */
+    mergedPrincipalId: z.string().nullable().openapi({
+      description:
+        "The anonymous principal whose activity moved to this person. Null when nothing was merged.",
+      example: null,
+    }),
+    user: z
+      .object({
+        id: z.string().openapi({
+          description: "The customer ID",
+          example: "user_01m8rxfrbhfzr9r84qkepvgcsq",
+        }),
+        name: z.string().openapi({
+          description: "The customer's name",
+          example: "Jane Doe",
+        }),
+        email: z.string().nullable().openapi({
+          description: "The customer's email. Null when none is stored.",
+          example: "jane@example.com",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description: "The customer's avatar URL. Null when none is set.",
+          example: "https://cdn.example.com/avatars/jane.png",
+        }),
+      })
+      .openapi({ description: "The identified customer" }),
+    canPortalHandoff: z.boolean().openapi({
+      description:
+        "Whether the widget can take the visitor to the portal, by instant sign-in or a mailed link",
+      example: true,
+    }),
     /** The portal opens with this visitor signed in (gap G-17); else the link is mailed. */
-    portalSignIn: z.boolean(),
+    portalSignIn: z.boolean().openapi({
+      description:
+        "Whether the portal opens with this visitor signed in (createQuillsWidgetPortalSignIn). False: the widget mails a sign-in link instead.",
+      example: false,
+    }),
     /** The live posts the person voted on, newest first, at most 500. */
-    votedPostIds: z.array(z.string()),
+    votedPostIds: z.array(z.string()).openapi({
+      description:
+        "The posts that the person voted on and that are not deleted, newest vote first, at most 500",
+      example: ["post_01m8rxfrbhfzr9r837k90wcggm"],
+    }),
     /** Claims that were received but not applied; the identify still succeeded. */
-    warnings: z.array(
-      z.object({
-        code: z.enum([
-          "ATTRIBUTE_IGNORED",
-          "SEGMENT_IGNORED",
-          "COMPANY_IGNORED",
-          "COMPANY_DOMAIN_IGNORED",
-        ]),
-        field: z.string(),
+    warnings: z
+      .array(
+        z.object({
+          code: z
+            .enum([
+              "ATTRIBUTE_IGNORED",
+              "SEGMENT_IGNORED",
+              "COMPANY_IGNORED",
+              "COMPANY_DOMAIN_IGNORED",
+            ])
+            .openapi({
+              description:
+                "ATTRIBUTE_IGNORED: a custom attribute matched no user attribute definition, or exceeded the limit. SEGMENT_IGNORED: a segment slug was not applied. COMPANY_IGNORED: a company claim was not applied (only the first company is used). COMPANY_DOMAIN_IGNORED: the company's domain was invalid or belongs to another company.",
+              example: "ATTRIBUTE_IGNORED",
+            }),
+          field: z.string().openapi({
+            description:
+              "The claim that was not applied, such as an attribute key, segments:<slug> or companies[1]",
+            example: "plan_tier",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Claims that were received but not applied; the identify still succeeded",
       }),
-    ),
   }),
   responseDescription: "The widget session and the identified customer",
   errors: {
-    403: "Widget disabled, identify not configured, invalid token or blocked person",
+    403: "The widget is off, no widget secret is set, the ssoToken is invalid or expired, or the person is blocked",
     409: "The email belongs to another customer",
   },
   allowKeys: ["sessionToken"],

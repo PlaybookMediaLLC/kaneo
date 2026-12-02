@@ -54,8 +54,14 @@ const toDate = (value: string | null | undefined) =>
 const affected = z
   .array(
     z.object({
-      componentId: flexibleToTypeIdSchema("status_component"),
-      componentStatus,
+      componentId: flexibleToTypeIdSchema("status_component").openapi({
+        description: "Affected component ID, as a TypeID or a UUID",
+        example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+      }),
+      componentStatus: componentStatus.openapi({
+        description:
+          "Status to hold the component at while the incident is open, or while the maintenance window is `in_progress` or `verifying`. A component held by several items takes the most severe status.",
+      }),
     }),
   )
   .min(1)
@@ -63,8 +69,16 @@ const affected = z
   .refine(
     (list) => new Set(list.map((c) => c.componentId)).size === list.length,
     "Each component can appear only once",
-  );
-const body = z.string().trim().min(1).max(10000);
+  )
+  .openapi({
+    description:
+      "Affected components with the status each one takes, 1 to 50 entries. Each component can appear only once.",
+  });
+const body = z.string().trim().min(1).max(10000).openapi({
+  description:
+    "Timeline update text shown on the status page, 1 to 10,000 characters after trimming",
+  example: "We identified a faulty deploy and are rolling it back.",
+});
 
 /** A window must end after it starts. */
 function assertWindow(
@@ -123,19 +137,44 @@ const listIncidents = defineQuillsRoute({
   operationId: "listQuillsStatusIncidents",
   summary: "List incidents and maintenance windows",
   description:
-    "Newest first. `search` matches the title or any update body. Teammates see components behind segment gates.",
+    "Lists incidents and maintenance windows with their affected components and full timelines, newest created first. Deleted items are left out. `search` matches the title or any update body, ignoring case. Teammates also see components behind segment gates. Uses cursor pagination: pass `nextCursor` as `cursor` for the next page. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    kind: kind.optional(),
-    state: z.enum(["active", "resolved", "all"]).default("all"),
-    search: z.string().trim().min(1).max(200).optional(),
-    cursor: flexibleToTypeIdSchema("status_incident").optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    kind: kind.optional().openapi({
+      description:
+        "Only items of this type: `incident` or `maintenance`. Absent: both.",
+    }),
+    state: z.enum(["active", "resolved", "all"]).default("all").openapi({
+      description:
+        "Filter by state. `active`: not yet resolved or completed (scheduled windows included). `resolved`: resolved incidents and completed windows. `all`: both.",
+    }),
+    search: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Text to find in the title or in any timeline update body, case-insensitive",
+      example: "database",
+    }),
+    cursor: flexibleToTypeIdSchema("status_incident").optional().openapi({
+      description:
+        "The previous page's `nextCursor`: returns the items that follow it in newest-first order. Absent: the first page.",
+      example: "status_incident_11jd39s346q3d25vt4f5v37e3s",
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(20).openapi({
+      description: "Maximum number of items to return, 1 to 100",
+      example: 20,
+    }),
   }),
   response: z.object({
-    incidents: z.array(incident),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+    incidents: z.array(incident).openapi({
+      description: "The page of incidents and maintenance windows",
+    }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page: the ID of the last item on this page. Null on the last page.",
+      example: "status_incident_11jd39s346q3d25vt4f5v37e3s",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether more items follow this page",
+    }),
   }),
   responseDescription: "One page of incidents",
   handler: async ({ db, query }) => {
@@ -193,16 +232,19 @@ const getIncident = defineQuillsRoute({
   path: "/status/incidents/{incidentId}",
   operationId: "getQuillsStatusIncident",
   summary: "Get an incident or maintenance window",
+  description:
+    "Returns one incident or maintenance window with its affected components, full timeline and an estimate of the subscribers it notified. Requires the `quills:read` permission.",
   action: "read",
   params: incidentParams,
   response: incident.extend({
     notifiedSubscriberCount: z.number().nullable().openapi({
       description:
-        "About how many subscribers the publish reached: the current pool for its components",
+        "About how many subscribers the publish reached: the current count of active subscribers to the whole page or to one of its components, not a stored delivery count. Null when the item does not notify subscribers, was backfilled or was never published.",
+      example: 128,
     }),
   }),
   responseDescription: "The incident with its timeline",
-  errors: { 404: "Incident not found" },
+  errors: { 404: "Incident not found or deleted" },
   handler: async ({ db, params }) => {
     const found = await incidentById(db, params.incidentId);
     return {
@@ -224,27 +266,80 @@ const createIncident = defineQuillsRoute({
   operationId: "createQuillsStatusIncident",
   summary: "Publish an incident, schedule maintenance or log a past incident",
   description:
-    "An incident is public when created. Publishing records status.incident_published for the subscriber mail handler; a backfill records status.incident_created and never notifies. Maintenance automation at the window bounds is stored but needs a scheduler that does not run yet.",
+    "Creates an incident or maintenance window with its first timeline update, or logs a past incident with `backfill`. A new item is public at once. A live item records a `status.incident_published` event; when `notifySubscribers` is true, subscribers get an email for a published incident, and for a maintenance window only when it is published already running (`in_progress` or `verifying`). A backfill records `status.incident_created` and notifies nobody. When the starting status holds components (an open incident or a running window), the affected components take the sent statuses and the uptime history records the change. A scheduled sweep starts and completes maintenance windows at their planned times when `autoStart` and `autoComplete` are on. Returns 400 when the status does not belong to `kind`, the planned end is not after the planned start, or a backfill does not use the terminal status or ends before it starts. Requires the `quills:create` permission.",
   action: "create",
   body: z.object({
     kind,
-    title: z.string().trim().min(1).max(200),
-    status: lifecycle,
-    impact: impact.optional(),
-    impactOverride: z.boolean().optional(),
+    title: z.string().trim().min(1).max(200).openapi({
+      description:
+        "Title shown on the status page, 1 to 200 characters after trimming",
+      example: "Elevated error rates on the API",
+    }),
+    status: lifecycle.openapi({
+      description:
+        "Starting lifecycle status; it must belong to `kind`. Incidents: `investigating`, `identified`, `monitoring` or `resolved`. Maintenance windows: `scheduled`, `in_progress`, `verifying` or `completed`. A terminal status (`resolved`, `completed`) creates the item already closed.",
+    }),
+    impact: impact.optional().openapi({
+      description:
+        "Incident impact, used only with `impactOverride: true`, where absence means `none`. Without an override the impact derives from the component statuses. Ignored for maintenance windows, which always get `maintenance`.",
+    }),
+    impactOverride: z.boolean().optional().openapi({
+      description:
+        "Incidents: true to keep `impact` as sent instead of deriving it from the component statuses. Default false. Ignored for maintenance windows.",
+    }),
     affectedComponents: affected,
     body,
-    scheduledStartAt: date.nullable().optional(),
-    scheduledEndAt: date.nullable().optional(),
-    autoStart: z.boolean().optional(),
-    autoComplete: z.boolean().optional(),
-    backfill: z.object({ startedAt: date, resolvedAt: date }).optional(),
-    notifySubscribers: z.boolean().optional(),
-    templateId: flexibleToTypeIdSchema("status_tmpl").optional(),
+    scheduledStartAt: date.nullable().optional().openapi({
+      description:
+        "Planned start of a maintenance window, as ISO 8601 with a UTC offset. For a window created `scheduled` it is also the `startedAt` until the window runs. Null or absent: no planned start.",
+      example: "2026-11-20T02:00:00Z",
+    }),
+    scheduledEndAt: date.nullable().optional().openapi({
+      description:
+        "Planned end of a maintenance window, as ISO 8601 with a UTC offset. Must be after `scheduledStartAt`. Null or absent: no planned end.",
+      example: "2026-11-20T04:00:00Z",
+    }),
+    autoStart: z.boolean().optional().openapi({
+      description:
+        "Maintenance windows: start the window automatically at `scheduledStartAt`. Default true.",
+    }),
+    autoComplete: z.boolean().optional().openapi({
+      description:
+        "Maintenance windows: complete the window automatically at `scheduledEndAt` and restore its components. Default true.",
+    }),
+    backfill: z
+      .object({
+        startedAt: date.openapi({
+          description:
+            "When the past item started, as ISO 8601 with a UTC offset",
+          example: "2026-11-02T09:15:00Z",
+        }),
+        resolvedAt: date.openapi({
+          description:
+            "When the past item ended, as ISO 8601 with a UTC offset. Must be after `startedAt`. The first update is dated at this time.",
+          example: "2026-11-02T10:40:00Z",
+        }),
+      })
+      .optional()
+      .openapi({
+        description:
+          "Logs a past item instead of publishing a live one. It needs the terminal status (`resolved` or `completed`), never notifies subscribers, leaves component statuses unchanged and cannot be reopened. Absent: a live item.",
+      }),
+    notifySubscribers: z.boolean().optional().openapi({
+      description:
+        "Whether the item emails status page subscribers. Default true. Always false for a backfill.",
+    }),
+    templateId: flexibleToTypeIdSchema("status_tmpl").optional().openapi({
+      description:
+        "Incident template the first update was written from, as a TypeID or a UUID. Recorded on the update for the template's usage count; the server does not apply the template's text.",
+      example: "status_tmpl_11jd3y77zxyyk596ngya1dq91k",
+    }),
   }),
   response: incident,
   responseDescription: "The created incident",
-  errors: { 404: "Component or template not found" },
+  errors: {
+    404: "An affected component does not exist or is deleted, or the template does not exist",
+  },
   event: (_input, result) => ({
     type: result.backfilled
       ? "status.incident_created"
@@ -352,24 +447,52 @@ const updateIncident = defineQuillsRoute({
   operationId: "updateQuillsStatusIncident",
   summary: "Edit an incident's title, impact, window, automation or components",
   description:
-    "Posts no timeline update. A component list replaces the live links; links to deleted components stay as history. Status changes go through updates.",
+    "Edits an incident or maintenance window without posting a timeline update; status changes go through `postQuillsStatusIncidentUpdate`. Send at least one field. A component list replaces the live links: links to components deleted earlier stay as history, and deleted components in the list are dropped (400 when every sent component is deleted). While the item holds its components, their live statuses are recomputed. A change to the title, the planned window or the publicly visible components sets `detailsEditedAt`. Records a `status.incident_updated` event and sends no subscriber email. Returns 400 when the planned end would not be after the planned start. Requires the `quills:update` permission.",
   action: "update",
   params: incidentParams,
   body: z
     .object({
-      title: z.string().trim().min(1).max(200).optional(),
-      impact: impact.optional(),
-      impactOverride: z.boolean().optional(),
-      affectedComponents: affected.optional(),
-      scheduledStartAt: date.nullable().optional(),
-      scheduledEndAt: date.nullable().optional(),
-      autoStart: z.boolean().optional(),
-      autoComplete: z.boolean().optional(),
+      title: z.string().trim().min(1).max(200).optional().openapi({
+        description: "New title, 1 to 200 characters after trimming",
+        example: "Elevated error rates on the API",
+      }),
+      impact: impact.optional().openapi({
+        description:
+          "New incident impact. Applied only while the override is on (sent here as `impactOverride: true`, or already on). Ignored for maintenance windows.",
+      }),
+      impactOverride: z.boolean().optional().openapi({
+        description:
+          "Incidents: true to keep `impact` as set by hand; false to derive it from the component statuses, recomputed when `affectedComponents` is sent. Ignored for maintenance windows.",
+      }),
+      affectedComponents: affected.optional().openapi({
+        description:
+          "Replacement list of affected components with the status each one takes, 1 to 50 entries. Absent: the components stay as they are.",
+      }),
+      scheduledStartAt: date.nullable().optional().openapi({
+        description:
+          "New planned start, as ISO 8601 with a UTC offset; null clears it. For a window still `scheduled`, a new start also moves `startedAt`.",
+        example: "2026-11-20T02:00:00Z",
+      }),
+      scheduledEndAt: date.nullable().optional().openapi({
+        description:
+          "New planned end, as ISO 8601 with a UTC offset; null clears it. Must be after the planned start.",
+        example: "2026-11-20T04:00:00Z",
+      }),
+      autoStart: z.boolean().optional().openapi({
+        description:
+          "Maintenance windows: whether to start the window automatically at its planned start",
+      }),
+      autoComplete: z.boolean().optional().openapi({
+        description:
+          "Maintenance windows: whether to complete the window automatically at its planned end",
+      }),
     })
     .refine(someField, "Change at least one field"),
   response: incident,
   responseDescription: "The updated incident",
-  errors: { 404: "Incident or component not found" },
+  errors: {
+    404: "Incident not found or deleted, or a sent component does not exist",
+  },
   event: (_input, result) => ({
     type: "status.incident_updated",
     entityType: "status_incident",
@@ -512,18 +635,34 @@ const postUpdate = defineQuillsRoute({
   operationId: "postQuillsStatusIncidentUpdate",
   summary: "Post a timeline update: progress, resolve or reopen",
   description:
-    "A terminal status resolves the incident (or completes the window) and restores its components unless `skipRestore` is set. A move back reopens it. Starting a scheduled window applies its component statuses.",
+    "Posts a timeline update and moves the item to its status, which must belong to the item's kind (400 otherwise). A terminal status (`resolved`, `completed`) closes the item and, unless `skipRestore` is true, returns its components to the status the remaining open items set. Moving a closed item to another status reopens it; a backfilled item cannot be reopened (409). Moving a scheduled window to `in_progress` or `verifying` starts it and applies its component statuses. Records `status.incident_resolved` when the update closes the item, and `status.incident_update_posted` otherwise. When the item notifies subscribers, they get an email for each incident update and for a maintenance window that moves from `scheduled` to running. Requires the `quills:update` permission.",
   action: "update",
   params: incidentParams,
   body: z.object({
-    status: lifecycle,
+    status: lifecycle.openapi({
+      description:
+        "New lifecycle status; it must belong to the item's kind. Incidents: `investigating`, `identified`, `monitoring`, `resolved`. Maintenance windows: `scheduled`, `in_progress`, `verifying`, `completed`.",
+    }),
     body,
-    skipRestore: z.boolean().optional(),
-    templateId: flexibleToTypeIdSchema("status_tmpl").optional(),
+    skipRestore: z.boolean().optional().openapi({
+      description:
+        "With a terminal status: true leaves the components at their current status instead of restoring them. Default false.",
+    }),
+    templateId: flexibleToTypeIdSchema("status_tmpl").optional().openapi({
+      description:
+        "Incident template the update was written from, as a TypeID or a UUID. Recorded for the template's usage count; the server does not apply the template's text.",
+      example: "status_tmpl_11jd3y77zxyyk596ngya1dq91k",
+    }),
   }),
-  response: incident.extend({ previousStatus: lifecycle }),
+  response: incident.extend({
+    previousStatus: lifecycle.openapi({
+      description: "Lifecycle status the item had before this update",
+    }),
+  }),
   responseDescription: "The incident with the new update",
-  errors: { 404: "Incident or template not found" },
+  errors: {
+    404: "Incident not found or deleted, or the template does not exist",
+  },
   event: (_input, result) => ({
     type:
       result.status === TERMINAL[result.kind] &&
@@ -645,14 +784,14 @@ const startMaintenance = defineQuillsRoute({
   operationId: "startQuillsStatusMaintenance",
   summary: "Start a scheduled maintenance window now",
   description:
-    "Applies the window's component statuses and posts the start update. The planned window stays as planned.",
+    "Starts a `scheduled` maintenance window now: sets it to `in_progress`, posts the standard start update, sets `startedAt` to now and applies the window's component statuses. The planned start and end stay as planned. Records a `status.maintenance_started` event, which emails subscribers when the window notifies them. Requires the `quills:update` permission.",
   action: "update",
   params: incidentParams,
   response: incident,
   responseDescription: "The started window",
   errors: {
-    404: "Incident not found",
-    409: "Not a scheduled maintenance window",
+    404: "Incident not found or deleted",
+    409: "The item is an incident, or a maintenance window that is not `scheduled`",
   },
   event: (_input, result) => ({
     type: "status.maintenance_started",
@@ -672,12 +811,17 @@ const deleteIncident = defineQuillsRoute({
   operationId: "deleteQuillsStatusIncident",
   summary: "Delete an incident or maintenance window",
   description:
-    "A soft delete. Components it held return to the status that the remaining open items set.",
+    "Soft-deletes an incident or maintenance window: it leaves the status page and every list. Components it held return to the status that the remaining open items set. Records a `status.incident_deleted` event. Requires the `quills:delete` permission.",
   action: "delete",
   params: incidentParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted item",
+      example: "status_incident_01jd3e28jt97kb6cq643dzvmxx",
+    }),
+  }),
   responseDescription: "The deleted incident",
-  errors: { 404: "Incident not found" },
+  errors: { 404: "Incident not found or already deleted" },
   event: ({ params }) => ({
     type: "status.incident_deleted",
     entityType: "status_incident",

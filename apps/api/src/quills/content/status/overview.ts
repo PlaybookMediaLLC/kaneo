@@ -37,13 +37,29 @@ const DAY = 24 * 60 * 60 * 1000;
 const UP = new Set<StatusComponentStatus>(["operational", "under_maintenance"]);
 
 const uptimeDay = z.object({
-  date: z.string(),
-  worstStatus: componentStatus,
-  uptimePct: z.number(),
+  date: z.string().openapi({
+    description: "UTC calendar day, in YYYY-MM-DD form",
+    example: "2026-11-18",
+  }),
+  worstStatus: componentStatus.openapi({
+    description:
+      "Most severe status the component had at any time that day: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage` or `major_outage`",
+  }),
+  uptimePct: z.number().openapi({
+    description:
+      "Share of the day spent `operational` or `under_maintenance`, as a percentage from 0 to 100 rounded to two decimals. Today counts only up to now.",
+    example: 99.86,
+  }),
 });
 const uptimeSeries = z.object({
-  componentId: z.string(),
-  days: z.array(uptimeDay),
+  componentId: z.string().openapi({
+    description: "Component ID",
+    example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+  }),
+  days: z.array(uptimeDay).openapi({
+    description:
+      "One entry per UTC day of the window, oldest first, ending today",
+  }),
 });
 
 /**
@@ -174,7 +190,7 @@ const getUptime = defineQuillsRoute({
   operationId: "getQuillsStatusUptime",
   summary: "Get daily uptime for status components",
   description:
-    "Works while the page is unpublished. Unknown and deleted components are left out.",
+    "Returns daily uptime for the requested components over the last `windowDays` UTC days, derived from the component status history: a status holds from its change until the next one. Unknown and deleted components are left out. Works while the status page is unpublished. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
     componentIds: z
@@ -184,11 +200,21 @@ const getUptime = defineQuillsRoute({
       .pipe(z.array(flexibleToTypeIdSchema("status_component")).min(1).max(50))
       .openapi({
         type: "string",
-        description: "Comma-separated component IDs, at most 50",
+        description:
+          "Comma-separated component IDs (TypeIDs or UUIDs), 1 to 50",
+        example:
+          "status_component_11jd3kfbf5kznwj47tan9zt24m,status_component_11jd3pzx45hy43kwjrp1xpa7z3",
       }),
-    windowDays: z.coerce.number().int().min(1).max(365).default(90),
+    windowDays: z.coerce.number().int().min(1).max(365).default(90).openapi({
+      description: "Number of UTC days to cover, ending today, 1 to 365",
+      example: 90,
+    }),
   }),
-  response: z.object({ series: z.array(uptimeSeries) }),
+  response: z.object({
+    series: z.array(uptimeSeries).openapi({
+      description: "One series per live requested component",
+    }),
+  }),
   responseDescription: "One series per live component",
   handler: async ({ db, query }) => ({
     series: await uptimeSeriesFor(db, query.componentIds, query.windowDays),
@@ -196,8 +222,11 @@ const getUptime = defineQuillsRoute({
 });
 
 const lean = z.object({
-  id: z.string(),
-  name: z.string(),
+  id: z.string().openapi({
+    description: "Component ID",
+    example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+  }),
+  name: z.string().openapi({ description: "Component name", example: "API" }),
   status: componentStatus,
 });
 const getSummary = defineQuillsRoute({
@@ -206,26 +235,79 @@ const getSummary = defineQuillsRoute({
   operationId: "getQuillsStatusSummary",
   summary: "Get the status page overview",
   description:
-    "The derived page status, components, open incidents, running and upcoming maintenance (20 each), 90-day uptime and counts. Works while the page is unpublished.",
+    "Returns the teammate overview of the status page: whether it is published, the overall status derived from all live components, components by group, open incidents, running and upcoming maintenance (at most 20 of each), average 90-day uptime, and subscriber and incident counts. Segment gates do not hide anything here. Works while the page is unpublished. Requires the `quills:read` permission.",
   action: "read",
   response: z.object({
-    enabled: z.boolean(),
-    topLevelStatus: componentStatus,
-    groups: z.array(
-      z.object({ id: z.string(), name: z.string(), components: z.array(lean) }),
-    ),
-    ungroupedComponents: z.array(lean),
-    activeIncidents: z.array(incident),
-    liveMaintenance: z.array(incident),
-    upcomingMaintenance: z.array(incident),
-    uptime90d: z.number().nullable(),
-    subscribers: z.object({
-      total: z.number(),
-      active: z.number(),
-      unsubscribed: z.number(),
-      newLast7d: z.number(),
+    enabled: z.boolean().openapi({
+      description:
+        "Whether the status page publish switch is on. The public page also needs the statusPage module flag.",
     }),
-    incidentsLast30d: z.number(),
+    topLevelStatus: componentStatus.openapi({
+      description:
+        "Overall status: the most severe status of any live component, `operational` when there are none. Values: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.",
+    }),
+    groups: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Group ID",
+            example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
+          }),
+          name: z.string().openapi({
+            description: "Group name",
+            example: "Core services",
+          }),
+          components: z.array(lean).openapi({
+            description:
+              "Live components in the group, in position order. Can be empty.",
+          }),
+        }),
+      )
+      .openapi({ description: "Every group, in position order" }),
+    ungroupedComponents: z.array(lean).openapi({
+      description: "Live components in no group, in position order",
+    }),
+    activeIncidents: z.array(incident).openapi({
+      description: "Open incidents, newest created first, at most 20",
+    }),
+    liveMaintenance: z.array(incident).openapi({
+      description:
+        "Running maintenance windows (`in_progress` or `verifying`), newest created first, at most 20",
+    }),
+    upcomingMaintenance: z.array(incident).openapi({
+      description:
+        "Scheduled maintenance windows, earliest planned start first and those without one last, at most 20",
+    }),
+    uptime90d: z.number().nullable().openapi({
+      description:
+        "Average daily uptime over the last 90 UTC days across all live components, as a percentage from 0 to 100. Null when there are no live components.",
+      example: 99.72,
+    }),
+    subscribers: z
+      .object({
+        total: z.number().openapi({
+          description: "All subscriptions, unsubscribed ones included",
+          example: 412,
+        }),
+        active: z.number().openapi({
+          description: "Subscriptions that are not unsubscribed",
+          example: 389,
+        }),
+        unsubscribed: z.number().openapi({
+          description: "Subscriptions that opted out",
+          example: 23,
+        }),
+        newLast7d: z.number().openapi({
+          description: "Active subscriptions created in the last 7 days",
+          example: 12,
+        }),
+      })
+      .openapi({ description: "Status page subscriber counts" }),
+    incidentsLast30d: z.number().openapi({
+      description:
+        "Incidents (not maintenance windows) that started in the last 30 days, deleted ones excluded",
+      example: 3,
+    }),
   }),
   responseDescription: "The overview",
   handler: async ({ db }) => {
@@ -348,9 +430,18 @@ const clearHistory = defineQuillsRoute({
   operationId: "clearQuillsStatusHistory",
   summary: "Clear resolved incidents and the uptime history",
   description:
-    "Permanently deletes resolved incidents and completed windows with their timelines, and the whole component status log. Components, groups, templates, subscribers and open items stay.",
+    "Permanently deletes every resolved incident and completed maintenance window (soft-deleted ones included) with its timeline, and the whole component status log that uptime derives from. Components, groups, templates, subscribers and open items stay. Cannot be undone. Records a `status.history_cleared` event with the counts. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ incidents: z.number(), events: z.number() }),
+  response: z.object({
+    incidents: z.number().openapi({
+      description: "Number of incidents and maintenance windows deleted",
+      example: 27,
+    }),
+    events: z.number().openapi({
+      description: "Number of component status log entries deleted",
+      example: 154,
+    }),
+  }),
   responseDescription: "How many rows were removed",
   event: ({ workspaceId }, result) => ({
     type: "status.history_cleared",

@@ -45,16 +45,49 @@ const toDate = (value: string, endOfDay = false) =>
 
 /** The source's inbox filters, shared by the list and the facet counts. */
 export const filters = z.object({
-  boardIds: idList("board"),
-  statusIds: idList("post_status"),
-  tagIds: idList("post_tag"),
+  boardIds: idList("board").openapi({
+    description:
+      "Only posts on these boards: comma-separated board IDs, at most 50",
+    example:
+      "board_01jd3k9p4s6v8x0z2b4d6f8h0j,board_01jd3kh7r9t1w3y5a7c9e1g3j5",
+  }),
+  statusIds: idList("post_status").openapi({
+    description:
+      "Only posts with one of these statuses: comma-separated status IDs, at most 50",
+    example: "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0",
+  }),
+  tagIds: idList("post_tag").openapi({
+    description:
+      "Only posts with at least one of these active tags: comma-separated tag IDs, at most 50",
+    example: "post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2",
+  }),
   owner: z
     .union([z.literal("none"), flexibleToTypeIdSchema("principal")])
-    .optional(),
-  search: z.string().trim().min(1).max(200).optional(),
-  dateFrom: day,
-  dateTo: day,
-  showDeleted: z.enum(["true", "false"]).default("false"),
+    .optional()
+    .openapi({
+      description:
+        "Only posts owned by this teammate principal ID, or `none` for unassigned posts",
+      example: "none",
+    }),
+  search: z.string().trim().min(1).max(200).optional().openapi({
+    description:
+      'Text search over post titles and bodies, 1 to 200 characters. Supports web search syntax: "quoted phrases", -word to exclude and OR. Plain words also match word prefixes and close spellings in titles.',
+    example: "csv export",
+  }),
+  dateFrom: day.openapi({
+    description:
+      "Only posts created at or after this date (YYYY-MM-DD, from 00:00 UTC) or ISO 8601 date-time",
+    example: "2026-11-01",
+  }),
+  dateTo: day.openapi({
+    description:
+      "Only posts created at or before this date or ISO 8601 date-time. A date-only value covers the whole day in UTC.",
+    example: "2026-11-30",
+  }),
+  showDeleted: z.enum(["true", "false"]).default("false").openapi({
+    description:
+      "`true`: list only posts deleted in the last 30 days, which can still be restored. `false`: list only posts that are not deleted. Default `false`.",
+  }),
 });
 type Filters = z.output<typeof filters>;
 export type Facet = "board" | "status" | "tags" | "deleted";

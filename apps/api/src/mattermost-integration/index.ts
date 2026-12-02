@@ -77,7 +77,7 @@ const getMattermostIntegrationRoute = createRoute({
   tags: ["Mattermost"],
   summary: "Get Mattermost integration",
   description:
-    "Get the Mattermost integration for a project, or null when none is configured.",
+    "Returns the project's Mattermost integration, or `null` when none is configured. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -85,11 +85,11 @@ const getMattermostIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Mattermost integration details, or null",
+      "The Mattermost integration, or null when the project has none",
       mattermostIntegrationSchema.nullable(),
     ),
     403: errorResponse(
-      "No access to the project, or missing project:read permission",
+      "No access to the project, or missing the `project:read` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -102,7 +102,7 @@ const createMattermostIntegrationRoute = createRoute({
   tags: ["Mattermost"],
   summary: "Create Mattermost integration",
   description:
-    "Create or replace the Mattermost integration for a project. The webhook URL must use HTTPS and pass destination validation; delivery failures surface later.",
+    "Creates the project's Mattermost integration, or replaces it when one exists. A replace overwrites the webhook URL, channel name and event toggles and turns the integration back on. The webhook URL must use HTTPS and its host is resolved to check that it is a public address, but the webhook is not called, so delivery failures show up only when an event is posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -116,9 +116,11 @@ const createMattermostIntegrationRoute = createRoute({
       "The stored integration",
       mattermostIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The webhook URL failed validation"),
+    400: errorResponse(
+      "The webhook URL does not use HTTPS, its host could not be resolved, or it resolves to a non-routable address",
+    ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -131,7 +133,7 @@ const updateMattermostIntegrationRoute = createRoute({
   tags: ["Mattermost"],
   summary: "Update Mattermost integration",
   description:
-    "Update the Mattermost integration. Omitted fields keep their current value, and event toggles are merged into the existing set.",
+    "Updates the project's Mattermost integration. Omitted fields keep their current value, and the event toggles sent are merged into the stored set. The resulting settings are validated as a whole, including the destination check on the webhook URL. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -145,11 +147,15 @@ const updateMattermostIntegrationRoute = createRoute({
       "The updated integration",
       mattermostIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The resulting config failed validation"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+    400: errorResponse(
+      "The resulting webhook URL does not use HTTPS, its host could not be resolved, or it resolves to a non-routable address",
     ),
-    404: errorResponse("Project or Mattermost integration not found"),
+    403: errorResponse(
+      "No access to the project, or missing the `workspace:manage_settings` permission",
+    ),
+    404: errorResponse(
+      "Project not found, or the project has no Mattermost integration (`Mattermost integration not found`)",
+    ),
   },
 });
 
@@ -159,15 +165,18 @@ const deleteMattermostIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Mattermost"],
   summary: "Delete Mattermost integration",
-  description: "Remove the Mattermost integration from a project.",
+  description:
+    "Deletes the project's Mattermost integration and its settings. No further messages are posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("The integration was removed", deletedSchema),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or Mattermost integration not found"),
+    404: errorResponse(
+      "Project not found, or the project has no Mattermost integration (`Mattermost integration not found`)",
+    ),
   },
 });
 

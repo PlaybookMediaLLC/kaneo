@@ -34,22 +34,24 @@ const common = {
 };
 const errors = {
   401: errorResponse("Authentication required"),
-  403: errorResponse("The caller lacks instance:settings or used an API key"),
-  404: errorResponse("Webhook not found"),
+  403: errorResponse(
+    "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+  ),
+  404: errorResponse("No instance webhook has this ID"),
 };
 const body = {
   required: true,
   content: { "application/json": { schema: webhookInput } },
 };
 const description =
-  "Requires the instance:settings instance permission and a user session. API keys are rejected.";
+  "Requires the `instance:settings` instance permission and a user session; API keys are rejected.";
 const list = createRoute({
   ...common,
   method: "get",
   path: "/",
   operationId: "listInstanceWebhooks",
   summary: "List instance webhooks",
-  description: `Returns configuration without signing secrets. ${description}`,
+  description: `Lists the instance webhooks, newest first, without their signing secrets. Instance webhooks receive administrative audit log events. \`signingConfigured\` says whether webhooks can be created. ${description}`,
   responses: {
     ...errors,
     200: jsonResponse("Instance webhooks", webhookListSchema),
@@ -61,7 +63,7 @@ const create = createRoute({
   path: "/",
   operationId: "createInstanceWebhook",
   summary: "Create an instance webhook",
-  description: `The signing secret is returned once. URLs must resolve to public addresses (HTTPS in production). ${description}`,
+  description: `Creates a webhook that receives each new audit log entry in the selected categories as a signed JSON POST request, and returns its signing secret, which is shown only once. The URL must resolve to a public address and use HTTPS in production. Failed deliveries are retried up to 3 attempts in total. Recorded in the audit log as \`webhook.created\`. ${description}`,
   request: { body },
   responses: {
     ...errors,
@@ -69,8 +71,12 @@ const create = createRoute({
       "Created webhook and one-time secret",
       webhookSecretSchema,
     ),
-    400: errorResponse("Invalid URL or categories"),
-    409: errorResponse("Set NOTIFICATION_SECRET_ENCRYPTION_KEY first"),
+    400: errorResponse(
+      "Invalid body, or a URL that is not HTTPS in production, has credentials or a fragment, or does not resolve to a public address",
+    ),
+    409: errorResponse(
+      "Signing secrets can't be stored because `NOTIFICATION_SECRET_ENCRYPTION_KEY` is not set",
+    ),
   },
 });
 const update = createRoute({
@@ -79,12 +85,14 @@ const update = createRoute({
   path: "/{webhookId}",
   operationId: "updateInstanceWebhook",
   summary: "Update an instance webhook",
-  description,
+  description: `Replaces a webhook's URL, categories and enabled state. Disabling the webhook, or enabling a disabled one, fails the deliveries still queued from before. The signing secret does not change. Recorded in the audit log as \`webhook.updated\`. ${description}`,
   request: { params: webhookParam, body },
   responses: {
     ...errors,
     200: jsonResponse("Updated webhook", webhookSchema),
-    400: errorResponse("Invalid URL or categories"),
+    400: errorResponse(
+      "Invalid body, or a URL that is not HTTPS in production, has credentials or a fragment, or does not resolve to a public address",
+    ),
   },
 });
 const remove = createRoute({
@@ -93,7 +101,7 @@ const remove = createRoute({
   path: "/{webhookId}",
   operationId: "deleteInstanceWebhook",
   summary: "Delete an instance webhook",
-  description,
+  description: `Deletes a webhook together with its queued and past deliveries. Recorded in the audit log as \`webhook.deleted\`. ${description}`,
   request: { params: webhookParam },
   responses: {
     ...errors,
@@ -106,12 +114,14 @@ const rotate = createRoute({
   path: "/{webhookId}/rotate-secret",
   operationId: "rotateInstanceWebhookSecret",
   summary: "Rotate a webhook signing secret",
-  description: `Returns the new secret once. Queued deliveries use the new secret. ${description}`,
+  description: `Replaces a webhook's signing secret and returns the new one, which is shown only once. Every delivery sent after the change, including queued ones, is signed with the new secret. Recorded in the audit log as \`webhook.secret_rotated\`. ${description}`,
   request: { params: webhookParam },
   responses: {
     ...errors,
     200: jsonResponse("Webhook and one-time secret", webhookSecretSchema),
-    409: errorResponse("Set NOTIFICATION_SECRET_ENCRYPTION_KEY first"),
+    409: errorResponse(
+      "Signing secrets can't be stored because `NOTIFICATION_SECRET_ENCRYPTION_KEY` is not set",
+    ),
   },
 });
 const test = createRoute({
@@ -120,12 +130,14 @@ const test = createRoute({
   path: "/{webhookId}/test",
   operationId: "testInstanceWebhook",
   summary: "Queue a test webhook delivery",
-  description: `Queues a webhook.test event regardless of selected categories. ${description}`,
+  description: `Queues a \`webhook.test\` event for the webhook, whatever categories it has selected, and returns the delivery ID. Delivery happens in the background; check the delivery list for the result. ${description}`,
   request: { params: webhookParam },
   responses: {
     ...errors,
     202: jsonResponse("Queued delivery id", queuedSchema),
-    409: errorResponse("Webhook is disabled"),
+    409: errorResponse(
+      "The webhook is disabled; enable it before sending a test",
+    ),
   },
 });
 const history = createRoute({
@@ -134,7 +146,7 @@ const history = createRoute({
   path: "/{webhookId}/deliveries",
   operationId: "listInstanceWebhookDeliveries",
   summary: "List recent webhook deliveries",
-  description: `The latest 20 deliveries, without payloads, URLs, secrets or response bodies. ${description}`,
+  description: `Lists the webhook's 20 most recent deliveries, newest first, without payloads, URLs, secrets or response bodies. Only the newest 20 finished deliveries are kept. ${description}`,
   request: { params: webhookParam },
   responses: {
     ...errors,

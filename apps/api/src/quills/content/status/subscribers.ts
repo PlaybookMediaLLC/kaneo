@@ -37,16 +37,54 @@ const columns = {
   unsubscribedAt: statusSubscriptions.unsubscribedAt,
   createdAt: statusSubscriptions.createdAt,
 };
+/** Fields that the list and the export share. */
+const shared = {
+  displayName: z.string().nullable().openapi({
+    description: "Subscriber's display name. Null when none is set.",
+    example: "Ada Park",
+  }),
+  email: z.string().nullable().openapi({
+    description: "Subscriber's email address. Null when the person has none.",
+    example: "ada.park@example.com",
+  }),
+  scope: z.enum(["page", "components"]).openapi({
+    description:
+      "What the subscription covers. `page`: the whole status page. `components`: only the components in `componentIds`.",
+  }),
+  source: z.enum(["self_serve", "auto", "admin", "csv_import"]).openapi({
+    description:
+      "How the subscription was created. `self_serve`: the person subscribed on the status page. `auto`: added automatically, not by the person or a teammate. `admin`: a teammate added the person by email. `csv_import`: a teammate imported the person's email.",
+  }),
+  unsubscribedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the person opted out, in ISO 8601 UTC. Null while subscribed.",
+    example: "2026-11-25T08:12:44.000Z",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the subscription was created, in ISO 8601 UTC",
+    example: "2026-10-14T17:03:21.000Z",
+  }),
+};
 const subscriber = z.object({
-  id: z.string(),
-  principalId: z.string(),
-  displayName: z.string().nullable(),
-  email: z.string().nullable(),
-  scope: z.enum(["page", "components"]),
-  componentIds: z.array(z.string()),
-  source: z.enum(["self_serve", "auto", "admin", "csv_import"]),
-  unsubscribedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "Subscription ID",
+    example: "status_sub_11jd33c4dwa7n36096q14dr9gp",
+  }),
+  principalId: z.string().openapi({
+    description: "Principal ID of the subscribed person",
+    example: "principal_01jd3gqapenecfseczp11hygcp",
+  }),
+  displayName: shared.displayName,
+  email: shared.email,
+  scope: shared.scope,
+  componentIds: z.array(z.string()).openapi({
+    description:
+      "Component IDs the person follows when `scope` is `components`. Empty for `page`.",
+    example: ["status_component_11jd3kfbf5kznwj47tan9zt24m"],
+  }),
+  source: shared.source,
+  unsubscribedAt: shared.unsubscribedAt,
+  createdAt: shared.createdAt,
 });
 const joined = (db: Db) =>
   db
@@ -107,22 +145,54 @@ const listSubscribers = defineQuillsRoute({
   operationId: "listQuillsStatusSubscribers",
   summary: "List status subscribers with counts",
   description:
-    "Newest first, unsubscribed people included. `search` matches the name or email.",
+    "Lists status page subscribers, newest first, unsubscribed people included, with counts over all subscriptions. `search` matches the name or email, ignoring case. Uses cursor pagination: pass `nextCursor` as `cursor` for the next page. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   query: z.object({
-    search: z.string().trim().min(1).max(200).optional(),
-    cursor: flexibleToTypeIdSchema("status_sub").optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Text to find in the subscriber's display name or email, case-insensitive",
+      example: "example.com",
+    }),
+    cursor: flexibleToTypeIdSchema("status_sub").optional().openapi({
+      description:
+        "The previous page's `nextCursor`: returns the subscriptions that follow it in newest-first order. An unknown cursor returns no rows. Absent: the first page.",
+      example: "status_sub_11jd33c4dwa7n36096q14dr9gp",
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(20).openapi({
+      description: "Maximum number of subscribers to return, 1 to 100",
+      example: 20,
+    }),
   }),
   response: z.object({
-    subscribers: z.array(subscriber),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
-    counts: z.object({
-      total: z.number(),
-      active: z.number(),
-      unsubscribed: z.number(),
+    subscribers: z.array(subscriber).openapi({
+      description: "The page of subscriptions",
     }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page: the ID of the last subscription on this page. Null on the last page.",
+      example: "status_sub_11jd33c4dwa7n36096q14dr9gp",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether more subscriptions follow this page",
+    }),
+    counts: z
+      .object({
+        total: z.number().openapi({
+          description: "All subscriptions, unsubscribed ones included",
+          example: 412,
+        }),
+        active: z.number().openapi({
+          description: "Subscriptions that are not unsubscribed",
+          example: 389,
+        }),
+        unsubscribed: z.number().openapi({
+          description: "Subscriptions that opted out",
+          example: 23,
+        }),
+      })
+      .openapi({
+        description: "Counts over every subscription, ignoring `search`",
+      }),
   }),
   responseDescription: "One page of subscribers",
   handler: async ({ db, query }) => {
@@ -168,23 +238,31 @@ const exportSubscribers = defineQuillsRoute({
   path: "/status/subscribers/export",
   operationId: "exportQuillsStatusSubscribers",
   summary: "Export every status subscriber for a CSV file",
-  description: `Up to ${BATCH_LIMIT} rows. A larger list returns 409; page through the list route instead.`,
+  description: `Returns every status page subscription, newest first and unsubscribed people included, for the caller to write a CSV file. At most ${BATCH_LIMIT} rows: a larger list returns 409, and the list route pages through it instead. Requires the \`quills:manage_settings\` permission.`,
   action: "manage_settings",
   response: z.object({
-    subscribers: z.array(
-      z.object({
-        displayName: z.string().nullable(),
-        email: z.string().nullable(),
-        scope: z.enum(["page", "components"]),
-        componentCount: z.number(),
-        source: z.enum(["self_serve", "auto", "admin", "csv_import"]),
-        unsubscribedAt: nullableResponseTimestamp,
-        createdAt: responseTimestamp,
-      }),
-    ),
+    subscribers: z
+      .array(
+        z.object({
+          displayName: shared.displayName,
+          email: shared.email,
+          scope: shared.scope,
+          componentCount: z.number().openapi({
+            description:
+              "Number of components followed when `scope` is `components`; 0 for `page`",
+            example: 2,
+          }),
+          source: shared.source,
+          unsubscribedAt: shared.unsubscribedAt,
+          createdAt: shared.createdAt,
+        }),
+      )
+      .openapi({ description: "Every subscription, newest first" }),
   }),
   responseDescription: "All subscribers, newest first",
-  errors: { 409: `More than ${BATCH_LIMIT} subscribers` },
+  errors: {
+    409: `The workspace has more than ${BATCH_LIMIT} subscriptions; page through the list route instead`,
+  },
   handler: async ({ db }) => {
     const [total] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -219,12 +297,27 @@ const addSubscriber = defineQuillsRoute({
   operationId: "addQuillsStatusSubscriber",
   summary: "Subscribe an existing customer to the status page by email",
   description:
-    "Never creates an account. `subscribed: false` means the person opted out and stays out.",
+    "Subscribes the existing customer with this email to the whole status page, with source `admin`. Never creates an account. An active subscription to some components becomes a whole-page subscription. A person who opted out stays out and the response says `subscribed: false`. Records a `status.subscriber_added` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ email: z.email().max(320) }),
-  response: z.object({ principalId: z.string(), subscribed: z.boolean() }),
+  body: z.object({
+    email: z.email().max(320).openapi({
+      description:
+        "Email of an existing customer, matched case-insensitively, up to 320 characters",
+      example: "ada.park@example.com",
+    }),
+  }),
+  response: z.object({
+    principalId: z.string().openapi({
+      description: "Principal ID of the matched customer",
+      example: "principal_01jd3gqapenecfseczp11hygcp",
+    }),
+    subscribed: z.boolean().openapi({
+      description:
+        "Whether the person is now subscribed. False: they opted out earlier and stay out.",
+    }),
+  }),
   responseDescription: "The person and whether they are subscribed",
-  errors: { 404: "No customer has that email" },
+  errors: { 404: "No existing customer has that email" },
   event: (_input, result) => ({
     type: "status.subscriber_added",
     entityType: "principal",
@@ -244,16 +337,36 @@ const importSubscribers = defineQuillsRoute({
   path: "/status/subscribers/import",
   operationId: "importQuillsStatusSubscribers",
   summary: "Subscribe existing customers to the status page by email",
-  description: `Up to ${BATCH_LIMIT} emails; a larger file is rejected whole. Matches existing customer accounts only. People who opted out stay out. The caller confirms consent first.`,
+  description: `Subscribes existing customers to the whole status page by email, with source \`csv_import\`. Up to ${BATCH_LIMIT} emails; a larger list is rejected whole. Emails are trimmed, lowercased and deduplicated, and match existing customer accounts only; no account is created. Active subscriptions to some components become whole-page subscriptions, and people who opted out stay out. The caller confirms the people's consent first. Records a \`status.subscribers_imported\` event. Requires the \`quills:manage_settings\` permission.`,
   action: "manage_settings",
   body: z.object({
-    emails: z.array(z.string().max(320)).min(1).max(BATCH_LIMIT),
+    emails: z
+      .array(z.string().max(320))
+      .min(1)
+      .max(BATCH_LIMIT)
+      .openapi({
+        description: `Email addresses to subscribe, 1 to ${BATCH_LIMIT}, each up to 320 characters. Blank entries are ignored.`,
+        example: ["ada.park@example.com", "lee.chen@example.com"],
+      }),
   }),
   response: z.object({
-    imported: z.number(),
-    skipped: z.number(),
-    optedOut: z.number(),
-    total: z.number(),
+    imported: z.number().openapi({
+      description: "People subscribed or kept subscribed by this import",
+      example: 41,
+    }),
+    skipped: z.number().openapi({
+      description:
+        "Emails not subscribed because they match no customer: `total` minus `imported` minus `optedOut`",
+      example: 6,
+    }),
+    optedOut: z.number().openapi({
+      description: "Matched people who opted out earlier and stay out",
+      example: 3,
+    }),
+    total: z.number().openapi({
+      description: "Distinct non-blank emails in the request",
+      example: 50,
+    }),
   }),
   responseDescription: "Import counts",
   event: ({ workspaceId }, result) => ({
@@ -286,12 +399,26 @@ const removeSubscriber = defineQuillsRoute({
   operationId: "removeQuillsStatusSubscriber",
   summary: "Unsubscribe a person from the status page",
   description:
-    "Keeps the row as the record of the opt-out. `removed: false` means the person was not subscribed.",
+    "Unsubscribes a person from the status page. The subscription row stays as the record of the opt-out, so later admin adds and imports leave the person out. `removed: false` means the person was not subscribed. Records a `status.subscriber_removed` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  params: z.object({ principalId: flexibleToTypeIdSchema("principal") }),
-  response: z.object({ principalId: z.string(), removed: z.boolean() }),
+  params: z.object({
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description: "Principal ID of the person, as a TypeID or a UUID",
+      example: "principal_01jd3gqapenecfseczp11hygcp",
+    }),
+  }),
+  response: z.object({
+    principalId: z.string().openapi({
+      description: "Principal ID of the person",
+      example: "principal_01jd3gqapenecfseczp11hygcp",
+    }),
+    removed: z.boolean().openapi({
+      description:
+        "Whether this request unsubscribed the person. False: they had no active subscription.",
+    }),
+  }),
   responseDescription: "Whether the request unsubscribed the person",
-  errors: { 404: "Person not found" },
+  errors: { 404: "No person has this principal ID in the workspace" },
   event: (_input, result) => ({
     type: "status.subscriber_removed",
     entityType: "principal",

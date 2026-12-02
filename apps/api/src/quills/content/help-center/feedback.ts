@@ -26,7 +26,10 @@ import { articleParams } from "./articles";
 import { conflict, notFound } from "./shared";
 
 const limit = (fallback: number) =>
-  z.coerce.number().int().min(1).max(100).default(fallback);
+  z.coerce.number().int().min(1).max(100).default(fallback).openapi({
+    description: "Maximum number of rows to return",
+    example: fallback,
+  });
 
 const recordFeedback = defineQuillsRoute({
   method: "post",
@@ -34,17 +37,33 @@ const recordFeedback = defineQuillsRoute({
   operationId: "recordQuillsHelpCenterArticleFeedback",
   summary: "Record the caller's helpful or not-helpful vote on an article",
   description:
-    "One vote per person. A changed vote moves the counts and clears the reason of the earlier not-helpful vote.",
+    "Records the calling teammate's vote on a live article in any publish state. Each person has one vote per article: voting again with the same value changes nothing, and a changed vote moves one count from the old value to the new one and clears the reason left on the earlier not-helpful vote. Updates the article's `helpfulCount` and `notHelpfulCount`. Records a `help_center.article_feedback_recorded` event, also for an unchanged vote. Requires the `quills:create` permission.",
   action: "create",
   params: articleParams,
-  body: z.object({ helpful: z.boolean() }),
+  body: z.object({
+    helpful: z.boolean().openapi({
+      description: "True for a helpful vote, false for not helpful",
+    }),
+  }),
   response: z.object({
-    feedbackId: z.string(),
-    helpful: z.boolean(),
-    changed: z.boolean(),
+    feedbackId: z.string().openapi({
+      description: "ID of the caller's vote",
+      example: "kb_article_feedback_01jd3x7y9z1a3b5c7d9e1f3g5h",
+    }),
+    helpful: z.boolean().openapi({
+      description:
+        "The vote now recorded: true for helpful, false for not helpful",
+    }),
+    changed: z.boolean().openapi({
+      description:
+        "False when the caller's vote already had this value and nothing changed",
+    }),
   }),
   responseDescription: "The caller's vote",
-  errors: { 404: "Article not found", 409: "A concurrent vote; retry" },
+  errors: {
+    404: "Article not found or deleted",
+    409: "A concurrent vote by the same caller; retry",
+  },
   event: ({ params }, result) => ({
     type: "help_center.article_feedback_recorded",
     entityType: "article",
@@ -113,17 +132,31 @@ const listReasons = defineQuillsRoute({
   path: "/help-center/articles/{articleId}/feedback-reasons",
   operationId: "listQuillsHelpCenterArticleFeedbackReasons",
   summary: "List the reasons left on an article's not-helpful votes",
+  description:
+    "Lists the written reasons on the article's not-helpful votes, newest vote first, up to `limit`. Votes without a reason are left out. Works for deleted articles too. Requires the `quills:read` permission.",
   action: "read",
   params: articleParams,
   query: z.object({ limit: limit(50) }),
   response: z.object({
-    reasons: z.array(
-      z.object({
-        id: z.string(),
-        reason: z.string(),
-        createdAt: responseTimestamp,
-      }),
-    ),
+    reasons: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the not-helpful vote",
+            example: "kb_article_feedback_01jd3x7y9z1a3b5c7d9e1f3g5h",
+          }),
+          reason: z.string().openapi({
+            description: "The reason the voter wrote",
+            example:
+              "The screenshots show an older version of the settings page.",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the vote was first recorded",
+            example: "2026-11-18T14:32:05.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Reasons, newest vote first" }),
   }),
   responseDescription: "Reasons, newest first",
   errors: { 404: "Article not found" },
@@ -160,21 +193,49 @@ const listPerformance = defineQuillsRoute({
   path: "/help-center/analytics/articles",
   operationId: "listQuillsHelpCenterArticlePerformance",
   summary: "Rank live articles by views with their feedback counts",
+  description:
+    "Lists live articles in every publish state, sorted by view count, then helpful votes, then ID, all descending, up to `limit`. There is no paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({ limit: limit(100) }),
   response: z.object({
-    articles: z.array(
-      z.object({
-        id: z.string(),
-        slug: z.string(),
-        title: z.string(),
-        status: z.enum(["draft", "scheduled", "published"]),
-        categoryName: z.string(),
-        viewCount: z.number(),
-        helpfulCount: z.number(),
-        notHelpfulCount: z.number(),
-      }),
-    ),
+    articles: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Article ID",
+            example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+          }),
+          slug: z.string().openapi({
+            description: "URL slug of the article",
+            example: "reset-your-password",
+          }),
+          title: z.string().openapi({
+            description: "Title in the default locale",
+            example: "Reset your password",
+          }),
+          status: z.enum(["draft", "scheduled", "published"]).openapi({
+            description:
+              "`draft`: not published. `scheduled`: publishes at a future time. `published`: live now.",
+          }),
+          categoryName: z.string().openapi({
+            description: "Name of the article's category in the default locale",
+            example: "Account",
+          }),
+          viewCount: z.number().openapi({
+            description: "Stored view count of the article",
+            example: 318,
+          }),
+          helpfulCount: z.number().openapi({
+            description: 'Number of current "helpful" votes',
+            example: 27,
+          }),
+          notHelpfulCount: z.number().openapi({
+            description: 'Number of current "not helpful" votes',
+            example: 3,
+          }),
+        }),
+      )
+      .openapi({ description: "Articles, most viewed first" }),
   }),
   responseDescription: "Articles by view count",
   handler: async ({ db, query }) => {
@@ -225,23 +286,50 @@ const listSearchTerms = defineQuillsRoute({
   operationId: "listQuillsHelpCenterSearchTerms",
   summary: "Rank visitor search terms in a trailing window",
   description:
-    "Terms are grouped after trimming, collapsing spaces and lower-casing. `zeroResultSearches` shows the content gaps. The window is `days`, at most the search log retention (QUILLS_LOG_RETENTION_DAYS, 90 by default); the response's `days` is the window used.",
+    "Lists the search terms visitors used in the last `days` days, grouped after trimming, collapsing spaces and lower-casing, up to `limit`. Sorted by search count, then most recent search, then term. `zeroResultSearches` shows the content gaps. The window is capped at the search log retention period (90 days by default); the response's `days` is the window used. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    days: z.coerce.number().int().min(1).max(365).default(30),
+    days: z.coerce.number().int().min(1).max(365).default(30).openapi({
+      description:
+        "Length of the trailing window in days, counted back from now. Capped at the search log retention period.",
+      example: 30,
+    }),
     limit: limit(50),
   }),
   response: z.object({
-    days: z.number(),
-    terms: z.array(
-      z.object({
-        term: z.string(),
-        normalizedQuery: z.string(),
-        searches: z.number(),
-        zeroResultSearches: z.number(),
-        lastSearchedAt: responseTimestamp,
-      }),
-    ),
+    days: z.number().openapi({
+      description:
+        "The window used, in days: `days`, or the retention period when that is shorter",
+      example: 30,
+    }),
+    terms: z
+      .array(
+        z.object({
+          term: z.string().openapi({
+            description:
+              "The most recent spelling a visitor typed for this term",
+            example: "Reset password",
+          }),
+          normalizedQuery: z.string().openapi({
+            description:
+              "The grouping key: the query trimmed, with spaces collapsed and lower-cased",
+            example: "reset password",
+          }),
+          searches: z.number().openapi({
+            description: "Number of searches for the term in the window",
+            example: 41,
+          }),
+          zeroResultSearches: z.number().openapi({
+            description: "Number of those searches that returned no article",
+            example: 5,
+          }),
+          lastSearchedAt: responseTimestamp.openapi({
+            description: "When the term was last searched",
+            example: "2026-11-30T16:04:11.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Search terms, most searched first" }),
   }),
   responseDescription: "Terms by search count",
   handler: async ({ db, query }) => {

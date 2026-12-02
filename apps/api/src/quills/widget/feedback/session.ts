@@ -23,14 +23,24 @@ const anonymousSession = defineQuillsRoute({
   operationId: "createQuillsWidgetAnonymousSession",
   summary: "Start an anonymous widget session",
   description:
-    "Needs the widget on; creates the widget secret when it is missing. Each call creates a new anonymous person. Identify with this token as previousToken (and as the Bearer token) moves its activity to the identified person.",
+    "Creates a new anonymous person and a widget session for them. Public: needs no credential, but the widget must be on and the workspace's widget anti-spam rules apply (rate tiers and, when configured, a proof-of-work or Turnstile challenge sent in the challenge request headers). Creates the widget secret when it is missing. Each call creates a new anonymous person. The session can read; anonymous writes still need the portal's anonymous-interaction switch. Identify with this token as previousToken (and as the Bearer token) moves its activity to the identified person. Records a user.created event. Limited to 500 requests per hour per client IP and workspace.",
   action: "create",
   rateLimit: { limit: 500, windowSeconds: 3600 },
-  response: z.object({ sessionToken: z.string(), principalId: z.string() }),
+  response: z.object({
+    sessionToken: z.string().openapi({
+      description:
+        "Widget session token. Send it as `Authorization: Bearer <token>` on widget routes; keep it secret.",
+      example: "q1Zr7m3Kx9VtP0aLwYcN5bH2dGfJ8sE4uR6iO1kT3yA",
+    }),
+    principalId: z.string().openapi({
+      description: "ID of the new anonymous person",
+      example: "principal_01m8rxmftsfzvv1wcc2pb4s01a",
+    }),
+  }),
   responseDescription: "The anonymous widget session",
   errors: {
-    403: "Anti-spam challenge required or failed, or origin/sender blocked",
-    404: "Widget off",
+    403: "The anti-spam challenge is required or failed, or the origin or sender is blocked",
+    404: "The widget is off",
   },
   allowKeys: ["sessionToken"],
   event: (_input, result) => ({

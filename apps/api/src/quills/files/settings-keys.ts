@@ -49,7 +49,13 @@ export const fields = {
   },
 } as const;
 type Purpose = keyof typeof fields;
-const changed = z.object({ changed: z.boolean() });
+const changed = z.object({
+  changed: z.boolean().openapi({
+    description:
+      "Whether the stored image changed. False when the request named the current state.",
+    example: true,
+  }),
+});
 
 const saveKey = (purpose: Purpose) => {
   const field = fields[purpose];
@@ -59,12 +65,14 @@ const saveKey = (purpose: Purpose) => {
     path: field.path,
     operationId: field.save,
     summary: `Set the workspace ${field.label} to an uploaded image`,
-    description: `Verifies an image uploaded with a URL from POST /files/settings-uploads (purpose ${purpose}). The replaced key is queued for cleanup.`,
+    description: `Verifies an image uploaded with a URL from POST /files/settings-uploads (purpose ${purpose}) and makes it the workspace ${field.label}. Sending the current key again changes nothing. The replaced image is queued for cleanup. Requires the \`manage_settings\` permission. Records a \`${field.updated}\` event when the key changed.`,
     action: "manage_settings",
     body: uploadedObject,
     response: changed,
     responseDescription: "Whether the key changed",
-    errors: { 404: "Upload not found" },
+    errors: {
+      404: `The key is not a ${purpose} upload of this workspace, or the uploaded object is missing or does not match`,
+    },
     load: ({ body, workspaceId }) => verifyUpload(workspaceId, [purpose], body),
     event: ({ workspaceId }, result) =>
       result.changed && {
@@ -94,7 +102,7 @@ const removeKey = (purpose: Purpose) => {
     path: field.path,
     operationId: field.remove,
     summary: `Remove the workspace ${field.label}`,
-    description: "The removed key is queued for cleanup.",
+    description: `Clears the workspace ${field.label}. The removed image is queued for cleanup. Removing when none is set changes nothing. Requires the \`manage_settings\` permission. Records a \`${field.removed}\` event when an image was removed.`,
     action: "manage_settings",
     response: changed,
     responseDescription: "Whether a key was removed",

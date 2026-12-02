@@ -51,30 +51,63 @@ export const setChangelogReaction = (audience: Customer) =>
     path: `/${audience}/changelog/{entryId}/reactions`,
     operationId: `setQuills${title(audience)}ChangelogReaction`,
     summary: "Add or remove the caller's emoji reaction on a changelog entry",
-    description:
-      "Desired state, from the comment reaction emoji set. One reaction per caller, entry and emoji. Without sign-in only a widget visitor of a workspace that allows anonymous interaction reacts.",
+    description: `Sets whether the caller reacts to a visible published changelog entry with one emoji. Desired state, from the comment reaction emoji set, so a retry changes nothing. One reaction per caller, entry and emoji. Without sign-in only a widget visitor of a workspace that allows anonymous interaction reacts. Records changelog.reacted or changelog.unreacted when the reaction changed. Limited to 120 requests per 10 minutes per client IP and workspace. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+        : "Send the widget session token as `Authorization: Bearer <token>`."
+    }`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
-    params: z.object({ entryId: flexibleToTypeIdSchema("changelog") }),
+    params: z.object({
+      entryId: flexibleToTypeIdSchema("changelog").openapi({
+        description: "Changelog entry ID (TypeID or UUID)",
+        example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+      }),
+    }),
     body: z.object({
-      emoji: z.enum(FEEDBACK_REACTION_EMOJIS),
-      reacted: z.boolean(),
+      emoji: z.enum(FEEDBACK_REACTION_EMOJIS).openapi({
+        description: "Reaction emoji",
+        example: "🎉",
+      }),
+      reacted: z.boolean().openapi({
+        description:
+          "Desired state: true to add the reaction, false to remove it",
+        example: true,
+      }),
     }),
     response: z.object({
-      entryId: z.string(),
-      changed: z.boolean(),
-      reactions: z.array(
-        z.object({
-          emoji: z.string(),
-          count: z.number(),
-          reacted: z.boolean(),
+      entryId: z.string().openapi({
+        description: "Changelog entry ID",
+        example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+      }),
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request added or removed the reaction; false when it was already in that state",
+      }),
+      reactions: z
+        .array(
+          z.object({
+            emoji: z
+              .string()
+              .openapi({ description: "Reaction emoji", example: "🎉" }),
+            count: z.number().openapi({
+              description:
+                "Number of people who reacted with this emoji (test customers not counted)",
+              example: 8,
+            }),
+            reacted: z.boolean().openapi({
+              description: "Whether the caller reacted with this emoji",
+            }),
+          }),
+        )
+        .openapi({
+          description: "Reactions on the entry, one entry per emoji, by emoji",
         }),
-      ),
     }),
     responseDescription: "The entry's reactions",
     errors: {
-      403: "Blocked account, no portal access, or reactions are not open to the caller",
-      404: "Changelog entry not found",
+      403: "The account is blocked, the portal's access rules do not admit the caller, or the caller is an anonymous visitor where anonymous interaction is off",
+      404: "No published entry with this ID is visible to the caller, or the portal or widget is off",
     },
     event: ({ params, body }, result) =>
       result.changed && {
@@ -131,11 +164,19 @@ export const markChangelogRead = (audience: Customer) =>
     path: `/${audience}/changelog/read`,
     operationId: `markQuills${title(audience)}ChangelogRead`,
     summary: "Mark every changelog entry read for the caller",
-    description:
-      "Moves the caller's read mark to now. Entries published later count as unread.",
+    description: `Moves the caller's changelog read mark to now. Entries published later count as unread. Idempotent apart from the new timestamp; records no event. Limited to 120 requests per 10 minutes per client IP and workspace. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+        : "Send the widget session token as `Authorization: Bearer <token>`."
+    }`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
-    response: z.object({ lastReadAt: responseTimestamp }),
+    response: z.object({
+      lastReadAt: responseTimestamp.openapi({
+        description: "The caller's new read mark",
+        example: "2026-11-30T14:05:00.000Z",
+      }),
+    }),
     responseDescription: "The caller's new read mark",
     event: { none: "The caller's own read mark; no shared record changes." },
     handler: async ({ db, caller }) => {
@@ -160,20 +201,36 @@ export const getChangelogUnread = (audience: Customer) =>
     path: `/${audience}/changelog/unread`,
     operationId: `getQuills${title(audience)}ChangelogUnread`,
     summary: "Count the changelog entries that the caller has not read",
-    description: `Published entries that the caller may see, published after its read mark. At most ${UNREAD_CAP}. Zero without a customer profile.`,
+    description: `Counts the published entries that the caller may see and that were published after its read mark (or, before any mark, after its profile was created). At most ${UNREAD_CAP}. Also returns the newest unread entry not yet announced on the launcher. Zero and no announcement without a customer profile. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works."
+    }`,
     action: "read",
     response: z.object({
-      count: z.number(),
+      count: z.number().openapi({
+        description: `Number of unread entries, capped at ${UNREAD_CAP}`,
+        example: 3,
+      }),
       announce: z
-        .object({ id: z.string(), title: z.string() })
+        .object({
+          id: z.string().openapi({
+            description: "Changelog entry ID",
+            example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+          }),
+          title: z.string().openapi({
+            description: "Entry title",
+            example: "Dark mode is here",
+          }),
+        })
         .nullable()
         .openapi({
           description:
-            "The newest unread entry that the caller may see and has not been shown on the launcher yet (#108). Null: none.",
+            "The newest unread entry that the caller may see and has not been shown on the launcher yet. Null: none.",
         }),
       autoOpen: z.boolean().openapi({
         description:
-          "Open the widget to `announce` instead of showing its title (changelog setting widgetAutoOpen).",
+          "Whether to open the widget to `announce` instead of showing its title (changelog setting widgetAutoOpen). False when announce is null.",
       }),
     }),
     responseDescription: "The unread count and the launcher announcement",
@@ -227,11 +284,19 @@ export const markChangelogAnnounced = (audience: Customer) =>
     path: `/${audience}/changelog/announced`,
     operationId: `markQuills${title(audience)}ChangelogAnnounced`,
     summary: "Record that the launcher showed the caller the newest entry",
-    description:
-      "Moves the caller's announced mark to now, so the launcher shows each entry's title once (#108). The read mark and the unread count do not change.",
+    description: `Moves the caller's announced mark to now, so the launcher shows each entry's title once. The read mark and the unread count do not change. Records no event. Limited to 120 requests per 10 minutes per client IP and workspace. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+        : "Send the widget session token as `Authorization: Bearer <token>`."
+    }`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
-    response: z.object({ announcedAt: responseTimestamp }),
+    response: z.object({
+      announcedAt: responseTimestamp.openapi({
+        description: "The caller's new announced mark",
+        example: "2026-11-30T14:05:00.000Z",
+      }),
+    }),
     responseDescription: "The caller's new announced mark",
     event: {
       none: "The caller's own announced mark; no shared record changes.",

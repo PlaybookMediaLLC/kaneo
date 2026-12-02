@@ -43,15 +43,27 @@ export function language(tag: string) {
 
 const body = z
   .object({
-    postId: flexibleToTypeIdSchema("post").optional(),
-    commentId: flexibleToTypeIdSchema("post_comment").optional(),
+    postId: flexibleToTypeIdSchema("post").optional().openapi({
+      description: "The post to translate. Send postId or commentId, not both.",
+      example: "post_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    commentId: flexibleToTypeIdSchema("post_comment").optional().openapi({
+      description:
+        "The comment to translate. Send postId or commentId, not both.",
+      example: "post_comment_01m8rxfrbhfzr9r83gw2ecw92z",
+    }),
     locale: z
       .string()
       .trim()
       .min(2)
       .max(35)
       .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Use a BCP 47 language tag")
-      .transform(language),
+      .transform(language)
+      .openapi({
+        description:
+          "The target language, a BCP 47 tag. Only the primary language is used (de-AT and de-DE are de); Chinese keeps its script (zh-cn or zh-tw).",
+        example: "de-DE",
+      }),
   })
   .refine((value) => Boolean(value.postId) !== Boolean(value.commentId), {
     message: "Provide a post ID or a comment ID",
@@ -101,7 +113,7 @@ const translate = defineQuillsRoute({
   operationId: "translateQuillsPortalContent",
   summary: "Translate a post or a comment into the viewer's language",
   description:
-    "Exactly one of postId and commentId. Only content that the caller may see. A cached translation of the same text is returned without an AI call. The workspace's protected terms (the help center's list) stay unchanged. 409 when AI is not configured or the workspace reached its monthly AI limit and nothing is cached, 502 when the provider fails or changes a protected term.",
+    "Machine-translates a post or a comment that the caller may see. The caller authenticates with their session cookie; the route also works without sign-in for content an anonymous visitor may see. Send exactly one of postId and commentId. A cached translation of the same text and language is returned without an AI call; a new one uses the AI provider, counts against the workspace's monthly AI limit, is cached for every viewer and logs AI usage. The workspace's protected terms (the help center's list) never reach the provider and stay unchanged. 409 when AI is not configured or the workspace reached its monthly AI limit and nothing is cached, 502 when the provider fails or changes a protected term. Limited to 60 requests per client IP and workspace, and per account, per 10 minutes. Records no event.",
   action: "read",
   rateLimit: { limit: 60, windowSeconds: 600, per: "caller" },
   body,
@@ -195,13 +207,20 @@ const translate = defineQuillsRoute({
     };
   },
   response: z.object({
-    title: z.string().max(400).nullable(),
-    content: z.string().max(20000),
+    title: z.string().max(400).nullable().openapi({
+      description:
+        "The translated post title; the original title when the provider returned none. Null for a comment.",
+      example: "Boards nach CSV exportieren",
+    }),
+    content: z.string().max(20000).openapi({
+      description: "The translated text, with Markdown kept",
+      example: "Wir brauchen einen CSV-Export für jedes Board.",
+    }),
   }),
   responseDescription: "The translated title (null for a comment) and content",
   errors: {
-    403: "Blocked account or no portal access",
-    404: "Post or comment not found",
+    403: "The account is blocked or the private portal denies the caller",
+    404: "No post or comment with this ID that the caller may see",
     409: "AI is not configured, the workspace reached its monthly AI limit, or the text changed during the request",
     502: "The AI provider failed or changed a protected term",
   },

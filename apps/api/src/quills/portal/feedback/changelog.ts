@@ -86,37 +86,112 @@ export const shownAt =
   );
 
 const entry = z.object({
-  id: z.string(),
-  title: z.string(),
-  content: z.string(),
+  id: z.string().openapi({
+    description: "Changelog entry ID",
+    example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+  }),
+  title: z.string().openapi({
+    description:
+      "Entry title, in the reader's language when locale matched a version",
+    example: "Dark mode is here",
+  }),
+  content: z.string().openapi({
+    description:
+      "Entry body as stored (not sanitized HTML), in the reader's language when locale matched a version",
+    example: "You can now switch the dashboard to a dark theme.",
+  }),
   locale: z.string().nullable().openapi({
     description:
-      "The language of the version that a teammate wrote for the reader's `locale` (issue #76); null for the entry's own text, the default language",
+      "The language of the version that a teammate wrote for the reader's `locale`; null for the entry's own text, the default language",
+    example: "fr",
   }),
-  publishedAt: responseTimestamp,
+  publishedAt: responseTimestamp.openapi({
+    description:
+      "Date shown for the entry: its display date when set, else when it was published",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
   author: z
-    .object({ name: z.string(), avatarUrl: z.string().nullable() })
-    .nullable(),
-  categories: z.array(
-    z.object({ id: z.string(), name: z.string(), color: z.string() }),
-  ),
-  linkedPosts: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      voteCount: z.number().optional().openapi({
-        description: "Left out when the post's board hides vote counts",
+    .object({
+      name: z.string().openapi({
+        description: "Author's display name",
+        example: "Alex Morgan",
       }),
-      stage: z.enum(STAGES).nullable(),
+      avatarUrl: z.string().nullable().openapi({
+        description: "Author's avatar URL (http or https). Null: none.",
+        example: "https://example.com/avatars/alex.png",
+      }),
+    })
+    .nullable()
+    .openapi({
+      description: "The teammate who wrote the entry. Null when unknown.",
     }),
-  ),
+  categories: z
+    .array(
+      z.object({
+        id: z.string().openapi({
+          description: "Changelog category ID",
+          example: "changelog_category_01m8rxmftrfzvv1wb6vk0vjdhc",
+        }),
+        name: z
+          .string()
+          .openapi({ description: "Category name", example: "New features" }),
+        color: z.string().openapi({
+          description: "Category color as a hex code",
+          example: "#22c55e",
+        }),
+      }),
+    )
+    .openapi({ description: "The entry's categories, by category position" }),
+  linkedPosts: z
+    .array(
+      z.object({
+        id: z.string().openapi({
+          description: "Post ID",
+          example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+        }),
+        title: z.string().openapi({
+          description: "Post title",
+          example: "Dark mode for the dashboard",
+        }),
+        voteCount: z.number().optional().openapi({
+          description:
+            "Number of counted votes. Left out when the post's board hides vote counts.",
+          example: 17,
+        }),
+        stage: z.enum(STAGES).nullable().openapi({
+          description:
+            "Public stage of the post's status. Null for a closed status.",
+          example: "shipped",
+        }),
+      }),
+    )
+    .openapi({
+      description:
+        "Feedback posts that the entry ships and that the caller may see, in the order they were linked",
+    }),
   requesterCount: z.number().openapi({
     description:
       "Distinct people who voted on the linked posts that the caller may see, on boards that show vote counts",
   }),
-  reactions: z.array(
-    z.object({ emoji: z.string(), count: z.number(), reacted: z.boolean() }),
-  ),
+  reactions: z
+    .array(
+      z.object({
+        emoji: z
+          .string()
+          .openapi({ description: "Reaction emoji", example: "🎉" }),
+        count: z.number().openapi({
+          description:
+            "Number of people who reacted with this emoji (test customers not counted)",
+          example: 8,
+        }),
+        reacted: z.boolean().openapi({
+          description: "Whether the caller reacted with this emoji",
+        }),
+      }),
+    )
+    .openapi({
+      description: "Reactions on the entry, one entry per emoji, by emoji",
+    }),
   unread: z.boolean().openapi({
     description:
       "Published after the caller last marked the changelog read. False without a profile.",
@@ -175,7 +250,8 @@ const readerLocale = z
   .optional()
   .openapi({
     description:
-      "The reader's language. An entry with a version in this language returns it; others return their own text.",
+      "The reader's language as a BCP 47 tag; only its language part is used. An entry with a version in this language returns it; others return their own text.",
+    example: "fr-CA",
   });
 
 /** The versions of these entries in one language, by entry. */
@@ -324,20 +400,37 @@ export const listChangelog = (audience: Customer) =>
     path: `/${audience}/changelog`,
     operationId: `listQuills${title(audience)}Changelog`,
     summary: "List the published changelog entries that the caller may see",
-    description:
-      "Newest first by the shown date. content is the stored text, not sanitized HTML. With locale, an entry that has a version in the reader's language returns it.",
+    description: `Lists one page of published changelog entries that the caller may see, newest first by the shown date. Drafts, scheduled and deleted entries never show; an entry or category limited to segments shows only to a signed-in member of one of them, and a changelog set to signed-in readers shows nothing without sign-in. content is the stored text, not sanitized HTML. With locale, an entry that has a version in the reader's language returns it. Offset pagination: pass nextOffset as offset. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403."
+    }`,
     action: "read",
     query: z.object({
-      offset: pagingNumber(0, 1000000, 0),
-      limit: pagingNumber(1, 50, 20),
+      offset: pagingNumber(0, 1000000, 0).openapi({
+        description:
+          "Number of entries to skip; use nextOffset from the previous page",
+        example: 0,
+      }),
+      limit: pagingNumber(1, 50, 20).openapi({
+        description: "Maximum number of entries to return",
+        example: 20,
+      }),
       locale: readerLocale,
     }),
     response: z.object({
-      entries: z.array(entry),
-      nextOffset: z.number().nullable(),
+      entries: z
+        .array(entry)
+        .openapi({ description: "Entries, newest shown date first" }),
+      nextOffset: z.number().nullable().openapi({
+        description: "offset for the next page. Null on the last page.",
+        example: 20,
+      }),
     }),
     responseDescription: "One page of entries",
-    errors: { 404: "The portal changelog tab is off" },
+    errors: {
+      404: "The portal's changelog tab is off, or the portal or widget is off",
+    },
     handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
       if (!viewer.tabs.changelog) throw notFound("Changelog");
@@ -357,16 +450,24 @@ export const getChangelogEntry = (audience: Customer) =>
     path: `/${audience}/changelog/{entryId}`,
     operationId: `getQuills${title(audience)}ChangelogEntry`,
     summary: "Get a published changelog entry",
-    description:
-      "With locale, the entry's version in the reader's language when a teammate wrote one.",
+    description: `Returns one published changelog entry that the caller may see, with the same visibility rules as the list. With locale, the entry's version in the reader's language when a teammate wrote one. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403."
+    }`,
     action: "read",
-    params: z.object({ entryId: flexibleToTypeIdSchema("changelog") }),
+    params: z.object({
+      entryId: flexibleToTypeIdSchema("changelog").openapi({
+        description: "Changelog entry ID (TypeID or UUID)",
+        example: "changelog_01m8rxmftrfzvv1waradcf35nv",
+      }),
+    }),
     query: z.object({ locale: readerLocale }),
     response: entry,
     responseDescription: "The entry",
     errors: {
-      403: "Blocked account or no portal access",
-      404: "Changelog entry not found, or the portal changelog tab is off",
+      403: "The account is blocked or the portal's access rules do not admit the caller",
+      404: "No published entry with this ID is visible to the caller, the portal's changelog tab is off, or the portal or widget is off",
     },
     handler: async ({ db, caller, params, query }) => {
       const viewer = await viewerFor(db, audience, caller);

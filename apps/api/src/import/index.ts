@@ -43,7 +43,7 @@ const listImportSourceProjectsRoute = createRoute({
   tags: ["Import"],
   summary: "List projects in an import source",
   description: brandText(
-    "Sign in to PLANKA, Plane, Linear, Jira, Trello or another Kaneo instance and list the projects that can be imported. The credentials are used only for this request; they are never stored, logged, or returned.",
+    "Signs in to PLANKA, Plane, Linear, Jira, Trello or another Kaneo instance and lists the projects that can be imported. Nothing is written. The credentials are used only for this request; they are never stored, logged, or returned. The source has 90 seconds to answer. Requires the `workspace:manage_settings` and `project:create` workspace permissions and an active workspace plan.",
   ),
   middleware: [
     workspaceAccess.fromBody(),
@@ -82,7 +82,7 @@ const startImportRunRoute = createRoute({
   tags: ["Import"],
   summary: "Start an import",
   description: brandText(
-    "Import the selected source projects into the workspace as new Kaneo projects. The import runs in the background; poll getImportRun for progress. The credentials are held in memory only while the import runs; they are never stored, logged, or returned. Imported tasks do not send notifications or trigger integrations.",
+    "Imports the selected source projects into the workspace as new Kaneo projects. The source is signed in to and its project list checked before the run is created; the import then runs in the background, one project at a time, so poll getImportRun for progress. Only one import can run in a workspace at a time. The credentials are held in memory only while the import runs; they are never stored, logged, or returned. Imported tasks do not send notifications or trigger integrations; each saved project publishes a `project.updated` event. Requires the `workspace:manage_settings` and `project:create` workspace permissions and an active workspace plan.",
   ),
   middleware: [
     workspaceAccess.fromBody(),
@@ -121,7 +121,7 @@ const listImportRunsRoute = createRoute({
   tags: ["Import"],
   summary: "List imports",
   description:
-    "The workspace's 20 most recent imports, newest first. A run whose server stopped reporting progress is returned as failed.",
+    "Lists the workspace's 20 most recent imports, newest first. A run whose server stopped reporting progress is returned, and saved, as failed. Requires the `workspace:manage_settings` and `project:create` workspace permissions.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     importPermission,
@@ -141,7 +141,7 @@ const getImportRunRoute = createRoute({
   tags: ["Import"],
   summary: "Get an import",
   description:
-    "Progress and outcome of one import, including each project's status, counts and warnings.",
+    "Returns the progress and outcome of one import, including each project's status, counts and warnings. A run whose server stopped reporting progress is returned, and saved, as failed. Requires the `workspace:manage_settings` and `project:create` workspace permissions.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     importPermission,
@@ -150,7 +150,9 @@ const getImportRunRoute = createRoute({
   responses: {
     200: jsonResponse("The import", importRunEnvelopeSchema),
     403: forbidden,
-    404: errorResponse("Workspace or import not found"),
+    404: errorResponse(
+      "Workspace not found, or no import with this ID in the workspace (`Import not found`)",
+    ),
   },
 });
 
@@ -161,7 +163,7 @@ const getTrelloAuthorizeUrlRoute = createRoute({
   tags: ["Import"],
   summary: "Get the Trello authorize link",
   description:
-    "Link to Trello's authorize page for this server's Trello app, where the user approves read access and copies a token for startImportRun. null when the server has no TRELLO_API_KEY.",
+    "Returns the link to Trello's authorize page for this server's Trello app, where the user approves read access and copies a token for startImportRun. null when the server has no TRELLO_API_KEY. Requires the `workspace:manage_settings` and `project:create` workspace permissions.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     importPermission,

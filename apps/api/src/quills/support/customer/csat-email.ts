@@ -81,7 +81,11 @@ async function liveClaims(db: Database, token: string, lock = false) {
   return conversation;
 }
 
-const token = z.string().min(20).max(200);
+const token = z.string().min(20).max(200).openapi({
+  description:
+    "Rating token from the link in the satisfaction survey email, 20 to 200 characters. Single use, valid for 30 days, and only for the conversation it was issued for.",
+  example: "dGhpcy1pcy1hLWZha2UtY3NhdC10b2tlbi1leGFtcGxl",
+});
 
 const validate = defineQuillsRoute({
   audience: "public",
@@ -90,10 +94,15 @@ const validate = defineQuillsRoute({
   operationId: "validateQuillsCsatEmailToken",
   summary: "Check a CSAT email link",
   description:
-    "Read-only, so a mail scanner that opens the link cannot rate. valid is false for an unknown, used or expired token.",
+    "Checks whether a satisfaction survey link can still rate its conversation, without spending the token, so a mail scanner that opens the link can't rate. `valid` is false for an unknown, used or expired token, and when the conversation no longer belongs to the token's customer. Anyone with the link may call it: the token is the credential, and no sign-in or switch applies, so the link keeps working with the portal off. The token travels in the query string, so it can appear in access logs.",
   action: "read",
   query: z.object({ token }),
-  response: z.object({ valid: z.boolean() }),
+  response: z.object({
+    valid: z.boolean().openapi({
+      description: "Whether the token can still rate its conversation.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether the link can still rate",
   handler: async ({ db, query }) => ({
     valid: Boolean(await liveClaims(db, query.token)),
@@ -107,20 +116,44 @@ const record = defineQuillsRoute({
   operationId: "recordQuillsCsatViaToken",
   summary: "Rate a conversation from a CSAT email link",
   description:
-    "Spends the token. As in the widget, the first rating stays and a comment can be added once. recorded is false for an unknown, used or expired token.",
+    "Rates a conversation from the link in a satisfaction survey email and spends the token, so each link rates once. As in the widget and portal, the conversation's first rating and its time stay, and a comment can be added once; each change adds an internal note with the rating for the team. When the first rating is at or below the workspace's low-score threshold (default 2) and automatic follow-up is on (the default), also opens a high-priority back-office ticket linked to the conversation, except for test visitors. An unknown, used or expired token answers 200 with `recorded: false`. Records a `conversation.csat_submitted` event when something changed, plus a `ticket.created` event for a follow-up ticket. Anyone with the link may call it: the token is the credential, and no sign-in or switch applies. Limited to 20 attempts per 10 minutes per client IP address, failed ones included (429).",
   action: "update",
   rateLimit: { limit: 20, windowSeconds: 600 },
   body: z.object({
     token,
-    rating: z.number().int().min(1).max(5),
-    comment: z.string().max(2000).optional(),
+    rating: z.number().int().min(1).max(5).openapi({
+      description:
+        "Satisfaction rating, a whole number from 1 (worst) to 5 (best). Ignored when the conversation is already rated.",
+      example: 5,
+    }),
+    comment: z.string().max(2000).optional().openapi({
+      description:
+        "Optional comment, up to 2,000 characters; surrounding whitespace is trimmed and a blank comment is ignored. Kept only when the conversation has no comment yet.",
+      example: "Solved on the first reply.",
+    }),
   }),
   response: z.object({
-    recorded: z.boolean(),
+    recorded: z.boolean().openapi({
+      description:
+        "Whether the token was valid and spent. False for an unknown, used or expired token.",
+      example: true,
+    }),
     /** The token holder's own conversation; null when nothing was recorded. */
-    conversationId: z.string().nullable(),
-    rating: z.number().nullable(),
-    changed: z.boolean(),
+    conversationId: z.string().nullable().openapi({
+      description:
+        "ID of the rated conversation. Null when nothing was recorded.",
+      example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+    }),
+    rating: z.number().nullable().openapi({
+      description:
+        "Stored rating, from 1 to 5: the conversation's first rating, which may differ from the one sent. Null when nothing was recorded.",
+      example: 5,
+    }),
+    changed: z.boolean().openapi({
+      description:
+        "Whether a rating or a comment was stored. False when the request added nothing to an already rated conversation, or when nothing was recorded.",
+      example: true,
+    }),
   }),
   responseDescription: "The outcome",
   event: (_input, result, raw) => {

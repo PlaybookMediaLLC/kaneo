@@ -39,9 +39,21 @@ function insightsRange({ from, to }: { from?: string; to?: string }) {
 const date = z.iso.date().optional();
 const query = z
   .object({
-    from: date,
-    to: date,
-    boardId: flexibleToTypeIdSchema("board").optional(),
+    from: date.openapi({
+      description:
+        "First UTC day of the range, `YYYY-MM-DD`, included. Defaults to 30 days before the day after `to`.",
+      example: "2026-10-01",
+    }),
+    to: date.openapi({
+      description:
+        "Last UTC day of the range, `YYYY-MM-DD`, included. Defaults to today.",
+      example: "2026-10-31",
+    }),
+    boardId: flexibleToTypeIdSchema("board").optional().openapi({
+      description:
+        "Only posts on this board. The caller must be able to see it (404 otherwise).",
+      example: "board_01jd3k8m2q5r7t9v1w3x5y7z9b",
+    }),
   })
   .superRefine((value, ctx) => {
     const { days } = insightsRange(value);
@@ -66,40 +78,116 @@ const insights = defineQuillsRoute({
   path: "/feedback/insights",
   operationId: "getQuillsFeedbackInsights",
   summary: "Get topic and sentiment insights for a date range",
-  description: `Counts only the posts on boards you can see, without deleted posts and test customers. \`from\` and \`to\` are UTC days, both included, at most ${MAX_DAYS} days apart; the default is the last 30 days. Weeks start on Monday (UTC). Tags are the 20 most used on new posts; top posts are the 10 with the most new votes.`,
+  description: `Returns topic and sentiment insights for posts created in a date range: the most used tags, the sentiment of new posts, weekly post and vote counts, and the posts with the most new votes. Counts only the posts on boards you can see, without deleted posts and test customers. \`from\` and \`to\` are UTC days, both included, at most ${MAX_DAYS} days apart; the default is the last 30 days. Weeks start on Monday (UTC). Tags are the 20 most used on new posts; top posts are the 10 with the most new votes. Requires the \`quills:read\` permission.`,
   action: "read",
   query,
   load: loadProjects,
   response: z.object({
-    from: z.string(),
-    to: z.string(),
-    tags: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        color: z.string(),
-        count: z.number(),
-      }),
-    ),
-    sentiment: z.object({
-      positive: z.number(),
-      neutral: z.number(),
-      negative: z.number(),
+    from: z.string().openapi({
+      description: "First UTC day of the range used, `YYYY-MM-DD`",
+      example: "2026-10-01",
     }),
-    weeks: z.array(
-      z.object({ week: z.string(), posts: z.number(), votes: z.number() }),
-    ),
-    topPosts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        boardName: z.string(),
-        newVotes: z.number(),
+    to: z.string().openapi({
+      description: "Last UTC day of the range used, `YYYY-MM-DD`",
+      example: "2026-10-31",
+    }),
+    tags: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Tag ID",
+            example: "post_tag_01jd3k8m2q5r7t9v1w3x5y7z9e",
+          }),
+          name: z.string().openapi({
+            description: "Tag name",
+            example: "Integrations",
+          }),
+          color: z.string().openapi({
+            description: "Tag color as a hex code",
+            example: "#8b5cf6",
+          }),
+          count: z.number().openapi({
+            description: "Posts created in the range with this tag",
+            example: 14,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to 20 tags most used on posts created in the range, most used first, then by name. Deleted tags are left out.",
       }),
-    ),
+    sentiment: z
+      .object({
+        positive: z.number().openapi({
+          description: "New posts classified as positive",
+          example: 9,
+        }),
+        neutral: z.number().openapi({
+          description: "New posts classified as neutral",
+          example: 22,
+        }),
+        negative: z.number().openapi({
+          description: "New posts classified as negative",
+          example: 6,
+        }),
+      })
+      .openapi({
+        description:
+          "Sentiment of posts created in the range. Posts without a sentiment analysis are not counted.",
+      }),
+    weeks: z
+      .array(
+        z.object({
+          week: z.string().openapi({
+            description: "UTC Monday that starts the week, `YYYY-MM-DD`",
+            example: "2026-09-29",
+          }),
+          posts: z.number().openapi({
+            description: "Posts created that week, inside the range",
+            example: 8,
+          }),
+          votes: z.number().openapi({
+            description:
+              "Votes cast that week, inside the range, including votes on merged duplicates",
+            example: 41,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "One row per week that overlaps the range, oldest first; weeks with no activity have zeros",
+      }),
+    topPosts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Export boards to CSV",
+          }),
+          boardName: z.string().openapi({
+            description: "Name of the post's board",
+            example: "Feature requests",
+          }),
+          newVotes: z.number().openapi({
+            description: "Votes cast on the post in the range",
+            example: 17,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to 10 posts with the most votes in the range, most first. Merged duplicates are left out.",
+      }),
   }),
   responseDescription: "Insights for the range",
-  errors: { 400: "The range is not valid", 404: "Board not found" },
+  errors: {
+    400: "The range is not valid: `from` is after `to`, or the range is longer than 180 days",
+    404: "No board with this ID that the caller can see",
+  },
   handler: async ({ db, query, loaded: projects }) => {
     const { start, end } = insightsRange(query);
     // A hidden, deleted or foreign board is 404, so a filter cannot probe for it.

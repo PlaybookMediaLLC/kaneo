@@ -18,49 +18,127 @@ import slackHook from "./slack-hook";
 // state the link recorded, change nothing. While the GitHub inbox is on, issue and issue-comment
 // events also reach its conversations (support/github-ingest.ts).
 
-const githubUser = z.object({
-  id: z.number().int().optional(),
-  login: z.string().max(100).optional(),
-  avatar_url: z.string().max(2048).optional(),
-});
-const issueEvent = z.object({
-  // GitHub `issues` and `issue_comment`
-  action: z.string().max(50).optional(),
-  issue: z
-    .object({
-      number: z.number().int().positive(),
-      updated_at: z.string().max(64).optional(),
-      title: z.string().max(1000).optional(),
-      body: z.string().max(100_000).nullable().optional(),
-      user: githubUser.nullish(),
-      // Present on pull requests, which share these events.
-      pull_request: z.object({}).optional(),
-    })
-    .optional(),
-  comment: z
-    .object({
-      id: z.number().int().positive(),
-      body: z.string().max(100_000).optional(),
-      updated_at: z.string().max(64).optional(),
-      user: githubUser.nullish(),
-    })
-    .optional(),
-  sender: githubUser.nullish(),
-  // GitLab also sends `repository`, without full_name.
-  repository: z
-    .object({ full_name: z.string().max(300).optional() })
-    .optional(),
-  // GitLab `Issue Hook`
-  object_kind: z.string().max(50).optional(),
-  object_attributes: z
-    .object({
-      iid: z.number().int().positive(),
-      action: z.string().max(50).optional(),
-      updated_at: z.string().max(64).optional(),
-    })
-    .optional(),
-  project: z.object({ id: z.number().int().positive() }).optional(),
-});
+const githubUser = z
+  .object({
+    id: z.number().int().optional().openapi({
+      description: "GitHub user ID.",
+      example: 583231,
+    }),
+    login: z.string().max(100).optional().openapi({
+      description: "GitHub login.",
+      example: "octocat",
+    }),
+    avatar_url: z.string().max(2048).optional().openapi({
+      description: "GitHub avatar URL.",
+    }),
+  })
+  .openapi({ description: "A GitHub user, as GitHub sends it." });
+const issueEvent = z
+  .object({
+    // GitHub `issues` and `issue_comment`
+    action: z.string().max(50).optional().openapi({
+      description:
+        "GitHub event action. Status sync acts on `closed` and `reopened`; the GitHub inbox also reads `opened`, `created`, `edited` and `deleted`.",
+      example: "closed",
+    }),
+    issue: z
+      .object({
+        number: z.number().int().positive().openapi({
+          description: "Issue number in the repository.",
+          example: 142,
+        }),
+        updated_at: z.string().max(64).optional().openapi({
+          description:
+            "When the issue last changed (ISO 8601). Orders events: an older one than the link's stored state changes nothing.",
+          example: "2026-11-30T14:05:00Z",
+        }),
+        title: z.string().max(1000).optional().openapi({
+          description: "Issue title.",
+          example: "Export boards to CSV",
+        }),
+        body: z.string().max(100_000).nullable().optional().openapi({
+          description: "Issue body (Markdown).",
+        }),
+        user: githubUser.nullish(),
+        // Present on pull requests, which share these events.
+        pull_request: z.object({}).optional().openapi({
+          description:
+            "Present when the issue is a pull request, which shares these events.",
+        }),
+      })
+      .optional()
+      .openapi({
+        description: "GitHub issue of an `issues` or `issue_comment` event.",
+      }),
+    comment: z
+      .object({
+        id: z.number().int().positive().openapi({
+          description: "GitHub comment ID.",
+          example: 1234567890,
+        }),
+        body: z.string().max(100_000).optional().openapi({
+          description: "Comment body (Markdown).",
+        }),
+        updated_at: z.string().max(64).optional().openapi({
+          description: "When the comment last changed (ISO 8601).",
+          example: "2026-11-30T14:05:00Z",
+        }),
+        user: githubUser.nullish(),
+      })
+      .optional()
+      .openapi({ description: "GitHub comment of an `issue_comment` event." }),
+    sender: githubUser.nullish(),
+    // GitLab also sends `repository`, without full_name.
+    repository: z
+      .object({
+        full_name: z.string().max(300).optional().openapi({
+          description: "GitHub repository as `owner/repo`.",
+          example: "acme/roadmap",
+        }),
+      })
+      .optional()
+      .openapi({
+        description:
+          "Repository of the event. GitLab sends it without `full_name`.",
+      }),
+    // GitLab `Issue Hook`
+    object_kind: z.string().max(50).optional().openapi({
+      description: "GitLab event kind. Status sync acts on `issue`.",
+      example: "issue",
+    }),
+    object_attributes: z
+      .object({
+        iid: z.number().int().positive().openapi({
+          description: "Issue number in the GitLab project.",
+          example: 42,
+        }),
+        action: z.string().max(50).optional().openapi({
+          description:
+            "GitLab issue action. Status sync acts on `close` and `reopen`.",
+          example: "close",
+        }),
+        updated_at: z.string().max(64).optional().openapi({
+          description:
+            "When the issue last changed. Orders events: an older one than the link's stored state changes nothing.",
+          example: "2026-11-30 14:05:00 UTC",
+        }),
+      })
+      .optional()
+      .openapi({ description: "GitLab issue of an `Issue Hook` event." }),
+    project: z
+      .object({
+        id: z.number().int().positive().openapi({
+          description: "GitLab project ID.",
+          example: 12345678,
+        }),
+      })
+      .optional()
+      .openapi({ description: "GitLab project of the event." }),
+  })
+  .openapi({
+    description:
+      "The provider's event payload as it sends it: a GitHub `issues` or `issue_comment` event, or a GitLab `Issue Hook`. Other fields are ignored.",
+  });
 type IssueEvent = z.output<typeof issueEvent>;
 
 /** The issue and its new state, or null for an event that is not a close or a reopen. */
@@ -98,24 +176,69 @@ const receive = defineQuillsRoute({
   operationId: "receiveQuillsIntegrationWebhook",
   summary: "Receive a GitHub or GitLab issue event for status sync",
   description:
-    "GitHub signs the body (X-Hub-Signature-256); GitLab sends the secret (X-Gitlab-Token). A repeated delivery changes nothing.",
+    "Called by GitHub or GitLab through the webhook that `enableQuillsStatusSync` registered, not by API clients. The path names the integration, and the webhook secret stored for it checks the request: GitHub signs the body (X-Hub-Signature-256: HMAC-SHA256); GitLab sends the secret (X-Gitlab-Token). A closed or reopened issue moves each post linked to it (at most 50 links) to the mapped status and records a `post.status_changed` event for each post that changed. Events older than 30 days, or older than the state that a link already holds, change nothing. While the GitHub inbox is on, GitHub issue and comment events also update its conversation and record message or conversation status events. A repeated delivery (the same body within 30 days) changes nothing and answers `duplicate: true`.",
   action: "update",
   params: z.object({
-    type: z.enum(["github", "gitlab"]),
-    integrationId: z.string().regex(/^integration_[0-9a-z]{26}$/),
+    type: z.enum(["github", "gitlab"]).openapi({
+      description: "Provider that sends the event.",
+      example: "github",
+    }),
+    integrationId: z
+      .string()
+      .regex(/^integration_[0-9a-z]{26}$/)
+      .openapi({
+        description:
+          "ID of the GitHub or GitLab integration with status sync on.",
+        example: "integration_01m8rxs5z7e8mtfnhk1f9zhgnz",
+      }),
   }),
   body: issueEvent,
   response: z.object({
-    applied: z.number(),
-    duplicate: z.boolean(),
-    changed: z.array(z.object({ postId: z.string(), statusId: z.string() })),
+    applied: z.number().openapi({
+      description: "Number of linked posts whose status changed.",
+      example: 1,
+    }),
+    duplicate: z.boolean().openapi({
+      description:
+        "True when this delivery was already processed; nothing changed.",
+    }),
+    changed: z
+      .array(
+        z.object({
+          postId: z.string().openapi({
+            description: "Post that changed status.",
+            example: "post_01m8rxs5z8e8mtfnj9zmkr0n4g",
+          }),
+          statusId: z.string().openapi({
+            description: "The post's new status.",
+            example: "post_status_01m8rxs5z8e8mtfnjpm7daknbw",
+          }),
+        }),
+      )
+      .openapi({ description: "Posts whose status changed." }),
     inbox: z
       .object({
-        kind: z.enum(["message", "edited", "deleted", "closed", "reopened"]),
-        conversationId: z.string(),
-        messageIds: z.array(z.string()),
+        kind: z
+          .enum(["message", "edited", "deleted", "closed", "reopened"])
+          .openapi({
+            description:
+              "What changed in the GitHub inbox. `message`: a new issue or comment became a message. `edited` or `deleted`: a customer's message followed an edit or deletion. `closed` or `reopened`: the conversation status followed the issue.",
+            example: "message",
+          }),
+        conversationId: z.string().openapi({
+          description: "Conversation of the issue.",
+          example: "conversation_01m8rxs5z8e8mtfnknh7swkn0q",
+        }),
+        messageIds: z.array(z.string()).openapi({
+          description: "Messages that were created, edited or deleted.",
+          example: ["conversation_msg_01m8rxs5z8e8mtfnkv0q4synnd"],
+        }),
       })
-      .nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "Change in the GitHub inbox. Null when the inbox is off, for GitLab, or when nothing changed there.",
+      }),
   }),
   responseDescription:
     "How many linked posts changed status, and what changed in the GitHub inbox",

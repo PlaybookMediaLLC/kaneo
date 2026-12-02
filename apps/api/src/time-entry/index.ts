@@ -23,8 +23,9 @@ const getTaskTimeEntriesRoute = createRoute({
   operationId: "getTaskTimeEntries",
   path: "/task/{taskId}",
   tags: ["Time Entries"],
-  summary: "Get task time entries",
-  description: "Get every time entry logged against a task.",
+  summary: "List task time entries",
+  description:
+    "Lists every time entry logged against a task, oldest start time first, with the name of the user who logged each one. Requires the `task:read` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTaskId(),
     requireWorkspacePermission({ task: ["read"] }),
@@ -43,7 +44,8 @@ const getTimeEntryRoute = createRoute({
   path: "/{id}",
   tags: ["Time Entries"],
   summary: "Get time entry",
-  description: "Get a single time entry by ID.",
+  description:
+    "Returns one time entry. Requires the `task:read` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTimeEntry(),
     requireWorkspacePermission({ task: ["read"] }),
@@ -63,7 +65,7 @@ const createTimeEntryRoute = createRoute({
   tags: ["Time Entries"],
   summary: "Create time entry",
   description:
-    "Log time against a task. Omit endTime to start a running entry that can be closed later with an update.",
+    "Logs time against a task for the caller. Omit endTime to start a running entry that can be closed later with an update. Publishes a `time-entry.created` event. Requires the `task:update` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTaskId(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -76,7 +78,9 @@ const createTimeEntryRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created time entry", timeEntrySchema),
-    400: errorResponse("Invalid body or timestamps"),
+    400: errorResponse(
+      "Invalid body or timestamp, start time after end time, or a range too long to record",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),
@@ -91,7 +95,7 @@ const updateTimeEntryRoute = createRoute({
   tags: ["Time Entries"],
   summary: "Update time entry",
   description:
-    "Replace a time entry's start, end, and description. Setting endTime closes a running entry and fills in its duration.",
+    "Updates a time entry's start time, and its end time and description when they are sent; omitted fields keep their values. Setting endTime closes a running entry, and the duration is recomputed. Any member with the permission can edit any entry on the task. Requires the `task:update` workspace permission and access to the task's project.",
   middleware: [
     workspaceAccess.fromTimeEntry(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -105,7 +109,9 @@ const updateTimeEntryRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated time entry", timeEntrySchema),
-    400: errorResponse("Invalid timestamps"),
+    400: errorResponse(
+      "Invalid timestamp, start time after end time, or a range too long to record",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:update permission",
     ),

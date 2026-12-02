@@ -52,31 +52,97 @@ const list = defineQuillsRoute({
   operationId: "listQuillsPortalMyFeedback",
   summary: "List the posts that the caller created, voted for or follows",
   description:
-    "Visible posts only, most recently changed first. lastChangedAt is the post's last update. Empty without a customer profile.",
+    "Lists the posts that the signed-in caller created, voted for or follows, limited to posts the caller may still see. The caller authenticates with their session cookie. Sorted by last update, newest first, then by ID; paginate with offset and nextOffset. Empty when the caller has no customer profile in this workspace.",
   action: "read",
   query: z.object({
-    filter: z.enum(FILTERS).default("all"),
-    offset: pagingNumber(0, 10000, 0),
-    limit: pagingNumber(1, 50, 20),
+    filter: z.enum(FILTERS).default("all").openapi({
+      description:
+        "all: posts the caller created, voted for or follows. mine: posts the caller created. voted: posts the caller voted for. following: posts whose status changes the caller follows.",
+      example: "all",
+    }),
+    offset: pagingNumber(0, 10000, 0).openapi({
+      description: "Number of posts to skip; pass the previous nextOffset",
+      example: 0,
+    }),
+    limit: pagingNumber(1, 50, 20).openapi({
+      description: "Maximum number of posts to return",
+      example: 20,
+    }),
   }),
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        board: z.object({ id: z.string(), name: z.string() }),
-        status: z.object({ name: z.string(), color: z.string() }).nullable(),
-        stage: z.enum(STAGES).nullable(),
-        voteCount: z.number().optional().openapi({
-          description: "Left out when the post's board hides vote counts",
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "The post ID",
+            example: "post_01m8rxfrbhfzr9r837k90wcggm",
+          }),
+          title: z.string().openapi({
+            description: "The post title",
+            example: "Export boards to CSV",
+          }),
+          board: z
+            .object({
+              id: z.string().openapi({
+                description: "The board ID",
+                example: "board_01m8rxfrbhfzr9r83a29m5ke14",
+              }),
+              name: z.string().openapi({
+                description: "The board name",
+                example: "Feature requests",
+              }),
+            })
+            .openapi({ description: "The board that holds the post" }),
+          status: z
+            .object({
+              name: z.string().openapi({
+                description: "The status name",
+                example: "Planned",
+              }),
+              color: z.string().openapi({
+                description: "The status color, as stored",
+                example: "#3b82f6",
+              }),
+            })
+            .nullable()
+            .openapi({
+              description: "The post's status. Null when the post has none.",
+            }),
+          stage: z.enum(STAGES).nullable().openapi({
+            description:
+              "The public stage of the post's status. open: no status or an open status. planned or in_progress: a status with that slug. shipped: a complete status. Null: a closed status.",
+            example: "planned",
+          }),
+          voteCount: z.number().optional().openapi({
+            description: "Left out when the post's board hides vote counts",
+            example: 42,
+          }),
+          isAuthor: z.boolean().openapi({
+            description: "Whether the caller created the post",
+            example: true,
+          }),
+          voted: z.boolean().openapi({
+            description: "Whether the caller voted for the post",
+            example: false,
+          }),
+          following: z.boolean().openapi({
+            description: "Whether the caller follows the post's status changes",
+            example: true,
+          }),
+          lastChangedAt: responseTimestamp.openapi({
+            description: "When the post was last updated",
+            example: "2026-11-30T14:05:00.000Z",
+          }),
         }),
-        isAuthor: z.boolean(),
-        voted: z.boolean(),
-        following: z.boolean(),
-        lastChangedAt: responseTimestamp,
+      )
+      .openapi({
+        description:
+          "One page of the caller's posts, most recently changed first",
       }),
-    ),
-    nextOffset: z.number().nullable(),
+    nextOffset: z.number().nullable().openapi({
+      description: "The offset of the next page. Null on the last page.",
+      example: 20,
+    }),
   }),
   responseDescription: "One page of the caller's posts",
   handler: async ({ db, caller, query }) => {
@@ -140,6 +206,7 @@ const preference = z.object({
   weeklyDigest: z.boolean().openapi({
     description:
       "A weekly mail when the status of the caller's feedback changed. On by default.",
+    example: true,
   }),
 });
 
@@ -159,7 +226,8 @@ const getPreference = defineQuillsRoute({
   path: "/user/weekly-digest",
   operationId: "getQuillsMyWeeklyDigestPreference",
   summary: "Get the caller's weekly digest preference",
-  description: "True until the caller turns the digest off.",
+  description:
+    "Returns whether the signed-in caller receives the weekly digest mail. The caller authenticates with their session cookie. True until the caller turns the digest off, including when the caller has no customer profile yet.",
   action: "read",
   response: preference,
   responseDescription: "The caller's weekly digest preference",
@@ -176,6 +244,8 @@ const setPreference = defineQuillsRoute({
   path: "/user/weekly-digest",
   operationId: "setQuillsMyWeeklyDigestPreference",
   summary: "Turn the caller's weekly digest on or off",
+  description:
+    "Sets the email cell of the caller's weekly digest notification preference. The caller authenticates with their session cookie; creates the caller's customer profile when missing. Idempotent. Records no event. Limited to 30 attempts per client IP and workspace per 10 minutes.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600 },
   body: preference,

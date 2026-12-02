@@ -5,10 +5,26 @@ import { bool, defined, parseJson, settingsArea } from "./area";
 // Quills developer switches. Kaneo API keys and the Kaneo MCP server keep their own settings.
 
 const config = z.object({
-  mcpEnabled: z.boolean(),
-  mcpPortalAccessEnabled: z.boolean(),
-  oauthDynamicClientRegistrationEnabled: z.boolean(),
-  personalApiKeysEnabled: z.boolean(),
+  mcpEnabled: z.boolean().openapi({
+    description:
+      "The MCP server switch: lets MCP clients use the feedback and support data of this workspace. Default true.",
+    example: true,
+  }),
+  mcpPortalAccessEnabled: z.boolean().openapi({
+    description:
+      "The portal MCP switch: lets signed-in portal users connect an MCP client. Default false.",
+    example: false,
+  }),
+  oauthDynamicClientRegistrationEnabled: z.boolean().openapi({
+    description:
+      "The OAuth client registration switch: lets apps register themselves as OAuth clients. Default true.",
+    example: true,
+  }),
+  personalApiKeysEnabled: z.boolean().openapi({
+    description:
+      "The personal API key switch: lets people create personal API keys for this workspace. Default true.",
+    example: true,
+  }),
 });
 
 /** Receipt fields: the four switches. Kaneo API keys and their secrets are not settings here. */

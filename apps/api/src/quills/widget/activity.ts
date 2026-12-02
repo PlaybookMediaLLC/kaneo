@@ -21,13 +21,40 @@ import {
 
 const LIMIT = 50;
 const item = z.object({
-  id: z.string(),
-  postId: z.string(),
-  title: z.string(),
-  kind: z.enum(["reply", "status", "shipped"]),
-  summary: z.string(),
-  createdAt: responseTimestamp,
-  unread: z.boolean(),
+  id: z.string().openapi({
+    description: "The activity item ID (an in-app notification)",
+    example: "notification_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  postId: z.string().openapi({
+    description: "The request (post) the activity is about",
+    example: "post_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description: "The post's current title",
+    example: "Export boards to CSV",
+  }),
+  kind: z.enum(["reply", "status", "shipped"]).openapi({
+    description:
+      "reply: a new comment. status: a status change. shipped: a status change whose post now has a complete status.",
+    example: "status",
+  }),
+  summary: z.string().openapi({
+    description: "The notification text, or its title when it has no body",
+    example: "Status changed to Planned",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the activity happened",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  unread: z.boolean().openapi({
+    description: "Whether the visitor has not read the item yet",
+    example: true,
+  }),
+});
+const unreadCountField = z.number().openapi({
+  description:
+    "Number of unread, unarchived items on requests the visitor can still see",
+  example: 3,
 });
 
 /** The caller's live notifications on posts that the caller can still see. */
@@ -104,9 +131,14 @@ const listActivity = defineQuillsRoute({
   operationId: "listQuillsWidgetActivity",
   summary: "List the visitor's activity on requests they follow",
   description:
-    "Replies and status changes on requests that the identified visitor follows, newest first, at most 50. Only requests the visitor can still see are listed.",
+    "Lists replies and status changes on requests that the identified visitor follows, newest first, at most 50; there is no pagination. Only requests the visitor can still see are listed, and archived items are left out. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Empty for a visitor without a profile.",
   action: "read",
-  response: z.object({ items: z.array(item), unreadCount: z.number() }),
+  response: z.object({
+    items: z
+      .array(item)
+      .openapi({ description: "Activity items, newest first" }),
+    unreadCount: unreadCountField,
+  }),
   responseDescription: "The visitor's activity",
   handler: async ({ db, caller }) => {
     const viewer = await viewerFor(db, "widget", caller);
@@ -126,13 +158,23 @@ const readActivity = defineQuillsRoute({
   operationId: "markQuillsWidgetActivityRead",
   summary: "Mark one activity item read",
   description:
-    "Idempotent. Only the visitor's own item on a request they can still see.",
+    "Marks one of the visitor's activity items read. Idempotent. Only the visitor's own item on a request they can still see. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Records no event. Limited to 300 requests per client IP and workspace per 10 minutes.",
   action: "update",
   rateLimit: { limit: 300, windowSeconds: 600 },
-  params: z.object({ activityId: flexibleToTypeIdSchema("notification") }),
-  response: z.object({ item, unreadCount: z.number() }),
+  params: z.object({
+    activityId: flexibleToTypeIdSchema("notification").openapi({
+      description: "The activity item ID",
+      example: "notification_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+  }),
+  response: z.object({
+    item: item.openapi({ description: "The item, now read" }),
+    unreadCount: unreadCountField,
+  }),
   responseDescription: "The item and the visitor's unread count",
-  errors: { 404: "Activity not found" },
+  errors: {
+    404: "No such item of the visitor's on a request the visitor can see",
+  },
   event: { none: "The caller's own read mark; no shared record changes" },
   handler: async ({ db, caller, params }) => {
     const viewer = await viewerFor(db, "widget", caller);

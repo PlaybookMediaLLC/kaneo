@@ -31,10 +31,20 @@ import { findPost, loadProjects } from "./visibility";
 // manage_settings, and an explicit release confirmation: no verified release record exists yet (#11),
 // and a merged PR or a status change is not one.
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
-const input = updateTargets.extend({ channels: updateChannels });
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID, as a TypeID or a UUID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
+const input = updateTargets.extend({
+  channels: updateChannels.openapi({
+    description:
+      "Channels to use; each flag turns one on. `slack` needs `page`.",
+  }),
+});
 const errors = {
-  404: "Post or segment not found",
+  404: "Post not found, deleted, or on a board the caller cannot see, or segment not found",
   409: "The release is not confirmed, or the idempotency key belongs to another post",
 } as const;
 
@@ -67,13 +77,15 @@ const preview = defineQuillsRoute({
   operationId: "previewQuillsPostUpdate",
   summary: "Count who a post update reaches on each channel",
   description:
-    "Writes nothing. The counts are what sendQuillsPostUpdate sends for the same channels and targets, unless followers or conversations change in between. Above 1,000 matching followers, counts.emailEstimated is true and counts.email is the number of matching followers, before each one's address and access are checked at send time.",
+    "Counts the recipients of a post update per channel. Writes nothing. The counts are what sendQuillsPostUpdate sends for the same channels and targets, unless followers or conversations change in between. Above 1,000 matching followers, counts.emailEstimated is true and counts.email is the number of matching followers, before each one's address and access are checked at send time. Requires the `quills:update` and `quills:manage_settings` permissions and access to the post's board.",
   action: "update",
   alsoRequires: ["manage_settings"],
   params: postParams,
   body: input,
   response: z.object({
-    counts: updateCounts,
+    counts: updateCounts.openapi({
+      description: "Recipients the update would reach on each channel",
+    }),
     slackConnected: z.boolean().openapi({
       description: "A Slack connection sends this board's comments.",
     }),
@@ -99,8 +111,15 @@ const preview = defineQuillsRoute({
 });
 
 const sendResult = z.object({
-  updateId: z.string(),
-  counts: updateCounts,
+  updateId: z.string().openapi({
+    description:
+      "ID (a UUID) of the stored update; on a replay, the earlier send's ID",
+    example: "3f6c2b1e-8a4d-4c7f-9e2b-5d1a7c3e9f02",
+  }),
+  counts: updateCounts.openapi({
+    description:
+      "Recipients the update reached on each channel; on a replay, the earlier send's counts",
+  }),
   replayed: z.boolean().openapi({
     description:
       "The idempotency key named an earlier send: nothing was sent again.",
@@ -110,7 +129,18 @@ const sendResult = z.object({
       "The page comment of this send; null on a replay or without the page channel.",
   }),
   replies: z
-    .array(z.object({ messageId: z.string(), conversationId: z.string() }))
+    .array(
+      z.object({
+        messageId: z.string().openapi({
+          description: "ID of the reply message",
+          example: "conversation_msg_01jd3k8m2q5r7t9v1w3x5y7z9h",
+        }),
+        conversationId: z.string().openapi({
+          description: "ID of the conversation that got the reply",
+          example: "conversation_01jd3k8m2q5r7t9v1w3x5y7z9j",
+        }),
+      }),
+    )
     .openapi({
       description:
         "The reply of this send in each linked conversation; empty on a replay.",
@@ -124,16 +154,25 @@ const send = defineQuillsRoute({
   summary:
     "Send an update about a post to its followers on every chosen channel",
   description:
-    "Needs Albus update and manage_settings, and confirmRelease: true (no verified release record exists yet; a merged PR or a status change is not one). Page: a public team comment. Email: every follower that matches the targets, each once and with no cap; each one's address and access are checked when the mail is sent. Conversations: a reply in each linked conversation, without reopening or claiming it; its customer gets no update mail. Slack: the page comment, through Slack connections that send the board's comments. A repeated idempotency key returns the first send.",
+    "Sends one update about a post to its followers on every chosen channel. Requires the `quills:update` and `quills:manage_settings` permissions, access to the post's board, and `confirmRelease: true` (no verified release record links the post yet; a merged PR or a status change is not one). Page: a public team comment. Email: every follower that matches the targets, each once and with no cap; each one's address and access are checked when the mail is sent by a background job. Conversations: a reply in each linked conversation, without reopening or claiming it; its customer gets no update mail. Slack: the page comment, through Slack connections that send the board's comments. Records a `post.update_sent` event, plus `comment.created` for the page comment and `message.created` for each conversation reply. Idempotent: a repeated `idempotencyKey` returns the first send with `replayed: true` and sends nothing.",
   action: "update",
   alsoRequires: ["manage_settings"],
   params: postParams,
   body: input.extend({
-    body: z.string().trim().min(1).max(5000),
+    body: z.string().trim().min(1).max(5000).openapi({
+      description:
+        "Update text, 1 to 5,000 characters after trimming. Used as the page comment, the mail text and the conversation reply.",
+      example:
+        "CSV export is now live for every board. Open a board and choose Export.",
+    }),
     confirmRelease: z.boolean().default(false).openapi({
       description: "The sender confirms that the change shipped.",
     }),
-    idempotencyKey: z.string().min(8).max(100),
+    idempotencyKey: z.string().min(8).max(100).openapi({
+      description:
+        "Caller-chosen key, 8 to 100 characters, unique per send. Retrying with the same key returns the first send instead of sending again; a key already used for another post answers 409.",
+      example: "post-update-2026-11-20-csv-export",
+    }),
   }),
   response: sendResult,
   responseDescription: "The update and what it queued",

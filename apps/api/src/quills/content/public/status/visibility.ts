@@ -99,26 +99,85 @@ export const visibleIncident = (segmentIds: string[]) =>
 
 export const publicIncident = z
   .object({
-    id: z.string(),
+    id: z.string().openapi({
+      description: "Incident or maintenance window ID",
+      example: "status_incident_01jd3e28jt97kb6cq643dzvmxx",
+    }),
     kind,
-    title: z.string(),
-    status: lifecycle,
-    impact,
-    scheduledStartAt: nullableResponseTimestamp,
-    scheduledEndAt: nullableResponseTimestamp,
-    startedAt: responseTimestamp,
-    resolvedAt: nullableResponseTimestamp,
-    affectedComponents: z.array(
-      z.object({ id: z.string(), name: z.string(), componentStatus }),
-    ),
-    updates: z.array(
-      z.object({
-        id: z.string(),
-        status: lifecycle,
-        body: z.string(),
-        createdAt: responseTimestamp,
+    title: z.string().openapi({
+      description: "Title shown on the status page",
+      example: "Elevated error rates on the API",
+    }),
+    status: lifecycle.openapi({
+      description:
+        "Current lifecycle status. Incidents: `investigating`, `identified`, `monitoring`, `resolved`. Maintenance windows: `scheduled`, `in_progress`, `verifying`, `completed`.",
+    }),
+    impact: impact.openapi({
+      description:
+        "Impact shown to this viewer: `none`, `minor`, `major`, `critical`, or `maintenance` for maintenance windows. When some affected components are hidden from the viewer, it derives from the visible ones and is never higher than the stored impact.",
+    }),
+    scheduledStartAt: nullableResponseTimestamp.openapi({
+      description:
+        "Planned start of the maintenance window, in ISO 8601 UTC. Null when no planned start is set.",
+      example: "2026-11-20T02:00:00.000Z",
+    }),
+    scheduledEndAt: nullableResponseTimestamp.openapi({
+      description:
+        "Planned end of the maintenance window, in ISO 8601 UTC. Null when no planned end is set.",
+      example: "2026-11-20T04:00:00.000Z",
+    }),
+    startedAt: responseTimestamp.openapi({
+      description:
+        "When the incident started or the window began, in ISO 8601 UTC. A window that has not started holds its planned start here.",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    resolvedAt: nullableResponseTimestamp.openapi({
+      description:
+        "When the incident was resolved or the window completed, in ISO 8601 UTC. Null while it is open.",
+      example: "2026-11-18T16:05:41.000Z",
+    }),
+    affectedComponents: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Component ID",
+            example: "status_component_11jd3kfbf5kznwj47tan9zt24m",
+          }),
+          name: z.string().openapi({
+            description: "Component name",
+            example: "API",
+          }),
+          componentStatus: componentStatus.openapi({
+            description:
+              "Status the item holds the component at while the incident is open or the window runs: `operational`, `under_maintenance`, `degraded_performance`, `partial_outage` or `major_outage`",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Affected components the viewer can see, in page order. Never empty: an item with no visible component is not shown.",
       }),
-    ),
+    updates: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Timeline update ID",
+            example: "status_update_01jd3ee0zbgj09tqm83xssss6y",
+          }),
+          status: lifecycle.openapi({
+            description: "Lifecycle status that this update set",
+          }),
+          body: z.string().openapi({
+            description: "Update text",
+            example: "We identified a faulty deploy and are rolling it back.",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the update was posted, in ISO 8601 UTC",
+            example: "2026-11-18T14:48:12.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Timeline updates, oldest first" }),
   })
   .openapi("QuillsPublicStatusIncident");
 

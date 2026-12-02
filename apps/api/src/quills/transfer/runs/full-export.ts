@@ -29,20 +29,69 @@ function computeNextRunAt(
   return new Date(from.getTime() + days * 86_400_000);
 }
 
+const enabledDescription = "Whether scheduled backups are on.";
+const cadenceDescription =
+  "How often a backup is due: `daily` (every day), `weekly` (every 7 days) or `monthly` (every 30 days).";
+const endpointDescription =
+  "The S3-compatible endpoint URL of the destination, such as an R2 account endpoint. HTTPS only, with no credentials, query or fragment, and not a loopback, private or cloud metadata address.";
+const bucketDescription = "The destination bucket name.";
+const prefixDescription =
+  "The key prefix that backup objects are written under.";
+const regionDescription = "The bucket's region. `auto` suits Cloudflare R2.";
 const scheduleViewSchema = z.object({
-  id: z.string(),
-  enabled: z.boolean(),
-  cadence: z.enum(CADENCES),
-  destinationEndpoint: z.string(),
-  bucket: z.string(),
-  prefix: z.string(),
-  region: z.string(),
-  hasCredentials: z.boolean(),
-  lastRunAt: nullableResponseTimestamp,
-  nextRunAt: nullableResponseTimestamp,
-  lastStatus: z.string().nullable(),
-  lastError: z.string().nullable(),
-  updatedAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The schedule ID, a UUID.",
+    example: "4f2c9a7e-1b3d-4e5f-8a6b-2c1d0e9f8a7b",
+  }),
+  enabled: z
+    .boolean()
+    .openapi({ description: enabledDescription, example: true }),
+  cadence: z
+    .enum(CADENCES)
+    .openapi({ description: cadenceDescription, example: "weekly" }),
+  destinationEndpoint: z.string().openapi({
+    description: endpointDescription,
+    example: "https://0123456789abcdef.r2.cloudflarestorage.com",
+  }),
+  bucket: z.string().openapi({
+    description: bucketDescription,
+    example: "acme-backups",
+  }),
+  prefix: z.string().openapi({
+    description: prefixDescription,
+    example: "acme-backups/",
+  }),
+  region: z
+    .string()
+    .openapi({ description: regionDescription, example: "auto" }),
+  hasCredentials: z.boolean().openapi({
+    description:
+      "Whether access credentials are stored. The credentials themselves are never returned.",
+    example: true,
+  }),
+  lastRunAt: nullableResponseTimestamp.openapi({
+    description: "When a scheduled backup last ran. Null when none has run.",
+    example: null,
+  }),
+  nextRunAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the next backup is due: one cadence after the schedule was last saved. Null when the schedule is disabled.",
+    example: "2026-12-07T14:05:00.000Z",
+  }),
+  lastStatus: z.string().nullable().openapi({
+    description:
+      "The outcome of the last scheduled backup. Null when none has run.",
+    example: null,
+  }),
+  lastError: z.string().nullable().openapi({
+    description:
+      "The error of the last scheduled backup. Null when none is recorded.",
+    example: null,
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the schedule was last saved.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 
 const fullExportZip = defineQuillsRoute({
@@ -52,33 +101,86 @@ const fullExportZip = defineQuillsRoute({
   summary:
     "Export the full workspace as a portable .zip archive (NDJSON + Markdown KB + manifest)",
   description:
-    "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), and articles/<slug>.md for live KB articles. Requires an interactive session plus manage_settings and view_revenue.",
+    "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), and articles/<slug>.md for live KB articles, and returns it inline as base64. Operational tables such as events, jobs and rate limits are left out, and attachment bytes are not included. The request builds the whole archive before it answers. Records a completed export run, which appears in `listQuillsExportRuns` but has no downloadable file, and an `export.finished` event. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
   action: "manage_settings",
   alsoRequires: ["view_revenue"],
   sessionOnly: true,
   body: z.object({
-    format: z.literal("zip"),
-    since: z.iso.datetime({ offset: true }).max(64).optional(),
+    format: z.literal("zip").openapi({
+      description: "The archive format. Only `zip` is supported.",
+      example: "zip",
+    }),
+    since: z.iso.datetime({ offset: true }).max(64).optional().openapi({
+      description:
+        "An ISO 8601 date-time with an offset. Only rows created or updated at or after it are exported; rows without a timestamp are always included. Leave it out for a full export.",
+      example: "2026-11-01T00:00:00Z",
+    }),
   }),
   response: z.object({
-    runId: z.string(),
-    fileName: z.string(),
-    sizeBytes: z.number(),
-    manifest: z.object({
-      format: z.literal("kaneo-workspace-zip"),
-      version: z.literal(1),
-      exportedAt: z.string(),
-      since: z.string().nullable(),
-      tables: z.array(
-        z.object({
-          table: z.string(),
-          count: z.number(),
-        }),
-      ),
-      markdownArticleCount: z.number(),
-      fileCount: z.number(),
+    runId: z.string().openapi({
+      description: "The ID of the export run that records this export.",
+      example: "export_run_01m8rxfrbhfzr9r837k90wcggm",
     }),
-    zipBase64: z.string(),
+    fileName: z.string().openapi({
+      description:
+        "A suggested file name: the workspace slug and the UTC export date.",
+      example: "workspace-export-acme-2026-11-30.zip",
+    }),
+    sizeBytes: z.number().openapi({
+      description: "The archive size in bytes, before base64 encoding.",
+      example: 1048576,
+    }),
+    manifest: z
+      .object({
+        format: z.literal("kaneo-workspace-zip").openapi({
+          description: "The archive format identifier.",
+          example: "kaneo-workspace-zip",
+        }),
+        version: z.literal(1).openapi({
+          description: "The archive format version.",
+          example: 1,
+        }),
+        exportedAt: z.string().openapi({
+          description:
+            "When the archive was built, as an ISO 8601 UTC date-time.",
+          example: "2026-11-30T14:05:00.000Z",
+        }),
+        since: z.string().nullable().openapi({
+          description:
+            "The `since` cutoff as an ISO 8601 UTC date-time. Null for a full export.",
+          example: null,
+        }),
+        tables: z
+          .array(
+            z.object({
+              table: z.string().openapi({
+                description: "The database table name.",
+                example: "posts",
+              }),
+              count: z.number().openapi({
+                description:
+                  "Rows exported from the table. A table with 0 rows has no NDJSON file.",
+                example: 120,
+              }),
+            }),
+          )
+          .openapi({ description: "Exported row counts per portable table." }),
+        markdownArticleCount: z.number().openapi({
+          description:
+            "Knowledge base articles written as Markdown files under articles/.",
+          example: 18,
+        }),
+        fileCount: z.number().openapi({
+          description:
+            "Attachment files included under files/. This route includes none, so it is 0.",
+          example: 0,
+        }),
+      })
+      .openapi({ description: "A summary of the archive's manifest.json." }),
+    zipBase64: z.string().openapi({
+      description: "The whole .zip archive, base64-encoded.",
+      example: "UEsDBBQAAAAIAA==",
+    }),
   }),
   responseDescription: "Portable workspace .zip archive and manifest",
   event: (_input, result) => ({
@@ -150,8 +252,14 @@ const getSchedule = defineQuillsRoute({
   path: "/transfer/export-schedule",
   operationId: "getQuillsExportSchedule",
   summary: "Get the workspace's scheduled S3/R2 backup configuration",
+  description:
+    "Returns the saved backup schedule without its credentials, or null when none is saved. The schedule is stored, but no job runs scheduled backups yet. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ schedule: scheduleViewSchema.nullable() }),
+  response: z.object({
+    schedule: scheduleViewSchema.nullable().openapi({
+      description: "The backup schedule. Null when none is saved.",
+    }),
+  }),
   responseDescription: "Current backup schedule or null",
   handler: async ({ db }) => {
     const [row] = await db.select().from(exportSchedules).limit(1);
@@ -182,24 +290,66 @@ const setSchedule = defineQuillsRoute({
   operationId: "setQuillsExportSchedule",
   summary: "Configure scheduled S3/R2 workspace exports",
   description:
-    "Validates the S3/R2 destination URL against HTTPS and SSRF rules (blocks loopback/private/metadata IPs) and encrypts credentials via NOTIFICATION_SECRET_ENCRYPTION_KEY. Credentials are never returned.",
+    "Creates or replaces the workspace's backup schedule. Validates the S3/R2 destination URL against HTTPS and SSRF rules (blocks loopback/private/metadata IPs) and encrypts credentials via NOTIFICATION_SECRET_ENCRYPTION_KEY. Credentials are never returned. The schedule is stored, but no job runs scheduled backups yet. Records an `export_schedule.updated` event. Requires an interactive session (API keys are refused) and the `manage_settings` permission.",
   action: "manage_settings",
   sessionOnly: true,
   body: z.object({
-    enabled: z.boolean().default(true),
-    cadence: z.enum(CADENCES).default("weekly"),
-    destinationEndpoint: z.url().max(300),
-    bucket: z.string().trim().min(1).max(120),
-    prefix: z.string().trim().max(200).default("kaneo-backups/"),
-    region: z.string().trim().min(1).max(60).default("auto"),
-    accessKey: z.string().min(4).max(200).regex(credentialText),
-    secretAccessKey: z.string().min(8).max(400).regex(credentialText),
+    enabled: z
+      .boolean()
+      .default(true)
+      .openapi({
+        description: `${enabledDescription} Default true.`,
+        example: true,
+      }),
+    cadence: z
+      .enum(CADENCES)
+      .default("weekly")
+      .openapi({
+        description: `${cadenceDescription} Default \`weekly\`.`,
+        example: "weekly",
+      }),
+    destinationEndpoint: z.url().max(300).openapi({
+      description: endpointDescription,
+      example: "https://0123456789abcdef.r2.cloudflarestorage.com",
+    }),
+    bucket: z.string().trim().min(1).max(120).openapi({
+      description: bucketDescription,
+      example: "acme-backups",
+    }),
+    prefix: z.string().trim().max(200).default("kaneo-backups/").openapi({
+      description: prefixDescription,
+      example: "acme-backups/",
+    }),
+    region: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .default("auto")
+      .openapi({
+        description: `${regionDescription} Default \`auto\`.`,
+        example: "auto",
+      }),
+    accessKey: z.string().min(4).max(200).regex(credentialText).openapi({
+      description:
+        "The access key ID for the bucket, in printable ASCII without spaces. Stored encrypted and never returned.",
+      example: "AKIAEXAMPLEKEY",
+    }),
+    secretAccessKey: z.string().min(8).max(400).regex(credentialText).openapi({
+      description:
+        "The secret access key for the bucket, in printable ASCII without spaces. Stored encrypted and never returned.",
+      example: "exampleSecretAccessKey123",
+    }),
   }),
-  response: z.object({ schedule: scheduleViewSchema }),
+  response: z.object({
+    schedule: scheduleViewSchema.openapi({
+      description: "The saved schedule.",
+    }),
+  }),
   responseDescription: "Saved backup schedule (without plaintext credentials)",
   errors: {
-    400: "Invalid or disallowed S3/R2 destination endpoint",
-    409: "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store scheduled backup credentials",
+    400: "The destination endpoint is not a valid https:// URL, carries credentials, a query or a fragment, or resolves to a disallowed address",
+    409: "The server has no NOTIFICATION_SECRET_ENCRYPTION_KEY set, so it cannot store the credentials",
   },
   event: (_input, result) => ({
     type: "export_schedule.updated",
@@ -295,8 +445,16 @@ const deleteSchedule = defineQuillsRoute({
   path: "/transfer/export-schedule",
   operationId: "deleteQuillsExportSchedule",
   summary: "Delete the workspace's scheduled S3/R2 export configuration",
+  description:
+    "Removes the backup schedule and its stored credentials. Deleting when none is saved succeeds with `deleted: false`. Records an `export_schedule.deleted` event when a schedule was removed. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ deleted: z.boolean() }),
+  response: z.object({
+    deleted: z.boolean().openapi({
+      description:
+        "True when a schedule was removed; false when none was saved.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a schedule was removed",
   event: (_input, result) =>
     result.deleted && {

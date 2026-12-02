@@ -71,17 +71,38 @@ function countedVotes(
 }
 
 export const demandSchema = z.object({
-  voters: z.number(),
-  companies: z.number().openapi({ description: "Distinct voter companies" }),
+  voters: z.number().openapi({
+    description:
+      "Number of distinct people who voted on the post or on live posts merged into it, without test customers and votes on boards the caller cannot see",
+    example: 37,
+  }),
+  companies: z
+    .number()
+    .openapi({ description: "Distinct voter companies", example: 12 }),
   mrrCents: z.number().nullable().openapi({
     description:
       "The monthly revenue of the voters' companies, in cents. Each company counts once. Null without the quills:view_revenue permission.",
+    example: 1250000,
   }),
-  importance: z.object({
-    nice: z.number(),
-    important: z.number(),
-    critical: z.number(),
-  }),
+  importance: z
+    .object({
+      nice: z.number().openapi({
+        description: "Voters who marked the post as nice to have",
+        example: 20,
+      }),
+      important: z.number().openapi({
+        description: "Voters who marked the post as important",
+        example: 12,
+      }),
+      critical: z.number().openapi({
+        description: "Voters who marked the post as critical",
+        example: 5,
+      }),
+    })
+    .openapi({
+      description:
+        "Number of voters per importance they gave. Voters who gave none are counted only in `voters`.",
+    }),
 });
 type Demand = z.output<typeof demandSchema>;
 
@@ -251,18 +272,47 @@ const getDemand = defineQuillsRoute({
   operationId: "getQuillsPostDemand",
   summary: "Get the demand for a post",
   description:
-    "Voters, their companies and revenue (null without quills:view_revenue), the five segments with the most voters, and the importance that voters gave. For a merged post: the demand of the post it was merged into. Votes on boards that the caller cannot see and test customers' votes are left out.",
+    "Gets who asks for a post: voters, their companies and revenue (null without quills:view_revenue), the five segments with the most voters, and the importance that voters gave. Votes on live posts merged into it count too. For a merged post: the demand of the post it was merged into. Votes on boards that the caller cannot see and test customers' votes are left out. Computed at read time. Requires the `quills:read` permission; revenue also needs `quills:view_revenue`.",
   action: "read",
   callerActions: true,
-  params: z.object({ postId: flexibleToTypeIdSchema("post") }),
+  params: z.object({
+    postId: flexibleToTypeIdSchema("post").openapi({
+      description: "Post ID",
+      example: "post_03m8n0q4s6v9w1x3y5z7a9b2c4",
+    }),
+  }),
   response: demandSchema.extend({
-    postId: z.string(),
-    segments: z.array(
-      z.object({ id: z.string(), name: z.string(), voters: z.number() }),
-    ),
+    postId: z.string().openapi({
+      description:
+        "ID of the requested post. For a merged post, the counts are those of the post it was merged into.",
+      example: "post_03m8n0q4s6v9w1x3y5z7a9b2c4",
+    }),
+    segments: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Segment ID",
+            example: "segment_05p0q2s6v8x1y3z5a7b9c1d4e6",
+          }),
+          name: z.string().openapi({
+            description: "Segment name",
+            example: "Enterprise",
+          }),
+          voters: z.number().openapi({
+            description: "Number of the post's voters in this segment",
+            example: 9,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to five live segments with the most voters, most voters first, then by name",
+      }),
   }),
   responseDescription: "Demand",
-  errors: { 404: "Post not found" },
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   load: loadProjects,
   handler: async ({ db, params, loaded: projects, actions }) => {
     const post = await findPost(db, params.postId, projects);
@@ -296,12 +346,19 @@ const revenueAtRisk = defineQuillsRoute({
   operationId: "getQuillsRevenueAtRisk",
   summary: "Sum the revenue of companies with a critical vote on an open post",
   description:
-    "An open post is live, not merged and has no complete or closed status. Votes count as in getQuillsPostDemand. Each company counts once. Needs quills:view_revenue.",
+    "Sums the monthly revenue of the companies whose people gave a `critical` vote on an open post. An open post is live, not merged and has no complete or closed status. Votes count as in getQuillsPostDemand, on boards that the caller can see and without test customers. Each company counts once. Requires the `quills:read` and `quills:view_revenue` permissions.",
   action: "read",
   alsoRequires: ["view_revenue"],
   response: z.object({
-    companies: z.number(),
-    mrrCents: z.number().openapi({ description: "Monthly revenue in cents" }),
+    companies: z.number().openapi({
+      description:
+        "Number of distinct companies with at least one critical vote on an open post",
+      example: 4,
+    }),
+    mrrCents: z.number().openapi({
+      description: "Monthly revenue in cents",
+      example: 860000,
+    }),
   }),
   responseDescription: "Revenue at risk",
   load: loadProjects,

@@ -92,32 +92,70 @@ const contentType = z
   .regex(
     /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/,
     "Invalid content type",
-  );
+  )
+  .openapi({
+    description:
+      "MIME type of the file, for example image/png. The upload must send the same Content-Type.",
+    example: "image/png",
+  });
 // The configured S3_MAX_IMAGE_UPLOAD_BYTES limit applies at run time.
 const size = z
   .number()
   .int()
   .positive()
-  .max(1024 ** 3);
+  .max(1024 ** 3)
+  .openapi({
+    description:
+      "Size of the file in bytes. The upload may not send more. A server limit on file size also applies.",
+    example: 48213,
+  });
 
 export const uploadRequest = <P extends readonly [Purpose, ...Purpose[]]>(
   purposes: P,
 ) =>
   z.object({
-    purpose: z.enum(purposes),
-    filename: z.string().trim().min(1).max(255),
+    purpose: z.enum(purposes).openapi({
+      description:
+        "What the file is for. It decides the allowed types and where the file is stored.",
+      example: purposes[0],
+    }),
+    filename: z.string().trim().min(1).max(255).openapi({
+      description:
+        "The file's name on the caller's device. Its extension is kept on the stored file.",
+      example: "screenshot.png",
+    }),
     contentType,
     size,
   });
 export const uploadResponse = z.object({
-  key: z.string(),
-  uploadUrl: z.string(),
-  headers: z.object({ "Content-Type": z.string() }),
-  expiresAt: z.string(),
+  key: z.string().openapi({
+    description:
+      "Storage key of the new file. Send it back unchanged when you attach or register the upload.",
+  }),
+  uploadUrl: z.string().openapi({
+    description:
+      "Short-lived URL. Send the file's bytes to it in a PUT request, with the headers below.",
+    example: "https://storage.example.com/upload?token=abc123",
+  }),
+  headers: z
+    .object({
+      "Content-Type": z.string().openapi({
+        description: "The content type from the request.",
+        example: "image/png",
+      }),
+    })
+    .openapi({ description: "Headers to send with the PUT request." }),
+  expiresAt: z.string().openapi({
+    description:
+      "When uploadUrl stops working, as an ISO 8601 date and time in UTC.",
+    example: "2026-03-14T09:31:53.589Z",
+  }),
 });
 /** The object a client uploaded with a URL from an upload route. */
 export const uploadedObject = z.object({
-  key: z.string().min(1).max(1024),
+  key: z.string().min(1).max(1024).openapi({
+    description: "The key from the upload response.",
+  }),
   contentType,
   size,
 });

@@ -12,15 +12,42 @@ const MAX_SCAN = 200 * 1024;
 const MAX_VALUE = 2000;
 
 const previewSchema = z.object({
-  url: z.string(),
-  title: z.string().nullable(),
-  description: z.string().nullable(),
-  siteName: z.string().nullable(),
+  url: z.string().openapi({
+    description: "Final URL of the page, after redirects.",
+    example: "https://example.com/blog/spring-release",
+  }),
+  title: z.string().nullable().openapi({
+    description:
+      "Page title: the OpenGraph title, else the Twitter title, else the `<title>` tag. HTML entities decoded, on one line, up to 200 characters. Null when the page has none.",
+    example: "Our spring release is here",
+  }),
+  description: z.string().nullable().openapi({
+    description:
+      "Page description: the OpenGraph description, else the Twitter description, else the `description` meta tag. HTML entities decoded, on one line, up to 500 characters. Null when the page has none.",
+    example: "Faster search, saved replies and a new mobile inbox.",
+  }),
+  siteName: z.string().nullable().openapi({
+    description:
+      "Site name from the OpenGraph `og:site_name` tag, up to 100 characters. Null when the page has none.",
+    example: "Example Blog",
+  }),
 });
 type Preview = z.output<typeof previewSchema>;
-const response = z.object({ preview: previewSchema.nullable() });
+const response = z.object({
+  preview: previewSchema.nullable().openapi({
+    description:
+      "The preview. Null when the page couldn't be fetched or read, or has neither a title nor a description.",
+  }),
+});
 const query = z.object({
-  url: z.url({ protocol: /^https?$/ }).max(2048),
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .openapi({
+      description:
+        "URL of the web page to preview: an absolute `http` or `https` URL, up to 2,048 characters.",
+      example: "https://example.com/blog/spring-release",
+    }),
 });
 
 const ENTITIES: Record<string, string> = {
@@ -143,14 +170,14 @@ async function unfurl(url: string, strict: boolean) {
   return page && parsePreview(page.html, page.url);
 }
 const description =
-  "A private, loopback, link-local or metadata address, a redirect to one, more than 3 redirects, more than 5 seconds, a body that is not HTML, more than 2 previews at once in the API process, or any failure answers preview: null.";
+  "Returns a link preview of a web page: its title, description and site name, read from the first 200 KB of the page's HTML head. Answers `preview: null`, with no error detail, for a private, loopback, link-local or metadata address or a redirect to one, more than 3 redirects, no answer within 5 seconds, a status other than 2xx, a body that isn't HTML, a page with neither a title nor a description, more than 2 previews already running in the API process, or any other failure. Nothing is cached.";
 
 const teammate = defineQuillsRoute({
   method: "get",
   path: "/support/link-preview",
   operationId: "unfurlQuillsLink",
   summary: "Get a link preview for a web page",
-  description: `${description} The instance setting that allows private webhook destinations also lets teammates preview private addresses, as for imports and webhooks.`,
+  description: `${description} The instance setting that allows private webhook destinations also lets teammates preview private addresses, as for imports and webhooks. Requires the \`read\` permission.`,
   action: "read",
   query,
   response,
@@ -172,13 +199,18 @@ const customer = (audience: Customer) =>
         ? "unfurlQuillsWidgetLink"
         : "unfurlQuillsPortalLink",
     summary: "Get a link preview for a web page",
-    description: `${description} Needs the ${audience === "widget" ? "widget and its messenger" : "portal and its support pages"}. At most 30 requests a minute for each client address. A private address is always refused here, also when the instance allows private destinations.`,
+    description: `${description} ${audience === "widget" ? "Needs a widget session, and answers 404 while the widget's messenger tab is off" : "Needs a signed-in portal customer, and answers 404 while the portal or its support pages are off"}. At most 30 requests a minute for each client address. A private address is never previewed here: while the instance allows private destinations, this route answers \`preview: null\` for every URL.`,
     action: "read",
     rateLimit: { limit: 30, windowSeconds: 60 },
     query,
     response,
     responseDescription: "The preview, or null",
-    errors: { 404: "Support surface not found" },
+    errors: {
+      404:
+        audience === "widget"
+          ? "The widget's messenger tab is off"
+          : "Portal not found or off, or its support pages are off",
+    },
     prepare: ({ db, caller }) =>
       requireSurface(db, audience, caller, "messenger"),
     call: (_prepared, { query }) => unfurl(query.url, true),

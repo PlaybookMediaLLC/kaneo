@@ -30,8 +30,16 @@ const realTicket = sql`not exists (
       where tl.ticket_id = tt.id and tl.workspace_id = tt.workspace_id and tp.test_owner_principal_id is not null)))`;
 
 const dates = {
-  from: z.iso.datetime({ offset: true }).max(64),
-  to: z.iso.datetime({ offset: true }).max(64),
+  from: z.iso.datetime({ offset: true }).max(64).openapi({
+    description:
+      "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+    example: "2026-02-01T00:00:00Z",
+  }),
+  to: z.iso.datetime({ offset: true }).max(64).openapi({
+    description:
+      "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+    example: "2026-03-01T00:00:00Z",
+  }),
 };
 const withinRange = (q: { from: string; to: string }) => {
   const span = Date.parse(q.to) - Date.parse(q.from);
@@ -40,17 +48,40 @@ const withinRange = (q: { from: string; to: string }) => {
 const rangeMessage = "`to` must be after `from` and at most 400 days later";
 const BUCKETS = 100;
 
-const attainment = z.object({
-  met: z.number(),
-  breached: z.number(),
-  rate: z.number().nullable(),
-});
+const attainment = z
+  .object({
+    met: z.number().openapi({
+      description: "Number of clocks that settled within their target.",
+      example: 182,
+    }),
+    breached: z.number().openapi({
+      description: "Number of clocks that missed their target.",
+      example: 14,
+    }),
+    rate: z.number().nullable().openapi({
+      description:
+        "Share of clocks that met their target, `met / (met + breached)`, from 0 to 1. Null when there are none.",
+      example: 0.9286,
+    }),
+  })
+  .openapi({ description: "SLA attainment of one clock." });
 const clocks = <T extends z.ZodType>(item: T) =>
   z.object({
-    firstResponse: item,
-    nextResponse: item,
-    resolution: item,
-    timeToResolve: item,
+    firstResponse: item.openapi({
+      description:
+        "First response clock: the team's first reply on a conversation.",
+    }),
+    nextResponse: item.openapi({
+      description:
+        "Next response clock: the team's next reply after the customer writes again.",
+    }),
+    resolution: item.openapi({
+      description: "Time to close clock: closing a conversation.",
+    }),
+    timeToResolve: item.openapi({
+      description:
+        "Time to resolve clock: a ticket reaching a status in the `closed` category.",
+    }),
   });
 
 function fold(rows: { kind: string; n: number }[]) {
@@ -74,28 +105,76 @@ const reporting = defineQuillsRoute({
   operationId: "getQuillsSupportReporting",
   summary: "Get SLA reporting for a date range",
   description:
-    "Counts SLA events in [from, to), at most 400 days. Test customers' conversations and tickets are left out. The heatmap uses UTC days (ISO 1 = Monday) and hours.",
+    "Returns SLA reporting for the SLA events in `[from, to)`, a range of at most 400 days: attainment per clock overall and per policy, breaches by UTC day of week and hour, and how late missed clocks settled. Test customers' conversations and tickets are left out. The overall `sla` totals also add the archived daily totals kept after old conversations and SLA events are purged, for every UTC day the range touches; the other parts count stored events only. Requires the `read` permission.",
   action: "read",
   query: z.object(dates).refine(withinRange, rangeMessage),
   response: z.object({
-    sla: clocks(attainment),
-    slaByPolicy: z.array(
-      clocks(attainment).extend({
-        policyId: z.string(),
-        policyName: z.string(),
+    sla: clocks(attainment).openapi({
+      description:
+        "Attainment per clock across every policy, archived daily totals included.",
+    }),
+    slaByPolicy: z
+      .array(
+        clocks(attainment).extend({
+          policyId: z.string().openapi({
+            description: "SLA policy ID (TypeID).",
+            example: "sla_policy_01m8rzdgxqecrb412e62t6hg24",
+          }),
+          policyName: z.string().openapi({
+            description: "SLA policy name.",
+            example: "Priority support",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Attainment per clock for each policy with events in the range, ordered by policy name.",
       }),
-    ),
-    slaHeatmap: z.array(
-      z.object({
-        dow: z.number(),
-        hour: z.number(),
-        count: z.number(),
-        byClock: clocks(z.number()),
+    slaHeatmap: z
+      .array(
+        z.object({
+          dow: z.number().openapi({
+            description:
+              "ISO day of week in UTC, from 1 (Monday) to 7 (Sunday).",
+            example: 1,
+          }),
+          hour: z.number().openapi({
+            description: "Hour of day in UTC, from 0 to 23.",
+            example: 14,
+          }),
+          count: z.number().openapi({
+            description:
+              "Number of breaches in this hour, all clocks together.",
+            example: 3,
+          }),
+          byClock: clocks(z.number()).openapi({
+            description: "Number of breaches in this hour per clock.",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Breaches by UTC day of week and hour, ordered by day then hour. Hours with no breach are left out.",
       }),
-    ),
     slaTimeAfterMiss: clocks(
-      z.object({ count: z.number(), avgOverdueSecs: z.number().nullable() }),
-    ),
+      z
+        .object({
+          count: z.number().openapi({
+            description:
+              "Number of clocks that settled after missing their target.",
+            example: 9,
+          }),
+          avgOverdueSecs: z.number().nullable().openapi({
+            description:
+              "Average time past the target when they settled, in seconds. Null when there are none.",
+            example: 5400,
+          }),
+        })
+        .openapi({ description: "How late missed clocks settled." }),
+    ).openapi({
+      description:
+        "How late clocks that missed their target settled, per clock.",
+    }),
   }),
   responseDescription:
     "SLA attainment, per policy, by hour and time after a miss",
@@ -272,7 +351,7 @@ const breakdown = defineQuillsRoute({
   operationId: "attributeQuillsBreakdown",
   summary: "Count conversations per value of one attribute",
   description:
-    "Conversations created in [from, to), at most 400 days, without test conversations. A multi-select value counts the conversation once for each option. unset counts conversations with no value. values holds the 100 most frequent values, most frequent first; truncated is true when more exist.",
+    "Counts the conversations created in `[from, to)`, a range of at most 400 days, per stored value of one custom attribute, excluding test customers' conversations. The key needn't have a definition, so imported keys work too. A list value (multi-select) counts the conversation once for each member. Null and empty values count as unset. `values` holds the 100 most frequent values, most frequent first and then by value; `truncated` is true when more exist. Select values are option IDs, not labels. Requires the `read` permission.",
   action: "read",
   query: z
     .object({
@@ -281,13 +360,42 @@ const breakdown = defineQuillsRoute({
         .string()
         .min(1)
         .max(64)
-        .regex(/^[a-z0-9_.-]+$/),
+        .regex(/^[a-z0-9_.-]+$/)
+        .openapi({
+          description:
+            "Custom attribute key to break down, 1 to 64 lowercase letters, digits, `_`, `.` or `-`.",
+          example: "plan_tier",
+        }),
     })
     .refine(withinRange, rangeMessage),
   response: z.object({
-    unset: z.number(),
-    values: z.array(z.object({ value: z.string(), count: z.number() })),
-    truncated: z.boolean(),
+    unset: z.number().openapi({
+      description:
+        "Number of conversations in the range with no value for the key (missing, null, empty string or empty list).",
+      example: 41,
+    }),
+    values: z
+      .array(
+        z.object({
+          value: z.string().openapi({
+            description:
+              "Stored value as text: a string, a number, `true`/`false`, or an option ID for select attributes.",
+            example: "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93",
+          }),
+          count: z.number().openapi({
+            description: "Number of conversations with this value.",
+            example: 87,
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to 100 most frequent values, most frequent first, then by value.",
+      }),
+    truncated: z.boolean().openapi({
+      description: "Whether more values exist beyond the 100 returned.",
+      example: false,
+    }),
   }),
   responseDescription: "Conversation counts per attribute value",
   handler: async ({ db, query }) => {

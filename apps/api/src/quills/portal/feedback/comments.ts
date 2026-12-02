@@ -59,36 +59,108 @@ import {
 // test-customer comments never reach a customer. A deleted comment keeps its place without text.
 
 const MAX_DEPTH = 10;
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
-const commentParams = z.object({
-  commentId: flexibleToTypeIdSchema("post_comment"),
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID (TypeID or UUID)",
+    example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+  }),
 });
-const content = z.string().trim().min(1).max(5000);
+const commentParams = z.object({
+  commentId: flexibleToTypeIdSchema("post_comment").openapi({
+    description: "Comment ID (TypeID or UUID)",
+    example: "post_comment_01m8rxmftrfzvv1waekkggxczh",
+  }),
+});
+const content = z.string().trim().min(1).max(5000).openapi({
+  description: "Comment text, stored as plain text",
+  example: "This would save me an hour every week.",
+});
 const errors = {
-  403: "Blocked account, no portal access, or the action is not allowed",
-  404: "Post or comment not found",
+  403: "The account is blocked, the portal's access rules do not admit the caller, or the board or thread does not allow the action",
+  404: "The post or comment does not exist or the caller cannot see it, or the portal or widget is off",
 };
 
-const reactions = z.array(
-  z.object({ emoji: z.string(), count: z.number(), reacted: z.boolean() }),
-);
+const reactions = z
+  .array(
+    z.object({
+      emoji: z
+        .string()
+        .openapi({ description: "Reaction emoji", example: "👍" }),
+      count: z.number().openapi({
+        description:
+          "Number of people who reacted with this emoji (test customers not counted)",
+        example: 3,
+      }),
+      reacted: z
+        .boolean()
+        .openapi({ description: "Whether the caller reacted with this emoji" }),
+    }),
+  )
+  .openapi({
+    description: "Reactions on the comment, one entry per emoji, by emoji",
+  });
 const comment = z.object({
-  attachments: z.array(attachment),
-  id: z.string(),
-  parentId: z.string().nullable(),
-  content: z.string(),
-  author: z.object({
-    name: z.string().nullable(),
-    avatarUrl: z.string().nullable(),
-    isTeamMember: z.boolean(),
+  attachments: z.array(attachment).openapi({
+    description:
+      "Files attached to the comment, oldest first; empty for a deleted comment",
   }),
-  isAuthor: z.boolean(),
-  canEdit: z.boolean(),
-  canDelete: z.boolean(),
-  pending: z.boolean(),
-  deleted: z.boolean(),
-  createdAt: responseTimestamp,
-  updatedAt: nullableResponseTimestamp,
+  id: z.string().openapi({
+    description: "Comment ID",
+    example: "post_comment_01m8rxmftrfzvv1waekkggxczh",
+  }),
+  parentId: z.string().nullable().openapi({
+    description:
+      "ID of the comment this one replies to. Null for a top-level comment.",
+    example: "post_comment_01m8rxmftrfzvv1wajtxd31nns",
+  }),
+  content: z.string().openapi({
+    description: "Comment text; empty for a deleted comment",
+    example: "This would save me an hour every week.",
+  }),
+  author: z
+    .object({
+      name: z.string().nullable().openapi({
+        description:
+          "Author's display name. Null for an anonymous author or a deleted comment.",
+        example: "Jane Cooper",
+      }),
+      avatarUrl: z.string().nullable().openapi({
+        description:
+          "Author's avatar URL (http or https). Null for an anonymous author, a deleted comment or no avatar.",
+        example: "https://example.com/avatars/jane.png",
+      }),
+      isTeamMember: z.boolean().openapi({
+        description: "Whether a teammate wrote the comment",
+      }),
+    })
+    .openapi({ description: "The comment's author as customers see them" }),
+  isAuthor: z.boolean().openapi({
+    description: "Whether the caller wrote the comment (false once deleted)",
+  }),
+  canEdit: z.boolean().openapi({
+    description:
+      "Whether the caller may edit the comment: its author, while no teammate has replied publicly",
+  }),
+  canDelete: z.boolean().openapi({
+    description:
+      "Whether the caller may delete the comment: its author, while no teammate has replied publicly",
+  }),
+  pending: z.boolean().openapi({
+    description:
+      "Whether this is the caller's own comment that waits for moderation review",
+  }),
+  deleted: z.boolean().openapi({
+    description:
+      "Whether the comment was deleted; it keeps its place in the thread",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the comment was written",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  updatedAt: nullableResponseTimestamp.openapi({
+    description: "When the comment was last changed. Null: never changed.",
+    example: "2026-11-30T15:20:00.000Z",
+  }),
   reactions,
 });
 
@@ -312,17 +384,32 @@ export const listComments = (audience: Customer) =>
     path: `/${audience}/posts/{postId}/comments`,
     operationId: `listQuills${title(audience)}PostComments`,
     summary: "List a post's public comments, oldest first",
-    description:
-      "A flat list; parentId builds the thread. The caller's own held comments are marked pending. A deleted comment has empty content and no author.",
+    description: `Lists the public comments of a post that the caller may see, oldest first, as a flat list; parentId builds the thread. Private notes, other people's held comments and test-customer comments are left out; the caller's own held comments are marked pending. A deleted comment has empty content and no author. Offset pagination: pass nextOffset as offset. ${
+      audience === "portal"
+        ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403."
+    }`,
     action: "read",
     params: postParams,
     query: z.object({
-      offset: pagingNumber(0, 1000000, 0),
-      limit: pagingNumber(1, 100, 100),
+      offset: pagingNumber(0, 1000000, 0).openapi({
+        description:
+          "Number of comments to skip; use nextOffset from the previous page",
+        example: 0,
+      }),
+      limit: pagingNumber(1, 100, 100).openapi({
+        description: "Maximum number of comments to return",
+        example: 100,
+      }),
     }),
     response: z.object({
-      items: z.array(comment),
-      nextOffset: z.number().nullable(),
+      items: z
+        .array(comment)
+        .openapi({ description: "Comments, oldest first" }),
+      nextOffset: z.number().nullable().openapi({
+        description: "offset for the next page. Null on the last page.",
+        example: 100,
+      }),
     }),
     responseDescription: "Comments",
     errors,
@@ -342,19 +429,44 @@ export const createComment = (audience: Customer) =>
     path: `/${audience}/posts/{postId}/comments`,
     operationId: `createQuills${title(audience)}Comment`,
     summary: "Comment on a post",
-    description: `Plain text. The parent is a live comment of the same post that the caller can see; replies nest at most ${MAX_DEPTH} levels (409). Locked, merged and author-only threads are 403 for others. A held comment waits for review and does not count until approved. idempotencyKey returns the first comment for a repeated request.`,
+    description: `Adds a public comment to a post as the caller. Plain text. The parent is a live comment of the same post that the caller can see; replies nest at most ${MAX_DEPTH} levels (409). Locked, merged and author-only threads are 403 for others. A held comment waits for review and does not count until approved. idempotencyKey returns the first comment for a repeated request for 24 hours; another payload under the same key is 409. Records a comment.created event. Limited to 30 requests per 10 minutes per client IP and workspace. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session writes only while the workspace allows anonymous interaction."
+    }`,
     action: "create",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: postParams,
     body: z.object({
       content,
       attachmentIds,
-      parentId: flexibleToTypeIdSchema("post_comment").optional(),
-      idempotencyKey: z.string().min(1).max(128).optional(),
+      parentId: flexibleToTypeIdSchema("post_comment").optional().openapi({
+        description:
+          "Comment to reply to: a live comment of the same post that the caller can see. Absent: a top-level comment.",
+        example: "post_comment_01m8rxmftrfzvv1wajtxd31nns",
+      }),
+      idempotencyKey: z.string().min(1).max(128).optional().openapi({
+        description:
+          "Client-chosen key that makes a retry safe for 24 hours: the same key and payload return the first comment with replayed true; the same key with another payload is 409",
+        example: "1c9b7e2a-4f0d-4b8e-9a51-2d3c6f7e8a90",
+      }),
     }),
-    response: comment.extend({ postId: z.string(), replayed: z.boolean() }),
+    response: comment.extend({
+      postId: z.string().openapi({
+        description: "ID of the post that holds the comment",
+        example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+      }),
+      replayed: z.boolean().openapi({
+        description:
+          "True when an earlier request with the same idempotencyKey created the comment; nothing new was written",
+      }),
+    }),
     responseDescription: "The created comment",
-    errors: { ...errors, 409: "Idempotency key reused or thread too deep" },
+    errors: {
+      ...errors,
+      404: "The post, parent comment or attachment does not exist or the caller cannot see it (an attachment must be the caller's unused feedback upload), or the portal or widget is off",
+      409: "The idempotency key was already used with a different payload, or the reply would nest deeper than 10 levels",
+    },
     event: (_input, result) =>
       !result.replayed && {
         type: "comment.created",
@@ -442,14 +554,22 @@ const editComment = defineQuillsRoute({
   operationId: "editQuillsPortalOwnComment",
   summary: "Edit the caller's own comment",
   description:
-    "Only the author, and only while no teammate has replied. The previous text goes to the edit history. The new text goes through moderation again: a held edit takes the comment back to review and out of the count.",
+    "Replaces the text of the caller's own comment. Only the author, and only while no teammate has replied. The previous text goes to the edit history. The new text goes through moderation again: a held edit takes the comment back to review and out of the count. Records a comment.updated event. Limited to 30 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600 },
   params: commentParams,
   body: z.object({ content, attachmentIds }),
-  response: comment.extend({ postId: z.string() }),
+  response: comment.extend({
+    postId: z.string().openapi({
+      description: "ID of the post that holds the comment",
+      example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+    }),
+  }),
   responseDescription: "The edited comment",
-  errors,
+  errors: {
+    403: "The account is blocked, the portal does not admit the caller, the caller is not the author, or a teammate has replied",
+    404: "The comment does not exist or the caller cannot see it, an attachment is not the caller's unused feedback upload, or the portal is off",
+  },
   event: ({ params }, result) => ({
     type: "comment.updated",
     entityType: "comment",
@@ -502,13 +622,25 @@ const deleteComment = defineQuillsRoute({
   operationId: "deleteQuillsPortalOwnComment",
   summary: "Delete the caller's own comment",
   description:
-    "Soft delete, only by the author and only while no teammate has replied. Replies keep their place.",
+    "Soft-deletes the caller's own comment, only by the author and only while no teammate has replied. Replies keep their place; a pinned comment is unpinned. Records a comment.deleted event. Limited to 30 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie.",
   action: "delete",
   rateLimit: { limit: 30, windowSeconds: 600 },
   params: commentParams,
-  response: z.object({ id: z.string(), postId: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted comment",
+      example: "post_comment_01m8rxmftrfzvv1waekkggxczh",
+    }),
+    postId: z.string().openapi({
+      description: "ID of the post that holds the comment",
+      example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+    }),
+  }),
   responseDescription: "The deleted comment",
-  errors,
+  errors: {
+    403: "The account is blocked, the portal does not admit the caller, the caller is not the author, or a teammate has replied",
+    404: "The comment does not exist or the caller cannot see it, or the portal is off",
+  },
   event: (_input, result) => ({
     type: "comment.deleted",
     entityType: "comment",
@@ -554,18 +686,34 @@ export const setReaction = (audience: Customer) =>
     path: `/${audience}/comments/{commentId}/reactions`,
     operationId: `setQuills${title(audience)}CommentReaction`,
     summary: "Add or remove the caller's emoji reaction on a comment",
-    description:
-      "Desired state. Needs the board's vote tier. The widget's comment vote is the 👍 reaction.",
+    description: `Sets whether the caller reacts to a visible comment with one emoji. Desired state, so a retry changes nothing. Needs the board's vote tier. The widget's comment vote is the 👍 reaction. Records comment.reacted or comment.unreacted when the reaction changed. Limited to 120 requests per 10 minutes per client IP and workspace. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session writes only while the workspace allows anonymous interaction."
+    }`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
     params: commentParams,
     body: z.object({
-      emoji: z.enum(FEEDBACK_REACTION_EMOJIS),
-      reacted: z.boolean(),
+      emoji: z.enum(FEEDBACK_REACTION_EMOJIS).openapi({
+        description: "Reaction emoji",
+        example: "👍",
+      }),
+      reacted: z.boolean().openapi({
+        description:
+          "Desired state: true to add the reaction, false to remove it",
+        example: true,
+      }),
     }),
     response: z.object({
-      commentId: z.string(),
-      changed: z.boolean(),
+      commentId: z.string().openapi({
+        description: "Comment ID",
+        example: "post_comment_01m8rxmftrfzvv1waekkggxczh",
+      }),
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request added or removed the reaction; false when it was already in that state",
+      }),
       reactions,
     }),
     responseDescription: "The comment's reactions",

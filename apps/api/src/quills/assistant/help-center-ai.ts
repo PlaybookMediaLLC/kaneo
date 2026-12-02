@@ -23,18 +23,34 @@ const translate = defineQuillsRoute({
   operationId: "requestQuillsArticleTranslation",
   summary: "Translate a help-center article with AI",
   description:
-    "A worker writes the translation as a draft after commit (an existing translation keeps its status). The locale must be one of the help center's additional locales. 409 when AI is not configured.",
+    "Requests an AI translation of a help-center article into one locale. After commit, a worker translates the title, description and content (Markdown, links and code kept; the content is cut at 30,000 characters) and saves the result as a draft translation. It replaces an existing draft translation in that locale but never a published one. The locale must be one of the help center's additional locales, not its default. Records a `help_center.article_translation_requested` event; the AI usage is logged by the worker. Requires the `update` permission.",
   action: "update",
-  params: z.object({ articleId: flexibleToTypeIdSchema("article") }),
-  body: z.object({ locale }),
+  params: z.object({
+    articleId: flexibleToTypeIdSchema("article").openapi({
+      description: "ID of the help-center article, as a TypeID or UUID",
+      example: "article_01m8rxzh33enbtnx9j9vmdpc39",
+    }),
+  }),
+  body: z.object({
+    locale: locale.openapi({
+      description:
+        "Target locale code. Must be one of the help center's additional locales.",
+      example: "fr",
+    }),
+  }),
   load: async () => {
     requireAi();
   },
-  response: z.object({ requested: z.literal(true) }),
+  response: z.object({
+    requested: z.literal(true).openapi({
+      description: "Always true: the translation request was recorded",
+      example: true,
+    }),
+  }),
   responseDescription: "The request was recorded",
   errors: {
-    404: "Article not found",
-    409: "AI is not configured, or the locale is not enabled",
+    404: "No article with this ID exists in the workspace, or it is deleted",
+    409: "No AI provider is configured, or the locale is the help center's default or not one of its additional locales",
   },
   event: ({ params, body }) => ({
     type: "help_center.article_translation_requested",
@@ -72,11 +88,17 @@ const search = defineQuillsRoute({
   operationId: "searchQuillsHelpCenterSemantic",
   summary: "Search help-center articles by meaning",
   description:
-    "Embeds the query and ranks articles that have an embedding by cosine similarity. Drafts are included and marked. 409 when no embedding model is configured.",
+    "Embeds the query and ranks the workspace's help-center articles that have an embedding by cosine similarity, most similar first. Drafts are included and marked with `published: false`; deleted articles are left out. Logs the embedding's AI usage for the `help_center_search` step and changes nothing else. Requires the `read` permission. Answers 409 when no embedding model is configured and 502 when the provider call fails.",
   action: "read",
   body: z.object({
-    query: z.string().trim().min(1).max(200),
-    limit: z.number().int().min(1).max(20).default(10),
+    query: z.string().trim().min(1).max(200).openapi({
+      description: "What to search for, in natural language",
+      example: "How do I reset my password?",
+    }),
+    limit: z.number().int().min(1).max(20).default(10).openapi({
+      description: "Maximum number of articles to return. Defaults to 10.",
+      example: 5,
+    }),
   }),
   load: async ({ body }) => {
     requireEmbeddings();
@@ -85,17 +107,32 @@ const search = defineQuillsRoute({
     });
   },
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        published: z.boolean(),
-        score: z.number(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the article",
+            example: "article_01m8rxzh33enbtnx9j9vmdpc39",
+          }),
+          title: z.string().openapi({
+            description: "Title of the article",
+            example: "Reset your password",
+          }),
+          published: z.boolean().openapi({
+            description: "Whether the article is published; false for a draft",
+            example: true,
+          }),
+          score: z.number().openapi({
+            description:
+              "Cosine similarity to the query, up to 1 (identical meaning)",
+            example: 0.83,
+          }),
+        }),
+      )
+      .openapi({ description: "Matching articles, most similar first" }),
   }),
   responseDescription: "Articles, most similar first",
-  errors: { 409: "AI embeddings are not configured" },
+  errors: { 409: "No AI provider or no embedding model is configured" },
   event: {
     none: "A search changes no domain data; the usage log row is its record",
   },

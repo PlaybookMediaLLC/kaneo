@@ -54,34 +54,122 @@ type Status = "draft" | "scheduled" | "published";
 
 const entry = z
   .object({
-    id: z.string(),
-    title: z.string(),
-    content: z.string(),
-    status: z.enum(["draft", "scheduled", "published"]),
-    publishedAt: nullableResponseTimestamp,
-    displayDate: nullableResponseTimestamp,
-    segmentIds: z.array(z.string()),
-    viewCount: z.number(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
+    id: z.string().openapi({
+      description: "Changelog entry ID",
+      example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    title: z.string().openapi({
+      description: "Entry title",
+      example: "Faster board filters",
+    }),
+    content: z.string().openapi({
+      description: "Entry body in Markdown",
+      example:
+        "Filters now apply instantly, even on boards with thousands of posts.",
+    }),
+    status: z.enum(["draft", "scheduled", "published"]).openapi({
+      description:
+        "Publish state, derived from `publishedAt`. `draft`: no publish time; hidden from customers. `scheduled`: publish time in the future; goes live then. `published`: publish time now or in the past; visible to customers who can see the changelog.",
+    }),
+    publishedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Publish time in ISO 8601 UTC: past for a published entry, future for a scheduled one. Null for a draft.",
+      example: "2026-11-19T09:10:00.000Z",
+    }),
+    displayDate: nullableResponseTimestamp.openapi({
+      description:
+        "Date shown to readers instead of the publish date, in ISO 8601 UTC. Null when the publish date is shown.",
+      example: "2026-11-15T00:00:00.000Z",
+    }),
+    segmentIds: z.array(z.string()).openapi({
+      description:
+        "IDs of the customer segments that may see the entry. Empty: everyone who can see the changelog. Otherwise only signed-in members of one of these segments.",
+      example: ["segment_01jd3k8m2q5r7t9v1w3x5y7z9b"],
+    }),
+    viewCount: z.number().openapi({
+      description: "Times customers viewed the entry",
+      example: 860,
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the entry was created, in ISO 8601 UTC",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "When the entry last changed, in ISO 8601 UTC",
+      example: "2026-11-19T09:10:00.000Z",
+    }),
     author: z
       .object({
-        id: z.string(),
-        name: z.string(),
-        avatarUrl: z.string().nullable(),
+        id: z.string().openapi({
+          description: "Author's principal ID",
+          example: "principal_01jd3k8m2q5r7t9v1w3x5y7z9c",
+        }),
+        name: z.string().openapi({
+          description: "Author's display name",
+          example: "Ada Park",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description: "Author's avatar image URL. Null when there is none.",
+          example: "https://cdn.example.com/avatars/ada.png",
+        }),
       })
-      .nullable(),
-    linkedPosts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        voteCount: z.number(),
-        status: z.object({ name: z.string(), color: z.string() }).nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "Teammate who created the entry. Null when unknown or the author has no display name.",
       }),
-    ),
-    categories: z.array(
-      z.object({ id: z.string(), name: z.string(), color: z.string() }),
-    ),
+    linkedPosts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9d",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Filter posts by tag",
+          }),
+          voteCount: z.number().openapi({
+            description: "Post's vote count",
+            example: 57,
+          }),
+          status: z
+            .object({
+              name: z.string().openapi({
+                description: "Status name",
+                example: "Shipped",
+              }),
+              color: z.string().openapi({
+                description: "Status color as a hex code",
+                example: "#22c55e",
+              }),
+            })
+            .nullable()
+            .openapi({ description: "Post's status. Null when it has none." }),
+        }),
+      )
+      .openapi({
+        description:
+          "Feedback posts the entry announces, in the order they were linked. Posts the caller cannot see are left out.",
+      }),
+    categories: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Changelog category ID",
+            example: "changelog_category_01jd3k8m2q5r7t9v1w3x5y7z9e",
+          }),
+          name: z.string().openapi({
+            description: "Category name",
+            example: "Improvement",
+          }),
+          color: z.string().openapi({
+            description: "Category color as a hex code",
+            example: "#3b82f6",
+          }),
+        }),
+      )
+      .openapi({ description: "Categories of the entry, in category order" }),
   })
   .openapi("QuillsChangelogEntry");
 const changed = entry.extend({
@@ -102,18 +190,79 @@ const fields = {
   updatedAt: changelogEntries.updatedAt,
 };
 type Row = Pick<typeof changelogEntries.$inferSelect, keyof typeof fields>;
-const params = z.object({ entryId: flexibleToTypeIdSchema("changelog") });
+const params = z.object({
+  entryId: flexibleToTypeIdSchema("changelog").openapi({
+    description: "Changelog entry ID",
+    example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const date = z.iso.datetime({ offset: true }).max(64);
-const publishState = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("draft") }),
-  z.object({ type: z.literal("scheduled"), publishAt: date }),
-  z.object({ type: z.literal("published"), publishAt: date.optional() }),
-]);
+const publishState = z
+  .discriminatedUnion("type", [
+    z.object({
+      type: z.literal("draft").openapi({
+        description: "`draft`: keep or make the entry unpublished",
+      }),
+    }),
+    z.object({
+      type: z.literal("scheduled").openapi({
+        description:
+          "`scheduled`: publish the entry automatically at `publishAt`",
+      }),
+      publishAt: date.openapi({
+        description:
+          "Future publish time, ISO 8601 with a UTC offset. A time that is not in the future is rejected with 400.",
+        example: "2026-12-02T15:00:00Z",
+      }),
+    }),
+    z.object({
+      type: z.literal("published").openapi({
+        description:
+          "`published`: publish the entry now, or at a past `publishAt`",
+      }),
+      publishAt: date.optional().openapi({
+        description:
+          "Publish time, ISO 8601 with a UTC offset. Defaults to now. A future time is rejected with 400; use `scheduled` instead.",
+        example: "2026-11-19T09:10:00Z",
+      }),
+    }),
+  ])
+  .openapi({
+    description:
+      "Publish state to set, chosen by `type`. `draft`: unpublished. `scheduled`: published automatically at the future `publishAt`; when it goes live, the voters and status followers of its linked posts are notified. `published`: published now, or at a past `publishAt`.",
+  });
 const links = {
-  linkedPostIds: idList("post").optional(),
-  categoryIds: idList("changelog_category").optional(),
-  segmentIds: idList("segment").optional(),
+  linkedPostIds: idList("post")
+    .optional()
+    .openapi({
+      description:
+        "IDs of the feedback posts the entry announces, up to 50, each once. Replaces the linked posts that the caller can see; links to posts the caller cannot see are kept. Every ID must be a post the caller can see (404 otherwise).",
+      example: ["post_01jd3k8m2q5r7t9v1w3x5y7z9d"],
+    }),
+  categoryIds: idList("changelog_category")
+    .optional()
+    .openapi({
+      description:
+        "IDs of the entry's changelog categories, up to 50, each once. Replaces the stored categories. Every ID must exist (404 otherwise).",
+      example: ["changelog_category_01jd3k8m2q5r7t9v1w3x5y7z9e"],
+    }),
+  segmentIds: idList("segment")
+    .optional()
+    .openapi({
+      description:
+        "IDs of the customer segments that may see the entry, up to 50, each once. Empty: everyone who can see the changelog. Replaces the stored list. Every ID must be a segment that is not deleted (404 otherwise).",
+      example: ["segment_01jd3k8m2q5r7t9v1w3x5y7z9b"],
+    }),
 };
+const displayDateField = date.nullable().optional().openapi({
+  description:
+    "Date to show readers instead of the publish date, ISO 8601 with a UTC offset. Allowed only on an entry that is published now; it cannot be in the future (400). A date on the same UTC day as the publish date is stored as null. Send null to show the publish date.",
+  example: "2026-11-15T00:00:00Z",
+});
+const notifyField = z.boolean().optional().openapi({
+  description:
+    "Whether publishing the entry in this request tells the voters and status followers of its linked posts that their request shipped. Defaults to true. Ignored when the request does not publish the entry. Notices are sent later by a background job, not by this request.",
+});
 const live = (id: ChangelogId) =>
   and(eq(changelogEntries.id, id), isNull(changelogEntries.deletedAt));
 const notFound = () =>
@@ -350,19 +499,47 @@ const listChangelog = defineQuillsRoute({
   path: "/changelog",
   operationId: "listQuillsChangelog",
   summary: "List changelog entries, drafts included",
+  description:
+    "Lists changelog entries that are not deleted, including drafts and scheduled entries, sorted by creation time (then ID) and paged with a cursor. Linked posts the caller cannot see are left out of each entry. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    status: z.enum(["draft", "scheduled", "published", "all"]).default("all"),
-    sort: z.enum(["newest", "oldest"]).default("newest"),
-    search: z.string().trim().min(1).max(200).optional(),
-    cursor: flexibleToTypeIdSchema("changelog").optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    status: z
+      .enum(["draft", "scheduled", "published", "all"])
+      .default("all")
+      .openapi({
+        description:
+          "Publish state to list. `draft`: no publish time. `scheduled`: publish time in the future. `published`: publish time now or past. `all`: every state.",
+      }),
+    sort: z.enum(["newest", "oldest"]).default("newest").openapi({
+      description:
+        "Order by creation time. `newest`: most recently created first. `oldest`: oldest first.",
+    }),
+    search: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "English full-text search over title and body. Supports web search syntax: quoted phrases, `or` and `-` to exclude a word.",
+      example: "dark mode",
+    }),
+    cursor: flexibleToTypeIdSchema("changelog").optional().openapi({
+      description:
+        "The previous page's `nextCursor`, to get the entries after it. Keep the same `status`, `sort` and `search`.",
+      example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(20).openapi({
+      description: "Maximum number of entries to return",
+      example: 20,
+    }),
   }),
   load: loadProjects,
   response: z.object({
-    entries: z.array(entry),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+    entries: z.array(entry).openapi({ description: "One page of entries" }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page: the ID of the last entry. Null on the last page.",
+      example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9f",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "True when more entries follow this page",
+    }),
   }),
   responseDescription: "One page of entries",
   handler: async ({ db, query, loaded }) => {
@@ -426,12 +603,14 @@ const getEntry = defineQuillsRoute({
   path: "/changelog/{entryId}",
   operationId: "getQuillsChangelogEntry",
   summary: "Get a changelog entry, drafts included",
+  description:
+    "Returns one changelog entry in any publish state. Linked posts the caller cannot see are left out. Requires the `quills:read` permission.",
   action: "read",
   params,
   load: loadProjects,
   response: entry,
   responseDescription: "The entry",
-  errors: { 404: "Changelog entry not found" },
+  errors: { 404: "No changelog entry with this ID, or it was deleted" },
   handler: ({ db, params, loaded }) => entryById(db, params.entryId, loaded),
 });
 
@@ -440,21 +619,33 @@ const createEntry = defineQuillsRoute({
   path: "/changelog",
   operationId: "createQuillsChangelogEntry",
   summary: "Create a changelog entry",
-  description:
-    "Publishing records changelog.published for the subscriber mail handler; this request sends no mail.",
+  description: [
+    "Creates a changelog entry as a draft, scheduled for later, or published, with the caller as author. Requires the `quills:create` permission.",
+    "Records a `changelog.created` event, or `changelog.published` when the entry is published now. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false; this request sends no mail itself. Publishing also flags help center articles linked to the entry or its posts for a freshness review.",
+    "Answers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+  ].join("\n\n"),
   action: "create",
   body: z.object({
-    title: z.string().trim().min(1).max(200),
-    content: z.string().trim().min(1).max(100000),
+    title: z.string().trim().min(1).max(200).openapi({
+      description: "Entry title. Leading and trailing spaces are trimmed.",
+      example: "Faster board filters",
+    }),
+    content: z.string().trim().min(1).max(100000).openapi({
+      description: "Entry body in Markdown, up to 100,000 characters",
+      example:
+        "Filters now apply instantly, even on boards with thousands of posts.",
+    }),
     publishState,
-    displayDate: date.nullable().optional(),
-    notify: z.boolean().optional(),
+    displayDate: displayDateField,
+    notify: notifyField,
     ...links,
   }),
   load: loadProjects,
   response: changed,
   responseDescription: "The created entry",
-  errors: { 404: "A linked post, category or segment was not found" },
+  errors: {
+    404: "A linked post, category or segment was not found or is not visible to the caller",
+  },
   event: changeEvent("changelog.created"),
   handler: async ({ db, actor, body, loaded }) => {
     const publishedAt = publishedAtOf(body.publishState);
@@ -493,17 +684,27 @@ const updateEntry = defineQuillsRoute({
   path: "/changelog/{entryId}",
   operationId: "updateQuillsChangelogEntry",
   summary: "Update a changelog entry and its publish state",
-  description:
-    "Lists replace the stored set; links to posts that the caller cannot see stay. Publishing records changelog.published instead of changelog.updated.",
+  description: [
+    "Changes the fields that are sent and leaves the others as they are; send at least one. A list replaces the stored set, but links to posts the caller cannot see are kept. Changing `content` drops any imported rich-text version of the body. Requires the `quills:update` permission.",
+    "Records a `changelog.updated` event, or `changelog.published` when `publishState` publishes an entry that was not published before. On `changelog.published`, a background job tells the voters and status followers of the linked posts that their request shipped, unless `notify` is false, and help center articles linked to the entry or its posts are flagged for a freshness review.",
+    "Answers 400 for a scheduled time that is not in the future, a published time in the future, or a display date on an entry that is not published or in the future.",
+  ].join("\n\n"),
   action: "update",
   params,
   body: z
     .object({
-      title: z.string().trim().min(1).max(200).optional(),
-      content: z.string().trim().min(1).max(100000).optional(),
+      title: z.string().trim().min(1).max(200).optional().openapi({
+        description: "New title. Leading and trailing spaces are trimmed.",
+        example: "Faster board filters",
+      }),
+      content: z.string().trim().min(1).max(100000).optional().openapi({
+        description: "New Markdown body, up to 100,000 characters",
+        example:
+          "Filters now apply instantly, even on boards with thousands of posts.",
+      }),
       publishState: publishState.optional(),
-      displayDate: date.nullable().optional(),
-      notify: z.boolean().optional(),
+      displayDate: displayDateField,
+      notify: notifyField,
       ...links,
     })
     .refine(someField, "Change at least one field"),
@@ -511,7 +712,7 @@ const updateEntry = defineQuillsRoute({
   response: changed,
   responseDescription: "The updated entry",
   errors: {
-    404: "Changelog entry, linked post, category or segment not found",
+    404: "No changelog entry with this ID, or it was deleted; or a linked post, category or segment was not found or is not visible to the caller",
   },
   event: changeEvent("changelog.updated"),
   handler: async ({ db, params: { entryId }, body, loaded }) => {
@@ -571,11 +772,18 @@ const deleteEntry = defineQuillsRoute({
   path: "/changelog/{entryId}",
   operationId: "deleteQuillsChangelogEntry",
   summary: "Delete a changelog entry",
+  description:
+    "Soft-deletes a changelog entry: it disappears from every list and from customers, and its publish time is kept. Deleting an entry that is already deleted answers 404. Requires the `quills:delete` permission. Records a `changelog.deleted` event.",
   action: "delete",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted entry",
+      example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   responseDescription: "The deleted entry",
-  errors: { 404: "Changelog entry not found" },
+  errors: { 404: "No changelog entry with this ID, or it was already deleted" },
   event: ({ params }) => ({
     type: "changelog.deleted",
     entityType: "changelog",
@@ -598,28 +806,60 @@ const searchShippedPosts = defineQuillsRoute({
   operationId: "searchQuillsShippedPosts",
   summary: "Search shipped posts to link to a changelog entry",
   description:
-    "Posts whose status is in the complete category, limited to posts that the caller may see.",
+    "Searches posts whose status is in the `complete` category, for linking to a changelog entry. Only posts the caller can see are returned, most votes first, then newest first. There is no paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    query: z.string().trim().min(1).max(200).optional(),
-    boardId: flexibleToTypeIdSchema("board").optional(),
-    limit: z.coerce.number().int().min(1).max(50).default(20),
+    query: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Text the post title must contain, case-insensitive. Omit it to list all shipped posts.",
+      example: "export",
+    }),
+    boardId: flexibleToTypeIdSchema("board").optional().openapi({
+      description:
+        "Only posts on this board. The caller must be able to see it.",
+      example: "board_01jd3k8m2q5r7t9v1w3x5y7z9b",
+    }),
+    limit: z.coerce.number().int().min(1).max(50).default(20).openapi({
+      description: "Maximum number of posts to return",
+      example: 20,
+    }),
   }),
   load: loadProjects,
   response: z.object({
-    posts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        voteCount: z.number(),
-        boardSlug: z.string(),
-        authorName: z.string().nullable(),
-        createdAt: responseTimestamp,
-      }),
-    ),
+    posts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9d",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Export boards to CSV",
+          }),
+          voteCount: z.number().openapi({
+            description: "Post's vote count",
+            example: 42,
+          }),
+          boardSlug: z.string().openapi({
+            description: "URL slug of the post's board",
+            example: "feature-requests",
+          }),
+          authorName: z.string().nullable().openapi({
+            description:
+              "Display name of the post's author. Null when the author is unknown or has no name.",
+            example: "Sam Rivera",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the post was created, in ISO 8601 UTC",
+            example: "2026-10-02T11:00:00.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Matching shipped posts, most votes first" }),
   }),
   responseDescription: "Matching shipped posts",
-  errors: { 404: "Board not found" },
+  errors: { 404: "No board with this ID that the caller can see" },
   handler: async ({ db, query, loaded }) => {
     if (query.boardId) {
       const [board] = await db

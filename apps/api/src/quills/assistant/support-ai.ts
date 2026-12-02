@@ -23,10 +23,24 @@ import { createRun, logUsage, runSchema, runView } from "./runs";
 // attribute description draft uses only the request text, so it calls the provider in `load`.
 
 const conversationParams = z.object({
-  conversationId: flexibleToTypeIdSchema("conversation"),
+  conversationId: flexibleToTypeIdSchema("conversation").openapi({
+    description: "The conversation's ID (TypeID or UUID)",
+    example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
+  }),
 });
-const ticketParams = z.object({ ticketId: flexibleToTypeIdSchema("ticket") });
-const requested = z.object({ requested: z.literal(true) });
+const ticketParams = z.object({
+  ticketId: flexibleToTypeIdSchema("ticket").openapi({
+    description: "The ticket's ID (TypeID or UUID)",
+    example: "ticket_01m8rxfrbhfzr9r83t8d2n37cb",
+  }),
+});
+const requested = z.object({
+  requested: z.literal(true).openapi({
+    description: "Always true: the request was recorded for a worker",
+    example: true,
+  }),
+});
+const noAi = "The instance has no AI provider configured";
 const notFound = (what: string) =>
   new HTTPException(404, { message: `${what} not found` });
 const aiLoad = async () => {
@@ -45,13 +59,13 @@ const conversationSummary = defineQuillsRoute({
   operationId: "requestQuillsConversationSummary",
   summary: "Summarize a conversation",
   description:
-    "A worker writes the summary after commit (getQuillsConversation returns it) and records conversation.summarized. 409 when AI is not configured.",
+    "Requests an AI summary of a conversation. Records a `conversation.summary_requested` event; a worker then writes the summary with the AI provider after commit (the conversation read returns it) and records `conversation.summarized`. Requires the `update` permission.",
   action: "update",
   params: conversationParams,
   load: aiLoad,
   response: requested,
   responseDescription: "The request was recorded",
-  errors: { 404: "Conversation not found", 409: "AI is not configured" },
+  errors: { 404: "No conversation with this ID in the workspace", 409: noAi },
   event: ({ params }) => ({
     type: "conversation.summary_requested",
     entityType: "conversation",
@@ -69,13 +83,13 @@ const ticketSummary = defineQuillsRoute({
   operationId: "requestQuillsTicketSummary",
   summary: "Summarize a ticket",
   description:
-    "A worker writes the summary after commit and records ticket.summarized. 409 when AI is not configured.",
+    "Requests an AI summary of a ticket. Records a `ticket.summary_requested` event; a worker then writes the summary with the AI provider after commit and records `ticket.summarized`. Read it with the ticket summary route. Requires the `update` permission.",
   action: "update",
   params: ticketParams,
   load: aiLoad,
   response: requested,
   responseDescription: "The request was recorded",
-  errors: { 404: "Ticket not found", 409: "AI is not configured" },
+  errors: { 404: "No live ticket with this ID in the workspace", 409: noAi },
   event: ({ params }) => ({
     type: "ticket.summary_requested",
     entityType: "ticket",
@@ -92,15 +106,27 @@ const getTicketSummary = defineQuillsRoute({
   path: "/tickets/{ticketId}/summary",
   operationId: "getQuillsTicketSummary",
   summary: "Get a ticket's AI summary",
+  description:
+    "Returns the ticket's stored AI summary. The fields are null until a summary was written; request one first. Requires the `read` permission.",
   action: "read",
   params: ticketParams,
   response: z.object({
-    ticketId: z.string(),
-    summary: z.string().nullable(),
-    updatedAt: nullableResponseTimestamp,
+    ticketId: z.string().openapi({
+      description: "The ticket's ID",
+      example: "ticket_01m8rxfrbhfzr9r83t8d2n37cb",
+    }),
+    summary: z.string().nullable().openapi({
+      description: "The AI summary. Null when none was written yet.",
+      example:
+        "The customer cannot export invoices; the team confirmed a bug and promised a fix this week.",
+    }),
+    updatedAt: nullableResponseTimestamp.openapi({
+      description: "When the summary was last written. Null when none exists.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
   }),
   responseDescription: "The stored summary, or null",
-  errors: { 404: "Ticket not found" },
+  errors: { 404: "No live ticket with this ID in the workspace" },
   handler: async ({ db, params }) => {
     await requireItem(db, params);
     const [row] = await db
@@ -124,18 +150,27 @@ const translate = defineQuillsRoute({
   operationId: "translateQuillsConversationMessages",
   summary: "Translate a conversation message",
   description:
-    "Returns a pending run; a worker stores the translation as its `text`. 409 when AI is not configured.",
+    "Translates one message with AI. Returns a pending run; a worker stores the translation as its `text`. Poll the run with the assistant run route. Nothing is stored on the message. Records an `assistant_run.requested` event. Requires the `read` permission.",
   action: "read",
   params: conversationParams.extend({
-    messageId: flexibleToTypeIdSchema("conversation_msg"),
+    messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+      description: "The message's ID (TypeID or UUID), in this conversation",
+      example: "conversation_msg_01m8rxfrbhfzr9r84qkepvgcsq",
+    }),
   }),
-  body: z.object({ language: z.string().trim().min(2).max(60) }),
+  body: z.object({
+    language: z.string().trim().min(2).max(60).openapi({
+      description:
+        "Target language, as a name or code that the model understands",
+      example: "Spanish",
+    }),
+  }),
   load: aiLoad,
   response: runSchema,
   responseDescription: "The pending run",
   errors: {
-    404: "Conversation or message not found",
-    409: "AI is not configured",
+    404: "No conversation with this ID, or no live message with this ID in it",
+    409: noAi,
   },
   event: runEvent,
   handler: async ({ db, actor, params, body }) => {
@@ -166,13 +201,13 @@ const replySuggestion = defineQuillsRoute({
   operationId: "suggestQuillsConversationReply",
   summary: "Draft the next reply to the customer with AI",
   description:
-    "Returns a pending run; a worker stores a draft reply as its `text`, with the sources it used as `citations`. Nothing is sent: a teammate edits and sends it. Private notes are not used. 409 when AI is not configured.",
+    "Drafts the next reply to the customer with AI. Returns a pending run; a worker stores a draft reply as its `text`, with the sources it used as `citations`. Poll the run with the assistant run route. Nothing is sent: a teammate edits and sends it. Private notes are not used. Records an `assistant_run.requested` event. Requires the `read` permission.",
   action: "read",
   params: conversationParams,
   load: aiLoad,
   response: runSchema,
   responseDescription: "The pending run",
-  errors: { 404: "Conversation not found", 409: "AI is not configured" },
+  errors: { 404: "No conversation with this ID in the workspace", 409: noAi },
   event: runEvent,
   handler: async ({ db, actor, params }) => {
     const conversation = await findConversation(db, params.conversationId);
@@ -194,12 +229,27 @@ const draftDescription = defineQuillsRoute({
   operationId: "draftQuillsAttributeDescriptions",
   summary: "Draft a conversation attribute description with AI",
   description:
-    "The model writes a short description that tells AI detection what the attribute means. 409 when AI is not configured, 502 when the provider fails.",
+    "Drafts, synchronously, a one- or two-sentence description that tells AI detection what an attribute means. Uses only the request text; nothing is saved except the AI usage log row. A provider failure returns 502. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    label: z.string().trim().min(1).max(80),
-    fieldType: z.string().trim().min(1).max(40),
-    options: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
+    label: z.string().trim().min(1).max(80).openapi({
+      description: "The attribute's label",
+      example: "Plan",
+    }),
+    fieldType: z.string().trim().min(1).max(40).openapi({
+      description:
+        "The attribute's field type, for example text, number, select, multi_select, checkbox or date",
+      example: "select",
+    }),
+    options: z
+      .array(z.string().trim().min(1).max(100))
+      .max(50)
+      .default([])
+      .openapi({
+        description:
+          "The attribute's allowed values, for select types. Default: none.",
+        example: ["free", "pro", "enterprise"],
+      }),
   }),
   load: async ({ body }) => {
     requireAi();
@@ -220,9 +270,15 @@ const draftDescription = defineQuillsRoute({
       throw toHttp(error);
     });
   },
-  response: z.object({ text: z.string() }),
+  response: z.object({
+    text: z.string().openapi({
+      description: "The drafted description",
+      example:
+        "The customer's subscription plan, as named in the conversation.",
+    }),
+  }),
   responseDescription: "The drafted description",
-  errors: { 409: "AI is not configured" },
+  errors: { 409: noAi },
   event: {
     none: "A draft changes no domain data; the usage log row is its record",
   },
@@ -244,16 +300,26 @@ const detectionPreview = defineQuillsRoute({
   operationId: "previewQuillsAttributeDetection",
   summary: "Preview AI detection of an attribute on a conversation",
   description:
-    "Returns a pending run; a worker stores the detected value in `values`. Nothing is written to the conversation. 409 when AI is not configured.",
+    "Previews AI detection of an attribute on one conversation. Returns a pending run; a worker stores the detected value in `values`. Poll the run with the assistant run route. Nothing is written to the conversation. Records an `assistant_run.requested` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  params: z.object({ attributeId: flexibleToTypeIdSchema("conv_attr") }),
-  body: z.object({ conversationId: flexibleToTypeIdSchema("conversation") }),
+  params: z.object({
+    attributeId: flexibleToTypeIdSchema("conv_attr").openapi({
+      description: "The conversation attribute's ID (TypeID or UUID)",
+      example: "conv_attr_01m8rxfrbhfzr9r84wtdjjzmgm",
+    }),
+  }),
+  body: z.object({
+    conversationId: flexibleToTypeIdSchema("conversation").openapi({
+      description: "The conversation to run detection on (TypeID or UUID)",
+      example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
+    }),
+  }),
   load: aiLoad,
   response: runSchema,
   responseDescription: "The pending run",
   errors: {
-    404: "Attribute or conversation not found",
-    409: "AI is not configured",
+    404: "No active (unarchived) attribute with this ID, or no conversation with this ID",
+    409: noAi,
   },
   event: runEvent,
   handler: async ({ db, actor, params, body }) => {
@@ -298,15 +364,15 @@ const fieldSuggestions = defineQuillsRoute({
   operationId: "suggestQuillsTicketFieldValues",
   summary: "Suggest values for a ticket's fields with AI",
   description:
-    "Returns a pending run; a worker stores one suggestion per field in `values`. Nothing is written to the ticket. 409 when AI is not configured or the ticket's type has no fields.",
+    "Suggests values for a ticket's type fields with AI. Returns a pending run; a worker stores one suggestion per field in `values`. Poll the run with the assistant run route. Nothing is written to the ticket. Records an `assistant_run.requested` event. Requires the `read` permission.",
   action: "read",
   params: ticketParams,
   load: aiLoad,
   response: runSchema,
   responseDescription: "The pending run",
   errors: {
-    404: "Ticket not found",
-    409: "AI is not configured, or the ticket type has no fields",
+    404: "No live ticket with this ID in the workspace",
+    409: "The instance has no AI provider configured, or the ticket's type has no fields",
   },
   event: runEvent,
   handler: async ({ db, actor, params }) => {

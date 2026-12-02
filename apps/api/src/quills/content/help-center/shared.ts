@@ -27,21 +27,26 @@ import { parseBag } from "../../feedback/settings-json";
 export type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
 /** Quackback's SUPPORTED_LOCALES. */
-export const locale = z.enum([
-  "en",
-  "de",
-  "fr",
-  "es",
-  "ar",
-  "ru",
-  "pt-br",
-  "zh-cn",
-  "zh-tw",
-  "nl",
-  "pl",
-  "th",
-  "uk",
-]);
+export const locale = z
+  .enum([
+    "en",
+    "de",
+    "fr",
+    "es",
+    "ar",
+    "ru",
+    "pt-br",
+    "zh-cn",
+    "zh-tw",
+    "nl",
+    "pl",
+    "th",
+    "uk",
+  ])
+  .openapi({
+    description:
+      "Help-center locale code in lowercase. `pt-br` is Brazilian Portuguese, `zh-cn` Simplified Chinese and `zh-tw` Traditional Chinese.",
+  });
 export const DEFAULT_LOCALE = "en";
 
 /** A deleted article or category can be restored for 30 days. */
@@ -65,7 +70,12 @@ export const slug = z
   .regex(
     /^[a-z0-9]+(-[a-z0-9]+)*$/,
     "Use lowercase letters, digits and single hyphens",
-  );
+  )
+  .openapi({
+    description:
+      "URL slug: lowercase letters and digits, words joined by single hyphens",
+    example: "reset-your-password",
+  });
 
 /** ASCII slug of a name, or the fallback. The source transliterates non-Latin names. */
 export const slugify = (text: string, fallback: string) =>
@@ -87,7 +97,11 @@ export const orderList = <P extends IdPrefix>(prefix: P) =>
     .refine(
       (ids) => new Set(ids).size === ids.length,
       "Each ID can appear only once",
-    );
+    )
+    .openapi({
+      description:
+        "The complete new order, first to last: every ID once (1 to 500 IDs)",
+    });
 
 /** A unique key taken between the check and the write is the declared 409, not a 500. */
 export function rethrowUnique(error: unknown, message: string): never {

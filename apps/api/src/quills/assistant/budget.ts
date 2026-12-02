@@ -30,18 +30,58 @@ export const BUDGET_DEGRADE_BEHAVIORS = [
 export type BudgetDegradeBehavior = (typeof BUDGET_DEGRADE_BEHAVIORS)[number];
 
 export const assistantBudgetConfigSchema = z.object({
-  dailyCapUsd: z.number().min(0).max(1_000_000).nullable().default(null),
-  monthlyCapUsd: z.number().min(0).max(1_000_000).nullable().default(null),
+  dailyCapUsd: z
+    .number()
+    .min(0)
+    .max(1_000_000)
+    .nullable()
+    .default(null)
+    .openapi({
+      description:
+        "AI spend cap per UTC day, in US dollars. Null: no daily cap.",
+      example: 5,
+    }),
+  monthlyCapUsd: z
+    .number()
+    .min(0)
+    .max(1_000_000)
+    .nullable()
+    .default(null)
+    .openapi({
+      description:
+        "AI spend cap per UTC calendar month, in US dollars. Null: no monthly cost cap.",
+      example: 100,
+    }),
   monthlyTokenCap: z
     .number()
     .int()
     .min(1)
     .max(1_000_000_000_000)
     .nullable()
-    .default(null),
-  alertThresholdPercent: z.number().int().min(10).max(100).default(80),
-  degradeBehavior: z.enum(BUDGET_DEGRADE_BEHAVIORS).default("draft_mode"),
-  cheaperModel: z.string().trim().max(120).nullable().default(null),
+    .default(null)
+    .openapi({
+      description:
+        "AI token cap per UTC calendar month (input plus output tokens). When the server also sets a monthly token limit, the lower of the two applies. Null: no workspace token cap. A call that would pass the token cap is refused.",
+      example: 20000000,
+    }),
+  alertThresholdPercent: z.number().int().min(10).max(100).default(80).openapi({
+    description:
+      "Usage percentage of the closest cap at which `alertTriggered` turns true. Defaults to 80.",
+    example: 80,
+  }),
+  degradeBehavior: z
+    .enum(BUDGET_DEGRADE_BEHAVIORS)
+    .default("draft_mode")
+    .openapi({
+      description:
+        "What happens once a cap is reached: `pause` refuses AI calls, and the customer agent hands new conversations to a teammate; `draft_mode` keeps the customer agent running but saves its answers as drafts for a teammate to approve; `cheaper_model` switches the customer agent to `cheaperModel`. Defaults to `draft_mode`.",
+      example: "draft_mode",
+    }),
+  cheaperModel: z.string().trim().max(120).nullable().default(null).openapi({
+    description:
+      "Model name that the customer agent uses when `degradeBehavior` is `cheaper_model` and a cap is reached. Null: the provider's configured fast model.",
+    example: "gpt-4o-mini",
+  }),
 });
 
 export type AssistantBudgetConfig = z.infer<typeof assistantBudgetConfigSchema>;

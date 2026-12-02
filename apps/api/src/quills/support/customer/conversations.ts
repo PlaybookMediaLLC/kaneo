@@ -63,18 +63,22 @@ import { HTTPException } from "hono/http-exception";
 // (`/support/...`, Kaneo session). Messages are plain text. Replies and notices reach the customer
 // through these reads; the delivery worker only signals that something changed.
 
-const errors = { 404: "Conversation, message or support surface not found" };
-const sendErrors = { ...errors, 409: "Idempotency key conflict" };
+const keyConflict =
+  "The idempotency key was used for a different message, or its 7-day receipt has expired";
 const sent = z.object({
   message: customerMessageSchema,
   conversation: customerConversationSchema,
   /** True when this key already sent the message: nothing new was written. */
-  replayed: z.boolean(),
+  replayed: z.boolean().openapi({
+    description:
+      "Whether this request repeated an earlier one with the same idempotency key. When true, nothing new was written and the response describes the first request's message.",
+    example: false,
+  }),
 });
 const PAGE = 30;
 /** The widget's host-page context, kept with the visitor's message. */
 const messageMetadata = widgetMetadata.describe(
-  "Context from the host page, such as pageUrl and browser, and keys that the host app set with the widget's metadata command. Stored with the message for the team; never returned to the visitor.",
+  "Context from the host page, such as pageUrl and browser, and keys that the host app set with the widget's metadata command: up to 20 keys of 1 to 64 characters, each value up to 500 characters. Stored with the message for the team; never returned to the visitor.",
 );
 /** What a receipt hashes: the text and the attached files, so a retry with other files is a conflict. */
 const receiptText = (body: {
@@ -96,6 +100,17 @@ export function conversationRoutes(audience: Customer) {
   const who = widget ? "the widget visitor" : "the signed-in customer";
   // Portal writes create the account's customer profile; a widget session already has one.
   const writer = widget ? {} : { ensureCustomer: true };
+  // Description text shared by this audience's routes.
+  const off = widget
+    ? "the widget's messenger tab is off"
+    : "the portal or its support is off";
+  const access = widget
+    ? "Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow."
+    : "Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked.";
+  const writeAccess = `${access} Writes from a blocked IP address also get 403.${widget ? "" : " Creates the caller's customer profile on first use."}`;
+  const limited = (attempts: number) =>
+    `Limited to ${attempts} attempts per 10 minutes per client IP address, failed ones included (429).`;
+  const ownMissing = `Conversation not found or not the caller's, or ${off}`;
 
   async function loadSent(
     db: Parameters<typeof ownConversation>[0],
@@ -127,19 +142,34 @@ export function conversationRoutes(audience: Customer) {
       "listQuillsMyConversations",
     ),
     summary: `List the conversations of ${who}`,
-    description:
-      "Newest activity first. `cursor` is the last conversation of the previous page. A caller with no customer profile yet has none.",
+    description: `Lists the caller's own conversations, most recent activity (\`lastMessageAt\`) first, with each one's unread count. Pages with \`cursor\` and \`limit\`; \`nextCursor\` is null on the last page. A caller without a customer profile yet gets an empty list. ${access}`,
     action: "read",
     query: z.object({
-      cursor: flexibleToTypeIdSchema("conversation").optional(),
-      limit: pagingNumber(1, 50, 20),
+      cursor: flexibleToTypeIdSchema("conversation").optional().openapi({
+        description:
+          "ID of the last conversation on the previous page; the page starts after it. Must be one of the caller's conversations (404 otherwise). Accepts the TypeID or its UUID. Omit for the first page.",
+        example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+      }),
+      limit: pagingNumber(1, 50, 20).openapi({
+        description:
+          "Maximum number of conversations to return, from 1 to 50. Defaults to 20.",
+        example: 20,
+      }),
     }),
     response: z.object({
-      items: z.array(customerConversationSchema),
-      nextCursor: z.string().nullable(),
+      items: z.array(customerConversationSchema).openapi({
+        description: "The caller's conversations on this page.",
+      }),
+      nextCursor: z.string().nullable().openapi({
+        description:
+          "Value of `cursor` for the next page: the ID of the last conversation here. Null on the last page.",
+        example: null,
+      }),
     }),
     responseDescription: "One page of the caller's conversations",
-    errors,
+    errors: {
+      404: `Cursor conversation not found or not the caller's, or ${off}`,
+    },
     handler: async ({ db, caller, query }) => {
       await requireSurface(db, audience, caller, "messenger");
       const me = caller.principalId;
@@ -169,8 +199,14 @@ export function conversationRoutes(audience: Customer) {
   });
 
   const messagesResponse = z.object({
-    items: z.array(customerMessageSchema),
-    hasMore: z.boolean(),
+    items: z.array(customerMessageSchema).openapi({
+      description: "Messages on this page, oldest first.",
+    }),
+    hasMore: z.boolean().openapi({
+      description:
+        "Whether more messages exist past this page: newer ones for an `after` read, older ones otherwise.",
+      example: false,
+    }),
   });
 
   /** One page in reading order. `after` reads newer messages, else the latest or those `before`. */
@@ -224,18 +260,26 @@ export function conversationRoutes(audience: Customer) {
     path: `${base}/conversations/{conversationId}`,
     operationId: name("getQuillsWidgetConversation", "getQuillsMyConversation"),
     summary: `Get a conversation of ${who} with its latest messages`,
-    description:
-      "Messages are in reading order, oldest first; hasMore means older ones exist. teamTyping is true for a few seconds after a teammate types.",
+    description: `Returns one of the caller's conversations with its latest 30 customer-visible messages, oldest first. When \`hasMore\` is true, older messages exist: page back with the messages route and \`before\`. \`teamTyping\` is true for 8 seconds after a teammate signals typing. ${access}`,
     action: "read",
     params: conversationParams,
     response: z.object({
       conversation: customerConversationSchema,
-      messages: z.array(customerMessageSchema),
-      hasMore: z.boolean(),
-      teamTyping: z.boolean(),
+      messages: z.array(customerMessageSchema).openapi({
+        description: "The latest 30 messages, oldest first.",
+      }),
+      hasMore: z.boolean().openapi({
+        description: "Whether older messages exist before `messages`.",
+        example: false,
+      }),
+      teamTyping: z.boolean().openapi({
+        description:
+          "Whether a teammate is typing: true for 8 seconds after a teammate's latest typing signal.",
+        example: false,
+      }),
     }),
     responseDescription: "The conversation",
-    errors,
+    errors: { 404: ownMissing },
     handler: async ({ db, caller, params }) => {
       await requireSurface(db, audience, caller, "messenger");
       const me = caller.principalId;
@@ -259,22 +303,45 @@ export function conversationRoutes(audience: Customer) {
       "getQuillsMyConversationFile",
     ),
     summary: `Get a file of a conversation of ${who} and a short-lived download URL`,
-    description:
-      "Only a file of a live message that the customer reads: never one of an internal note, of a deleted message or of another conversation.",
+    description: `Returns a file attached to a customer-visible message of one of the caller's conversations, with a short-lived download URL. Files of internal notes, of deleted messages and of other conversations answer 404. The URL opens images inline and downloads other files. ${access}`,
     action: "read",
     params: conversationParams.extend({
-      fileId: flexibleToTypeIdSchema("file"),
+      fileId: flexibleToTypeIdSchema("file").openapi({
+        description:
+          "File ID, from a message's `attachments[].fileId`. Accepts the TypeID or its UUID.",
+        example: "file_01m8rzbs0tfk1asn0bv9at97rj",
+      }),
     }),
     response: z.object({
-      id: z.string(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
-      downloadUrl: z.string(),
-      downloadExpiresAt: responseTimestamp,
+      id: z.string().openapi({
+        description: "File ID.",
+        example: "file_01m8rzbs0tfk1asn0bv9at97rj",
+      }),
+      name: z.string().openapi({
+        description: "File name.",
+        example: "invoice-2026-03.pdf",
+      }),
+      contentType: z.string().openapi({
+        description: "MIME type of the file.",
+        example: "application/pdf",
+      }),
+      size: z.number().openapi({
+        description: "File size in bytes.",
+        example: 48213,
+      }),
+      downloadUrl: z.string().openapi({
+        description:
+          "Signed URL that downloads the file until `downloadExpiresAt`. Needs no other credential, so don't share it.",
+        example:
+          "https://files.example.com/download/invoice-2026-03.pdf?signature=fake-signature",
+      }),
+      downloadExpiresAt: responseTimestamp.openapi({
+        description: "Time `downloadUrl` stops working, in ISO 8601 UTC.",
+        example: "2026-03-14T09:31:53.000Z",
+      }),
     }),
     responseDescription: "The file",
-    errors,
+    errors: { 404: `Conversation or file not found, or ${off}` },
     handler: async ({ db, caller, params }) => {
       await requireSurface(db, audience, caller, "messenger");
       const conversation = await ownConversation(
@@ -321,18 +388,29 @@ export function conversationRoutes(audience: Customer) {
       "listQuillsMyConversationMessages",
     ),
     summary: `List the messages of a conversation of ${who}`,
-    description:
-      "Reading order, oldest first. `before` pages back. `after` returns newer messages and also the 30 seconds before the cursor, because a message that commits late can carry an earlier time: merge by message ID. It is how a client without a push channel catches up. Each cursor is a message of this conversation.",
+    description: `Lists the customer-visible messages of one of the caller's conversations, oldest first. Without a cursor, returns the latest messages. \`before\` pages back to older messages. \`after\` returns newer messages and also those from the 30 seconds before the cursor, because a message that commits late can carry an earlier time: merge by message ID. A client without a push channel polls with \`after\` to catch up. Each cursor must be a message of this conversation (404 otherwise). ${access}`,
     action: "read",
     params: conversationParams,
     query: z.object({
-      before: flexibleToTypeIdSchema("conversation_msg").optional(),
-      after: flexibleToTypeIdSchema("conversation_msg").optional(),
-      limit: pagingNumber(1, 100, PAGE),
+      before: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
+        description:
+          "ID of a message of this conversation; returns the messages before it. Accepts the TypeID or its UUID.",
+        example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+      }),
+      after: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
+        description:
+          "ID of a message of this conversation; returns the messages after it, plus those written in the 30 seconds before it (never the cursor message itself). Accepts the TypeID or its UUID.",
+        example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+      }),
+      limit: pagingNumber(1, 100, PAGE).openapi({
+        description:
+          "Maximum number of messages to return, from 1 to 100. Defaults to 30.",
+        example: 30,
+      }),
     }),
     response: messagesResponse,
     responseDescription: "One page of messages",
-    errors,
+    errors: { 404: `Conversation or cursor message not found, or ${off}` },
     handler: async ({ db, caller, params, query }) => {
       await requireSurface(db, audience, caller, "messenger");
       const conversation = await ownConversation(
@@ -354,8 +432,7 @@ export function conversationRoutes(audience: Customer) {
       "startQuillsMyConversation",
     ),
     summary: `Start a conversation as ${who}`,
-    description:
-      "Creates the conversation and its first message. A retry with the same idempotencyKey and text returns the first result; other text with that key is 409.",
+    description: `Starts a conversation with the caller's first message and returns both. The first 140 characters of the message become the subject. When the workspace's away reply is on and the team is away (outside office hours or with no teammate online), posts the away reply. A message that looks like spam, from a sender who isn't on the workspace's trusted list, creates the conversation already closed as spam, with no away reply.${widget ? " The widget's anti-spam settings can require a solved `challenge` (403 without a valid one) and apply their own per-address, per-visitor and per-workspace limits (429)." : ""} Idempotent by \`idempotencyKey\`: a retry with the same key and text returns the first result with \`replayed: true\`. Records a \`conversation.created\` event, except on a replay. ${limited(widget ? 500 : 20)} ${writeAccess}`,
     action: "create",
     rateLimit: { limit: widget ? 500 : 20, windowSeconds: 600 },
     body: z.object({
@@ -371,9 +448,10 @@ export function conversationRoutes(audience: Customer) {
     response: sent,
     responseDescription: "The new conversation and its first message",
     errors: {
-      ...sendErrors,
+      404: `${widget ? "The widget's messenger tab is off" : "The portal or its support is off"}, or an attachment isn't one of the caller's unattached uploads`,
+      409: keyConflict,
       ...(widget && {
-        403: "Anti-spam challenge required or failed, or origin/sender blocked",
+        403: "Anti-spam challenge required (`CHALLENGE_REQUIRED`) or invalid (`CHALLENGE_INVALID`), host origin not allowed, or visitor or IP address blocked",
       }),
     },
     event: (_input, result) =>
@@ -487,8 +565,7 @@ export function conversationRoutes(audience: Customer) {
       "sendQuillsMyConversationMessage",
     ),
     summary: `Send a message in a conversation of ${who}`,
-    description:
-      "Reopens a closed or snoozed conversation, except one ended as spam. A retry with the same idempotencyKey and text returns the first result; other text with that key is 409.",
+    description: `Sends the caller's message in one of their conversations and returns it with the updated conversation. The message reopens a closed or snoozed conversation, unless it ended as spam or was merged. Unless the conversation ended as spam, linked tickets in a closed status move back to an open status. For a closed conversation, the workspace's reopen policy can start a follow-up conversation instead: always under \`never_link_new\`, and under \`within_days\` (the default) once the conversation has been closed longer than the policy's window. The response then carries the new conversation. When the away reply is on and the team is away, posts it, at most once every 12 hours per conversation. Idempotent by \`idempotencyKey\`: a retry with the same key and text returns the first result with \`replayed: true\`. Records a \`message.created\` event, except on a replay. ${limited(60)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 60, windowSeconds: 600 },
     params: conversationParams,
@@ -501,7 +578,10 @@ export function conversationRoutes(audience: Customer) {
     }),
     response: sent,
     responseDescription: "The message and the updated conversation",
-    errors: sendErrors,
+    errors: {
+      404: `${ownMissing}, or an attachment isn't one of the caller's unattached uploads`,
+      409: keyConflict,
+    },
     event: (_input, result) =>
       !result.replayed && {
         type: "message.created",
@@ -634,17 +714,20 @@ export function conversationRoutes(audience: Customer) {
       "confirmQuillsMyConversationResolution",
     ),
     summary: `Confirm a conversation is solved as ${who}`,
-    description:
-      "Allows the customer to confirm that an offered solution resolved their issue, closing the conversation cleanly (#311).",
+    description: `Closes one of the caller's conversations as resolved, for a customer who confirms that a solution worked, and posts a customer-visible "Customer confirmed the solution" notice. It works on any open or snoozed conversation, whether or not a solution was offered. Clears the pending solution, snooze and auto-close. Idempotent: a conversation that's already closed stays as it is, with \`changed: false\`. Records a \`conversation.status_changed\` event when it closes the conversation. Limited to 30 attempts per 10 minutes per client IP address, failed ones included (429). ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams,
     response: z.object({
       conversation: customerConversationSchema,
-      changed: z.boolean(),
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request closed the conversation. False when it was already closed.",
+        example: true,
+      }),
     }),
     responseDescription: "The closed conversation",
-    errors,
+    errors: { 404: ownMissing },
     event: ({ params }, result) =>
       result.changed && {
         type: "conversation.status_changed",
@@ -704,16 +787,29 @@ export function conversationRoutes(audience: Customer) {
       "markQuillsMyConversationRead",
     ),
     summary: `Mark a conversation of ${who} read through a message`,
-    description:
-      "The watermark only moves forward: a late acknowledgment of an older message never marks a newer team reply read.",
+    description: `Moves the caller's read watermark in one of their conversations to the time of \`throughMessageId\`, so team messages up to it stop counting as unread. The watermark only moves forward: acknowledging a message older than the watermark changes nothing (\`changed: false\`). Records no event, since read state is the customer's own. ${writeAccess}`,
     action: "update",
     params: conversationParams,
     body: z.object({
-      throughMessageId: flexibleToTypeIdSchema("conversation_msg"),
+      throughMessageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+        description:
+          "ID of the latest message the caller has seen; must be a customer-visible message of this conversation. Accepts the TypeID or its UUID.",
+        example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+      }),
     }),
-    response: z.object({ unreadCount: z.number(), changed: z.boolean() }),
+    response: z.object({
+      unreadCount: z.number().openapi({
+        description:
+          "Number of team messages in this conversation still after the watermark.",
+        example: 0,
+      }),
+      changed: z.boolean().openapi({
+        description: "Whether the watermark moved.",
+        example: true,
+      }),
+    }),
     responseDescription: "The conversation's unread count after the change",
-    errors,
+    errors: { 404: `Conversation or message not found, or ${off}` },
     event: { none: "A read marker is the customer's own view state" },
     handler: async ({ db, caller, params, body }) => {
       await requireSurface(db, audience, caller, "messenger");
@@ -754,12 +850,17 @@ export function conversationRoutes(audience: Customer) {
     path: `${base}/unread`,
     operationId: name("getQuillsWidgetUnreadCount", "getQuillsMyUnreadCount"),
     summary: `Count the unread team messages of ${who}`,
-    description:
-      "Team messages after the read watermark, across all of the caller's conversations. The launcher badge polls this.",
+    description: `Returns the number of team messages after the caller's read watermark, across all of the caller's conversations, for the launcher badge to poll. A caller without a customer profile yet gets 0. ${access}`,
     action: "read",
-    response: z.object({ unreadCount: z.number() }),
+    response: z.object({
+      unreadCount: z.number().openapi({
+        description:
+          "Number of unread team messages across the caller's conversations.",
+        example: 2,
+      }),
+    }),
     responseDescription: "The unread count",
-    errors,
+    errors: { 404: off.charAt(0).toUpperCase() + off.slice(1) },
     handler: async ({ db, caller }) => {
       await requireSurface(db, audience, caller, "messenger");
       return { unreadCount: await unreadTotal(db, caller.principalId) };
@@ -776,14 +877,18 @@ export function conversationRoutes(audience: Customer) {
       "sendQuillsMyConversationTyping",
     ),
     summary: `Signal that ${who} is typing`,
-    description:
-      "A bounded write: one marker per conversation side that lapses after 8 seconds. Teammates read it with getQuillsConversationTyping.",
+    description: `Signals that the caller is typing in one of their conversations. Each conversation side keeps one marker that lapses 8 seconds after the latest signal; teammates read it with \`GET /conversations/{conversationId}/typing\`. Records no event, since the marker is ephemeral. ${limited(120)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
     params: conversationParams,
-    response: z.object({ ok: z.literal(true) }),
+    response: z.object({
+      ok: z.literal(true).openapi({
+        description: "Always `true`: the signal is stored.",
+        example: true,
+      }),
+    }),
     responseDescription: "The signal is stored",
-    errors,
+    errors: { 404: ownMissing },
     event: { none: "Ephemeral: the marker lapses after a few seconds" },
     handler: async ({ db, caller, params }) => {
       await requireSurface(db, audience, caller, "messenger");
@@ -804,18 +909,36 @@ export function conversationRoutes(audience: Customer) {
     path: `${base}/conversations/{conversationId}/csat`,
     operationId: name("submitQuillsWidgetCsat", "submitQuillsCsat"),
     summary: `Rate a conversation of ${who}`,
-    description:
-      "The first rating and its time stay; a later call may add the comment once. A repeat that adds nothing records no event.",
+    description: `Rates one of the caller's conversations from 1 to 5, with an optional comment. The first rating and its time stay: a later call can only add a comment, once. Each change adds an internal note with the rating for the team. When the first rating is at or below the workspace's low-score threshold (default 2) and automatic follow-up is on (the default), also opens a high-priority back-office ticket linked to the conversation, except for test visitors. Records a \`conversation.csat_submitted\` event when something changed, plus a \`ticket.created\` event for a follow-up ticket; a repeat that adds nothing records none. ${limited(30)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams,
     body: z.object({
-      rating: z.number().int().min(1).max(5),
-      comment: z.string().max(2000).optional(),
+      rating: z.number().int().min(1).max(5).openapi({
+        description:
+          "Satisfaction rating, a whole number from 1 (worst) to 5 (best). Ignored when the conversation is already rated.",
+        example: 4,
+      }),
+      comment: z.string().max(2000).optional().openapi({
+        description:
+          "Optional comment, up to 2,000 characters; surrounding whitespace is trimmed and a blank comment is ignored. Kept only when the conversation has no comment yet.",
+        example: "Quick answer, thanks!",
+      }),
     }),
-    response: z.object({ rating: z.number(), changed: z.boolean() }),
+    response: z.object({
+      rating: z.number().openapi({
+        description:
+          "Stored rating, from 1 to 5: the first rating the conversation received, which may differ from the one sent.",
+        example: 4,
+      }),
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request stored a rating or a comment. False for a repeat that added nothing.",
+        example: true,
+      }),
+    }),
     responseDescription: "The stored rating",
-    errors,
+    errors: { 404: ownMissing },
     event: ({ params }, result, raw) => {
       if (!result.changed) return false;
       const extra = (raw ?? {}) as {
@@ -874,17 +997,29 @@ export function conversationRoutes(audience: Customer) {
       "confirmQuillsFeedbackCard",
     ),
     summary: `Confirm the feedback request that the assistant proposed to ${who}`,
-    description:
-      "postId is the caller's own post made from the card. A card that is confirmed already answers 409.",
+    description: `Marks the feedback request that the AI assistant proposed in a message as confirmed, with the post the caller made from it, and returns the updated message. The caller creates the post first, then confirms the card with its ID. Each card is confirmed once: a confirmed card answers 409. Records a \`message.updated\` event. ${limited(30)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams.extend({
-      messageId: flexibleToTypeIdSchema("conversation_msg"),
+      messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+        description:
+          "ID of the message that carries the feedback card. Accepts the TypeID or its UUID.",
+        example: "conversation_msg_01m8rxv9wze05sk3p3yaky889y",
+      }),
     }),
-    body: z.object({ postId: flexibleToTypeIdSchema("post") }),
+    body: z.object({
+      postId: flexibleToTypeIdSchema("post").openapi({
+        description:
+          "ID of the caller's own feedback post made from the card. Accepts the TypeID or its UUID.",
+        example: "post_01m8rzbs0tfk1asn14jynra3xh",
+      }),
+    }),
     response: z.object({ message: customerMessageSchema }),
     responseDescription: "The message with its confirmed card",
-    errors: { ...errors, 409: "The card is confirmed already" },
+    errors: {
+      404: `Conversation, message with a feedback card, or the caller's post not found, or ${off}`,
+      409: "The card is confirmed already",
+    },
     event: ({ params }) => ({
       type: "message.updated",
       entityType: "conversation_message",
@@ -946,24 +1081,40 @@ export function conversationRoutes(audience: Customer) {
       "submitQuillsResolutionFeedback",
     ),
     summary: `Confirm whether the assistant resolved a conversation of ${who}`,
-    description:
-      "Records explicit customer confirmation (resolved: true -> resolved_confirmed) or rejection (resolved: false -> handed_off with reopenedAfterResolutionAt stamped).",
+    description: `Records whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. \`resolved: true\` marks it \`resolved_confirmed\`. \`resolved: false\` marks it \`handed_off\`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an \`assistant.resolution_feedback_recorded\` event. ${limited(30)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams,
-    body: z.object({ resolved: z.boolean() }),
+    body: z.object({
+      resolved: z.boolean().openapi({
+        description:
+          "Whether the assistant's answer solved the caller's problem. False asks for a teammate.",
+        example: true,
+      }),
+    }),
     response: z.object({
-      involvementId: z.string(),
-      status: z.enum([
-        "active",
-        "handed_off",
-        "resolved_confirmed",
-        "resolved_assumed",
-        "abandoned",
-      ]),
+      involvementId: z.string().openapi({
+        description: "ID of the assistant involvement that was updated.",
+        example: "assistant_involvement_01m8rzbs0tfk1asn1evm1ywsf8",
+      }),
+      status: z
+        .enum([
+          "active",
+          "handed_off",
+          "resolved_confirmed",
+          "resolved_assumed",
+          "abandoned",
+        ])
+        .openapi({
+          description:
+            "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. Other values (`active`, `resolved_assumed`, `abandoned`) aren't returned by this route.",
+          example: "resolved_confirmed",
+        }),
     }),
     responseDescription: "Updated assistant involvement status",
-    errors,
+    errors: {
+      404: `Conversation not found or not the caller's, the assistant hasn't been involved in it, or ${off}`,
+    },
     event: (_input, result) => ({
       type: "assistant.resolution_feedback_recorded",
       entityType: "assistant_involvement",

@@ -26,17 +26,39 @@ import {
   relatedPosts,
 } from "./visibility";
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID, as a TypeID or a UUID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const voterParams = postParams.extend({
-  principalId: flexibleToTypeIdSchema("principal"),
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description:
+      "Principal ID of the voter: a customer, visitor or teammate, not a service principal",
+    example: "principal_01jd3kc5f7h9k1n3q5s7v9x1z3",
+  }),
 });
 const voteResult = z.object({
   /** The post that holds the vote: the requested post, or the post it was merged into. */
-  postId: z.string(),
-  changed: z.boolean(),
-  voteCount: z.number(),
+  postId: z.string().openapi({
+    description:
+      "ID of the post that holds the vote: the requested post, or the post it was merged into",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+  changed: z.boolean().openapi({
+    description:
+      "Whether the request added or removed a vote; false when the vote already was in the requested state",
+  }),
+  voteCount: z.number().openapi({
+    description:
+      "Vote count of the post that holds the vote, after the request. A test customer's vote is stored but not counted.",
+    example: 43,
+  }),
 });
-const errors = { 404: "Post or voter not found" };
+const errors = {
+  404: "Post not found, deleted, or on a board the caller cannot see, or the voter is not a person of this workspace",
+};
 
 /** A vote on a merged post counts on the post it was merged into, as in the source. */
 async function votedPost(
@@ -190,31 +212,80 @@ const listVoters = defineQuillsRoute({
   operationId: "listQuillsPostVoters",
   summary: "List a post's voters, newest first",
   description:
-    "The votes the post's count is made of: for a merged post, those of the post it was merged into. Leaves out test customers and votes on posts the caller cannot see. Names come from the principal profile; emails are not returned. importance is how much the voter needs the post, when the voter said so. A vote that a teammate added for the voter has addedByPrincipalId, addedByName and, as sourceType, where the teammate heard it.",
+    "Lists the votes the post's count is made of, newest first, with offset paging: for a merged post, those of the post it was merged into and of the other posts merged into it. Leaves out test customers and votes on posts the caller cannot see. Names come from the principal profile; emails are not returned. importance is how much the voter needs the post, when the voter said so. A vote that a teammate added for the voter has addedByPrincipalId, addedByName and, as sourceType, where the teammate heard it. Requires the `quills:read` permission.",
   action: "read",
   params: postParams,
   query: z.object({
-    offset: pagingNumber(0, 1000000, 0),
-    limit: pagingNumber(1, 100, 50),
+    offset: pagingNumber(0, 1000000, 0).openapi({
+      description:
+        "Number of voters to skip before the page starts. Pass the previous response's `nextOffset` to get the next page.",
+      example: 0,
+    }),
+    limit: pagingNumber(1, 100, 50).openapi({
+      description: "Maximum number of voters to return in the page",
+      example: 50,
+    }),
   }),
   response: z.object({
-    items: z.array(
-      z.object({
-        principalId: z.string(),
-        displayName: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
-        isAnonymous: z.boolean(),
-        sourceType: z.string().nullable(),
-        addedByPrincipalId: z.string().nullable(),
-        addedByName: z.string().nullable(),
-        importance: z.enum(postVotes.importance.enumValues).nullable(),
-        createdAt: responseTimestamp,
-      }),
-    ),
-    nextOffset: z.number().nullable(),
+    items: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description: "Principal ID of the voter",
+            example: "principal_01jd3kc5f7h9k1n3q5s7v9x1z3",
+          }),
+          displayName: z.string().nullable().openapi({
+            description:
+              "Display name of the voter; null for an anonymous voter or a voter without a name",
+            example: "Ada Park",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description:
+              "Avatar image URL of the voter; null for an anonymous voter or a voter without one",
+            example: "https://example.com/avatars/ada.png",
+          }),
+          isAnonymous: z.boolean().openapi({
+            description: "Whether the voter is an anonymous visitor",
+          }),
+          sourceType: z.string().nullable().openapi({
+            description:
+              "Where the teammate who added the vote heard it, such as `call`, `meeting`, `email`, `chat` or `other`; null for a vote the person cast",
+            example: "call",
+          }),
+          addedByPrincipalId: z.string().nullable().openapi({
+            description:
+              "Principal ID of the teammate who added the vote for the voter; null for a vote the person cast",
+            example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+          }),
+          addedByName: z.string().nullable().openapi({
+            description:
+              "Display name of the teammate who added the vote; null when none did or the teammate has no name",
+            example: "Sam Rivera",
+          }),
+          importance: z
+            .enum(postVotes.importance.enumValues)
+            .nullable()
+            .openapi({
+              description:
+                "How much the voter needs the post: `nice`, `important` or `critical`; null when the voter did not say",
+              example: "important",
+            }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the vote was cast",
+            example: "2026-11-18T14:32:05.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Voters of this page" }),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Voters",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   load: loadProjects,
   handler: async ({ db, params, query, loaded: projects }) => {
     const post = await findPost(db, params.postId, projects);
@@ -265,12 +336,14 @@ const vote = defineQuillsRoute({
   operationId: "voteQuillsPost",
   summary: "Add the caller's vote to a post",
   description:
-    "Idempotent. `changed` is false when the caller had already voted.",
+    "Adds the caller's vote. A vote on a merged post goes to the post it was merged into. Idempotent: `changed` is false when the caller had already voted on the post or its merged thread. A new vote raises the vote count and may flag the post for a vote burst. Requires the `quills:update` permission and access to the post's board. Records a `post.voted` event when a vote was added. Does not subscribe the caller to the post.",
   action: "update",
   params: postParams,
   response: voteResult,
   responseDescription: "Vote result",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   event: voteEvent("post.voted", false),
   load: loadProjects,
   handler: ({ db, actor, params, loaded: projects }) =>
@@ -283,7 +356,7 @@ const proxyVote = defineQuillsRoute({
   operationId: "addQuillsPostProxyVote",
   summary: "Vote on a post on behalf of a person",
   description:
-    "Idempotent: a person has one vote on a post, however it was added. The vote and the post history record the caller as the teammate who added it, and `source`. It does not subscribe the person to the post, as a portal vote does not.",
+    "Adds a vote for another person, for example a customer who asked on a call. A vote on a merged post goes to the post it was merged into. Idempotent: a person has one vote on a post, however it was added, and `changed` is false when the person had already voted. The vote and the post history record the caller as the teammate who added it, and `source`. It does not subscribe the person to the post, as a portal vote does not. Requires the `quills:update` permission and access to the post's board. Records a `post.voted` event with the person and the source when a vote was added.",
   action: "update",
   params: voterParams,
   // A query field, so a request without a body, as clients sent before #73, keeps working.
@@ -305,7 +378,7 @@ const removeVote = defineQuillsRoute({
   operationId: "removeQuillsPostVote",
   summary: "Remove a person's vote from a post",
   description:
-    "Idempotent. Use the caller's own principal ID to remove the caller's vote.",
+    "Removes the person's vote from the post's thread: the post, the post it was merged into, and the posts merged into that one. Use the caller's own principal ID to remove the caller's vote. Idempotent: `changed` is false when the person had no vote. Requires the `quills:update` permission and access to the post's board. Records a `post.unvoted` event and a `vote.removed` activity entry when a vote was removed.",
   action: "update",
   params: voterParams,
   response: voteResult,

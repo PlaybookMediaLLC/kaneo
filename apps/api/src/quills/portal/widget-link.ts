@@ -73,9 +73,14 @@ const pendingLink = defineQuillsRoute({
   operationId: "getQuillsPortalWidgetLink",
   summary: "Whether a widget profile waits for the caller to link it",
   description:
-    "pending is true when a widget profile with the signed-in account's verified email asked for a portal sign-in link (POST /widget/portal-link) in the last 15 minutes and can be linked. The portal then asks the person to confirm (POST) or refuse (DELETE). 404 while the portal is off.",
+    "Returns whether a widget profile waits for the signed-in caller to link it. The caller authenticates with their session cookie. pending is true when a widget profile with the signed-in account's verified email asked for a portal sign-in link (POST /widget/portal-link) in the last 15 minutes and can be linked. The portal then asks the person to confirm (POST) or refuse (DELETE). Always false for a workspace member or an unverified email. 404 while the portal is off.",
   action: "read",
-  response: z.object({ pending: z.boolean() }),
+  response: z.object({
+    pending: z.boolean().openapi({
+      description: "Whether a link request waits for the caller's answer",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a link waits for the caller's answer",
   handler: async ({ db, caller }) => {
     await requirePortal(db);
@@ -95,14 +100,22 @@ const link = defineQuillsRoute({
   operationId: "linkQuillsPortalWidgetProfile",
   summary: "Link the caller's widget profile to their portal profile",
   description:
-    "The person confirmed the link in the portal. When the signed-in account's email is verified and equals the email of a widget profile that the host app identified in this workspace, and that widget profile asked for a portal sign-in link (POST /widget/portal-link) in the last 15 minutes, the widget profile's votes, comments, conversations, tickets, survey answers, subscriptions and other activity move to the caller's portal profile in one transaction. A duplicate vote, rating or subscription is dropped and its count lowered, so counts do not grow; an opt-out on either profile wins. The widget profile is removed and its sub identifies the portal profile from then on. A blocked or test profile, an unverified email, a workspace member and a portal profile that an earlier link gave another sub are never linked. Each request links once. Without a match nothing changes. 404 while the portal is off.",
+    "Links the caller's widget profile to their portal profile after the person confirmed it in the portal. The caller authenticates with their session cookie; creates the caller's portal profile when missing. When the signed-in account's email is verified and equals the email of a widget profile that the host app identified in this workspace, and that widget profile asked for a portal sign-in link (POST /widget/portal-link) in the last 15 minutes, the widget profile's votes, comments, conversations, tickets, survey answers, subscriptions and other activity move to the caller's portal profile in one transaction. A duplicate vote, rating or subscription is dropped and its count lowered, so counts do not grow; an opt-out on either profile wins. The widget profile is removed and its sub identifies the portal profile from then on. A blocked or test profile, an unverified email, a workspace member and a portal profile that an earlier link gave another sub are never linked. Each request links once. Without a match nothing changes. Records a `user.lead_merged` event when profiles were merged. Limited to 30 attempts per client IP and workspace, and per account, per 10 minutes. 404 while the portal is off.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600, per: "caller" },
   response: z.object({
     /** The caller's customer principal, or null without a profile here. */
-    principalId: z.string().nullable(),
+    principalId: z.string().nullable().openapi({
+      description:
+        "The caller's customer principal. Null when nothing was linked and the caller has no profile here.",
+      example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+    }),
     /** The widget principal whose activity moved to the caller, or null. */
-    mergedPrincipalId: z.string().nullable(),
+    mergedPrincipalId: z.string().nullable().openapi({
+      description:
+        "The removed widget principal whose activity moved to the caller. Null when nothing was linked.",
+      example: "principal_01m8rxfrbhfzr9r8468n432v52",
+    }),
   }),
   responseDescription:
     "The caller's profile and the widget profile it absorbed",
@@ -173,10 +186,16 @@ const decline = defineQuillsRoute({
   operationId: "declineQuillsPortalWidgetLink",
   summary: "Refuse the link that a widget profile asked for",
   description:
-    "The person did not ask to open the portal from the widget: the pending request for the signed-in account's email ends, and nothing is linked. 404 while the portal is off.",
+    "Ends the pending link request for the signed-in account's email because the person did not ask to open the portal from the widget; nothing is linked. The caller authenticates with their session cookie. Idempotent. Records no event. Limited to 30 attempts per client IP and workspace, and per account, per 10 minutes. 404 while the portal is off.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600, per: "caller" },
-  response: z.object({ declined: z.boolean() }),
+  response: z.object({
+    declined: z.boolean().openapi({
+      description:
+        "Whether a pending request ended. False when none was pending.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a pending request ended",
   event: {
     none: "Removes a pending link request from kv_store; no customer record changes",

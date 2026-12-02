@@ -25,8 +25,9 @@ const getColumnsRoute = createRoute({
   operationId: "getColumns",
   path: "/{projectId}",
   tags: ["Columns"],
-  summary: "Get columns",
-  description: "Get a project's board columns, ordered by position.",
+  summary: "List columns",
+  description:
+    "Lists a project's board columns, ordered by position ascending. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -46,7 +47,7 @@ const createColumnRoute = createRoute({
   tags: ["Columns"],
   summary: "Create column",
   description:
-    "Add a column to the end of a project's board. The slug is derived from the name, with a numeric suffix such as `-2` when another column in the project already uses it.",
+    "Adds a column at the end of a project's board. The slug is derived from the name, with a numeric suffix such as `-2` when another column in the project already uses it; the reserved slugs `planned` and `archived` are refused. Publishes a `project.updated` event. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -60,11 +61,13 @@ const createColumnRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created column", columnSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse("Invalid body, or a name without any letter or digit"),
     403: errorResponse(
-      "No access to the project, or missing project:update permission",
+      "No access to the project, or missing `project:update` permission",
     ),
-    409: errorResponse("The slug is reserved for a virtual task status"),
+    409: errorResponse(
+      "The name produces the slug `planned` or `archived`, which are reserved for virtual task statuses",
+    ),
     404: errorResponse("Project not found"),
   },
 });
@@ -76,7 +79,7 @@ const reorderColumnsRoute = createRoute({
   tags: ["Columns"],
   summary: "Reorder columns",
   description:
-    "Set new positions for a project's columns and return the whole board in its new order.",
+    "Sets the positions of a project's columns in one transaction and returns all of the project's columns in their new order. Positions are stored as given. Publishes a `project.updated` event. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -90,7 +93,9 @@ const reorderColumnsRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The reordered columns", columnListSchema),
-    400: errorResponse("A column does not belong to this project"),
+    400: errorResponse(
+      "Invalid body, or a listed column does not belong to this project",
+    ),
     403: errorResponse(
       "No access to the project, or missing project:update permission",
     ),
@@ -105,7 +110,7 @@ const updateColumnRoute = createRoute({
   tags: ["Columns"],
   summary: "Update column",
   description:
-    "Update a column. Omitted fields are left unchanged; icon and color accept null to clear them.",
+    "Updates a column's name, icon, color or final flag. Omitted fields are left unchanged; `icon` and `color` accept null to clear them. Renaming keeps the slug, so tasks keep their status. Changing `isFinal` publishes a `column.finality_changed` event and refreshes subtask progress on parent tasks; every update publishes `project.updated`. Requires access to the column's project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromColumn("id"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -134,7 +139,7 @@ const deleteColumnRoute = createRoute({
   tags: ["Columns"],
   summary: "Delete column",
   description:
-    "Delete an empty column. A column holding tasks is refused until they are moved or deleted.",
+    "Deletes a column that holds no tasks and returns it. Workflow rules that target the column are deleted with it. Publishes a `project.updated` event. Requires access to the column's project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromColumn("id"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -145,7 +150,9 @@ const deleteColumnRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing project:update permission",
     ),
-    409: errorResponse("The column still contains tasks"),
+    409: errorResponse(
+      "The column still contains tasks; move or delete them first",
+    ),
     404: errorResponse("Column not found"),
   },
 });

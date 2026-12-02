@@ -18,11 +18,16 @@ import { findBoard, loadProjects } from "./visibility";
 // boards.settings.delivery, not in board_projects: a project link hides the board from teammates who
 // cannot open the project, and the delivery choice must never change who sees the board.
 
-const params = z.object({ boardId: flexibleToTypeIdSchema("board") });
+const params = z.object({
+  boardId: flexibleToTypeIdSchema("board").openapi({
+    description: "Board ID",
+    example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const errors = {
-  403: "No task:create permission in the project",
-  404: "Board, project or status not found",
-  409: "The project is archived, the column does not exist, or the plan does not include tasks",
+  403: "The caller cannot create tasks in the project",
+  404: "Board, project or trigger status not found, or the board is deleted or linked only to projects the caller cannot open",
+  409: "The project is archived, the column does not exist in the project, or the workspace plan does not include task creation",
 } as const;
 const settingsEvent = (input: { params: { boardId: string } }) => ({
   type: "board.settings_updated" as const,
@@ -37,7 +42,7 @@ const setDelivery = defineQuillsRoute({
   operationId: "setQuillsBoardDelivery",
   summary: "Set a board's delivery project and task rule",
   description:
-    "The caller needs Albus manage_settings and task:create in the project, which must be a live project of this workspace. It does not change who sees the board. With a trigger status, a teammate who moves a request of the board to that status gets a task created as them.",
+    "Sets the project that receives the board's tasks, the column and priority of new tasks, and an optional trigger status. Replaces any earlier delivery settings and keeps the board's other settings. It does not change who sees the board. With a trigger status, a teammate who moves a request of the board to that status gets a task created as them. Requires the `quills:manage_settings` permission and `task:create` in the project, which must be a live project of this workspace. Records a `board.settings_updated` event.",
   action: "manage_settings",
   native: { task: ["create"] },
   params,
@@ -87,11 +92,20 @@ const clearDelivery = defineQuillsRoute({
   path: "/boards/{boardId}/delivery",
   operationId: "clearQuillsBoardDelivery",
   summary: "Remove a board's delivery project and task rule",
+  description:
+    "Removes the board's delivery project, task settings and trigger status, so no more tasks are created from the board's requests. Existing tasks and links stay. Safe to repeat: a board without delivery settings answers `changed: false`. Records a `board.settings_updated` event only when something was removed. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ changed: z.boolean() }),
-  responseDescription: "Removed",
-  errors: { 404: "Board not found" },
+  response: z.object({
+    changed: z.boolean().openapi({
+      description:
+        "True when the board had delivery settings and they were removed; false when it had none",
+    }),
+  }),
+  responseDescription: "Whether delivery settings were removed",
+  errors: {
+    404: "Board not found, deleted, or linked only to projects the caller cannot open",
+  },
   event: (input, result) => result.changed && settingsEvent(input),
   load: loadProjects,
   handler: async ({ db, params, loaded: projects }) => {

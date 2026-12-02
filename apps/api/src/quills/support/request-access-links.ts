@@ -13,37 +13,79 @@ import { mintRequestLinkToken } from "../framework/request-magic-link";
 import { portalPaths } from "../portal/paths";
 import {
   conversationParams,
-  errors,
   findConversation,
   notFound,
 } from "./conversation-model";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 
-const accessLinkItem = z.object({
-  id: z.string(),
-  resourceType: z.enum(["conversation", "ticket"]),
-  resourceId: z.string(),
-  expiresAt: responseTimestamp,
-  revokedAt: nullableResponseTimestamp,
-  lastOpenedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-});
+const accessLinkItem = z
+  .object({
+    id: z.string().openapi({
+      description: "Access link ID.",
+      example: "request_link_01m8rzbm5kfqfrqfh7tx03yf1n",
+    }),
+    resourceType: z.enum(["conversation", "ticket"]).openapi({
+      description:
+        "Kind of record the link opens: `conversation` or `ticket`. These routes create and list `conversation` links only.",
+      example: "conversation",
+    }),
+    resourceId: z.string().openapi({
+      description: "ID of the conversation (or ticket) that the link opens.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    expiresAt: responseTimestamp.openapi({
+      description: "Time the link stops working, in ISO 8601 UTC.",
+      example: "2027-01-15T09:26:53.000Z",
+    }),
+    revokedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the link was revoked, in ISO 8601 UTC. Null while it's not revoked.",
+      example: null,
+    }),
+    lastOpenedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the requester last replied through the link, in ISO 8601 UTC. Null when they haven't. Reading the request through the link doesn't set it.",
+      example: "2026-12-18T16:02:11.000Z",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the link was created, in ISO 8601 UTC.",
+      example: "2026-12-16T09:26:53.000Z",
+    }),
+  })
+  .openapi({
+    description:
+      "A signed magic link that lets a requester open one support request in the portal without signing in. The token itself is never listed.",
+  });
 
 const linkParams = z.object({
-  linkId: flexibleToTypeIdSchema("request_link"),
+  linkId: flexibleToTypeIdSchema("request_link").openapi({
+    description: "Access link ID. Accepts the TypeID or its UUID.",
+    example: "request_link_01m8rzbm5kfqfrqfh7tx03yf1n",
+  }),
 });
+const teamScope =
+  "Callers without the `update` permission who belong to one or more teams only see conversations assigned to those teams; any other conversation is not found.";
 
 const listAccessLinks = defineQuillsRoute({
   method: "get",
   path: "/conversations/{conversationId}/access-links",
   operationId: "listQuillsConversationAccessLinks",
   summary: "List signed magic links issued for a conversation",
+  description: `Lists the conversation's magic links, newest first, at most 50, including expired and revoked ones. Tokens are never returned after creation. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
   callerActions: true,
   params: conversationParams,
-  response: z.object({ items: z.array(accessLinkItem) }),
+  response: z.object({
+    items: z.array(accessLinkItem).openapi({
+      description:
+        "The conversation's magic links, newest first, at most 50. Expired and revoked links are included.",
+    }),
+  }),
   responseDescription: "Magic links for this conversation",
-  errors,
+  errors: {
+    404: "Conversation not found, or not assigned to one of the caller's teams",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,
@@ -86,22 +128,38 @@ const createAccessLink = defineQuillsRoute({
   operationId: "createQuillsConversationAccessLink",
   summary: "Mint a signed magic link for a conversation's requester",
   description:
-    "Creates a single-conversation signed magic link valid for up to 90 days (default 30 days) that can be revoked immediately.",
+    "Creates a signed magic link with which the conversation's requester can read this one conversation in the portal and reply to it without signing in. The link works for `ttlDays` days and can be revoked at any time. The token and URL are returned only in this response: only a hash of the token is stored. Nothing sends the link for you; share the URL with the requester yourself. Requires the `update` permission. Records no event; revoking a link records `request_link.revoked`.",
   action: "update",
   params: conversationParams,
   body: z
     .object({
-      ttlDays: z.number().int().min(1).max(90).default(30),
+      ttlDays: z.number().int().min(1).max(90).default(30).openapi({
+        description:
+          "Number of days the link stays valid, from 1 to 90. Defaults to 30.",
+        example: 30,
+      }),
     })
     .default({ ttlDays: 30 }),
   response: z.object({
-    link: accessLinkItem,
-    token: z.string(),
-    url: z.string(),
+    link: accessLinkItem.openapi({ description: "The new access link." }),
+    token: z.string().openapi({
+      description:
+        "Signed magic-link token. Returned only here; only its hash is stored. Treat it as opaque and secret.",
+      example: "rl1.ZXhhbXBsZS1wYXlsb2Fk.ZXhhbXBsZS1zaWduYXR1cmU",
+    }),
+    url: z.string().openapi({
+      description:
+        "Portal URL that opens the request with the token, built from the instance's web app URL.",
+      example:
+        "https://app.example.com/portal/cfklow33tpuxgpxko9nxqllg/r/rl1.ZXhhbXBsZS1wYXlsb2Fk.ZXhhbXBsZS1zaWduYXR1cmU",
+    }),
   }),
   responseDescription: "The newly minted magic link (token is returned once)",
   allowKeys: ["token"],
-  errors,
+  errors: {
+    404: "Conversation not found",
+    409: "Not returned by this route",
+  },
   event: {
     none: "Ephemeral magic-link token creation; revocations emit request_link.revoked",
   },
@@ -145,16 +203,34 @@ const revokeAccessLink = defineQuillsRoute({
   path: "/access-links/{linkId}/revoke",
   operationId: "revokeQuillsAccessLink",
   summary: "Revoke a single magic link immediately",
+  description:
+    "Revokes one magic link so it stops working at once. Idempotent: revoking a link that's already revoked succeeds with `changed: false`. Requires the `update` permission. Records a `request_link.revoked` event on the conversation when the link changed.",
   action: "update",
   params: linkParams,
   response: z.object({
-    id: z.string(),
-    conversationId: z.string(),
-    revoked: z.literal(true),
-    changed: z.boolean(),
+    id: z.string().openapi({
+      description: "ID of the access link.",
+      example: "request_link_01m8rzbm5kfqfrqfh7tx03yf1n",
+    }),
+    conversationId: z.string().openapi({
+      description: "ID of the conversation that the link opens.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    revoked: z.literal(true).openapi({
+      description: "Always `true`: the link is revoked.",
+      example: true,
+    }),
+    changed: z.boolean().openapi({
+      description:
+        "Whether this request revoked the link. False when it was already revoked.",
+      example: true,
+    }),
   }),
   responseDescription: "Revocation result",
-  errors,
+  errors: {
+    404: "Access link not found",
+    409: "Not returned by this route",
+  },
   event: (_input, result) =>
     result.changed && {
       type: "request_link.revoked",
@@ -199,14 +275,26 @@ const revokeAllConversationAccessLinks = defineQuillsRoute({
   path: "/conversations/{conversationId}/access-links/revoke-all",
   operationId: "revokeAllQuillsConversationAccessLinks",
   summary: "Revoke every active magic link for a conversation immediately",
+  description:
+    "Revokes every magic link of the conversation that isn't revoked yet, so they stop working at once. Links that were already revoked keep their revocation time. Idempotent. Requires the `update` permission. Records a `request_link.revoked` event with the count when at least one link was revoked.",
   action: "update",
   params: conversationParams,
   response: z.object({
-    conversationId: z.string(),
-    revokedCount: z.number().int().min(0),
+    conversationId: z.string().openapi({
+      description: "ID of the conversation.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    revokedCount: z.number().int().min(0).openapi({
+      description:
+        "Number of links this request revoked, including expired links that hadn't been revoked. Zero when there were none.",
+      example: 2,
+    }),
   }),
   responseDescription: "Number of links revoked",
-  errors,
+  errors: {
+    404: "Conversation not found",
+    409: "Not returned by this route",
+  },
   event: ({ params }, result) =>
     result.revokedCount > 0 && {
       type: "request_link.revoked",

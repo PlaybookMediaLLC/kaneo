@@ -182,7 +182,10 @@ export const connectQuery = (fields: Record<string, RegExp>) =>
         z
           .string()
           .max(253)
-          .regex(new RegExp(`^(?:${pattern.source})$`)),
+          .regex(new RegExp(`^(?:${pattern.source})$`))
+          .openapi({
+            description: `Connect field \`${name}\` that the provider needs before the redirect (for Zendesk, the help desk subdomain, as in \`acme\` for acme.zendesk.com). The signed state carries it, and the callback checks it again.`,
+          }),
       ]),
     ),
   );

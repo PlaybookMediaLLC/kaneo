@@ -43,34 +43,108 @@ const operators = [
 ] as const;
 const scalar = z.union([z.string().max(200), z.number(), z.boolean()]);
 
+const attributeDescription =
+  "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`.";
+const operatorDescription =
+  "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.";
+
 /** `value` holds one comparand; `values` holds the list for `in`. */
-export const conditionSchema = z.object({
-  attribute: z.enum(attributes),
-  operator: z.enum(operators),
-  value: scalar.nullable().optional(),
-  values: z
-    .array(z.union([z.string().max(200), z.number()]))
-    .max(100)
-    .nullable()
-    .optional(),
-  metadataKey: z.string().max(64).nullable().optional(),
-});
-export const rulesSchema = z.object({
-  match: z.enum(["all", "any"]),
-  conditions: z.array(conditionSchema).min(1).max(20),
-});
-export const rulesOutput = z.object({
-  match: z.string(),
-  conditions: z.array(
-    z.object({
-      attribute: z.string(),
-      operator: z.string(),
-      value: z.union([z.string(), z.number(), z.boolean()]).nullable(),
-      values: z.array(z.union([z.string(), z.number()])).nullable(),
-      metadataKey: z.string().nullable(),
+export const conditionSchema = z
+  .object({
+    attribute: z.enum(attributes).openapi({
+      description: attributeDescription,
+      example: "company_plan",
     }),
-  ),
-});
+    operator: z.enum(operators).openapi({
+      description: operatorDescription,
+      example: "eq",
+    }),
+    value: scalar.nullable().optional().openapi({
+      description:
+        "Value to compare with: a string of up to 200 characters, a number or a boolean. For `created_at_days_ago`, a number of days; for `company_mrr`, an amount in major units (`100` means 100.00), not cents. Not used by `in`, `is_set` or `is_not_set`.",
+      example: "Scale",
+    }),
+    values: z
+      .array(z.union([z.string().max(200), z.number()]))
+      .max(100)
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Values for the `in` operator, up to 100 strings (each up to 200 characters) or numbers. Not used by other operators.",
+        example: ["US", "CA"],
+      }),
+    metadataKey: z.string().max(64).nullable().optional().openapi({
+      description:
+        "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+      example: "seats",
+    }),
+  })
+  .openapi({ description: "One condition of a dynamic segment rule." });
+export const rulesSchema = z
+  .object({
+    match: z.enum(["all", "any"]).openapi({
+      description:
+        "How the conditions combine. `all`: a customer must match every condition; `any`: at least one.",
+      example: "all",
+    }),
+    conditions: z.array(conditionSchema).min(1).max(20).openapi({
+      description: "Conditions to test, 1 to 20.",
+    }),
+  })
+  .openapi({
+    description:
+      "Rules of a dynamic segment. Only identified customers can match: teammates, leads and test customers never do.",
+  });
+export const rulesOutput = z
+  .object({
+    match: z.string().openapi({
+      description:
+        "How the conditions combine. `all`: a customer must match every condition; `any`: at least one.",
+      example: "all",
+    }),
+    conditions: z
+      .array(
+        z
+          .object({
+            attribute: z.string().openapi({
+              description: `${attributeDescription} Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.`,
+              example: "company_plan",
+            }),
+            operator: z.string().openapi({
+              description: operatorDescription,
+              example: "eq",
+            }),
+            value: z
+              .union([z.string(), z.number(), z.boolean()])
+              .nullable()
+              .openapi({
+                description:
+                  "Value the condition compares with. Null for an `in` condition and when no value is stored, as for `is_set` and `is_not_set`.",
+                example: "Scale",
+              }),
+            values: z
+              .array(z.union([z.string(), z.number()]))
+              .nullable()
+              .openapi({
+                description:
+                  "Values of an `in` condition. Null for other operators.",
+                example: null,
+              }),
+            metadataKey: z.string().nullable().openapi({
+              description:
+                "Attribute key of a `metadata_key` or `company_attr` condition. Null when unset.",
+              example: null,
+            }),
+          })
+          .openapi({ description: "One condition of the segment's rules." }),
+      )
+      .openapi({ description: "Conditions of the rules, in stored order." }),
+  })
+  .openapi({
+    description:
+      "Rules of a dynamic segment. A manual segment has none (null).",
+  });
 
 type Rules = z.output<typeof rulesSchema>;
 type Stored = { match: "all" | "any"; conditions: SegmentCondition[] };

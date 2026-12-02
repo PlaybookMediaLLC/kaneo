@@ -54,7 +54,7 @@ const listRepositoriesRoute = createRoute({
   tags: ["Gitea"],
   summary: "List Gitea repositories",
   description:
-    "List the repositories a Gitea token can reach, for picking one to link. Sent as a POST because the token travels in the body rather than the URL.",
+    "Lists the repositories a Gitea token's user can reach, for picking one to link. Reads up to 50 pages of 50 repositories. Sent as a POST because the token travels in the body rather than the URL; the token is not stored. Requires the `workspace:manage_settings` workspace permission on the workspace of the project in `projectId`.",
   middleware: manageAccess,
   request: {
     body: {
@@ -64,11 +64,15 @@ const listRepositoriesRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Accessible repositories", giteaRepositoryListSchema),
-    400: errorResponse("Invalid body, or invalid Gitea credentials"),
+    400: errorResponse(
+      "Invalid body, or Gitea rejected the token or could not be reached",
+    ),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -79,7 +83,7 @@ const verifyRoute = createRoute({
   tags: ["Gitea"],
   summary: "Verify Gitea access",
   description: brandText(
-    "Check that the base URL is a Gitea instance and that the token can reach the repository with the permissions Kaneo needs. Repository permission failures are reported in the body; invalid credentials and upstream errors return an error status. Omit accessToken to use the saved token for the unchanged base URL.",
+    "Checks that the base URL is a Gitea instance and that the token can reach the repository with the permissions Kaneo needs (push or admin access). A URL that is not Gitea, a redirect, a missing repository, or insufficient permissions are reported in a 200 body; a token Gitea rejects and other upstream errors return an error status. Omit accessToken to use the saved token for the unchanged base URL. Makes no changes. Requires the `workspace:manage_settings` workspace permission on the workspace of the project in `projectId`.",
   ),
   middleware: manageAccess,
   request: {
@@ -91,12 +95,18 @@ const verifyRoute = createRoute({
   responses: {
     200: jsonResponse("Verification result", giteaVerificationResultSchema),
     401: errorResponse(brandText("Kaneo authentication required")),
-    500: errorResponse("Gitea verification failed"),
-    400: errorResponse("Invalid body, or invalid Gitea credentials"),
+    500: errorResponse(
+      "Gitea verification failed with an unexpected upstream error",
+    ),
+    400: errorResponse(
+      "Invalid body or base URL, Gitea rejected the token, no token was sent and none is saved for this base URL, or the saved configuration is invalid",
+    ),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -107,7 +117,7 @@ const getIntegrationRoute = createRoute({
   tags: ["Gitea"],
   summary: "Get Gitea integration",
   description:
-    "Get the Gitea integration for a project, or null when none is configured. The webhook secret is included only for callers with workspace:manage_settings.",
+    "Returns the Gitea integration for a project, or null when none is configured. The webhook secret is filled in only for callers with `workspace:manage_settings`; other callers get an empty string. Requires the `project:read` workspace permission and access to the project.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -121,7 +131,9 @@ const getIntegrationRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing project:read permission",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -132,7 +144,7 @@ const createIntegrationRoute = createRoute({
   tags: ["Gitea"],
   summary: "Create Gitea integration",
   description:
-    "Link a project to a Gitea repository, creating the webhook Gitea will post events to. Use the verify route first to confirm the token really reaches the repository.",
+    "Links a project to a Gitea repository and activates the integration, or reconnects an existing link. The token is checked against Gitea and must be able to read the repository; Gitea errors are returned with Gitea's status code. A repository already linked to another active project returns 409. A webhook secret is generated on first connect; add the webhook in Gitea afterwards using the returned `webhookUrl` and `webhookSecret`. Reconnecting keeps the webhook secret and sync rules but resets the other settings to their defaults. Use the verify route first to confirm the token really reaches the repository. Publishes an `integration.sync_rules_changed` event. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -143,11 +155,15 @@ const createIntegrationRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The stored integration", giteaIntegrationSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse(
+      "Invalid body or base URL, no token was sent and none is saved for this base URL, or the resulting settings failed validation",
+    ),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 
@@ -158,7 +174,7 @@ const updateIntegrationRoute = createRoute({
   tags: ["Gitea"],
   summary: "Update Gitea integration",
   description:
-    "Update the Gitea integration. Omitted fields keep their current value.",
+    "Updates the Gitea integration's settings. Omitted fields keep their current value. The update only applies if the stored settings did not change during the request. Publishes a `project.updated` event, and an `integration.sync_rules_changed` event when the integration is reactivated. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -169,11 +185,15 @@ const updateIntegrationRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The updated integration", giteaIntegrationSchema),
-    400: errorResponse("The resulting config failed validation"),
+    400: errorResponse(
+      "Invalid body, or the resulting settings failed validation",
+    ),
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project or integration not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Gitea integration",
+    ),
     409: errorResponse("Integration changed; refresh before updating settings"),
   },
 });
@@ -184,7 +204,8 @@ const deleteIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Gitea"],
   summary: "Delete Gitea integration",
-  description: "Unlink a project from its Gitea repository.",
+  description:
+    "Unlinks a project from its Gitea repository by deleting the integration, including its stored token and webhook secret. The webhook in Gitea is not removed; delete it there separately. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
@@ -192,7 +213,9 @@ const deleteIntegrationRoute = createRoute({
     403: errorResponse(
       "No access to the project, or missing workspace:manage_settings",
     ),
-    404: errorResponse("Project or Gitea integration not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Gitea integration",
+    ),
   },
 });
 
@@ -203,7 +226,7 @@ const importIssuesRoute = createRoute({
   tags: ["Gitea"],
   summary: "Import Gitea issues",
   description:
-    "Import the linked repository's issues as tasks. Issues that already have a task are refreshed rather than duplicated.",
+    "Imports the linked repository's open issues as tasks, with their labels and comments, and links open pull requests to the tasks their head branch names. Issues that already have a task are refreshed rather than duplicated, and issues the sync rules exclude are skipped. Runs to completion in one request, reading pages of 100 until a short page; a failed page or item is reported in `errors` instead of failing the request. Publishes `task.created`, `task.updated`, `task.labels_updated` and `comment.updated` events. The integration must be active. Requires the `task:create` and `task:update` workspace permissions and access to the project.",
   middleware: [
     scopeToProjectFromBody,
     requireWorkspacePermission({ task: ["create", "update"] }),
@@ -216,11 +239,15 @@ const importIssuesRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Import summary", giteaImportResultSchema),
-    400: errorResponse("projectId is required"),
+    400: errorResponse(
+      "`projectId` is missing, or the integration is inactive, has an invalid configuration, or has no access token or base URL",
+    ),
     403: errorResponse(
       "No access to the project, or missing task:create or task:update permission",
     ),
-    404: errorResponse("Project not found"),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Gitea integration",
+    ),
   },
 });
 

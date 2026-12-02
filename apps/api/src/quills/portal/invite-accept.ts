@@ -20,17 +20,38 @@ const accept = defineQuillsRoute({
   operationId: "acceptQuillsPortalInvite",
   summary: "Accept a portal invite",
   description:
-    "Send the token from the invite link. The signed-in account must have the invited email address, verified. Accepting again with the same account returns alreadyAccepted.",
+    "Accepts a pending portal invite for the signed-in caller, which admits them to a private portal. The caller authenticates with their session cookie and sends the token from the invite link's fragment; the account must have the invited email address, verified. Creates the caller's customer profile when missing; never makes the caller a workspace member. Accepting again with the same account returns alreadyAccepted without a token check. An unknown or canceled token answers 404 so it reveals nothing about the invite. Records a `portal.invite_accepted` event on first acceptance. Limited to 20 attempts per client IP and workspace per 10 minutes.",
   action: "update",
   rateLimit: { limit: 20, windowSeconds: 600 },
-  params: z.object({ inviteId: flexibleToTypeIdSchema("invite") }),
-  body: z.object({ token: z.string().min(20).max(200) }),
-  response: z.object({ accepted: z.boolean(), alreadyAccepted: z.boolean() }),
+  params: z.object({
+    inviteId: flexibleToTypeIdSchema("invite").openapi({
+      description: "The invite ID from the invite link",
+      example: "invite_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+  }),
+  body: z.object({
+    token: z.string().min(20).max(200).openapi({
+      description:
+        "The token from the invite link's #token= fragment. Any of the invite's newest 20 links works.",
+      example: "q8Zt3nV1xW0bR7kL2mP9sD4fG6hJ5cY1aE8uI3oN2tQ",
+    }),
+  }),
+  response: z.object({
+    accepted: z.boolean().openapi({
+      description: "Always true on success",
+      example: true,
+    }),
+    alreadyAccepted: z.boolean().openapi({
+      description:
+        "Whether this account had already accepted the invite, so nothing changed",
+      example: false,
+    }),
+  }),
   responseDescription: "The invite is accepted",
   errors: {
-    403: "The account does not have the invited email address, verified",
-    404: "Invite or portal not found",
-    409: "The invite has expired",
+    403: "The account's email is not the invited address, or it is not verified",
+    404: "No invite with this ID and token, or the portal is off",
+    409: "The invite is no longer pending or has expired",
   },
   event: ({ params }, result) =>
     !result.alreadyAccepted && {

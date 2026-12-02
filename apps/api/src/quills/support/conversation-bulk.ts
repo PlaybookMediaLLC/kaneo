@@ -10,7 +10,6 @@ import { memberUserIds } from "../framework/platform-reads";
 import {
   assigneeInput,
   conflict,
-  errors,
   notFound,
   priorities,
   type Conversation,
@@ -40,7 +39,15 @@ const ids = z
   .refine(
     (list) => new Set(list).size === list.length,
     "Each ID can appear only once",
-  );
+  )
+  .openapi({
+    description:
+      "IDs of the conversations to act on, as TypeIDs or UUIDs. 1 to 100, each at most once.",
+    example: [
+      "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+      "conversation_01m8rxv9wze05sk3mqg8q40byn",
+    ],
+  });
 
 /** Every conversation of the batch, locked in ID order so parallel batches cannot deadlock. 404 if one is missing. */
 async function lockAll(db: Database, list: TypeId<"conversation">[]) {
@@ -54,35 +61,109 @@ async function lockAll(db: Database, list: TypeId<"conversation">[]) {
   return rows;
 }
 
-const action = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("assign"), assigneePrincipalId: assigneeInput }),
-  z.object({
-    type: z.literal("assign_team"),
-    teamId: flexibleToTypeIdSchema("team").nullable(),
-  }),
-  z.object({ type: z.literal("priority"), priority: z.enum(priorities) }),
-  z.object({
-    type: z.literal("snooze"),
-    until: z.iso.datetime({ offset: true }).max(64).nullable(),
-  }),
-  z.object({
-    type: z.literal("tag"),
-    tagId: flexibleToTypeIdSchema("conversation_tag"),
-  }),
-  z.object({ type: z.literal("close") }),
-  z.object({ type: z.literal("reopen") }),
-  z.object({ type: z.literal("restore_spam") }),
-  z.object({
-    type: z.literal("mark_spam"),
-    blockVisitors: z.boolean().optional(),
-  }),
-]);
+const action = z
+  .discriminatedUnion("type", [
+    z.object({
+      type: z.literal("assign").openapi({
+        description:
+          "`assign`: assign every conversation to one teammate, or unassign them.",
+      }),
+      assigneePrincipalId: assigneeInput,
+    }),
+    z.object({
+      type: z.literal("assign_team").openapi({
+        description:
+          "`assign_team`: assign every conversation to one team, or clear the team.",
+      }),
+      teamId: flexibleToTypeIdSchema("team").nullable().openapi({
+        description:
+          "Team to assign, as a TypeID or its UUID. The team must exist and not be deleted. Null clears the team.",
+        example: "team_01m8rxv9wze05sk3nqtd18s18g",
+      }),
+    }),
+    z.object({
+      type: z.literal("priority").openapi({
+        description: "`priority`: set the same priority on every conversation.",
+      }),
+      priority: z.enum(priorities).openapi({
+        description:
+          "New priority. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest.",
+        example: "urgent",
+      }),
+    }),
+    z.object({
+      type: z.literal("snooze").openapi({
+        description: "`snooze`: snooze every conversation.",
+      }),
+      until: z.iso.datetime({ offset: true }).max(64).nullable().openapi({
+        description:
+          "Wake time, ISO 8601 with a UTC offset. Null snoozes until the customer replies.",
+        example: "2026-03-16T08:00:00Z",
+      }),
+    }),
+    z.object({
+      type: z.literal("tag").openapi({
+        description: "`tag`: add one tag to every conversation.",
+      }),
+      tagId: flexibleToTypeIdSchema("conversation_tag").openapi({
+        description:
+          "Tag to add, as a TypeID or its UUID. It must be a live (not archived) tag. Conversations that already carry it count as unchanged.",
+        example: "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76",
+      }),
+    }),
+    z.object({
+      type: z.literal("close").openapi({
+        description:
+          "`close`: close every conversation without an end reason. Each open or snoozed one needs every attribute marked required to close filled.",
+      }),
+    }),
+    z.object({
+      type: z.literal("reopen").openapi({
+        description:
+          "`reopen`: set every conversation to `open`, waking snoozed ones and clearing the end reason, end note and spam marker of closed ones. Each closed one gets a `Conversation reopened` notice that the customer also sees.",
+      }),
+    }),
+    z.object({
+      type: z.literal("restore_spam").openapi({
+        description:
+          "`restore_spam`: reopen conversations ended as spam. Every conversation must have been ended as spam.",
+      }),
+    }),
+    z.object({
+      type: z.literal("mark_spam").openapi({
+        description:
+          "`mark_spam`: end every conversation as spam (`spamReason` `manual`), without the required-attribute check.",
+      }),
+      blockVisitors: z.boolean().optional().openapi({
+        description:
+          "When true, also blocks each conversation's visitor for 30 days, unless the visitor is a teammate. An existing block on the visitor is renewed for 30 days. Defaults to false.",
+        example: true,
+      }),
+    }),
+  ])
+  .openapi({
+    description: "The action to apply to every conversation, chosen by `type`.",
+  });
 
 const result = z.object({
-  action: z.string(),
-  firstId: z.string(),
-  count: z.number(),
-  changedIds: z.array(z.string()),
+  action: z.string().openapi({
+    description: "The action that was applied: `action.type` from the request.",
+    example: "close",
+  }),
+  firstId: z.string().openapi({
+    description:
+      "First conversation ID of the request, as sent. The recorded event names it.",
+    example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+  }),
+  count: z.number().openapi({
+    description: "Number of conversations in the request.",
+    example: 2,
+  }),
+  changedIds: z.array(z.string()).openapi({
+    description:
+      "IDs of the conversations the action changed, in ascending ID order. Conversations already in the target state are left out.",
+    example: ["conversation_01m8rxv9wze05sk3mc2x5ss7d8"],
+  }),
 });
 
 const bulkUpdate = defineQuillsRoute({
@@ -91,12 +172,15 @@ const bulkUpdate = defineQuillsRoute({
   operationId: "bulkQuillsUpdateConversations",
   summary: "Apply one action to many conversations",
   description:
-    "Up to 100 conversations. All or nothing: one missing conversation, invalid target, blocked close (required attributes) or non-spam restore returns 404 or 409 and changes nothing.",
+    "Applies one action to up to 100 conversations in one transaction. All or nothing: a missing conversation, a missing assignee, team or tag, a close blocked by an empty attribute marked required to close, or `restore_spam` on a conversation that wasn't ended as spam fails the request with 404 or 409 and changes nothing. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
   action: "update",
   body: z.object({ conversationIds: ids, action }),
   response: result,
-  responseDescription: "The conversations that changed",
-  errors,
+  responseDescription: "The applied action and the conversations it changed",
+  errors: {
+    404: "A conversation, the assignee (`assign`), the team (`assign_team`) or the live tag (`tag`) doesn't exist in this workspace",
+    409: "A `close` is blocked by an empty attribute marked required to close, or `restore_spam` includes a conversation that wasn't ended as spam",
+  },
   event: (_input, result) =>
     result.changedIds.length > 0 && {
       type: "conversation.bulk_updated",
@@ -213,12 +297,28 @@ const bulkDelete = defineQuillsRoute({
   operationId: "bulkQuillsDeleteConversations",
   summary: "Delete spam-ended conversations for good",
   description:
-    "Up to 100. Every conversation must be ended as spam (409 otherwise) and nothing is deleted then. Messages, tags, participants and summaries go with them; attachment cleanup is queued by the storage triggers.",
+    "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires the `delete` permission. Records one `conversation.deleted` event with the number of deleted conversations.",
   action: "delete",
   body: z.object({ conversationIds: ids }),
-  response: z.object({ firstId: z.string(), deletedIds: z.array(z.string()) }),
-  responseDescription: "Deleted conversations",
-  errors,
+  response: z.object({
+    firstId: z.string().openapi({
+      description:
+        "First conversation ID of the request, as sent. The recorded event names it.",
+      example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+    }),
+    deletedIds: z.array(z.string()).openapi({
+      description: "IDs of the deleted conversations, in ascending ID order.",
+      example: [
+        "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+        "conversation_01m8rxv9wze05sk3mqg8q40byn",
+      ],
+    }),
+  }),
+  responseDescription: "The deleted conversations",
+  errors: {
+    404: "A conversation doesn't exist in this workspace",
+    409: "A conversation isn't closed with the end reason `spam`",
+  },
   event: (_input, result) => ({
     type: "conversation.deleted",
     entityType: "conversation",

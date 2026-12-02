@@ -184,13 +184,25 @@ const codeRequested =
       entityId: result.principalId,
       payload: { purpose },
     };
+const principalIdField = z.string().openapi({
+  description: "The anonymous visitor's principal ID",
+  example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+});
 const outcome = z.object({
-  ok: z.boolean(),
+  ok: z.boolean().openapi({
+    description: "Whether a code was requested and will be mailed",
+    example: true,
+  }),
   /** Why nothing changed: a missing or wrong code, or the address already set. */
   reason: z
     .enum(["current_code_required", "invalid_code", "same_email"])
-    .nullable(),
-  principalId: z.string(),
+    .nullable()
+    .openapi({
+      description:
+        "Why nothing changed. current_code_required: an address is set and currentCode is missing. invalid_code: currentCode is wrong or expired. same_email: the address is already set. Null when ok is true.",
+      example: null,
+    }),
+  principalId: principalIdField,
 });
 
 const state = defineQuillsRoute({
@@ -199,14 +211,28 @@ const state = defineQuillsRoute({
   path: "/widget/contact-email",
   operationId: "getQuillsEmailChangeState",
   summary: "Get the anonymous visitor's contact address and change state",
+  description:
+    "Returns the anonymous visitor's contact address and any pending change. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Only an anonymous visitor may call it; an identified visitor's address comes from the host app's signed token.",
   action: "read",
   response: z.object({
-    currentEmail: z.string().nullable(),
-    requiresCurrentCode: z.boolean(),
-    pendingEmail: z.string().nullable(),
+    currentEmail: z.string().nullable().openapi({
+      description:
+        "The visitor's contact address. Null when none is set or the stored one is not a real address.",
+      example: "jane@example.com",
+    }),
+    requiresCurrentCode: z.boolean().openapi({
+      description:
+        "Whether a change first needs a code mailed to the current address (sendQuillsCurrentAddressCode)",
+      example: true,
+    }),
+    pendingEmail: z.string().nullable().openapi({
+      description:
+        "The new address that a change code was mailed to and that is not yet confirmed. Null when no change is pending.",
+      example: "jane.doe@example.com",
+    }),
   }),
   responseDescription: "The contact address and a pending change",
-  errors: { 403: "Not an anonymous widget visitor" },
+  errors: { 403: "The caller is not an anonymous widget visitor" },
   handler: async ({ db, caller }) => {
     const me = await anonymousCaller(db, caller);
     return {
@@ -225,13 +251,13 @@ const currentCode = defineQuillsRoute({
   operationId: "sendQuillsCurrentAddressCode",
   summary: "Mail a code to the current contact address",
   description:
-    "The first step of a change when an address is set: the code proves the visitor holds it. The mail goes out after this request commits.",
+    "Mails a 6-digit code to the current contact address: the first step of a change when an address is set, proving the visitor holds it. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Only an anonymous visitor may call it; an identified visitor's address comes from the host app's signed token. The code expires after 15 minutes, allows 5 tries and works once; a new request replaces the pending one. The mail is sent by a background job after commit. Records a `user.contact_email_code_requested` event. At most 5 code mails per visitor per hour (429), and 10 attempts per client IP and workspace per 15 minutes.",
   action: "update",
   response: outcome,
   responseDescription: "The request was stored",
   errors: {
-    403: "Not an anonymous widget visitor",
-    409: "No contact address is set",
+    403: "The caller is not an anonymous widget visitor",
+    409: "The visitor has no contact address to verify",
   },
   event: codeRequested("current"),
   handler: async ({ db, caller }) => {
@@ -251,17 +277,24 @@ const request = defineQuillsRoute({
   operationId: "requestQuillsEmailChange",
   summary: "Request a contact address change",
   description:
-    "Mails a code to the new address after this request commits. With an address set, `currentCode` (from the current-code step) must be right first; it works once.",
+    "Mails a 6-digit code to a new contact address after this request commits. With an address set, `currentCode` (from the current-code step) must be right first; it works once, and a wrong one counts as a try. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Only an anonymous visitor may call it; an identified visitor's address comes from the host app's signed token. The code expires after 15 minutes and allows 5 tries; a new request replaces the pending one. Records a `user.contact_email_code_requested` event when a code is requested. At most 5 code mails per visitor per hour (429), and 10 attempts per client IP and workspace per 15 minutes.",
   action: "update",
   body: z.object({
-    email: z.string().max(320),
-    currentCode: z.string().max(16).optional(),
+    email: z.string().max(320).openapi({
+      description: "The new contact address; trimmed and stored lowercase",
+      example: "jane.doe@example.com",
+    }),
+    currentCode: z.string().max(16).optional().openapi({
+      description:
+        "The code mailed to the current address. Required when an address is set.",
+      example: "042917",
+    }),
   }),
   response: outcome,
   responseDescription: "Whether the code was requested",
   errors: {
-    400: "Not an address the system sends to",
-    403: "Not an anonymous widget visitor",
+    400: "The email is malformed or an address the system does not send to",
+    403: "The caller is not an anonymous widget visitor",
   },
   event: codeRequested("change"),
   handler: async ({ db, caller, body }) => {
@@ -293,19 +326,32 @@ const confirm = defineQuillsRoute({
   operationId: "confirmQuillsEmailChange",
   summary: "Confirm a contact address change with its code",
   description:
-    "Sets the contact address. A wrong code counts as a try; after 5, or 15 minutes, request a new code.",
+    "Sets the contact address when the code mailed to it is right. A wrong code counts as a try; after 5, or 15 minutes, request a new code. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Only an anonymous visitor may call it; an identified visitor's address comes from the host app's signed token. Records a `user.updated` event when the address changed. Limited to 20 attempts per client IP and workspace per 15 minutes.",
   action: "update",
   body: z.object({
-    email: z.string().max(320),
-    code: z.string().min(1).max(16),
+    email: z.string().max(320).openapi({
+      description: "The new address that the code was mailed to",
+      example: "jane.doe@example.com",
+    }),
+    code: z.string().min(1).max(16).openapi({
+      description: "The 6-digit code from the mail",
+      example: "042917",
+    }),
   }),
   response: z.object({
-    ok: z.boolean(),
-    email: z.string().nullable(),
-    principalId: z.string(),
+    ok: z.boolean().openapi({
+      description:
+        "Whether the address changed. False for a wrong, expired or spent code.",
+      example: true,
+    }),
+    email: z.string().nullable().openapi({
+      description: "The new contact address. Null when ok is false.",
+      example: "jane.doe@example.com",
+    }),
+    principalId: principalIdField,
   }),
   responseDescription: "Whether the address changed",
-  errors: { 403: "Not an anonymous widget visitor" },
+  errors: { 403: "The caller is not an anonymous widget visitor" },
   event: (_input, result) =>
     result.ok && {
       type: "user.updated",

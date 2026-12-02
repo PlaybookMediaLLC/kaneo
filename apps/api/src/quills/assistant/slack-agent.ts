@@ -16,12 +16,35 @@ import { SLACK_SCOPES } from "../integrations/providers/slack";
 // the quills.ai worker answers them (engine/slack.ts).
 
 const view = z.object({
-  revision: z.number(),
-  enabled: z.boolean(),
-  active: z.boolean(),
-  missingScopes: z.array(z.string()),
-  signingConfigured: z.boolean(),
-  hookUrl: z.string().nullable(),
+  revision: z.number().openapi({
+    description:
+      "Assistant settings revision, shared with the assistant settings. Send it back as expectedRevision.",
+    example: 7,
+  }),
+  enabled: z.boolean().openapi({
+    description:
+      "Whether the assistant answers mentions and direct messages in Slack",
+    example: false,
+  }),
+  active: z.boolean().openapi({
+    description: "Whether the workspace has an active Slack connection",
+    example: true,
+  }),
+  missingScopes: z.array(z.string()).openapi({
+    description:
+      "Slack OAuth scopes that the assistant needs and the connection was not granted. Empty when none are missing.",
+    example: ["app_mentions:read", "im:history"],
+  }),
+  signingConfigured: z.boolean().openapi({
+    description: "Whether the Slack app's signing secret is saved",
+    example: true,
+  }),
+  hookUrl: z.string().nullable().openapi({
+    description:
+      "The Event Subscriptions request URL to register in the Slack app. Null when Slack is not connected.",
+    example:
+      "https://cloud.example.com/api/quills-public/signed/integrations/slack/integration_01m8rxfrbhfzr9r837k90wcggm/hooks/events",
+  }),
 });
 const stale = () =>
   new HTTPException(409, {
@@ -76,7 +99,7 @@ const getSlackAgent = defineQuillsRoute({
   operationId: "getQuillsSlackAgentSettings",
   summary: "Get the Slack assistant settings",
   description:
-    "Whether the assistant answers in Slack, and what it still needs: an active Slack connection with the assistant scopes, and the Slack app's signing secret. `hookUrl` is the Event Subscriptions URL to register in the Slack app.",
+    "Returns whether the assistant answers in Slack, and what it still needs: an active Slack connection with the assistant scopes, and the Slack app's signing secret. `hookUrl` is the Event Subscriptions URL to register in the Slack app. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: view,
   responseDescription: "The Slack assistant settings and their revision",
@@ -89,16 +112,23 @@ const setSlackAgent = defineQuillsRoute({
   operationId: "setQuillsSlackAssistantEnabled",
   summary: "Turn the Slack assistant on or off",
   description:
-    "Send the revision you read; another writer's change since then returns 409. Turning it on needs an active Slack connection with every scope in `missingScopes` granted, and the signing secret.",
+    "Turns the Slack assistant on or off. Send the revision you read; another writer's change since then returns 409, and a successful update increases the revision by one. Turning it on needs an active Slack connection with every scope in `missingScopes` granted, and the signing secret. Turning it off always succeeds. Records a `slack_agent.settings_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    expectedRevision: z.number().int().min(1).max(2147483647),
-    enabled: z.boolean(),
+    expectedRevision: z.number().int().min(1).max(2147483647).openapi({
+      description:
+        "The revision from your last read. A different current revision returns 409.",
+      example: 7,
+    }),
+    enabled: z.boolean().openapi({
+      description: "true: answer in Slack. false: stop answering.",
+      example: true,
+    }),
   }),
   response: view,
   responseDescription: "The updated Slack assistant settings",
   errors: {
-    409: "Slack is not ready, or the settings changed since you read them",
+    409: "Turning on while Slack is not active, misses a required scope or has no signing secret, or the settings revision changed since you read it",
   },
   event: (_input, result) => ({
     type: "slack_agent.settings_updated",

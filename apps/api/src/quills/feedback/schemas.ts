@@ -6,12 +6,23 @@ import { z } from "../../openapi";
 
 export const hexColor = z
   .string()
-  .regex(/^#[0-9A-Fa-f]{6}$/, "Color must be a hex color such as #6b7280");
+  .regex(/^#[0-9A-Fa-f]{6}$/, "Color must be a hex color such as #6b7280")
+  .openapi({
+    description: "Color as a six-digit hex code in `#RRGGBB` form",
+    example: "#6b7280",
+  });
 
 /** Offset paging for teammate lists. */
 export const pageQuery = {
-  offset: z.coerce.number().int().min(0).max(10000000).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(10000000).default(0).openapi({
+    description:
+      "Number of items to skip before the page starts. For the next page, add `limit` to it, or pass the response's `nextOffset` when the response has one.",
+    example: 0,
+  }),
+  limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+    description: "Maximum number of items to return in the page",
+    example: 50,
+  }),
 };
 
 /** Trims a page read with one extra row. */

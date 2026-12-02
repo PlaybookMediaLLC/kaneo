@@ -20,17 +20,34 @@ const handoff = defineQuillsRoute({
   operationId: "createQuillsWidgetPortalSignIn",
   summary: "Get a link that opens the portal signed in",
   description:
-    "For a visitor that the host app identified, when widget sign-in is on. The link works once, for two minutes, and only in the browser whose sign-in page sent `state`: the tab that the widget opened at the account sign-in start. `next` is a portal path such as /boards/b1; an empty or other value opens the portal home.",
+    "Returns a one-time link that opens the portal with the visitor signed in, for a visitor that the host app identified, when widget sign-in is on. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. The link leads to startQuillsPortalTokenSignIn. The link works once, for two minutes, and only in the browser whose sign-in page sent `state`: the tab that the widget opened at the account sign-in start. `next` is a portal path such as /boards/b1; an empty or other value opens the portal home. Records no event. Limited to 20 attempts per client IP and workspace per 10 minutes.",
   action: "create",
   rateLimit: { limit: 20, windowSeconds: 600 },
   body: z.object({
-    next: z.string().max(300),
-    state: z.string().regex(/^[0-9a-f]{64}$/),
+    next: z.string().max(300).openapi({
+      description:
+        "The portal path to open after sign-in. Empty or unsafe: the portal home.",
+      example: "/my-feedback",
+    }),
+    state: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .openapi({
+        description:
+          "The 64-character hex browser state from the account sign-in start page in the tab that the widget opened",
+        example:
+          "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      }),
   }),
-  response: z.object({ url: z.string() }),
+  response: z.object({
+    url: z.string().openapi({
+      description:
+        "The signed one-time link to open in that tab. Valid for two minutes.",
+    }),
+  }),
   responseDescription: "The one-time sign-in link",
   errors: {
-    403: "Widget sign-in is off, or the visitor is not identified",
+    403: "Widget sign-in is off, or the visitor was not identified by the host app or has no email",
     404: "The portal is off",
   },
   event: { none: "Issues a link; the sign-in records nothing in Albus" },

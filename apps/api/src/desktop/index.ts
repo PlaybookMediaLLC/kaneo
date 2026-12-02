@@ -13,11 +13,16 @@ const createDesktopSessionRoute = createRoute({
   tags: ["Desktop"],
   summary: "Create the desktop session cookie",
   description:
-    "Send the device-flow access token as `Authorization: Bearer <token>`. The response sets the session cookie for that session, so the desktop app's web view is signed in. Cookies and API keys on the request are ignored.",
+    "Sets the session cookie for the session behind a device-flow access token, so the desktop app's web view is signed in. Send the token as `Authorization: Bearer <token>`. Cookies and API keys on the request are ignored. When the user has a live single sign-on session, the desktop session takes over its identity provider session ID, so a back-channel logout from the provider also ends the desktop session. The response has no body.",
   security: [],
   responses: {
-    204: { description: "The session cookie is set" },
-    401: errorResponse("The bearer token is missing or not valid"),
+    204: {
+      description:
+        "The session cookie is set with `Set-Cookie` headers; there is no body",
+    },
+    401: errorResponse(
+      "The `Authorization` header is missing or is not a bearer token, or the bearer token is not a valid session",
+    ),
   },
 });
 

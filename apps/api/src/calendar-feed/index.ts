@@ -30,10 +30,10 @@ const sharingMiddleware = [
   requireWorkspacePermission({ project: ["share"] }),
 ];
 const managementErrors = {
-  400: errorResponse("Invalid request"),
+  400: errorResponse("Invalid request parameters"),
   401: errorResponse("Authentication required"),
   403: errorResponse(
-    "No access to the project, or missing project sharing permission",
+    "No access to the project, or missing `project:share` permission",
   ),
   404: errorResponse("Project not found"),
 };
@@ -46,7 +46,7 @@ export const publicCalendarFeed = apiRouter().openapi(
     tags: ["Calendar feeds"],
     summary: "Subscribe to a calendar feed",
     description:
-      "Read scheduled project tasks using a secret calendar feed link. Anyone with the link can read matching task titles, descriptions, and dates. Responses are streamed; descriptions longer than 4096 characters and titles or calendar names longer than 1024 characters are truncated with an ellipsis.",
+      "Returns a project's scheduled tasks as an iCalendar (RFC 5545) feed, with the secret token as the only credential. Each task with a start or due date becomes an all-day event from its start date (or due date) through its due date, with days computed in the feed's time zone. Anyone with the link can read the matching task titles, descriptions and dates. The response is streamed and must not be cached (`Cache-Control: private, no-store`). Descriptions longer than 4,096 characters and titles or calendar names longer than 1,024 characters are truncated with an ellipsis. The feed stops working while the project's workspace is archived.",
     security: [],
     request: { params: calendarFeedTokenParam },
     responses: {
@@ -54,8 +54,12 @@ export const publicCalendarFeed = apiRouter().openapi(
         description: "iCalendar feed",
         content: { "text/calendar": { schema: z.string() } },
       },
-      400: errorResponse("Invalid feed token"),
-      404: errorResponse("Calendar feed not found or revoked"),
+      400: errorResponse(
+        "The token is not 64 lowercase hexadecimal characters",
+      ),
+      404: errorResponse(
+        "No feed with this token, the feed was revoked, or the workspace is archived",
+      ),
     },
   }),
   async (c) => {
@@ -76,7 +80,7 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
       tags: ["Calendar feeds"],
       summary: "List project calendar feeds",
       description:
-        "List secret calendar subscription links. Requires project sharing permission.",
+        "Lists a project's calendar feeds, oldest first, including their secret tokens. The response must not be cached. Requires access to the project and the `project:share` workspace permission.",
       middleware: sharingMiddleware,
       request: { params: calendarFeedProjectParam },
       responses: {
@@ -100,7 +104,7 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
       tags: ["Calendar feeds"],
       summary: "Create a calendar feed",
       description:
-        "Create a calendar subscription matching any selected label, or all project tasks when no labels are selected. Tasks need a start or due date. All-day dates use the supplied time zone. Creating a missing workspace label definition also requires label:create permission.",
+        "Creates a secret calendar feed for a project and returns it with its token. The feed includes the project's tasks that have a start or due date and, when labels are selected, a label with the same name as any selected label. All-day dates use the supplied time zone. A selected task label without a matching workspace label gets one created, which also requires the `label:create` workspace permission. Requires access to the project and the `project:share` workspace permission.",
       middleware: sharingMiddleware,
       request: {
         params: calendarFeedProjectParam,
@@ -112,8 +116,11 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
       responses: {
         201: jsonResponse("Calendar feed created", calendarFeedSchema),
         ...managementErrors,
+        400: errorResponse(
+          "Invalid time zone, more than 100 labels, or labels that are not in the workspace or are being deleted",
+        ),
         403: errorResponse(
-          "No access to the project, missing project:share permission, or missing label:create permission for a new workspace label definition",
+          "No access to the project, missing `project:share` permission, or missing `label:create` permission for a new workspace label",
         ),
       },
     }),
@@ -140,13 +147,18 @@ const calendarFeed = apiRouter<BaseVariables & { workspaceId: string }>()
       tags: ["Calendar feeds"],
       summary: "Revoke a calendar feed",
       description:
-        "Revoke a calendar subscription link, preventing further access through it.",
+        "Revokes a calendar feed by deleting it, so its link stops working immediately. Requires access to the project and the `project:share` workspace permission.",
       middleware: sharingMiddleware,
       request: { params: calendarFeedDeleteParam },
       responses: {
         200: jsonResponse(
           "Calendar feed revoked",
-          z.object({ success: z.boolean() }),
+          z.object({
+            success: z.boolean().openapi({
+              description: "Always true when the feed was revoked.",
+              example: true,
+            }),
+          }),
         ),
         ...managementErrors,
         404: errorResponse("Project or calendar feed not found"),

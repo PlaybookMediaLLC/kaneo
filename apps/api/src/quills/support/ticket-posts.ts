@@ -19,31 +19,62 @@ const createPost = defineQuillsRoute({
   operationId: "createQuillsPostFromTicket",
   summary: "Record a ticket's request as feedback",
   description:
-    "Creates a post by the ticket's requester on a visible board, or with asUpvoteOfPostId adds the requester's vote to a visible post. As for every request that you record for a customer: the requester is the author and first voter and is subscribed as the author, a vote does not subscribe, a person has one vote per post, and the post history and the audit log record you, the requester and the source `ticket`. Needs the create and update actions. 409 when the ticket has no customer requester.",
+    "Records the ticket requester's request as feedback: creates a post authored by the requester on a board the caller can see, or, with `asUpvoteOfPostId`, adds the requester's vote to an existing visible post. The requester comes from the stored ticket and must be a real customer (not a teammate, service or test customer). As for every request recorded for a customer: the requester is the author and first voter and is subscribed as the author, a vote doesn't subscribe, a person has one vote per post, and the post history and the audit log record the caller, the requester and the source `ticket`. The ticket is linked to the post; repeating the call doesn't duplicate the link or the vote. Requires the `create` and `update` permissions. Records a `post.created` or `post.voted` event when something changed.",
   action: "create",
   // Acting for a customer needs update too, as createQuillsPost and addQuillsPostProxyVote do.
   alsoRequires: ["update"],
-  params: z.object({ ticketId: flexibleToTypeIdSchema("ticket") }),
+  params: z.object({
+    ticketId: flexibleToTypeIdSchema("ticket").openapi({
+      description:
+        "Ticket whose requester the feedback is recorded for. Accepts the TypeID or its UUID.",
+      example: "ticket_01m8rxs1h9fk3s7qpjpm85d8v4",
+    }),
+  }),
   body: z
     .object({
-      boardId: flexibleToTypeIdSchema("board").optional(),
-      title: z.string().trim().min(1).max(200).optional(),
-      content: z.string().trim().max(10000).default(""),
-      asUpvoteOfPostId: flexibleToTypeIdSchema("post").optional(),
+      boardId: flexibleToTypeIdSchema("board").optional().openapi({
+        description:
+          "Board for a new post (TypeID or UUID). Required with `title` unless `asUpvoteOfPostId` is sent.",
+        example: "board_01m8ry2xt9fzv9y3wgy5bg3zn6",
+      }),
+      title: z.string().trim().min(1).max(200).optional().openapi({
+        description:
+          "Title of the new post, 1 to 200 characters after trimming. Required with `boardId` unless `asUpvoteOfPostId` is sent.",
+        example: "Export invoices as CSV",
+      }),
+      content: z.string().trim().max(10000).default("").openapi({
+        description:
+          "Body of the new post, up to 10000 characters. Defaults to empty. Ignored with `asUpvoteOfPostId`.",
+        example:
+          "Our finance team needs a CSV export of every invoice each month.",
+      }),
+      asUpvoteOfPostId: flexibleToTypeIdSchema("post").optional().openapi({
+        description:
+          "Existing post to add the requester's vote to instead of creating a post (TypeID or UUID). Takes precedence over `boardId` and `title`.",
+        example: "post_01m8ry2xt9fzv9y3wgy5bg3zn6",
+      }),
     })
     .refine((b) => b.asUpvoteOfPostId || (b.boardId && b.title), {
       message: "Provide boardId and title, or asUpvoteOfPostId",
     }),
   response: z.object({
-    postId: z.string(),
-    created: z.boolean(),
+    postId: z.string().openapi({
+      description: "ID of the post that holds the request (TypeID).",
+      example: "post_01m8ry2xt9fzv9y3wgy5bg3zn6",
+    }),
+    created: z.boolean().openapi({
+      description: "Whether a new post was created (false for a vote).",
+      example: true,
+    }),
     voted: z.boolean().openapi({
-      description: "False when the requester had already voted on the post.",
+      description:
+        "Whether a vote was added to an existing post. False for a new post, or when the requester had already voted on it.",
+      example: false,
     }),
   }),
   responseDescription: "The post that holds the request",
   errors: {
-    404: "Ticket, board or post not found",
+    404: "Ticket not found or deleted, or the board or post is missing or hidden from the caller",
     409: "The ticket has no customer requester",
   },
   event: ({ params, body }, result, raw) =>

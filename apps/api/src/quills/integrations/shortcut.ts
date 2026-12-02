@@ -13,9 +13,13 @@ const saveShortcut = defineQuillsRoute({
   operationId: "saveQuillsShortcutToken",
   summary: "Connect Shortcut with an API token",
   description:
-    "Checks the token with one request to the Shortcut API. The token is stored encrypted and never returned. A rejected token returns 400; an unreachable provider returns 502.",
+    "Checks the token with one request to the Shortcut API. The token is stored encrypted and never returned. A rejected token returns 400; an unreachable provider returns 502. Creates the connection, or replaces the credentials of an existing one (a new installation; event mappings stay). Records an `integration.connected` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ apiToken: z.string().max(200).regex(credentialText) }),
+  body: z.object({
+    apiToken: z.string().max(200).regex(credentialText).openapi({
+      description: "Shortcut API token. Stored encrypted and never returned.",
+    }),
+  }),
   load: async ({ body }) => {
     // Sealing first: without the instance key nothing is sent.
     const secrets = sealCredentials({ apiKey: body.apiToken });

@@ -65,10 +65,18 @@ const fragment = (type: OAuthProviderType) =>
   oauthApp(type).callback === "fragment";
 // The code callback never takes a fragment provider's token: that path has no Origin check.
 const typeParams = z.object({
-  type: z.enum(oauthTypes.filter((type) => !fragment(type)) as Types),
+  type: z.enum(oauthTypes.filter((type) => !fragment(type)) as Types).openapi({
+    description:
+      "Provider key of an OAuth provider that returns a code in the query.",
+    example: "github",
+  }),
 });
 const fragmentParams = z.object({
-  type: z.enum(oauthTypes.filter(fragment) as Types),
+  type: z.enum(oauthTypes.filter(fragment) as Types).openapi({
+    description:
+      "Provider key of an OAuth provider that returns its token in the URL fragment.",
+    example: "trello",
+  }),
 });
 /** Where the provider sends the browser back: the signed callback, or the bridge page. */
 const returnUri = (type: OAuthProviderType) =>
@@ -89,12 +97,29 @@ export async function appCredentials(db: Database, type: string) {
 }
 
 const credentialsView = z.object({
-  configured: z.boolean(),
-  clientId: z.string().nullable(),
-  redirectUri: z.string(),
+  configured: z.boolean().openapi({
+    description:
+      "True when the workspace has saved readable OAuth app credentials for the provider.",
+  }),
+  clientId: z.string().nullable().openapi({
+    description:
+      "Public client ID of the saved OAuth app. Null when none is saved. The client secret, bot token and signing secret are never returned.",
+    example: "Iv23liAbCdEf123456",
+  }),
+  redirectUri: z.string().openapi({
+    description:
+      "Redirect URI to register in the provider's OAuth app: this instance's signed callback, or its bridge page for a provider that returns the token in the URL fragment (Trello).",
+    example:
+      "https://api.example.com/api/quills-public/signed/oauth/github/callback",
+  }),
 });
 
-const typeQuery = z.object({ type: z.enum(oauthTypes) });
+const typeQuery = z.object({
+  type: z.enum(oauthTypes).openapi({
+    description: "Provider key of an OAuth provider.",
+    example: "github",
+  }),
+});
 
 const saveCredentials = defineQuillsRoute({
   method: "put",
@@ -102,20 +127,40 @@ const saveCredentials = defineQuillsRoute({
   operationId: "saveQuillsPlatformCredentials",
   summary: "Save the OAuth app credentials for a provider",
   description:
-    "A provider whose bot posts messages (Discord) also needs the bot token. Slack takes the app's signing secret for the assistant's event hook: a save without `signingSecret` keeps the stored one, and an empty value or null removes it. Secrets are stored encrypted and never returned. Register the returned redirect URI in the provider app.",
+    "Creates or replaces the workspace's OAuth app for a provider, which its connect and token refresh use. A provider whose bot posts messages (Discord) also needs the bot token (400 without it). Slack takes the app's signing secret for the assistant's event hook: a save without `signingSecret` keeps the stored one, and an empty value or null removes it. Secrets are stored encrypted and never returned. Register the returned redirect URI in the provider app. Existing connections are not changed. Records an `integration.platform_credentials_saved` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: typeQuery.extend({
     // Nested: the OAuth client ID is a provider value, not an ID in this workspace.
-    client: z.object({ id: credentialValue, secret: credentialValue }),
-    botToken: credentialValue.optional(),
+    client: z
+      .object({
+        id: credentialValue.openapi({
+          description: "Client ID of the provider's OAuth app.",
+          example: "Iv23liAbCdEf123456",
+        }),
+        secret: credentialValue.openapi({
+          description:
+            "Client secret of the provider's OAuth app. Stored encrypted and never returned.",
+        }),
+      })
+      .openapi({ description: "The provider's OAuth app." }),
+    botToken: credentialValue.optional().openapi({
+      description:
+        "Bot token of the provider app, for a provider whose bot posts messages (Discord; required there). Stored encrypted and never returned.",
+    }),
     // Omitted: keep the stored secret. Empty or null: remove it.
-    signingSecret: z.union([credentialValue, z.literal("")]).nullish(),
+    signingSecret: z
+      .union([credentialValue, z.literal("")])
+      .nullish()
+      .openapi({
+        description:
+          "Slack only: the app's signing secret, which checks the assistant's event hook. Omitted: the stored secret stays. Empty or null: it is removed. Stored encrypted and never returned.",
+      }),
   }),
   response: credentialsView,
   responseDescription: "The masked credentials",
   errors: {
-    403: "Insufficient permission",
-    409: "Set NOTIFICATION_SECRET_ENCRYPTION_KEY first",
+    403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+    409: "The server has no NOTIFICATION_SECRET_ENCRYPTION_KEY, so it cannot store credentials encrypted",
   },
   event: ({ body }) => ({
     type: "integration.platform_credentials_saved",
@@ -175,6 +220,8 @@ const getCredentials = defineQuillsRoute({
   path: "/integration-platform-credentials",
   operationId: "getQuillsPlatformCredentials",
   summary: "Get the masked OAuth app credentials for a provider",
+  description:
+    "Returns whether the workspace saved an OAuth app for the provider, its public client ID and the redirect URI to register in the provider app. Secrets are never returned. Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: typeQuery,
   response: credentialsView,
@@ -196,10 +243,15 @@ const deleteCredentials = defineQuillsRoute({
   operationId: "deleteQuillsPlatformCredentials",
   summary: "Delete the OAuth app credentials for a provider",
   description:
-    "The connection stays. Without credentials it cannot reconnect, and Discord cannot post.",
+    "Deletes the workspace's OAuth app for the provider. The connection stays. Without credentials it cannot reconnect, and Discord cannot post. Records an `integration.platform_credentials_deleted` event when something was deleted. Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: typeQuery,
-  response: z.object({ changed: z.boolean() }),
+  response: z.object({
+    changed: z.boolean().openapi({
+      description:
+        "True when credentials were deleted; false when none were saved.",
+    }),
+  }),
   responseDescription: "Whether credentials were deleted",
   event: ({ query }, result) =>
     result.changed && {
@@ -248,10 +300,22 @@ const connectRoute = (type: (typeof oauthTypes)[number]) =>
     path: `/oauth/${type}/connect`,
     operationId: `startQuills${type[0]!.toUpperCase()}${type.slice(1)}OAuthConnect`,
     summary: `Start the ${oauthProvider(type)!.name} OAuth connection`,
-    description:
-      "Returns the provider's authorization URL. Open it in the same browser session: the state expires after ten minutes, is bound to the caller and this workspace, and works once.",
+    description: [
+      `Returns the ${oauthProvider(type)!.name} authorization URL. Open it in the same browser session: the state expires after ten minutes, is bound to the caller and this workspace, and works once.`,
+      oauthApp(type).connectFields &&
+        "The connect fields, sent as query values, are signed into the state and checked again by the callback.",
+      `${oauthProvider(type)!.name} then sends the browser back to ${fragment(type) ? "the bridge page, which posts the token to the callback" : "the signed callback"}, which connects as the caller. Reconnecting replaces the stored tokens and keeps the mappings.`,
+      "Nothing is stored or recorded by this request. Requires the `manage_settings` permission and saved OAuth app credentials for the provider.",
+    ]
+      .filter(Boolean)
+      .join(" "),
     action: "manage_settings",
-    response: z.object({ authorizeUrl: z.string() }),
+    response: z.object({
+      authorizeUrl: z.string().openapi({
+        description:
+          "Provider authorization URL with a signed state. Open it in the caller's browser.",
+      }),
+    }),
     responseDescription: "The provider authorization URL",
   }) as const;
 
@@ -259,7 +323,10 @@ const connectRoute = (type: (typeof oauthTypes)[number]) =>
 const startConnect = (type: (typeof oauthTypes)[number]) =>
   defineQuillsRoute({
     ...connectRoute(type),
-    errors: { 403: "Insufficient permission", 409: "No OAuth app credentials" },
+    errors: {
+      403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+      409: "No OAuth app credentials are saved for this provider, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY",
+    },
     handler: ({ db, actor }) => authorization(db, actor, type, {}),
   });
 /** The connect route of a provider with connect fields: they are query values, and the state carries them. */
@@ -272,8 +339,8 @@ const startConnectWithFields = (
     query: connectQuery(fields),
     errors: {
       400: "A connect field is missing or not valid",
-      403: "Insufficient permission",
-      409: "No OAuth app credentials",
+      403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+      409: "No OAuth app credentials are saved for this provider, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY",
     },
     handler: ({ db, actor, query }) => authorization(db, actor, type, query),
   });
@@ -302,8 +369,15 @@ async function teammate(db: Database, userId: string) {
 }
 
 const callbackResult = z.object({
-  status: z.enum(["connected", "already_used"]),
-  integration: integrationSummary.nullable(),
+  status: z.enum(["connected", "already_used"]).openapi({
+    description:
+      "`connected`: the connection was created or replaced. `already_used`: this state was used before, so nothing changed.",
+    example: "connected",
+  }),
+  integration: integrationSummary.nullable().openapi({
+    description:
+      "The connection, without its tokens. Null when `status` is `already_used`.",
+  }),
 });
 /** Both callbacks, after the exchange: seal the tokens and connect as the teammate who started it. */
 const completion = {
@@ -370,20 +444,30 @@ const callback = defineQuillsRoute({
   operationId: "completeQuillsOAuthConnect",
   summary: "Complete an OAuth connection",
   description:
-    "The provider redirects the browser here. The signed state must be unexpired, unused, for this provider and for the signed-in account, which must still hold quills:manage_settings in the state's workspace.",
+    "The provider redirects the browser here. The signed state must be unexpired, unused, for this provider and for the signed-in account (its session cookie; an API key never completes a connect), which must still hold the `manage_settings` permission in the state's workspace. Exchanges the code with the provider, stores the tokens encrypted, and connects as that teammate: a connected provider gets its tokens replaced and keeps its mappings. Records an `integration.connected` event. A browser navigation gets a 303 redirect to the web app's result page instead of JSON, also when it fails.",
   action: "manage_settings",
   params: typeParams,
   query: z.object({
-    state: z.string().min(1).max(2048),
-    code: z.string().min(1).max(2048).optional(),
-    error: z.string().max(200).optional(),
+    state: z.string().min(1).max(2048).openapi({
+      description:
+        "Signed state from the authorization URL of `startQuills<Provider>OAuthConnect`.",
+    }),
+    code: z.string().min(1).max(2048).optional().openapi({
+      description:
+        "Authorization code from the provider. Missing when access was not granted (400).",
+    }),
+    error: z.string().max(200).optional().openapi({
+      description:
+        "Provider error code, such as `access_denied`, when access was not granted. Not shown to the caller.",
+      example: "access_denied",
+    }),
   }),
   response: callbackResult,
   responseDescription: "The connection without its tokens",
   errors: {
-    400: "The provider did not grant access, or rejected the code",
-    403: "The account no longer manages Albus settings",
-    409: "No OAuth app credentials, or the provider rejected the credentials",
+    400: "The provider did not grant access, or rejected the code or the connect fields",
+    403: "The signed-in account no longer holds the manage_settings permission in the state's workspace",
+    409: "No OAuth app credentials are saved, the provider rejected them, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY",
     502: "The provider could not be reached",
   },
   prepare: async ({ db, params, query, located }) => {
@@ -422,7 +506,12 @@ const fragmentState: SignedVerifier = {
     return oauthState.locate(request);
   },
 };
-const stateQuery = z.object({ state: z.string().min(1).max(2048) });
+const stateQuery = z.object({
+  state: z.string().min(1).max(2048).openapi({
+    description:
+      "Signed state from the authorization URL of the provider's connect route.",
+  }),
+});
 
 const bridge = defineQuillsRoute({
   audience: "signed",
@@ -453,17 +542,22 @@ const fragmentCallback = defineQuillsRoute({
   operationId: "completeQuillsOAuthFragmentConnect",
   summary: "Complete an OAuth connection with a token from the URL fragment",
   description:
-    'The bridge page posts the JSON body `{ "token": "…" }` (at most 2,048 characters) here. `Origin` must be this API\'s origin. The signed state in the query must be unexpired, unused, for this provider and for the signed-in account, which must still hold quills:manage_settings in the state\'s workspace. The provider checks the token before it is stored; it is never returned.',
+    'The bridge page posts the JSON body `{ "token": "…" }` here. `Origin` must be this API\'s origin, and `Sec-Fetch-Site`, when sent, must be `same-origin` (401 otherwise). The signed state in the query must be unexpired, unused, for this provider and for the signed-in account, which must still hold the `manage_settings` permission in the state\'s workspace. The provider checks the token before it is stored encrypted; it is never returned. Connects as that teammate: a connected provider gets its token replaced and keeps its mappings. Records an `integration.connected` event.',
   action: "manage_settings",
   params: fragmentParams,
   query: stateQuery,
-  body: z.object({ token: z.string().min(1).max(2048) }),
+  body: z.object({
+    token: z.string().min(1).max(2048).openapi({
+      description:
+        "Token that the provider put in the URL fragment. Checked with the provider, stored encrypted and never returned.",
+    }),
+  }),
   response: callbackResult,
   responseDescription: "The connection without its tokens",
   errors: {
     400: "The body is not a valid token, or the provider rejected the token",
-    403: "The account no longer manages Albus settings",
-    409: "No OAuth app credentials, or the provider rejected the credentials",
+    403: "The signed-in account no longer holds the manage_settings permission in the state's workspace",
+    409: "No OAuth app credentials are saved, the provider rejected them, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY",
     502: "The provider could not be reached",
   },
   prepare: async ({ db, params, body, located }) => {
@@ -602,7 +696,7 @@ const listDestinations = defineQuillsRoute({
   operationId: "listQuillsIntegrationDestinations",
   summary: "List the channels an OAuth connection can send to",
   description:
-    "The provider's destinations (for example repositories, projects or channels), at most 200. A provider with more than one kind takes `kind`; a child kind also takes `parent`, which must be a destination of the parent kind. Calls the provider.",
+    "Lists the provider's destinations (for example repositories, projects or channels) that the connection can reach, at most 200, in the provider's order. A provider with more than one kind takes `kind`; a child kind also takes `parent`, which must be a destination of the parent kind. Calls the provider with no database transaction open; a refreshed access token is stored. Only for an active OAuth or Azure DevOps connection. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   query: z.object({
@@ -610,7 +704,12 @@ const listDestinations = defineQuillsRoute({
       .string()
       .max(40)
       .regex(/^[a-z][a-z0-9_-]*$/)
-      .optional(),
+      .optional()
+      .openapi({
+        description:
+          "Destination kind, for a provider with more than one: `space` or `list` (ClickUp), `project` or `work-item-type` (Azure DevOps), `project` or `issue-type` (Jira), `team` or `channel` (Microsoft Teams), `board` or `list` (Trello). Omitted: the provider's default kind.",
+        example: "list",
+      }),
     // A provider ID or name (an Azure DevOps project name has spaces). The route checks it against the parent list.
     parent: z
       .string()
@@ -618,17 +717,36 @@ const listDestinations = defineQuillsRoute({
       .max(200)
       .regex(/^[^/\\?#%]+$/)
       .refine((value) => !/\p{Cc}/u.test(value), "No control characters")
-      .optional(),
+      .optional()
+      .openapi({
+        description:
+          "ID of the parent destination (an Azure DevOps project name), for a child kind only: for example the Trello board whose lists to return. Required for a child kind and refused otherwise.",
+        example: "5f2a8c1b4e6d7a9b0c1d2e3f",
+      }),
   }),
   response: z.object({
-    destinations: z.array(z.object({ id: z.string(), name: z.string() })),
+    destinations: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description:
+              "Destination ID in the provider. Use it as a channel target or as `parent`.",
+            example: "C08ABCD1234",
+          }),
+          name: z.string().openapi({
+            description: "Display name of the destination.",
+            example: "#product-feedback",
+          }),
+        }),
+      )
+      .openapi({ description: "Destinations, at most 200." }),
   }),
   responseDescription: "Destinations, in the provider's order",
   errors: {
-    400: "Unknown kind, or a missing or unexpected parent",
-    403: "Insufficient permission",
-    404: "Integration or parent destination not found",
-    409: "Reconnect the integration",
+    400: "The provider has no destinations of this kind, or `parent` is missing for a child kind or sent for another kind",
+    403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+    404: "No active OAuth or Azure DevOps integration with this ID, or `parent` is not one of the connection's destinations",
+    409: "The saved credentials cannot be read or were refused; reconnect the integration",
     502: "The provider could not be reached",
   },
   prepare: async ({ db, params, query }) => {
@@ -694,29 +812,57 @@ const searchItems = defineQuillsRoute({
   operationId: "searchQuillsExternalItems",
   summary: "Search issues in a repository or project of an OAuth connection",
   description:
-    "At most 20 results, only in a repository or project that is one of the integration's channels. Search qualifiers are ignored. Calls the provider. Only for a provider with item search; 409 otherwise.",
+    "Searches issues to link to a post: at most 20 results, only in a repository or project that is one of the integration's channels. Search qualifiers are ignored. Calls the provider with no database transaction open; a refreshed access token is stored. Only for a provider with item search (GitHub, GitLab); 409 otherwise. Requires the `update` permission.",
   // Linking a post to an issue is an update; viewers do not search the connected account.
   action: "update",
   params: integrationParams,
   query: z.object({
-    target: z.string().regex(/^[A-Za-z0-9_.:-]{1,100}$/),
-    query: z.string().trim().min(1).max(200),
+    target: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,100}$/)
+      .openapi({
+        description:
+          "Channel of this integration to search in: a GitHub repository as `owner:repo`, or a GitLab project ID.",
+        example: "acme:roadmap",
+      }),
+    query: z.string().trim().min(1).max(200).openapi({
+      description:
+        "Search words. Words with a colon (provider qualifiers such as `is:open`) are dropped.",
+      example: "csv export",
+    }),
   }),
   response: z.object({
-    items: z.array(
-      z.object({
-        externalId: z.string(),
-        title: z.string(),
-        url: z.string().nullable(),
-        state: z.string(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          externalId: z.string().openapi({
+            description:
+              "Issue ID in the provider: `owner/repo#number` for GitHub, `projectId#iid` for GitLab.",
+            example: "acme/roadmap#142",
+          }),
+          title: z.string().openapi({
+            description: "Issue title.",
+            example: "Export boards to CSV",
+          }),
+          url: z.string().nullable().openapi({
+            description:
+              "Link to the issue in the provider. Null when unknown.",
+            example: "https://github.com/acme/roadmap/issues/142",
+          }),
+          state: z.string().openapi({
+            description:
+              "Issue state as the provider integration reports it: `Open` or `Closed` for GitHub, `opened` or `closed` for GitLab.",
+            example: "Open",
+          }),
+        }),
+      )
+      .openapi({ description: "Matching issues, at most 20." }),
   }),
   responseDescription: "Matching issues",
   errors: {
-    403: "Insufficient permission",
-    404: "Integration or channel not found",
-    409: "Reconnect the integration, or it has no item search",
+    403: "The caller lacks the update permission, or the API key lacks its scope",
+    404: "No active OAuth or Azure DevOps integration with this ID, or `target` is not one of its channels",
+    409: "The saved credentials cannot be read or were refused (reconnect), or the provider has no item search",
     502: "The provider could not be reached",
   },
   prepare: async ({ db, params, query }) => {

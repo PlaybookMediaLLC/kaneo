@@ -7,13 +7,21 @@ import { requireWorkspaceEntitlement } from "../framework/platform-reads";
 // The "Powered by" badge on the portal, widget and branded mail. Hiding it is a paid feature,
 // as in the source; showing it again is always allowed. The public read waits for the portal audience.
 
-const flag = z.object({ showPoweredBy: z.boolean() });
+const flag = z.object({
+  showPoweredBy: z.boolean().openapi({
+    description:
+      'Whether the "Powered by" badge shows on the portal, the widget and branded email',
+    example: true,
+  }),
+});
 
 const read = defineQuillsRoute({
   method: "get",
   path: "/operations/powered-by",
   operationId: "getQuillsPoweredBy",
   summary: 'Get whether the "Powered by" badge shows',
+  description:
+    'Returns whether the "Powered by" badge shows on the portal, the widget and branded email. Requires the `read` permission.',
   action: "read",
   response: flag,
   responseDescription: "The badge setting",
@@ -33,7 +41,7 @@ const update = defineQuillsRoute({
   operationId: "setQuillsPoweredBy",
   summary: 'Show or hide the "Powered by" badge',
   description:
-    "Hiding the badge returns 402 when the workspace's cloud plan is not active.",
+    'Shows or hides the "Powered by" badge on the portal, the widget and branded email. Hiding the badge returns 402 when the workspace\'s cloud plan is not active; showing it is always allowed. Requires the `manage_settings` permission. Records a `settings.powered_by_updated` event.',
   action: "manage_settings",
   body: flag,
   load: async ({ body, workspaceId }) => {

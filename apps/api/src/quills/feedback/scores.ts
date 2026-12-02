@@ -8,13 +8,11 @@ import { findPost, loadProjects } from "./visibility";
 
 // RICE inputs of a post (RFC 0003, D5). The table checks the same bounds.
 const score = z.object({
-  reach: z
-    .number()
-    .int()
-    .min(0)
-    .max(2147483647)
-    .nullable()
-    .openapi({ description: "People or events in a period" }),
+  reach: z.number().int().min(0).max(2147483647).nullable().openapi({
+    description:
+      "Reach: people or events affected in a period, 0 or more. Null clears it.",
+    example: 1200,
+  }),
   impact: z
     .union([
       z.literal(0.25),
@@ -25,21 +23,19 @@ const score = z.object({
     ])
     .nullable()
     .openapi({
-      description: "0.25 minimal, 0.5 low, 1 medium, 2 high, 3 massive",
+      description:
+        "Impact on each person reached: 0.25 minimal, 0.5 low, 1 medium, 2 high, 3 massive. Null clears it.",
+      example: 2,
     }),
-  confidence: z
-    .number()
-    .int()
-    .min(0)
-    .max(100)
-    .nullable()
-    .openapi({ description: "Percent" }),
-  effort: z
-    .number()
-    .min(0.01)
-    .max(10000)
-    .nullable()
-    .openapi({ description: "Person-weeks" }),
+  confidence: z.number().int().min(0).max(100).nullable().openapi({
+    description:
+      "Confidence in the estimates, as a whole percent from 0 to 100. Null clears it.",
+    example: 80,
+  }),
+  effort: z.number().min(0.01).max(10000).nullable().openapi({
+    description: "Effort in person-weeks, from 0.01 to 10,000. Null clears it.",
+    example: 3,
+  }),
 });
 
 const setScore = defineQuillsRoute({
@@ -48,13 +44,18 @@ const setScore = defineQuillsRoute({
   operationId: "setQuillsPostScore",
   summary: "Set a post's RICE inputs",
   description:
-    "Desired state: send all four inputs. Null clears one. The response has the score with its RICE value.",
+    "Sets the four RICE inputs (reach, impact, confidence, effort) of a post. Desired state: send all four; null clears one. The response is the updated post, whose score includes its RICE value. Requires the `quills:update` permission and a post the caller can see. Records a `post.scored` event.",
   action: "update",
-  params: z.object({ postId: flexibleToTypeIdSchema("post") }),
+  params: z.object({
+    postId: flexibleToTypeIdSchema("post").openapi({
+      description: "ID of the post to score",
+      example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   body: score,
   response: postSchema,
   responseDescription: "Updated post",
-  errors: { 404: "Post not found" },
+  errors: { 404: "No post with this ID that the caller can see" },
   event: ({ params }) => ({
     type: "post.scored",
     entityType: "post",

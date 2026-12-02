@@ -9,7 +9,9 @@ const listJobs = defineQuillsRoute({
   method: "get",
   path: "/jobs",
   operationId: "listQuillsJobs",
-  summary: "List recent Albus jobs",
+  summary: "List recent background jobs",
+  description:
+    "Lists the workspace's background jobs (event delivery, workflow runs, webhooks, mail, notifications, domain checks, wipes, transfers and AI work), newest first. Pages with `before`: pass the previous page's `nextCursor`. Job payloads are never returned. Finished jobs are pruned after the job retention period (7 days by default). Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: z.object({
     before: z
@@ -17,25 +19,65 @@ const listJobs = defineQuillsRoute({
       .max(19)
       .regex(/^\d+$/)
       .refine((value) => value.length < 19 || value <= "9223372036854775807")
-      .optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+      .optional()
+      .openapi({
+        description:
+          "A cursor: only jobs queued before the job with this internal `id` are listed. Pass the previous page's `nextCursor`; leave it out for the first page.",
+        example: "1042",
+      }),
+    limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+      description: "The maximum number of jobs to return. Default 50.",
+      example: 50,
+    }),
   }),
   response: z.object({
-    jobs: z.array(
-      z.object({
-        id: z.string(),
-        jobId: z.string(),
-        queue: z.string(),
-        status: z.string(),
-        attempts: z.number(),
-        maxAttempts: z.number(),
-        lastError: z.string().nullable(),
-      }),
-    ),
-    nextCursor: z.string().nullable(),
+    jobs: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description:
+              "The job's internal sequence number, a decimal string that grows in queue order. Use it as a `before` cursor.",
+            example: "1042",
+          }),
+          jobId: z.string().openapi({
+            description:
+              "The job ID, stable across attempts. Pass it to `retryQuillsJob`.",
+            example: "job_01m8rxfrbhfzr9r8468n432v52",
+          }),
+          queue: z.string().openapi({
+            description:
+              "The queue that names the job's handler, such as event delivery, mail or webhooks.",
+          }),
+          status: z.string().openapi({
+            description:
+              "`pending`: waiting to run. `running`: claimed by a worker. `succeeded`: finished. `failed`: out of attempts or failed for good; `lastError` says why.",
+            example: "failed",
+          }),
+          attempts: z.number().openapi({
+            description: "How many times a worker has claimed the job.",
+            example: 3,
+          }),
+          maxAttempts: z.number().openapi({
+            description:
+              "How many attempts the job gets before it fails. 1: at most once.",
+            example: 3,
+          }),
+          lastError: z.string().nullable().openapi({
+            description:
+              "The error from the most recent failed attempt. Null when none is recorded; a manual retry clears it.",
+            example: "Webhook endpoint answered 500",
+          }),
+        }),
+      )
+      .openapi({ description: "One page of jobs, most recently queued first" }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "The `before` value for the next page. Null on the last page.",
+      example: "993",
+    }),
   }),
-  responseDescription: "Recent jobs",
-  errors: { 403: "Insufficient permission" },
+  responseDescription: "Recent jobs, newest first",
+  errors: { 403: "The caller lacks the `manage_settings` permission" },
   handler: async ({ db, query: { before, limit } }) => {
     const rows = await db
       .select({
@@ -62,14 +104,26 @@ const retryJob = defineQuillsRoute({
   method: "post",
   path: "/jobs/{jobId}/retry",
   operationId: "retryQuillsJob",
-  summary: "Retry a failed Albus job",
+  summary: "Retry a failed event delivery job",
+  description:
+    "Puts a failed event delivery job back in the queue to run now, with its attempts reset to 0 and its last error cleared. Only failed jobs of the event delivery queue can be retried. The worker then processes the event again; follow-up jobs that it already queued are not queued twice. Writes a `job.retried` audit entry. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  params: z.object({ jobId: z.string().min(1).max(200) }),
-  response: z.object({ retried: z.boolean() }),
+  params: z.object({
+    jobId: z.string().min(1).max(200).openapi({
+      description: "The job ID (`jobId` in the job list).",
+      example: "job_01m8rxfrbhfzr9r8468n432v52",
+    }),
+  }),
+  response: z.object({
+    retried: z.boolean().openapi({
+      description: "Always true: the job is pending again.",
+      example: true,
+    }),
+  }),
   responseDescription: "Job queued",
   errors: {
-    403: "Insufficient permission",
-    409: "Job is not a failed registered job",
+    403: "The caller lacks the `manage_settings` permission",
+    409: "No failed event delivery job has this ID in the workspace",
   },
   event: {
     none: "A retry records an audit entry only; job.retried is not in the event catalogue.",

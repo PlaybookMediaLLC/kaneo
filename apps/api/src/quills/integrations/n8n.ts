@@ -18,7 +18,7 @@ const saveN8n = defineQuillsRoute({
   operationId: "saveQuillsN8nWebhook",
   summary: "Connect n8n with a workflow webhook URL",
   description:
-    "The URL must resolve to a public address and carry no credentials. It is stored encrypted and never returned. Nothing is sent when it is saved.",
+    "The URL must resolve to a public address and carry no credentials. It is stored encrypted and never returned. Nothing is sent when it is saved. Creates the connection, or replaces the credentials of an existing one (a new installation; event mappings stay). Records an `integration.connected` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: webhookBody,
   // DNS runs after the permission checks and outside the transaction.

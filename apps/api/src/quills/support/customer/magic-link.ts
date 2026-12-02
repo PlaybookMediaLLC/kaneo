@@ -35,13 +35,28 @@ const invalidLink = () =>
     message: "This request link has expired or been revoked",
   });
 
+const tokenDescription =
+  "Signed request-link token from a support email or a link a teammate created, 20 to 512 characters. It names one conversation and its customer, belongs to this workspace, and works until it expires or a teammate revokes it.";
+const tokenExample =
+  "rl1.ZmFrZS1yZXF1ZXN0LWxpbmstcGF5bG9hZA.ZmFrZS1zaWduYXR1cmU";
+
 const tokenParams = z.object({
-  token: z.string().min(20).max(512),
+  token: z.string().min(20).max(512).openapi({
+    description: tokenDescription,
+    example: tokenExample,
+  }),
 });
 
 const linkFileParams = z.object({
-  token: z.string().min(20).max(512),
-  fileId: flexibleToTypeIdSchema("file"),
+  token: z.string().min(20).max(512).openapi({
+    description: tokenDescription,
+    example: tokenExample,
+  }),
+  fileId: flexibleToTypeIdSchema("file").openapi({
+    description:
+      "File ID, from a message's `attachments[].fileId`. Accepts the TypeID or its UUID.",
+    example: "file_01m8rzbs0tfk1asn0bv9at97rj",
+  }),
 });
 
 async function resolveMagicLinkConversation(
@@ -95,35 +110,110 @@ async function resolveMagicLinkConversation(
   return { link, conversation, claims };
 }
 
-const magicLinkMessageSchema = z.object({
-  id: z.string(),
-  fromVisitor: z.boolean(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  authorName: z.string().nullable(),
-  content: z.string(),
-  attachments: z.array(
-    z.object({
-      fileId: z.string().nullable(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
-      inline: z.boolean().optional(),
-      downloadPath: z.string().nullable(),
+const magicLinkMessageSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Message ID.",
+      example: "conversation_msg_01m8rzbs0tfk1asn07n6kkzr8g",
     }),
-  ),
-  createdAt: responseTimestamp,
-});
+    fromVisitor: z.boolean().openapi({
+      description: "Whether the customer wrote the message.",
+      example: false,
+    }),
+    senderType: z.enum(conversationMessages.senderType.enumValues).openapi({
+      description:
+        "Who wrote the message. `visitor`: the customer; `agent`: a teammate or the AI assistant; `system`: an automatic notice.",
+      example: "agent",
+    }),
+    authorName: z.string().nullable().openapi({
+      description:
+        "Display name of the author. Null when none is known, for example for a notice.",
+      example: "Dana Whitfield",
+    }),
+    content: z.string().openapi({
+      description: "Message text, as plain text.",
+      example:
+        "I've reset the password on the account. Please try signing in again.",
+    }),
+    attachments: z
+      .array(
+        z.object({
+          fileId: z.string().nullable().openapi({
+            description:
+              "ID of the file. Null for older attachments and inline images that have no file record; those can't be downloaded.",
+            example: "file_01m8rzbs0tfk1asn0bv9at97rj",
+          }),
+          name: z.string().openapi({
+            description: "File name.",
+            example: "invoice-2026-03.pdf",
+          }),
+          contentType: z.string().openapi({
+            description: "MIME type of the file.",
+            example: "application/pdf",
+          }),
+          size: z.number().openapi({
+            description: "File size in bytes.",
+            example: 48213,
+          }),
+          inline: z.boolean().optional().openapi({
+            description:
+              "Whether the file is shown inside the message body, such as an image in an email. Absent when not set.",
+            example: false,
+          }),
+          downloadPath: z.string().nullable().openapi({
+            description:
+              "Path of this attachment's download route under this link (`GET .../request-link/{token}/files/{fileId}`), relative to the API origin. Null when `fileId` is null.",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Files attached to the message, in the order they were attached.",
+      }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the message was written, in ISO 8601 UTC.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+  })
+  .openapi({
+    description: "A customer-visible message of the linked conversation.",
+  });
 
 const magicLinkViewSchema = z.object({
-  workspaceName: z.string(),
-  conversation: z.object({
-    id: z.string(),
-    subject: z.string().nullable(),
-    status: z.enum(conversations.status.enumValues),
-    createdAt: responseTimestamp,
-    updatedAt: nullableResponseTimestamp,
+  workspaceName: z.string().openapi({
+    description: "Name of the workspace, or `Support` when none is set.",
+    example: "Acme Support",
   }),
-  messages: z.array(magicLinkMessageSchema),
+  conversation: z
+    .object({
+      id: z.string().openapi({
+        description: "Conversation ID.",
+        example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+      }),
+      subject: z.string().nullable().openapi({
+        description: "Subject of the conversation. Null when it has none.",
+        example: "I can't sign in after resetting my password",
+      }),
+      status: z.enum(conversations.status.enumValues).openapi({
+        description:
+          "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
+        example: "open",
+      }),
+      createdAt: responseTimestamp.openapi({
+        description: "Time the conversation was created, in ISO 8601 UTC.",
+        example: "2026-03-14T09:02:11.000Z",
+      }),
+      updatedAt: nullableResponseTimestamp.openapi({
+        description:
+          "Time the conversation last changed, in ISO 8601 UTC. Null when it hasn't changed since it was created.",
+        example: "2026-03-14T09:26:53.000Z",
+      }),
+    })
+    .openapi({ description: "The conversation the link names." }),
+  messages: z.array(magicLinkMessageSchema).openapi({
+    description:
+      "Customer-visible messages of the conversation, oldest first, up to the first 200.",
+  }),
 });
 
 /**
@@ -138,7 +228,7 @@ const getByMagicLink = defineQuillsRoute({
   operationId: "getQuillsRequestByMagicLink",
   summary: "Read a single support request via its signed magic link",
   description:
-    "Strictly scoped to the single conversation bound to the token. Internal notes, scheduled/recalled drafts, and other customer requests are never exposed. Read-only so email link scanners cannot consume the link.",
+    "Returns the one conversation a request link names, with its customer-visible messages, for a customer without a portal account. Internal notes, scheduled or recalled messages and the customer's other requests never appear. Read-only, so an email link scanner can't use up or change anything. Anyone with the link may call it: the token is the credential. A token of another workspace, an expired or revoked link, or a blocked customer answers 404. The response is never cached. Limited to 60 attempts per minute per client IP address, failed ones included (429).",
   action: "read",
   cacheControl: "no-store",
   rateLimit: { limit: 60, windowSeconds: 60 },
@@ -146,7 +236,9 @@ const getByMagicLink = defineQuillsRoute({
   response: magicLinkViewSchema,
   responseDescription:
     "The bound conversation and its customer-visible messages",
-  errors: { 404: "Invalid, expired, or revoked request link" },
+  errors: {
+    404: "Request link invalid, expired or revoked, or its customer is blocked",
+  },
   handler: async ({ db, workspaceId, params }) => {
     const { conversation } = await resolveMagicLinkConversation(
       db,
@@ -218,7 +310,7 @@ const replyByMagicLink = defineQuillsRoute({
   operationId: "replyQuillsRequestByMagicLink",
   summary: "Reply to a single support request via its signed magic link",
   description:
-    "Appends a customer reply to the single conversation bound to the token without requiring a portal password. Rate-limited per IP.",
+    "Adds a reply from the customer to the one conversation a request link names, with no sign-in. The reply reopens a closed or snoozed conversation unless it ended as spam, and returns it to the team's inbox. Not idempotent: each call adds a message. Records a `message.created` event. Anyone with the link may call it: the token is the credential. A token of another workspace, an expired or revoked link, or a blocked customer answers 404. Limited to 20 attempts per 10 minutes per client IP address, failed ones included (429).",
   action: "create",
   rateLimit: { limit: 20, windowSeconds: 600 },
   params: tokenParams,
@@ -228,8 +320,8 @@ const replyByMagicLink = defineQuillsRoute({
   }),
   responseDescription: "The created customer reply",
   errors: {
-    404: "Invalid, expired, or revoked request link",
-    429: "Too many replies; try again shortly",
+    404: "Request link invalid, expired or revoked, or its customer is blocked",
+    429: "Too many replies from this IP address; try again later",
   },
   event: (_input, result, raw) => ({
     type: "message.created",
@@ -319,7 +411,7 @@ const downloadMagicLinkFile = defineQuillsRoute({
   operationId: "downloadQuillsRequestLinkFile",
   summary: "Download an attachment from a magic-link request",
   description:
-    "Strictly scoped to live, customer-visible, sent messages on the single conversation bound to the token.",
+    "Redirects (302) to a short-lived signed download URL for a file attached to a customer-visible message of the conversation a request link names. Files of internal notes, of deleted messages and of other conversations answer 404. The URL opens images inline and downloads other files; the redirect itself isn't cached. Anyone with the link may call it: the token is the credential. Limited to 60 attempts per minute per client IP address, failed ones included (429).",
   action: "read",
   rateLimit: { limit: 60, windowSeconds: 60 },
   params: linkFileParams,
@@ -329,7 +421,9 @@ const downloadMagicLinkFile = defineQuillsRoute({
     contentType: z.string(),
   }),
   responseDescription: "Redirect to a short-lived signed download URL",
-  errors: { 404: "File or request link not found" },
+  errors: {
+    404: "File not found, or request link invalid, expired or revoked, or its customer is blocked",
+  },
   handler: async ({ db, workspaceId, params }) => {
     const { conversation } = await resolveMagicLinkConversation(
       db,

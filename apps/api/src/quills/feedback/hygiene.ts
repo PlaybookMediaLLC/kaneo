@@ -136,30 +136,66 @@ const findSimilar = defineQuillsRoute({
   method: "get",
   path: "/posts/similar",
   operationId: "findQuillsSimilarPosts",
-  summary:
-    "Find similar feedback posts using hybrid FTS + trigram matching (no AI required)",
+  summary: "Find posts similar to a text, without AI",
   description:
-    "Works out of the box with zero AI provider configured by combining PostgreSQL full-text search and pg_trgm similarity over visible live posts.",
+    "Finds possible duplicates of a text among live, unmerged posts that the caller can see, by combining PostgreSQL full-text search (English) and trigram similarity on titles. Needs no AI provider. A post matches when the text search matches, its title contains the text, or its title similarity passes a fixed threshold. Sorted by `similarity`, then by votes. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    q: z.string().trim().min(2).max(200),
-    boardId: flexibleToTypeIdSchema("board").optional(),
-    excludePostId: flexibleToTypeIdSchema("post").optional(),
-    limit: pagingNumber(1, 20, 8),
+    q: z.string().trim().min(2).max(200).openapi({
+      description:
+        "Text to compare, such as the title of a new request. Leading and trailing spaces are removed.",
+      example: "export reports to csv",
+    }),
+    boardId: flexibleToTypeIdSchema("board").optional().openapi({
+      description: "Only posts on this board",
+      example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    excludePostId: flexibleToTypeIdSchema("post").optional().openapi({
+      description: "A post to leave out, such as the post being edited",
+      example: "post_03m8n0q4s6v9w1x3y5z7a9b2c4",
+    }),
+    limit: pagingNumber(1, 20, 8).openapi({
+      description: "Maximum number of posts to return",
+      example: 8,
+    }),
   }),
   load: loadProjects,
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        boardId: z.string(),
-        boardName: z.string(),
-        statusName: z.string().nullable(),
-        voteCount: z.number(),
-        similarity: z.number(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_06q1r3t7w9y2z4a6b8c0d2e5f7",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Export reports as CSV",
+          }),
+          boardId: z.string().openapi({
+            description: "ID of the post's board",
+            example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          boardName: z.string().openapi({
+            description: "Name of the post's board",
+            example: "Feature requests",
+          }),
+          statusName: z.string().nullable().openapi({
+            description: "Name of the post's status, or null when it has none",
+            example: "Planned",
+          }),
+          voteCount: z.number().openapi({
+            description: "Number of votes on the post",
+            example: 18,
+          }),
+          similarity: z.number().openapi({
+            description:
+              "Relevance score, higher is closer, rounded to three decimals. It weighs the text-search rank, word similarity and title similarity; it has no fixed maximum and compares only within one response.",
+            example: 1.284,
+          }),
+        }),
+      )
+      .openapi({ description: "Similar posts, best match first" }),
   }),
   responseDescription: "Candidate duplicate/similar posts ranked best first",
   handler: async ({ db, query, loaded: projects }) => {
@@ -215,31 +251,85 @@ const findSimilar = defineQuillsRoute({
   },
 });
 
+const itemId = z.string().openapi({
+  description: "Post ID",
+  example: "post_06q1r3t7w9y2z4a6b8c0d2e5f7",
+});
+const itemTitle = z
+  .string()
+  .openapi({ description: "Post title", example: "Export reports as CSV" });
+const itemBoardId = z.string().openapi({
+  description: "ID of the post's board",
+  example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+});
+const itemVoteCount = z.number().openapi({
+  description: "Number of votes on the post",
+  example: 18,
+});
+
 const hygieneItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  boardId: z.string(),
-  boardName: z.string(),
-  statusName: z.string().nullable(),
-  voteCount: z.number(),
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
-  firstTeamResponseAt: nullableResponseTimestamp,
-  ackDueAt: nullableResponseTimestamp,
-  voteBurstFlaggedAt: nullableResponseTimestamp,
-  voteBurstCount: z.number(),
+  id: itemId,
+  title: itemTitle,
+  boardId: itemBoardId,
+  boardName: z.string().openapi({
+    description: "Name of the post's board",
+    example: "Feature requests",
+  }),
+  statusName: z.string().nullable().openapi({
+    description: "Name of the post's status, or null when it has none",
+    example: "Under review",
+  }),
+  voteCount: itemVoteCount,
+  createdAt: responseTimestamp.openapi({
+    description: "When the post was created",
+    example: "2026-09-02T08:12:30.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the post was last changed",
+    example: "2026-09-20T17:45:00.000Z",
+  }),
+  firstTeamResponseAt: nullableResponseTimestamp.openapi({
+    description:
+      "When a teammate first posted a public comment on the post, or null when none has",
+  }),
+  ackDueAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the first team acknowledgement is due, or null when no deadline is set",
+  }),
+  voteBurstFlaggedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the post was first flagged for a vote burst (10 or more votes within 10 minutes, without test customers), or null when it never was",
+    example: "2026-11-21T13:05:00.000Z",
+  }),
+  voteBurstCount: z.number().openapi({
+    description:
+      "Largest number of votes seen within one 10-minute burst window; 0 when never flagged",
+    example: 14,
+  }),
 });
 
 const fairRankedItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  boardId: z.string(),
-  voteCount: z.number(),
-  fairScore: z.number(),
-  distinctCompanies: z.number(),
-  churnRiskCompanies: z.number(),
+  id: itemId,
+  title: itemTitle,
+  boardId: itemBoardId,
+  voteCount: itemVoteCount,
+  fairScore: z.number().openapi({
+    description:
+      "Demand score that limits single-company brigading, rounded to two decimals. Each company adds log2(1 + its voters), times 1.5 for a churn-risk company and times its highest voter importance (critical 1.5, important 1.2); each voter without a company adds their importance weight (1 by default). Votes on live merged posts count; test customers do not.",
+    example: 7.42,
+  }),
+  distinctCompanies: z.number().openapi({
+    description: "Number of distinct companies among the voters",
+    example: 5,
+  }),
+  churnRiskCompanies: z.number().openapi({
+    description: "Number of those companies marked as a churn risk",
+    example: 1,
+  }),
   mrrCents: z.number().nullable().openapi({
-    description: "Null without the quills:view_revenue permission.",
+    description:
+      "Monthly revenue of the voters' companies in cents, each company once. Null without the quills:view_revenue permission.",
+    example: 540000,
   }),
 });
 
@@ -250,20 +340,41 @@ const getHygiene = defineQuillsRoute({
   summary:
     "Get feedback hygiene queues (unacknowledged, stale, vote-burst) and fair-weighted ranking",
   description:
-    "Lists posts awaiting first team acknowledgement, stale open posts, vote-burst-flagged posts, and fair-weighted demand rankings that prevent single-company vote brigading. Revenue is gated by quills:view_revenue.",
+    "Lists posts awaiting first team acknowledgement, stale open posts, vote-burst-flagged posts, and fair-weighted demand rankings that limit single-company vote brigading. Every list holds live, unmerged posts on boards that the caller can see, and has at most `limit` items. An open post has no status, or a status outside the `complete` and `closed` categories. The fair ranking scores the 100 most-voted posts and returns the best by `fairScore`, then by votes. Requires the `quills:read` permission; revenue also needs `quills:view_revenue`.",
   action: "read",
   callerActions: true,
   query: z.object({
-    boardId: flexibleToTypeIdSchema("board").optional(),
-    staleDays: pagingNumber(1, 365, 60),
-    limit: pagingNumber(1, 100, 30),
+    boardId: flexibleToTypeIdSchema("board").optional().openapi({
+      description: "Only posts on this board",
+      example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    staleDays: pagingNumber(1, 365, 60).openapi({
+      description:
+        "Days without a change after which an open post counts as stale",
+      example: 60,
+    }),
+    limit: pagingNumber(1, 100, 30).openapi({
+      description: "Maximum number of posts in each list",
+      example: 30,
+    }),
   }),
   load: loadProjects,
   response: z.object({
-    unacknowledged: z.array(hygieneItemSchema),
-    staleOpen: z.array(hygieneItemSchema),
-    burstFlagged: z.array(hygieneItemSchema),
-    fairRanked: z.array(fairRankedItemSchema),
+    unacknowledged: z.array(hygieneItemSchema).openapi({
+      description:
+        "Open posts without a public teammate comment yet, oldest first",
+    }),
+    staleOpen: z.array(hygieneItemSchema).openapi({
+      description:
+        "Open posts not changed for `staleDays` days, least recently changed first",
+    }),
+    burstFlagged: z.array(hygieneItemSchema).openapi({
+      description:
+        "Posts flagged for a vote burst, in any status, most recently flagged first",
+    }),
+    fairRanked: z.array(fairRankedItemSchema).openapi({
+      description: "Posts by fair demand score, highest first",
+    }),
   }),
   responseDescription: "Feedback hygiene lists and fair-weighted rankings",
   handler: async ({ db, query, loaded: projects, actions }) => {

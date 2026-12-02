@@ -16,15 +16,23 @@ import { readConfig } from "./settings";
 // write tools only propose actions. The teammate polls the run, or reloads on QUILLS_CHANGED.
 
 const item = {
-  conversationId: flexibleToTypeIdSchema("conversation").optional(),
-  ticketId: flexibleToTypeIdSchema("ticket").optional(),
+  conversationId: flexibleToTypeIdSchema("conversation").optional().openapi({
+    description:
+      "Conversation that the request is about, as a TypeID or UUID. Send exactly one of `conversationId` and `ticketId`.",
+    example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
+  }),
+  ticketId: flexibleToTypeIdSchema("ticket").optional().openapi({
+    description:
+      "Ticket that the request is about, as a TypeID or UUID. Send exactly one of `conversationId` and `ticketId`. A deleted ticket answers 404.",
+    example: "ticket_01m8rxfrbhfzr9r83t8d2n37cb",
+  }),
 };
 const oneItem = (value: { conversationId?: string; ticketId?: string }) =>
   Boolean(value.conversationId) !== Boolean(value.ticketId);
 const itemMessage = { message: "Send a conversationId or a ticketId" };
 const errors = {
-  404: "Conversation, ticket or run not found",
-  409: "AI is not configured, or copilot Q&A is turned off",
+  404: "The conversation or ticket does not exist in this workspace, or the ticket is deleted",
+  409: "No AI provider is configured, or copilot Q&A is turned off in the assistant settings",
 };
 
 /** The conversation or ticket exists in this workspace: 404 otherwise. */
@@ -57,28 +65,42 @@ const askCopilot = defineQuillsRoute({
   operationId: "createQuillsAdminAssistantCopilot",
   summary: "Ask the copilot about a conversation or ticket",
   description:
-    "Returns a pending run. A worker answers with the asking teammate's access; a write tool only proposes a pending action. Poll getQuillsAssistantRun. 409 when AI is not configured or copilot Q&A is off.",
+    "Starts a copilot run that answers a teammate's question about one conversation or ticket, and returns it in pending status. After the request commits, a worker answers with the asking teammate's access; a write tool only proposes a pending action for a teammate to approve. Poll `GET /assistant/runs/{runId}`, or reload on the workspace change stream. Records an `assistant_run.requested` event; the AI call and its usage happen in the worker. Requires the `read` permission. Answers 409 when no AI provider is configured or copilot Q&A is turned off.",
   action: "read",
   body: z
     .object({
       ...item,
-      question: z.string().trim().min(1).max(4000),
+      question: z.string().trim().min(1).max(4000).openapi({
+        description: "The teammate's question, in plain text",
+        example: "What has the customer already tried?",
+      }),
       history: z
         .array(
           z.object({
-            role: z.enum(["teammate", "assistant"]),
-            content: z.string().trim().min(1).max(4000),
+            role: z.enum(["teammate", "assistant"]).openapi({
+              description:
+                "Who wrote the turn: `teammate` (a question) or `assistant` (a copilot answer)",
+              example: "teammate",
+            }),
+            content: z.string().trim().min(1).max(4000).openapi({
+              description: "Text of the turn",
+              example: "Summarize the issue.",
+            }),
           }),
         )
         .max(20)
-        .default([]),
+        .default([])
+        .openapi({
+          description:
+            "Earlier turns of this copilot thread, oldest first, so the answer can follow up. Defaults to an empty list.",
+        }),
     })
     .refine(oneItem, itemMessage),
   load: async () => {
     requireAi();
   },
   response: runSchema,
-  responseDescription: "The pending run",
+  responseDescription: "The new run, in pending status",
   errors,
   event: (_input, run) => ({
     type: "assistant_run.requested",
@@ -110,12 +132,19 @@ const getRun = defineQuillsRoute({
   operationId: "getQuillsAssistantRun",
   summary: "Get one of your assistant runs",
   description:
-    "Only the teammate who started a run can read it. A run lasts a day.",
+    "Returns a copilot or other assistant run that the caller started, with its answer once the worker finishes. Only the teammate who started a run can read it; anyone else gets 404. A run is kept for 24 hours after it starts, then answers 404. Requires the `read` permission.",
   action: "read",
-  params: z.object({ runId: z.uuid() }),
+  params: z.object({
+    runId: z.uuid().openapi({
+      description: "ID of the run, a UUID returned when the run started",
+      example: "0192f3c4-5b6a-7d8e-9f01-23456789abcd",
+    }),
+  }),
   response: runSchema,
   responseDescription: "The run and, once finished, its answer",
-  errors: { 404: "Run not found" },
+  errors: {
+    404: "The run does not exist, expired after 24 hours, or another teammate started it",
+  },
   handler: async ({ db, actor, params }) => {
     const run = await readRun(db, params.runId);
     if (!run || run.principalId !== actor.principalId)
@@ -144,15 +173,26 @@ const transform = defineQuillsRoute({
   operationId: "createQuillsAdminAssistantTransform",
   summary: "Rewrite a text with AI",
   description:
-    "Tone, length, grammar or translation of text the teammate already has. The provider call runs before the transaction; the usage is logged with the answer. 409 when AI is not configured, 502 when the provider fails.",
+    "Rewrites text that the teammate already has (tone, length, grammar or translation) and returns the result. Nothing is saved except an AI usage log row for the `copilot_transform` step. Requires the `read` permission. Answers 409 when no AI provider is configured and 502 when the provider call fails.",
   action: "read",
   body: z
     .object({
-      kind: z.enum(
-        Object.keys(TRANSFORMS) as [keyof typeof TRANSFORMS, ...string[]],
-      ),
-      text: z.string().trim().min(1).max(8000),
-      language: z.string().trim().min(2).max(60).optional(),
+      kind: z
+        .enum(Object.keys(TRANSFORMS) as [keyof typeof TRANSFORMS, ...string[]])
+        .openapi({
+          description:
+            "The rewrite: `more_friendly` (warmer tone), `more_formal` (professional tone), `more_concise` (shorter, same facts), `expand` (more detail, consistent with the text), `rephrase` (new words, same meaning), `fix_grammar` (grammar, spelling and punctuation only) or `translate` (into `language`)",
+          example: "more_friendly",
+        }),
+      text: z.string().trim().min(1).max(8000).openapi({
+        description: "The text to rewrite",
+        example: "We fixed it. Try again.",
+      }),
+      language: z.string().trim().min(2).max(60).optional().openapi({
+        description:
+          "Target language for `translate`, as a name or code that the model understands. Required when `kind` is `translate`; ignored otherwise.",
+        example: "Spanish",
+      }),
     })
     .refine((body) => body.kind !== "translate" || body.language, {
       message: "A translation needs a target language",
@@ -178,9 +218,14 @@ const transform = defineQuillsRoute({
       throw toHttp(error);
     });
   },
-  response: z.object({ text: z.string() }),
+  response: z.object({
+    text: z.string().openapi({
+      description: "The rewritten text",
+      example: "Good news: we fixed the issue. Could you try again?",
+    }),
+  }),
   responseDescription: "The rewritten text",
-  errors: { 409: "AI is not configured" },
+  errors: { 409: "No AI provider is configured" },
   event: {
     none: "A rewrite changes no domain data; the usage log row is its record",
   },
@@ -210,15 +255,31 @@ const recordEvent = defineQuillsRoute({
   operationId: "recordQuillsCopilotEvent",
   summary: "Record how a teammate used a copilot answer",
   description:
-    "Telemetry for the copilot report: an inserted answer (with where it landed) or thumbs feedback (with a rating).",
+    "Records copilot telemetry for the copilot usage report: a teammate inserted copilot output into a reply or note, or rated it thumbs up or down. Writes one append-only event row and no outbox event. Requires the `read` permission.",
   action: "read",
   body: z
     .object({
       ...item,
-      eventType: z.enum(EVENT_TYPES),
-      destination: z.enum(["reply", "note"]).optional(),
-      rating: z.enum(["up", "down"]).optional(),
-      reason: z.string().trim().max(500).optional(),
+      eventType: z.enum(EVENT_TYPES).openapi({
+        description:
+          "What happened: `answer_inserted` (a copilot answer), `transform_inserted` (a rewrite) or `summary_inserted` (a summary) was inserted, or `feedback` (the teammate rated copilot output)",
+        example: "answer_inserted",
+      }),
+      destination: z.enum(["reply", "note"]).optional().openapi({
+        description:
+          "Where the output was inserted: `reply` (a customer reply) or `note` (a private note). Required for the inserted events; not allowed with `feedback`.",
+        example: "reply",
+      }),
+      rating: z.enum(["up", "down"]).optional().openapi({
+        description:
+          "Thumbs rating. Required with `feedback`; not allowed with the inserted events.",
+        example: "up",
+      }),
+      reason: z.string().trim().max(500).optional().openapi({
+        description:
+          "Optional free-text reason for the event, such as why a rating was down",
+        example: "The answer cited an outdated article.",
+      }),
     })
     .refine(oneItem, itemMessage)
     .refine(
@@ -231,9 +292,16 @@ const recordEvent = defineQuillsRoute({
           "A feedback event needs a rating; an inserted event needs a destination",
       },
     ),
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the recorded event",
+      example: "assistant_event_01m8rxfrbhfzr9r85b3k7q2wde",
+    }),
+  }),
   responseDescription: "The recorded event's ID",
-  errors: { 404: "Conversation or ticket not found" },
+  errors: {
+    404: "The conversation or ticket does not exist in this workspace, or the ticket is deleted",
+  },
   event: {
     none: "Append-only telemetry in assistant_events, read only by the copilot report",
   },

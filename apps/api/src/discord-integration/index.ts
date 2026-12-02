@@ -79,7 +79,7 @@ const getDiscordIntegrationRoute = createRoute({
   tags: ["Discord"],
   summary: "Get Discord integration",
   description:
-    "Get the Discord integration for a project, or null when none is configured.",
+    "Returns the project's Discord integration, or `null` when none is configured. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -87,11 +87,11 @@ const getDiscordIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Discord integration details, or null",
+      "The Discord integration, or null when the project has none",
       discordIntegrationSchema.nullable(),
     ),
     403: errorResponse(
-      "No access to the project, or missing project:read permission",
+      "No access to the project, or missing the `project:read` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -104,7 +104,7 @@ const createDiscordIntegrationRoute = createRoute({
   tags: ["Discord"],
   summary: "Create Discord integration",
   description:
-    "Create or replace the Discord integration for a project. The webhook URL is checked for shape only; delivery failures surface later.",
+    "Creates the project's Discord integration, or replaces it when one exists. A replace overwrites the webhook URL, channel name and event toggles and turns the integration back on. The webhook URL is checked against Discord's webhook format but not called, so delivery failures show up only when an event is posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -118,9 +118,11 @@ const createDiscordIntegrationRoute = createRoute({
       "The stored integration",
       discordIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The webhook URL failed validation"),
+    400: errorResponse(
+      "The webhook URL is not a Discord webhook URL (`Enter a valid Discord webhook URL`)",
+    ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -133,7 +135,7 @@ const updateDiscordIntegrationRoute = createRoute({
   tags: ["Discord"],
   summary: "Update Discord integration",
   description:
-    "Update the Discord integration. Omitted fields keep their current value, and event toggles are merged into the existing set.",
+    "Updates the project's Discord integration. Omitted fields keep their current value, and the event toggles sent are merged into the stored set. The resulting settings are validated as a whole. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -147,11 +149,15 @@ const updateDiscordIntegrationRoute = createRoute({
       "The updated integration",
       discordIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The resulting config failed validation"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+    400: errorResponse(
+      "The resulting webhook URL is not a Discord webhook URL (`Enter a valid Discord webhook URL`)",
     ),
-    404: errorResponse("Project or Discord integration not found"),
+    403: errorResponse(
+      "No access to the project, or missing the `workspace:manage_settings` permission",
+    ),
+    404: errorResponse(
+      "Project not found, or the project has no Discord integration (`Discord integration not found`)",
+    ),
   },
 });
 
@@ -161,15 +167,18 @@ const deleteDiscordIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Discord"],
   summary: "Delete Discord integration",
-  description: "Remove the Discord integration from a project.",
+  description:
+    "Deletes the project's Discord integration and its settings. No further messages are posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("The integration was removed", deletedSchema),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or Discord integration not found"),
+    404: errorResponse(
+      "Project not found, or the project has no Discord integration (`Discord integration not found`)",
+    ),
   },
 });
 

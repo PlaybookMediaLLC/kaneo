@@ -21,9 +21,9 @@ const getWorkflowRulesRoute = createRoute({
   operationId: "getWorkflowRules",
   path: "/{projectId}",
   tags: ["Workflow Rules"],
-  summary: "Get workflow rules",
+  summary: "List workflow rules",
   description:
-    "Get every workflow rule for a project. A rule moves a task to a column when an integration event fires.",
+    "Lists a project's workflow rules, in no particular order, with the name and slug of each target column. A rule moves a task to a column when an integration event fires for it. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -43,7 +43,7 @@ const upsertWorkflowRuleRoute = createRoute({
   tags: ["Workflow Rules"],
   summary: "Upsert workflow rule",
   description:
-    "Create a workflow rule, or update the target column of the existing rule for the same integration and event.",
+    "Creates a workflow rule, or changes the target column of the project's existing rule for the same integration and event, so a project keeps one rule per integration and event. Repeating the same request leaves the rule unchanged. Returns the stored rule without column details. Requires access to the project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -57,9 +57,11 @@ const upsertWorkflowRuleRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created or updated rule", workflowRuleRowSchema),
-    400: errorResponse("Invalid body"),
+    400: errorResponse(
+      "Invalid body, a Tangled rule for an event other than `branch_push`, or a column that does not belong to the project",
+    ),
     403: errorResponse(
-      "No access to the project, or missing project:update permission",
+      "No access to the project, or missing `project:update` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -71,7 +73,8 @@ const deleteWorkflowRuleRoute = createRoute({
   path: "/{id}",
   tags: ["Workflow Rules"],
   summary: "Delete workflow rule",
-  description: "Delete a workflow rule. Returns the rule that was removed.",
+  description:
+    "Deletes a workflow rule and returns it as it was. Requires access to the rule's project and the `project:update` workspace permission.",
   middleware: [
     workspaceAccess.fromWorkflowRule("id"),
     requireWorkspacePermission({ project: ["update"] }),

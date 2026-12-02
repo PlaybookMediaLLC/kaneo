@@ -22,9 +22,21 @@ export { portalSignIn, readPortalSignIn };
 // portal-only account that it created for this workspace's customer (auth/quills-portal-session.ts).
 
 const policy = z.object({
-  mode: z.enum(SIGN_IN_MODES),
-  widgetSignIn: z.boolean(),
-  ssoUrl: z.string().nullable(),
+  mode: z.enum(SIGN_IN_MODES).openapi({
+    description:
+      "account: customers sign in on the sign-in page (the default). sso: the portal's sign-in button opens ssoUrl, the host app's login page, which returns the person with a token signed by the widget secret. disabled: no customer signs in to the portal; it stays readable where access allows. A stored sso without ssoUrl reads as account.",
+    example: "sso",
+  }),
+  widgetSignIn: z.boolean().openapi({
+    description:
+      "Whether the widget may open the portal already signed in, through widget token sign-in",
+    example: true,
+  }),
+  ssoUrl: z.string().nullable().openapi({
+    description:
+      "The host app's login page (http or https). Null when none is set.",
+    example: "https://app.example.com/login",
+  }),
 });
 
 const updateSignIn = defineQuillsRoute({
@@ -33,19 +45,31 @@ const updateSignIn = defineQuillsRoute({
   operationId: "updateQuillsPortalSignIn",
   summary: "Update how customers sign in to the portal",
   description:
-    "sso needs ssoUrl, the host app's login page: the portal sends the person there with return_to, and the host app redirects back to return_to with a token parameter signed by the widget secret. A token signs in only to a portal-only account that token sign-in created for this workspace's customer; an email that already has an account uses the sign-in page.",
+    "Replaces the portal sign-in policy. Requires the `manage_settings` permission. sso needs ssoUrl, the host app's login page: the portal sends the person there with return_to, and the host app redirects back to return_to with a token parameter signed by the widget secret. A token signs in only to a portal-only account that token sign-in created for this workspace's customer; an email that already has an account uses the sign-in page. Records a `settings.portal_sign_in_updated` event.",
   action: "manage_settings",
   body: z.object({
-    mode: z.enum(SIGN_IN_MODES),
-    widgetSignIn: z.boolean(),
+    mode: z.enum(SIGN_IN_MODES).openapi({
+      description:
+        "account: the sign-in page. sso: the host app's login page at ssoUrl. disabled: no customer sign-in.",
+      example: "sso",
+    }),
+    widgetSignIn: z.boolean().openapi({
+      description: "Whether the widget may open the portal already signed in",
+      example: true,
+    }),
     ssoUrl: z
       .url({ protocol: /^https?$/ })
       .max(500)
-      .nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "The host app's login page. Required when mode is sso; stored as sent otherwise.",
+        example: "https://app.example.com/login",
+      }),
   }),
   response: policy,
   responseDescription: "The portal sign-in policy",
-  errors: { 400: "sso needs ssoUrl" },
+  errors: { 400: "mode is sso and ssoUrl is null" },
   event: ({ workspaceId }, result) => ({
     type: "settings.portal_sign_in_updated",
     entityType: "settings",

@@ -59,21 +59,29 @@ async function blockedUntil(db: Database, hash: string | null) {
   return row?.expiresAt ?? null;
 }
 
-const state = z.object({
-  available: z.boolean().openapi({
+const state = z
+  .object({
+    available: z.boolean().openapi({
+      description:
+        "Whether the sender's address was recorded for this conversation. It's recorded, as a keyed hash, when the conversation is created from a request with a client address, and kept 90 days. Without it the sender can't be blocked.",
+      example: true,
+    }),
+    blockedUntil: nullableResponseTimestamp.openapi({
+      description:
+        "Time the block on the sender's address ends, in ISO 8601 UTC. Null when the address isn't blocked or wasn't recorded.",
+      example: "2027-01-15T09:26:53.000Z",
+    }),
+  })
+  .openapi({
     description:
-      "Whether an address was recorded for this conversation (kept 90 days)",
-  }),
-  blockedUntil: nullableResponseTimestamp,
-});
+      "The IP block state of a conversation's sender. The address itself is never returned.",
+  });
+const privacy =
+  "The address itself is never stored or returned, only a keyed hash, so the block matches the same address without revealing it.";
 const common = {
   params: conversationParams,
   response: state,
   responseDescription: "The IP block of the conversation's sender",
-  errors: {
-    404: "Conversation not found",
-    409: "No address was recorded for this conversation",
-  },
 } as const;
 
 const getBlock = defineQuillsRoute({
@@ -82,7 +90,12 @@ const getBlock = defineQuillsRoute({
   path: "/conversations/{conversationId}/ip-block",
   operationId: "getQuillsConversationIpBlock",
   summary: "Get whether the conversation sender's IP address is blocked",
+  description: `Returns whether the conversation's sender address was recorded and, when it's blocked, until when. ${privacy} Requires the \`read\` permission.`,
   action: "read",
+  errors: {
+    404: "Conversation not found",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, params }) => {
     const hash = await senderHash(db, params.conversationId);
     return {
@@ -98,9 +111,12 @@ const block = defineQuillsRoute({
   path: "/conversations/{conversationId}/ip-block",
   operationId: "blockQuillsConversationIp",
   summary: "Block the conversation sender's IP address for 30 days",
-  description:
-    "Customer writes (posts, votes, comments, messages, sessions) from that address answer 403 until the block ends. Blocking again starts a new 30 days.",
+  description: `Blocks the address that the conversation's sender wrote from, for 30 days. Customer writes (posts, votes, comments, messages, sessions) from that address answer 403 until the block ends; reads still work. The block covers the whole workspace, not only this conversation. Blocking again starts a new 30 days. Useful for an anonymous visitor with no profile to block. ${privacy} Requires the \`update\` permission. Records a \`conversation.ip_blocked\` event.`,
   action: "update",
+  errors: {
+    404: "Conversation not found",
+    409: "No address was recorded for this conversation, or it was recorded more than 90 days ago",
+  },
   event: ({ params }) => ({
     type: "conversation.ip_blocked",
     entityType: "conversation",
@@ -135,7 +151,13 @@ const unblock = defineQuillsRoute({
   path: "/conversations/{conversationId}/ip-block",
   operationId: "unblockQuillsConversationIp",
   summary: "Lift the IP block of the conversation's sender",
+  description:
+    "Removes the block on the address that the conversation's sender wrote from, so customer writes from it work again everywhere in the workspace. Idempotent: succeeds when there is no block or no recorded address. Requires the `update` permission. Records a `conversation.ip_unblocked` event, also when there was no block.",
   action: "update",
+  errors: {
+    404: "Conversation not found",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "conversation.ip_unblocked",
     entityType: "conversation",

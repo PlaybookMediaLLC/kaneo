@@ -16,12 +16,32 @@ import { isCustomer } from "./customer";
 // roles; these routes only read them. Removed members keep their actor for history.
 
 const teammate = z.object({
-  id: z.string(),
-  userId: z.string(),
-  name: z.string().nullable(),
-  avatarUrl: z.string().nullable(),
-  role: z.string(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description:
+      "Principal ID of the teammate: their actor in the support desk, used for assignment and mentions.",
+    example: "principal_01m8rz9gcafztr3vbfyq5qhtzq",
+  }),
+  userId: z.string().openapi({
+    description: "ID of the teammate's user account.",
+    example: "vpptt8t3d7ft91y45poatb3p",
+  }),
+  name: z.string().nullable().openapi({
+    description: "Display name of the teammate. Null when unset.",
+    example: "Priya Raman",
+  }),
+  avatarUrl: z.string().nullable().openapi({
+    description: "URL of the teammate's avatar image. Null when unset.",
+    example: "https://example.com/avatars/priya.png",
+  }),
+  role: z.string().openapi({
+    description:
+      "Workspace role of the member: a built-in role (`owner`, `admin`, `member`, `collaborator`, `viewer`) or a custom role's name.",
+    example: "member",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "Time the teammate's principal was created, in ISO 8601 UTC.",
+    example: "2026-01-08T11:15:00.000Z",
+  }),
 });
 const teammateFields = {
   id: principal.id,
@@ -54,17 +74,35 @@ const listPrincipals = defineQuillsRoute({
   operationId: "listQuillsPrincipals",
   summary: "List teammates",
   description:
-    "The Albus actors of current workspace members, with their workspace role. Manage the roster in the workspace member settings.",
+    "Lists the support-desk principals of current workspace members, with their workspace role, sorted by display name. Former members are left out, and customers are never listed. The roster is read-only here: manage it in the workspace member settings. Offset paging. Requires the `read` permission.",
   action: "read",
   query: z.object({
-    search: z.string().trim().max(200).optional(),
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
-    limit: z.coerce.number().int().min(1).max(100).default(100),
+    search: z.string().trim().max(200).optional().openapi({
+      description:
+        "Text to look for, case-insensitive, anywhere in the display name. Up to 200 characters.",
+      example: "priya",
+    }),
+    offset: z.coerce.number().int().min(0).max(100000).default(0).openapi({
+      description:
+        "Number of teammates to skip, from 0 to 100,000. Pass the previous page's `nextOffset`. Defaults to 0.",
+      example: 0,
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(100).openapi({
+      description:
+        "Maximum number of teammates to return, from 1 to 100. Defaults to 100.",
+      example: 100,
+    }),
   }),
   load: roster,
   response: z.object({
-    items: z.array(teammate),
-    nextOffset: z.number().nullable(),
+    items: z.array(teammate).openapi({
+      description: "The teammates on this page, by display name.",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description:
+        "Offset of the next page. Null when this page is the last one.",
+      example: null,
+    }),
   }),
   responseDescription: "One page of teammates",
   handler: async ({ db, query, loaded }) => {
@@ -94,12 +132,22 @@ const getPrincipal = defineQuillsRoute({
   path: "/principals/{principalId}",
   operationId: "getQuillsPrincipal",
   summary: "Get a teammate",
+  description:
+    "Returns one teammate with their workspace role. Only current workspace members are found. Requires the `read` permission.",
   action: "read",
-  params: z.object({ principalId: flexibleToTypeIdSchema("principal") }),
+  params: z.object({
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the teammate. Accepts the TypeID or its UUID.",
+      example: "principal_01m8rz9gcafztr3vbfyq5qhtzq",
+    }),
+  }),
   load: roster,
   response: teammate,
   responseDescription: "The teammate",
-  errors: { 404: "Teammate not found" },
+  errors: {
+    404: "Teammate not found: the principal isn't a current member of this workspace",
+  },
   handler: async ({ db, params, loaded }) => {
     const [row] = await db
       .select(teammateFields)
@@ -117,22 +165,46 @@ const suggestMentions = defineQuillsRoute({
   operationId: "listQuillsMentionSuggestions",
   summary: "Suggest people to @-mention",
   description:
-    "Prefix match on the display name; email is never searched or returned. `scope=team` returns teammates only.",
+    "Returns up to 10 people whose name starts with `q`, case-insensitive, sorted by name. The name is the display name, else the profile name. Email is never searched or returned. `scope=all` covers current teammates and identified customers (not leads, test customers or former members); `scope=team` covers teammates only. Requires the `read` permission.",
   action: "read",
   query: z.object({
-    q: z.string().trim().max(100).default(""),
-    scope: z.enum(["all", "team"]).default("all"),
+    q: z.string().trim().max(100).default("").openapi({
+      description:
+        "Start of the name to match, case-insensitive, up to 100 characters. Empty (the default) matches everyone.",
+      example: "pri",
+    }),
+    scope: z.enum(["all", "team"]).default("all").openapi({
+      description:
+        "Who to suggest. `all`: teammates and identified customers; `team`: teammates only. Defaults to `all`.",
+      example: "team",
+    }),
   }),
   load: roster,
   response: z.object({
-    items: z.array(
-      z.object({
-        principalId: z.string(),
-        displayName: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
-        teammate: z.boolean(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description: "Principal ID of the person.",
+            example: "principal_01m8rz9gcafztr3vbfyq5qhtzq",
+          }),
+          displayName: z.string().nullable().openapi({
+            description:
+              "Name of the person: the display name, else the profile name. Null when neither is set.",
+            example: "Priya Raman",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description: "URL of the person's avatar image. Null when unset.",
+            example: "https://example.com/avatars/priya.png",
+          }),
+          teammate: z.boolean().openapi({
+            description:
+              "Whether the person is a teammate. False for a customer.",
+            example: true,
+          }),
+        }),
+      )
+      .openapi({ description: "Matching people, by name. Up to 10." }),
   }),
   responseDescription: "Up to 10 people",
   handler: async ({ db, query, loaded }) => {

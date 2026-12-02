@@ -16,6 +16,23 @@ import {
 } from "./core";
 
 // ============================================
+// API documentation metadata
+// ============================================
+
+// The global Zod registry carries these to OpenAPI (@hono/zod-openapi) and to z.toJSONSchema.
+// A route's own description or example overrides them.
+const EXAMPLE_SUFFIX = "01h455vb4pex5vsknk084sn02q";
+const exampleId = (prefix: IdPrefix) => `${prefix}_${EXAMPLE_SUFFIX}`;
+const strictMeta = (prefix: IdPrefix) => ({
+  description: `TypeID with the \`${prefix}\` prefix.`,
+  example: exampleId(prefix),
+});
+const flexibleMeta = (prefix: IdPrefix) => ({
+  description: `TypeID with the \`${prefix}\` prefix. Requests also accept the bare UUID.`,
+  example: exampleId(prefix),
+});
+
+// ============================================
 // Strict TypeID Schemas
 // ============================================
 
@@ -33,17 +50,20 @@ import {
  * schema.parse('550e8400-e29b-41d4-a716-446655440000') // Error: not TypeID format
  */
 export function typeIdSchema<P extends IdPrefix>(prefix: P) {
-  return z.string().transform((val, ctx) => {
-    try {
-      return fromUuid(prefix, parseTypeId(val, prefix).uuid);
-    } catch {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Invalid ${prefix} ID format. Expected: ${prefix}_<base32>`,
-      });
-      return z.NEVER;
-    }
-  });
+  return z
+    .string()
+    .transform((val, ctx) => {
+      try {
+        return fromUuid(prefix, parseTypeId(val, prefix).uuid);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Invalid ${prefix} ID format. Expected: ${prefix}_<base32>`,
+        });
+        return z.NEVER;
+      }
+    })
+    .meta(strictMeta(prefix));
 }
 
 // ============================================
@@ -63,20 +83,23 @@ export function typeIdSchema<P extends IdPrefix>(prefix: P) {
  * schema.parse('550e8400-e29b-41d4-a716-446655440000') // => same UUID string
  */
 export function flexibleIdSchema<P extends IdPrefix>(prefix: P) {
-  return z.string().transform((val, ctx) => {
-    try {
-      return normalizeToUuid(val, prefix);
-    } catch (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message:
-          error instanceof Error
-            ? error.message
-            : `Invalid ${prefix} ID format`,
-      });
-      return z.NEVER;
-    }
-  });
+  return z
+    .string()
+    .transform((val, ctx) => {
+      try {
+        return normalizeToUuid(val, prefix);
+      } catch (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            error instanceof Error
+              ? error.message
+              : `Invalid ${prefix} ID format`,
+        });
+        return z.NEVER;
+      }
+    })
+    .meta(flexibleMeta(prefix));
 }
 
 /**
@@ -92,28 +115,43 @@ export function flexibleIdSchema<P extends IdPrefix>(prefix: P) {
  * schema.parse('post_01h455vb4pex5vsknk084sn02q') // => same TypeID
  */
 export function flexibleToTypeIdSchema<P extends IdPrefix>(prefix: P) {
-  return flexibleIdSchema(prefix).transform((uuid, ctx) => {
-    try {
-      return fromUuid(prefix, uuid);
-    } catch {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Invalid ${prefix} ID format`,
-      });
-      return z.NEVER;
-    }
-  });
+  return flexibleIdSchema(prefix)
+    .transform((uuid, ctx) => {
+      try {
+        return fromUuid(prefix, uuid);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Invalid ${prefix} ID format`,
+        });
+        return z.NEVER;
+      }
+    })
+    .meta(flexibleMeta(prefix));
 }
 
 /**
  * Validate generic TypeIDs, including prefixless IDs and unregistered prefixes.
  */
-export const anyTypeIdSchema = z.string().refine((val) => isValidTypeId(val), {
-  message: "Invalid TypeID format",
-});
+export const anyTypeIdSchema = z
+  .string()
+  .refine((val) => isValidTypeId(val), {
+    message: "Invalid TypeID format",
+  })
+  .meta({
+    description:
+      "TypeID: a lowercase type prefix and an underscore (both optional here), then a 26-character base32 suffix.",
+    example: exampleId("post"),
+  });
 
 /** Dashed UUID shape only; version and variant bits are intentionally unrestricted. */
-export const uuidSchema = z.string().refine(isUuid, "Invalid UUID format");
+export const uuidSchema = z
+  .string()
+  .refine(isUuid, "Invalid UUID format")
+  .meta({
+    description: "UUID in its dashed form.",
+    example: "01890a5d-ac96-774b-bcce-b302099a8057",
+  });
 
 // ============================================
 // Pre-built Schemas for Common Entities

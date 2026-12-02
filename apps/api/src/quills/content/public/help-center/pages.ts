@@ -41,17 +41,39 @@ const idSlug = z
   .string()
   .max(220)
   .regex(/^\d{1,9}(-[a-z0-9-]*)?$/, "Use {urlId}-{slug}")
-  .openapi({ description: "{urlId}-{slug}, for example 12-getting-started" });
+  .openapi({
+    description:
+      "{urlId}-{slug}, for example 12-getting-started. Only the numeric URL ID is used for the lookup; the slug can be stale or left out.",
+    example: "12-getting-started",
+  });
 const urlIdOf = (value: string) => Number.parseInt(value, 10);
-const missing = { 404: "Help center, locale or page not found" };
+const missing = {
+  404: "The help center or portal is off, the visitor fails the portal's access rules, the locale is not enabled, or the page is not visible to the visitor",
+};
 
 const categoryPage = z.object({
-  canonicalPath: z.string(),
+  canonicalPath: z.string().openapi({
+    description:
+      "Canonical help-center path of the collection page in the response locale",
+    example: "/hc/en/collections/12-billing",
+  }),
   category: publicCategory,
-  articles: z.array(articleSummary),
-  subcategories: z.array(
-    publicCategory.extend({ articles: z.array(articleSummary) }),
-  ),
+  articles: z.array(articleSummary).openapi({
+    description:
+      "Public articles filed directly in the category, in page order, at most 100",
+  }),
+  subcategories: z
+    .array(
+      publicCategory.extend({
+        articles: z.array(articleSummary).openapi({
+          description:
+            "Public articles filed directly in the subcategory, in page order, at most 100",
+        }),
+      }),
+    )
+    .openapi({
+      description: "Public direct subcategories, each with its public articles",
+    }),
   categories: z.array(publicCategory).openapi({
     description: "Every public category, for navigation and breadcrumbs",
   }),
@@ -90,23 +112,69 @@ const home = defineQuillsRoute({
   operationId: "getQuillsPublicHelpCenter",
   summary: "Get the public help-center home page",
   description:
-    "Homepage text in the locale, header links, SEO switches, public categories and the six most-read articles.",
+    "Gets everything the help-center home page shows: homepage text in the locale, header links, search engine settings, the public categories and the six most-viewed public articles. Anyone can call it, signed in or not, when the portal and its help center are on and the visitor passes the portal's access rules. A signed-in customer also sees categories and articles limited to their segments; drafts and scheduled articles never show. In an additional locale, only categories with a translated name and articles with a published translation appear.",
   action: "read",
   query,
   response: z.object({
-    locale: z.string(),
-    locales: z.array(z.string()),
-    homepageTitle: z.string(),
-    homepageDescription: z.string(),
-    searchPlaceholder: z.string().nullable(),
-    headerLinks: z.array(z.object({ label: z.string(), url: z.string() })),
-    seo: z.object({
-      metaDescription: z.string(),
-      indexable: z.boolean(),
-      structuredDataEnabled: z.boolean(),
+    locale: z.string().openapi({
+      description: "The locale of the response",
+      example: "en",
     }),
-    categories: z.array(publicCategory),
-    popular: z.array(articleSummary),
+    locales: z.array(z.string()).openapi({
+      description:
+        "Every locale the help center offers, the default `en` first",
+      example: ["en", "fr"],
+    }),
+    homepageTitle: z.string().openapi({
+      description:
+        "Homepage heading in the locale, or the default-locale heading when the locale has none",
+      example: "How can we help?",
+    }),
+    homepageDescription: z.string().openapi({
+      description:
+        "Homepage text in the locale, or the default-locale text when the locale has none",
+      example: "Search our knowledge base or browse by category",
+    }),
+    searchPlaceholder: z.string().nullable().openapi({
+      description:
+        "Search box placeholder for an additional locale; null in the default locale or when not set",
+      example: null,
+    }),
+    headerLinks: z
+      .array(
+        z.object({
+          label: z
+            .string()
+            .openapi({ description: "Link text", example: "Status" }),
+          url: z.string().openapi({
+            description: "Absolute http(s) URL or a path starting with `/`",
+            example: "https://status.example.com",
+          }),
+        }),
+      )
+      .openapi({ description: "Header links, in display order" }),
+    seo: z
+      .object({
+        metaDescription: z.string().openapi({
+          description: "Meta description for the home page; empty when not set",
+          example: "Guides and answers for Acme customers",
+        }),
+        indexable: z.boolean().openapi({
+          description: "Whether search engines may index the help center",
+        }),
+        structuredDataEnabled: z.boolean().openapi({
+          description:
+            "Whether pages should include structured data for search engines",
+        }),
+      })
+      .openapi({ description: "Search engine settings for the page" }),
+    categories: z.array(publicCategory).openapi({
+      description:
+        "Public categories with at least one public article, flat and sorted by position (use `parentId` to nest)",
+    }),
+    popular: z.array(articleSummary).openapi({
+      description: "Up to six public articles, most viewed first",
+    }),
   }),
   responseDescription: "The home page",
   errors: missing,
@@ -151,9 +219,14 @@ const bySlug = defineQuillsRoute({
   operationId: "getQuillsPublicHelpCenterCategory",
   summary: "Get a public help-center category page by slug",
   description:
-    "The category, its articles, its public subcategories with their articles, and every public category. `canonicalPath` is the collection URL.",
+    "Gets a category page by slug: the category, its public articles, its public subcategories with their articles, and every public category for navigation. `canonicalPath` is the collection URL, which uses the stable numeric ID. Only categories with at least one public article are found. Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
-  params: z.object({ categorySlug: slug }),
+  params: z.object({
+    categorySlug: slug.openapi({
+      description: "URL slug of the category",
+      example: "billing",
+    }),
+  }),
   query,
   response: categoryPage,
   responseDescription: "The category page",
@@ -174,7 +247,7 @@ const collection = defineQuillsRoute({
   operationId: "getQuillsPublicHelpCenterCollection",
   summary: "Get a public help-center collection page",
   description:
-    "The same page as the slug route, looked up by the stable numeric URL ID.",
+    "Gets the same page as `getQuillsPublicHelpCenterCategory`, looked up by the stable numeric URL ID. Only categories with at least one public article are found. Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
   params: z.object({ idSlug }),
   query,
@@ -197,17 +270,23 @@ const articlePage = defineQuillsRoute({
   operationId: "getQuillsPublicHelpCenterArticle",
   summary: "Get a public help-center article page",
   description:
-    "The article in the locale, the other public articles of its category and every public category. Helpfulness counts are not public.",
+    "Gets an article page by numeric URL ID: the article with its Markdown body in the locale, the public articles of its category and every public category. Helpfulness counts are not public. In an additional locale, an article without a published translation is not found. Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
   params: z.object({ idSlug }),
   query,
   response: z.object({
-    canonicalPath: z.string(),
+    canonicalPath: z.string().openapi({
+      description:
+        "Canonical help-center path of the article page in the response locale",
+      example: "/hc/en/articles/42-reset-your-password",
+    }),
     article: publicArticle,
     articles: z.array(articleSummary).openapi({
       description: "Public articles of the same category, this one included",
     }),
-    categories: z.array(publicCategory),
+    categories: z.array(publicCategory).openapi({
+      description: "Every public category, for navigation and breadcrumbs",
+    }),
   }),
   responseDescription: "The article page",
   errors: missing,
@@ -238,11 +317,21 @@ const categoryArticles = defineQuillsRoute({
   path: "/hc/categories/{categoryId}/articles",
   operationId: "listQuillsPublicHelpCenterCategoryArticles",
   summary: "List the public articles of a category",
-  description: "Direct articles only, at most 100, in page order.",
+  description:
+    "Lists the public articles filed directly in a public category, at most 100, in page order (position, then publish time). Subcategories are not included. Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
-  params: z.object({ categoryId: flexibleToTypeIdSchema("kb_category") }),
+  params: z.object({
+    categoryId: flexibleToTypeIdSchema("kb_category").openapi({
+      description: "Category ID: a `kb_category_` TypeID or its UUID",
+      example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   query,
-  response: z.object({ articles: z.array(articleSummary) }),
+  response: z.object({
+    articles: z.array(articleSummary).openapi({
+      description: "Public articles of the category, in page order",
+    }),
+  }),
   responseDescription: "The category's public articles",
   errors: missing,
   handler: async ({ db, caller, params, query }) => {
@@ -270,15 +359,31 @@ const editors = defineQuillsRoute({
   operationId: "listQuillsPublicHelpCenterEditors",
   summary: "List the teammates who wrote each category's public articles",
   description:
-    "Names only, at most three per category, most recent author first. Only public articles count.",
+    "Lists, for each category, the names of up to three teammates who wrote its public articles, most recently published first. Names only; only public articles in the default locale count, and categories without a named author are left out. Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
   response: z.object({
-    categories: z.array(
-      z.object({ categoryId: z.string(), names: z.array(z.string()) }),
-    ),
+    categories: z
+      .array(
+        z.object({
+          categoryId: z.string().openapi({
+            description: "Category ID",
+            example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          names: z.array(z.string()).openapi({
+            description:
+              "Display names of up to three authors, most recently published first",
+            example: ["Ada Park", "Sam Rivera"],
+          }),
+        }),
+      )
+      .openapi({
+        description: "Categories that have at least one named author",
+      }),
   }),
   responseDescription: "Authors by category",
-  errors: missing,
+  errors: {
+    404: "The help center or portal is off, or the visitor fails the portal's access rules",
+  },
   handler: async ({ db, caller }) => {
     const viewer = await openHelpCenter(db, caller, "portal", undefined);
     // ponytail: newest 2,000 public articles; aggregate in SQL if one help center outgrows that.
@@ -324,7 +429,7 @@ const redirect = defineQuillsRoute({
   operationId: "resolveQuillsPublicHelpCenterRedirect",
   summary: "Look up the redirect rule for an unmatched help-center path",
   description:
-    "The canonical path of the rule's target, or null when no rule matches or the target is not public.",
+    "Looks up the redirect rule for a help-center path that matched no page and returns the default-locale path of its target, or null when no rule matches or the target is not visible to the visitor. The path is normalized the same way rules are (repeated slashes collapsed, trailing slash dropped). Anyone can call it, under the same portal access and segment rules as the home page.",
   action: "read",
   query: z.object({
     path: z
@@ -332,11 +437,23 @@ const redirect = defineQuillsRoute({
       .trim()
       .min(1)
       .max(500)
-      .refine((value) => value.startsWith("/"), "Path must start with /"),
+      .refine((value) => value.startsWith("/"), "Path must start with /")
+      .openapi({
+        description: "The unmatched help-center path, starting with `/`",
+        example: "/kb/old-password-guide",
+      }),
   }),
-  response: z.object({ target: z.string().nullable() }),
+  response: z.object({
+    target: z.string().nullable().openapi({
+      description:
+        "Canonical default-locale path to redirect to; null when there is nothing to redirect to",
+      example: "/hc/en/articles/42-reset-your-password",
+    }),
+  }),
   responseDescription: "The redirect target",
-  errors: missing,
+  errors: {
+    404: "The help center or portal is off, or the visitor fails the portal's access rules",
+  },
   handler: async ({ db, caller, query }) => {
     const viewer = await openHelpCenter(db, caller, "portal", undefined);
     const [rule] = await db

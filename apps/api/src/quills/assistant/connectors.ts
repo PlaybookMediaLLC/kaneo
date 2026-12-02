@@ -51,49 +51,179 @@ import { toolCatalogue } from "./tools";
 // with the instance key and never returned. The copilot calls connector tools (ROUTES.md).
 
 const MAX_CONNECTORS = 100;
-const params = z.object({ connectorId: flexibleToTypeIdSchema("connector") });
-type ConnectorId = z.output<typeof params>["connectorId"];
-const policy = z.enum(CONNECTOR_TOOL_POLICIES);
-const assignments = z.object({ agent: z.boolean(), copilot: z.boolean() });
-/** The default for each group, and the per-tool overrides (stored as a map by tool name). */
-const policiesSchema = z.object({
-  groupDefaults: z.object({ read: policy, write: policy }),
-  tools: z
-    .array(z.object({ name: z.string().min(1).max(128), policy }))
-    .max(MAX_TOOLS),
+const params = z.object({
+  connectorId: flexibleToTypeIdSchema("connector").openapi({
+    description: "ID of the connector, as a TypeID or UUID",
+    example: "connector_01m8rxfrbhfzr9r84wtdjjzmgm",
+  }),
 });
+type ConnectorId = z.output<typeof params>["connectorId"];
+const policy = z.enum(CONNECTOR_TOOL_POLICIES).openapi({
+  description:
+    "When the assistant may call the tool: `always` (runs without approval), `approval` (the call is proposed for a teammate to approve) or `never` (the tool is not offered)",
+  example: "approval",
+});
+const assignments = z
+  .object({
+    agent: z.boolean().openapi({
+      description:
+        "Whether the customer agent may use the connector. It only gets read tools whose own policy is set to `always`.",
+      example: false,
+    }),
+    copilot: z.boolean().openapi({
+      description: "Whether the teammate copilot may use the connector",
+      example: true,
+    }),
+  })
+  .openapi({ description: "Which assistants may call the connector's tools" });
+/** The default for each group, and the per-tool overrides (stored as a map by tool name). */
+const policiesSchema = z
+  .object({
+    groupDefaults: z
+      .object({
+        read: policy.openapi({
+          description:
+            "Policy for read-only tools without their own policy. Defaults to `always`.",
+          example: "always",
+        }),
+        write: policy.openapi({
+          description:
+            "Policy for other tools without their own policy. Defaults to `approval`.",
+          example: "approval",
+        }),
+      })
+      .openapi({ description: "The policy of each tool group" }),
+    tools: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(128).openapi({
+            description: "Tool name, as the MCP server lists it",
+            example: "create_issue",
+          }),
+          policy,
+        }),
+      )
+      .max(MAX_TOOLS)
+      .openapi({
+        description:
+          "Per-tool policies that override the group default. Overrides for tools that the server no longer lists are dropped on the next refresh.",
+      }),
+  })
+  .openapi({
+    description: "Tool policies: group defaults and per-tool overrides",
+  });
 
 const connectorSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  url: z.string(),
-  authMode: z.enum(CONNECTOR_AUTH_MODES),
-  status: z.enum(CONNECTOR_STATUSES),
-  toolCount: z.number(),
-  lastError: z.string().nullable(),
-  updatedAt: nullableResponseTimestamp,
+  id: z.string().openapi({
+    description: "ID of the connector",
+    example: "connector_01m8rxfrbhfzr9r84wtdjjzmgm",
+  }),
+  name: z.string().openapi({
+    description: "Display name, unique in the workspace ignoring case",
+    example: "Linear",
+  }),
+  slug: z.string().openapi({
+    description:
+      "Tool namespace derived from the name, at most 20 characters. The assistant sees the connector's tools under this prefix.",
+    example: "linear",
+  }),
+  url: z.string().openapi({
+    description: "HTTPS URL of the remote MCP server",
+    example: "https://mcp.example.com/mcp",
+  }),
+  authMode: z.enum(CONNECTOR_AUTH_MODES).openapi({
+    description:
+      "How the server authenticates requests: `none`, `bearer` (a stored bearer token) or `oauth` (OAuth tokens from the connector's authorization)",
+    example: "oauth",
+  }),
+  status: z.enum(CONNECTOR_STATUSES).openapi({
+    description:
+      "`connected` when the last tool discovery succeeded; `error` when it failed, the URL changed, or authorization is needed (see `lastError`); `disabled` offers no tools. Only a `connected` connector that is `enabled` offers tools.",
+    example: "connected",
+  }),
+  toolCount: z.number().openapi({
+    description: "Number of tools stored from the last successful discovery",
+    example: 12,
+  }),
+  lastError: z.string().nullable().openapi({
+    description:
+      "Fixed message for the last failure, such as `Authorization required`. The server's own error text is never stored. Null after a successful discovery.",
+    example: null,
+  }),
+  updatedAt: nullableResponseTimestamp.openapi({
+    description: "When the connector was last changed or refreshed",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 const detailSchema = connectorSchema.extend({
   /** True when a credential is stored. The credential itself is never returned. */
-  hasSecret: z.boolean(),
-  enabled: z.boolean(),
+  hasSecret: z.boolean().openapi({
+    description:
+      "Whether a credential (bearer token or OAuth tokens) is stored. The credential itself is never returned.",
+    example: true,
+  }),
+  enabled: z.boolean().openapi({
+    description:
+      "Whether the connector is on. A disabled connector offers no tools.",
+    example: true,
+  }),
   assignments,
   toolPolicies: policiesSchema,
-  tools: z.array(
-    z.object({
-      name: z.string(),
-      title: z.string().nullable(),
-      description: z.string().nullable(),
-      group: z.enum(["read", "write"]),
-      destructive: z.boolean(),
-      policy,
+  tools: z
+    .array(
+      z.object({
+        name: z.string().openapi({
+          description: "Tool name, as the MCP server lists it",
+          example: "create_issue",
+        }),
+        title: z.string().nullable().openapi({
+          description:
+            "Human-readable title from the server. Null when the server gives none.",
+          example: "Create issue",
+        }),
+        description: z.string().nullable().openapi({
+          description:
+            "Description from the server. Null when the server gives none.",
+          example: "Creates an issue in a team.",
+        }),
+        group: z.enum(["read", "write"]).openapi({
+          description:
+            "`read` when the server marks the tool read-only; `write` otherwise",
+          example: "write",
+        }),
+        destructive: z.boolean().openapi({
+          description: "Whether the server marks the tool as destructive",
+          example: false,
+        }),
+        policy: policy.openapi({
+          description:
+            "The tool's effective policy: its own override, or else its group's default",
+        }),
+      }),
+    )
+    .openapi({
+      description:
+        "The tools from the last successful discovery, in the server's order",
     }),
-  ),
-  lastSyncedAt: nullableResponseTimestamp,
-  lastCallAt: nullableResponseTimestamp,
-  lastErrorAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
+  lastSyncedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the tools were last discovered successfully. Null: never.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  lastCallAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the assistant last called one of the tools. Null: never.",
+    example: "2026-11-30T15:20:00.000Z",
+  }),
+  lastErrorAt: nullableResponseTimestamp.openapi({
+    description:
+      "When `lastError` was recorded. Null when there is no current error.",
+    example: null,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the connector was added",
+    example: "2026-11-02T09:30:00.000Z",
+  }),
 });
 const detailColumns = {
   id: connectors.id,
@@ -273,10 +403,13 @@ function outcome(
 }
 
 const errors = {
-  404: "Connector not found",
-  409: "The connector changed during the request, or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set",
+  404: "No connector with this ID exists in the workspace",
+  409: "The connector's URL, auth mode or credentials changed during the request, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY to seal credentials",
 };
-const name = z.string().trim().min(1).max(80);
+const name = z.string().trim().min(1).max(80).openapi({
+  description: "Display name, unique in the workspace ignoring case",
+  example: "Linear",
+});
 const url = z
   .string()
   .trim()
@@ -285,8 +418,16 @@ const url = z
   .refine(
     (value) => URL.canParse(value) && new URL(value).protocol === "https:",
     "Enter an HTTPS MCP server URL",
-  );
-const bearerToken = z.string().min(1).max(4000).regex(credentialText);
+  )
+  .openapi({
+    description: "HTTPS URL of the remote MCP server",
+    example: "https://mcp.example.com/mcp",
+  });
+const bearerToken = z.string().min(1).max(4000).regex(credentialText).openapi({
+  description:
+    "Bearer token that the server expects. Write-only; stored encrypted.",
+  example: "mcp-token-0123456789abcdef",
+});
 
 const listConnectors = defineQuillsRoute({
   method: "get",
@@ -294,9 +435,13 @@ const listConnectors = defineQuillsRoute({
   operationId: "listQuillsConnectors",
   summary: "List the assistant connectors",
   description:
-    "Never returns credentials. The copilot calls the tools of an enabled, connected connector that is assigned to it.",
+    "Lists the workspace's remote MCP connectors, sorted by name, at most 100. Never returns credentials. An assistant calls the tools of a connector that is enabled, connected and assigned to it. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ items: z.array(connectorSchema) }),
+  response: z.object({
+    items: z
+      .array(connectorSchema)
+      .openapi({ description: "The connectors, sorted by name" }),
+  }),
   responseDescription: "The connectors, by name",
   handler: async ({ db }) => ({
     items: await db
@@ -322,13 +467,14 @@ const getConnector = defineQuillsRoute({
   path: "/assistant/connectors/{connectorId}",
   operationId: "getQuillsConnector",
   summary: "Get an assistant connector",
-  description: "With its tools and their policies. Never returns credentials.",
+  description:
+    "Returns a connector with its tools, their effective policies and its assignments. Never returns credentials. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   response: detailSchema,
   responseDescription: "The connector",
   allowKeys: ["hasSecret"],
-  errors: { 404: "Connector not found" },
+  errors: { 404: "No connector with this ID exists in the workspace" },
   handler: async ({ db, params }) => {
     const [row] = await selectDetail(db).where(
       eq(connectors.id, params.connectorId),
@@ -343,15 +489,27 @@ const createConnector = defineQuillsRoute({
   path: "/assistant/connectors",
   operationId: "createQuillsConnector",
   summary: "Add an assistant connector",
-  description: `Connects to the MCP server and stores its tools. With authMode oauth, or when the server asks for authorization, the connector is stored with status error; start its authorization next. Names are unique, ignoring case. A workspace has at most ${MAX_CONNECTORS} connectors. A bearer token is stored encrypted and never returned.`,
+  description: `Adds a remote MCP connector: connects to the server, discovers its tools and stores them. With authMode oauth, or when a server without a bearer token asks for authorization, the connector is stored as an \`oauth\` connector with status error; call \`POST /assistant/connectors/{connectorId}/oauth\` next. Names are unique, ignoring case. A workspace has at most ${MAX_CONNECTORS} connectors. A bearer token is stored encrypted and never returned. Records an \`assistant_connector.created\` event. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   body: z
     .object({
       name,
       url,
-      authMode: z.enum(CONNECTOR_AUTH_MODES).default("none"),
-      bearerToken: bearerToken.optional(),
-      assignments: assignments.default({ agent: false, copilot: true }),
+      authMode: z.enum(CONNECTOR_AUTH_MODES).default("none").openapi({
+        description:
+          "How the server authenticates requests: `none`, `bearer` (send `bearerToken`) or `oauth`. Defaults to `none`.",
+        example: "bearer",
+      }),
+      bearerToken: bearerToken.optional().openapi({
+        description:
+          "Bearer token for the server. Required when `authMode` is `bearer` and not allowed otherwise. Stored encrypted and never returned.",
+      }),
+      assignments: assignments
+        .default({ agent: false, copilot: true })
+        .openapi({
+          description:
+            "Which assistants may call the connector's tools. Defaults to the copilot only.",
+        }),
     })
     .refine(
       (body) => (body.authMode === "bearer") === Boolean(body.bearerToken),
@@ -361,9 +519,9 @@ const createConnector = defineQuillsRoute({
   responseDescription: "The new connector",
   allowKeys: ["hasSecret"],
   errors: {
-    400: "The address is not allowed, or the server refused the bearer token",
-    409: "Another connector has this name, the limit is reached, or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set",
-    502: "The MCP server could not be reached",
+    400: "The URL points to an address that this workspace cannot reach (for example a private network), or the server refused the bearer token",
+    409: "Another connector has a similar name, the workspace already has 100 connectors, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY to seal the token",
+    502: "The MCP server could not be reached, or it did not answer as an MCP server",
   },
   event: (_input, connector) => ({
     type: "assistant_connector.created",
@@ -434,27 +592,52 @@ const updateConnector = defineQuillsRoute({
   operationId: "updateQuillsConnector",
   summary: "Update an assistant connector",
   description:
-    "Does not reach the server; refresh it after a change. A new URL removes the stored credentials, unless the same request sends a bearer token, and sets status error.",
+    "Changes the fields that the request sends and keeps the others. Does not contact the server; call `POST /assistant/connectors/{connectorId}/refresh` after a change. A new URL removes the stored credentials, except a bearer token sent in the same request, and sets status error until the next refresh. A new name also changes the slug. Records an `assistant_connector.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
     .object({
-      name: name.optional(),
-      url: url.optional(),
-      authMode: z.enum(CONNECTOR_AUTH_MODES).optional(),
-      bearerToken: bearerToken.optional(),
-      clearBearerToken: z.boolean().optional(),
-      assignments: assignments.optional(),
-      toolPolicies: policiesSchema.optional(),
-      enabled: z.boolean().optional(),
+      name: name.optional().openapi({
+        description: "New display name; the slug follows it. Omit to keep it.",
+      }),
+      url: url.optional().openapi({
+        description:
+          "New MCP server URL. Removes the stored credentials and sets status error. Omit to keep it.",
+      }),
+      authMode: z.enum(CONNECTOR_AUTH_MODES).optional().openapi({
+        description:
+          "New auth mode: `none`, `bearer` or `oauth`. Omit to keep it.",
+        example: "bearer",
+      }),
+      bearerToken: bearerToken.optional().openapi({
+        description:
+          "New bearer token, replacing the stored one. Stored encrypted and never returned. Omit to keep it.",
+      }),
+      clearBearerToken: z.boolean().optional().openapi({
+        description:
+          "true removes the stored bearer token. Other stored credentials stay.",
+        example: false,
+      }),
+      assignments: assignments.optional().openapi({
+        description: "New assistant assignments. Omit to keep them.",
+      }),
+      toolPolicies: policiesSchema.optional().openapi({
+        description:
+          "New tool policies, replacing the group defaults and every per-tool override. Omit to keep them.",
+      }),
+      enabled: z.boolean().optional().openapi({
+        description:
+          "false turns the connector off; true turns it back on. Omit to keep it.",
+        example: true,
+      }),
     })
     .refine(someField, { message: "Change at least one field" }),
   response: detailSchema,
   responseDescription: "The updated connector",
   allowKeys: ["hasSecret"],
   errors: {
-    404: "Connector not found",
-    409: "Another connector has this name, or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set",
+    404: "No connector with this ID exists in the workspace",
+    409: "Another connector has a similar name, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY to seal the token",
   },
   event: ({ params }) => ({
     type: "assistant_connector.updated",
@@ -516,7 +699,7 @@ const refreshConnector = defineQuillsRoute({
   operationId: "refreshQuillsConnector",
   summary: "Refresh an assistant connector's tools",
   description:
-    "Connects to the MCP server and stores its tools. A failure is stored as status error with a fixed message; the request still succeeds. Refreshed OAuth tokens are kept.",
+    "Connects to the MCP server, discovers its tools and stores them, keeping per-tool policies for tools that still exist. A failure is stored as status error with a fixed message in `lastError`, and the request still succeeds. OAuth tokens refreshed during the call are kept. Records an `assistant_connector.refreshed` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   response: detailSchema,
@@ -572,16 +755,23 @@ const startOAuth = defineQuillsRoute({
   operationId: "startQuillsConnectorOAuth",
   summary: "Start a connector's OAuth authorization",
   description:
-    "Registers this instance with the server's authorization server when needed and returns the authorization URL. Open it in the same browser session: the state expires after ten minutes, is bound to the caller, this workspace and the connector, and works once. Stored tokens stay until the callback replaces them.",
+    "Starts the OAuth authorization of an `oauth` connector: registers this server as a client with the MCP server's authorization server when needed and returns the authorization URL. Open it in the same browser session: the state expires after ten minutes, is bound to the caller, this workspace and the connector, and works once. Stored tokens stay until the callback replaces them. Records an `assistant_connector.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ authorizationUrl: z.string() }),
+  response: z.object({
+    authorizationUrl: z.string().openapi({
+      description:
+        "The authorization server's URL to open in the browser. It redirects back to the connector's OAuth callback.",
+      example:
+        "https://auth.example.com/authorize?response_type=code&client_id=abc123&state=xyz",
+    }),
+  }),
   responseDescription: "The authorization URL",
   errors: {
-    400: "The address is not allowed, or the authorization server refused the request",
-    404: "Connector not found",
-    409: "The connector does not use OAuth, it changed during the request, or NOTIFICATION_SECRET_ENCRYPTION_KEY is not set",
-    502: "The MCP server could not be reached",
+    400: "The server or authorization server address cannot be reached from this workspace, or the authorization server refused the request",
+    404: "No connector with this ID exists in the workspace",
+    409: "The connector's authMode is not `oauth`, the connector changed during the request, or the server has no NOTIFICATION_SECRET_ENCRYPTION_KEY to seal credentials",
+    502: "The MCP server could not be reached, or it did not answer as an MCP server",
   },
   event: ({ params }) => ({
     type: "assistant_connector.updated",
@@ -635,17 +825,36 @@ const completeOAuth = defineQuillsRoute({
   operationId: "completeQuillsConnectorOAuth",
   summary: "Complete a connector's OAuth authorization",
   description:
-    "The authorization server redirects the browser here. The signed state must be unexpired, unused, for this connector and for the signed-in account, which must still hold quills:manage_settings in the state's workspace. Exchanges the code, then refreshes the connector's tools. `connected` means that the authorization is complete; the connector's own status tells whether its tools were read.",
+    "Completes a connector's OAuth authorization. The authorization server redirects the browser here. The signed state must be unexpired, unused, for this connector and for the signed-in account, which must still hold the `manage_settings` permission in the state's workspace. Exchanges the code for tokens, stores them encrypted, then discovers the connector's tools. `connected` means that the authorization is complete; the connector's own status tells whether its tools were read. A second use of the same state answers `already_used` and changes nothing. A browser navigation is redirected to the web app's result page. Records an `assistant_connector.connected` event.",
   action: "manage_settings",
   params,
   query: z.object({
-    state: z.string().min(1).max(2048),
-    code: z.string().min(1).max(2048).optional(),
-    error: z.string().max(200).optional(),
+    state: z.string().min(1).max(2048).openapi({
+      description:
+        "Signed state from `POST /assistant/connectors/{connectorId}/oauth`, passed back by the authorization server",
+      example: "eyJ3IjoiY29ubmVjdG9yIn0.c2lnbmF0dXJl",
+    }),
+    code: z.string().min(1).max(2048).optional().openapi({
+      description:
+        "Authorization code from the authorization server. Absent when access was not granted, which answers 400.",
+      example: "SplxlOBeZQQYbYS6WxSbIA",
+    }),
+    error: z.string().max(200).optional().openapi({
+      description:
+        "OAuth error code from the authorization server, such as `access_denied`, when access was not granted",
+      example: "access_denied",
+    }),
   }),
   response: z.object({
-    status: z.enum(["connected", "already_used"]),
-    connector: detailSchema.nullable(),
+    status: z.enum(["connected", "already_used"]).openapi({
+      description:
+        "`connected`: the authorization finished now; `already_used`: this state was already processed, and nothing changed",
+      example: "connected",
+    }),
+    connector: detailSchema.nullable().openapi({
+      description:
+        "The connector after the authorization, without credentials. Null with `already_used`.",
+    }),
   }),
   responseDescription: "The connector without its credentials",
   redirect: {
@@ -656,10 +865,10 @@ const completeOAuth = defineQuillsRoute({
   },
   allowKeys: ["hasSecret"],
   errors: {
-    400: "Access was not granted, or the authorization server rejected the code",
-    403: "The account no longer manages Albus settings",
-    404: "Connector not found",
-    409: "No authorization is in progress, or the connector changed during the request",
+    400: "Access was not granted (no code), or the authorization server rejected the code",
+    403: "The account that started the authorization is no longer a teammate of the workspace or no longer holds the `manage_settings` permission",
+    404: "No connector with this ID exists in the workspace",
+    409: "No authorization is in progress (the connector is not `oauth` or has no pending code verifier), or the connector changed during the request",
     502: "The authorization server could not be reached",
   },
   replay: { status: "already_used", connector: null },
@@ -712,12 +921,18 @@ const deleteConnector = defineQuillsRoute({
   path: "/assistant/connectors/{connectorId}",
   operationId: "deleteQuillsConnector",
   summary: "Delete an assistant connector",
-  description: "Its stored credentials go with it.",
+  description:
+    "Deletes a connector and its stored credentials; the assistants stop offering its tools. Records an `assistant_connector.deleted` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted connector",
+      example: "connector_01m8rxfrbhfzr9r84wtdjjzmgm",
+    }),
+  }),
   responseDescription: "The deleted connector's ID",
-  errors: { 404: "Connector not found" },
+  errors: { 404: "No connector with this ID exists in the workspace" },
   event: ({ params }) => ({
     type: "assistant_connector.deleted",
     entityType: "assistant_connector",
@@ -739,19 +954,36 @@ const listTools = defineQuillsRoute({
   operationId: "listQuillsAssistantTools",
   summary: "List the assistant's built-in tools",
   description:
-    "A read tool runs with the asking teammate's access. A write tool only proposes; it runs when a teammate with `requires` approves it.",
+    "Lists the assistant's built-in tools. A read tool runs with the asking teammate's access. A write tool only proposes an action; it runs when a teammate holding the `requires` permission approves it. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({
-    items: z.array(
-      z.object({
-        name: z.string(),
-        kind: z.enum(["read", "write"]),
-        description: z.string(),
-        requires: z.enum(["read", "create", "update"]),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          name: z.string().openapi({
+            description: "Tool name, as the model calls it",
+            example: "search_knowledge",
+          }),
+          kind: z.enum(["read", "write"]).openapi({
+            description:
+              "`read` runs directly with the teammate's access; `write` proposes an action for approval",
+            example: "read",
+          }),
+          description: z.string().openapi({
+            description: "What the tool does, as the model reads it",
+            example:
+              "Search the knowledge base for articles that answer a question.",
+          }),
+          requires: z.enum(["read", "create", "update"]).openapi({
+            description:
+              "Permission needed to run the tool, or for a write tool, to approve it",
+            example: "read",
+          }),
+        }),
+      )
+      .openapi({ description: "The built-in assistant tools" }),
   }),
-  responseDescription: "The tools",
+  responseDescription: "The built-in tools",
   handler: async () => ({ items: toolCatalogue }),
 });
 

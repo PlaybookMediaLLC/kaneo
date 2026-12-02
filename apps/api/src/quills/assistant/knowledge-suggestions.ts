@@ -34,45 +34,106 @@ import { defineQuillsRoute, type Database } from "../framework/define-route";
 
 const MAX_SNIPPETS = 500;
 const LIST_LIMIT = 200;
-const params = z.object({ suggestionId: z.string().uuid() });
+const params = z.object({
+  suggestionId: z.string().uuid().openapi({
+    description: "The knowledge suggestion's ID, a UUID",
+    example: "3f6c2a9e-8b1d-4e57-a0c4-6d2f9b7e1a35",
+  }),
+});
 const questionSchema = z.object({
-  position: z.number().int(),
-  question: z.string(),
-  suggestedAnswers: z.array(z.string()),
-  answer: z.string().nullable(),
-  skipped: z.boolean(),
+  position: z.number().int().openapi({
+    description: "The question's position, starting at 0",
+    example: 0,
+  }),
+  question: z.string().openapi({
+    description: "The AI's clarifying question",
+    example: "Does the 30-day refund window apply to monthly plans too?",
+  }),
+  suggestedAnswers: z.array(z.string()).openapi({
+    description: "Answers that the AI proposes for a quick reply",
+    example: ["Yes, all plans", "No, annual plans only"],
+  }),
+  answer: z.string().nullable().openapi({
+    description: "The teammate's answer. Null when unanswered or skipped.",
+    example: "No, annual plans only",
+  }),
+  skipped: z.boolean().openapi({
+    description: "Whether a teammate skipped the question",
+    example: false,
+  }),
 });
 const suggestionSchema = z.object({
-  id: z.string(),
-  status: z.enum(SUGGESTION_STATUSES),
+  id: z.string().openapi({
+    description: "The knowledge suggestion's ID, a UUID",
+    example: "3f6c2a9e-8b1d-4e57-a0c4-6d2f9b7e1a35",
+  }),
+  status: z.enum(SUGGESTION_STATUSES).openapi({
+    description:
+      "awaiting_answer: the AI's questions are waiting for a teammate. drafting: the AI is writing the draft. draft_ready: the draft can be edited and approved. approved: it became an assistant snippet. dismissed: rejected; the topic is never suggested again.",
+    example: "awaiting_answer",
+  }),
   gap: z
     .boolean()
     .describe(
       "The customer agent could not answer this; such suggestions rank first.",
-    ),
-  topic: z.string(),
-  candidateTitle: z.string(),
-  candidateContent: z.string(),
+    )
+    .openapi({ example: true }),
+  topic: z.string().openapi({
+    description: "Short label of the knowledge topic",
+    example: "Refunds on monthly plans",
+  }),
+  candidateTitle: z.string().openapi({
+    description: "The title that the AI first proposed",
+    example: "Refund window",
+  }),
+  candidateContent: z.string().openapi({
+    description: "The content that the AI first proposed",
+    example: "Annual plans can be refunded within 30 days of purchase.",
+  }),
   title: z
     .string()
     .nullable()
-    .describe("The draft title, once the questions are done."),
+    .describe("The draft title, once the questions are done.")
+    .openapi({ example: "Refund window" }),
   content: z
     .string()
     .nullable()
-    .describe("The draft content, once the questions are done."),
+    .describe("The draft content, once the questions are done.")
+    .openapi({
+      example:
+        "Annual plans can be refunded in full within 30 days. Monthly plans are not refunded.",
+    }),
   evidenceCount: z
     .number()
     .int()
-    .describe("Closed conversations that support it."),
-  questionCount: z.number().int(),
-  stepIndex: z.number().int().describe("Questions answered or skipped so far."),
-  approvedSnippetId: z.string().nullable(),
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
+    .describe("Closed conversations that support it.")
+    .openapi({ example: 4 }),
+  questionCount: z.number().int().openapi({
+    description: "Number of clarifying questions, at most 3",
+    example: 2,
+  }),
+  stepIndex: z
+    .number()
+    .int()
+    .describe("Questions answered or skipped so far.")
+    .openapi({ example: 1 }),
+  approvedSnippetId: z.string().nullable().openapi({
+    description: "The snippet created on approval. Null until approved.",
+    example: null,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the AI created the suggestion",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the suggestion last changed",
+    example: "2026-11-30T15:20:00.000Z",
+  }),
 });
 const detailSchema = suggestionSchema.extend({
-  questions: z.array(questionSchema),
+  questions: z.array(questionSchema).openapi({
+    description: "The clarifying questions, by position",
+  }),
 });
 const columns = {
   id: knowledgeSuggestions.id,
@@ -91,12 +152,19 @@ const columns = {
   updatedAt: knowledgeSuggestions.updatedAt,
 };
 const fields = {
-  title: z.string().trim().min(1).max(120),
-  content: z.string().trim().min(1).max(2000),
+  title: z.string().trim().min(1).max(120).openapi({
+    description: "The snippet title",
+    example: "Refund window",
+  }),
+  content: z.string().trim().min(1).max(2000).openapi({
+    description: "The snippet content",
+    example:
+      "Annual plans can be refunded in full within 30 days. Monthly plans are not refunded.",
+  }),
 };
 const errors = {
-  404: "Suggestion not found",
-  409: "The suggestion is not in that step",
+  404: "No knowledge suggestion with this ID in the workspace",
+  409: "The suggestion is not in the status or step that this action needs",
 };
 type SuggestionId = z.output<typeof params>["suggestionId"];
 
@@ -139,12 +207,21 @@ const listKnowledgeSuggestions = defineQuillsRoute({
   operationId: "listQuillsKnowledgeSuggestions",
   summary: "List the knowledge suggestions",
   description:
-    "Open suggestions (waiting for answers, drafting, or with a draft ready) by default: gaps of the customer agent first, then by evidence, then newest. At most 200.",
+    "Lists knowledge that the AI found in closed conversations. Open suggestions (waiting for answers, drafting, or with a draft ready) by default: gaps of the customer agent first, then most supporting conversations, then most recently updated. At most 200. Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: z.object({
-    status: z.enum(["open", "approved", "dismissed"]).default("open"),
+    status: z.enum(["open", "approved", "dismissed"]).default("open").openapi({
+      description:
+        "open: awaiting_answer, drafting and draft_ready. approved or dismissed: only that status. Default: open.",
+      example: "open",
+    }),
   }),
-  response: z.object({ items: z.array(suggestionSchema) }),
+  response: z.object({
+    items: z.array(suggestionSchema).openapi({
+      description:
+        "The suggestions, largest knowledge gap first, then most evidence, then most recently updated",
+    }),
+  }),
   responseDescription: "The suggestions",
   handler: async ({ db, query }) => ({
     items: await db
@@ -169,6 +246,8 @@ const getKnowledgeSuggestion = defineQuillsRoute({
   path: "/assistant/knowledge-suggestions/{suggestionId}",
   operationId: "getQuillsKnowledgeSuggestion",
   summary: "Get a knowledge suggestion with its questions",
+  description:
+    "Returns one knowledge suggestion and its clarifying questions in order. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   response: detailSchema,
@@ -184,7 +263,7 @@ const answerKnowledgeSuggestion = defineQuillsRoute({
   operationId: "answerQuillsKnowledgeSuggestion",
   summary: "Answer or skip the next question of a knowledge suggestion",
   description:
-    "Answers or skips the question at `stepIndex`, which must be the suggestion's current step (409 otherwise, for example when another teammate answered it first). After the last question the suggestion moves to `drafting` and the AI writes the draft.",
+    "Answers or skips the question at `stepIndex`, which must be the suggestion's current step (409 otherwise, for example when another teammate answered it first). After the last question the suggestion moves to `drafting` and a worker has the AI write the draft. Records `knowledge_suggestion.answered` after the last question, otherwise `knowledge_suggestion.updated`. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
@@ -193,9 +272,16 @@ const answerKnowledgeSuggestion = defineQuillsRoute({
         .number()
         .int()
         .min(0)
-        .describe("The position of the question this answer is for."),
-      answer: z.string().trim().min(1).max(1000).optional(),
-      skip: z.literal(true).optional(),
+        .describe("The position of the question this answer is for.")
+        .openapi({ example: 0 }),
+      answer: z.string().trim().min(1).max(1000).optional().openapi({
+        description: "The answer. Send either answer or skip.",
+        example: "No, annual plans only",
+      }),
+      skip: z.literal(true).optional().openapi({
+        description: "true skips the question. Send either answer or skip.",
+        example: true,
+      }),
     })
     .refine(
       (body) => (body.answer === undefined) !== (body.skip === undefined),
@@ -249,7 +335,8 @@ const updateKnowledgeSuggestion = defineQuillsRoute({
   path: "/assistant/knowledge-suggestions/{suggestionId}",
   operationId: "updateQuillsKnowledgeSuggestion",
   summary: "Edit the draft of a knowledge suggestion",
-  description: "Only a suggestion with a draft ready can be edited.",
+  description:
+    "Changes the draft's title or content; send at least one. Only a suggestion in `draft_ready` can be edited. Records a `knowledge_suggestion.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
@@ -283,7 +370,7 @@ const approveKnowledgeSuggestion = defineQuillsRoute({
   path: "/assistant/knowledge-suggestions/{suggestionId}/approve",
   operationId: "approveQuillsKnowledgeSuggestion",
   summary: "Approve a knowledge suggestion into an assistant snippet",
-  description: `Creates an assistant snippet from the draft (or the given title and content), with the chosen audience, and marks the suggestion approved. A workspace has at most ${MAX_SNIPPETS} snippets.`,
+  description: `Creates an assistant snippet from the draft (or the given title and content), with the chosen audience, and marks the suggestion approved. Only a suggestion in \`draft_ready\` can be approved. With \`createDraftArticle\`, also creates an unpublished help center article in the first category, linked to a source conversation; no article is created when the help center has no category. Records \`knowledge_suggestion.approved\` and \`assistant_snippet.created\` events. A workspace has at most ${MAX_SNIPPETS} snippets. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   params,
   body: z.object({
@@ -291,20 +378,33 @@ const approveKnowledgeSuggestion = defineQuillsRoute({
       .enum(ASSISTANT_SNIPPET_AUDIENCES)
       .describe(
         "`team` keeps the snippet for teammates and the copilot; `public` lets the customer agent use it.",
-      ),
-    title: fields.title.optional(),
-    content: fields.content.optional(),
+      )
+      .openapi({ example: "team" }),
+    title: fields.title.optional().openapi({
+      description: "Snippet title. Omit to use the draft title.",
+    }),
+    content: fields.content.optional().openapi({
+      description: "Snippet content. Omit to use the draft content.",
+    }),
     /** When true, also creates an unpublished Help Center draft article with provenance (#299). */
-    createDraftArticle: z.boolean().optional(),
+    createDraftArticle: z.boolean().optional().openapi({
+      description:
+        "true also creates an unpublished help center draft article with the same title and content. Default: false.",
+      example: false,
+    }),
   }),
   response: suggestionSchema.extend({
-    draftArticleId: z.string().nullable().optional(),
+    draftArticleId: z.string().nullable().optional().openapi({
+      description:
+        "The draft article created with createDraftArticle. Null when none was created.",
+      example: "article_01m8rxfrbhfzr9r837k90wcggm",
+    }),
   }),
   responseDescription:
     "The approved suggestion, with the new snippet and optional draft article ID",
   errors: {
     ...errors,
-    409: `The suggestion is not in that step, or the workspace has ${MAX_SNIPPETS} snippets`,
+    409: `The suggestion is not in draft_ready, or the workspace already has ${MAX_SNIPPETS} snippets`,
   },
   event: ({ params }, result) => [
     {
@@ -400,7 +500,8 @@ const dismissKnowledgeSuggestion = defineQuillsRoute({
   path: "/assistant/knowledge-suggestions/{suggestionId}/dismiss",
   operationId: "dismissQuillsKnowledgeSuggestion",
   summary: "Dismiss a knowledge suggestion",
-  description: "The AI never suggests a dismissed topic again.",
+  description:
+    "Dismisses an open knowledge suggestion. The AI never suggests a dismissed topic again. Records a `knowledge_suggestion.dismissed` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   response: suggestionSchema,

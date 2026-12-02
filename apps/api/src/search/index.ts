@@ -17,16 +17,16 @@ const globalSearchRoute = createRoute({
   tags: ["Search"],
   summary: "Global search",
   description:
-    "Search across tasks, projects, workspaces, comments, and activities in one workspace. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`.",
+    "Searches tasks, projects, workspaces, comments, and activities in one workspace with a case-insensitive substring match. Tasks, comments and activities only come from projects the caller can access. Results are ranked by relevance, then newest first, and returned as a single flat list cut to `limit`, each entry tagged with its `type`. There is no pagination. The permission needed depends on `type`: `project:read` for `projects`, `workspace:read` for `workspaces`, `project:read` and `task:read` for `tasks`, `comments` and `activities`, and all three for `all`.",
   middleware: [workspaceAccess.fromQuery(), requireSearchPermission] as const,
   request: { query: searchQuery },
   responses: {
     200: jsonResponse("Ranked search results", searchResponseSchema),
-    400: errorResponse(
-      "Invalid query, or workspace ID could not be determined",
+    400: errorResponse("Invalid query parameters, or `workspaceId` is missing"),
+    403: errorResponse(
+      "Missing a read permission the requested `type` needs, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
     ),
-    403: errorResponse("Missing read permission for the requested search type"),
-    404: errorResponse("Workspace not found"),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 

@@ -32,7 +32,7 @@ const createExternalLinkRoute = createRoute({
   tags: ["External Links"],
   summary: "Create an external link",
   description:
-    'Add a resource link to a task. Pass `resourceType: "pull_request"` with `metadata` to show the link as a pull request with its status.',
+    'Adds a manual resource link to a task. Pass `resourceType: "pull_request"` with `metadata` to show the link as a pull request with its status. Each call creates a new link, even for a URL already on the task. Publishes a `task.updated` event. Requires the `task:update` workspace permission.',
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -53,7 +53,9 @@ const createExternalLinkRoute = createRoute({
       "External link created successfully",
       createdExternalLinkSchema,
     ),
-    400: errorResponse("Invalid external link data"),
+    400: errorResponse(
+      "Invalid body, blocked URL scheme, non-HTTP pull request URL, or metadata on a `url` link",
+    ),
     401: errorResponse("Unauthorized"),
     403: errorResponse("No permission to update the task"),
     404: errorResponse("Task not found"),
@@ -67,7 +69,7 @@ const updateExternalLinkRoute = createRoute({
   tags: ["External Links"],
   summary: "Update a manual link",
   description:
-    "Change the title of a manually added link, or the status of a manually added pull request link. Integration-managed links cannot be changed through this endpoint.",
+    "Changes the title of a manually added link, or the status of a manually added pull request link. Send at least one of title and metadata. Integration-managed links cannot be changed through this endpoint. Publishes a `task.updated` event. Requires the `task:update` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -81,7 +83,9 @@ const updateExternalLinkRoute = createRoute({
   },
   responses: {
     200: jsonResponse("Link updated", createdExternalLinkSchema),
-    400: errorResponse("Invalid link data"),
+    400: errorResponse(
+      "Neither title nor metadata sent, or metadata sent for a link that is not a pull request",
+    ),
     401: errorResponse("Unauthorized"),
     403: errorResponse("No permission to update the task"),
     404: errorResponse("Task or manual resource link not found"),
@@ -95,7 +99,7 @@ const deleteExternalLinkRoute = createRoute({
   tags: ["External Links"],
   summary: "Remove a manual resource link",
   description:
-    "Remove a manually added link from a task. Integration-managed links cannot be removed through this endpoint.",
+    "Removes a manually added link from a task. Integration-managed links cannot be removed through this endpoint. Publishes a `task.updated` event. Requires the `task:update` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["update"] }),
@@ -115,9 +119,9 @@ const getExternalLinksByTaskRoute = createRoute({
   operationId: "getExternalLinksByTask",
   path: "/task/{taskId}",
   tags: ["External Links"],
-  summary: "Get task external links",
+  summary: "List task external links",
   description:
-    "Get manually added resource links and links from connected integrations, such as GitHub or Gitea issues.",
+    "Lists a task's manually added resource links and the links from connected integrations, such as GitHub or Gitea issues. Requires the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["read"] }),

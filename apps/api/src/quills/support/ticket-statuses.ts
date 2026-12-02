@@ -19,22 +19,53 @@ import {
   ticketsOnStatus,
 } from "./ticket-view";
 
-const errors = {
-  404: "Ticket status not found",
-  409: "The status is in use, the default, the last of its category, or a duplicate",
-};
 const statusParams = z.object({
-  statusId: flexibleToTypeIdSchema("ticket_status"),
+  statusId: flexibleToTypeIdSchema("ticket_status").openapi({
+    description:
+      "Ticket status ID. Accepts the TypeID or its UUID. Deleted statuses are not found.",
+    example: "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+  }),
 });
+const categoryDescription =
+  "Coarse category the status rolls up to, used for reporting and the ticket lifecycle. `open`: work is waiting on the team; `pending`: waiting on someone else, such as the requester; `closed`: the ticket is done. Moving a ticket into a `closed` status closes it, and moving it out reopens it.";
+const stageDescription =
+  "Requester-facing stage the status projects to. `received`: the request was logged; `in_progress`: the team is working on it; `awaiting_requester`: the team needs a reply from the requester; `resolved`: the request is done. Requesters see the stage's label (see the stage labels routes), never the status name. Null keeps the status internal: requesters don't see it.";
 const statusSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  color: z.string(),
-  category: z.enum(CATEGORIES),
-  position: z.number(),
-  isDefault: z.boolean(),
-  publicStage: z.enum(STAGES).nullable(),
+  id: z.string().openapi({
+    description: "Ticket status ID (TypeID).",
+    example: "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+  }),
+  name: z.string().openapi({
+    description: "Display name shown to teammates.",
+    example: "Waiting on engineering",
+  }),
+  slug: z.string().openapi({
+    description:
+      "Stable machine name derived from the name when the status was created: lowercase letters, digits and underscores, with `_2`, `_3`… added when taken. Renaming the status doesn't change it.",
+    example: "waiting_on_engineering",
+  }),
+  color: z.string().openapi({
+    description: "Badge color as a six-digit hex code in `#RRGGBB` form.",
+    example: "#6b7280",
+  }),
+  category: z.enum(CATEGORIES).openapi({
+    description: categoryDescription,
+    example: "pending",
+  }),
+  position: z.number().openapi({
+    description:
+      "Sort position within the catalogue. Lists order statuses by category (`open`, `pending`, `closed`), then by ascending position.",
+    example: 2,
+  }),
+  isDefault: z.boolean().openapi({
+    description:
+      "Whether this is the workspace's default status. The default status can't be deleted.",
+    example: false,
+  }),
+  publicStage: z.enum(STAGES).nullable().openapi({
+    description: stageDescription,
+    example: "in_progress",
+  }),
 });
 const columns = {
   id: ticketStatuses.id,
@@ -48,7 +79,11 @@ const columns = {
 };
 const live = isNull(ticketStatuses.deletedAt);
 const categoryOrder = sql`case ${ticketStatuses.category} when 'open' then 0 when 'pending' then 1 else 2 end`;
-const name = z.string().trim().min(1).max(50);
+const name = z.string().trim().min(1).max(50).openapi({
+  description:
+    "Display name shown to teammates, 1 to 50 characters after trimming. On create, it also seeds the status's slug.",
+  example: "Waiting on engineering",
+});
 
 /** A slug from the name, with _2, _3 … when taken (archived rows included). */
 export async function uniqueSlug(
@@ -85,9 +120,13 @@ const listStatuses = defineQuillsRoute({
   operationId: "listQuillsTicketStatuses",
   summary: "List ticket statuses",
   description:
-    "Live statuses, ordered open, pending, closed, then by position.",
+    "Lists the workspace's ticket statuses, excluding deleted ones, ordered by category (`open`, `pending`, then `closed`) and then by position. Returns at most 500 statuses, with no pagination. Requires the `read` permission.",
   action: "read",
-  response: z.object({ items: z.array(statusSchema) }),
+  response: z.object({
+    items: z.array(statusSchema).openapi({
+      description: "Ticket statuses in display order.",
+    }),
+  }),
   responseDescription: "The ticket statuses",
   handler: async ({ db }) => ({
     items: await db
@@ -106,17 +145,30 @@ const createStatus = defineQuillsRoute({
   operationId: "createQuillsTicketStatus",
   summary: "Create a ticket status",
   description:
-    "The new status goes last. publicStage null hides it from requesters.",
+    "Creates a ticket status at the end of the catalogue (after the highest current position). The slug is derived from the name, with a numeric suffix when taken. The new status is never the default. Requires the `manage_settings` permission. Records a `ticket_status.created` event.",
   action: "manage_settings",
   body: z.object({
     name,
     color: hexColor,
-    category: z.enum(CATEGORIES),
-    publicStage: z.enum(STAGES).nullable().optional(),
+    category: z.enum(CATEGORIES).openapi({
+      description: categoryDescription,
+      example: "pending",
+    }),
+    publicStage: z
+      .enum(STAGES)
+      .nullable()
+      .optional()
+      .openapi({
+        description: `${stageDescription} Omit it or send null for an internal status.`,
+        example: "in_progress",
+      }),
   }),
   response: statusSchema,
   responseDescription: "The new status",
-  errors,
+  errors: {
+    404: "Not returned by this route",
+    409: "Another request created a status with the same slug at the same time",
+  },
   event: (_input, status) => ({
     type: "ticket_status.created",
     entityType: "ticket_status",
@@ -156,23 +208,45 @@ const updateStatus = defineQuillsRoute({
   path: "/ticket-statuses/{statusId}",
   operationId: "updateQuillsTicketStatus",
   summary: "Update a ticket status",
+  description:
+    "Changes the fields you send and leaves the others as they are. Send at least one field. The slug never changes. Changing the category doesn't move, close or reopen tickets that already use the status. Requires the `manage_settings` permission. Records a `ticket_status.updated` event.",
   action: "manage_settings",
   params: statusParams,
   body: z
     .object({
       name: name.optional(),
       color: hexColor.optional(),
-      category: z.enum(CATEGORIES).optional(),
-      publicStage: z.enum(STAGES).nullable().optional(),
-      position: z.number().int().min(0).max(10000).optional(),
+      category: z
+        .enum(CATEGORIES)
+        .optional()
+        .openapi({
+          description: `${categoryDescription} Omit it to keep the current category.`,
+          example: "closed",
+        }),
+      publicStage: z
+        .enum(STAGES)
+        .nullable()
+        .optional()
+        .openapi({
+          description: `${stageDescription} Omit it to keep the current stage.`,
+          example: "resolved",
+        }),
+      position: z.number().int().min(0).max(10000).optional().openapi({
+        description:
+          "New sort position, an integer from 0 to 10000. Other statuses keep their positions; use the reorder route to rewrite the whole order.",
+        example: 3,
+      }),
     })
     .refine(
       (b) => Object.values(b).some((v) => v !== undefined),
       "Send at least one field",
     ),
   response: statusSchema,
-  responseDescription: "The status",
-  errors,
+  responseDescription: "The updated status",
+  errors: {
+    404: "Ticket status not found or deleted",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "ticket_status.updated",
     entityType: "ticket_status",
@@ -202,12 +276,20 @@ const deleteStatus = defineQuillsRoute({
   operationId: "deleteQuillsTicketStatus",
   summary: "Delete a ticket status",
   description:
-    "Soft delete. Refused (409) for the default status, the last status of a category, or a status that live tickets use.",
+    "Soft-deletes a ticket status: it disappears from lists, and tickets that used it before keep their history. Refused for the default status, the last status of its category, or a status that any non-deleted ticket still uses (move those tickets first). Requires the `manage_settings` permission. Records a `ticket_status.deleted` event.",
   action: "manage_settings",
   params: statusParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted ticket status (TypeID).",
+      example: "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+    }),
+  }),
   responseDescription: "The deleted status",
-  errors,
+  errors: {
+    404: "Ticket status not found or already deleted",
+    409: "The status is the default, the last status of its category, or still used by tickets",
+  },
   event: ({ params }) => ({
     type: "ticket_status.deleted",
     entityType: "ticket_status",
@@ -256,21 +338,41 @@ const reorderStatuses = defineQuillsRoute({
   operationId: "reorderQuillsTicketStatuses",
   summary: "Reorder the ticket statuses",
   description:
-    "Send every live status ID once, in the new order. A stale or partial list is 409.",
+    "Rewrites the position of every ticket status: each status's position becomes its index in `statusIds`. Lists still group statuses by category first, so the order only matters within a category. Requires the `manage_settings` permission. Records a `ticket_status.reordered` event.",
   action: "manage_settings",
   body: z.object({
     statusIds: z
-      .array(flexibleToTypeIdSchema("ticket_status"))
+      .array(
+        flexibleToTypeIdSchema("ticket_status").openapi({
+          description: "Ticket status ID. Accepts the TypeID or its UUID.",
+          example: "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+        }),
+      )
       .min(1)
       .max(500)
       .refine(
         (ids) => new Set(ids).size === ids.length,
         "Each ID can appear only once",
-      ),
+      )
+      .openapi({
+        description:
+          "Every non-deleted ticket status ID exactly once, in the new order (1 to 500 IDs, no duplicates).",
+        example: [
+          "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+          "ticket_status_01m8rxs1h9fk3s7qp6pvwkrgpj",
+        ],
+      }),
   }),
-  response: z.object({ items: z.array(statusSchema) }),
+  response: z.object({
+    items: z.array(statusSchema).openapi({
+      description: "Ticket statuses in their new display order.",
+    }),
+  }),
   responseDescription: "The reordered statuses",
-  errors,
+  errors: {
+    404: "An ID doesn't name a non-deleted ticket status",
+    409: "The list leaves out a non-deleted status (stale or partial order)",
+  },
   event: ({ workspaceId }) => ({
     type: "ticket_status.reordered",
     entityType: "workspace",
@@ -301,10 +403,15 @@ const reorderStatuses = defineQuillsRoute({
 });
 
 const labelsSchema = z.object(
-  Object.fromEntries(STAGES.map((stage) => [stage, z.string()])) as Record<
-    (typeof STAGES)[number],
-    z.ZodString
-  >,
+  Object.fromEntries(
+    STAGES.map((stage) => [
+      stage,
+      z.string().openapi({
+        description: `Label requesters see for the \`${stage}\` stage. Defaults to "${DEFAULT_STAGE_LABELS[stage]}".`,
+        example: DEFAULT_STAGE_LABELS[stage],
+      }),
+    ]),
+  ) as Record<(typeof STAGES)[number], z.ZodString>,
 );
 
 const getLabels = defineQuillsRoute({
@@ -312,6 +419,8 @@ const getLabels = defineQuillsRoute({
   path: "/ticket-stage-labels",
   operationId: "getQuillsTicketStageLabels",
   summary: "Get the requester-facing ticket stage labels",
+  description:
+    "Returns the label requesters see for each ticket stage: the saved label, or the default for a stage without one. Requires the `read` permission.",
   action: "read",
   response: labelsSchema,
   responseDescription: "The stage labels",
@@ -323,14 +432,24 @@ const setLabels = defineQuillsRoute({
   path: "/ticket-stage-labels",
   operationId: "setQuillsTicketStageLabels",
   summary: "Set the requester-facing ticket stage labels",
-  description: "A stage that is not sent goes back to its default label.",
+  description:
+    "Replaces the requester-facing stage labels. Send at least one label; a stage you leave out goes back to its default label. Requires the `manage_settings` permission. Records a `settings.ticket_stage_labels_updated` event.",
   action: "manage_settings",
   body: z
     .object(
       Object.fromEntries(
         STAGES.map((stage) => [
           stage,
-          z.string().trim().min(1).max(60).optional(),
+          z
+            .string()
+            .trim()
+            .min(1)
+            .max(60)
+            .optional()
+            .openapi({
+              description: `Label requesters see for the \`${stage}\` stage, 1 to 60 characters after trimming. Omit it to use the default, "${DEFAULT_STAGE_LABELS[stage]}".`,
+              example: DEFAULT_STAGE_LABELS[stage],
+            }),
         ]),
       ),
     )

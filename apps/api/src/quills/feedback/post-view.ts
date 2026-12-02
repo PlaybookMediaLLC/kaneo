@@ -8,47 +8,162 @@ import type { Database } from "../framework/define-route";
 import { fieldValueItem, teamItems } from "./custom-fields";
 
 export const postSchema = z.object({
-  id: z.string(),
-  boardId: z.string(),
-  title: z.string(),
-  content: z.string(),
-  statusId: z.string().nullable(),
-  principalId: z.string(),
-  authorName: z.string().nullable(),
-  authorAvatarUrl: z.string().nullable(),
-  ownerPrincipalId: z.string().nullable(),
-  voteCount: z.number(),
-  commentCount: z.number(),
-  pinnedCommentId: z.string().nullable(),
-  isCommentsLocked: z.boolean(),
+  id: z.string().openapi({
+    description: "Post ID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+  boardId: z.string().openapi({
+    description: "ID of the board the post belongs to",
+    example: "board_01jd3k9p4s6v8x0z2b4d6f8h0j",
+  }),
+  title: z.string().openapi({
+    description: "Post title",
+    example: "Export reports to CSV",
+  }),
+  content: z.string().openapi({
+    description: "Post body text",
+    example: "We need to share weekly numbers with finance in a spreadsheet.",
+  }),
+  statusId: z.string().nullable().openapi({
+    description: "ID of the post's status; null when the post has no status",
+    example: "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0",
+  }),
+  principalId: z.string().openapi({
+    description:
+      "Principal ID of the author: the customer or teammate the post is attributed to",
+    example: "principal_01jd3kc5f7h9k1n3q5s7v9x1z3",
+  }),
+  authorName: z.string().nullable().openapi({
+    description: "Display name of the author; null when the author has none",
+    example: "Ada Park",
+  }),
+  authorAvatarUrl: z.string().nullable().openapi({
+    description:
+      "Avatar image URL of the author; null when the author has none",
+    example: "https://example.com/avatars/ada.png",
+  }),
+  ownerPrincipalId: z.string().nullable().openapi({
+    description:
+      "Principal ID of the teammate who owns the post; null when unassigned",
+    example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+  }),
+  voteCount: z.number().openapi({
+    description: "Number of votes on the post",
+    example: 42,
+  }),
+  commentCount: z.number().openapi({
+    description: "Number of comments on the post",
+    example: 7,
+  }),
+  pinnedCommentId: z.string().nullable().openapi({
+    description:
+      "ID of the comment pinned as the official response; null when none is pinned",
+    example: "post_comment_01jd3kf1m3p5r7t9w1y3a5c7e9",
+  }),
+  isCommentsLocked: z.boolean().openapi({
+    description:
+      "Whether the thread is locked: customers cannot comment, teammates still can",
+  }),
   isHidden: z.boolean().openapi({
     description: "Hidden from the board: only the author and the team see it",
   }),
-  moderationState: z.string(),
-  canonicalPostId: z.string().nullable(),
-  eta: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
-  deletedAt: nullableResponseTimestamp,
-  tags: z.array(
-    z.object({ id: z.string(), name: z.string(), color: z.string() }),
-  ),
+  moderationState: z.string().openapi({
+    description:
+      "Moderation state. `published`: live on its board. `pending`: waits for review; a rejected post stays `pending` and gets `deletedAt`. `archived`: hidden from the board, so only the team sees it. `spam`, `closed`, `deleted`: other stored states, for example from an import.",
+    example: "published",
+  }),
+  canonicalPostId: z.string().nullable().openapi({
+    description:
+      "ID of the post this post was merged into; null when the post is not merged",
+    example: null,
+  }),
+  eta: nullableResponseTimestamp.openapi({
+    description:
+      "Target ship date, shown at month granularity on time-based roadmaps; null when not set",
+    example: "2027-03-01T00:00:00.000Z",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the post was created",
+    example: "2026-11-18T14:32:05.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the post was last changed",
+    example: "2026-11-20T09:15:42.000Z",
+  }),
+  deletedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the post was deleted; null for a post that is not deleted",
+    example: null,
+  }),
+  tags: z
+    .array(
+      z.object({
+        id: z.string().openapi({
+          description: "Tag ID",
+          example: "post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2",
+        }),
+        name: z
+          .string()
+          .openapi({ description: "Tag name", example: "Reporting" }),
+        color: z.string().openapi({
+          description: "Tag color as a `#RRGGBB` hex code",
+          example: "#3b82f6",
+        }),
+      }),
+    )
+    .openapi({
+      description:
+        "Active tags on the post, sorted by name; deleted tags are left out",
+    }),
   customFields: z.array(fieldValueItem).openapi({
     description:
       "The post's values of its board's custom fields, internal fields included, in the board's order",
   }),
-  score: z.object({
-    reach: z.number().nullable(),
-    impact: z.number().nullable(),
-    confidence: z.number().nullable(),
-    effort: z.number().nullable(),
-    rice: z.number().nullable().openapi({
-      description:
-        "reach × impact × confidence ÷ 100 ÷ effort. Null when an input is missing.",
+  score: z
+    .object({
+      reach: z.number().nullable().openapi({
+        description:
+          "RICE reach: people or events in a period, 0 or more; null when not set",
+        example: 500,
+      }),
+      impact: z.number().nullable().openapi({
+        description:
+          "RICE impact: 0.25 minimal, 0.5 low, 1 medium, 2 high, 3 massive; null when not set",
+        example: 2,
+      }),
+      confidence: z.number().nullable().openapi({
+        description:
+          "RICE confidence as a percentage, 0 to 100; null when not set",
+        example: 80,
+      }),
+      effort: z.number().nullable().openapi({
+        description:
+          "RICE effort in person-weeks, above 0 and at most 10000; null when not set",
+        example: 4,
+      }),
+      rice: z.number().nullable().openapi({
+        description:
+          "reach × impact × confidence ÷ 100 ÷ effort. Null when an input is missing.",
+        example: 200,
+      }),
+    })
+    .openapi({
+      description: "RICE scoring inputs and the computed RICE score",
     }),
-  }),
   factorValues: z
-    .array(z.object({ factorId: z.string(), value: z.number() }))
+    .array(
+      z.object({
+        factorId: z.string().openapi({
+          description:
+            "ID of the team's scoring factor: 1 to 16 lowercase letters or digits",
+          example: "a1b2c3d4e5f6",
+        }),
+        value: z.number().openapi({
+          description: "Stored value for the factor, 0 to 10",
+          example: 7,
+        }),
+      }),
+    )
     .openapi({
       description:
         "The post's stored values (0 to 10) by scoring factor ID. Only the team's current factors count toward the score.",

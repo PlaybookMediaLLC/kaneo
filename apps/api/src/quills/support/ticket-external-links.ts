@@ -23,17 +23,40 @@ import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 // request queues one sync operation per ticket and channel, and the integration worker sends it.
 
 const TRACKERS = ["github", "gitlab"] as const;
-const errors = {
-  400: "The issue reference does not name an issue in this connection's channels",
-  404: "Ticket, connection or link not found",
-};
+const integrationTypeDescription =
+  "Issue tracker the link points into: `github` or `gitlab`.";
+const integrationIdField = flexibleToTypeIdSchema("integration").openapi({
+  description:
+    "Active GitHub or GitLab connection of the workspace (TypeID or UUID).",
+  example: "integration_01m8rza3saferr4fq7m4tsszcr",
+});
 const linkView = z.object({
-  id: z.string(),
-  integrationType: z.string(),
-  externalId: z.string(),
-  externalDisplayId: z.string().nullable(),
-  externalUrl: z.string().nullable(),
-  createdAt: z.string(),
+  id: z.string().openapi({
+    description: "Link ID (TypeID).",
+    example: "ticket_external_link_01m8rza3sbferr4fq8ezt1wj7s",
+  }),
+  integrationType: z.string().openapi({
+    description: integrationTypeDescription,
+    example: "github",
+  }),
+  externalId: z.string().openapi({
+    description:
+      "Issue reference in the tracker: `owner/repo#number` on GitHub, `<project ID>#number` on GitLab.",
+    example: "acme/website#128",
+  }),
+  externalDisplayId: z.string().nullable().openapi({
+    description: "Reference shown to teammates. Null when the link has none.",
+    example: "acme/website#128",
+  }),
+  externalUrl: z.string().nullable().openapi({
+    description:
+      "HTTPS URL of the issue. Null when unknown, for example for a GitLab reference linked by hand.",
+    example: "https://github.com/acme/website/issues/128",
+  }),
+  createdAt: z.string().openapi({
+    description: "Time the link was created, in ISO 8601 UTC.",
+    example: "2026-03-14T11:05:00.000Z",
+  }),
 });
 const linkColumns = {
   id: links.id,
@@ -130,23 +153,46 @@ const list = defineQuillsRoute({
   operationId: "listQuillsTicketExternalLinks",
   summary: "List a ticket's linked tracker issues",
   description:
-    "The ticket's active links, oldest first (at most 100), and the connected issue trackers with the channels an issue can be linked in or created in.",
+    "Returns the ticket's active issue links, oldest first (at most 100), and the workspace's active GitHub and GitLab connections with the channels (repositories or projects) an issue can be linked in or created in. Callers without the `update` permission who belong to teams only reach tickets assigned to those teams. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   params: ticketParams,
   response: z.object({
-    links: z.array(linkView),
-    trackers: z.array(
-      z.object({
-        integrationId: z.string(),
-        integrationType: z.string(),
-        name: z.string(),
-        channels: z.array(z.string()),
+    links: z
+      .array(linkView)
+      .openapi({ description: "Active issue links, oldest first." }),
+    trackers: z
+      .array(
+        z.object({
+          integrationId: z.string().openapi({
+            description: "Connection ID (TypeID).",
+            example: "integration_01m8rza3saferr4fq7m4tsszcr",
+          }),
+          integrationType: z.string().openapi({
+            description: "Tracker type: `github` or `gitlab`.",
+            example: "github",
+          }),
+          name: z.string().openapi({
+            description: "Display name of the tracker.",
+            example: "GitHub",
+          }),
+          channels: z.array(z.string()).openapi({
+            description:
+              "Channels configured on the connection, up to 200: `owner:repo` for GitHub, the numeric project ID for GitLab.",
+            example: ["acme:website", "acme:api"],
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Active issue-tracker connections an issue can be linked or created in.",
       }),
-    ),
   }),
   responseDescription: "Links and linkable trackers",
-  errors,
+  errors: {
+    400: "Not returned by this route",
+    404: "Ticket not found, deleted, or hidden from the caller",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,
@@ -193,16 +239,29 @@ const link = defineQuillsRoute({
   operationId: "linkQuillsTicketIssue",
   summary: "Link a ticket to an existing tracker issue",
   description:
-    "GitHub: `owner/repo#12` or the issue URL; GitLab: `<project ID>#12`. The repository or project must be one of the connection's channels. Linking the same issue again changes nothing. No provider call: the reference is not checked remotely.",
+    "Links the ticket to an issue that already exists in a connected tracker. The repository or project must be one of the connection's channels. Linking the same issue again changes nothing. No provider call is made, so the reference isn't checked remotely. A new link posts an internal system note on the ticket. Requires the `update` permission. Records a `ticket.external_linked` event when a link was created.",
   action: "update",
   params: ticketParams,
   body: z.object({
-    integrationId: flexibleToTypeIdSchema("integration"),
-    issue: z.string().trim().min(1).max(500),
+    integrationId: integrationIdField,
+    issue: z.string().trim().min(1).max(500).openapi({
+      description:
+        "Issue reference, up to 500 characters. GitHub: `owner/repo#12` or `https://github.com/owner/repo/issues/12`; GitLab: `<project ID>#12`.",
+      example: "acme/website#128",
+    }),
   }),
-  response: linkView.extend({ changed: z.boolean() }),
+  response: linkView.extend({
+    changed: z.boolean().openapi({
+      description:
+        "Whether a new link was created. False when the ticket was already linked to the issue.",
+      example: true,
+    }),
+  }),
   responseDescription: "The link",
-  errors,
+  errors: {
+    400: "The reference doesn't name an issue in one of the connection's channels",
+    404: "Ticket not found or deleted, or no active GitHub or GitLab connection with this ID",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.external_linked",
@@ -270,20 +329,38 @@ const create = defineQuillsRoute({
   operationId: "createQuillsTicketIssue",
   summary: "Create a tracker issue from a ticket",
   description:
-    "Queues the issue for the integration worker, which creates it after this request commits and then links it. One create per ticket and channel: asking again returns the same operation. Follow it in the connection's sync history.",
+    "Queues a new issue for the ticket in a connected tracker. The integration worker creates the issue after this request commits and then links it to the ticket. One create per ticket and channel: asking again returns the same operation instead of queuing another. Follow the operation in the connection's sync history. Requires the `update` permission. Records a `ticket.issue_requested` event when an operation was queued.",
   action: "update",
   params: ticketParams,
   body: z.object({
-    integrationId: flexibleToTypeIdSchema("integration"),
-    target: z.string().min(1).max(100),
+    integrationId: integrationIdField,
+    target: z.string().min(1).max(100).openapi({
+      description:
+        "Channel to create the issue in, one of the connection's `channels`: `owner:repo` for GitHub, the numeric project ID for GitLab.",
+      example: "acme:website",
+    }),
   }),
   response: z.object({
-    operationId: z.string(),
-    state: z.string(),
-    changed: z.boolean(),
+    operationId: z.string().openapi({
+      description: "ID of the queued sync operation.",
+      example: "6f0c2a8e-4b1d-4c55-9a7e-2d3f1b8c9e01",
+    }),
+    state: z.string().openapi({
+      description:
+        "Current state of the operation; `queued` until the worker picks it up.",
+      example: "queued",
+    }),
+    changed: z.boolean().openapi({
+      description:
+        "Whether this call queued the operation. False when it already existed.",
+      example: true,
+    }),
   }),
   responseDescription: "The queued operation",
-  errors,
+  errors: {
+    400: "The target isn't one of the connection's channels",
+    404: "Ticket not found or deleted, or no active GitHub or GitLab connection with this ID",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.issue_requested",
@@ -334,14 +411,26 @@ const unlink = defineQuillsRoute({
   path: "/tickets/{ticketId}/external-links/{linkId}",
   operationId: "unlinkQuillsTicketIssue",
   summary: "Remove a ticket's tracker issue link",
-  description: "The issue itself stays in the tracker.",
+  description:
+    "Deletes the link between the ticket and a tracker issue and posts an internal system note on the ticket. The issue itself stays in the tracker. Requires the `update` permission. Records a `ticket.external_unlinked` event.",
   action: "update",
   params: ticketParams.extend({
-    linkId: flexibleToTypeIdSchema("ticket_external_link"),
+    linkId: flexibleToTypeIdSchema("ticket_external_link").openapi({
+      description: "Link ID (TypeID or UUID).",
+      example: "ticket_external_link_01m8rza3sbferr4fq8ezt1wj7s",
+    }),
   }),
-  response: z.object({ changed: z.boolean() }),
+  response: z.object({
+    changed: z.boolean().openapi({
+      description: "Always true: a missing link is a 404.",
+      example: true,
+    }),
+  }),
   responseDescription: "Whether a link was removed",
-  errors,
+  errors: {
+    400: "Not returned by this route",
+    404: "Ticket not found or deleted, or the link doesn't belong to it",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "ticket.external_unlinked",
