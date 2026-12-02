@@ -36,24 +36,65 @@ type StatusSync = {
 };
 const statusSyncView = z
   .object({
-    enabled: z.boolean(),
-    target: z.string().nullable(),
-    state: z.enum(["active", "uncertain"]).nullable(),
-    webhookUrl: z.string(),
+    enabled: z.boolean().openapi({
+      description: "True when status sync is on for this connection.",
+    }),
+    target: z.string().nullable().openapi({
+      description:
+        "Repository or project whose issue events are synced: a GitHub repository as `owner:repo`, or a GitLab project ID. Null when status sync is off.",
+      example: "acme:roadmap",
+    }),
+    state: z.enum(["active", "uncertain"]).nullable().openapi({
+      description:
+        "`active`: the provider confirmed the webhook. `uncertain`: the provider did not answer the registration and may have created the webhook; check its webhook list before enabling again. Null when status sync is off.",
+      example: "active",
+    }),
+    webhookUrl: z.string().openapi({
+      description:
+        "This instance's signed webhook URL for the connection, which the provider calls with issue events.",
+      example:
+        "https://api.example.com/api/quills-public/signed/integrations/github/integration_01m8rxs5z7e8mtfnhk1f9zhgnz/webhook",
+    }),
   })
-  .openapi("QuillsStatusSync");
-const target = z.string().regex(/^[A-Za-z0-9_.:-]{1,100}$/);
-const mappingList = z.array(
-  z.object({ externalStatus: z.string(), statusId: z.string().nullable() }),
-);
+  .openapi("QuillsStatusSync", {
+    description:
+      "An integration's status sync state and its mappings from provider issue statuses to post statuses",
+  });
+const target = z
+  .string()
+  .regex(/^[A-Za-z0-9_.:-]{1,100}$/)
+  .openapi({
+    description:
+      "Repository or project to sync, from the destinations list: a GitHub repository as `owner:repo`, or a GitLab project ID.",
+    example: "acme:roadmap",
+  });
+const mappingList = z
+  .array(
+    z.object({
+      externalStatus: z.string().openapi({
+        description:
+          "Issue status as the provider reports it: `Open` or `Closed` for GitHub, `opened` or `closed` for GitLab.",
+        example: "Closed",
+      }),
+      statusId: z.string().nullable().openapi({
+        description:
+          "Post status that linked posts move to when an issue reaches this status. Null: the status is ignored.",
+        example: "post_status_01m8rxs5z8e8mtfnjpm7daknbw",
+      }),
+    }),
+  )
+  .openapi({
+    description:
+      "Saved status mappings. External statuses without one are ignored.",
+  });
 const listOf = (mappings: unknown) =>
   Object.entries((mappings ?? {}) as Record<string, string | null>).map(
     ([externalStatus, statusId]) => ({ externalStatus, statusId }),
   );
 const errors = {
-  403: "Insufficient permission",
-  404: "Integration not found",
-  409: "This integration has no status sync, or it must be reconnected",
+  403: "The caller lacks the manage_settings permission, or the API key lacks its scope",
+  404: "No active integration with this ID",
+  409: "The provider has no status sync (only GitHub and GitLab do), or the integration must be reconnected",
   502: "The provider could not be reached",
 } as const;
 
@@ -98,11 +139,17 @@ const getStatusSync = defineQuillsRoute({
   path: "/integrations/{integrationId}/status-sync",
   operationId: "getQuillsStatusSync",
   summary: "Get an integration's status sync, external statuses and mappings",
+  description:
+    "Returns whether status sync is on, the issue statuses that the provider reports, and the saved mappings from those statuses to post statuses. Only for GitHub and GitLab connections. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   response: z.object({
     statusSync: statusSyncView,
-    externalStatuses: z.array(z.string()),
+    externalStatuses: z.array(z.string()).openapi({
+      description:
+        "Issue statuses that the provider's webhooks report, to use as mapping keys.",
+      example: ["Open", "Closed"],
+    }),
     mappings: mappingList,
   }),
   responseDescription: "Status sync settings",
@@ -201,13 +248,22 @@ const enableStatusSync = defineQuillsRoute({
   operationId: "enableQuillsStatusSync",
   summary: "Enable status sync for a repository or project",
   description:
-    "Registers an issues webhook in the provider with a new secret that is never returned. A provider that does not answer leaves the state `uncertain`: check its webhook list before enabling again.",
+    "Registers an issues webhook in the provider for `target`, with a new secret that is never returned, and turns status sync on: a closed or reopened issue then moves each linked post to the mapped status. A provider that does not answer leaves the state `uncertain`: check its webhook list before enabling again. A webhook that already exists in the provider gives 409. Turns the GitHub inbox off; turn it on again afterwards. Calls the provider with no database transaction open. Records an `integration.status_sync_enabled` event when something changed. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   body: z.object({ target }),
-  response: z.object({ statusSync: statusSyncView, changed: z.boolean() }),
+  response: z.object({
+    statusSync: statusSyncView,
+    changed: z.boolean().openapi({
+      description:
+        "True when status sync was turned on. A failed registration answers with an error instead.",
+    }),
+  }),
   responseDescription: "The status sync",
-  errors,
+  errors: {
+    ...errors,
+    409: "The provider has no status sync, the integration must be reconnected or changed during the request, or the provider already has this webhook",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "integration.status_sync_enabled",
@@ -322,10 +378,16 @@ const disableStatusSync = defineQuillsRoute({
   operationId: "disableQuillsStatusSync",
   summary: "Disable status sync",
   description:
-    "Removes the webhook secret, so the inbound route rejects later deliveries. Remove the webhook in the provider too. The GitHub inbox uses this webhook, so it turns off too.",
+    "Removes the webhook secret, so the inbound route rejects later deliveries. Nothing is sent to the provider: remove the webhook there too. The GitHub inbox uses this webhook, so it turns off too. Status mappings stay. Disabling when status sync is already off changes nothing. Records an `integration.status_sync_disabled` event when something changed. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
-  response: z.object({ statusSync: statusSyncView, changed: z.boolean() }),
+  response: z.object({
+    statusSync: statusSyncView,
+    changed: z.boolean().openapi({
+      description:
+        "True when status sync was turned off; false when it was already off.",
+    }),
+  }),
   responseDescription: "The status sync",
   errors,
   event: ({ params }, result) =>
@@ -360,7 +422,7 @@ const setMappings = defineQuillsRoute({
   operationId: "updateQuillsStatusMappings",
   summary: "Map external statuses to post statuses",
   description:
-    "Keys are the provider's statuses (see getQuillsStatusSync). Null ignores that status.",
+    "Replaces every status mapping of the connection. Keys are the provider's statuses (see getQuillsStatusSync); an unknown key gives 400. Null ignores that status. Each status ID must be a post status of this workspace (404 otherwise). Takes effect for later issue events; existing posts do not change. Records an `integration.status_mappings_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: integrationParams,
   body: z.object({
@@ -371,11 +433,22 @@ const setMappings = defineQuillsRoute({
       )
       .refine((value) => Object.keys(value).length <= 20, {
         message: "At most 20 mappings",
+      })
+      .openapi({
+        description:
+          "Post status ID for each external issue status, at most 20. Null ignores that status. Statuses left out are ignored too.",
+        example: {
+          Closed: "post_status_01m8rxs5z8e8mtfnjpm7daknbw",
+          Open: null,
+        },
       }),
   }),
   response: z.object({ mappings: mappingList }),
   responseDescription: "The saved mappings",
-  errors,
+  errors: {
+    ...errors,
+    404: "No active integration with this ID, or a status ID is not a post status of this workspace",
+  },
   event: ({ params }) => ({
     type: "integration.status_mappings_updated",
     entityType: "integration",

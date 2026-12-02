@@ -110,7 +110,7 @@ const statusOf = (workspaceId: string, id: string) =>
     return row;
   });
 
-describe.skipIf(!url)("Quills sweeps", () => {
+describe.skipIf(!url)("Albus sweeps", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await h.start(pool, url!);

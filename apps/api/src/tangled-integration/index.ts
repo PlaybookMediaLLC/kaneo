@@ -38,6 +38,8 @@ const getRoute = createRoute({
   operationId: "getTangledProjectIntegration",
   tags: ["Tangled"],
   summary: "Get Tangled project connection",
+  description:
+    "Returns the project's Tangled connection, or null when none is configured. The webhook secret is never returned; `hasSecret` says whether one is stored. Requires the `project:read` workspace permission and access to the project.",
   middleware: read,
   request: { params: projectIdParam },
   responses: {
@@ -45,8 +47,12 @@ const getRoute = createRoute({
       "Tangled connection, or null when disconnected",
       tangledProjectConnectionSchema.nullable(),
     ),
-    403: errorResponse("Project access denied"),
-    404: errorResponse("Project not found"),
+    403: errorResponse(
+      "No access to the project, or missing project:read permission",
+    ),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
   },
 });
 const createRouteDefinition = createRoute({
@@ -55,6 +61,8 @@ const createRouteDefinition = createRoute({
   operationId: "createTangledProjectIntegration",
   tags: ["Tangled"],
   summary: "Connect a Tangled repository",
+  description:
+    "Connects a project to a Tangled repository. When `isActive` is `true`, the repository is first read from the Tangled read API at `baseUrl` by `repositoryDid`, and its webhook identity must match `repositoryId`. A project can have one Tangled connection. After connecting, add a webhook in Tangled that posts to the returned `webhookUrl` with the same secret. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manage,
   request: {
     params: projectIdParam,
@@ -68,11 +76,19 @@ const createRouteDefinition = createRoute({
       "Stored Tangled connection",
       tangledProjectConnectionSchema,
     ),
-    400: errorResponse("Invalid Tangled connection settings"),
-    403: errorResponse("Workspace manage_settings permission required"),
-    404: errorResponse("Project not found"),
-    409: errorResponse("Tangled connection already exists"),
-    502: errorResponse("Tangled repository could not be verified"),
+    400: errorResponse(
+      "Invalid body or connection settings, or the repository's webhook identity does not match `repositoryId`",
+    ),
+    403: errorResponse(
+      "No access to the project, or missing workspace:manage_settings",
+    ),
+    404: errorResponse(
+      "Project not found, or the caller is not a member of its workspace",
+    ),
+    409: errorResponse("The project already has a Tangled connection"),
+    502: errorResponse(
+      "The Tangled read API could not be reached or did not return the repository; check `baseUrl` and `repositoryDid`, then retry",
+    ),
   },
 });
 const updateRoute = createRoute({
@@ -81,6 +97,8 @@ const updateRoute = createRoute({
   operationId: "updateTangledProjectIntegration",
   tags: ["Tangled"],
   summary: "Update Tangled project connection",
+  description:
+    "Updates the project's Tangled connection. Send at least one field; omitted fields keep their current values, and omitting `webhookSecret` keeps the stored secret. `repositoryDid` cannot change; disconnect and reconnect to use another repository. When the resulting connection is active, the repository is verified again against the Tangled read API. The update only applies if the connection did not change during the request. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manage,
   request: {
     params: projectIdParam,
@@ -96,13 +114,21 @@ const updateRoute = createRoute({
       "Updated Tangled connection",
       tangledProjectConnectionSchema,
     ),
-    400: errorResponse("Invalid resulting Tangled connection settings"),
-    403: errorResponse("Workspace manage_settings permission required"),
-    404: errorResponse("Project or Tangled connection not found"),
+    400: errorResponse(
+      "Empty body, invalid resulting connection settings, or the repository's webhook identity does not match `repositoryId`",
+    ),
+    403: errorResponse(
+      "No access to the project, or missing workspace:manage_settings",
+    ),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Tangled connection",
+    ),
     409: errorResponse(
       "Connection changed, or a different repository DID requires disconnecting and reconnecting",
     ),
-    502: errorResponse("Tangled repository could not be verified"),
+    502: errorResponse(
+      "The Tangled read API could not be reached or did not return the repository; check `baseUrl` and `repositoryDid`, then retry",
+    ),
   },
 });
 const deleteRoute = createRoute({
@@ -111,12 +137,18 @@ const deleteRoute = createRoute({
   operationId: "deleteTangledProjectIntegration",
   tags: ["Tangled"],
   summary: "Disconnect Tangled project",
+  description:
+    "Disconnects the project from Tangled by deleting the connection and its stored webhook secret. Later deliveries to its webhook URL return 404. Publishes a `project.updated` event. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manage,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("Disconnected Tangled", tangledDeleteResultSchema),
-    403: errorResponse("Workspace manage_settings permission required"),
-    404: errorResponse("Project or Tangled connection not found"),
+    403: errorResponse(
+      "No access to the project, or missing workspace:manage_settings",
+    ),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Tangled connection",
+    ),
   },
 });
 
@@ -126,6 +158,8 @@ const outcomeRoute = createRoute({
   operationId: "getTangledOutcome",
   tags: ["Tangled"],
   summary: "Get the latest sanitized Tangled processing outcome",
+  description:
+    "Returns the latest processing outcome of the project's Tangled connection, from either a webhook delivery or the scheduled branch reconciliation. Only the most recent outcome is kept, and no webhook payload is stored. Returns null before anything has been processed. Requires the `workspace:manage_settings` workspace permission.",
   middleware: manage,
   request: { params: projectIdParam },
   responses: {
@@ -133,8 +167,12 @@ const outcomeRoute = createRoute({
       "Latest outcome, or null before a delivery",
       tangledOutcomeSchema.nullable(),
     ),
-    403: errorResponse("Workspace manage_settings permission required"),
-    404: errorResponse("Project or Tangled connection not found"),
+    403: errorResponse(
+      "No access to the project, or missing workspace:manage_settings",
+    ),
+    404: errorResponse(
+      "Project not found, the caller is not a member of its workspace, or the project has no Tangled connection",
+    ),
   },
 });
 

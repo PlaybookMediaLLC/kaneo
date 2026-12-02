@@ -77,7 +77,7 @@ const getSlackIntegrationRoute = createRoute({
   tags: ["Slack"],
   summary: "Get Slack integration",
   description:
-    "Get the Slack integration for a project, or null when none is configured.",
+    "Returns the project's Slack integration, or `null` when none is configured. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -85,11 +85,11 @@ const getSlackIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Slack integration details, or null",
+      "The Slack integration, or null when the project has none",
       slackIntegrationSchema.nullable(),
     ),
     403: errorResponse(
-      "No access to the project, or missing project:read permission",
+      "No access to the project, or missing the `project:read` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -102,7 +102,7 @@ const createSlackIntegrationRoute = createRoute({
   tags: ["Slack"],
   summary: "Create Slack integration",
   description:
-    "Create or replace the Slack integration for a project. The webhook URL is checked for shape only; delivery failures surface later.",
+    "Creates the project's Slack integration, or replaces it when one exists. A replace overwrites the webhook URL, channel name and event toggles and turns the integration back on. The webhook URL is checked against Slack's incoming webhook format but not called, so delivery failures show up only when an event is posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -116,9 +116,11 @@ const createSlackIntegrationRoute = createRoute({
       "The stored integration",
       slackIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The webhook URL failed validation"),
+    400: errorResponse(
+      "The webhook URL is not a Slack incoming webhook URL (`Invalid Slack webhook URL`)",
+    ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -131,7 +133,7 @@ const updateSlackIntegrationRoute = createRoute({
   tags: ["Slack"],
   summary: "Update Slack integration",
   description:
-    "Update the Slack integration. Omitted fields keep their current value, and event toggles are merged into the existing set.",
+    "Updates the project's Slack integration. Omitted fields keep their current value, and the event toggles sent are merged into the stored set. The resulting settings are validated as a whole. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -145,11 +147,15 @@ const updateSlackIntegrationRoute = createRoute({
       "The updated integration",
       slackIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The resulting config failed validation"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+    400: errorResponse(
+      "The resulting webhook URL is not a Slack incoming webhook URL (`Invalid Slack webhook URL`)",
     ),
-    404: errorResponse("Project or Slack integration not found"),
+    403: errorResponse(
+      "No access to the project, or missing the `workspace:manage_settings` permission",
+    ),
+    404: errorResponse(
+      "Project not found, or the project has no Slack integration (`Slack integration not found`)",
+    ),
   },
 });
 
@@ -159,15 +165,18 @@ const deleteSlackIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Slack"],
   summary: "Delete Slack integration",
-  description: "Remove the Slack integration from a project.",
+  description:
+    "Deletes the project's Slack integration and its settings. No further messages are posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("The integration was removed", deletedSchema),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or Slack integration not found"),
+    404: errorResponse(
+      "Project not found, or the project has no Slack integration (`Slack integration not found`)",
+    ),
   },
 });
 

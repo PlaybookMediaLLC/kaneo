@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Connect to Quills</title>
+    <title>Connect to Albus</title>
     <link rel="stylesheet" href="picker.css" />
     <script type="module" src="picker.js"></script>
   </head>
   <body>
     <main>
-      <h1 data-text="picker.title">Connect to Quills</h1>
+      <h1 data-text="picker.title">Connect to Albus</h1>
       <section id="saved" hidden>
         <p id="saved-text" class="lead"></p>
         <div class="row">
@@ -20,7 +20,7 @@
       <section id="choose" hidden>
         <p class="lead" data-text="picker.lead">Pick the server that your team uses.</p>
         <div id="cloud-choice" hidden>
-          <button id="cloud" type="button" class="primary" data-text="picker.cloud">Use Quills Cloud</button>
+          <button id="cloud" type="button" class="primary" data-text="picker.cloud">Use Albus Cloud</button>
           <p id="cloud-host" class="hint"></p>
           <p class="divider"><span data-text="picker.or">or</span></p>
         </div>
@@ -34,12 +34,12 @@
             autocomplete="url"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="quills.example.com"
+            placeholder="albus.example.com"
             aria-describedby="address-hint status"
             required
           />
           <p id="address-hint" class="hint" data-text="picker.addressHint">
-            Enter the address that you open Quills at in a browser. A local or private address
+            Enter the address that you open Albus at in a browser. A local or private address
             uses http://.
           </p>
           <button type="submit" data-text="picker.connect">Connect</button>

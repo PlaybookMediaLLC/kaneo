@@ -1,13 +1,7 @@
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-} from "../../../openapi";
+import { apiRouter, z } from "../../../openapi";
 import { principal, settings } from "../../../database/quills/schema/auth";
 import {
   conversationMessages,
@@ -29,20 +23,17 @@ import {
   type PrincipalId,
 } from "./model";
 import { reopened } from "../conversation-ops";
+import {
+  tokenParams,
+  linkFileParams,
+  magicLinkMessageSchema,
+  magicLinkViewSchema,
+} from "./magic-link-schema";
 
 const invalidLink = () =>
   new HTTPException(404, {
     message: "This request link has expired or been revoked",
   });
-
-const tokenParams = z.object({
-  token: z.string().min(20).max(512),
-});
-
-const linkFileParams = z.object({
-  token: z.string().min(20).max(512),
-  fileId: flexibleToTypeIdSchema("file"),
-});
 
 async function resolveMagicLinkConversation(
   db: Database,
@@ -95,37 +86,6 @@ async function resolveMagicLinkConversation(
   return { link, conversation, claims };
 }
 
-const magicLinkMessageSchema = z.object({
-  id: z.string(),
-  fromVisitor: z.boolean(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  authorName: z.string().nullable(),
-  content: z.string(),
-  attachments: z.array(
-    z.object({
-      fileId: z.string().nullable(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
-      inline: z.boolean().optional(),
-      downloadPath: z.string().nullable(),
-    }),
-  ),
-  createdAt: responseTimestamp,
-});
-
-const magicLinkViewSchema = z.object({
-  workspaceName: z.string(),
-  conversation: z.object({
-    id: z.string(),
-    subject: z.string().nullable(),
-    status: z.enum(conversations.status.enumValues),
-    createdAt: responseTimestamp,
-    updatedAt: nullableResponseTimestamp,
-  }),
-  messages: z.array(magicLinkMessageSchema),
-});
-
 /**
  * GET /quills-public/{workspace}/request-link/{token}
  * Read-only so email security scanners cannot invalidate or mutate anything.
@@ -138,7 +98,7 @@ const getByMagicLink = defineQuillsRoute({
   operationId: "getQuillsRequestByMagicLink",
   summary: "Read a single support request via its signed magic link",
   description:
-    "Strictly scoped to the single conversation bound to the token. Internal notes, scheduled/recalled drafts, and other customer requests are never exposed. Read-only so email link scanners cannot consume the link.",
+    "Returns the one conversation a request link names, with its customer-visible messages, for a customer without a portal account. Internal notes, scheduled or recalled messages and the customer's other requests never appear. Read-only, so an email link scanner can't use up or change anything. Anyone with the link may call it: the token is the credential. A token of another workspace, an expired or revoked link, or a blocked customer answers 404. The response is never cached. Limited to 60 attempts per minute per client IP address, failed ones included (429).",
   action: "read",
   cacheControl: "no-store",
   rateLimit: { limit: 60, windowSeconds: 60 },
@@ -146,7 +106,9 @@ const getByMagicLink = defineQuillsRoute({
   response: magicLinkViewSchema,
   responseDescription:
     "The bound conversation and its customer-visible messages",
-  errors: { 404: "Invalid, expired, or revoked request link" },
+  errors: {
+    404: "Request link invalid, expired or revoked, or its customer is blocked",
+  },
   handler: async ({ db, workspaceId, params }) => {
     const { conversation } = await resolveMagicLinkConversation(
       db,
@@ -218,7 +180,7 @@ const replyByMagicLink = defineQuillsRoute({
   operationId: "replyQuillsRequestByMagicLink",
   summary: "Reply to a single support request via its signed magic link",
   description:
-    "Appends a customer reply to the single conversation bound to the token without requiring a portal password. Rate-limited per IP.",
+    "Adds a reply from the customer to the one conversation a request link names, with no sign-in. The reply reopens a closed or snoozed conversation unless it ended as spam, and returns it to the team's inbox. Not idempotent: each call adds a message. Records a `message.created` event. Anyone with the link may call it: the token is the credential. A token of another workspace, an expired or revoked link, or a blocked customer answers 404. Limited to 20 attempts per 10 minutes per client IP address, failed ones included (429).",
   action: "create",
   rateLimit: { limit: 20, windowSeconds: 600 },
   params: tokenParams,
@@ -228,8 +190,8 @@ const replyByMagicLink = defineQuillsRoute({
   }),
   responseDescription: "The created customer reply",
   errors: {
-    404: "Invalid, expired, or revoked request link",
-    429: "Too many replies; try again shortly",
+    404: "Request link invalid, expired or revoked, or its customer is blocked",
+    429: "Too many replies from this IP address; try again later",
   },
   event: (_input, result, raw) => ({
     type: "message.created",
@@ -319,7 +281,7 @@ const downloadMagicLinkFile = defineQuillsRoute({
   operationId: "downloadQuillsRequestLinkFile",
   summary: "Download an attachment from a magic-link request",
   description:
-    "Strictly scoped to live, customer-visible, sent messages on the single conversation bound to the token.",
+    "Redirects (302) to a short-lived signed download URL for a file attached to a customer-visible message of the conversation a request link names. Files of internal notes, of deleted messages and of other conversations answer 404. The URL opens images inline and downloads other files; the redirect itself isn't cached. Anyone with the link may call it: the token is the credential. Limited to 60 attempts per minute per client IP address, failed ones included (429).",
   action: "read",
   rateLimit: { limit: 60, windowSeconds: 60 },
   params: linkFileParams,
@@ -329,7 +291,9 @@ const downloadMagicLinkFile = defineQuillsRoute({
     contentType: z.string(),
   }),
   responseDescription: "Redirect to a short-lived signed download URL",
-  errors: { 404: "File or request link not found" },
+  errors: {
+    404: "File not found, or request link invalid, expired or revoked, or its customer is blocked",
+  },
   handler: async ({ db, workspaceId, params }) => {
     const { conversation } = await resolveMagicLinkConversation(
       db,

@@ -1,0 +1,95 @@
+{
+	"description": "Real quills UI with fictional seeded data.",
+	"viewport": {
+		"width": 1440,
+		"height": 900
+	},
+	"deviceScaleFactor": 2,
+	"date": "2026-11-24T15:30:00.000Z",
+	"screenshots": [
+		{
+			"file": "inbox.png",
+			"width": 3360,
+			"height": 1800,
+			"theme": "light",
+			"view": "inbox"
+		},
+		{
+			"file": "inbox-dark.png",
+			"width": 3360,
+			"height": 1800,
+			"theme": "dark",
+			"view": "inbox"
+		},
+		{
+			"file": "assistant.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "light",
+			"view": "assistant"
+		},
+		{
+			"file": "assistant-dark.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "dark",
+			"view": "assistant"
+		},
+		{
+			"file": "help-center.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "light",
+			"view": "help-center"
+		},
+		{
+			"file": "help-center-dark.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "dark",
+			"view": "help-center"
+		},
+		{
+			"file": "feedback.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "light",
+			"view": "feedback"
+		},
+		{
+			"file": "feedback-dark.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "dark",
+			"view": "feedback"
+		},
+		{
+			"file": "status.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "light",
+			"view": "status"
+		},
+		{
+			"file": "status-dark.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "dark",
+			"view": "status"
+		},
+		{
+			"file": "changelog.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "light",
+			"view": "changelog"
+		},
+		{
+			"file": "changelog-dark.png",
+			"width": 2880,
+			"height": 1800,
+			"theme": "dark",
+			"view": "changelog"
+		}
+	]
+}

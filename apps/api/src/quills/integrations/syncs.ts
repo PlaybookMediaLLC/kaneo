@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { isTypeId, type TypeId } from "@kaneo/ids";
-import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
 import {
   integrationSyncActions as actions,
@@ -14,8 +14,15 @@ import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { boardVisible, loadProjects } from "../feedback/visibility";
 import { httpsUrl, installationOf, syncError } from "./catalog";
 import { findIntegration, integrationParams } from "./connect";
+import {
+  inspectSyncResponse,
+  listSyncsQuery,
+  listSyncsResponse,
+  recoverSyncBody,
+  recoverSyncResponse,
+  syncParams,
+} from "./syncs-schema";
 
-const syncAction = z.enum(["retry", "cancel"]);
 type Op = typeof operations.$inferSelect;
 
 /**
@@ -59,28 +66,6 @@ async function activeInstallation(db: Database, integrationId: string) {
     .where(eq(integrations.id, integrationId));
   return row?.status === "active" ? installationOf(row) : null;
 }
-
-const syncItem = z
-  .object({
-    id: z.string(),
-    provider: z.string(),
-    direction: z.string(),
-    kind: z.string(),
-    state: z.string(),
-    version: z.number(),
-    sourceType: z.string(),
-    post: z.object({ id: z.string(), title: z.string() }).nullable(),
-    destination: z.string(),
-    remoteUrl: z.string().nullable(),
-    remoteDisplayId: z.string().nullable(),
-    attempts: z.number(),
-    error: z.string().nullable(),
-    cancelRequested: z.boolean(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
-    actions: z.array(syncAction),
-  })
-  .openapi("QuillsIntegrationSync");
 
 /** The post each operation is about, when the caller can see its board. Deleted posts still count. */
 async function visiblePosts(db: Database, projects: string[], ops: Op[]) {
@@ -145,8 +130,10 @@ function view(
   };
 }
 
-const syncParams = z.object({ syncId: z.uuid() });
-const errors = { 403: "Insufficient permission", 404: "Sync not found" };
+const errors = {
+  403: "The caller lacks the required permission, or the API key lacks its scope",
+  404: "No sync operation with this ID, or its post is on a board that the caller cannot see",
+};
 const notFound = () => new HTTPException(404, { message: errors[404] });
 
 /** An operation whose post the caller can see. 404 otherwise, so a hidden source looks like a missing one. */
@@ -179,23 +166,17 @@ const listSyncs = defineQuillsRoute({
   operationId: "listQuillsIntegrationSyncHistory",
   summary: "List the sync history of an integration",
   description:
-    "Newest first. A source on a board that the caller cannot see is listed without its post and actions. Pass the last item's ID as `cursor` for the next page.",
+    "Lists the delivery operations of one integration, newest first (by creation time, then ID). A source on a board that the caller cannot see is listed without its post and actions. Pass `nextCursor` as `cursor` for the next page. Requires the `read` permission.",
   action: "read",
   params: integrationParams,
-  query: z.object({
-    filter: z
-      .enum(["all", "attention", "progress", "successful"])
-      .default("all"),
-    cursor: z.uuid().optional(),
-    limit: z.coerce.number().int().min(1).max(50).default(25),
-  }),
+  query: listSyncsQuery,
   load: loadProjects,
-  response: z.object({
-    items: z.array(syncItem),
-    nextCursor: z.string().nullable(),
-  }),
+  response: listSyncsResponse,
   responseDescription: "Sync operations",
-  errors: { 403: errors[403], 404: "Integration not found" },
+  errors: {
+    403: errors[403],
+    404: "No integration with this ID in the workspace",
+  },
   handler: async ({ db, params, query, loaded: projects }) => {
     const integration = await findIntegration(db, params.integrationId);
     const installation =
@@ -228,21 +209,12 @@ const inspectSync = defineQuillsRoute({
   path: "/integration-syncs/{syncId}",
   operationId: "inspectQuillsIntegrationSync",
   summary: "Inspect a sync operation and its attempts",
+  description:
+    "Returns one delivery operation and its newest 50 attempts, newest first. An operation whose post is on a board that the caller cannot see answers 404. Requires the `read` permission.",
   action: "read",
   params: syncParams,
   load: loadProjects,
-  response: z.object({
-    item: syncItem,
-    attempts: z.array(
-      z.object({
-        number: z.number(),
-        state: z.string(),
-        error: z.string().nullable(),
-        startedAt: z.string(),
-        finishedAt: z.string().nullable(),
-      }),
-    ),
-  }),
+  response: inspectSyncResponse,
   responseDescription: "The operation and its newest 50 attempts",
   errors,
   handler: async ({ db, params, loaded: projects }) => {
@@ -282,20 +254,16 @@ const recoverSync = defineQuillsRoute({
   operationId: "recoverQuillsIntegrationSync",
   summary: "Retry or cancel a sync operation",
   description:
-    "`retry` is available only for `failed` and `auth_required` (certainly not delivered) on the active connection the sync was made for. An `uncertain` operation is never retried. A repeated `idempotencyKey` returns the current state and changes nothing. The worker enqueues a retry after this request commits.",
+    "Retries or cancels one delivery operation. `retry` is available only for `failed` and `auth_required` (certainly not delivered) on the active connection the sync was made for; it sets the operation back to `queued`, and the worker enqueues it after this request commits. `cancel` sets a queued, waiting or failed operation to `cancelled`; an `uncertain` operation keeps its state and is only marked as checked. An `uncertain` operation is never retried. A repeated `idempotencyKey` from the same caller for the same operation and action returns the current state and changes nothing. Records an `integration_sync.recovered` event unless replayed. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: syncParams,
-  body: z.object({
-    action: syncAction,
-    version: z.number().int().positive(),
-    idempotencyKey: z.uuid(),
-  }),
+  body: recoverSyncBody,
   load: loadProjects,
-  response: z.object({ item: syncItem, replayed: z.boolean() }),
+  response: recoverSyncResponse,
   responseDescription: "The operation after the action",
   errors: {
     ...errors,
-    409: "The sync changed, the action is not available, or the original connection is gone",
+    409: "The version is stale, the action is not available in the current state, the original connection is paused or replaced, or the idempotency key was used for another operation or action",
   },
   event: ({ params, body }, result) =>
     !result.replayed && {

@@ -22,11 +22,12 @@ const TARGETS = [
   "timeToCloseTargetSecs",
   "timeToResolveTargetSecs",
 ] as const;
-const errors = {
-  404: "SLA policy or office-hours schedule not found",
-  409: "A live workflow applies the policy, or a set target would be removed",
-};
-const params = z.object({ slaPolicyId: flexibleToTypeIdSchema("sla_policy") });
+const params = z.object({
+  slaPolicyId: flexibleToTypeIdSchema("sla_policy").openapi({
+    description: "SLA policy ID. Accepts the TypeID or its UUID.",
+    example: "sla_policy_01m8rzbes4fett3wrywmap3pfd",
+  }),
+});
 const target = z
   .number()
   .int()
@@ -34,24 +35,82 @@ const target = z
   .max(365 * 86400)
   .nullable();
 const workflowRef = z.object({
-  id: z.string(),
-  name: z.string(),
-  status: z.string(),
+  id: z.string().openapi({
+    description: "Workflow ID (TypeID).",
+    example: "workflow_01m8rzbes5fett3ws9s1avsngp",
+  }),
+  name: z.string().openapi({
+    description: "Workflow name.",
+    example: "Route enterprise email",
+  }),
+  status: z.string().openapi({
+    description:
+      "Workflow status. `draft`: not running yet; `live`: running; `paused`: stopped for now.",
+    example: "live",
+  }),
 });
 const policySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  firstResponseTargetSecs: z.number().nullable(),
-  nextResponseTargetSecs: z.number().nullable(),
-  timeToCloseTargetSecs: z.number().nullable(),
-  timeToResolveTargetSecs: z.number().nullable(),
-  pauseOnSnooze: z.boolean(),
-  pauseOnPending: z.boolean(),
-  officeHoursScheduleId: z.string().nullable(),
-  archivedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
-  usedByWorkflows: z.array(workflowRef),
+  id: z.string().openapi({
+    description: "SLA policy ID (TypeID).",
+    example: "sla_policy_01m8rzbes4fett3wrywmap3pfd",
+  }),
+  name: z.string().openapi({
+    description: "Policy name.",
+    example: "Enterprise priority",
+  }),
+  firstResponseTargetSecs: z.number().nullable().openapi({
+    description:
+      "Target time to the first teammate reply in a conversation, in seconds. Null: no target.",
+    example: 3600,
+  }),
+  nextResponseTargetSecs: z.number().nullable().openapi({
+    description:
+      "Target time to each next teammate reply after a customer message, in seconds. Null: no target.",
+    example: 14400,
+  }),
+  timeToCloseTargetSecs: z.number().nullable().openapi({
+    description:
+      "Target time to close the conversation, in seconds. Null: no target.",
+    example: 172800,
+  }),
+  timeToResolveTargetSecs: z.number().nullable().openapi({
+    description:
+      "Ticket target: seconds from the policy being applied to the ticket until the ticket reaches a `closed`-category status. Null: no target.",
+    example: 259200,
+  }),
+  pauseOnSnooze: z.boolean().openapi({
+    description:
+      "Whether the conversation clocks pause while the conversation is snoozed.",
+    example: true,
+  }),
+  pauseOnPending: z.boolean().openapi({
+    description:
+      "Whether the ticket time-to-resolve clock pauses while the ticket is in a `pending`-category status, such as waiting on the customer.",
+    example: true,
+  }),
+  officeHoursScheduleId: z.string().nullable().openapi({
+    description:
+      "ID of the office-hours schedule (TypeID) that the policy's clocks follow. Null: none.",
+    example: null,
+  }),
+  archivedAt: nullableResponseTimestamp.openapi({
+    description:
+      "Time the policy was archived, in ISO 8601 UTC. Null while it's live.",
+    example: null,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "Time the policy was created, in ISO 8601 UTC.",
+    example: "2026-03-14T09:26:53.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description:
+      "Time the policy was last changed, archived or restored, in ISO 8601 UTC.",
+    example: "2026-03-20T16:02:11.000Z",
+  }),
+  usedByWorkflows: z.array(workflowRef).openapi({
+    description:
+      "Workflows, in any status, whose graph has an Apply SLA step for this policy. Deleted workflows are left out. Empty for a new policy.",
+  }),
 });
 
 /** Workflows whose graph has an apply_sla node for the policy. */
@@ -134,8 +193,14 @@ const listPolicies = defineQuillsRoute({
   path: "/sla-policies",
   operationId: "listQuillsSlaPolicies",
   summary: "List SLA policies, archived included",
+  description:
+    "Lists the workspace's SLA policies, live and archived, newest first, up to 500. There is no paging. Each policy names the workflows that apply it. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ items: z.array(policySchema) }),
+  response: z.object({
+    items: z.array(policySchema).openapi({
+      description: "SLA policies, newest first.",
+    }),
+  }),
   responseDescription: "The SLA policies",
   handler: async ({ db }) => {
     const rows = await db
@@ -174,16 +239,34 @@ const listOptions = defineQuillsRoute({
   path: "/sla-policies/options",
   operationId: "listQuillsSlaPolicyOptions",
   summary: "List live SLA policies for a picker",
+  description:
+    "Lists the live (not archived) SLA policies for a policy picker, newest first, up to 500, each with a short summary of its targets. There is no paging. Requires the `read` permission.",
   action: "read",
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        targetsSummary: z.string(),
-        hasTimeToResolveTarget: z.boolean(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "SLA policy ID (TypeID).",
+            example: "sla_policy_01m8rzbes4fett3wrywmap3pfd",
+          }),
+          name: z.string().openapi({
+            description: "Policy name.",
+            example: "Enterprise priority",
+          }),
+          targetsSummary: z.string().openapi({
+            description:
+              "Short summary of the set targets, in the order first response, next response, close, resolve, joined by ` · `. Each duration uses the largest unit that divides it evenly (`d`, `h`, `m` or `s`), so 5,400 seconds reads `90m`. `No targets` when none is set.",
+            example: "First response 1h · Close 2d",
+          }),
+          hasTimeToResolveTarget: z.boolean().openapi({
+            description:
+              "Whether the policy has a ticket time-to-resolve target.",
+            example: false,
+          }),
+        }),
+      )
+      .openapi({ description: "Live SLA policies, newest first." }),
   }),
   responseDescription: "The live SLA policies",
   handler: async ({ db }) => ({
@@ -207,10 +290,16 @@ const getOfficeHours = defineQuillsRoute({
   method: "get",
   path: "/sla-policies/office-hours",
   operationId: "getQuillsSlaOfficeHours",
-  summary: "Whether the workspace office-hours schedule is on",
-  description: "SLA clocks count only open hours when it is on.",
+  summary: "Get whether the workspace office hours are on",
+  description:
+    "Returns whether the workspace office hours (`GET /support/office-hours`) are turned on, for the SLA policy editor. A stored value without `enabled: true` reads as off. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ officeHoursEnabled: z.boolean() }),
+  response: z.object({
+    officeHoursEnabled: z.boolean().openapi({
+      description: "Whether the workspace office hours are turned on.",
+      example: true,
+    }),
+  }),
   responseDescription: "The office-hours state",
   handler: async ({ db }) => {
     const stored = await readSettingsKey(db, "metadata", "officeHours");
@@ -223,17 +312,47 @@ const getOfficeHours = defineQuillsRoute({
   },
 });
 
+const targetRules =
+  "From 1 to 31,536,000 (365 days). Null or omitted on create: no target. On update, omit to keep the current value; a set target can be changed but not cleared.";
 const fields = {
-  name: z.string().trim().min(1).max(120),
-  firstResponseTargetSecs: target.optional(),
-  nextResponseTargetSecs: target.optional(),
-  timeToCloseTargetSecs: target.optional(),
-  timeToResolveTargetSecs: target.optional(),
-  pauseOnSnooze: z.boolean().optional(),
-  pauseOnPending: z.boolean().optional(),
+  name: z.string().trim().min(1).max(120).openapi({
+    description: "Policy name, 1 to 120 characters after trimming.",
+    example: "Enterprise priority",
+  }),
+  firstResponseTargetSecs: target.optional().openapi({
+    description: `Target time to the first teammate reply in a conversation, in seconds. ${targetRules}`,
+    example: 3600,
+  }),
+  nextResponseTargetSecs: target.optional().openapi({
+    description: `Target time to each next teammate reply after a customer message, in seconds. ${targetRules}`,
+    example: 14400,
+  }),
+  timeToCloseTargetSecs: target.optional().openapi({
+    description: `Target time to close the conversation, in seconds. ${targetRules}`,
+    example: 172800,
+  }),
+  timeToResolveTargetSecs: target.optional().openapi({
+    description: `Ticket target: seconds from the policy being applied to the ticket until it reaches a \`closed\`-category status. ${targetRules}`,
+    example: 259200,
+  }),
+  pauseOnSnooze: z.boolean().optional().openapi({
+    description:
+      "Whether the conversation clocks pause while the conversation is snoozed. Defaults to true on create; omit on update to keep the current value.",
+    example: true,
+  }),
+  pauseOnPending: z.boolean().optional().openapi({
+    description:
+      "Whether the ticket time-to-resolve clock pauses while the ticket is in a `pending`-category status. Defaults to true on create; omit on update to keep the current value.",
+    example: true,
+  }),
   officeHoursScheduleId: flexibleToTypeIdSchema("office_hours")
     .nullable()
-    .optional(),
+    .optional()
+    .openapi({
+      description:
+        "ID of an existing office-hours schedule for the policy's clocks. Accepts the TypeID or its UUID. Null: none. Omitted on create: none; on update: keeps the current schedule.",
+      example: "office_hours_01m8rzbes5fett3ws79xsvk7x2",
+    }),
 };
 
 const createPolicy = defineQuillsRoute({
@@ -241,6 +360,8 @@ const createPolicy = defineQuillsRoute({
   path: "/sla-policies",
   operationId: "createQuillsSlaPolicy",
   summary: "Create an SLA policy",
+  description:
+    "Creates a live SLA policy. Set at least one target. `pauseOnSnooze` and `pauseOnPending` default to true. Requires the `manage_settings` permission. Records an `sla_policy.created` event.",
   action: "manage_settings",
   body: z
     .object(fields)
@@ -250,7 +371,10 @@ const createPolicy = defineQuillsRoute({
     ),
   response: policySchema,
   responseDescription: "The new SLA policy",
-  errors,
+  errors: {
+    404: "Office-hours schedule not found",
+    409: "Not returned by this route",
+  },
   event: (_input, policy) => ({
     type: "sla_policy.created",
     entityType: "sla_policy",
@@ -281,7 +405,7 @@ const updatePolicy = defineQuillsRoute({
   operationId: "updateQuillsSlaPolicy",
   summary: "Update an SLA policy",
   description:
-    "Targets can be added or changed, never removed once set. Changes apply to conversations and tickets that get the policy later.",
+    "Updates a live SLA policy; send at least one field, and omitted fields keep their values. Targets can be added or changed, never removed once set. Changes apply to conversations and tickets that get the policy later. Requires the `manage_settings` permission. Records an `sla_policy.updated` event.",
   action: "manage_settings",
   params,
   body: z
@@ -292,7 +416,10 @@ const updatePolicy = defineQuillsRoute({
     ),
   response: policySchema,
   responseDescription: "The SLA policy",
-  errors,
+  errors: {
+    404: "SLA policy not found or archived, or office-hours schedule not found",
+    409: "Targets can be changed but not removed once set: the body sets a target that has a value to null",
+  },
   event: ({ params }) => ({
     type: "sla_policy.updated",
     entityType: "sla_policy",
@@ -330,12 +457,15 @@ const archivePolicy = defineQuillsRoute({
   operationId: "archiveQuillsSlaPolicy",
   summary: "Archive an SLA policy",
   description:
-    "Refused (409) while a live workflow applies it. Conversations and tickets that have it keep it.",
+    "Archives a live SLA policy: it leaves the picker list and can no longer be set as the default. Refused (409) while a live workflow applies it. Conversations and tickets that have it keep it, and archiving the default policy doesn't clear the default. Requires the `manage_settings` permission. Records an `sla_policy.archived` event.",
   action: "manage_settings",
   params,
   response: policySchema,
   responseDescription: "The archived SLA policy",
-  errors,
+  errors: {
+    404: "SLA policy not found or already archived",
+    409: "Live workflows apply this policy; the message names them",
+  },
   event: ({ params }) => ({
     type: "sla_policy.archived",
     entityType: "sla_policy",
@@ -368,11 +498,16 @@ const restorePolicy = defineQuillsRoute({
   path: "/sla-policies/{slaPolicyId}/restore",
   operationId: "restoreQuillsSlaPolicy",
   summary: "Restore an archived SLA policy",
+  description:
+    "Restores an archived SLA policy so it is live again. Requires the `manage_settings` permission. Records an `sla_policy.restored` event.",
   action: "manage_settings",
   params,
   response: policySchema,
   responseDescription: "The restored SLA policy",
-  errors,
+  errors: {
+    404: "SLA policy not found or not archived",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "sla_policy.restored",
     entityType: "sla_policy",
@@ -390,7 +525,13 @@ const restorePolicy = defineQuillsRoute({
 });
 
 const DEFAULT_KEY = "defaultSlaPolicy";
-const defaultSchema = z.object({ policyId: z.string().nullable() });
+const defaultSchema = z.object({
+  policyId: z.string().nullable().openapi({
+    description:
+      "ID of the default SLA policy (TypeID). Null when no default is set.",
+    example: "sla_policy_01m8rzbes4fett3wrywmap3pfd",
+  }),
+});
 
 const getDefault = defineQuillsRoute({
   method: "get",
@@ -398,7 +539,7 @@ const getDefault = defineQuillsRoute({
   operationId: "getQuillsDefaultSlaPolicy",
   summary: "Get the default SLA policy",
   description:
-    "New conversations get this policy when no workflow applies one. Null: none.",
+    "Returns the workspace's default SLA policy, meant for new conversations that no workflow gives a policy. `policyId` is null when none is set. The ID is returned as stored, even if that policy was archived later. The default is stored only: nothing currently applies it to conversations automatically. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: defaultSchema,
   responseDescription: "The default SLA policy",
@@ -414,12 +555,22 @@ const setDefault = defineQuillsRoute({
   path: "/support/default-sla-policy",
   operationId: "setQuillsDefaultSlaPolicy",
   summary: "Set the default SLA policy",
-  description: "The policy must be live. Null clears the default.",
+  description:
+    "Sets or clears the workspace's default SLA policy and returns it. The policy must be live. The default is stored only: nothing currently applies it to conversations automatically. Requires the `manage_settings` permission. Records a `settings.default_sla_policy_updated` event.",
   action: "manage_settings",
-  body: z.object({ policyId: flexibleToTypeIdSchema("sla_policy").nullable() }),
+  body: z.object({
+    policyId: flexibleToTypeIdSchema("sla_policy").nullable().openapi({
+      description:
+        "ID of a live SLA policy to make the default. Accepts the TypeID or its UUID. Null clears the default.",
+      example: "sla_policy_01m8rzbes4fett3wrywmap3pfd",
+    }),
+  }),
   response: defaultSchema,
   responseDescription: "The default SLA policy",
-  errors,
+  errors: {
+    404: "SLA policy not found or archived",
+    409: "The stored workspace settings are not a JSON object; they were left unchanged",
+  },
   event: ({ workspaceId }) => ({
     type: "settings.default_sla_policy_updated",
     entityType: "settings",

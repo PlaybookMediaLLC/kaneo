@@ -12,9 +12,9 @@ const getPendingRoute = createRoute({
   operationId: "getUserPendingInvitations",
   path: "/pending",
   tags: ["Invitations"],
-  summary: "Get pending invitations",
+  summary: "List pending invitations",
   description:
-    "Get the current user's unexpired, unaccepted invitations. Returns an empty list until the user's email is verified.",
+    "Lists the pending, unexpired invitations sent to the current user's email address, oldest first. Invitations to archived workspaces are left out. Returns an empty list until the user's email is verified. The list is not paginated.",
   responses: {
     200: jsonResponse(
       "List of pending invitations",
@@ -30,7 +30,7 @@ const getInvitationRoute = createRoute({
   tags: ["Invitations"],
   summary: "Get invitation details",
   description:
-    "Look up an invitation by ID. Always 200 -- an unusable invitation is reported with valid: false and a reason rather than an error status.",
+    "Looks up an invitation by ID for any signed-in user, for example to show the accept screen of an invitation link. Always 200 -- an unusable invitation is reported with `valid: false` and a reason rather than an error status. An invitation to an archived workspace is reported as not found.",
   request: { params: invitationParam },
   responses: {
     200: jsonResponse("Invitation details", invitationDetailsSchema),

@@ -11,12 +11,29 @@ import {
 // depend on the portal switch: teammates receive the same mail, and an unsubscribe link must keep
 // working. A token that is unknown, spent, expired or malformed changes nothing.
 
-const token = z.string().min(20).max(200);
-const action = z.enum(UNSUBSCRIBE_ACTIONS).nullable();
+const token = z.string().min(20).max(200).openapi({
+  description:
+    "The token from the emailed unsubscribe link. Valid for 30 days and works once.",
+  example: "q8Zt3nV1xW0bR7kL2mP9sD4fG6hJ5cY1aE8uI3oN2tQ",
+});
+const action = z.enum(UNSUBSCRIBE_ACTIONS).nullable().openapi({
+  description:
+    "What the token turns off. unsubscribe_post: unfollows one post. unsubscribe_all: mutes all mail to the recipient. unsubscribe_changelog: ends the changelog subscription. unsubscribe_status: ends the status page subscription. unsubscribe_shipped: turns off the shipped-feedback mail. unsubscribe_digest: turns off the weekly digest mail. Null when the token is unknown, spent, expired or malformed.",
+  example: "unsubscribe_post",
+});
+const postTitle = z.string().nullable().openapi({
+  description:
+    "The title of the post that an unsubscribe_post token names. Null for other actions and unknown tokens.",
+  example: "Export boards to CSV",
+});
 const outcome = z.object({
-  processed: z.boolean(),
+  processed: z.boolean().openapi({
+    description:
+      "Whether the token was live and its action was applied. False changes nothing.",
+    example: true,
+  }),
   action,
-  postTitle: z.string().nullable(),
+  postTitle,
 });
 const personal = {
   none: "The recipient's own subscription; the spent token row records the change.",
@@ -36,16 +53,19 @@ const preview = defineQuillsRoute({
   operationId: "previewQuillsUnsubscribeToken",
   summary: "Show what an unsubscribe link would do",
   description:
-    "Never writes and never spends the token, so a mail scanner that opens the link changes nothing. A browser that opens it goes to the portal's unsubscribe page, which asks before it unsubscribes.",
+    "Returns what a live unsubscribe token would turn off. Needs no credential: the token is the only one. Never writes and never spends the token, so a mail scanner that opens the link changes nothing. A browser that opens it gets a 303 to the portal's unsubscribe page, which asks before it unsubscribes. Works while the portal is off.",
   action: "read",
   query: z.object({ token }),
   // Some mail apps open the List-Unsubscribe URL in a browser instead of sending the POST.
   browserPage: ({ workspace, query }) =>
     unsubscribePageUrl(workspace, query.token),
   response: z.object({
-    valid: z.boolean(),
+    valid: z.boolean().openapi({
+      description: "Whether the token is unused, unexpired and known",
+      example: true,
+    }),
     action,
-    postTitle: z.string().nullable(),
+    postTitle,
   }),
   responseDescription: "The action of a live token, or valid false",
   handler: async ({ db, query }) => {
@@ -65,7 +85,7 @@ const oneClick = defineQuillsRoute({
   operationId: "createQuillsUnsubscribe",
   summary: "One-click unsubscribe (RFC 8058)",
   description:
-    "The POST a mail provider sends to the List-Unsubscribe URL with the form body List-Unsubscribe=One-Click. The body is not read: the token in the URL is the credential. Answers 200 for every well-formed token.",
+    "Applies an unsubscribe token's action and spends the token. This is the POST a mail provider sends to the List-Unsubscribe URL with the form body List-Unsubscribe=One-Click. Needs no credential; the body is not read: the token in the URL is the credential. Answers 200 for every well-formed token; an unknown, spent or expired token changes nothing. Every action is idempotent. Works while the portal is off. Records no event.",
   action: "update",
   query: z.object({ token }),
   response: outcome,
@@ -81,7 +101,7 @@ const confirm = defineQuillsRoute({
   operationId: "processQuillsUnsubscribeToken",
   summary: "Confirm an unsubscribe link",
   description:
-    "For the confirmation page: the token goes in the body, not the URL. Answers 200 for every well-formed token.",
+    "Applies an unsubscribe token's action and spends the token, for the portal's confirmation page: the token goes in the body, not the URL. Needs no credential. Answers 200 for every well-formed token; an unknown, spent or expired token changes nothing. Works while the portal is off. Records no event.",
   action: "update",
   body: z.object({ token }),
   response: outcome,

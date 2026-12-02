@@ -41,6 +41,23 @@ test("configuration fails before provisioning with missing secrets, mutable imag
       S3_ENDPOINT: "https://user:password@storage.example.com",
     }),
   );
+  assert.throws(() =>
+    configuration({ ...env, DO_APP_ALIASES: "api.usealbus.app" }),
+  );
+  assert.throws(() =>
+    configuration({
+      ...env,
+      DO_APP_DOMAIN: "app.usealbus.app",
+      DO_APP_ALIASES: "https://api.usealbus.app",
+    }),
+  );
+  assert.throws(() =>
+    configuration({
+      ...env,
+      DO_APP_DOMAIN: "app.usealbus.app",
+      DO_APP_ALIASES: "app.usealbus.app",
+    }),
+  );
 });
 
 test("bootstrap reserves stable outbound IPs without exposing app secrets", () => {
@@ -55,7 +72,8 @@ test("bootstrap reserves stable outbound IPs without exposing app secrets", () =
 test("public onboarding and provider credentials survive deployment on a custom hostname", () => {
   const configured = {
     ...env,
-    DO_APP_DOMAIN: "quills.playbookmedia.io",
+    DO_APP_DOMAIN: "app.usealbus.app",
+    DO_APP_ALIASES: "api.usealbus.app",
     SMTP_HOST: "smtp.resend.com",
     SMTP_PASSWORD: "private-smtp-password",
     GITHUB_OAUTH_CLIENT_ID: "github-id",
@@ -76,6 +94,7 @@ test("public onboarding and provider credentials survive deployment on a custom 
   const spec = appSpec(config, config.runtime, "probe");
   assert.deepEqual(spec.domains, [
     { domain: configured.DO_APP_DOMAIN, type: "PRIMARY" },
+    { domain: "api.usealbus.app", type: "ALIAS" },
   ]);
   for (const key of [
     "DISABLE_REGISTRATION",

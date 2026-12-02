@@ -22,7 +22,6 @@ import {
   conflict,
   conversationItem,
   conversationParams,
-  errors,
   findConversation,
   loadConversation,
   messageText,
@@ -56,20 +55,26 @@ const start = defineQuillsRoute({
   operationId: "startQuillsAgentConversation",
   summary: "Start a conversation with a customer",
   description:
-    "Opens an email conversation with an identified customer, assigned to the caller, with the caller's plain-text message. The delivery worker mails the message to the customer after commit (`message.created`), and the customer's mail reply threads back; the request sends nothing. A lead, a blocked customer or a customer with no real mail address is refused.",
+    "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The subject is the start of the message, cut to 140 characters. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
   action: "update",
   body: z.object({
-    targetPrincipalId: flexibleToTypeIdSchema("principal"),
+    targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the customer to write to. Must be an identified, unblocked customer of this workspace with a real email address. Accepts the TypeID or its UUID.",
+      example: "principal_01m8rxv9wze05sk3mrfwrkfn67",
+    }),
     content: messageText,
   }),
   response: z.object({
-    conversation: conversationItem,
+    conversation: conversationItem.openapi({
+      description: "The new conversation, as the inbox list shows it.",
+    }),
     message: messageSchema,
   }),
   responseDescription: "The new conversation and its first message",
   errors: {
-    404: "Person not found",
-    409: "The customer cannot receive the message",
+    404: "Person not found: not a customer of this workspace, or a teammate or test customer",
+    409: "The customer can't receive the message: a lead (not identified), blocked, or without a real email address",
   },
   // `message.created` also drives the reply mail, as for every teammate reply on an email thread.
   event: (_input, result) => [
@@ -124,12 +129,24 @@ const counts = defineQuillsRoute({
   operationId: "fetchQuillsAssistantInboxCounts",
   summary: "Count the conversations in each assistant inbox bucket",
   description:
-    "Conversations that the customer agent resolved, escalated to a teammate, or still handles. Each counts once per bucket. The inbox list's rule applies first: test customers' and spam conversations are not counted.",
+    "Counts the conversations in each assistant inbox bucket, by the status of the customer agent's involvements: resolved, escalated to a teammate, or still handled by the agent. A conversation counts once per bucket, and can count in more than one bucket when it has several involvements. As in the inbox list, test customers' conversations and conversations ended as spam aren't counted. Requires the `read` permission.",
   action: "read",
   response: z.object({
-    resolved: z.number(),
-    escalated: z.number(),
-    pending: z.number(),
+    resolved: z.number().openapi({
+      description:
+        "Number of conversations with an involvement that the agent resolved: confirmed by the customer (`resolved_confirmed`) or assumed after the customer went quiet following an answer (`resolved_assumed`).",
+      example: 42,
+    }),
+    escalated: z.number().openapi({
+      description:
+        "Number of conversations with an involvement that the agent handed off to a teammate (`handed_off`).",
+      example: 7,
+    }),
+    pending: z.number().openapi({
+      description:
+        "Number of conversations with an involvement that the agent is still handling (`active`).",
+      example: 3,
+    }),
   }),
   responseDescription: "Counts",
   handler: async ({ db }) => {
@@ -161,30 +178,72 @@ const activity = defineQuillsRoute({
   operationId: "getQuillsConversationAssistantActivity",
   summary: "Get the customer agent's activity on a conversation",
   description:
-    "The agent's latest involvement: outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. A cited post on a board that the caller cannot see is left out.",
+    "Returns the customer agent's latest involvement in the conversation (the most recently created): its outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. Any conversation of the workspace can be read. A cited post that the caller couldn't see in a post list (deleted, or on a board hidden from the caller) is left out, as is a malformed stored source; then at most 50 sources are returned. Requires the `read` permission.",
   action: "read",
   params: conversationParams,
   load: loadProjects,
   response: z.object({
     activity: z
       .object({
-        outcome: z.enum(ASSISTANT_INVOLVEMENT_STATUSES),
-        handoffReason: z.string().nullable(),
-        sources: z.array(
-          z.object({
-            type: z.string(),
-            id: z.string(),
-            title: z.string(),
-            url: z.string(),
+        outcome: z.enum(ASSISTANT_INVOLVEMENT_STATUSES).openapi({
+          description:
+            "Status of the involvement. `active`: the agent is still handling the conversation. `handed_off`: it handed the conversation to a teammate. `resolved_confirmed`: the customer confirmed the issue was resolved. `resolved_assumed`: resolved because the customer went quiet after a real answer. `abandoned`: ended with no resolution or handoff.",
+          example: "handed_off",
+        }),
+        handoffReason: z.string().nullable().openapi({
+          description:
+            "Why the agent handed off: `explicit_request`, `frustration`, `repetition`, `low_confidence`, `capability_limit`, `safety`, `system_error` (a turn failed before the model answered) or `awaiting_confirmation` (the customer asked for an action that a teammate has to confirm). Null when it didn't hand off.",
+          example: "explicit_request",
+        }),
+        sources: z
+          .array(
+            z.object({
+              type: z.string().openapi({
+                description:
+                  "Kind of source: `article`, `post`, `snippet`, `summary`, `ticket`, `changelog`, `document` or `webpage`.",
+                example: "article",
+              }),
+              id: z.string().openapi({
+                description: "ID of the cited record, as stored.",
+                example: "article_01m8rzgvbkeh787ggqabcer0dp",
+              }),
+              title: z.string().openapi({
+                description: "Title of the source. Empty when none was stored.",
+                example: "Reset your password",
+              }),
+              url: z.string().openapi({
+                description: "Link to the source. Empty when none was stored.",
+                example:
+                  "https://help.example.com/articles/reset-your-password",
+              }),
+            }),
+          )
+          .openapi({
+            description:
+              "Sources the agent cited, in stored order, up to 50. Empty when it cited none.",
           }),
-        ),
-        rating: z.number().nullable(),
-        answeredAt: nullableResponseTimestamp,
+        rating: z.number().nullable().openapi({
+          description:
+            "Customer satisfaction rating recorded on the involvement. Null when not rated.",
+          example: 4,
+        }),
+        answeredAt: nullableResponseTimestamp.openapi({
+          description:
+            "Time of the agent's last substantive answer, in ISO 8601 UTC. Null when it hasn't answered.",
+          example: "2026-03-14T09:12:30.000Z",
+        }),
       })
-      .nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "The latest involvement. Null when the customer agent never took part in the conversation.",
+      }),
   }),
   responseDescription: "The latest involvement, or null",
-  errors,
+  errors: {
+    404: "Conversation not found",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, params, loaded: projects }) => {
     await findConversation(db, params.conversationId);
     const [latest] = await db

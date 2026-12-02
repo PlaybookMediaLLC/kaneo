@@ -157,7 +157,7 @@ export async function finishQuillsJob(
       ),
     )
     .for("update");
-  if (!job) throw new Error("Quills job lease lost");
+  if (!job) throw new Error("Albus job lease lost");
   const retry = Boolean(error && !permanent && job.attempts < job.maxAttempts);
   // 10-attempt ~24h schedule for reliable webhooks (#330); compact backoff for other jobs.
   const LONG_BACKOFF = [

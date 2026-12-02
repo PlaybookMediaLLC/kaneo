@@ -28,15 +28,21 @@ import {
 import { adminUserParam, createAdminUserBody } from "./schema";
 
 const forbidden = errorResponse(
-  "The caller lacks the instance permission or is authenticated with an API key",
+  "The caller lacks the required instance permission (code INSTANCE_PERMISSION_REQUIRED), the user holds instance permissions the caller lacks (code USER_HAS_MORE_PERMISSIONS), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
 );
-const notFound = errorResponse("User not found");
+const managedPictureForbidden = errorResponse(
+  "The caller lacks the `users:update` instance permission (code INSTANCE_PERMISSION_REQUIRED), the user holds instance permissions the caller lacks (code USER_HAS_MORE_PERMISSIONS), the identity provider manages the user's picture (code PROFILE_FIELD_MANAGED_BY_PROVIDER), or the request used an API key (code SESSION_REQUIRED)",
+);
+const notFound = errorResponse("No user has this ID");
+const manageableUser =
+  "The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.";
 const emailErrors = {
-  409: errorResponse(
-    "Nothing to send: a guest account, an already verified address, or password sign-in is disabled",
+  502: errorResponse(
+    "The SMTP server did not accept the email (code EMAIL_DELIVERY_FAILED)",
   ),
-  502: errorResponse("The SMTP server did not accept the email"),
-  503: errorResponse("Email delivery is not configured on this instance"),
+  503: errorResponse(
+    "Email delivery is not configured on this instance (code EMAIL_DELIVERY_NOT_CONFIGURED)",
+  ),
 };
 
 const createUserRoute = createRoute({
@@ -46,7 +52,7 @@ const createUserRoute = createRoute({
   tags: ["Admin"],
   summary: "Create a user",
   description:
-    "Create an account with an instance role. No password is set or returned. When password sign-in is available, the user is emailed a single-use link, valid for 2 days, to choose their own password. When password registration or the login form is disabled, the account is created with a verified email so the user can sign in with single sign-on, and no email is sent. Registration restrictions do not apply to administrators. Requires the `users:create` instance permission; API keys are rejected.",
+    "Creates an account with an instance role and returns it. No password is set or returned. When password sign-in and password registration are both available, the account starts with an unverified email and the user is emailed a single-use link, valid for 2 days, to choose their own password; `passwordSetupEmail` says whether it was sent, and a failed email does not undo the account. When password registration or the login form is disabled, the account is created with a verified email so the user can sign in with single sign-on, and no email is sent. Registration restrictions do not apply to administrators. Records `user.created` in the audit log. Requires the `users:create` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("users:create"),
@@ -59,9 +65,15 @@ const createUserRoute = createRoute({
   },
   responses: {
     201: jsonResponse("The new user", createdAdminUserSchema),
-    400: errorResponse("Invalid name, email, or role, or a disposable address"),
-    403: forbidden,
-    409: errorResponse("A user with this email already exists"),
+    400: errorResponse(
+      "Invalid name, email or role, an unknown role (code UNKNOWN_ROLE), or a disposable email address on an instance that blocks them (code DISPOSABLE_EMAIL_NOT_ALLOWED)",
+    ),
+    403: errorResponse(
+      "The caller lacks the `users:create` instance permission (code INSTANCE_PERMISSION_REQUIRED), asked for `admin` without being an administrator (code ADMIN_ROLE_REQUIRED), asked for a role with permissions they lack (code ROLE_EXCEEDS_YOUR_PERMISSIONS), or used an API key (code SESSION_REQUIRED)",
+    ),
+    409: errorResponse(
+      "A user with this email address already exists (code USER_ALREADY_EXISTS)",
+    ),
   },
 });
 
@@ -71,8 +83,7 @@ const sendPasswordResetRoute = createRoute({
   path: "/{userId}/password-reset-email",
   tags: ["Admin"],
   summary: "Email a password reset link",
-  description:
-    "Email the user a single-use link to choose a new password, using the regular reset lifetime. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+  description: `Emails the user a single-use link to choose a new password, valid for the regular password reset lifetime. The link is never returned to the administrator, and the current password keeps working until it is changed. Records \`user.password_reset_sent\` in the audit log. Requires the \`users:credentials\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:credentials"),
@@ -83,6 +94,9 @@ const sendPasswordResetRoute = createRoute({
     200: jsonResponse("The email was sent", adminEmailSentSchema),
     403: forbidden,
     404: notFound,
+    409: errorResponse(
+      "The user is a guest without an email address (code GUEST_ACCOUNT), or password sign-in is disabled on this instance (code PASSWORD_SIGN_IN_DISABLED)",
+    ),
     ...emailErrors,
   },
 });
@@ -93,8 +107,7 @@ const sendVerificationRoute = createRoute({
   path: "/{userId}/verification-email",
   tags: ["Admin"],
   summary: "Email a verification link",
-  description:
-    "Email the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Requires the `users:credentials` instance permission; API keys are rejected.",
+  description: `Emails the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Records \`user.verification_sent\` in the audit log. Requires the \`users:credentials\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:credentials"),
@@ -105,6 +118,9 @@ const sendVerificationRoute = createRoute({
     200: jsonResponse("The email was sent", adminEmailSentSchema),
     403: forbidden,
     404: notFound,
+    409: errorResponse(
+      "The address is already verified (code EMAIL_ALREADY_VERIFIED), or the user is a guest without an email address (code GUEST_ACCOUNT)",
+    ),
     ...emailErrors,
   },
 });
@@ -115,8 +131,7 @@ const markEmailVerifiedRoute = createRoute({
   path: "/{userId}/email-verified",
   tags: ["Admin"],
   summary: "Mark an email as verified",
-  description:
-    "Mark a non-guest user's email address as verified without asking them, for example so a single sign-on identity with the same address can link to the account. Requires the `users:credentials` instance permission; API keys are rejected.",
+  description: `Marks a non-guest user's email address as verified without asking them, for example so a single sign-on identity with the same address can link to the account. The request is idempotent: an address that is already verified is left as it is, and only an actual change records \`user.email_verified\` in the audit log. Requires the \`users:credentials\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:credentials"),
@@ -127,7 +142,9 @@ const markEmailVerifiedRoute = createRoute({
     200: jsonResponse("The email is verified", adminEmailVerifiedSchema),
     403: forbidden,
     404: notFound,
-    409: errorResponse("Guest accounts have no email address to verify"),
+    409: errorResponse(
+      "Guest accounts have no email address to verify (code GUEST_ACCOUNT)",
+    ),
   },
 });
 
@@ -137,9 +154,9 @@ const setAvatarRoute = createRoute({
   path: "/{userId}/avatar",
   tags: ["Admin"],
   summary: "Set a user's avatar",
-  description: `Store a base64 encoded avatar (PNG, JPEG, or WebP, up to ${Math.floor(
+  description: `Stores a base64-encoded image (PNG, JPEG, or WebP, up to ${Math.floor(
     MAX_AVATAR_BYTES / 1024,
-  )}KB) for the user and make it their profile picture. Not available when the identity provider manages the user's picture.`,
+  )}KB) for the user, makes it their profile picture, and returns its path. Not available when the identity provider manages the user's picture. Records \`user.avatar_changed\` in the audit log. Requires the \`users:update\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:update"),
@@ -155,12 +172,12 @@ const setAvatarRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The new picture", adminUserAvatarSchema),
-    400: errorResponse("Unsupported, invalid, or oversized image"),
-    403: errorResponse(
-      "Missing instance permission, an API key, or the picture is managed by the identity provider",
+    400: errorResponse(
+      "Invalid body, or an image that is not PNG, JPEG or WebP, is not valid base64, is empty, is over the size limit, or does not match its declared type",
     ),
+    403: managedPictureForbidden,
     404: notFound,
-    413: errorResponse("Request body is too large"),
+    413: errorResponse("The request body is larger than the upload limit"),
   },
 });
 
@@ -171,7 +188,7 @@ const removeAvatarRoute = createRoute({
   tags: ["Admin"],
   summary: "Remove a user's avatar",
   description: brandText(
-    "Remove the user's profile picture. A picture managed by the identity provider can't be removed, but an earlier Kaneo upload can. Requires the `users:update` instance permission; API keys are rejected.",
+    `Removes the user's profile picture and any picture uploaded for them, and says whether there was one to remove. A picture managed by the identity provider can't be removed, but an earlier upload can. Records \`user.avatar_removed\` in the audit log when something was removed. Requires the \`users:update\` instance permission; API keys are rejected. ${manageableUser}`,
   ),
   middleware: [
     requireUserSession,
@@ -181,9 +198,7 @@ const removeAvatarRoute = createRoute({
   request: { params: adminUserParam },
   responses: {
     200: jsonResponse("Picture removed", adminUserAvatarRemovedSchema),
-    403: errorResponse(
-      "Missing instance permission, an API key, or the picture is managed by the identity provider",
-    ),
+    403: managedPictureForbidden,
     404: notFound,
   },
 });

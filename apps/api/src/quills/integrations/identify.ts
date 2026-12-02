@@ -21,7 +21,12 @@ const trait = z
   .catch(null);
 const traits = z
   .record(z.string().max(200), trait)
-  .refine((value) => Object.keys(value).length <= 500, "At most 500 traits");
+  .refine((value) => Object.keys(value).length <= 500, "At most 500 traits")
+  .openapi({
+    description:
+      "Traits by name. `email` finds the customer. A trait that a user attribute definition names (its external key, else its key) is converted to the definition's type and saved; others are ignored. Nested objects and arrays read as absent.",
+    example: { email: "jane@example.com", plan: "pro", seats: 12 },
+  });
 
 const receive = defineQuillsRoute({
   audience: "signed",
@@ -31,22 +36,54 @@ const receive = defineQuillsRoute({
   operationId: "receiveQuillsIdentify",
   summary: "Receive a Segment identify call",
   description:
-    "Segment signs the body (x-signature: base64 HMAC-SHA1). Only existing customers change, and only attributes that a user attribute definition names. A repeated call changes nothing.",
+    "Called by Segment, not by API clients. The path names the Segment integration, and its stored shared secret checks the request: Segment signs the body (x-signature: base64 HMAC-SHA1). Finds an existing customer by the `email` trait (case-insensitive) and merges the traits that user attribute definitions name into the customer's attributes; `userId` is stored as the external user ID. Only existing customers change: unknown emails and teammates change nothing, and no customer is created. Calls older than 30 days are ignored. A repeated call (the same body within 30 days) changes nothing. Records a `user.identified` event when a customer changed.",
   action: "update",
   params: z.object({
-    type: z.enum(["segment"]),
-    integrationId: z.string().regex(/^integration_[0-9a-z]{26}$/),
+    type: z.enum(["segment"]).openapi({
+      description: "Provider that sends the call. Always `segment`.",
+      example: "segment",
+    }),
+    integrationId: z
+      .string()
+      .regex(/^integration_[0-9a-z]{26}$/)
+      .openapi({
+        description: "ID of the Segment integration.",
+        example: "integration_01m8rxs5z8e8mtfnhv4kq3vfg0",
+      }),
   }),
   body: z.object({
-    type: z.string().max(64),
-    timestamp: z.string().max(64).optional(),
-    userId: z.string().max(255).nullable().optional(),
+    type: z.string().max(64).openapi({
+      description:
+        "Segment call type. Only `identify` is applied; others are ignored.",
+      example: "identify",
+    }),
+    timestamp: z.string().max(64).optional().openapi({
+      description:
+        "When the call happened (ISO 8601). A call older than 30 days is ignored.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
+    userId: z.string().max(255).nullable().optional().openapi({
+      description:
+        "Your user ID for the customer. Stored as the customer's external user ID.",
+      example: "usr_4821",
+    }),
     traits: traits.optional(),
-    context: z.object({ traits: traits.optional() }).optional(),
+    context: z.object({ traits: traits.optional() }).optional().openapi({
+      description:
+        "Segment context. Its `traits` are read too; top-level `traits` win over them.",
+    }),
   }),
   response: z.object({
-    status: z.enum(["updated", "unchanged", "unknown", "ignored"]),
-    principalId: z.string().nullable(),
+    status: z.enum(["updated", "unchanged", "unknown", "ignored"]).openapi({
+      description:
+        "`updated`: the customer's attributes changed. `unchanged`: the customer exists but nothing changed. `unknown`: no customer has this email, or it belongs to a teammate. `ignored`: not an identify call, no email, too old, or a repeated delivery.",
+      example: "updated",
+    }),
+    principalId: z.string().nullable().openapi({
+      description:
+        "Principal of the matched customer. Null for `unknown` and `ignored`.",
+      example: "principal_01m8rxs5z8e8mtfnk5r7ask0k8",
+    }),
   }),
   responseDescription: "Whether a customer changed",
   replay: { status: "ignored", principalId: null },

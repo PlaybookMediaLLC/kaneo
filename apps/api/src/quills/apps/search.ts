@@ -24,13 +24,23 @@ const search = defineQuillsRoute({
   operationId: "searchQuillsAppPosts",
   summary: "Search the posts that a sidebar app can link",
   description:
-    "Full-text search over visible posts, most voted first. Leaves out merged, deleted and test-customer posts.",
+    "Full-text search over the posts that the API key's owner can see, most voted first. Leaves out merged, deleted and test-customer posts.",
   action: "read",
   query: z.object({
-    q: z.string().trim().min(1).max(200),
-    limit: pagingNumber(1, 20, 10),
+    q: z.string().trim().min(1).max(200).openapi({
+      description: "The search text, matched against post titles and content.",
+      example: "pdf invoice",
+    }),
+    limit: pagingNumber(1, 20, 10).openapi({
+      description: "The maximum number of posts to return. Default 10.",
+      example: 10,
+    }),
   }),
-  response: z.object({ items: z.array(appPost) }),
+  response: z.object({
+    items: z
+      .array(appPost)
+      .openapi({ description: "Matching posts, most voted first." }),
+  }),
   responseDescription: "Matching posts",
   load: loadProjects,
   handler: async ({ db, query, loaded: projects }) => ({
@@ -46,14 +56,30 @@ const suggest = defineQuillsRoute({
   operationId: "suggestQuillsAppPosts",
   summary: "Suggest posts that match a ticket's text",
   description:
-    "Ranks visible, unmerged posts by the cosine similarity of their embeddings (at least 0.5). Without an embedding model, or when the provider fails, it searches the text instead and `similarity` is null. The text goes to the configured AI provider.",
+    "Ranks visible, unmerged posts by the cosine similarity of their embeddings (at least 0.5). Without an embedding model, or when the provider fails, it searches the text instead and `similarity` is null. The text goes to the configured AI provider. In the fallback, posts that share any word with the text rank by text relevance, then votes.",
   action: "read",
   query: z.object({
-    text: z.string().trim().min(1).max(1000),
-    limit: pagingNumber(1, 20, 5),
+    text: z.string().trim().min(1).max(1000).openapi({
+      description: "The ticket or message text to find matching posts for.",
+      example: "Can I download my invoices as PDF files?",
+    }),
+    limit: pagingNumber(1, 20, 5).openapi({
+      description: "The maximum number of posts to return. Default 5.",
+      example: 5,
+    }),
   }),
   response: z.object({
-    items: z.array(appPost.extend({ similarity: z.number().nullable() })),
+    items: z
+      .array(
+        appPost.extend({
+          similarity: z.number().nullable().openapi({
+            description:
+              "The cosine similarity between the text and the post, from 0.5 to 1, rounded to two decimals. Null when the text search fallback found the post.",
+            example: 0.82,
+          }),
+        }),
+      )
+      .openapi({ description: "Suggested posts, best match first." }),
   }),
   responseDescription: "Suggested posts, best first",
   load: loadProjects,

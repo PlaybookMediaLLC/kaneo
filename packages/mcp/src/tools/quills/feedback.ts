@@ -21,7 +21,7 @@ function registerListBoardsTool({
     {
       ...readOnly,
       description:
-        "List the Quills feedback boards that you can see in a workspace, with their IDs.",
+        "List the Albus feedback boards that you can see in a workspace, with their IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -40,7 +40,7 @@ function registerListStatusesTool({
     {
       ...readOnly,
       description:
-        "List the Quills post statuses of a workspace, with their IDs. quills_set_post_status takes one of these IDs.",
+        "List the Albus post statuses of a workspace, with their IDs. quills_set_post_status takes one of these IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -59,7 +59,7 @@ function registerListTagsTool({
     {
       ...readOnly,
       description:
-        "List the Quills post tags of a workspace, with their IDs. Use these IDs with quills_list_posts or quills_update_post_tags.",
+        "List the Albus post tags of a workspace, with their IDs. Use these IDs with quills_list_posts or quills_update_post_tags.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -78,7 +78,7 @@ function registerListPostsTool({
     {
       ...readOnly,
       description:
-        "List or search Quills feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, tag, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by newest, oldest, votes, revenue (mrr), RICE, team score, trending or stale. Merged and test-customer posts are left out.",
+        "List or search Albus feedback posts that you can see, with each post's demand (voters, companies, their monthly revenue) and team score. Filter by board, status, tag, minimum votes, minimum revenue of the voters' companies (in cents), a voter segment or a minimum team score; search matches the title and the content. Sort by newest, oldest, votes, revenue (mrr), RICE, team score, trending or stale. Merged and test-customer posts are left out.",
       inputSchema: z.object({
         workspaceId,
         boardId: id("Board").optional(),
@@ -138,7 +138,7 @@ function registerGetPostTool({
     {
       ...readOnly,
       description:
-        "Get one Quills feedback post, with its tags, its custom field values (internal ones included), whether you voted, and the page and browser that the widget sent with it.",
+        "Get one Albus feedback post, with its tags, its custom field values (internal ones included), whether you voted, and the page and browser that the widget sent with it.",
       inputSchema: z.object({ workspaceId, postId: id("Post") }),
     },
     async ({ workspaceId: ws, postId }) =>
@@ -155,7 +155,7 @@ function registerListFeedbackSignalsTool({
     {
       ...readOnly,
       description:
-        "List the feature requests and bug reports that the Quills autopilot found in closed conversations and resolved tickets, newest first. Pending signals wait for a teammate decision.",
+        "List the feature requests and bug reports that the Albus autopilot found in closed conversations and resolved tickets, newest first. Pending signals wait for a teammate decision.",
       inputSchema: z.object({
         workspaceId,
         status: z.enum(["pending", "accepted", "dismissed"]).optional(),
@@ -179,7 +179,7 @@ function registerGetTaskCustomerContextTool({
     {
       ...readOnly,
       description:
-        "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Quills permissions; MRR is omitted without quills:view_revenue.",
+        "Get customer demand context for a task: linked feedback posts, unique requesters (no emails), companies, and vote totals. Enforces both task project visibility and Albus permissions; MRR is omitted without quills:view_revenue.",
       inputSchema: z.object({
         workspaceId,
         taskId: id("Task"),

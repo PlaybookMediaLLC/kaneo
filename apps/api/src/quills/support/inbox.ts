@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { isTypeId, type TypeId } from "@kaneo/ids";
-import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { apiRouter, type BaseVariables } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { conversations } from "../../database/quills/schema/conversation";
 import { segments, userSegments } from "../../database/quills/schema/segments";
@@ -10,8 +10,7 @@ import {
   tickets,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
-import { listConversations, listFilters, openQueue } from "./conversation-list";
-import { conversationItem, errors } from "./conversation-model";
+import { listConversations, openQueue } from "./conversation-list";
 import { resolveAllowedTeamIds } from "./team-scope";
 import {
   conversationLinked,
@@ -19,7 +18,12 @@ import {
   statusIn,
   testRequester,
 } from "./ticket-list";
-import { ticketSchema } from "./ticket-view";
+import {
+  inboxQuery,
+  inboxResponse,
+  inboxCountsResponse,
+  inboxSegmentsResponse,
+} from "./inbox-schema";
 
 // The unified inbox (the source's inbox.query.ts): the conversation and ticket branches, each
 // paged by its own keyset cursor, merged into one page. A customer ticket with a linked
@@ -108,29 +112,16 @@ const listInbox = defineQuillsRoute({
   operationId: "listQuillsInboxItems",
   summary: "List the inbox: conversations and tickets",
   description:
-    "Conversations and tickets in one page, newest activity first (a conversation's last message, a ticket's last change). `facet` maps to a conversation status (waiting = snoozed) and a ticket status category (waiting = pending). A customer ticket with a linked conversation lists as that conversation. A conversation-only filter (visitor, tag, channel, source, waitingOnly, unreadOnly or a view) lists conversations only. Pass `nextCursor` as `cursor` for the next page.",
+    "Lists conversations and tickets in one page, merged in the requested sort (by default newest activity first: a conversation's last message, a ticket's last change). `facet` maps to a conversation status (`waiting` = `snoozed`) and a ticket status category (`waiting` = `pending`). A customer ticket with a linked conversation lists once, as that conversation. Test customers' conversations and tickets are left out, and conversations follow `view` (by default no spam-ended or archived ones). A conversation-only filter (`visitorPrincipalId`, `tagId`, `channel`, `source`, `waitingOnly`, `unreadOnly`, or a `view` other than `all`) lists conversations only. `updatedSince` filters conversations only; tickets aren't filtered by it. For tickets, `search` matches the title or the ticket number (`123` or `#123`). Each page holds up to `limit` items; pass `nextCursor` as `cursor` for the next page with the same filters and sort (an unreadable cursor returns 400). Requires the `read` permission; a caller without the `update` permission who belongs to teams sees only items assigned to those teams.",
   action: "read",
   callerActions: true,
-  query: listFilters.omit({ status: true, sort: true, cursor: true }).extend({
-    facet: z.enum(["open", "waiting", "closed", "all"]).default("open"),
-    kind: z.enum(["conversation", "ticket"]).optional(),
-    sort: z.enum(["recent", "oldest", "created", "priority"]).default("recent"),
-    cursor: z.string().min(1).max(300).optional(),
-  }),
-  response: z.object({
-    // One closed object: `conversation` is set for a conversation item, `ticket` for a ticket item.
-    items: z.array(
-      z.object({
-        kind: z.enum(["conversation", "ticket"]),
-        conversation: conversationItem.optional(),
-        ticket: ticketSchema.optional(),
-      }),
-    ),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
-  }),
+  query: inboxQuery,
+  response: inboxResponse,
   responseDescription: "One page of inbox items",
-  errors,
+  errors: {
+    404: "The conversation or ticket that the cursor continues from no longer exists or isn't visible to the caller",
+    409: "Not returned by this route",
+  },
   handler: async ({
     db,
     workspaceId,
@@ -233,21 +224,15 @@ const inboxCounts = defineQuillsRoute({
   operationId: "fetchQuillsInboxCounts",
   summary: "Count the open inbox queues",
   description:
-    "Open conversations assigned to the caller and unassigned ones; open tickets by type, where the customer count includes open conversations paired with a customer ticket (a pair counts once, as in the list); and test conversations in any status. Test customers' threads, spam and archived conversations are not counted in the queues.",
+    "Counts the open inbox queues: open conversations assigned to the caller and unassigned ones; open tickets by type, where the customer count includes open conversations paired with a customer ticket (a pair counts once, as in the list); and test conversations in any status. Test customers' threads, spam-ended and archived conversations aren't counted in the queues. Requires the `read` permission; for a caller without the `update` permission who belongs to teams, only items assigned to those teams count.",
   action: "read",
   callerActions: true,
-  response: z.object({
-    mine: z.number(),
-    unassigned: z.number(),
-    ticketsByType: z.object({
-      customer: z.number(),
-      back_office: z.number(),
-      tracker: z.number(),
-    }),
-    test: z.number(),
-  }),
-  responseDescription: "Counts",
-  errors,
+  response: inboxCountsResponse,
+  responseDescription: "The open queue counts",
+  errors: {
+    404: "Not returned by this route",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions }) => {
     const allowedTeamIds = await resolveAllowedTeamIds(
       db,
@@ -312,21 +297,15 @@ const inboxSegments = defineQuillsRoute({
   operationId: "fetchQuillsInboxSegmentsWithCounts",
   summary: "List segments with their open conversation counts",
   description:
-    "Live segments by name, each with the open conversations whose visitor is a member (test, spam and archived conversations not counted).",
+    "Lists the workspace's live customer segments by name, at most 500 with no pagination, each with the number of open conversations whose customer is a member. Test, spam-ended and archived conversations aren't counted. Requires the `read` permission; for a caller without the `update` permission who belongs to teams, only conversations assigned to those teams count.",
   action: "read",
   callerActions: true,
-  response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        color: z.string(),
-        count: z.number(),
-      }),
-    ),
-  }),
-  responseDescription: "Segments",
-  errors,
+  response: inboxSegmentsResponse,
+  responseDescription: "The segments with their open conversation counts",
+  errors: {
+    404: "Not returned by this route",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions }) => {
     const allowedTeamIds = await resolveAllowedTeamIds(
       db,

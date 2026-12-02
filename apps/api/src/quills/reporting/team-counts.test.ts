@@ -139,7 +139,7 @@ async function suggestionIn(env: ContractEnv, status: "pending" | "dismissed") {
   return first.boardId;
 }
 
-describe.skipIf(!url)("Quills teammate app counts", () => {
+describe.skipIf(!url)("Albus teammate app counts", () => {
   let member: string;
 
   beforeAll(async () => {

@@ -76,7 +76,7 @@ afterEach(() => {
   cleanup();
   queryClient.clear();
 });
-describe("Quills shared workspace context", () => {
+describe("Albus shared workspace context", () => {
   it("hides cached data after permission loss", async () => {
     const { result, rerender } = renderHook(useQuillsWorkspace, { wrapper });
     await waitFor(() =>

@@ -25,6 +25,9 @@ import {
   notificationWorkspaceQuery,
 } from "./schema";
 
+const accessNote =
+  " Notifications about a task count only while the user is a member of the task's workspace, can access its project and has the `task:read` workspace permission; notifications about a workspace need membership and `workspace:read`. Archived workspaces hide their notifications. With an API key, the key must also grant those permissions.";
+
 const listNotificationsRoute = createRoute({
   method: "get",
   operationId: "listNotifications",
@@ -32,10 +35,12 @@ const listNotificationsRoute = createRoute({
   tags: ["Notifications"],
   summary: "List notifications",
   request: { query: notificationWorkspaceQuery },
-  description:
-    "Get up to 50 notifications for the current user, read and unread. Resource notifications require current read permission and API key scope. Optionally limit them to one workspace before applying the limit.",
+  description: `Lists the current user's 50 most recent notifications, read and unread, newest first. There is no pagination. When \`workspaceId\` is set, the workspace filter is applied before the limit.${accessNote}`,
   responses: {
-    200: jsonResponse("List of notifications", notificationListSchema),
+    200: jsonResponse(
+      "Up to 50 notifications, newest first",
+      notificationListSchema,
+    ),
   },
 });
 
@@ -46,7 +51,7 @@ const createNotificationRoute = createRoute({
   tags: ["Notifications"],
   summary: "Create notification",
   description:
-    "Create a notification for the current user. Most notifications are raised by the server from task and workspace events; this exists for integrations. Returns null when the user has turned off this notification category in their preferences.",
+    "Creates a notification for the current user. Most notifications are raised by the server from task, comment, time tracking and workspace events; this endpoint lets integrations add their own. Returns null without creating anything when the type belongs to a category the user turned off in notification preferences, or when the linked task or workspace is not readable by the user. A created notification publishes a `notification.created` event. A notification linked to a task or workspace is also sent to the user's email, ntfy, Gotify and webhook channels when their notification preferences have an active rule for that workspace that covers it; user-wide notifications stay in the app.",
   request: {
     body: {
       required: true,
@@ -58,7 +63,7 @@ const createNotificationRoute = createRoute({
       "The created notification, or null when the user has muted this notification type",
       notificationSchema.nullable(),
     ),
-    400: errorResponse("Invalid request"),
+    400: errorResponse("The body failed validation"),
   },
 });
 
@@ -68,12 +73,13 @@ const markAsReadRoute = createRoute({
   path: "/{id}/read",
   tags: ["Notifications"],
   summary: "Mark notification read",
-  description:
-    "Mark one notification as read. Only the current user's notifications with current resource read permission and API key scope are accessible.",
+  description: `Marks one of the current user's notifications as read and returns it. Marking a read notification again changes nothing.${accessNote}`,
   request: { params: notificationParam },
   responses: {
-    200: jsonResponse("The updated notification", notificationSchema),
-    404: errorResponse("Notification not found"),
+    200: jsonResponse("The notification, now read", notificationSchema),
+    404: errorResponse(
+      "No notification with this ID belongs to the current user and is readable",
+    ),
   },
 });
 
@@ -83,12 +89,13 @@ const markAsUnreadRoute = createRoute({
   path: "/{id}/unread",
   tags: ["Notifications"],
   summary: "Mark notification unread",
-  description:
-    "Mark one notification as unread again. Only the current user's notifications with current resource read permission and API key scope are accessible.",
+  description: `Marks one of the current user's notifications as unread and returns it.${accessNote}`,
   request: { params: notificationParam },
   responses: {
-    200: jsonResponse("The updated notification", notificationSchema),
-    404: errorResponse("Notification not found"),
+    200: jsonResponse("The notification, now unread", notificationSchema),
+    404: errorResponse(
+      "No notification with this ID belongs to the current user and is readable",
+    ),
   },
 });
 
@@ -97,12 +104,14 @@ const markAllAsReadRoute = createRoute({
   operationId: "markAllNotificationsAsRead",
   path: "/read-all",
   tags: ["Notifications"],
-  summary: "Mark all read",
+  summary: "Mark all notifications read",
   request: { query: notificationWorkspaceQuery },
-  description:
-    "Mark accessible notifications for the current user as read, optionally limited to one workspace. Resource notifications require current read permission and API key scope.",
+  description: `Marks all of the current user's notifications as read, or only those in one workspace when \`workspaceId\` is set. Succeeds even when nothing was unread.${accessNote}`,
   responses: {
-    200: jsonResponse("All notifications marked as read", bulkResultSchema),
+    200: jsonResponse(
+      "The notifications were marked as read",
+      bulkResultSchema,
+    ),
   },
 });
 
@@ -111,12 +120,11 @@ const clearAllRoute = createRoute({
   operationId: "clearAllNotifications",
   path: "/clear-all",
   tags: ["Notifications"],
-  summary: "Clear all",
+  summary: "Clear all notifications",
   request: { query: notificationWorkspaceQuery },
-  description:
-    "Permanently delete accessible notifications for the current user, optionally limited to one workspace. Resource notifications require current read permission and API key scope. This cannot be undone.",
+  description: `Permanently deletes all of the current user's notifications, read and unread, or only those in one workspace when \`workspaceId\` is set. Notifications the user cannot currently read are kept. This cannot be undone.${accessNote}`,
   responses: {
-    200: jsonResponse("All notifications cleared", bulkResultSchema),
+    200: jsonResponse("The notifications were deleted", bulkResultSchema),
   },
 });
 
@@ -127,10 +135,9 @@ const clearReadRoute = createRoute({
   tags: ["Notifications"],
   summary: "Clear read notifications",
   request: { query: notificationWorkspaceQuery },
-  description:
-    "Permanently delete the current user's accessible read notifications, optionally limited to one workspace. Resource notifications require current read permission and API key scope. Unread notifications are kept. This cannot be undone.",
+  description: `Permanently deletes the current user's read notifications, or only those in one workspace when \`workspaceId\` is set. Unread notifications and notifications the user cannot currently read are kept. This cannot be undone.${accessNote}`,
   responses: {
-    200: jsonResponse("Read notifications cleared", bulkResultSchema),
+    200: jsonResponse("The read notifications were deleted", bulkResultSchema),
   },
 });
 
@@ -140,12 +147,13 @@ const deleteNotificationRoute = createRoute({
   path: "/{id}",
   tags: ["Notifications"],
   summary: "Delete notification",
-  description:
-    "Permanently delete one notification. Only the current user's notifications with current resource read permission and API key scope are accessible. Other notifications are not found.",
+  description: `Permanently deletes one of the current user's notifications. This cannot be undone.${accessNote}`,
   request: { params: notificationParam },
   responses: {
-    200: jsonResponse("Notification deleted", bulkResultSchema),
-    404: errorResponse("Notification not found"),
+    200: jsonResponse("The notification was deleted", bulkResultSchema),
+    404: errorResponse(
+      "No notification with this ID belongs to the current user and is readable",
+    ),
   },
 });
 

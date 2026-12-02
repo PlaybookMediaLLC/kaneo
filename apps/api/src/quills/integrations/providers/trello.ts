@@ -55,7 +55,7 @@ export const trello = {
       response_type: "token",
       scope: "read,write",
       expiration: "never",
-      name: "Quills",
+      name: "Albus",
     })}`,
   // `code` is the token from the URL fragment. One call checks it. Trello tokens set to never expire.
   exchange: async (code, _redirectUri, creds) => {

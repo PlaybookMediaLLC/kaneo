@@ -56,7 +56,7 @@ const getTelegramIntegrationRoute = createRoute({
   tags: ["Telegram"],
   summary: "Get Telegram integration",
   description:
-    "Get the Telegram integration for a project, or null when none is configured.",
+    "Returns the project's Telegram integration, or `null` when none is configured. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -64,11 +64,11 @@ const getTelegramIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Telegram integration details, or null",
+      "The Telegram integration, or null when the project has none",
       telegramIntegrationSchema.nullable(),
     ),
     403: errorResponse(
-      "No access to the project, or missing project:read permission",
+      "No access to the project, or missing the `project:read` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -81,7 +81,7 @@ const createTelegramIntegrationRoute = createRoute({
   tags: ["Telegram"],
   summary: "Create Telegram integration",
   description:
-    "Create or replace the Telegram integration for a project. The bot token and chat are checked for shape only, not against Telegram. A custom serverUrl must use https unless private destinations are allowed.",
+    "Creates the project's Telegram integration, or replaces it when one exists. A replace overwrites every setting but keeps the current `isActive` value. The bot token and chat are checked for format only; nothing is sent to Telegram. A custom serverUrl must use https unless private destinations are allowed. Publishes an `integration.created` event, or `integration.updated` when replacing. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -95,9 +95,11 @@ const createTelegramIntegrationRoute = createRoute({
       "The stored integration",
       telegramIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The bot token, chat, or server URL failed validation"),
+    400: errorResponse(
+      "The bot token, chat ID, forum topic ID or server URL is invalid, or the server URL uses plain http where that is not allowed",
+    ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -110,7 +112,7 @@ const updateTelegramIntegrationRoute = createRoute({
   tags: ["Telegram"],
   summary: "Update Telegram integration",
   description:
-    "Update the Telegram integration. Omitted fields keep their current value; threadId and chatLabel accept null to clear them.",
+    "Updates the project's Telegram integration. Omitted fields keep their current value; threadId and chatLabel accept null to clear them, and the event toggles sent are merged into the stored set. Changing serverUrl requires the bot token in the same request, because a saved token is only trusted for the server it was entered for. When nothing would change, the integration is returned as is and no event is published; otherwise an `integration.updated` event is published. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -125,13 +127,17 @@ const updateTelegramIntegrationRoute = createRoute({
       telegramIntegrationSchema.nullable(),
     ),
     400: errorResponse(
-      "The resulting config failed validation, or serverUrl changed without a bot token",
+      "The resulting config failed validation, or serverUrl changed without a bot token (`Enter the bot token again when changing the Bot API server URL`)",
     ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or Telegram integration not found"),
-    409: errorResponse("The current server URL differs from expectedServerUrl"),
+    404: errorResponse(
+      "Project not found, or the project has no Telegram integration (`Telegram integration not found`)",
+    ),
+    409: errorResponse(
+      "The stored server URL differs from expectedServerUrl (`The Bot API server URL changed. Reload settings and try again.`)",
+    ),
   },
 });
 
@@ -141,15 +147,18 @@ const deleteTelegramIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Telegram"],
   summary: "Delete Telegram integration",
-  description: "Remove the Telegram integration from a project.",
+  description:
+    "Deletes the project's Telegram integration and its settings, and publishes an `integration.deleted` event. No further messages are posted. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("The integration was removed", deletedSchema),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or Telegram integration not found"),
+    404: errorResponse(
+      "Project not found, or the project has no Telegram integration (`Telegram integration not found`)",
+    ),
   },
 });
 

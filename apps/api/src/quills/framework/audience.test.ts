@@ -141,7 +141,7 @@ describe("verifyIdentityToken", () => {
   });
 });
 
-describe.skipIf(!url)("Quills audiences", () => {
+describe.skipIf(!url)("Albus audiences", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

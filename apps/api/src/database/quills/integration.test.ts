@@ -27,7 +27,7 @@ const folder = resolve("drizzle/quills");
 let principalA: typeof principal.$inferSelect;
 let boardA: typeof boards.$inferSelect, boardB: typeof boards.$inferSelect;
 
-describe.skipIf(!url)("Quills database isolation", () => {
+describe.skipIf(!url)("Albus database isolation", () => {
   beforeAll(async () => {
     const parsed = new URL(url!);
     if (
@@ -400,7 +400,7 @@ describe.skipIf(!url)("Quills database isolation", () => {
       await lock.end();
     }
   });
-  it("provisions Quills separately from the restricted application pool", async () => {
+  it("provisions Albus separately from the restricted application pool", async () => {
     const role = `quills_runtime_test_${suffix}`;
     const admin = pool;
     await admin.query(

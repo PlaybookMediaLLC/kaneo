@@ -23,9 +23,15 @@ const deleteTestConversations = defineQuillsRoute({
   operationId: "deleteQuillsTestConversations",
   summary: "Delete every test conversation",
   description:
-    "Deletes each conversation whose visitor is a teammate's test customer, with its messages, and the pair ticket that the test customer requested. Other conversations and tickets stay; attachment cleanup is queued by the storage triggers.",
+    "Deletes every conversation whose visitor is a teammate's test customer, with its messages, and the ticket paired with each such conversation when the same test customer requested it. This is permanent, not a soft delete. Other conversations and tickets stay; cleanup of the deleted attachments' stored files is queued by the storage triggers. Requires the `delete` permission. Records one `conversation.test_deleted` event, with the count, when anything was deleted.",
   action: "delete",
-  response: z.object({ deleted: z.number() }),
+  response: z.object({
+    deleted: z.number().openapi({
+      description:
+        "Number of test conversations deleted. `0` when there were none.",
+      example: 3,
+    }),
+  }),
   responseDescription: "The number of deleted conversations",
   event: ({ workspaceId }, result) =>
     result.deleted > 0 && {

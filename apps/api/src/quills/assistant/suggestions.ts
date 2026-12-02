@@ -25,9 +25,19 @@ import { requireEmbeddings } from "./provider";
 
 const STATUSES = ["pending", "accepted", "dismissed", "expired"] as const;
 const params = z.object({
-  suggestionId: flexibleToTypeIdSchema("post_merge_sug"),
+  suggestionId: flexibleToTypeIdSchema("post_merge_sug").openapi({
+    description: "The merge suggestion's ID (TypeID or UUID)",
+    example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
+  }),
 });
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "The feedback post's ID (TypeID or UUID)",
+    example: "post_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+});
+const statusDescription =
+  "pending: awaiting a decision. accepted: the posts were merged. dismissed: a teammate rejected the pair. expired: no longer actionable.";
 const visibleIds = (db: Database, projects: string[]) =>
   db.select({ id: posts.id }).from(posts).where(visiblePost(projects));
 export const bothVisible = (db: Database, projects: string[]) =>
@@ -39,22 +49,67 @@ const notFound = (what: string) =>
   new HTTPException(404, { message: `${what} not found` });
 
 const postSummary = z.object({
-  id: z.string(),
-  title: z.string(),
-  voteCount: z.number(),
-  boardName: z.string(),
-  statusName: z.string().nullable(),
+  id: z.string().openapi({
+    description: "The post's ID",
+    example: "post_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description: "The post's title",
+    example: "Export boards to CSV",
+  }),
+  voteCount: z.number().openapi({
+    description: "The post's vote count",
+    example: 12,
+  }),
+  boardName: z.string().openapi({
+    description: "Name of the board the post is on",
+    example: "Feature requests",
+  }),
+  statusName: z.string().nullable().openapi({
+    description: "Name of the post's status. Null when it has none.",
+    example: "Under review",
+  }),
 });
 const suggestionSchema = z.object({
-  id: z.string(),
-  status: z.enum(STATUSES),
-  source: postSummary,
-  target: postSummary,
-  hybridScore: z.number(),
-  llmConfidence: z.number(),
-  llmReasoning: z.string().nullable(),
-  createdAt: responseTimestamp,
-  resolvedAt: nullableResponseTimestamp,
+  id: z.string().openapi({
+    description: "The merge suggestion's ID",
+    example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  status: z.enum(STATUSES).openapi({
+    description: statusDescription,
+    example: "pending",
+  }),
+  source: postSummary.openapi({
+    description:
+      "The post that accepting merges away (the duplicate). The worker picks the post with fewer votes.",
+  }),
+  target: postSummary.openapi({
+    description: "The post that accepting keeps (the canonical post)",
+  }),
+  hybridScore: z.number().openapi({
+    description:
+      "Similarity of the two posts; higher is more similar. For pairs the worker found, the cosine similarity of their embeddings.",
+    example: 0.91,
+  }),
+  llmConfidence: z.number().openapi({
+    description:
+      "The model's confidence, from 0 to 1, that the posts are duplicates. The worker suggests a pair only at 0.7 or more.",
+    example: 0.86,
+  }),
+  llmReasoning: z.string().nullable().openapi({
+    description:
+      "The model's explanation of the verdict. Null when none was stored.",
+    example: "Both posts ask for a CSV export of board data.",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the suggestion was created",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  resolvedAt: nullableResponseTimestamp.openapi({
+    description:
+      "When a teammate accepted or dismissed the suggestion. Null while pending or after a restore.",
+    example: null,
+  }),
 });
 
 async function summaries(db: Database, ids: PostId[]) {
@@ -97,13 +152,18 @@ const forPost = defineQuillsRoute({
   operationId: "getQuillsMergeSuggestionsForPost",
   summary: "List the pending merge suggestions of a post",
   description:
-    "The post as source or target. Both posts must be visible to you.",
+    "Lists pending merge suggestions that have the post as source or target, highest hybridScore first, up to 20. Only pairs whose two posts are visible to you. Requires the `read` permission.",
   action: "read",
   params: postParams,
   load: loadProjects,
-  response: z.object({ items: z.array(suggestionSchema) }),
+  response: z.object({
+    items: z.array(suggestionSchema).openapi({
+      description:
+        "Pending suggestions that include the post, highest hybridScore first, at most 20",
+    }),
+  }),
   responseDescription: "Pending suggestions, strongest first",
-  errors: { 404: "Post not found" },
+  errors: { 404: "No post with this ID that you can see" },
   handler: async ({ db, params, loaded }) => {
     const [post] = await db
       .select({ id: posts.id })
@@ -135,16 +195,24 @@ const list = defineQuillsRoute({
   operationId: "listQuillsMergeSuggestions",
   summary: "List the pending or dismissed merge suggestions",
   description:
-    "Only suggestions whose two posts are visible to you. Pending ones come strongest first, dismissed ones most recent first.",
+    "Lists merge suggestions in one status, only those whose two posts are visible to you. Pending ones come highest hybridScore first, dismissed ones most recently dismissed first. Paginated with offset and limit. Requires the `read` permission.",
   action: "read",
   query: z.object({
-    status: z.enum(["pending", "dismissed"]).default("pending"),
+    status: z.enum(["pending", "dismissed"]).default("pending").openapi({
+      description: "Which suggestions to list. Default: pending.",
+      example: "pending",
+    }),
     ...pageQuery,
   }),
   load: loadProjects,
   response: z.object({
-    items: z.array(suggestionSchema),
-    nextOffset: z.number().nullable(),
+    items: z.array(suggestionSchema).openapi({
+      description: "One page of suggestions in the requested status",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description: "The offset of the next page. Null on the last page.",
+      example: 50,
+    }),
   }),
   responseDescription: "One page of suggestions",
   handler: async ({ db, query, loaded }) => {
@@ -173,10 +241,16 @@ const summary = defineQuillsRoute({
   path: "/merge-suggestions/summary",
   operationId: "fetchQuillsMergeSuggestionSummary",
   summary: "Count the pending merge suggestions",
-  description: "Only suggestions whose two posts are visible to you.",
+  description:
+    "Counts pending merge suggestions whose two posts are visible to you. Requires the `read` permission.",
   action: "read",
   load: loadProjects,
-  response: z.object({ count: z.number() }),
+  response: z.object({
+    count: z.number().openapi({
+      description: "Number of pending suggestions",
+      example: 3,
+    }),
+  }),
   responseDescription: "The pending count",
   handler: async ({ db, loaded }) => ({
     count: await db.$count(
@@ -192,18 +266,36 @@ const counts = defineQuillsRoute({
   operationId: "fetchQuillsMergeSuggestionCountsForPosts",
   summary: "Count the pending merge suggestions of several posts",
   description:
-    "`postIds` is a comma-separated list of up to 100 post IDs. Posts you cannot see count 0.",
+    "Counts pending merge suggestions per post, with the post as source or target and only pairs whose two posts are visible to you. `postIds` is a comma-separated list of up to 100 post IDs; duplicates are counted once. Posts you cannot see count 0. Requires the `read` permission.",
   action: "read",
   query: z.object({
     postIds: z
       .string()
       .max(10000)
       .transform((value) => value.split(",").filter(Boolean))
-      .pipe(z.array(flexibleToTypeIdSchema("post")).min(1).max(100)),
+      .pipe(z.array(flexibleToTypeIdSchema("post")).min(1).max(100))
+      .openapi({
+        description: "Comma-separated post IDs (TypeID or UUID)",
+        example:
+          "post_01m8rxfrbhfzr9r837k90wcggm,post_01m8rxfrbhfzr9r83a29m5ke14",
+      }),
   }),
   load: loadProjects,
   response: z.object({
-    items: z.array(z.object({ postId: z.string(), count: z.number() })),
+    items: z
+      .array(
+        z.object({
+          postId: z.string().openapi({
+            description: "A requested post's ID",
+            example: "post_01m8rxfrbhfzr9r837k90wcggm",
+          }),
+          count: z.number().openapi({
+            description: "Pending suggestions that include the post",
+            example: 1,
+          }),
+        }),
+      )
+      .openapi({ description: "One entry per distinct requested post" }),
   }),
   responseDescription: "One count per requested post",
   handler: async ({ db, query, loaded }) => {
@@ -251,21 +343,39 @@ const accept = defineQuillsRoute({
   operationId: "acceptQuillsSuggestion",
   summary: "Accept a merge suggestion",
   description:
-    "Merges the source post into the target post (or the reverse with `swapDirection`), as mergeQuillsPost does, and records post.merged.",
+    "Merges the source post into the target post (or the reverse with `swapDirection`), as the post merge route does, marks the suggestion accepted and records a `post.merged` event. Both posts must be visible to you. Requires the `update` permission.",
   action: "update",
   params,
-  body: z.object({ swapDirection: z.boolean() }),
+  body: z.object({
+    swapDirection: z.boolean().openapi({
+      description:
+        "false: merge the source into the target. true: merge the target into the source.",
+      example: false,
+    }),
+  }),
   load: loadProjects,
   response: z.object({
-    id: z.string(),
-    duplicatePostId: z.string(),
-    canonicalPostId: z.string(),
-    canonicalVoteCount: z.number(),
+    id: z.string().openapi({
+      description: "The accepted suggestion's ID",
+      example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    duplicatePostId: z.string().openapi({
+      description: "The post that was merged away",
+      example: "post_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    canonicalPostId: z.string().openapi({
+      description: "The post that was kept",
+      example: "post_01m8rxfrbhfzr9r83a29m5ke14",
+    }),
+    canonicalVoteCount: z.number().openapi({
+      description: "The kept post's vote count after the merge",
+      example: 54,
+    }),
   }),
   responseDescription: "The merge that the suggestion made",
   errors: {
-    404: "Suggestion or post not found",
-    409: "The suggestion is not pending, or a post is already merged",
+    404: "No suggestion with this ID whose two posts you can see, or a post was not found",
+    409: "The suggestion is not pending, or one of the posts is already merged",
   },
   event: (_input, result) => ({
     type: "post.merged",
@@ -302,6 +412,34 @@ const accept = defineQuillsRoute({
   },
 });
 
+const decisionText = {
+  dismissed: {
+    summary: "Dismiss a merge suggestion",
+    description:
+      "Dismisses a pending merge suggestion. Both posts must be visible to you. Records a `merge_suggestion.dismissed` event. Requires the `update` permission.",
+    conflict: "The suggestion is not pending",
+  },
+  pending: {
+    summary: "Restore a dismissed merge suggestion",
+    description:
+      "Returns a dismissed merge suggestion to pending, only while no other pending suggestion pairs the same posts. Both posts must be visible to you. Records a `merge_suggestion.restored` event. Requires the `update` permission.",
+    conflict:
+      "The suggestion is not dismissed, or another pending suggestion pairs the same posts",
+  },
+};
+/** Built per call: the status example is the decision's own status. */
+const decisionResponse = (to: "dismissed" | "pending") =>
+  z.object({
+    id: z.string().openapi({
+      description: "The suggestion's ID",
+      example: "post_merge_sug_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    status: z.enum(STATUSES).openapi({
+      description: statusDescription,
+      example: to,
+    }),
+  });
+
 const decision = (to: "dismissed" | "pending") =>
   defineQuillsRoute({
     method: "post",
@@ -313,22 +451,16 @@ const decision = (to: "dismissed" | "pending") =>
       to === "dismissed"
         ? "dismissQuillsSuggestion"
         : "restoreQuillsSuggestion",
-    summary:
-      to === "dismissed"
-        ? "Dismiss a merge suggestion"
-        : "Restore a dismissed merge suggestion",
-    description:
-      to === "dismissed"
-        ? "Only a pending suggestion."
-        : "Only a dismissed suggestion, and only while no other pending suggestion pairs the same posts.",
+    summary: decisionText[to].summary,
+    description: decisionText[to].description,
     action: "update",
     params,
     load: loadProjects,
-    response: z.object({ id: z.string(), status: z.enum(STATUSES) }),
+    response: decisionResponse(to),
     responseDescription: "The suggestion's new status",
     errors: {
-      404: "Suggestion not found",
-      409: "The suggestion is not in the right status",
+      404: "No suggestion with this ID whose two posts you can see",
+      409: decisionText[to].conflict,
     },
     event: ({ params }) => ({
       type:
@@ -367,16 +499,28 @@ const mergeCheck = defineQuillsRoute({
   operationId: "retryQuillsPostMergeCheck",
   summary: "Look for duplicates of a post again",
   description:
-    "A worker embeds the post and stores pending suggestions for similar visible posts after commit. 409 when AI embeddings are not configured.",
+    "Requests a new duplicate check of a post. Records a `post.merge_check_requested` event; a worker then embeds the post when needed, asks the AI model about the three most similar posts and stores a pending suggestion for each likely duplicate. A pair that already has a suggestion, in any status, is not suggested again. AI usage is logged. Requires the `update` permission and a post that you can see.",
   action: "update",
   params: postParams,
   load: async (input) => {
     requireEmbeddings();
     return loadProjects(input);
   },
-  response: z.object({ postId: z.string(), requested: z.boolean() }),
+  response: z.object({
+    postId: z.string().openapi({
+      description: "The post's ID",
+      example: "post_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    requested: z.boolean().openapi({
+      description: "Always true: the check was requested",
+      example: true,
+    }),
+  }),
   responseDescription: "The request was recorded",
-  errors: { 404: "Post not found", 409: "AI embeddings are not configured" },
+  errors: {
+    404: "No post with this ID that you can see",
+    409: "The instance has no AI provider, or the provider has no embedding model",
+  },
   event: ({ params }) => ({
     type: "post.merge_check_requested",
     entityType: "post",

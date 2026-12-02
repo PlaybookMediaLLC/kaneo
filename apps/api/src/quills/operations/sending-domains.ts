@@ -19,19 +19,45 @@ const list = defineQuillsRoute({
   path: "/operations/domains/sending",
   operationId: "listQuillsSendingDomains",
   summary: "List the email sending domains",
+  description:
+    "Lists up to 100 email sending domains, ordered by domain, each with the local parts of the sending addresses (not deleted) that send from it. Read-only: DNS setup and checks are on the support channel routes. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({
-    domains: z.array(
-      z.object({
-        id: z.string(),
-        domain: z.string(),
-        status: z.string(),
-        verifiedAt: z.string().nullable(),
-        autoCheckUntil: z.string().nullable(),
-        /** The local parts of the addresses that send from it, as "help@". */
-        localParts: z.array(z.string()),
-      }),
-    ),
+    domains: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "The sending domain ID",
+            example: "sending_domain_01m8rxfrbhfzr9r837k90wcggm",
+          }),
+          domain: z.string().openapi({
+            description: "The domain that mail is sent from",
+            example: "example.com",
+          }),
+          status: z.string().openapi({
+            description:
+              "The DNS verification status: `pending`, `verified` or `failed`",
+            example: "verified",
+          }),
+          verifiedAt: z.string().nullable().openapi({
+            description:
+              "When the domain was verified (ISO 8601). Null while it is not verified.",
+            example: "2026-11-30T14:05:00.000Z",
+          }),
+          autoCheckUntil: z.string().nullable().openapi({
+            description:
+              "End of the 72-hour check window that the last check restart opened (ISO 8601). Null when the checks were never restarted.",
+            example: "2026-12-03T14:05:00.000Z",
+          }),
+          /** The local parts of the addresses that send from it, as "help@". */
+          localParts: z.array(z.string()).openapi({
+            description:
+              'The local parts of the sending addresses on this domain (not deleted), lower case with a trailing "@", sorted. An address without a stored domain link counts for the domain after its "@".',
+            example: ["help@", "support@"],
+          }),
+        }),
+      )
+      .openapi({ description: "The sending domains, ordered by domain" }),
   }),
   responseDescription: "The sending domains",
   handler: async ({ db }) => {

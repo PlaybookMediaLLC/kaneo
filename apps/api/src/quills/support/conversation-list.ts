@@ -37,41 +37,106 @@ import {
 // The teammate inbox list: filters, five sorts and a keyset cursor re-read from the database.
 
 export const listFilters = z.object({
-  status: z.enum(statuses).optional(),
-  priority: z.enum(priorities).optional(),
+  status: z.enum(statuses).optional().openapi({
+    description:
+      "Only conversations with this status. `open`: active; `snoozed`: set aside until a wake time or the customer's reply; `closed`: ended. Omit for every status.",
+    example: "open",
+  }),
+  priority: z.enum(priorities).optional().openapi({
+    description:
+      "Only items with this priority. For conversations, `none` means no priority set. Omit for every priority.",
+    example: "urgent",
+  }),
   assignee: z
     .union([
       z.enum(["mine", "unassigned"]),
       flexibleToTypeIdSchema("principal"),
     ])
-    .optional(),
-  teamId: flexibleToTypeIdSchema("team").optional(),
-  visitorPrincipalId: flexibleToTypeIdSchema("principal").optional(),
-  tagId: flexibleToTypeIdSchema("conversation_tag").optional(),
-  channel: z.enum(conversations.channel.enumValues).optional(),
-  source: z.string().trim().min(1).max(32).optional(),
+    .optional()
+    .openapi({
+      description:
+        "Only items with this assigned teammate: `mine` for the caller, `unassigned` for items with no assigned teammate, or a teammate's principal ID (TypeID or UUID). Omit for any assignee.",
+      example: "mine",
+    }),
+  teamId: flexibleToTypeIdSchema("team").optional().openapi({
+    description:
+      "Only items assigned to this team. Accepts the TypeID or its UUID.",
+    example: "team_01m8rxv9wze05sk3nqtd18s18g",
+  }),
+  visitorPrincipalId: flexibleToTypeIdSchema("principal").optional().openapi({
+    description:
+      "Only conversations with this visitor (customer). Accepts the principal TypeID or its UUID.",
+    example: "principal_01m8rxv9wze05sk3mrfwrkfn67",
+  }),
+  tagId: flexibleToTypeIdSchema("conversation_tag").optional().openapi({
+    description:
+      "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+    example: "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76",
+  }),
+  channel: z.enum(conversations.channel.enumValues).optional().openapi({
+    description:
+      "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+    example: "email",
+  }),
+  source: z.string().trim().min(1).max(32).optional().openapi({
+    description:
+      "Only conversations that arrived from this source, such as `widget`, `portal`, `email`, `github` or `ticket_form`. Exact match, up to 32 characters.",
+    example: "widget",
+  }),
   waitingOnly: z
     .enum(["true", "false"])
     .optional()
-    .transform((value) => value === "true"),
+    .transform((value) => value === "true")
+    .openapi({
+      description:
+        "`true` lists only conversations where the customer is waiting for a reply (`waitingSince` is set). Defaults to `false`.",
+      example: "true",
+    }),
   updatedSince: z.iso.datetime({ offset: true }).max(64).optional().openapi({
     description:
-      "Only conversations changed at or after this time, for an integration that syncs changes",
+      "Only conversations whose `updatedAt` is at or after this time, for an integration that syncs changes. ISO 8601 with a UTC offset. Conversations with no recorded change (`updatedAt` null) are left out.",
+    example: "2026-03-14T00:00:00Z",
   }),
   /** Only conversations with a customer message after the team last read them. */
   unreadOnly: z
     .enum(["true", "false"])
     .optional()
-    .transform((value) => value === "true"),
+    .transform((value) => value === "true")
+    .openapi({
+      description:
+        "`true` lists only conversations with a customer message (not deleted) after the team's read mark. Defaults to `false`.",
+      example: "true",
+    }),
   view: z
     .enum(["all", "mentions", "spam", "created_by_me", "archived"])
-    .default("all"),
-  search: z.string().trim().max(200).optional(),
+    .default("all")
+    .openapi({
+      description:
+        "Saved slice of the inbox. `all`: every conversation that isn't archived or ended as spam. `mentions`: conversations where an internal note (not deleted) mentions the caller. `spam`: closed conversations ended as spam. `created_by_me`: conversations whose first sent, undeleted message is a teammate message from the caller. `archived`: archived conversations only, spam included. Every view except `spam` and `archived` leaves out spam-ended conversations, and every view except `archived` leaves out archived ones. Defaults to `all`.",
+      example: "all",
+    }),
+  search: z.string().trim().max(200).optional().openapi({
+    description:
+      "Case-insensitive text to look for. A conversation matches when its subject, the visitor's name or the text of one of its sent, undeleted messages (internal notes included) contains it. Up to 200 characters.",
+    example: "password reset",
+  }),
   sort: z
     .enum(["recent", "oldest", "created", "waiting", "priority"])
-    .default("recent"),
-  cursor: flexibleToTypeIdSchema("conversation").optional(),
-  limit: pagingNumber(1, 100, 25),
+    .default("recent")
+    .openapi({
+      description:
+        "Sort order. `recent`: latest `lastMessageAt` first. `oldest`: earliest `lastMessageAt` first. `created`: newest `createdAt` first. `waiting`: longest-waiting customer first (earliest `waitingSince`), conversations nobody is waiting on last. `priority`: `urgent` to `none`, then latest `lastMessageAt`. Ties break by ID. Defaults to `recent`.",
+      example: "recent",
+    }),
+  cursor: flexibleToTypeIdSchema("conversation").optional().openapi({
+    description:
+      "`nextCursor` from the previous page: the ID of its last conversation. Returns the conversations after it in the same sort, filters and view. A cursor that isn't a conversation the caller can see fails with 404.",
+    example: "conversation_01m8rxv9wze05sk3mqg8q40byn",
+  }),
+  limit: pagingNumber(1, 100, 25).openapi({
+    description: "Maximum number of items to return, 1 to 100. Defaults to 25.",
+    example: 25,
+  }),
 });
 export type ListFilters = z.output<typeof listFilters>;
 

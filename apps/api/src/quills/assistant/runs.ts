@@ -24,21 +24,58 @@ const RUN_TTL_MS = 24 * 60 * 60 * 1000;
 const key = (id: string) => `assistant:run:${id}`;
 
 const citation = z.object({
-  type: z.enum(["article", "snippet", "document", "webpage", "post"]),
-  id: z.string(),
-  title: z.string(),
+  type: z.enum(["article", "snippet", "document", "webpage", "post"]).openapi({
+    description:
+      "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
+    example: "article",
+  }),
+  id: z.string().openapi({
+    description: "The source's ID",
+    example: "article_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description: "The source's title",
+    example: "How refunds work",
+  }),
 });
 const suggestion = z.object({
-  key: z.string(),
-  value: z.union([z.string(), z.number(), z.boolean()]).nullable(),
-  reason: z.string().nullable(),
+  key: z.string().openapi({
+    description: "The attribute or ticket field key that the value is for",
+    example: "plan",
+  }),
+  value: z.union([z.string(), z.number(), z.boolean()]).nullable().openapi({
+    description: "The suggested value. Null: the AI found no value.",
+    example: "enterprise",
+  }),
+  reason: z.string().nullable().openapi({
+    description:
+      "The AI's short reason for the value. Null when none was given.",
+    example: "The customer mentions their enterprise contract.",
+  }),
 });
-export const runOutput = z.object({
-  text: z.string().nullable(),
-  citations: z.array(citation),
-  proposedActionIds: z.array(z.string()),
-  values: z.array(suggestion),
-});
+export const runOutput = z
+  .object({
+    text: z.string().nullable().openapi({
+      description:
+        "The answer, translation or draft reply text. Null for runs that return values instead.",
+      example:
+        "You can request a refund within 30 days from Billing > Invoices.",
+    }),
+    citations: z.array(citation).openapi({
+      description:
+        "The knowledge sources that the answer used. Empty when none.",
+    }),
+    proposedActionIds: z.array(z.string()).openapi({
+      description:
+        "Pending actions that a copilot run proposed for a teammate's approval. Empty for other kinds.",
+      example: ["assistant_action_01m8rxfrbhfzr9r837k90wcggm"],
+    }),
+    values: z.array(suggestion).openapi({
+      description:
+        "Detected attribute values (attribute_preview) or suggested ticket field values (ticket_fields). Empty for other kinds.",
+    }),
+  })
+  .openapi({ description: "The run's result. Null until the run succeeds." });
 export type RunOutput = z.infer<typeof runOutput>;
 const stored = z.object({
   kind: z.enum(RUN_KINDS),
@@ -54,13 +91,35 @@ export type Run = z.infer<typeof stored>;
 
 /** The public shape of a run. The input stays on the server. */
 export const runSchema = z.object({
-  id: z.string(),
-  kind: z.enum(RUN_KINDS),
-  status: z.enum(["pending", "succeeded", "failed"]),
+  id: z.string().openapi({
+    description:
+      "The run's ID, a UUID. A run is kept for 24 hours; read it again by this ID until it finishes.",
+    example: "8c1f4b2e-5d7a-4e93-b6c0-2a9f7e1d3b58",
+  }),
+  kind: z.enum(RUN_KINDS).openapi({
+    description:
+      "What the run does. copilot: a teammate's copilot question. translate_message: a message translation. attribute_preview: an attribute detection preview. ticket_fields: ticket field suggestions. kb_ask: a help center question from the widget. reply_suggestion: a draft reply to the customer.",
+    example: "reply_suggestion",
+  }),
+  status: z.enum(["pending", "succeeded", "failed"]).openapi({
+    description:
+      "pending: a worker has not answered yet. succeeded: output is set. failed: error is set; a run still pending after 30 minutes reads as failed.",
+    example: "pending",
+  }),
   output: runOutput.nullable(),
-  error: z.string().nullable(),
-  createdAt: z.string(),
-  finishedAt: z.string().nullable(),
+  error: z.string().nullable().openapi({
+    description: "Why the run failed. Null unless status is failed.",
+    example: null,
+  }),
+  createdAt: z.string().openapi({
+    description: "When the run was created, as an ISO 8601 timestamp",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  finishedAt: z.string().nullable().openapi({
+    description:
+      "When the worker finished the run, as an ISO 8601 timestamp. Null while pending.",
+    example: null,
+  }),
 });
 /** A run still pending after this long has failed: its job was lost or ran out of attempts. */
 const STALE_MS = 30 * 60 * 1000;

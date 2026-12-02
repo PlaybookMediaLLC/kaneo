@@ -15,11 +15,11 @@ vi.mock("react-i18next", () => ({
 
 describe("AuthLegalFooter", () => {
   it("links to this operator's policies on a self-hosted instance", () => {
-    config.value = { isCloud: false, instanceName: "Quills" };
+    config.value = { isCloud: false, instanceName: "Albus" };
     const html = renderToStaticMarkup(<AuthLegalFooter />);
     expect(html).toContain('href="/terms/"');
     expect(html).toContain('href="/privacy/"');
-    expect(html).toContain(">Quills</a>");
+    expect(html).toContain(">Albus</a>");
     expect(html).not.toContain("kaneo.app");
   });
 

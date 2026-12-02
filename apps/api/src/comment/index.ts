@@ -29,7 +29,7 @@ const getTaskCommentsRoute = createRoute({
   operationId: "getTaskComments",
   path: "/{taskId}",
   tags: ["Comments"],
-  summary: "Get task comments",
+  summary: "List task comments",
   description:
     "Get every comment on a task, oldest first, each with its author's name and avatar.",
   middleware: [
@@ -79,7 +79,8 @@ const updateTaskCommentRoute = createRoute({
   path: "/{id}",
   tags: ["Comments"],
   summary: "Update task comment",
-  description: "Edit a comment. Only the comment's author may do this.",
+  description:
+    "Replaces the body of a comment and returns the stored activity row. Only the comment's author can edit it. Publishes a `comment.updated` event. Requires the `task:update` workspace permission.",
   middleware: [
     workspaceAccess.fromComment(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -94,8 +95,10 @@ const updateTaskCommentRoute = createRoute({
   responses: {
     200: jsonResponse("The updated comment", activitySchema),
     400: errorResponse("Invalid body"),
-    403: errorResponse("Not the author, or missing task:update permission"),
-    404: errorResponse("Comment not found"),
+    403: errorResponse(
+      "No access to the project, or missing task:update permission",
+    ),
+    404: errorResponse("Comment not found, or the caller is not its author"),
   },
 });
 
@@ -105,7 +108,8 @@ const deleteTaskCommentRoute = createRoute({
   path: "/{id}",
   tags: ["Comments"],
   summary: "Delete task comment",
-  description: "Delete a comment. Only the comment's author may do this.",
+  description:
+    "Deletes a comment and returns the deleted activity row. Only the comment's author can delete it. Publishes a `comment.deleted` event. Requires the `task:update` workspace permission.",
   middleware: [
     workspaceAccess.fromComment(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -113,8 +117,10 @@ const deleteTaskCommentRoute = createRoute({
   request: { params: commentParam },
   responses: {
     200: jsonResponse("The deleted comment", activitySchema),
-    403: errorResponse("Not the author, or missing task:update permission"),
-    404: errorResponse("Comment not found"),
+    403: errorResponse(
+      "No access to the project, or missing task:update permission",
+    ),
+    404: errorResponse("Comment not found, or the caller is not its author"),
   },
 });
 

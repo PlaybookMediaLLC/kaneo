@@ -675,64 +675,181 @@ export async function eraseCustomerInTx(
   };
 }
 
+const counted = (what: string, example: number) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .openapi({
+      description: `${what} For an erasure, the records erased or anonymized; for an access export, the records in the archive. Absent when not counted.`,
+      example,
+    });
+const modeDescription =
+  "How the customer's records were erased. `anonymize`: conversations, posts, comments and votes stay, re-attributed to a deleted-user placeholder, with their text replaced by a redaction notice. `delete`: the customer's conversations, posts, comments and votes are permanently deleted; daily reporting totals are kept.";
 export const privacySummarySchema = z.object({
-  mode: z.enum(["anonymize", "delete"]).optional(),
-  conversations: z.number().int().min(0).optional(),
-  messages: z.number().int().min(0).optional(),
-  files: z.number().int().min(0).optional(),
-  posts: z.number().int().min(0).optional(),
-  comments: z.number().int().min(0).optional(),
-  votes: z.number().int().min(0).optional(),
-  tickets: z.number().int().min(0).optional(),
-  surveyResponses: z.number().int().min(0).optional(),
-  aiLogs: z.number().int().min(0).optional(),
-  emailLogs: z.number().int().min(0).optional(),
-  subscriptions: z.number().int().min(0).optional(),
-  exportBytes: z.number().int().min(0).optional(),
-  attachmentCount: z.number().int().min(0).optional(),
+  mode: z
+    .enum(["anonymize", "delete"])
+    .optional()
+    .openapi({
+      description: `Erasures only. ${modeDescription}`,
+      example: "anonymize",
+    }),
+  conversations: counted("Conversations the customer started.", 4),
+  messages: counted(
+    "Conversation messages by the customer or in their conversations (an access export leaves out internal notes).",
+    37,
+  ),
+  files: counted("Files the customer uploaded or that their messages hold.", 3),
+  posts: counted("Feedback posts by the customer.", 2),
+  comments: counted("Post comments by the customer.", 5),
+  votes: counted("Post votes by the customer.", 11),
+  tickets: counted("Tickets the customer requested.", 1),
+  surveyResponses: counted("Survey responses by the customer.", 2),
+  aiLogs: z.number().int().min(0).optional().openapi({
+    description:
+      "Erasures only: AI assistant tool calls and events about the customer or their conversations that were deleted.",
+    example: 12,
+  }),
+  emailLogs: z.number().int().min(0).optional().openapi({
+    description:
+      "Erasures only: email log entries for the customer that were deleted.",
+    example: 6,
+  }),
+  subscriptions: counted(
+    "Post, ticket, changelog and status page subscriptions of the customer.",
+    3,
+  ),
+  exportBytes: z.number().int().min(0).optional().openapi({
+    description: "Completed access exports only: the archive size in bytes.",
+    example: 204800,
+  }),
+  attachmentCount: z.number().int().min(0).optional().openapi({
+    description:
+      "Completed access exports only: attachments included in the archive. Files over 10 MB, and files past a 25 MB total, are left out.",
+    example: 3,
+  }),
 });
 
 export const privacyRequestItemSchema = z.object({
-  id: z.string(),
-  type: z.enum(["erasure", "access"]),
-  mode: z.enum(["anonymize", "delete"]).nullable(),
-  subjectPrincipalId: z.string().nullable(),
-  subjectDigest: z.string().nullable(),
-  status: z.enum(["pending", "running", "completed", "failed"]),
-  requestedByPrincipalId: z.string().nullable(),
-  summary: privacySummarySchema,
-  exportFileName: z.string().nullable(),
-  exportExpiresAt: nullableResponseTimestamp,
-  error: z.string().nullable(),
-  completedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The privacy request ID.",
+    example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  type: z.enum(["erasure", "access"]).openapi({
+    description:
+      "`erasure`: a completed customer erasure, kept as a compliance receipt. `access`: a data access (portability) export of one customer.",
+    example: "access",
+  }),
+  mode: z
+    .enum(["anonymize", "delete"])
+    .nullable()
+    .openapi({
+      description: `${modeDescription} Null for access requests.`,
+      example: null,
+    }),
+  subjectPrincipalId: z.string().nullable().openapi({
+    description:
+      "The customer principal the request is about. Null for erasures, whose receipt keeps no link to the erased customer, and once the principal has been deleted.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  subjectDigest: z.string().nullable().openapi({
+    description:
+      "A SHA-256 hex digest of the customer's trimmed, lowercased email address at the time of the request, so an operator can confirm which address a request covered without storing it. Null when the customer had no email address.",
+    example: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  }),
+  status: z.enum(["pending", "running", "completed", "failed"]).openapi({
+    description:
+      "`pending`: queued. `running`: the export is being built. `completed`: done; an access export is downloadable until `exportExpiresAt`. `failed`: `error` says why. Erasures are always `completed`.",
+    example: "completed",
+  }),
+  requestedByPrincipalId: z.string().nullable().openapi({
+    description:
+      "The principal who made the request: a teammate, or the customer for a portal self-export. Null when unknown or deleted.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  summary: privacySummarySchema.openapi({
+    description: "Counts of what the request erased or exported.",
+  }),
+  exportFileName: z.string().nullable().openapi({
+    description: "Access requests only: the ZIP file name. Null for erasures.",
+    example: "privacy-export-acme-2026-11-30.zip",
+  }),
+  exportExpiresAt: nullableResponseTimestamp.openapi({
+    description:
+      "When a completed access export stops being downloadable: 7 days after it completed. Null otherwise.",
+    example: "2026-12-07T14:05:00.000Z",
+  }),
+  error: z.string().nullable().openapi({
+    description: "Why the request failed. Null unless `status` is `failed`.",
+    example: null,
+  }),
+  completedAt: nullableResponseTimestamp.openapi({
+    description: "When the request completed. Null until then.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the request was made.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 
 const eraseCustomerRoute = defineQuillsRoute({
   method: "post",
   path: "/privacy/erasure",
   operationId: "eraseQuillsCustomer",
-  summary: "Erase a customer's personal data across Quills",
+  summary: "Erase a customer's personal data",
   description:
-    "Requires quills:manage_settings. Removes the customer's PII, attachments, embeddings, logs, and sessions in one transaction, returning a non-PII compliance receipt.",
+    "Erases one customer in a single transaction and returns a compliance receipt that holds no personal data. Deletes the customer's files, conversation summaries, translations and knowledge sources, reactions, mentions, notification preferences, in-app notifications, subscriptions, devices, segment and tag assignments, survey responses, help center article feedback, AI assistant logs, email logs, and finally the customer's principal and sign-in identity. Tickets they requested lose their requester and have their title redacted. Conversations, posts, comments and votes are anonymized or deleted according to `mode`. Teammates cannot be erased this way. The erasure cannot be undone. Records a `privacy.customer_erased` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    principalId: flexibleToTypeIdSchema("principal"),
-    mode: z.enum(["anonymize", "delete"]).default("anonymize"),
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description: "The customer principal to erase.",
+      example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+    }),
+    mode: z
+      .enum(["anonymize", "delete"])
+      .default("anonymize")
+      .openapi({
+        description: `${modeDescription} Default \`anonymize\`.`,
+        example: "anonymize",
+      }),
   }),
   response: z.object({
-    requestId: z.string(),
-    mode: z.enum(["anonymize", "delete"]),
-    subjectDigest: z.string().nullable(),
-    status: z.literal("completed"),
-    summary: privacySummarySchema,
-    completedAt: responseTimestamp,
-    createdAt: responseTimestamp,
+    requestId: z.string().openapi({
+      description:
+        "The ID of the privacy request that keeps this receipt; read it again with `getQuillsPrivacyRequest`.",
+      example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    mode: z
+      .enum(["anonymize", "delete"])
+      .openapi({ description: modeDescription, example: "anonymize" }),
+    subjectDigest: z.string().nullable().openapi({
+      description:
+        "A SHA-256 hex digest of the erased customer's trimmed, lowercased email address. Null when the customer had no email address.",
+      example:
+        "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    }),
+    status: z.literal("completed").openapi({
+      description: "Always `completed`: the erasure ran in this request.",
+      example: "completed",
+    }),
+    summary: privacySummarySchema.openapi({
+      description: "Counts of the records erased or anonymized.",
+    }),
+    completedAt: responseTimestamp.openapi({
+      description: "When the erasure finished.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the receipt was recorded.",
+      example: "2026-11-30T14:05:00.000Z",
+    }),
   }),
   responseDescription: "Non-PII compliance receipt for the erased customer",
   errors: {
-    404: "Customer not found",
-    409: "Teammates cannot be erased through customer erasure",
+    404: "No principal with this ID exists in the workspace",
+    409: "The principal is a teammate; teammates are managed through workspace membership",
   },
   event: (_input, result) => ({
     type: "privacy.customer_erased",

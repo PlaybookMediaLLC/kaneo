@@ -1,0 +1,4 @@
+/* Every page: Tailwind and the site styles. Fumadocs' preset lives in documentation.css, so
+ * marketing pages don't download it before first paint (REDESIGN_PLAN.md R11). */
+@import "tailwindcss";
+@import "./site.css";

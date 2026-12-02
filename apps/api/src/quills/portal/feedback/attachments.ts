@@ -20,12 +20,26 @@ export const attachmentIds = z
   .array(flexibleToTypeIdSchema("file"))
   .max(10)
   .refine((ids) => new Set(ids).size === ids.length, "Duplicate attachments")
-  .optional();
+  .optional()
+  .openapi({
+    description:
+      "IDs of files that the caller uploaded through the portal or widget and that are not attached elsewhere. The list replaces the item's attachments: an empty list removes them all, and absence leaves them unchanged. An ID that is not such a file is 404.",
+    example: ["file_01m8rxmftrfzvv1wa12f7gb5q5"],
+  });
 export const attachment = z.object({
-  id: z.string(),
-  name: z.string(),
-  contentType: z.string(),
-  size: z.number(),
+  id: z.string().openapi({
+    description: "File ID",
+    example: "file_01m8rxmftrfzvv1wa12f7gb5q5",
+  }),
+  name: z
+    .string()
+    .openapi({ description: "Original file name", example: "screenshot.png" }),
+  contentType: z
+    .string()
+    .openapi({ description: "MIME type of the file", example: "image/png" }),
+  size: z
+    .number()
+    .openapi({ description: "File size in bytes", example: 48213 }),
 });
 const fields = {
   id: files.id,

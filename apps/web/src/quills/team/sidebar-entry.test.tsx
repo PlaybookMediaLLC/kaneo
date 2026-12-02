@@ -43,7 +43,7 @@ describe("QuillsSidebarEntry", () => {
     expect(link).toHaveAttribute("href", "/feedback/workspace_1");
   });
 
-  it("hides the shortcut from a member without Quills read access", () => {
+  it("hides the shortcut from a member without Albus read access", () => {
     state.canRead = false;
     const view = renderEntry("/dashboard/workspace/workspace_1");
     expect(view.queryByRole("link")).not.toBeInTheDocument();

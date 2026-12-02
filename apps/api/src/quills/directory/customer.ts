@@ -63,7 +63,12 @@ export const attributeValue = z.union([
 ]);
 export const attributesInput = z
   .record(z.string().min(1).max(64), attributeValue.nullable())
-  .refine((value) => Object.keys(value).length <= 50, "At most 50 attributes");
+  .refine((value) => Object.keys(value).length <= 50, "At most 50 attributes")
+  .openapi({
+    description:
+      "Custom attribute values to set, keyed by attribute definition key. Every key needs an attribute definition (a user attribute for a person, a company attribute for a company), or the request fails with 400. Each value is converted to the definition's type and must be valid for it (400 otherwise); a date is stored as an ISO 8601 string. Null removes the attribute; keys you don't send stay unchanged. Up to 50 keys of 1 to 64 characters; a string value is up to 1,000 characters.",
+    example: { plan: "enterprise", seats: 25, beta_tester: true },
+  });
 
 /** Keys starting with "_" are internal; only primitive values are attributes. */
 export const attributeList = (values: Record<string, unknown>) =>
@@ -72,29 +77,108 @@ export const attributeList = (values: Record<string, unknown>) =>
       ? [{ key, value: value as string | number | boolean }]
       : [],
   );
-export const attributeListSchema = z.array(
-  z.object({ key: z.string(), value: attributeValue }),
-);
+export const attributeListSchema = z
+  .array(
+    z.object({
+      key: z.string().openapi({
+        description: "Key of the attribute, as named by its definition.",
+        example: "plan",
+      }),
+      value: attributeValue.openapi({
+        description:
+          "Value of the attribute: a string, number or boolean. A date attribute holds an ISO 8601 string.",
+        example: "enterprise",
+      }),
+    }),
+  )
+  .openapi({
+    description:
+      "Custom attributes of the record as key and value pairs. Internal keys (starting with `_`) and values that aren't a string, number or boolean are left out.",
+  });
 
 export const person = z.object({
-  principalId: z.string(),
-  userId: z.string(),
-  name: z.string(),
-  email: z.string().nullable(),
-  contactEmail: z.string().nullable(),
-  image: z.string().nullable(),
-  emailVerified: z.boolean(),
-  isLead: z.boolean(),
-  country: z.string().nullable(),
-  locale: z.string().nullable(),
-  externalId: z.string().nullable(),
+  principalId: z.string().openapi({
+    description:
+      "Principal ID of the person: their actor in the support desk. Use it in the `/users/{principalId}` routes.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
+  userId: z.string().openapi({
+    description:
+      "ID of the person's customer profile, which holds their name, email and attributes.",
+    example: "user_01m8rz9gcafztr3vbvz8yn3197",
+  }),
+  name: z.string().openapi({
+    description: "Name of the person.",
+    example: "Dana Whitfield",
+  }),
+  email: z.string().nullable().openapi({
+    description:
+      "Account email of the person. Null when unset, or when it's the placeholder address that an anonymous lead's profile carries.",
+    example: "dana@example.com",
+  }),
+  contactEmail: z.string().nullable().openapi({
+    description:
+      "Contact email the person left, typically a lead who gave an address in the messenger. Null when none was given.",
+    example: "dana.w@example.com",
+  }),
+  image: z.string().nullable().openapi({
+    description: "URL of the person's avatar image. Null when unset.",
+    example: "https://example.com/avatars/dana.png",
+  }),
+  emailVerified: z.boolean().openapi({
+    description: "Whether the account email is verified.",
+    example: true,
+  }),
+  isLead: z.boolean().openapi({
+    description:
+      "Whether the person is a lead: an anonymous visitor who hasn't been identified. False for an identified customer.",
+    example: false,
+  }),
+  country: z.string().nullable().openapi({
+    description:
+      "Country of the person as an ISO 3166-1 alpha-2 code, taken from the request's geo headers when a session starts. Null when unknown.",
+    example: "DE",
+  }),
+  locale: z.string().nullable().openapi({
+    description:
+      "Locale that the person's sign-in provider reported, as a BCP 47 tag. Null when unknown.",
+    example: "en-US",
+  }),
+  externalId: z.string().nullable().openapi({
+    description:
+      "ID your app gave the person: the verified `sub` of a widget identify token, or the `externalId` set through the API. Null when unset.",
+    example: "usr_48213",
+  }),
   attributes: attributeListSchema,
-  companyId: z.string().nullable(),
-  blockedAt: nullableResponseTimestamp,
-  joinedAt: responseTimestamp,
-  postCount: z.number(),
-  commentCount: z.number(),
-  voteCount: z.number(),
+  companyId: z.string().nullable().openapi({
+    description: "ID of the company the person belongs to. Null when none.",
+    example: "company_01m8rz9gcafztr3vee9jvpa75f",
+  }),
+  blockedAt: nullableResponseTimestamp.openapi({
+    description:
+      "Time the person was blocked, in ISO 8601 UTC. Null when not blocked. A blocked person's portal and widget requests are refused.",
+    example: null,
+  }),
+  joinedAt: responseTimestamp.openapi({
+    description:
+      "Time the person was added to the workspace (their principal was created), in ISO 8601 UTC.",
+    example: "2026-02-11T15:04:22.000Z",
+  }),
+  postCount: z.number().openapi({
+    description:
+      "Number of feedback posts the person wrote, deleted posts left out.",
+    example: 3,
+  }),
+  commentCount: z.number().openapi({
+    description:
+      "Number of comments the person wrote on feedback posts, leaving out deleted comments and comments on test customers' posts.",
+    example: 7,
+  }),
+  voteCount: z.number().openapi({
+    description:
+      "Number of feedback posts the person voted for, leaving out votes on test customers' posts.",
+    example: 12,
+  }),
 });
 
 /** Lead rows carry a synthetic account email that must never render. */

@@ -96,7 +96,7 @@ export async function seedShowcaseFeedback(db: Database, actor: QuillsActor) {
         content:
           index === 0
             ? "Connect customer feedback to the work our team is already tracking in Linear. We would love to create an issue from a request and keep its status in sync.\n\n## Our workflow\n\n1. Collect feedback from customers in one place.\n2. Link a request to an existing issue or create a new one.\n3. Keep customers informed when the work moves forward.\n\n**The important detail:** keep the original conversation and vote history, even when several requests lead to the same issue.\n\nWhat would make this useful for your team? Share your workflow below."
-            : `We would love to see **${title.toLowerCase()}** in Quills.\n\n${replies[index % replies.length]}\n\n### What would help\n\n- Keep the workflow clear for new teammates.\n- Preserve the current context and existing history.\n- Make the same action comfortable on a phone and a desktop.\n\nHow are other teams handling this today?`,
+            : `We would love to see **${title.toLowerCase()}** in Albus.\n\n${replies[index % replies.length]}\n\n### What would help\n\n- Keep the workflow clear for new teammates.\n- Preserve the current context and existing history.\n- Make the same action comfortable on a phone and a desktop.\n\nHow are other teams handling this today?`,
       });
       for (let vote = 0; vote < voteCount; vote++)
         voteRows.push({

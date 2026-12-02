@@ -42,5 +42,5 @@ fn main() {
         })
         .on_menu_event(menu::handle)
         .run(tauri::generate_context!())
-        .expect("error while running the Quills desktop app");
+        .expect("error while running the Albus desktop app");
 }

@@ -31,7 +31,7 @@ export async function seedShowcaseEngagement(
   const scripts: Survey[] = [
     {
       type: "nps",
-      question: "How likely are you to recommend Quills to a colleague?",
+      question: "How likely are you to recommend Albus to a colleague?",
       status: "active",
       responses: 32,
       score: [10, 9, 8, 7, 9, 10, 6, 3],
@@ -55,7 +55,7 @@ export async function seedShowcaseEngagement(
     },
     {
       type: "pmf",
-      question: "How would you feel if you could no longer use Quills?",
+      question: "How would you feel if you could no longer use Albus?",
       status: "draft",
       responses: 0,
       options: PMF_OPTIONS,

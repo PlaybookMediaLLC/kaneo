@@ -26,8 +26,11 @@ import {
 } from "./user-security-schema";
 
 const forbidden = errorResponse(
-  "The caller lacks the instance permission or is authenticated with an API key",
+  "The caller lacks the required instance permission (code INSTANCE_PERMISSION_REQUIRED), the user holds instance permissions the caller lacks (code USER_HAS_MORE_PERMISSIONS), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
 );
+const notFound = errorResponse("No user has this ID");
+const manageableUser =
+  "The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.";
 
 const listSessionsRoute = createRoute({
   method: "get",
@@ -35,8 +38,7 @@ const listSessionsRoute = createRoute({
   path: "/users/{userId}/sessions",
   tags: ["Admin"],
   summary: "List a user's sessions",
-  description:
-    "List a user's signed-in sessions with device, IP address, and activity. Tokens are never returned. `current` marks the administrator's own session. Requires the `users:sessions` instance permission; API keys are rejected.",
+  description: `Lists a user's signed-in sessions with device, IP address, and activity. Session tokens are never returned. \`current\` marks the administrator's own session. Requires the \`users:sessions\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:sessions"),
@@ -46,7 +48,7 @@ const listSessionsRoute = createRoute({
   responses: {
     200: jsonResponse("Active sessions", activeSessionListSchema),
     403: forbidden,
-    404: errorResponse("User not found"),
+    404: notFound,
   },
 });
 
@@ -56,8 +58,7 @@ const revokeSessionRoute = createRoute({
   path: "/users/{userId}/sessions/{sessionId}",
   tags: ["Admin"],
   summary: "Sign out one of a user's sessions",
-  description:
-    "End one session immediately, including its realtime connections, and record it in the audit log. The administrator's own current session can't be ended here; sign out instead. Requires the `users:sessions` instance permission; API keys are rejected.",
+  description: `Ends one of a user's sessions immediately and closes its realtime connections. The administrator's own current session can't be ended here; sign out instead. Records \`session.revoked\` in the audit log. Requires the \`users:sessions\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:sessions"),
@@ -67,8 +68,12 @@ const revokeSessionRoute = createRoute({
   responses: {
     200: jsonResponse("Session signed out", revokedSessionsSchema),
     403: forbidden,
-    404: errorResponse("User or session not found"),
-    409: errorResponse("The session is the administrator's current session"),
+    404: errorResponse(
+      "No user has this ID, or the user has no session with this ID",
+    ),
+    409: errorResponse(
+      "The session is the administrator's current session; sign out instead",
+    ),
   },
 });
 
@@ -78,8 +83,7 @@ const revokeSessionsRoute = createRoute({
   path: "/users/{userId}/sessions",
   tags: ["Admin"],
   summary: "Sign out all of a user's sessions",
-  description:
-    "End every session of a user immediately, including realtime connections, and record it in the audit log. When administrators target themselves, their current session is kept. API keys keep working; revoke them separately. Requires the `users:sessions` instance permission; API keys are rejected.",
+  description: `Ends every session of a user immediately, closes their realtime connections, and returns how many sessions ended. When administrators target themselves, their current session is kept. API keys keep working; revoke them separately. Records \`session.revoked_all\` in the audit log when at least one session ended. Requires the \`users:sessions\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:sessions"),
@@ -89,7 +93,7 @@ const revokeSessionsRoute = createRoute({
   responses: {
     200: jsonResponse("Sessions signed out", revokedSessionsSchema),
     403: forbidden,
-    404: errorResponse("User not found"),
+    404: notFound,
   },
 });
 
@@ -99,8 +103,7 @@ const listApiKeysRoute = createRoute({
   path: "/users/{userId}/api-keys",
   tags: ["Admin"],
   summary: "List a user's API keys",
-  description:
-    "List a user's API keys with their name, start, status, and dates. The key and its hash are never returned. Requires the `users:api_keys` instance permission; API keys are rejected.",
+  description: `Lists a user's API keys, newest first, with their name, first characters, status, and dates. The key and its hash are never returned. Requires the \`users:api_keys\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:api_keys"),
@@ -110,7 +113,7 @@ const listApiKeysRoute = createRoute({
   responses: {
     200: jsonResponse("API keys, newest first", adminApiKeyListSchema),
     403: forbidden,
-    404: errorResponse("User not found"),
+    404: notFound,
   },
 });
 
@@ -120,8 +123,7 @@ const revokeApiKeyRoute = createRoute({
   path: "/users/{userId}/api-keys/{apiKeyId}",
   tags: ["Admin"],
   summary: "Revoke a user's API key",
-  description:
-    "Delete a user's API key so it stops working immediately, and record it in the audit log. Requires the `users:api_keys` instance permission; API keys are rejected.",
+  description: `Deletes a user's API key so requests with it fail immediately, and closes realtime connections opened with it. Records \`api_key.revoked\` in the audit log with the key's ID and name. Requires the \`users:api_keys\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:api_keys"),
@@ -131,7 +133,9 @@ const revokeApiKeyRoute = createRoute({
   responses: {
     200: jsonResponse("API key revoked", adminRevokedApiKeySchema),
     403: forbidden,
-    404: errorResponse("User or API key not found"),
+    404: errorResponse(
+      "No user has this ID, or the user has no API key with this ID",
+    ),
   },
 });
 

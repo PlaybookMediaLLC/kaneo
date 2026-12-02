@@ -6,7 +6,7 @@ import { Route } from "./result";
 describeRouteContract({ Route, expectedSearch: { outcome: "failed" } });
 
 describe("OAuth result route", () => {
-  it("loads Quills translations outside the portal layout", async () => {
+  it("loads Albus translations outside the portal layout", async () => {
     const beforeLoad = Route.options.beforeLoad as () => Promise<void>;
     await beforeLoad();
     expect(i18n.hasResourceBundle("en-US", "quills")).toBe(true);

@@ -148,7 +148,7 @@ const mailJobs = (eventId: string) =>
   );
 const to = () => mail.shipped.map((sent) => sent.to).sort();
 
-describe.skipIf(!url)("Quills shipped notices", () => {
+describe.skipIf(!url)("Albus shipped notices", () => {
   let p1: { postId: string; title: string };
   let p2: { postId: string; title: string };
   const visitors: Record<string, { principalId: PrincipalId; email: string }> =

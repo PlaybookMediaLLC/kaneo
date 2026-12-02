@@ -16,14 +16,39 @@ const defaults = {
   ai: false,
 };
 const flags = z.object({
-  roadmap: z.boolean(),
-  changelog: z.boolean(),
-  helpCenter: z.boolean(),
-  supportInbox: z.boolean(),
-  supportTickets: z.boolean(),
-  statusPage: z.boolean(),
-  surveys: z.boolean(),
-  ai: z.boolean(),
+  roadmap: z.boolean().openapi({
+    description: "Whether the public roadmap is on. Default true.",
+    example: true,
+  }),
+  changelog: z.boolean().openapi({
+    description: "Whether the changelog is on. Default true.",
+    example: true,
+  }),
+  helpCenter: z.boolean().openapi({
+    description: "Whether the help center is on. Default false.",
+    example: false,
+  }),
+  supportInbox: z.boolean().openapi({
+    description:
+      "Whether the support inbox (customer conversations) is on. Default false.",
+    example: false,
+  }),
+  supportTickets: z.boolean().openapi({
+    description: "Whether support tickets are on. Default false.",
+    example: false,
+  }),
+  statusPage: z.boolean().openapi({
+    description: "Whether the status page is on. Default false.",
+    example: false,
+  }),
+  surveys: z.boolean().openapi({
+    description: "Whether surveys are on. Default false.",
+    example: false,
+  }),
+  ai: z.boolean().openapi({
+    description: "Whether AI features are on. Default false.",
+    example: false,
+  }),
 });
 
 export const resolveFlags = (stored: Record<string, unknown>) => ({
@@ -54,7 +79,13 @@ export default settingsArea({
   name: "labs",
   title: "FeatureFlag",
   label: "feature flag",
-  response: flags.extend({ feedback: z.boolean() }),
+  response: flags.extend({
+    feedback: z.boolean().openapi({
+      description:
+        "Whether feedback boards are on. Always true: feedback is the portal home page and cannot be turned off.",
+      example: true,
+    }),
+  }),
   read: (row) => resolveFlags(parseJson(row.featureFlags)),
   patch: flags.partial(),
   receipt: labsReceipt,

@@ -25,15 +25,37 @@ const tooMany = () =>
     message: `A workspace has at most ${MAX_DOCUMENTS} documents`,
   });
 const params = z.object({
-  documentId: flexibleToTypeIdSchema("assistant_document"),
+  documentId: flexibleToTypeIdSchema("assistant_document").openapi({
+    description: "ID of the knowledge document, as a TypeID or UUID",
+    example: "assistant_document_01m8rxfrbhfzr9r85dq4zv7n2c",
+  }),
 });
 const documentSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  fileName: z.string(),
-  mimeType: z.string(),
-  characters: z.number(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "ID of the knowledge document",
+    example: "assistant_document_01m8rxfrbhfzr9r85dq4zv7n2c",
+  }),
+  title: z.string().openapi({
+    description: "Title that the assistant sees with the text",
+    example: "Refund policy",
+  }),
+  fileName: z.string().openapi({
+    description: "File name given when the document was added, for display",
+    example: "refund-policy.md",
+  }),
+  mimeType: z.string().openapi({
+    description:
+      "Type of the source: `text/plain`, `text/markdown`, or `application/pdf` for a document made from a PDF's text layer",
+    example: "text/markdown",
+  }),
+  characters: z.number().openapi({
+    description: "Length of the stored text, in characters",
+    example: 5240,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the document was added",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 const columns = {
   id: assistantDocuments.id,
@@ -49,9 +71,14 @@ const listDocuments = defineQuillsRoute({
   path: "/assistant/documents",
   operationId: "listQuillsAssistantDocuments",
   summary: "List the assistant knowledge documents",
-  description: "Newest first, without their text.",
+  description:
+    "Lists the knowledge documents that the assistant grounds answers on, newest first, without their text. Deleted documents are left out. Returns at most 200, the most a workspace can hold. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: z.object({ items: z.array(documentSchema) }),
+  response: z.object({
+    items: z
+      .array(documentSchema)
+      .openapi({ description: "The documents, newest first" }),
+  }),
   responseDescription: "The documents",
   handler: async ({ db }) => ({
     items: await db
@@ -69,18 +96,31 @@ const createDocument = defineQuillsRoute({
   operationId: "uploadQuillsAssistantDocument",
   summary: "Add a knowledge document",
   description:
-    "Plain text or Markdown, up to 100,000 characters. The copilot reads it when its documents knowledge is on; so does the widget, for the customer agent's setting.",
+    "Adds a plain text or Markdown knowledge document. The copilot reads it when its documents knowledge setting is on, and so does the customer agent for its own setting. After commit, a background job embeds the document's title and start for retrieval when an embedding model is configured, and may suggest FAQ snippets from it (AI usage). A workspace has at most 200 documents. Records an `assistant_document.created` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    title: z.string().trim().min(1).max(200),
-    fileName: z.string().trim().min(1).max(255),
-    mimeType: z.enum(["text/plain", "text/markdown"]),
+    title: z.string().trim().min(1).max(200).openapi({
+      description: "Title that the assistant sees with the text",
+      example: "Refund policy",
+    }),
+    fileName: z.string().trim().min(1).max(255).openapi({
+      description: "File name for display; no file is stored",
+      example: "refund-policy.md",
+    }),
+    mimeType: z.enum(["text/plain", "text/markdown"]).openapi({
+      description: "Format of `content`: `text/plain` or `text/markdown`",
+      example: "text/markdown",
+    }),
     // The framework caps text inputs at 100,000 characters (bounded-inputs), about 15,000 words.
-    content: z.string().trim().min(1).max(MAX_TEXT),
+    content: z.string().trim().min(1).max(MAX_TEXT).openapi({
+      description: "The document's text, stored as sent after trimming",
+      example:
+        "# Refunds\n\nWe refund annual plans within 30 days of purchase.",
+    }),
   }),
   response: documentSchema,
   responseDescription: "The new document",
-  errors: { 409: `A workspace has at most ${MAX_DOCUMENTS} documents` },
+  errors: { 409: "The workspace already has 200 knowledge documents" },
   event: (_input, document) => ({
     type: "assistant_document.created",
     entityType: "assistant_document",
@@ -113,12 +153,18 @@ const uploadPdf = defineQuillsRoute({
   path: "/assistant/documents/pdf",
   operationId: "uploadQuillsAssistantPdfDocument",
   summary: "Add a knowledge document from a PDF",
-  description: `Upload the PDF with POST /files/uploads (purpose \`file\`, at most ${MAX_PDF_BYTES / 1024 / 1024} MB) and send the uploaded object here. The PDF's text layer (at most ${MAX_TEXT.toLocaleString("en-US")} characters) becomes the document; the PDF itself is not kept. A scanned PDF without a text layer is refused.`,
+  description: `Adds a knowledge document from the text layer of an uploaded PDF. Upload the PDF with POST /files/uploads (purpose \`file\`, at most ${MAX_PDF_BYTES / 1024 / 1024} MB) and send the uploaded object here. The PDF's text (the first ${MAX_TEXT.toLocaleString("en-US")} characters) becomes the document; the PDF itself is not kept, and its stored object is queued for deletion. A scanned PDF without a text layer is refused. As with a text document, a background job embeds it and may suggest FAQ snippets. A workspace has at most ${MAX_DOCUMENTS} documents. Records an \`assistant_document.created\` event. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   // The uploaded object's key, type and size, as POST /files takes them.
   body: uploadedObject.extend({
-    title: z.string().trim().min(1).max(200),
-    fileName: z.string().trim().min(1).max(255),
+    title: z.string().trim().min(1).max(200).openapi({
+      description: "Title that the assistant sees with the text",
+      example: "Product handbook",
+    }),
+    fileName: z.string().trim().min(1).max(255).openapi({
+      description: "The PDF's file name, for display",
+      example: "handbook.pdf",
+    }),
   }),
   // Reading and parsing the PDF happens before the transaction opens.
   // ponytail: the parse must end inside the upload lease (about 50 s), or the handler answers 503
@@ -155,9 +201,9 @@ const uploadPdf = defineQuillsRoute({
   response: documentSchema,
   responseDescription: "The new document",
   errors: {
-    400: "Not a readable PDF, or it has no text",
-    404: "Upload not found",
-    409: `A workspace has at most ${MAX_DOCUMENTS} documents, or the upload is already in use`,
+    400: "The upload is not `application/pdf`, is larger than 10 MB, cannot be parsed, or has no text layer",
+    404: "The key is not a `file` upload of this workspace, or no object was uploaded under it",
+    409: `The workspace already has ${MAX_DOCUMENTS} knowledge documents, or the uploaded object is already used by another file`,
   },
   event: (_input, document) => ({
     type: "assistant_document.created",
@@ -205,11 +251,18 @@ const deleteDocument = defineQuillsRoute({
   path: "/assistant/documents/{documentId}",
   operationId: "deleteQuillsAssistantDocument",
   summary: "Delete a knowledge document",
+  description:
+    "Soft-deletes a knowledge document and clears its embedding, so the assistants stop using it. Records an `assistant_document.deleted` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted document",
+      example: "assistant_document_01m8rxfrbhfzr9r85dq4zv7n2c",
+    }),
+  }),
   responseDescription: "The deleted document's ID",
-  errors: { 404: "Document not found" },
+  errors: { 404: "No document with this ID exists, or it was already deleted" },
   event: ({ params }) => ({
     type: "assistant_document.deleted",
     entityType: "assistant_document",

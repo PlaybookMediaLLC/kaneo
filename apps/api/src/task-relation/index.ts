@@ -109,9 +109,9 @@ const getTaskRelationsRoute = createRoute({
   operationId: "getTaskRelations",
   path: "/{taskId}",
   tags: ["Task Relations"],
-  summary: "Get task relations",
+  summary: "List task relations",
   description:
-    "Get every relation where the task is the source or the target, each with a summary of both linked tasks. Relations pointing outside the caller's workspace are omitted.",
+    "Lists every relation where the task is the source or the target, each with a summary of both linked tasks. Relations whose other task is outside the workspace or in a project the caller cannot access are left out. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromTaskId("taskId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -132,9 +132,9 @@ const getProjectTaskRelationsRoute = createRoute({
   operationId: "getProjectTaskRelations",
   path: "/project/{projectId}",
   tags: ["Task Relations"],
-  summary: "Get a project's task relations",
+  summary: "List a project's task relations",
   description:
-    "Get every relation joining two tasks in the project, without the task summaries the per-task endpoint returns. Intended for views that render many tasks at once and already hold them. Relations reaching outside the project are omitted.",
+    "Lists every relation whose source and target tasks are both in the project, without the task summaries the per-task route returns. Intended for views that render many tasks at once and already hold them. Relations reaching outside the project are left out. Requires access to the project and the `task:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ task: ["read"] }),
@@ -159,7 +159,7 @@ const createTaskRelationRoute = createRoute({
   tags: ["Task Relations"],
   summary: "Create task relation",
   description:
-    "Link two tasks. Authorization is scoped to the source task's workspace.",
+    "Links two tasks in the same workspace. For `subtask` the source is the parent and the target the subtask; for `blocks` the source blocks the target; `related` has no direction. A task cannot be linked to itself, and a link of the same type between the same two tasks, in either direction, cannot be created twice. Publishes `task-relation.created`. Requires access to both tasks' projects and the `task:update` permission in the source task's workspace.",
   middleware: [
     scopeToSourceTask,
     requireWorkspacePermission({ task: ["update"] }),
@@ -172,11 +172,15 @@ const createTaskRelationRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The created relation", taskRelationSchema),
-    400: errorResponse("Invalid body"),
-    403: errorResponse(
-      "No access to the project, or missing task:update permission",
+    400: errorResponse(
+      "Invalid body, missing `sourceTaskId`, or a task linked to itself",
     ),
-    404: errorResponse("Source or target task not found"),
+    403: errorResponse(
+      "No access to either task's project, or missing task:update permission",
+    ),
+    404: errorResponse(
+      "Source task not found, or target task not found in the source task's workspace",
+    ),
     409: errorResponse("This relation already exists"),
   },
 });
@@ -187,7 +191,8 @@ const deleteTaskRelationRoute = createRoute({
   path: "/{id}",
   tags: ["Task Relations"],
   summary: "Delete task relation",
-  description: "Remove a link between two tasks. Returns the deleted relation.",
+  description:
+    "Removes a link between two tasks and returns it. Both tasks must be in the source task's workspace and in projects the caller can access; the tasks themselves are kept. Publishes `task-relation.deleted`. Requires the `task:update` permission in the source task's workspace.",
   middleware: [
     scopeToRelation,
     requireWorkspacePermission({ task: ["update"] }),
@@ -196,9 +201,11 @@ const deleteTaskRelationRoute = createRoute({
   responses: {
     200: jsonResponse("The deleted relation", taskRelationSchema),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the source task's project, or missing task:update permission",
     ),
-    404: errorResponse("Task relation not found, or its source task is gone"),
+    404: errorResponse(
+      "Task relation not found, or one of its tasks is outside the workspace or in a project the caller cannot access",
+    ),
   },
 });
 

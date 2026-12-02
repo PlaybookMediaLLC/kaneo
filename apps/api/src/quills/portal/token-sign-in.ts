@@ -103,19 +103,41 @@ const tokenSignIn = defineQuillsRoute({
   operationId: "startQuillsPortalTokenSignIn",
   summary: "Sign in to the portal with a widget link or an SSO token",
   description:
-    "A browser navigation. `code` is the widget's one-time link (widget sign-in on). `token` is a token that the host app signed with the widget secret, as for widget identify, when the portal's sign-in mode is sso; `next` is then the portal path to open, and `state` the value that the browser's sign-in page put in return_to. Each works once. The browser continues to the account sign-in, which finishes only in the browser that started the sign-in (login CSRF) and signs in only to a portal-only account that token sign-in created for this customer; another account with the email means the sign-in page.",
+    "Starts a portal token sign-in from a browser navigation. Needs no session: the code or token is the credential. `code` is the widget's one-time link (widget sign-in on). `token` is a token that the host app signed with the widget secret, as for widget identify, when the portal's sign-in mode is sso; `next` is then the portal path to open, and `state` the value that the browser's sign-in page put in return_to. Each works once. The browser continues to the account sign-in, which finishes only in the browser that started the sign-in (login CSRF) and signs in only to a portal-only account that token sign-in created for this customer; another account with the email means the sign-in page. A browser GET is redirected (303) to the account sign-in with the grant, or to the portal home with signIn=failed when the code or token is invalid, already used or refused. Records no event.",
   action: "create",
   query: z.object({
-    workspace: z.string().min(1).max(100),
-    code: z.string().max(2000).optional(),
-    token: z.string().max(8192).optional(),
-    next: z.string().max(300).optional(),
-    state: z.string().max(64).optional(),
+    workspace: z.string().min(1).max(100).openapi({
+      description:
+        "The workspace ID whose portal to sign in to. With code, it must match the workspace the code was issued for.",
+      example: "pfh0haxfpzowht3oi213cqos",
+    }),
+    code: z.string().max(2000).optional().openapi({
+      description:
+        "The one-time code from a widget portal link (createQuillsWidgetPortalSignIn). Valid for 2 minutes and once. Send code or token.",
+    }),
+    token: z.string().max(8192).optional().openapi({
+      description:
+        "A customer identity token that the host app signed with the widget secret, as for widget identify. Accepted only when the portal's sign-in mode is sso. Works once.",
+    }),
+    next: z.string().max(300).optional().openapi({
+      description:
+        "With token: the portal path to open after sign-in. An unsafe path falls back to the portal home.",
+      example: "/my-feedback",
+    }),
+    state: z.string().max(64).optional().openapi({
+      description:
+        "With token: the 64-character hex value that the browser's sign-in page put in return_to. Binds the sign-in to the browser that started it.",
+    }),
   }),
-  response: z.object({ grant: z.string() }),
+  response: z.object({
+    grant: z.string().openapi({
+      description:
+        "A one-minute signed grant for the account sign-in. Empty when the code or token was already used.",
+    }),
+  }),
   responseDescription: "The grant for the account sign-in",
   errors: {
-    403: "Token sign-in is off, or the customer is blocked",
+    403: "The matching token sign-in (widget link or sso) is off, or the customer has no email or is blocked",
     404: "The portal is off",
   },
   // A code or token that already signed someone in opens the portal signed out.

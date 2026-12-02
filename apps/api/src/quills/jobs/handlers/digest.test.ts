@@ -114,7 +114,7 @@ describe("digest week", () => {
   });
 });
 
-describe.skipIf(!url)("Quills weekly digest", () => {
+describe.skipIf(!url)("Albus weekly digest", () => {
   const { week, from, to } = digestWeek();
   const lastWeek = new Date(from.getTime() + 24 * 60 * 60 * 1000);
   const people: Record<string, PrincipalId> = {};

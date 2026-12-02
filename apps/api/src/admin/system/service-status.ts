@@ -11,5 +11,6 @@ export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
 
 export const serviceStatusSchema = z.enum(SERVICE_STATUSES).openapi({
   description:
-    "ok: working. warning: works with a problem, or is only partly configured. not_configured: optional and switched off, which is a healthy state. down: configured but not reachable.",
+    "Health of the service. `ok`: working. `warning`: works with a problem, or is only partly configured. `not_configured`: optional and switched off, which is a healthy state. `down`: configured but not reachable.",
+  example: "ok",
 });

@@ -51,41 +51,117 @@ import {
 
 export const article = z
   .object({
-    id: z.string(),
+    id: z.string().openapi({
+      description: "Article ID",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+    }),
     urlId: z.number().openapi({
       description:
         "Public numeric ID in help-center URLs. Updates and translations never change it.",
+      example: 42,
     }),
-    slug: z.string(),
-    title: z.string(),
-    description: z.string().nullable(),
-    content: z.string(),
+    slug: z.string().openapi({
+      description:
+        "URL slug, unique among the workspace's articles, deleted ones included",
+      example: "reset-your-password",
+    }),
+    title: z.string().openapi({
+      description: "Title in the default locale",
+      example: "Reset your password",
+    }),
+    description: z.string().nullable().openapi({
+      description: "Short summary in the default locale; null when empty",
+      example: "Get back into your account in two minutes",
+    }),
+    content: z.string().openapi({
+      description: "Body in Markdown, in the default locale",
+      example:
+        "## Steps\n\n1. Open **Sign in**.\n2. Choose **Forgot password**.",
+    }),
     status: z.enum(["draft", "scheduled", "published"]).openapi({
       description:
-        "Public help-center reads show published articles only. Drafts are teammate data.",
+        "Publish state, derived from `publishedAt`. `draft`: not published. `scheduled`: publishes at a future `publishedAt`. `published`: live now. Public help-center reads show published articles only. Drafts are teammate data.",
     }),
-    publishedAt: nullableResponseTimestamp,
-    position: z.number().nullable(),
-    segmentIds: z.array(z.string()),
-    viewCount: z.number(),
-    helpfulCount: z.number(),
-    notHelpfulCount: z.number(),
-    category: z.object({
-      id: z.string(),
-      urlId: z.number(),
-      slug: z.string(),
-      name: z.string(),
+    publishedAt: nullableResponseTimestamp.openapi({
+      description:
+        "When the article was or will be published; null for a draft",
+      example: "2026-11-19T10:00:00.000Z",
     }),
+    position: z.number().nullable().openapi({
+      description:
+        "Sort position in its category, lowest first; null sorts after positioned articles",
+      example: 1,
+    }),
+    segmentIds: z.array(z.string()).openapi({
+      description:
+        "Customer segments that can see the article publicly. Empty: no segment restriction beyond the category's.",
+      example: [],
+    }),
+    viewCount: z.number().openapi({
+      description: "Stored view count of the article",
+      example: 318,
+    }),
+    helpfulCount: z.number().openapi({
+      description: 'Number of current "helpful" votes',
+      example: 27,
+    }),
+    notHelpfulCount: z.number().openapi({
+      description: 'Number of current "not helpful" votes',
+      example: 3,
+    }),
+    category: z
+      .object({
+        id: z.string().openapi({
+          description: "Category ID",
+          example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        }),
+        urlId: z.number().openapi({
+          description: "Public numeric ID of the category in help-center URLs",
+          example: 12,
+        }),
+        slug: z.string().openapi({
+          description: "URL slug of the category",
+          example: "account",
+        }),
+        name: z.string().openapi({
+          description: "Category name in the default locale",
+          example: "Account",
+        }),
+      })
+      .openapi({ description: "The category the article is filed in" }),
     author: z
       .object({
-        id: z.string(),
-        name: z.string(),
-        avatarUrl: z.string().nullable(),
+        id: z.string().openapi({
+          description: "Principal ID of the author",
+          example: "principal_01jd3v5w7x9y1z3a5b7c9d1e3f",
+        }),
+        name: z.string().openapi({
+          description: "Display name of the author",
+          example: "Ada Park",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description: "Avatar image URL; null when the author has none",
+          example: "https://example.com/avatars/ada.png",
+        }),
       })
-      .nullable(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-    deletedAt: nullableResponseTimestamp,
+      .nullable()
+      .openapi({
+        description:
+          "The teammate who created the article; null when unknown or without a display name",
+      }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the article was created",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "When the article was last changed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
+    deletedAt: nullableResponseTimestamp.openapi({
+      description:
+        "When the article was deleted; null for a live article. A deleted article can be restored for 30 days.",
+      example: null,
+    }),
   })
   .openapi("QuillsHelpCenterArticle");
 const listed = article.omit({ content: true });
@@ -123,21 +199,50 @@ const columns = {
   authorAvatarUrl: principal.avatarUrl,
 };
 export const articleParams = z.object({
-  articleId: flexibleToTypeIdSchema("article"),
+  articleId: flexibleToTypeIdSchema("article").openapi({
+    description: "Article ID: an `article_` TypeID or its UUID",
+    example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+  }),
 });
 const live = (id: KbArticleId) =>
   and(eq(helpCenterArticles.id, id), isNull(helpCenterArticles.deletedAt));
 const fields = {
-  categoryId: flexibleToTypeIdSchema("kb_category").optional(),
-  title: z.string().trim().min(1).max(200),
+  categoryId: flexibleToTypeIdSchema("kb_category").optional().openapi({
+    description:
+      "ID of the live category to file the article in. On create, left out: the General category, created on first use.",
+    example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+  title: z.string().trim().min(1).max(200).openapi({
+    description: "Title in the default locale, trimmed",
+    example: "Reset your password",
+  }),
   content: z.string().trim().min(1).max(100000).openapi({
     description:
-      "Markdown. A stored rich-text body is cleared when this changes.",
+      "Markdown, up to 100,000 characters. A stored rich-text body is cleared when this changes.",
+    example: "## Steps\n\n1. Open **Sign in**.\n2. Choose **Forgot password**.",
   }),
-  slug: slug.optional(),
-  description: z.string().trim().max(300).nullable().optional(),
-  position: z.number().int().min(0).max(1000000).nullable().optional(),
-  segmentIds: idList("segment").optional(),
+  slug: slug.optional().openapi({
+    description:
+      "URL slug. On create, left out: made from the title. A taken slug gets the first free numeric suffix, such as `reset-your-password-2`.",
+    example: "reset-your-password",
+  }),
+  description: z.string().trim().max(300).nullable().optional().openapi({
+    description:
+      "Short summary in the default locale, up to 300 characters. Null or an empty string clears it.",
+    example: "Get back into your account in two minutes",
+  }),
+  position: z.number().int().min(0).max(1000000).nullable().optional().openapi({
+    description:
+      "Sort position in the category, lowest first. Null: after positioned articles. On create, defaults to null.",
+    example: 1,
+  }),
+  segmentIds: idList("segment")
+    .optional()
+    .openapi({
+      description:
+        "Customer segments that can see the article publicly, up to 50 distinct live segment IDs. Empty: no segment restriction beyond the category's. On create, defaults to empty.",
+      example: ["segment_01jd3p8q2r5s7t9v1w3x5y7z9b"],
+    }),
 };
 
 // The list reads no body: it can be 100,000 characters per row.
@@ -209,24 +314,56 @@ const listArticles = defineQuillsRoute({
   operationId: "listQuillsHelpCenterArticles",
   summary: "List help-center articles, drafts included",
   description:
-    "Keyword search only; the source's semantic ranking needs the AI provider. `deleted=true` lists articles deleted in the last 30 days. Items leave out the body.",
+    "Lists articles in every publish state, sorted by creation time (newest first by default) with cursor paging. Items leave out the body. `search` is an English keyword search over the article text; there is no semantic ranking. `deleted=true` lists articles deleted in the last 30 days instead of live ones. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    categoryId: flexibleToTypeIdSchema("kb_category").optional(),
-    status: z.enum(["draft", "published", "all"]).default("all"),
-    search: z.string().trim().min(1).max(200).optional(),
-    deleted: z.enum(["true", "false"]).default("false"),
-    sort: z.enum(["newest", "oldest"]).default("newest"),
-    cursor: flexibleToTypeIdSchema("article").optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    categoryId: flexibleToTypeIdSchema("kb_category").optional().openapi({
+      description:
+        "Only articles filed directly in this category; subcategories are not included",
+      example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    status: z.enum(["draft", "published", "all"]).default("all").openapi({
+      description:
+        "`draft`: unpublished articles only. `published`: articles published now (scheduled ones excluded). `all` (default): every state. Ignored with `deleted=true`.",
+    }),
+    search: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Keywords to match, in web-search syntax (quoted phrases, `or`, `-word`), with English stemming",
+      example: "reset password",
+    }),
+    deleted: z.enum(["true", "false"]).default("false").openapi({
+      description:
+        "`true`: list articles deleted in the last 30 days instead of live ones. `false` (default): live articles.",
+    }),
+    sort: z.enum(["newest", "oldest"]).default("newest").openapi({
+      description:
+        "`newest` (default): most recently created first. `oldest`: earliest created first.",
+    }),
+    cursor: flexibleToTypeIdSchema("article").optional().openapi({
+      description:
+        "The previous page's `nextCursor`; the page starts after this article. Keep the other filters and `sort` the same.",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(20).openapi({
+      description: "Maximum number of articles to return",
+      example: 20,
+    }),
   }),
   response: z.object({
-    articles: z.array(listed),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+    articles: z.array(listed).openapi({
+      description: "Articles on this page, without their body",
+    }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor for the next page (the last article's ID); null when there is no next page",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether more articles follow this page",
+    }),
   }),
   responseDescription: "One page of articles",
-  errors: { 404: "Category not found" },
+  errors: { 404: "The `categoryId` category does not exist" },
   handler: async ({ db, query }) => {
     if (query.categoryId) {
       const [found] = await db
@@ -291,11 +428,13 @@ const getArticle = defineQuillsRoute({
   path: "/help-center/articles/{articleId}",
   operationId: "getQuillsHelpCenterArticle",
   summary: "Get a help-center article, drafts included",
+  description:
+    "Gets one live article in any publish state, with its default-locale Markdown body, category and author. A deleted article is not found. Requires the `quills:read` permission.",
   action: "read",
   params: articleParams,
   response: article,
   responseDescription: "The article",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or deleted" },
   handler: ({ db, params }) => articleById(db, params.articleId),
 });
 
@@ -305,12 +444,15 @@ const createArticle = defineQuillsRoute({
   operationId: "createQuillsHelpCenterArticle",
   summary: "Create a draft help-center article",
   description:
-    "The caller is the author. Without a category, the article is filed under General. Publish it with an update.",
+    "Creates an article as a draft; publish it later with `updateQuillsHelpCenterArticle`. The caller is the author. Without a category, the article is filed under General, which is created on first use. Without a slug, one is made from the title; a taken slug gets a numeric suffix. Records a `help_center.article_created` event. Requires the `quills:create` permission.",
   action: "create",
   body: z.object(fields),
   response: article,
   responseDescription: "The created article",
-  errors: { 404: "Category or segment not found", 409: "Slug taken" },
+  errors: {
+    404: "Category or a segment not found, or deleted",
+    409: "No free slug was found, a concurrent create took it, or the General category is being created (retry)",
+  },
   event: (_input, result) => ({
     type: "help_center.article_created",
     entityType: "article",
@@ -350,7 +492,7 @@ const updateArticle = defineQuillsRoute({
   operationId: "updateQuillsHelpCenterArticle",
   summary: "Update, move, publish or unpublish a help-center article",
   description:
-    "`published: true` publishes a draft now; `false` returns it to draft. Publishing records help_center.article_published, which also carries the auto-translate request when that setting is on. No translation runs in the request.",
+    "Changes the fields that are sent; send at least one. Setting `categoryId` moves the article. `published: true` publishes a draft now (a scheduled article keeps its schedule); `false` returns a published or scheduled article to draft. Records `help_center.article_published` or `help_center.article_unpublished` when the publish state changes, otherwise `help_center.article_updated`. When auto-translate is on and the help center has additional locales, the publish event carries the auto-translate request for draft translations; no translation runs in the request. Requires the `quills:update` permission.",
   action: "update",
   params: articleParams,
   body: z
@@ -358,14 +500,17 @@ const updateArticle = defineQuillsRoute({
       ...fields,
       title: fields.title.optional(),
       content: fields.content.optional(),
-      published: z.boolean().optional(),
+      published: z.boolean().optional().openapi({
+        description:
+          "`true`: publish a draft now. `false`: return a published or scheduled article to draft. Left out: no change to the publish state.",
+      }),
     })
     .refine(someField, "Change at least one field"),
   response: changed,
   responseDescription: "The updated article",
   errors: {
-    404: "Article, category or segment not found",
-    409: "Slug taken",
+    404: "Article, category or a segment not found, or deleted",
+    409: "No free slug was found, or a concurrent update took it",
   },
   event: (_input, result) => ({
     type: result.transition
@@ -435,12 +580,17 @@ const deleteArticle = defineQuillsRoute({
   operationId: "deleteQuillsHelpCenterArticle",
   summary: "Delete a help-center article",
   description:
-    "A soft delete that can be restored for 30 days. Redirect rules that point at the article are removed.",
+    "Soft-deletes an article; it can be restored for 30 days. Redirect rules that point at the article are removed for good. Records a `help_center.article_deleted` event. Requires the `quills:delete` permission.",
   action: "delete",
   params: articleParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted article",
+      example: "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+    }),
+  }),
   responseDescription: "The deleted article",
-  errors: { 404: "Article not found" },
+  errors: { 404: "Article not found or already deleted" },
   event: ({ params }) => ({
     type: "help_center.article_deleted",
     entityType: "article",
@@ -464,14 +614,14 @@ const restoreArticle = defineQuillsRoute({
   operationId: "restoreQuillsHelpCenterArticle",
   summary: "Restore a deleted help-center article",
   description:
-    "Within 30 days of its deletion, into a live category. Its URL ID is unchanged.",
+    "Restores a deleted article within 30 days of its deletion. Its category must be live, so restore a deleted category first. The URL ID and publish state are unchanged; redirect rules removed by the delete do not come back. Records a `help_center.article_restored` event. Requires the `quills:delete` permission.",
   action: "delete",
   params: articleParams,
   response: article,
   responseDescription: "The restored article",
   errors: {
     404: "Article not found",
-    409: "Not deleted, deleted too long ago, or the category is deleted",
+    409: "The article is not deleted, was deleted more than 30 days ago, or its category is deleted",
   },
   event: ({ params }) => ({
     type: "help_center.article_restored",
@@ -523,15 +673,32 @@ const reorderArticles = defineQuillsRoute({
   operationId: "reorderQuillsHelpCenterArticles",
   summary: "Reorder the articles in a category",
   description:
-    "Send every live article of the category once, in the new order. A partial or stale list changes nothing.",
+    "Sets the order of the live articles filed directly in a category. Send each of them once, in the new order; each article's position becomes its index in the list. A partial or stale list changes nothing. Records a `help_center.articles_reordered` event. Requires the `quills:update` permission.",
   action: "update",
   params: categoryParams,
-  body: z.object({ articleIds: orderList("article") }),
-  response: z.object({ articleIds: z.array(z.string()) }),
+  body: z.object({
+    articleIds: orderList("article").openapi({
+      description:
+        "Every live article of the category, each once, first to last (1 to 500 IDs)",
+      example: [
+        "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+        "article_01jd3w8x0y2z4a6b8c0d2e4f6g",
+      ],
+    }),
+  }),
+  response: z.object({
+    articleIds: z.array(z.string()).openapi({
+      description: "The article IDs in their new order",
+      example: [
+        "article_01jd3t2v4w6x8y0z2a4b6c8d0e",
+        "article_01jd3w8x0y2z4a6b8c0d2e4f6g",
+      ],
+    }),
+  }),
   responseDescription: "The new order",
   errors: {
-    404: "Category or article not found",
-    409: "The list is partial or stale",
+    404: "Category not found or deleted, or an ID is not a live article of the category",
+    409: "The list leaves out a live article of the category",
   },
   event: ({ params, body }) => ({
     type: "help_center.articles_reordered",

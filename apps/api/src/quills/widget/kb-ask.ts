@@ -14,10 +14,15 @@ const ask = defineQuillsRoute({
   operationId: "createQuillsWidgetKbAsk",
   summary: "Ask the help center a question from the widget",
   description:
-    "Returns a pending run; poll getQuillsWidgetKbAsk. The answer cites only public help-center content. 409 when AI is not configured.",
+    "Asks the help center a question with AI and returns a pending run; poll getQuillsWidgetKbAsk. A background job answers after commit from published articles that no segment gates and from public snippets only, and the answer cites only that content. The AI call's token usage is logged. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Records an `assistant_run.requested` event. 409 when AI is not configured. Limited to 10 attempts per client IP and workspace per 10 minutes.",
   action: "create",
   rateLimit: { limit: 10, windowSeconds: 600 },
-  body: z.object({ question: z.string().trim().min(3).max(1000) }),
+  body: z.object({
+    question: z.string().trim().min(3).max(1000).openapi({
+      description: "The visitor's question",
+      example: "How do I reset my password?",
+    }),
+  }),
   response: runSchema,
   responseDescription: "The pending run",
   errors: { 409: "AI is not configured" },
@@ -42,12 +47,20 @@ const answer = defineQuillsRoute({
   path: "/widget/kb-ask/{runId}",
   operationId: "getQuillsWidgetKbAsk",
   summary: "Get the answer to a widget question",
-  description: "Only the visitor who asked can read it. A run lasts a day.",
+  description:
+    "Returns a help-center question run and, once finished, its answer. Only the visitor who asked can read it. A run lasts a day. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`.",
   action: "read",
-  params: z.object({ runId: z.uuid() }),
+  params: z.object({
+    runId: z.uuid().openapi({
+      description: "The run ID from createQuillsWidgetKbAsk",
+      example: "7c1e4b2a-3d5f-4a6b-9c8d-0e1f2a3b4c5d",
+    }),
+  }),
   response: runSchema,
   responseDescription: "The run and, once finished, its answer",
-  errors: { 404: "Run not found" },
+  errors: {
+    404: "No help-center run with this ID asked by the visitor, or it expired",
+  },
   handler: async ({ db, caller, params }) => {
     const run = await readRun(db, params.runId);
     if (!run || run.kind !== "kb_ask" || run.principalId !== caller.principalId)

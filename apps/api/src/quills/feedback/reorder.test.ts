@@ -108,7 +108,7 @@ const cases: Record<string, Case> = {
   },
 };
 
-describe.skipIf(!url)("Quills reorders are all-or-nothing", () => {
+describe.skipIf(!url)("Albus reorders are all-or-nothing", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

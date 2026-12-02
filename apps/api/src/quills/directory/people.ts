@@ -43,10 +43,16 @@ import {
 import { byEmail, emailTaken, identifyCustomer } from "./identify-customer";
 
 const principalParams = z.object({
-  principalId: flexibleToTypeIdSchema("principal"),
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description:
+      "Principal ID of the customer or lead. Accepts the TypeID or its UUID. Teammates, test customers and service principals answer 404.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
 });
 export const email = z.string().trim().toLowerCase().email().max(254);
-const notFound = { 404: "Person not found" };
+const notFound = {
+  404: "Person not found: no customer or lead of this workspace has this principal ID",
+};
 const nonEmpty = (value: object) => Object.keys(value).length > 0;
 
 /** A lead is an engaged anonymous visitor: it wrote, voted, reacted or left a contact email. */
@@ -67,27 +73,71 @@ const listUsers = defineQuillsRoute({
   method: "get",
   path: "/users",
   operationId: "listQuillsUsers",
-  summary: "List customers and leads",
+  summary: "List customers or leads",
   description:
-    "Customers only. Teammates, test customers and service principals are never listed.",
+    "Lists one page of identified customers (`lifecycle=users`, the default) or leads (`lifecycle=leads`), with filters and offset paging. A lead is listed only once it engaged: it left a contact email, wrote a message, post or comment, voted or reacted. Customers only: teammates, test customers, service principals and contacts merged into another contact are never listed. `total` counts every match. Requires the `read` permission.",
   action: "read",
   query: z.object({
-    search: z.string().trim().max(200).optional(),
-    lifecycle: z.enum(["users", "leads"]).default("users"),
-    verified: z.enum(["true", "false"]).optional(),
-    segmentId: flexibleToTypeIdSchema("segment").optional(),
-    tagId: flexibleToTypeIdSchema("user_tag").optional(),
-    sort: z.enum(["newest", "oldest", "name", "most_active"]).default("newest"),
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().max(200).optional().openapi({
+      description:
+        "Text to look for, case-insensitive, anywhere in the name, account email, contact email or a linked identity value (secondary email, phone, external ID, handle). Up to 200 characters.",
+      example: "dana",
+    }),
+    lifecycle: z.enum(["users", "leads"]).default("users").openapi({
+      description:
+        "Which people to list. `users`: identified customers; `leads`: anonymous visitors who engaged. Defaults to `users`.",
+      example: "users",
+    }),
+    verified: z.enum(["true", "false"]).optional().openapi({
+      description:
+        "Filter by account email verification: `true` lists only verified people, `false` only unverified ones. Omit to list both.",
+      example: "true",
+    }),
+    segmentId: flexibleToTypeIdSchema("segment").optional().openapi({
+      description:
+        "Only people in this segment. Accepts the TypeID or its UUID. An unknown segment answers 404.",
+      example: "segment_01m8rz9gcafztr3vc6be5k87hk",
+    }),
+    tagId: flexibleToTypeIdSchema("user_tag").optional().openapi({
+      description:
+        "Only people with this user tag. Accepts the TypeID or its UUID. An unknown tag answers 404.",
+      example: "user_tag_01m8rz9gcafztr3vc810dwfx5r",
+    }),
+    sort: z
+      .enum(["newest", "oldest", "name", "most_active"])
+      .default("newest")
+      .openapi({
+        description:
+          "Sort order. `newest`: most recently added first; `oldest`: earliest added first; `name`: by name, A to Z; `most_active`: most posts, comments and votes combined first. Defaults to `newest`.",
+        example: "newest",
+      }),
+    offset: z.coerce.number().int().min(0).max(100000).default(0).openapi({
+      description:
+        "Number of matching people to skip, from 0 to 100,000. Pass the previous page's `nextOffset`. Defaults to 0.",
+      example: 0,
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(20).openapi({
+      description:
+        "Maximum number of people to return, from 1 to 100. Defaults to 20.",
+      example: 20,
+    }),
   }),
   response: z.object({
-    items: z.array(person),
-    total: z.number(),
-    nextOffset: z.number().nullable(),
+    items: z.array(person).openapi({
+      description: "The people on this page, in the requested order.",
+    }),
+    total: z.number().openapi({
+      description: "Number of people that match the filters, across all pages.",
+      example: 148,
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description:
+        "Offset of the next page. Null when this page is the last one.",
+      example: 20,
+    }),
   }),
   responseDescription: "One page of people",
-  errors: { 404: "Segment or tag not found" },
+  errors: { 404: "Segment not found, or tag not found" },
   handler: async ({ db, query }) => {
     if (query.segmentId) {
       const [found] = await db
@@ -187,11 +237,25 @@ const findByEmail = defineQuillsRoute({
   path: "/users/by-email",
   operationId: "findQuillsUsersByEmail",
   summary: "Find the customer and the leads that use an email address",
+  description:
+    "Returns the identified customer whose account email matches, and the leads whose contact email matches, case-insensitive and oldest first. Teammates, test customers and service principals never match. Requires the `read` permission.",
   action: "read",
-  query: z.object({ email }),
+  query: z.object({
+    email: email.openapi({
+      description:
+        "Email address to look up, matched case-insensitive. Up to 254 characters.",
+      example: "dana@example.com",
+    }),
+  }),
   response: z.object({
-    user: person.nullable(),
-    leads: z.array(person),
+    user: person.nullable().openapi({
+      description:
+        "The identified customer with this account email, the earliest added when several match. Null when none.",
+    }),
+    leads: z.array(person).openapi({
+      description:
+        "Leads with this contact email, earliest added first. Up to 20.",
+    }),
   }),
   responseDescription: "The identified customer and up to 20 leads",
   handler: async ({ db, query }) => {
@@ -230,9 +294,15 @@ const findByExternalId = defineQuillsRoute({
   operationId: "findQuillsUserByExternalId",
   summary: "Find the customer with your app's user ID",
   description:
-    "The ID your app gave the person (the signed `sub` of the widget, or externalId on create). Use the returned principal ID with the voter and subscriber routes to vote or subscribe on their behalf.",
+    "Returns the identified customer whose external ID matches exactly (case-sensitive). The external ID is the ID your app gave the person: the signed `sub` of a widget identify token, or the `externalId` sent to the identify or update route. Use the returned principal ID with the voter and subscriber routes to vote or subscribe on their behalf. Leads, teammates and test customers never match. Requires the `read` permission.",
   action: "read",
-  query: z.object({ externalId: z.string().trim().min(1).max(255) }),
+  query: z.object({
+    externalId: z.string().trim().min(1).max(255).openapi({
+      description:
+        "External ID to look up, matched exactly after trimming spaces. 1 to 255 characters.",
+      example: "usr_48213",
+    }),
+  }),
   response: person,
   responseDescription: "The customer",
   errors: { 404: "No customer has this ID" },
@@ -260,15 +330,30 @@ const createUser = defineQuillsRoute({
   path: "/users",
   operationId: "createQuillsUser",
   summary: "Create a customer",
+  description:
+    "Creates an identified customer: a customer profile and its principal. Not idempotent: use `POST /users/identify` to create or update by email or external ID. Requires the `create` permission. Records a `user.created` event.",
   action: "create",
   body: z.object({
-    name: z.string().trim().min(1).max(200),
-    email: email.optional(),
-    emailVerified: z.boolean().default(false),
+    name: z.string().trim().min(1).max(200).openapi({
+      description: "Name of the customer. 1 to 200 characters.",
+      example: "Dana Whitfield",
+    }),
+    email: email.optional().openapi({
+      description:
+        "Account email of the customer, stored in lowercase. Must not belong to another profile in the workspace (409). Omit to create a customer without an email.",
+      example: "dana@example.com",
+    }),
+    emailVerified: z.boolean().default(false).openapi({
+      description:
+        "Whether to mark the email as verified. Ignored without `email`. Defaults to false.",
+      example: false,
+    }),
   }),
   response: person,
   responseDescription: "The new customer",
-  errors: { 409: "Email already in use" },
+  errors: {
+    409: "Email already in use by another profile in the workspace",
+  },
   event: (_input, result) => ({
     type: "user.created",
     entityType: "principal",
@@ -305,10 +390,20 @@ const identifyUser = defineQuillsRoute({
   path: "/users/identify",
   operationId: "identifyQuillsUser",
   summary: "Create or update a customer by external ID or email",
+  description:
+    "Finds the customer profile by `externalId` or, failing that, by email (case-insensitive), and updates it with the fields sent; a field you leave out stays unchanged, and sent attributes are merged into the stored ones. Without a match, creates a profile: its name defaults to the part of the email before the `@`. Creates the principal when the profile has none, and keeps the principal's display name and avatar in step with the profile. Repeating a request updates the same customer. Requires the `update` permission. Records a `user.identified` event.",
   action: "update",
   body: z.object({
-    email,
-    name: z.string().trim().min(1).max(200).optional(),
+    email: email.openapi({
+      description:
+        "Email address of the customer, stored in lowercase. Matches a profile when `externalId` doesn't, and becomes the profile's account email. Up to 254 characters.",
+      example: "dana@example.com",
+    }),
+    name: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Name of the customer. 1 to 200 characters. A new profile without a name takes the part of the email before the `@`.",
+      example: "Dana Whitfield",
+    }),
     image: z
       .string()
       .url()
@@ -317,14 +412,35 @@ const identifyUser = defineQuillsRoute({
         (u) => /^https?:\/\//i.test(u),
         "Image URL must use http or https",
       )
-      .optional(),
-    emailVerified: z.boolean().optional(),
-    externalId: z.string().trim().min(1).max(255).optional(),
+      .optional()
+      .openapi({
+        description:
+          "URL of the customer's avatar image, using http or https. Up to 2,048 characters.",
+        example: "https://example.com/avatars/dana.png",
+      }),
+    emailVerified: z.boolean().optional().openapi({
+      description:
+        "Whether the email is verified. Omit to keep the stored value; a new profile defaults to false.",
+      example: true,
+    }),
+    externalId: z.string().trim().min(1).max(255).optional().openapi({
+      description:
+        "ID your app gives the customer, 1 to 255 characters. A profile with this external ID wins over one with the email.",
+      example: "usr_48213",
+    }),
     attributes: attributesInput.optional(),
   }),
-  response: person.extend({ created: z.boolean() }),
+  response: person.extend({
+    created: z.boolean().openapi({
+      description:
+        "Whether this request created the customer's principal. False when the customer already existed.",
+      example: false,
+    }),
+  }),
   responseDescription: "The identified customer",
-  errors: { 409: "The email or external ID belongs to a teammate" },
+  errors: {
+    409: "The matching profile is linked to an account, such as a teammate's, or the profile matched by external ID would take an email that another profile uses",
+  },
   event: (_input, result) => ({
     type: "user.identified",
     entityType: "principal",
@@ -342,20 +458,56 @@ const getUser = defineQuillsRoute({
   path: "/users/{principalId}",
   operationId: "getQuillsUser",
   summary: "Get a customer with segments and tags",
+  description:
+    "Returns one customer or lead with the segments they belong to and their user tags, each sorted by name. Deleted segments and tags are left out. Requires the `read` permission.",
   action: "read",
   params: principalParams,
   response: person.extend({
-    segments: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        color: z.string(),
-        type: z.string(),
+    segments: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the segment.",
+            example: "segment_01m8rz9gcafztr3vc6be5k87hk",
+          }),
+          name: z.string().openapi({
+            description: "Name of the segment.",
+            example: "Enterprise trials",
+          }),
+          color: z.string().openapi({
+            description: "Color of the segment as a hex code.",
+            example: "#6b7280",
+          }),
+          type: z.string().openapi({
+            description:
+              "Kind of segment. `manual`: teammates add and remove members; `dynamic`: membership comes from evaluating the segment's rules.",
+            example: "manual",
+          }),
+        }),
+      )
+      .openapi({
+        description: "Segments the person belongs to, by name. Up to 100.",
       }),
-    ),
-    tags: z.array(
-      z.object({ id: z.string(), name: z.string(), color: z.string() }),
-    ),
+    tags: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the user tag.",
+            example: "user_tag_01m8rz9gcafztr3vc810dwfx5r",
+          }),
+          name: z.string().openapi({
+            description: "Name of the tag.",
+            example: "VIP",
+          }),
+          color: z.string().openapi({
+            description: "Display color of the tag, typically a hex code.",
+            example: "#6b7280",
+          }),
+        }),
+      )
+      .openapi({
+        description: "User tags assigned to the person, by name. Up to 100.",
+      }),
   }),
   responseDescription: "The customer",
   errors: notFound,
@@ -399,13 +551,21 @@ const updateUser = defineQuillsRoute({
   operationId: "updateQuillsUser",
   summary: "Update a customer's profile and attributes",
   description:
-    "For a lead, `email` sets the contact email. Attributes need a user attribute definition; null removes one. A portal customer's profile, linked to their sign-in account, keeps its email, email verification and external ID (409).",
+    "Updates the fields sent; a field you leave out stays unchanged. Send at least one field (400 otherwise). For a lead, `email` sets the contact email instead of the account email. Attributes need a user attribute definition; null removes one. A portal customer's profile, linked to their sign-in account, keeps its email, email verification and external ID (409). Requires the `update` permission. Records a `user.updated` event.",
   action: "update",
   params: principalParams,
   body: z
     .object({
-      name: z.string().trim().min(1).max(200).optional(),
-      email: email.nullable().optional(),
+      name: z.string().trim().min(1).max(200).optional().openapi({
+        description:
+          "Name of the person, 1 to 200 characters. Also becomes the principal's display name.",
+        example: "Dana Whitfield",
+      }),
+      email: email.nullable().optional().openapi({
+        description:
+          "Email address, stored in lowercase. For an identified customer, the account email, which must not belong to another profile (409); for a lead, the contact email. Null clears it.",
+        example: "dana@example.com",
+      }),
       image: z
         .string()
         .url()
@@ -415,9 +575,28 @@ const updateUser = defineQuillsRoute({
           "Image URL must use http or https",
         )
         .nullable()
-        .optional(),
-      emailVerified: z.boolean().optional(),
-      externalId: z.string().trim().min(1).max(255).nullable().optional(),
+        .optional()
+        .openapi({
+          description:
+            "URL of the person's avatar image, using http or https, up to 2,048 characters. Null clears it.",
+          example: "https://example.com/avatars/dana.png",
+        }),
+      emailVerified: z.boolean().optional().openapi({
+        description: "Whether the account email is verified.",
+        example: true,
+      }),
+      externalId: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .nullable()
+        .optional()
+        .openapi({
+          description:
+            "ID your app gives the person, 1 to 255 characters. Must not belong to another profile (409). Null clears it.",
+          example: "usr_48213",
+        }),
       attributes: attributesInput.optional(),
     })
     .refine(nonEmpty, "Send at least one field"),
@@ -425,7 +604,7 @@ const updateUser = defineQuillsRoute({
   responseDescription: "The updated customer",
   errors: {
     ...notFound,
-    409: "Email or external ID already in use, or the profile is linked to a sign-in account",
+    409: "Email or external ID already in use by another profile, or the profile is linked to a sign-in account and keeps its email, email verification and external ID",
   },
   event: ({ params }) => ({
     type: "user.updated",
@@ -503,12 +682,20 @@ const deleteUser = defineQuillsRoute({
   operationId: "deleteQuillsUser",
   summary: "Remove a customer",
   description:
-    "Removes the principal and keeps the profile for a later sign-in. A person who still authors posts, comments or conversations cannot be removed (409).",
+    "Removes the customer's or lead's principal and keeps the profile for a later sign-in. Clears the profile's external ID and widget identity key first, so a later identify can't resolve to it. A person who still authors posts, comments or conversations can't be removed (409), and nothing changes. Requires the `delete` permission. Records a `user.deleted` event.",
   action: "delete",
   params: principalParams,
-  response: z.object({ principalId: z.string() }),
+  response: z.object({
+    principalId: z.string().openapi({
+      description: "Principal ID of the removed person.",
+      example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+    }),
+  }),
   responseDescription: "The removed customer",
-  errors: { ...notFound, 409: "The person still authors content" },
+  errors: {
+    ...notFound,
+    409: "The person still authors posts, comments or conversations",
+  },
   event: ({ params }) => ({
     type: "user.deleted",
     entityType: "principal",
@@ -550,10 +737,14 @@ const listDuplicates = defineQuillsRoute({
   operationId: "listQuillsUserDuplicates",
   summary: "List possible duplicates of a customer",
   description:
-    "Other customers with the same email, contact email or name (case-insensitive).",
+    "Lists other customers and leads that share this person's name, or whose account or contact email equals this person's account or contact email, case-insensitive. Earliest added first. Requires the `read` permission.",
   action: "read",
   params: principalParams,
-  response: z.object({ items: z.array(person) }),
+  response: z.object({
+    items: z.array(person).openapi({
+      description: "Possible duplicates, earliest added first. Up to 20.",
+    }),
+  }),
   responseDescription: "Up to 20 possible duplicates",
   errors: notFound,
   handler: async ({ db, params }) => {

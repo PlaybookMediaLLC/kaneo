@@ -14,7 +14,7 @@
 		"expired": "The sign-in code expired. Start again."
 	},
 	"already": "You are already signed in.",
-	"back": "Back to Quills",
+	"back": "Back to Albus",
 	"googleInApp": "Google does not allow sign-in inside an app. Link your Google account in your browser.",
 	"linkInBrowser": "Link Google in your browser",
 	"link": {
@@ -25,7 +25,7 @@
 		"signInButton": "Sign in",
 		"wrongUser": "This browser is signed in as {{email}}. Sign in with the account that you use in the desktop app.",
 		"switch": "Use another account",
-		"done": "Google is linked. Go back to the Quills desktop app.",
+		"done": "Google is linked. Go back to the Albus desktop app.",
 		"failed": "Google was not linked. Try again."
 	}
 }

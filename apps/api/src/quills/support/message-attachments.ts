@@ -19,7 +19,12 @@ export const attachmentIds = z
   .array(flexibleToTypeIdSchema("file"))
   .max(10)
   .refine((ids) => new Set(ids).size === ids.length, "Duplicate attachments")
-  .default([]);
+  .default([])
+  .openapi({
+    description:
+      "IDs of files to attach, up to 10 and each once. Each must be one of the caller's own uploads that isn't attached to a message yet; a file of another person, a removed file or an attached one fails the request with 404 and nothing is attached. Accepts TypeIDs or UUIDs. Attachments keep the order sent. Defaults to none.",
+    example: ["file_01m8rxy505fewvz41w7gqgp4p1"],
+  });
 
 /**
  * Attaches the caller's unattached uploads to a new message, in the message's transaction: a

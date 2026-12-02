@@ -50,7 +50,7 @@ describe("renderPage", () => {
 });
 
 describe("renderPage for a teammate page", () => {
-  it("supplies the signed-in user, the workspace and the Quills permissions", () => {
+  it("supplies the signed-in user, the workspace and the Albus permissions", () => {
     function TeamPage() {
       const team = useTeamRuntime();
       return (

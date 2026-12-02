@@ -1023,12 +1023,6 @@
 	},
 	{
 		"file": "apps/docs/api-reference/authentication.mdx",
-		"value": "By default, self-hosted {{productName}} allows the built-in device clients `kaneo-cli` and `kaneo-mcp`.",
-		"term": "kaneo",
-		"reason": "Existing CLI executable or device-auth client identifier. Inline command, file path, service name, client ID, or chart key; preserve compatibility."
-	},
-	{
-		"file": "apps/docs/api-reference/authentication.mdx",
 		"value": "  -d '{\"client_id\":\"kaneo-cli\"}'",
 		"term": "kaneo",
 		"reason": "Existing CLI executable or device-auth client identifier. Fenced command/configuration example uses existing executable, environment, storage, service or registry identifiers."
@@ -3302,30 +3296,6 @@
 		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
 	},
 	{
-		"file": "apps/docs/core/migrations/from-jira.mdx",
-		"value": "If you run {{productName}} yourself and Jira is on a private network, for example a Jira Data Center server on your LAN, the {{productName}} server must be able to reach it. The operator must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the {{productName}} API. See [Self-hosted instances](/core/migrations#self-hosted-instances).",
-		"term": "KANEO",
-		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
-	},
-	{
-		"file": "apps/docs/core/migrations/from-kaneo.mdx",
-		"value": "**The other instance can't be reached**: the instance you import into must be able to reach the other one over the network. {{productName}} Cloud can't import from a self-hosted instance that is only reachable inside your network. Between two self-hosted instances on a private network, the operator of the importing instance must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true`. See [Self-hosted instances](/core/migrations#self-hosted-instances).",
-		"term": "KANEO",
-		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
-	},
-	{
-		"file": "apps/docs/core/migrations/from-plane.mdx",
-		"value": "**Self-hosted Plane on a private network**: the {{productName}} server must be able to reach Plane. If Plane runs on your LAN or in the same Docker network, the operator must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the {{productName}} API. See [Self-hosted instances](/core/migrations#self-hosted-instances).",
-		"term": "KANEO",
-		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
-	},
-	{
-		"file": "apps/docs/core/migrations/from-planka.mdx",
-		"value": "**PLANKA runs on the same server or network as {{productName}}**: by default, {{productName}} blocks private network addresses. The operator must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the {{productName}} API, and you must enter a URL the {{productName}} server can reach, such as the PLANKA container's name on the shared Docker network. See [Self-hosted instances](/core/migrations#self-hosted-instances). If {{productName}} can't reach PLANKA at all, for example on {{productName}} Cloud, use the [CLI](#import-with-the-cli).",
-		"term": "KANEO",
-		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
-	},
-	{
 		"file": "apps/docs/core/migrations/from-planka.mdx",
 		"value": "When the plan looks right, set `KANEO_API_KEY` in your environment and drop `--dry-run`. The CLI reads the key from that variable:",
 		"term": "KANEO",
@@ -3336,12 +3306,6 @@
 		"value": "  --kaneo-url {{clientUrl}} \\",
 		"term": "kaneo",
 		"reason": "Fenced command/configuration example uses existing executable, environment, storage, service or registry identifiers."
-	},
-	{
-		"file": "apps/docs/core/migrations/from-planka.mdx",
-		"value": "Self-hosting {{productName}}? Point `--kaneo-url` at your own instance. If you leave `--workspace` off, you'll be asked to pick one.",
-		"term": "kaneo",
-		"reason": "Inline command, file path, service name, client ID, or chart key; preserve compatibility."
 	},
 	{
 		"file": "apps/docs/core/migrations/from-planka.mdx",
@@ -3372,12 +3336,6 @@
 		"value": "| Another {{productName}} instance | Project | [Import from another {{productName}} instance](/core/migrations/from-kaneo) |",
 		"term": "kaneo",
 		"reason": "Existing configuration file, route anchor, chart path or schema identifier."
-	},
-	{
-		"file": "apps/docs/core/migrations/index.mdx",
-		"value": "By default, {{productName}} blocks imports from addresses on a private network, for example a PLANKA container in the same Docker network or a Plane server on your LAN. To allow them, set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` on the API. This is the same switch that notification destinations (such as ntfy, Gotify, and webhooks) and the Gitea and GitLab integrations use, so only enable it on a trusted deployment. See [environment variables](/core/installation/environment-variables#imports).",
-		"term": "KANEO",
-		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
 	},
 	{
 		"file": "apps/docs/core/operations/administration.mdx",
@@ -4236,18 +4194,6 @@
 		"value": "kaneo",
 		"term": "kaneo",
 		"reason": "Existing database index/column or transfer-archive discriminator; preserve stored data and archive compatibility."
-	},
-	{
-		"file": "apps/api/src/activity/response.ts",
-		"value": "The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github.",
-		"term": "kaneo",
-		"reason": "The sole lowercase occurrence documents the existing kaneo source enum value; preserve API source vocabulary."
-	},
-	{
-		"file": "apps/api/src/admin/settings/schema.ts",
-		"value": "The web app URL from `KANEO_CLIENT_URL`. Read-only.",
-		"term": "KANEO",
-		"reason": "Every uppercase occurrence is an existing KANEO_* environment variable identifier or sentinel; preserve operator configuration compatibility."
 	},
 	{
 		"file": "apps/api/src/import/schema.ts",
@@ -5505,12 +5451,6 @@
 	},
 	{
 		"file": "apps/docs/openapi.json",
-		"value": "components.schemas.Activity.properties.externalSource.description: \"The tool it was imported from: planka, trello, jira, plane, linear, kaneo, or a connected forge such as github.\"",
-		"term": "kaneo",
-		"reason": "Enumerates the serialized source identifiers accepted by the API, including the exact kaneo enum value."
-	},
-	{
-		"file": "apps/docs/openapi.json",
 		"value": "components.schemas.ImportConnection.oneOf.5.$ref: \"#/components/schemas/KaneoImportConnection\"",
 		"term": "Kaneo",
 		"reason": "Existing OpenAPI schema reference or serialized enum identifier; preserve client and import compatibility."
@@ -5532,12 +5472,6 @@
 		"value": "components.schemas.ImportRun.properties.source.enum.5: \"kaneo\"",
 		"term": "kaneo",
 		"reason": "Existing OpenAPI schema reference or serialized enum identifier; preserve client and import compatibility."
-	},
-	{
-		"file": "apps/docs/openapi.json",
-		"value": "components.schemas.InstanceSettings.properties.instanceUrl.description: \"The web app URL from `KANEO_CLIENT_URL`. Read-only.\"",
-		"term": "KANEO",
-		"reason": "Documents the existing KANEO_CLIENT_URL configuration key; the identifier is required to configure deployments."
 	},
 	{
 		"file": "apps/docs/openapi.json",
@@ -6451,7 +6385,7 @@
 	},
 	{
 		"file": "apps/web/public/terms/index.html",
-		"value": "      <p>We and our licensors retain our rights in the service and its branding. Quills includes open-source components, including Kaneo under the MIT License. Their applicable license notices and rights continue to apply. These Terms govern use of this hosted service and do not replace open-source licenses.</p>",
+		"value": "      <p>We and our licensors retain our rights in the service and its branding. Albus includes open-source components, including Kaneo under the MIT License. Their applicable license notices and rights continue to apply. These Terms govern use of this hosted service and do not replace open-source licenses.</p>",
 		"term": "Kaneo",
 		"reason": "Upstream license attribution retained under the repository branding boundaries; this credit identifies the original component, not the fork product."
 	},
@@ -6460,12 +6394,6 @@
 		"value": "paths./quills/{workspaceId}/teams/{teamId}.put.responses.200.content.application/json.schema.required.2: \"kaneoTeamId\"",
 		"term": "kaneo",
 		"reason": "Existing public API property identifier; retain wire compatibility."
-	},
-	{
-		"file": "apps/docs/openapi.json",
-		"value": "paths./quills/{workspaceId}/webhooks.post.description: \"Returns the signing secret once. Deliveries are signed with HMAC-SHA256 over the x-kaneo-timestamp value, a dot and the body, in the x-kaneo-signature header.\"",
-		"term": "kaneo",
-		"reason": "Names the exact x-kaneo-timestamp and x-kaneo-signature delivery headers that receivers verify; preserve wire compatibility."
 	},
 	{
 		"file": "apps/api/src/database/quills/schema-ops.ts",
@@ -6478,12 +6406,6 @@
 		"value": "CREATE INDEX CONCURRENTLY IF NOT EXISTS customer_identity_kaneo_user_id_fk_idx ON quills.customer_identity (kaneo_user_id) WHERE kaneo_user_id IS NOT NULL",
 		"term": "kaneo",
 		"reason": "Existing quills kaneo_user_id column and its mapped property; a storage identifier, not product copy."
-	},
-	{
-		"file": "apps/api/src/quills/delivery/webhooks.ts",
-		"value": "Returns the signing secret once. Deliveries are signed with HMAC-SHA256 over the x-kaneo-timestamp value, a dot and the body, in the x-kaneo-signature header.",
-		"term": "kaneo",
-		"reason": "Names the exact x-kaneo-timestamp and x-kaneo-signature delivery headers that receivers verify; preserve wire compatibility."
 	},
 	{
 		"file": "apps/api/src/quills/directory/companies.ts",
@@ -6608,12 +6530,12 @@
 		"reason": "Existing GitHub body marker used to replace customer context and prevent synchronization loops."
 	},
 	{
-		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"file": "apps/api/src/quills/transfer/runs/full-export-schema.ts",
 		"value": "kaneo-workspace-zip",
 		"reason": "Versioned archive format discriminator; existing exports must remain importable."
 	},
 	{
-		"file": "apps/api/src/quills/transfer/runs/full-export.ts",
+		"file": "apps/api/src/quills/transfer/runs/full-export-schema.ts",
 		"value": "kaneo-backups/",
 		"reason": "Persisted scheduled backup prefix; retain the existing API default."
 	},
@@ -8307,5 +8229,227 @@
 		"file": "packages/plugin-sdk/README.md",
 		"value": "## What `kaneo-plugin build` does",
 		"reason": "Upstream plugin configuration filename, CLI binary name, environment variable, or package.json schema identifier documented in package README; preserve technical accuracy."
+	},
+	{
+		"file": "apps/api/src/activity/response.ts",
+		"value": "Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/api/src/activity/schema.ts",
+		"value": "Comment body as produced by the editor, up to 10,000 characters. An @mention is a `<kaneo-mention id=\"…\">` tag holding the mentioned user's ID.",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/api/src/admin/settings/schema.ts",
+		"value": "Web app URL from `KANEO_CLIENT_URL`. Read-only. Null when it is not set.",
+		"term": "KANEO",
+		"reason": "Documents an existing KANEO_* environment variable identifier; preserve operator configuration compatibility."
+	},
+	{
+		"file": "apps/api/src/admin/webhooks/schema.ts",
+		"value": "Signing secret, shown only in this response. Each delivery carries `x-kaneo-timestamp` and `x-kaneo-signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with this secret.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/admin/webhooks/schema.ts",
+		"value": "ID of the delivery, also sent in the `x-kaneo-delivery` header.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/comment/schema.ts",
+		"value": "Comment body as produced by the editor, 1 to 10,000 characters. An @mention is a `<kaneo-mention id=\"…\">` tag holding the mentioned user's ID.",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/api/src/generic-webhook-integration/response.ts",
+		"value": "Whether a signing secret is stored, so deliveries carry an `X-Kaneo-Signature` header.",
+		"term": "Kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/generic-webhook-integration/schema.ts",
+		"value": "Optional HMAC secret used to sign outgoing deliveries: each request then carries an `X-Kaneo-Signature` header with the hex-encoded HMAC-SHA256 of the raw body. Surrounding spaces are trimmed, and an empty secret is stored as unset. Responses show it only masked.",
+		"term": "Kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/import/response.ts",
+		"value": "Source the projects are imported from. `kaneo` is another instance of this app, reached by URL and API key.",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/api/src/integration-sync/schema.ts",
+		"value": "Side whose values win. `kaneo` writes the task's title, description and open or closed state to the external issue. `provider` copies the issue's title, description and state onto the task, moving it to a matching open or final column when the state differs.",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/api/src/quills/delivery/webhooks.ts",
+		"value": "Signing secret of the webhook: 32 random bytes, base64url-encoded. Shown only in this response and stored encrypted. Verify each delivery by computing the hex HMAC-SHA256 of `{x-kaneo-timestamp}.{raw body}` with this secret and comparing it to the `x-kaneo-signature` header after its `sha256=` prefix.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/quills/delivery/webhooks.ts",
+		"value": "After an event commits, a worker POSTs JSON `{ id, type, createdAt, data }` to the URL: `id` is the event ID, `createdAt` the time it occurred, and `data` holds the event's payload strings plus `entityType` and `entityId`. Headers: `x-kaneo-event` (event type), `x-kaneo-delivery` (delivery ID, the same for every retry of one event; a replay gets a new one), `x-kaneo-timestamp` (Unix seconds) and `x-kaneo-signature` (`sha256=` followed by the hex HMAC-SHA256 of `{timestamp}.{body}`, keyed with the signing secret). A 2xx response counts as delivered. A 408, 429 or 5xx response, or a host that can't be resolved, is retried, for up to 10 attempts over about a day; other HTTP statuses and private addresses fail at once. A timeout (5 seconds) or a dropped connection is not retried, because the receiver may have processed the request. Private comments are never delivered. After 10 failed attempts in a row, a `webhook.failing` event is recorded, at most once a day.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/quills/delivery/webhooks.ts",
+		"value": "Queues the event of an earlier delivery attempt to be sent to this webhook again, even when the webhook no longer subscribes to that event type. The worker sends it with the webhook's current URL and secret, under a new `x-kaneo-delivery` ID, with the same retry rules as other deliveries. The webhook must be active. Test sends can't be replayed. At most 60 replay requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event. Requires the `manage_settings` permission.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/quills/delivery/webhooks.ts",
+		"value": "Queues a replay for each event whose latest attempt to this webhook failed and that was never delivered, taken from the 50 most recent such attempts. Test sends are skipped. Each replay is sent like a single replay: current URL and secret, a new `x-kaneo-delivery` ID, the usual retry rules. The webhook must be active. At most 10 requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event with the count. Requires the `manage_settings` permission.",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/quills/inbound/events.ts",
+		"value": "Receives Resend's delivery events for mail this server sent. Not called with a session or API key: Resend signs each request the Svix way, with `webhook-id`, `webhook-timestamp` (Unix seconds, within 5 minutes of the server's clock) and `webhook-signature` headers (`svix-` names are also accepted). The signature is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}`, keyed with EMAIL_EVENTS_SIGNING_SECRET, else EMAIL_INBOUND_SIGNING_SECRET; the route answers 404 while neither is set. The JSON body is Resend's event, `{ type, data: { tags } }`. The workspace and the mail's log entry come from the `kaneo_workspace`, `kaneo_log` and `kaneo_sig` tags that the server signed when it sent the mail; a mail without valid tags answers 404. `email.bounced` marks the log entry `bounced` and `email.complained` marks it `complaint`; other event types are acknowledged and change nothing. A `webhook-id` already processed in the last 30 days answers `duplicate`. Records no event.",
+		"term": "kaneo",
+		"reason": "Names the exact kaneo_* mail tags the server signs and verifies; preserve wire compatibility."
+	},
+	{
+		"file": "apps/api/src/task/schema-bodies.ts",
+		"value": "Description in Markdown. Mentions are `<kaneo-mention>` tags and images link to `/api/asset/{id}`. Send an empty string for no description.",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/api-reference/authentication.mdx",
+		"value": "By default, albus allows the built-in device clients `kaneo-cli` and `kaneo-mcp`.",
+		"term": "kaneo",
+		"reason": "Names the built-in device client IDs; preserve compatibility."
+	},
+	{
+		"file": "apps/docs/core/migrations/from-kaneo.mdx",
+		"value": "**The other instance can't be reached**: the instance you import into must be able to reach the other one over the network. albus Cloud can't import from a self-hosted instance that is only reachable inside your network. Between two self-hosted instances on a private network, the operator of the importing instance must set `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true`. See [Self-hosted instances](/core/migrations#sources-on-a-private-network).",
+		"term": "KANEO",
+		"reason": "Documents an existing KANEO_* environment variable identifier; preserve operator configuration compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "components.schemas.Activity.properties.externalSource.description: \"Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.\"",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "components.schemas.ImportRun.properties.source.description: \"Source the projects are imported from. `kaneo` is another instance of this app, reached by URL and API key.\"",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "components.schemas.InstanceSettings.properties.instanceUrl.description: \"Web app URL from `KANEO_CLIENT_URL`. Read-only. Null when it is not set.\"",
+		"term": "KANEO",
+		"reason": "Documents an existing KANEO_* environment variable identifier; preserve operator configuration compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "components.schemas.InstanceWebhookSecret.properties.secret.description: \"Signing secret, shown only in this response. Each delivery carries `x-kaneo-timestamp` and `x-kaneo-signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with this secret.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "components.schemas.InstanceWebhookDelivery.properties.id.description: \"ID of the delivery, also sent in the `x-kaneo-delivery` header.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills-public/signed/chat/email/events.post.description: \"Receives Resend's delivery events for mail this server sent. Not called with a session or API key: Resend signs each request the Svix way, with `webhook-id`, `webhook-timestamp` (Unix seconds, within 5 minutes of the server's clock) and `webhook-signature` headers (`svix-` names are also accepted). The signature is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}`, keyed with EMAIL_EVENTS_SIGNING_SECRET, else EMAIL_INBOUND_SIGNING_SECRET; the route answers 404 while neither is set. The JSON body is Resend's event, `{ type, data: { tags } }`. The workspace and the mail's log entry come from the `kaneo_workspace`, `kaneo_log` and `kaneo_sig` tags that the server signed when it sent the mail; a mail without valid tags answers 404. `email.bounced` marks the log entry `bounced` and `email.complained` marks it `complaint`; other event types are acknowledged and change nothing. A `webhook-id` already processed in the last 30 days answers `duplicate`. Records no event. The route checks the caller's credential (for example a signature over the raw body) before it parses the body.\"",
+		"term": "kaneo",
+		"reason": "Names the exact kaneo_* mail tags the server signs and verifies; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./task/{projectId}.post.requestBody.content.application/json.schema.properties.description.description: \"Description in Markdown. Mentions are `<kaneo-mention>` tags and images link to `/api/asset/{id}`. Send an empty string for no description.\"",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./activity/comment.post.requestBody.content.application/json.schema.properties.comment.description: \"Comment body as produced by the editor, up to 10,000 characters. An @mention is a `<kaneo-mention id=\\\"…\\\">` tag holding the mentioned user's ID.\"",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./activity/comment.put.requestBody.content.application/json.schema.properties.comment.description: \"Comment body as produced by the editor, up to 10,000 characters. An @mention is a `<kaneo-mention id=\\\"…\\\">` tag holding the mentioned user's ID.\"",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./comment/{taskId}.post.requestBody.content.application/json.schema.properties.content.description: \"Comment body as produced by the editor, 1 to 10,000 characters. An @mention is a `<kaneo-mention id=\\\"…\\\">` tag holding the mentioned user's ID.\"",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./comment/{id}.put.requestBody.content.application/json.schema.properties.content.description: \"Comment body as produced by the editor, 1 to 10,000 characters. An @mention is a `<kaneo-mention id=\\\"…\\\">` tag holding the mentioned user's ID.\"",
+		"term": "kaneo",
+		"reason": "Names the existing <kaneo-mention> editor tag that clients send and receive; preserve content format compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./integration-sync/project/{projectId}/{provider}/links/{linkId}/resume.post.requestBody.content.application/json.schema.properties.source.description: \"Side whose values win. `kaneo` writes the task's title, description and open or closed state to the external issue. `provider` copies the issue's title, description and state onto the task, moving it to a matching open or final column when the state differs.\"",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./integration-sync/project/{projectId}/{provider}/links/{linkId}/resume.post.requestBody.content.application/json.schema.properties.source.example: \"kaneo\"",
+		"term": "kaneo",
+		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/webhooks.post.description: \"Creates an active webhook for the listed event types and returns its signing secret, which is shown only in this response. The webhook receives only events that occur after it's created. A URL that isn't HTTPS, carries credentials or a fragment, or doesn't resolve to a public address answers 400. A workspace can have at most 25 webhooks. After an event commits, a worker POSTs JSON `{ id, type, createdAt, data }` to the URL: `id` is the event ID, `createdAt` the time it occurred, and `data` holds the event's payload strings plus `entityType` and `entityId`. Headers: `x-kaneo-event` (event type), `x-kaneo-delivery` (delivery ID, the same for every retry of one event; a replay gets a new one), `x-kaneo-timestamp` (Unix seconds) and `x-kaneo-signature` (`sha256=` followed by the hex HMAC-SHA256 of `{timestamp}.{body}`, keyed with the signing secret). A 2xx response counts as delivered. A 408, 429 or 5xx response, or a host that can't be resolved, is retried, for up to 10 attempts over about a day; other HTTP statuses and private addresses fail at once. A timeout (5 seconds) or a dropped connection is not retried, because the receiver may have processed the request. Private comments are never delivered. After 10 failed attempts in a row, a `webhook.failing` event is recorded, at most once a day. Records a `webhook.created` event. Requires the `manage_settings` permission.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/webhooks.post.responses.200.content.application/json.schema.properties.secret.description: \"Signing secret of the webhook: 32 random bytes, base64url-encoded. Shown only in this response and stored encrypted. Verify each delivery by computing the hex HMAC-SHA256 of `{x-kaneo-timestamp}.{raw body}` with this secret and comparing it to the `x-kaneo-signature` header after its `sha256=` prefix.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/webhooks/{webhookId}/rotate.post.responses.200.content.application/json.schema.properties.secret.description: \"Signing secret of the webhook: 32 random bytes, base64url-encoded. Shown only in this response and stored encrypted. Verify each delivery by computing the hex HMAC-SHA256 of `{x-kaneo-timestamp}.{raw body}` with this secret and comparing it to the `x-kaneo-signature` header after its `sha256=` prefix.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/replay.post.description: \"Queues the event of an earlier delivery attempt to be sent to this webhook again, even when the webhook no longer subscribes to that event type. The worker sends it with the webhook's current URL and secret, under a new `x-kaneo-delivery` ID, with the same retry rules as other deliveries. The webhook must be active. Test sends can't be replayed. At most 60 replay requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event. Requires the `manage_settings` permission.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/webhooks/{webhookId}/deliveries/replay-failed.post.description: \"Queues a replay for each event whose latest attempt to this webhook failed and that was never delivered, taken from the 50 most recent such attempts. Test sends are skipped. Each replay is sent like a single replay: current URL and secret, a new `x-kaneo-delivery` ID, the usual retry rules. The webhook must be active. At most 10 requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event with the count. Requires the `manage_settings` permission.\"",
+		"term": "kaneo",
+		"reason": "Names the exact x-kaneo-* delivery headers that receivers read and verify; preserve wire compatibility."
+	},
+	{
+		"file": "apps/docs/openapi.json",
+		"value": "paths./quills/{workspaceId}/transfer/full-export.post.responses.200.content.application/json.schema.properties.manifest.properties.format.example: \"kaneo-workspace-zip\"",
+		"term": "kaneo",
+		"reason": "The existing export manifest format identifier; preserve archive compatibility."
 	}
 ]

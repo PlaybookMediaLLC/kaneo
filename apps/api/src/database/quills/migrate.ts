@@ -25,7 +25,7 @@ export async function runQuillsMigrations(
 ): Promise<void> {
   const host = new URL(connectionString).hostname;
   if (host.includes("-pooler.") || host.endsWith("-pooler"))
-    throw new Error("Quills migrations require a direct PostgreSQL connection");
+    throw new Error("Albus migrations require a direct PostgreSQL connection");
   const client = new Client({
     connectionString,
     connectionTimeoutMillis: 10000,
@@ -44,12 +44,12 @@ export async function runQuillsMigrations(
       ).rows[0].locked
     ) {
       if (Date.now() >= lockDeadline)
-        throw new Error("Timed out waiting for Quills migration lock");
+        throw new Error("Timed out waiting for Albus migration lock");
       await delay(100);
     }
     const version = await client.query("SHOW server_version_num");
     if (Number(version.rows[0].server_version_num) < 150000)
-      throw new Error("Quills requires PostgreSQL 15 or later");
+      throw new Error("Albus requires PostgreSQL 15 or later");
     await client.query("CREATE EXTENSION IF NOT EXISTS vector");
     await client.query("CREATE EXTENSION IF NOT EXISTS pg_trgm");
     const extension = await client.query(
@@ -63,11 +63,11 @@ export async function runQuillsMigrations(
       (Number(vectorVersion[1]) === 0 && Number(vectorVersion[2]) < 5)
     )
       throw new Error(
-        "Quills requires pgvector 0.5.0 or later with HNSW support",
+        "Albus requires pgvector 0.5.0 or later with HNSW support",
       );
     const hnsw = await client.query("SELECT 1 FROM pg_am WHERE amname='hnsw'");
     if (!hnsw.rowCount)
-      throw new Error("Quills requires the HNSW index access method");
+      throw new Error("Albus requires the HNSW index access method");
     const iterative = await client.query(
       "SELECT 1 FROM pg_settings WHERE name='hnsw.iterative_scan'",
     );
@@ -93,7 +93,7 @@ export async function runQuillsMigrations(
           hashes.has(file.folderMillis) &&
           hashes.get(file.folderMillis) !== file.hash
         ) {
-          throw new Error("An applied Quills migration was changed");
+          throw new Error("An applied Albus migration was changed");
         }
       }
 
@@ -109,7 +109,7 @@ export async function runQuillsMigrations(
         );
         if (!prefixMatches) {
           throw new Error(
-            "Quills database contains migrations unknown to this application",
+            "Albus database contains migrations unknown to this application",
           );
         }
         forwardExpandedRollback = true;
@@ -126,16 +126,14 @@ export async function runQuillsMigrations(
           )
         )
           throw new Error(
-            "Quills database contains migrations unknown to this application",
+            "Albus database contains migrations unknown to this application",
           );
         if (
           bundled
             .slice(0, applied.rows.length)
             .some((file) => !hashes.has(file.folderMillis))
         )
-          throw new Error(
-            "Quills migration history is not a contiguous prefix",
-          );
+          throw new Error("Albus migration history is not a contiguous prefix");
       }
     }
     const manifest = await client.query(
@@ -180,7 +178,7 @@ export async function runQuillsMigrations(
       );
       if (match.rows[0]?.matches !== true)
         throw new Error(
-          "Quills restored schema differs from its migration manifest",
+          "Albus restored schema differs from its migration manifest",
         );
     }
     if (!forwardExpandedRollback) {
@@ -253,7 +251,7 @@ export async function runQuillsMigrations(
       !forwardExpandedRollback &&
       !(await getMigrationStatus(client, migrationsFolder)).upToDate
     )
-      throw new Error("Quills migration ledger does not match the bundled SQL");
+      throw new Error("Albus migration ledger does not match the bundled SQL");
     const workspaces = await client.query<{ id: string }>(
       "SELECT w.id FROM public.workspace w LEFT JOIN quills.settings s ON s.workspace_id=w.id WHERE w.archived_at IS NULL AND (s.catalogue_version IS NULL OR s.catalogue_version<>$1)",
       [CATALOGUE_VERSION],

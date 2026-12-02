@@ -18,7 +18,7 @@ function registerListReleasesTool({
     {
       ...readOnly,
       description:
-        "List verified Quills releases and their draft/approved/shipped status. Filter by status or exact version.",
+        "List verified Albus releases and their draft/approved/shipped status. Filter by status or exact version.",
       inputSchema: z.object({
         workspaceId,
         status: z.enum(["draft", "approved", "shipped"]).optional(),
@@ -42,7 +42,7 @@ function registerVerifyReleaseTool({
     "quills_verify_release",
     {
       description:
-        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in Quills.",
+        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in Albus.",
       inputSchema: z.object({
         workspaceId,
         version: z.string().trim().min(1).max(120),

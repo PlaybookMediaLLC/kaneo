@@ -1,7 +1,7 @@
 import { digest } from "./assets.mjs";
 
 const approved =
-  "93b4ea895564c7d13a366a50e6fb6aaa4f8e14d60c7c41f28fe672d1055b712b";
+  "ee7d7754175c08bcd710cae0329509e0035b2bc470ecce3e2fefdb007621ddef";
 
 export function assertApprovedMaster(bytes) {
   if (digest(bytes) !== approved)

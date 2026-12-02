@@ -75,7 +75,7 @@ const setVisible = (postId: string, visible: boolean) =>
     body: { visible },
   });
 
-describe.skipIf(!url)("Quills post visibility", () => {
+describe.skipIf(!url)("Albus post visibility", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

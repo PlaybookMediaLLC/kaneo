@@ -37,13 +37,32 @@ const VISIBILITIES = ["public", "team", "segment"] as const;
 
 export const column = z
   .object({
-    id: z.string(),
-    roadmapId: z.string(),
-    statusId: z.string(),
-    name: z.string(),
-    icon: z.string().nullable(),
-    color: z.string(),
-    position: z.number(),
+    id: z.string().openapi({
+      description: "Roadmap column ID",
+      example: "roadmap_col_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    roadmapId: z.string().openapi({
+      description: "ID of the roadmap that the column belongs to",
+      example: "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
+    }),
+    statusId: z.string().openapi({
+      description: "ID of the post status whose posts the column shows",
+      example: "post_status_03m8n0q4s6v9w1x3y5z7a9b2c4",
+    }),
+    name: z
+      .string()
+      .openapi({ description: "Column name", example: "In progress" }),
+    icon: z.string().nullable().openapi({
+      description: "Short icon identifier of the column, or null for none",
+    }),
+    color: z.string().openapi({
+      description: "Column color, such as a hex code",
+      example: "#3b82f6",
+    }),
+    position: z.number().openapi({
+      description: "Sort position of the column in its roadmap, lowest first",
+      example: 1,
+    }),
   })
   .openapi("QuillsRoadmapColumn");
 export const columnFields = {
@@ -56,27 +75,92 @@ export const columnFields = {
   position: roadmapColumns.position,
 };
 const ids = z.array(z.string()).optional();
+const filterNote = {
+  statusIds: "Only posts in one of these post statuses",
+  boardIds: "Only posts on one of these boards",
+  tagIds: "Only posts with at least one of these tags",
+  segmentIds: "Only posts whose author is in one of these segments",
+};
+const filterDescription =
+  "Stored filter that limits which posts the roadmap shows. Every list that is present and not empty must match; a post matches a list when it matches any ID in it. It can name internal tags.";
+const typeNote =
+  "`column`: one column per chosen post status. `date`: posts grouped into date buckets by their ETA; no columns.";
+const frequencyNote =
+  "Bucket size of a date roadmap. `monthly`: calendar months. `quarterly`: three-month quarters. `semiannual`: half years.";
+const visibilityNote =
+  "Who sees the roadmap on the portal. `public`: every portal viewer. `team`: teammates only; it never shows on the portal. `segment`: signed-in customers in one of `visibleSegmentIds`.";
 const roadmap = z
   .object({
-    id: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    description: z.string().nullable(),
-    type: z.enum(TYPES),
-    baseFilter: z.object({
-      statusIds: ids,
-      boardIds: ids,
-      tagIds: ids,
-      segmentIds: ids,
+    id: z.string().openapi({
+      description: "Roadmap ID",
+      example: "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
     }),
-    dateSource: z.enum(["eta"]).nullable(),
-    frequency: z.enum(FREQUENCIES).nullable(),
-    visibility: z.enum(VISIBILITIES),
-    visibleSegmentIds: z.array(z.string()).nullable(),
-    position: z.number(),
-    columns: z.array(column),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
+    name: z
+      .string()
+      .openapi({ description: "Roadmap name", example: "Product roadmap" }),
+    slug: z.string().openapi({
+      description: "URL slug of the roadmap, unique in the workspace",
+      example: "product-roadmap",
+    }),
+    description: z.string().nullable().openapi({
+      description: "Roadmap description, or null when it has none",
+      example: "What we are working on next",
+    }),
+    type: z.enum(TYPES).openapi({ description: typeNote }),
+    baseFilter: z
+      .object({
+        statusIds: ids.openapi({
+          description: filterNote.statusIds,
+          example: ["post_status_03m8n0q4s6v9w1x3y5z7a9b2c4"],
+        }),
+        boardIds: ids.openapi({
+          description: filterNote.boardIds,
+          example: ["board_01jd3k8m2q5r7t9v1w3x5y7z9a"],
+        }),
+        tagIds: ids.openapi({
+          description: filterNote.tagIds,
+          example: ["post_tag_04n9p1r5t7w0x2y4z6a8b0c3d5"],
+        }),
+        segmentIds: ids.openapi({
+          description: filterNote.segmentIds,
+          example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+        }),
+      })
+      .openapi({ description: filterDescription }),
+    dateSource: z.enum(["eta"]).nullable().openapi({
+      description:
+        "Post date that places posts in date buckets: `eta` for a date roadmap, null for a column roadmap",
+    }),
+    frequency: z
+      .enum(FREQUENCIES)
+      .nullable()
+      .openapi({
+        description: `${frequencyNote} Null for a column roadmap.`,
+      }),
+    visibility: z.enum(VISIBILITIES).openapi({ description: visibilityNote }),
+    visibleSegmentIds: z
+      .array(z.string())
+      .nullable()
+      .openapi({
+        description:
+          "Segment IDs whose signed-in members see a `segment` roadmap. Null for other visibilities.",
+        example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+      }),
+    position: z.number().openapi({
+      description: "Sort position among the workspace's roadmaps, lowest first",
+      example: 0,
+    }),
+    columns: z.array(column).openapi({
+      description: "Columns in position order. Empty for a date roadmap.",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the roadmap was created",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "When the roadmap's settings were last changed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
   })
   .openapi("QuillsRoadmap");
 const fields = {
@@ -96,14 +180,34 @@ const fields = {
 };
 
 export const roadmapParams = z.object({
-  roadmapId: flexibleToTypeIdSchema("roadmap"),
+  roadmapId: flexibleToTypeIdSchema("roadmap").openapi({
+    description: "Roadmap ID",
+    example: "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
+  }),
 });
 export const columnInput = {
-  statusId: flexibleToTypeIdSchema("post_status"),
-  name: z.string().trim().min(1).max(100),
-  icon: z.string().trim().max(50).nullable().optional(),
-  color: z.string().trim().min(1).max(50),
-  position: z.number().int().min(0).max(10000).optional(),
+  statusId: flexibleToTypeIdSchema("post_status").openapi({
+    description:
+      "ID of a live post status whose posts the column shows. A roadmap has at most one column per status.",
+    example: "post_status_03m8n0q4s6v9w1x3y5z7a9b2c4",
+  }),
+  name: z.string().trim().min(1).max(100).openapi({
+    description: "Column name. Leading and trailing spaces are removed.",
+    example: "In progress",
+  }),
+  icon: z.string().trim().max(50).nullable().optional().openapi({
+    description:
+      "Short icon identifier of the column. Null or an empty string means no icon.",
+  }),
+  color: z.string().trim().min(1).max(50).openapi({
+    description: "Column color, such as a hex code",
+    example: "#3b82f6",
+  }),
+  position: z.number().int().min(0).max(10000).optional().openapi({
+    description:
+      "Sort position of the column, lowest first. Defaults to the column's index in a roadmap's `columns` list, or to the end when one column is added.",
+    example: 1,
+  }),
 };
 type ColumnInput = {
   statusId: PostStatusId;
@@ -113,20 +217,69 @@ type ColumnInput = {
   position?: number;
 };
 const configInput = {
-  type: z.enum(TYPES).optional(),
+  type: z
+    .enum(TYPES)
+    .optional()
+    .openapi({
+      description: `${typeNote} A new roadmap defaults to \`column\`; changing a roadmap to \`date\` removes its columns.`,
+    }),
   baseFilter: z
     .object({
-      statusIds: idList("post_status").optional(),
-      boardIds: idList("board").optional(),
-      tagIds: idList("post_tag").optional(),
-      segmentIds: idList("segment").optional(),
+      statusIds: idList("post_status")
+        .optional()
+        .openapi({
+          description: `${filterNote.statusIds}. Each must be a live status.`,
+          example: ["post_status_03m8n0q4s6v9w1x3y5z7a9b2c4"],
+        }),
+      boardIds: idList("board")
+        .optional()
+        .openapi({
+          description: `${filterNote.boardIds}. Each must be a live board.`,
+          example: ["board_01jd3k8m2q5r7t9v1w3x5y7z9a"],
+        }),
+      tagIds: idList("post_tag")
+        .optional()
+        .openapi({
+          description: `${filterNote.tagIds}. Each must be a live tag.`,
+          example: ["post_tag_04n9p1r5t7w0x2y4z6a8b0c3d5"],
+        }),
+      segmentIds: idList("segment")
+        .optional()
+        .openapi({
+          description: `${filterNote.segmentIds}. Each must be a live segment.`,
+          example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+        }),
     })
     .strict()
-    .optional(),
-  frequency: z.enum(FREQUENCIES).nullable().optional(),
-  visibility: z.enum(VISIBILITIES).optional(),
-  visibleSegmentIds: idList("segment").nullable().optional(),
-  columns: z.array(z.object(columnInput)).max(50).optional(),
+    .optional()
+    .openapi({
+      description: `${filterDescription} Replaces the stored filter as a whole; no other keys are allowed.`,
+    }),
+  frequency: z
+    .enum(FREQUENCIES)
+    .nullable()
+    .optional()
+    .openapi({
+      description: `${frequencyNote} Only for a date roadmap: a column roadmap with a frequency is rejected. Null or absent keeps the stored value, or \`monthly\` for a new date roadmap.`,
+    }),
+  visibility: z
+    .enum(VISIBILITIES)
+    .optional()
+    .openapi({
+      description: `${visibilityNote} A new roadmap defaults to \`public\`.`,
+    }),
+  visibleSegmentIds: idList("segment")
+    .nullable()
+    .optional()
+    .openapi({
+      description:
+        "Segment IDs whose signed-in members see a `segment` roadmap. That visibility needs at least one live segment; other visibilities ignore the list and store null. Absent keeps the stored list.",
+      example: ["segment_05p0q2s6v8x1y3z5a7b9c1d4e6"],
+    }),
+  columns: z.array(z.object(columnInput)).max(50).optional().openapi({
+    description:
+      "The columns of a column roadmap, replacing every existing column; each status at most once. A date roadmap ignores it. A new column roadmap without it starts with one column per status marked to show on the roadmap.",
+  }),
 };
 type ConfigInput = {
   type?: (typeof TYPES)[number];
@@ -316,11 +469,19 @@ const listRoadmaps = defineQuillsRoute({
   path: "/roadmaps",
   operationId: "listQuillsRoadmaps",
   summary: "List roadmaps",
+  description:
+    "Lists the workspace's live roadmaps with their columns, sorted by position. Includes roadmaps of every visibility. Uses offset paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object(pageQuery),
   response: z.object({
-    roadmaps: z.array(roadmap),
-    nextOffset: z.number().nullable(),
+    roadmaps: z.array(roadmap).openapi({
+      description: "Roadmaps on this page, sorted by position",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description:
+        "Offset to request the next page with, or null on the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Roadmaps in position order",
   handler: async ({ db, query }) => {
@@ -361,11 +522,13 @@ const getRoadmap = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}",
   operationId: "getQuillsRoadmap",
   summary: "Get a roadmap",
+  description:
+    "Gets one live roadmap with its settings and columns in position order. Requires the `quills:read` permission.",
   action: "read",
   params: roadmapParams,
   response: roadmap,
   responseDescription: "The roadmap and its columns",
-  errors: { 404: "Roadmap not found" },
+  errors: { 404: "Roadmap not found or deleted" },
   handler: ({ db, params }) => roadmapById(db, params.roadmapId),
 });
 
@@ -374,21 +537,34 @@ const createRoadmap = defineQuillsRoute({
   path: "/roadmaps",
   operationId: "createQuillsRoadmap",
   summary: "Create a roadmap",
+  description:
+    "Creates a roadmap at the end of the roadmap order. A column roadmap without `columns` starts with one column per live status marked to show on the roadmap, by category, then position. A date roadmap gets no columns and buckets posts by ETA. Every status, board, tag and segment that the body names must be live in the workspace. Records a `roadmap.created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    name: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(1).max(100).openapi({
+      description: "Roadmap name. Leading and trailing spaces are removed.",
+      example: "Product roadmap",
+    }),
     slug: z
       .string()
       .min(1)
       .max(100)
-      .regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and hyphens"),
-    description: z.string().trim().max(500).optional(),
+      .regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and hyphens")
+      .openapi({
+        description:
+          "URL slug of the roadmap: lowercase letters, digits and hyphens, unique in the workspace. It cannot be changed later.",
+        example: "product-roadmap",
+      }),
+    description: z.string().trim().max(500).optional().openapi({
+      description: "Roadmap description. An empty string stores none.",
+      example: "What we are working on next",
+    }),
     ...configInput,
   }),
   response: roadmap,
   responseDescription: "The created roadmap",
   errors: {
-    404: "A referenced status, board, tag or segment was not found",
+    404: "A status, board, tag or segment in the body was not found or is deleted",
     409: "A roadmap with this slug exists",
   },
   event: (_input, result) => ({
@@ -435,20 +611,28 @@ const updateRoadmap = defineQuillsRoute({
   operationId: "updateQuillsRoadmap",
   summary: "Update a roadmap",
   description:
-    "A columns list replaces every column. A date roadmap has no columns.",
+    "Changes the fields that the body names; at least one is required. The slug cannot be changed. A `columns` list replaces every column; without it, a column roadmap keeps its columns. A date roadmap has no columns, so changing the type to `date` removes them. Every status, board, tag and segment that the body names must be live in the workspace. Records a `roadmap.updated` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: roadmapParams,
   body: z
     .object({
-      name: z.string().trim().min(1).max(100).optional(),
-      description: z.string().trim().max(500).nullable().optional(),
+      name: z.string().trim().min(1).max(100).optional().openapi({
+        description:
+          "New roadmap name. Leading and trailing spaces are removed.",
+        example: "Product roadmap",
+      }),
+      description: z.string().trim().max(500).nullable().optional().openapi({
+        description:
+          "New roadmap description. Null or an empty string removes it.",
+        example: "What we are working on next",
+      }),
       ...configInput,
     })
     .refine(someField, "Change at least one field"),
   response: roadmap,
   responseDescription: "The updated roadmap",
   errors: {
-    404: "Roadmap, status, board, tag or segment not found",
+    404: "Roadmap not found or deleted, or a status, board, tag or segment in the body was not found",
   },
   event: ({ params }) => ({
     type: "roadmap.updated",
@@ -492,11 +676,18 @@ const deleteRoadmap = defineQuillsRoute({
   path: "/roadmaps/{roadmapId}",
   operationId: "deleteQuillsRoadmap",
   summary: "Delete a roadmap",
+  description:
+    "Soft-deletes a roadmap. Its posts are not changed. Records a `roadmap.deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: roadmapParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted roadmap",
+      example: "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
+    }),
+  }),
   responseDescription: "The deleted roadmap",
-  errors: { 404: "Roadmap not found" },
+  errors: { 404: "Roadmap not found or already deleted" },
   event: ({ params }) => ({
     type: "roadmap.deleted",
     entityType: "roadmap",
@@ -519,12 +710,33 @@ const reorderRoadmaps = defineQuillsRoute({
   operationId: "reorderQuillsRoadmaps",
   summary: "Reorder all roadmaps",
   description:
-    "Send every live roadmap ID once, in the new order. A partial or stale list changes nothing.",
+    "Sets the position of every live roadmap: each roadmap's position becomes its 0-based index in `roadmapIds`. Send every live roadmap ID once, in the new order. A partial or stale list changes nothing. Records a `roadmap.reordered` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ roadmapIds: idList("roadmap").min(1) }),
-  response: z.object({ roadmapIds: z.array(z.string()) }),
+  body: z.object({
+    roadmapIds: idList("roadmap")
+      .min(1)
+      .openapi({
+        description: "Every live roadmap ID exactly once, in the new order",
+        example: [
+          "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
+          "roadmap_06q1r3t7w9y2z4a6b8c0d2e5f7",
+        ],
+      }),
+  }),
+  response: z.object({
+    roadmapIds: z.array(z.string()).openapi({
+      description: "The roadmap IDs in their new order",
+      example: [
+        "roadmap_02k7m9p3r5t8v0w2x4y6z8a1b3",
+        "roadmap_06q1r3t7w9y2z4a6b8c0d2e5f7",
+      ],
+    }),
+  }),
   responseDescription: "The new order",
-  errors: { 404: "Roadmap not found", 409: "The list is partial or stale" },
+  errors: {
+    404: "A roadmap ID is unknown or deleted",
+    409: "The list leaves out a live roadmap",
+  },
   event: ({ workspaceId, body }) => ({
     type: "roadmap.reordered",
     entityType: "workspace",

@@ -16,7 +16,7 @@ const saveMake = defineQuillsRoute({
   operationId: "saveQuillsMakeWebhook",
   summary: "Connect Make with a scenario webhook URL",
   description:
-    "Accepts an HTTPS URL on a Make host (*.make.com, *.integromat.com). The URL is stored encrypted and never returned. Nothing is sent when it is saved.",
+    "Accepts an HTTPS URL on a Make host (*.make.com, *.integromat.com). The URL is stored encrypted and never returned. Nothing is sent when it is saved. Creates the connection, or replaces the credentials of an existing one (a new installation; event mappings stay). Records an `integration.connected` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: webhookBody,
   load: async ({ body }) => {

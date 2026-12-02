@@ -47,7 +47,7 @@ async function call(method: string, path: string, as?: string, body?: unknown) {
   return { status: res.status, text: await res.text() };
 }
 
-describe.skipIf(!url)("Quills settings", () => {
+describe.skipIf(!url)("Albus settings", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

@@ -19,9 +19,16 @@ export const voteResult = z.object({
   feedbackId: z.string().openapi({
     description:
       "The vote's handle; an anonymous visitor needs it to add a reason",
+    example: "kb_article_feedback_01jd3x7y9z1a3b5c7d9e1f3g5h",
   }),
-  helpful: z.boolean(),
-  changed: z.boolean(),
+  helpful: z.boolean().openapi({
+    description:
+      "The vote now recorded: true for helpful, false for not helpful",
+  }),
+  changed: z.boolean().openapi({
+    description:
+      "False when the caller's existing vote already had this value and nothing changed",
+  }),
 });
 export const voteEvent = (
   { params }: { params: { articleId: string } },

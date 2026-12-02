@@ -1,0 +1,96 @@
+import type { Comparison } from "./types";
+
+export const crisp: Comparison = {
+  slug: "crisp",
+  competitor: "Crisp",
+  category: "saas",
+  title: "Crisp alternative with feedback boards and a roadmap",
+  description:
+    "Kaneo is a Crisp alternative with a chat widget, shared inbox, AI assistant, help center, status page and feedback boards. AI replies included, from $10.",
+  summary:
+    "Chat widget, inbox and status page like Crisp, plus feedback boards and a roadmap.",
+  heading: "A Crisp alternative with AI replies included",
+  subheading:
+    "Crisp sells workspace plans that bundle a set number of seats and AI credits, from a free plan up to $295 a month. Kaneo also sells flat plans, from $10 a month, with 1,000 to 20,000 AI replies included and no seat fees from Growth up.",
+  verdict:
+    "Kaneo is a good Crisp alternative for teams that want a chat widget and inbox with feedback boards, a roadmap and a changelog included. Kaneo Starter is $10 a month ($8 billed yearly) for two members, and Growth is $40 a month ($32 billed yearly) for unlimited members. Crisp is the better choice if you need WhatsApp, Instagram, SMS or phone, or a no-code chatbot builder.",
+  facts: {
+    hosting:
+      "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Crisp is hosted by Crisp",
+    sso: "Email code, Google, GitHub and Discord sign-in on Kaneo Cloud. SSO with your identity provider on Enterprise. Not listed on Crisp's pricing page",
+    pricing: "From $10 / month ($8 billed yearly), Enterprise custom",
+  },
+  rows: [
+    {
+      feature: "Pricing model",
+      kaneo: "Per plan, from $10/mo",
+      them: "Per workspace, $45 to $295/mo",
+    },
+    {
+      feature: "AI pricing",
+      kaneo: "1,000 to 20,000 replies included, $10 per 1,000 extra",
+      them: "$5 to $75 in credits per plan",
+    },
+    {
+      feature: "Help center",
+      kaneo: "Every plan",
+      them: "Essentials and Plus",
+    },
+    {
+      feature: "WhatsApp, Instagram, SMS",
+      kaneo: false,
+      them: true,
+    },
+    { feature: "Status page", kaneo: true, them: true },
+    { feature: "Feedback boards and roadmap", kaneo: true, them: false },
+    {
+      feature: "SSO with your identity provider",
+      kaneo: "Enterprise",
+      them: "Not listed",
+    },
+  ],
+  reasons: [
+    {
+      title: "AI replies included",
+      body: "Crisp includes $5 to $75 in AI credits depending on the plan, and none on the free plan. Kaneo includes 1,000 to 20,000 AI replies a month by plan, with extra replies at $10 per 1,000. Replies on your own OpenAI or Anthropic key are unlimited and not counted.",
+    },
+    {
+      title: "No seat fees from Growth up",
+      body: "Crisp plans include a fixed number of seats, with extra seats at $10 a month each. Kaneo Starter includes two members, with extra members at $4 a month, and Growth has unlimited members for $40 a month ($32 billed yearly).",
+    },
+    {
+      title: "Product feedback included",
+      body: "Feedback boards with votes, a public roadmap, and a changelog that tells subscribers and the customers who asked when you ship.",
+    },
+  ],
+  honestNote:
+    "Crisp covers far more channels: WhatsApp Business, Instagram, Messenger, SMS, Telegram, Viber, Line, X and phone. It has a no-code chatbot and workflow builder, a CRM, and a free plan for two seats. Kaneo has no messaging-app channels, and its automations are configured through the REST API. If your customers reach you on social and messaging apps, Crisp is the better fit.",
+  faq: [
+    {
+      question: "Is Kaneo cheaper than Crisp?",
+      answer:
+        "Usually, unless Crisp's free plan for two seats is enough for you. Crisp's paid plans are priced per workspace, from $45 to $295 a month with a set number of seats and extra seats at $10 a month each. Kaneo Starter is $10 a month ($8 billed yearly) for two members, Growth is $40 a month ($32 billed yearly) with unlimited members, and Business is $120 a month ($96 billed yearly). Growth costs less than Crisp's cheapest paid plan.",
+    },
+    {
+      question: "How do Crisp and Kaneo price AI?",
+      answer:
+        "Crisp includes AI credits with paid plans: $5 on Mini, $25 on Essentials and $75 on Plus, with none on the free plan. Kaneo includes 1,000 AI replies a month on Starter, 5,000 on Growth and 20,000 on Business, with extra replies at $10 per 1,000. Replies on your own OpenAI or Anthropic key are unlimited and not counted.",
+    },
+    {
+      question: "Does Kaneo have a free plan like Crisp?",
+      answer:
+        "No. Kaneo has a 14-day free trial with no credit card, then Starter is $10 a month ($8 billed yearly) for two members. Crisp's free plan has 2 seats and no AI credits.",
+    },
+    {
+      question: "Does Kaneo support WhatsApp like Crisp?",
+      answer:
+        "No. Kaneo has the website widget (a JS snippet or React SDK), email with your own sending domain, a customer portal, GitHub issues and a Slack agent. Crisp supports WhatsApp Business, Instagram, Messenger, SMS, Telegram and more.",
+    },
+  ],
+  related: ["intercom", "chatwoot", "help-scout", "front"],
+  verifiedOn: "2026-12-01",
+  sources: [
+    { label: "Crisp pricing", href: "https://crisp.chat/en/pricing/" },
+    { label: "Kaneo pricing", href: "/pricing" },
+  ],
+};

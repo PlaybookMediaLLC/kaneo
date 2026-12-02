@@ -74,7 +74,7 @@ const eventCount = () =>
     async (db) => (await db.select({ id: events.id }).from(events)).length,
   );
 
-describe.skipIf(!url)("Quills AI request summary", () => {
+describe.skipIf(!url)("Albus AI request summary", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     await startContract(pool, url!);
