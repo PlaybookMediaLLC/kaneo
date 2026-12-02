@@ -1,0 +1,47 @@
+{
+	"cli": {
+		"version": ">= 27.0.0",
+		"appVersionSource": "local"
+	},
+	"build": {
+		"development": {
+			"developmentClient": true,
+			"distribution": "internal",
+			"env": {
+				"BRAND_NATIVE_ASSETS": "1",
+				"EXPO_PUBLIC_REVENUECAT_IOS_KEY": "",
+				"EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": ""
+			}
+		},
+		"preview": {
+			"distribution": "internal",
+			"env": {
+				"MOBILE_RELEASE_BUILD": "1",
+				"EXPO_PUBLIC_REVENUECAT_IOS_KEY": "",
+				"EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": ""
+			},
+			"android": {
+				"buildType": "apk"
+			}
+		},
+		"production": {
+			"env": {
+				"MOBILE_RELEASE_BUILD": "1",
+				"EXPO_PUBLIC_REVENUECAT_IOS_KEY": "",
+				"EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": ""
+			},
+			"android": {
+				"buildType": "app-bundle"
+			}
+		}
+	},
+	"submit": {
+		"production": {
+			"ios": {},
+			"android": {
+				"track": "internal",
+				"releaseStatus": "draft"
+			}
+		}
+	}
+}
