@@ -22,6 +22,7 @@ const staticEntries: Entry[] = [
   { path: "/integrations" },
   { path: "/security" },
   { path: "/demo" },
+  { path: "/support" },
   { path: "/press" },
   { path: "/alternatives" },
   { path: "/guides" },
