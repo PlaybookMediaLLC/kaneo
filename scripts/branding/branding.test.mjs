@@ -677,3 +677,52 @@ test("brandMarkdown keeps internal heading anchors aligned with branded headings
   assert.match(rendered, /\(\/cli\/reference#kaneo-task-repeat\)/);
   assert.match(rendered, new RegExp(`## What ${brand.name} checks at startup`));
 });
+
+test("mobile release gate rejects upstream app.kaneo identifiers, unapproved artwork, and RevenueCat keys", async () => {
+  const { assertMobileReleaseBrand } = await import("../../branding/index.cjs");
+  const { verifyReleaseConfig, runNegativeSelfTests } =
+    await import("../mobile/verify-release-config.mjs");
+  const evaluated = verifyReleaseConfig();
+  assert.equal(
+    evaluated.ios.bundleIdentifier,
+    brand.mobile.iosBundleIdentifier,
+  );
+  assert.equal(evaluated.android.package, brand.mobile.androidPackage);
+  runNegativeSelfTests();
+
+  const iconAsset = brand.assets.find(
+    (item) => item.target === "apps/mobile/assets/images/icon.png",
+  );
+  const previousApproved = iconAsset.approved;
+  try {
+    iconAsset.approved = false;
+    assert.throws(
+      () => assertMobileReleaseBrand({}),
+      /Approve replacement mobile asset/,
+    );
+  } finally {
+    iconAsset.approved = previousApproved;
+  }
+});
+
+test("brandMarkdown removes upstream mobile $9.99 paywall text and links configured stores", async () => {
+  const { brandMarkdown } = await import("./markdown.mjs");
+  const source = await readFile(
+    path.join(root, "apps/docs/core/functional/mobile-app.mdx"),
+    "utf8",
+  );
+  const originalAppStore = brand.appStoreUrl;
+  const originalPlayStore = brand.mobile.playStoreUrl;
+  try {
+    brand.appStoreUrl = "https://apps.apple.com/app/id9999999999";
+    brand.mobile.playStoreUrl = `https://play.google.com/store/apps/details?id=${brand.mobile.androidPackage}`;
+    const rendered = brandMarkdown(source);
+    assert.doesNotMatch(rendered, /\$9\.99|id6828574501/);
+    assert.ok(rendered.includes(brand.appStoreUrl));
+    assert.ok(rendered.includes(brand.mobile.playStoreUrl));
+    assert.match(rendered, /no in-app purchase or paywall/i);
+  } finally {
+    brand.appStoreUrl = originalAppStore;
+    brand.mobile.playStoreUrl = originalPlayStore;
+  }
+});

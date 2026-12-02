@@ -49,6 +49,7 @@ test("both Android layers keep every visible pixel in the guaranteed safe circle
 });
 
 test("public and docs preparation reject symlink ancestors without touching external files", async () => {
+  await mkdir(path.join(root, ".cache"), { recursive: true });
   const cache = await mkdtemp(path.join(root, ".cache/quills-path-test-"));
   const outside = await mkdtemp(path.join(tmpdir(), "quills-path-test-"));
   try {
@@ -150,6 +151,7 @@ test("generated assets pass output validation and cover native branding", async 
 });
 
 test("public overlay serves artwork, versions manifest icons and removes stale files", async () => {
+  await mkdir(path.join(root, ".cache"), { recursive: true });
   const output = await mkdtemp(path.join(root, ".cache/quills-public-test-"));
   try {
     await writeFile(path.join(output, "stale.txt"), "old");
@@ -187,6 +189,7 @@ test("public overlay serves artwork, versions manifest icons and removes stale f
 });
 
 test("a changed approved asset prevents preparing the public overlay", async () => {
+  await mkdir(path.join(root, ".cache"), { recursive: true });
   const output = await mkdtemp(path.join(root, ".cache/quills-public-test-"));
   const asset = brand.assets.find(
     (item) => item.target === "apps/web/public/logo-dark.svg",

@@ -109,6 +109,120 @@ exports.brandText = brandText;
 exports.brandResources = brandResources;
 exports.instanceName = instanceName;
 
+const FORBIDDEN_BRAND_RE =
+  /PRODUCT_NAME|OWNER|kaneo|caneo|kenya|example|invalid|placeholder/i;
+const IOS_BUNDLE_ID_RE = /^[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+)+$/;
+const ANDROID_PACKAGE_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const REQUIRED_MOBILE_ASSETS = [
+  "apps/mobile/assets/brand/logo-dark.svg",
+  "apps/mobile/assets/brand/logo-light.svg",
+  "apps/mobile/assets/images/icon.png",
+  "apps/mobile/assets/images/android-icon-background.png",
+  "apps/mobile/assets/images/android-icon-foreground.png",
+  "apps/mobile/assets/images/android-icon-monochrome.png",
+  "apps/mobile/assets/images/notification-icon.png",
+  "apps/mobile/assets/images/splash-icon.png",
+  "apps/mobile/assets/images/splash-icon-dark.png",
+];
+
+function assertMobileToken(value, pattern, label) {
+  if (
+    typeof value !== "string" ||
+    !pattern.test(value) ||
+    FORBIDDEN_BRAND_RE.test(value)
+  )
+    throw new Error(`Set a fork-owned ${label} in branding/config.json`);
+}
+
+function assertMobileIdentifier(value, pattern, label) {
+  if (value === "app.kaneo")
+    throw new Error(`Set a fork-owned ${label} in branding/config.json`);
+  assertMobileToken(value, pattern, label);
+}
+
+function assertMobileIdentity(mobile) {
+  if (
+    !mobile.displayName?.trim() ||
+    /[<>\r\n]/.test(mobile.displayName) ||
+    FORBIDDEN_BRAND_RE.test(mobile.displayName)
+  )
+    throw new Error(
+      "Set an approved mobile.displayName in branding/config.json",
+    );
+  assertMobileToken(mobile.slug, /^[a-z0-9][a-z0-9-]*$/, "mobile.slug");
+  assertMobileToken(mobile.scheme, /^[a-z][a-z0-9+.-]*$/, "mobile.scheme");
+  assertMobileIdentifier(
+    mobile.iosBundleIdentifier,
+    IOS_BUNDLE_ID_RE,
+    "mobile.iosBundleIdentifier",
+  );
+  assertMobileIdentifier(
+    mobile.androidPackage,
+    ANDROID_PACKAGE_RE,
+    "mobile.androidPackage",
+  );
+}
+
+function assertMobileVersions(mobile) {
+  if (!/^\d+\.\d+\.\d+$/.test(mobile.version || ""))
+    throw new Error("Set a semver mobile.version in branding/config.json");
+  if (!/^\d+(\.\d+)*$/.test(String(mobile.iosBuildNumber ?? "")))
+    throw new Error(
+      "Set a numeric mobile.iosBuildNumber in branding/config.json",
+    );
+  if (
+    !Number.isInteger(mobile.androidVersionCode) ||
+    mobile.androidVersionCode < 1
+  )
+    throw new Error(
+      "Set a positive integer mobile.androidVersionCode in branding/config.json",
+    );
+  if (!mobile.playStoreUrl) return;
+  let parsedPlayUrl;
+  try {
+    parsedPlayUrl = new URL(mobile.playStoreUrl);
+  } catch {
+    throw new Error("Set a fork-owned mobile.playStoreUrl or null");
+  }
+  if (
+    parsedPlayUrl.origin !== "https://play.google.com" ||
+    parsedPlayUrl.pathname !== "/store/apps/details" ||
+    parsedPlayUrl.searchParams.get("id") !== mobile.androidPackage
+  )
+    throw new Error("Set a fork-owned mobile.playStoreUrl or null");
+}
+
+function assertMobileAssetsApproved() {
+  for (const target of REQUIRED_MOBILE_ASSETS) {
+    const entry = brand.assets.find(
+      (item) => item.approved && item.target === target,
+    );
+    if (!entry || !/^[a-f0-9]{64}$/i.test(entry.sha256 || ""))
+      throw new Error(`Approve replacement mobile asset: ${target}`);
+  }
+}
+
+function assertNoRevenueCatKeys(env) {
+  if (
+    env?.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim() ||
+    env?.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY?.trim()
+  )
+    throw new Error(
+      "RevenueCat keys must remain unset in fork mobile builds so no paywall is shown",
+    );
+}
+
+function assertMobileReleaseBrand(env = process.env) {
+  const mobile = brand.mobile;
+  if (!mobile || typeof mobile !== "object")
+    throw new Error("Configure branding/config.json mobile release metadata");
+  assertMobileIdentity(mobile);
+  assertMobileVersions(mobile);
+  assertMobileAssetsApproved();
+  assertNoRevenueCatKeys(env);
+}
+exports.assertMobileReleaseBrand = assertMobileReleaseBrand;
+
 function assertReleaseBrand() {
   if (
     !brand.name.trim() ||
@@ -153,6 +267,7 @@ function assertReleaseBrand() {
     /\.invalid$|kaneo|caneo|kenya/i.test(brand.supportEmail)
   )
     throw new Error("Set an approved supportEmail");
+  assertMobileReleaseBrand();
 }
 exports.assertReleaseBrand = assertReleaseBrand;
 

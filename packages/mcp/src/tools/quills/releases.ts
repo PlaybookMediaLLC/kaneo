@@ -9,7 +9,7 @@ import {
   type QuillsToolContext,
 } from "./shared.js";
 
-export function registerQuillsReleaseTools({
+function registerListReleasesTool({
   registerTool,
   client,
 }: QuillsToolContext): void {
@@ -30,14 +30,19 @@ export function registerQuillsReleaseTools({
         client.json(quillsPath(ws, `/releases${query({ status, version })}`)),
       ),
   );
+}
 
-  // Creates an approval-pending draft only; sends zero customer notifications.
-  // Human approval stays in the UI/REST API (no autonomous quills_approve_release MCP tool).
+// Creates an approval-pending draft only; sends zero customer notifications.
+// Human approval stays in the UI/REST API (no autonomous quills_approve_release MCP tool).
+function registerVerifyReleaseTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
   registerTool(
     "quills_verify_release",
     {
       description:
-        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in Kaneo.",
+        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in Quills.",
       inputSchema: z.object({
         workspaceId,
         version: z.string().trim().min(1).max(120),
@@ -62,33 +67,17 @@ export function registerQuillsReleaseTools({
         ticketIds: uniqueIdArray("Ticket", 200).optional(),
       }),
     },
-    async ({
-      workspaceId: ws,
-      version,
-      title,
-      content,
-      source,
-      externalUrl,
-      commitSha,
-      taskIds,
-      postIds,
-      ticketIds,
-    }) =>
+    async ({ workspaceId: ws, ...payload }) =>
       run(() =>
         client.json(quillsPath(ws, "/releases/verify"), {
           method: "POST",
-          body: JSON.stringify({
-            version,
-            ...(title !== undefined && { title }),
-            ...(content !== undefined && { content }),
-            ...(source !== undefined && { source }),
-            ...(externalUrl !== undefined && { externalUrl }),
-            ...(commitSha !== undefined && { commitSha }),
-            ...(taskIds !== undefined && { taskIds }),
-            ...(postIds !== undefined && { postIds }),
-            ...(ticketIds !== undefined && { ticketIds }),
-          }),
+          body: JSON.stringify(payload),
         }),
       ),
   );
+}
+
+export function registerQuillsReleaseTools(context: QuillsToolContext): void {
+  registerListReleasesTool(context);
+  registerVerifyReleaseTool(context);
 }
