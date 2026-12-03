@@ -219,35 +219,31 @@ describe("GET /api/workspace", () => {
     expect(await readErrorBody(single)).toEqual(workspaceNotFound);
   });
 
-  it("grants access when any duplicate role row grants workspace:read", async () => {
-    const { user, workspace: readFirst } = await createWorkspaceMember({
+  // Migration 0080 (#94) made role names unique per workspace, case-insensitively,
+  // so a duplicate row can no longer add a workspace:read grant.
+  it("rejects a duplicate role row, so the stored row alone decides workspace:read", async () => {
+    const { user, workspace: readable } = await createWorkspaceMember({
       role: "custom",
-      workspaceName: "Read first",
+      workspaceName: "Readable",
     });
-    await addRole(readFirst.id, "custom", { workspace: ["read"] });
-    await addRole(readFirst.id, "custom", { task: ["read"] });
-    const readLast = await createWorkspace({ name: "Read last" });
-    await addMembership(readLast.id, user.id, "custom");
-    await addRole(readLast.id, "custom", { task: ["read"] });
-    await addRole(readLast.id, "custom", { workspace: ["read"] });
+    await addRole(readable.id, "custom", { workspace: ["read"] });
     const noRead = await createWorkspace({ name: "No read" });
     await addMembership(noRead.id, user.id, "custom");
     await addRole(noRead.id, "custom", { task: ["read"] });
-    await addRole(noRead.id, "custom", { project: ["read"] });
+    await expect(
+      addRole(noRead.id, "Custom", { workspace: ["read"] }),
+    ).rejects.toMatchObject({
+      cause: { constraint: "workspace_role_workspace_lower_role_unique" },
+    });
     mockAuthenticatedSession(user);
     const { app } = createApp();
 
     const list = await app.request("/api/workspace");
-    const first = await app.request(`/api/workspace/${readFirst.id}`);
-    const last = await app.request(`/api/workspace/${readLast.id}`);
+    const read = await app.request(`/api/workspace/${readable.id}`);
     const denied = await app.request(`/api/workspace/${noRead.id}`);
 
-    expect(await readJson(list)).toEqual([
-      expected(readFirst, "custom"),
-      expected(readLast, "custom"),
-    ]);
-    expect(await readJson(first)).toEqual(expected(readFirst, "custom"));
-    expect(await readJson(last)).toEqual(expected(readLast, "custom"));
+    expect(await readJson(list)).toEqual([expected(readable, "custom")]);
+    expect(await readJson(read)).toEqual(expected(readable, "custom"));
     expect(denied.status).toBe(404);
   });
 

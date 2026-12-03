@@ -130,6 +130,8 @@ export async function assertFileVisible(
   ) {
     return;
   }
+  // Unattached files uploaded by another teammate are not visible to team-scoped collaborators.
+  if (allowedTeams === null) return;
   if (!row.postId && !row.commentId && row.uploadedById !== actorPrincipalId) {
     throw new HTTPException(404, { message: "File not found" });
   }

@@ -127,6 +127,10 @@ const allowedImport = (file: string, specifier: string) => {
         "framework/item-share-access",
         // Pure PII-scrubbed implementation brief builder for GitHub agent intake (#12); never the database.
         "agent-intake/brief",
+        // Pure Zod response schemas for release routes; never the database.
+        "releases/schemas",
+        // Pure widget config builder from a stored settings row; never the database.
+        "widget/build-config",
         "../openapi",
       ].includes(target) ||
       target.startsWith("../database/quills/schema/"))

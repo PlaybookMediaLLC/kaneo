@@ -1114,7 +1114,8 @@ export async function listRunnableMailboxWorkspaces(
   cursor: string,
 ): Promise<string[]> {
   const page = await platformDb.execute<{ workspace_id: string }>(
-    sql`SELECT workspace_id FROM quills.runnable_mailbox_workspaces(${cursor})`,
+    // A SETOF text function names its column after itself.
+    sql`SELECT runnable_mailbox_workspaces AS workspace_id FROM quills.runnable_mailbox_workspaces(${cursor})`,
   );
   return page.rows.map((r) => r.workspace_id);
 }

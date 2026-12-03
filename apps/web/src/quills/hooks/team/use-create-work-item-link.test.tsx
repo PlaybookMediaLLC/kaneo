@@ -1,6 +1,10 @@
 import { describe } from "vite-plus/test";
 import { describeHookContract } from "../../test/contracts";
-import { quillsOperationKey } from "../../api/keys";
+import {
+  quillsLinksSummaryKey,
+  quillsOperationKey,
+  taskCustomerContextKey,
+} from "../../api/keys";
 import { createWorkItemLinkFixture } from "../../api/team/create-work-item-link.fixture";
 import { useCreateWorkItemLink } from "./use-create-work-item-link";
 describe("useCreateWorkItemLink", () => {
@@ -39,6 +43,8 @@ describe("useCreateWorkItemLink", () => {
         "team",
         "listLinks",
       ),
+      taskCustomerContextKey("workspace_test_1"),
+      quillsLinksSummaryKey(),
     ],
   });
 });

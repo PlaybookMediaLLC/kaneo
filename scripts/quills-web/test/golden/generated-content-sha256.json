@@ -1,5 +1,5 @@
 {
-	"apps/web/src/quills/api/portal/get-public-portal-config.fixture.ts": "61eb88f4051e7a3768dc8a6449ea3a569caa6e568aa2067516e053ece19f0ab7",
+	"apps/web/src/quills/api/portal/get-public-portal-config.fixture.ts": "0363afa8a3b917b866398bf7e46d8ae3569a4a78385ed6074ef01e06b3f1d3df",
 	"apps/web/src/quills/api/portal/get-public-portal-config.test.ts": "3fab83698b0be7c6afc4810c153cd2ab97d44b94b81cef7c09c4bd7d8e27bf7a",
 	"apps/web/src/quills/api/portal/get-public-portal-config.ts": "e307ac7f56aaa0d69d6f8043afa362a8992cec8b50789e3ae185f53fc530e0bf",
 	"apps/web/src/quills/api/portal/portal-config.type.ts": "e42460dc18fe2229da4525f285c00abb521ed2f8b3068927c086427fd213577c",

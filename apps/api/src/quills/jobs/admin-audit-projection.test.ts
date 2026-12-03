@@ -1,5 +1,15 @@
 import { desc, eq, inArray } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { sanitizeAuditMetadata } from "../../admin/audit/sanitize-audit-metadata";
 import { listAuditLog } from "../../admin/controllers/list-audit-log";
 import { WEBHOOK_CATEGORIES } from "../../admin/webhooks/categories";
@@ -9,6 +19,27 @@ import {
   projectQuillsEventToAdminAudit,
 } from "./admin-audit-projection";
 import { QUILLS_ADMIN_AUDIT_RULES } from "./admin-audit-projection-rules";
+
+let pool: Pool;
+vi.mock("../../database/index", async () => {
+  const kaneo = await import("../../database/schema");
+  return {
+    getDatabasePool: () => pool,
+    schema: kaneo,
+    default: new Proxy(
+      {},
+      {
+        get(_target, property) {
+          const db = drizzle(pool, { schema: kaneo });
+          const value = Reflect.get(db, property);
+          return typeof value === "function" ? value.bind(db) : value;
+        },
+      },
+    ),
+  };
+});
+
+const url = process.env.QUILLS_TEST_DATABASE_URL;
 
 const RUN_TAG = `audit-proj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const createdSourceEventIds: string[] = [];
@@ -153,7 +184,14 @@ describe("admin-audit-projection (unit)", () => {
   });
 });
 
-describe("admin-audit-projection (PostgreSQL integration)", () => {
+describe.skipIf(!url)("admin-audit-projection (PostgreSQL integration)", () => {
+  beforeAll(() => {
+    pool = new Pool({ connectionString: url, max: 2 });
+  });
+  afterAll(async () => {
+    await pool?.end();
+  });
+
   it("projects all 7 feedback categories, enforces idempotency on replay, and filters by workspaceId", async () => {
     const wsA = `${RUN_TAG}-ws-a`;
     const wsB = `${RUN_TAG}-ws-b`;

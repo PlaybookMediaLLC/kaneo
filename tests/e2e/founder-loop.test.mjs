@@ -83,7 +83,12 @@ test(
 
       // Open the dedicated Verified Releases UI, inspect hydrated items, and approve/ship.
       await page.goto(`${origin}/feedback/${workspace.id}/releases`);
-      await visible(page, { by: "text", name: "Dark mode launch" });
+      // The title shows in the release list, the detail header and the changelog draft.
+      await visible(
+        page,
+        { by: "text", name: "Dark mode launch" },
+        { first: true },
+      );
       await visible(page, { by: "text", name: "Dark mode for dashboard" });
       await click(page, {
         by: "role",

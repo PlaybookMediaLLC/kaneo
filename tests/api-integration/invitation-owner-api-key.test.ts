@@ -83,7 +83,7 @@ describe("invitation ownership with API keys", () => {
   );
 
   it.each([false, true])(
-    "enforces invitation scope before owner grants and preserves scoped/legacy owner keys (bearer=%s)",
+    "enforces invitation scope before the ownership-transfer rule for scoped/legacy keys (bearer=%s)",
     async (bearer) => {
       const ctx = await invitationSecurityFixture();
       const key = await createKey(ctx, ctx.owner.cookies, {
@@ -107,6 +107,7 @@ describe("invitation ownership with API keys", () => {
       expect(await denied.json()).toMatchObject({ code: "API_KEY_SCOPE" });
       expect(await db.select().from(schema.invitationTable)).toEqual([]);
       expect(send).not.toHaveBeenCalled();
+      // A key that passes the scope check still cannot grant ownership (#121).
       for (const permissions of [{ invitation: ["create"] }, null]) {
         const allowedKey = await createKey(ctx, ctx.owner.cookies, permissions);
         const response = await organizationRequest(
@@ -121,9 +122,13 @@ describe("invitation ownership with API keys", () => {
             role: ["member", " owner"],
           },
         );
-        expect(response.status).toBe(200);
-        expect(await response.json()).toMatchObject({ role: "member,owner" });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: "OWNERSHIP_TRANSFER_REQUIRED",
+        });
       }
+      expect(await db.select().from(schema.invitationTable)).toEqual([]);
+      expect(send).not.toHaveBeenCalled();
     },
   );
 });

@@ -120,14 +120,10 @@ function useProjectStatusMapData(
     ticketStatuses.isLoading,
     projectLoading,
   ].some(Boolean);
+  // Kaneo's project and column queries fail with a plain Error; show them as a failed load.
   const problem =
-    [
-      projects.error,
-      columns.error,
-      statusMap.error,
-      postStatuses.error,
-      ticketStatuses.error,
-    ].find(Boolean) ?? null;
+    [statusMap.error, postStatuses.error, ticketStatuses.error].find(Boolean) ??
+    (projects.error || columns.error ? { kind: "failed" as const } : null);
   const rows = useMemo(
     () =>
       buildStatusMapRows(columns.data ?? [], statusMap.data?.mappings ?? []),

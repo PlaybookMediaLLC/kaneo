@@ -226,9 +226,8 @@ describe("workspace invitation visibility", () => {
           expect.objectContaining({ id: invitation.id }),
         ]);
       }
-      const ownerResend = await app.request(
-        "/api/auth/organization/invite-member",
-        {
+      const ownerResend = (requestedRole: string) =>
+        app.request("/api/auth/organization/invite-member", {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -237,13 +236,23 @@ describe("workspace invitation visibility", () => {
           body: JSON.stringify({
             organizationId: invitation.workspaceId,
             email: invitation.email,
-            role,
+            role: requestedRole,
             resend: true,
           }),
-        },
-      );
-      expect(ownerResend.status).toBe(200);
-      expect(await ownerResend.json()).toMatchObject({ id: invitation.id });
+        });
+      // Requesting owner needs the ownership transfer (#121); the owner can
+      // still resend the stored invitation.
+      const ownerRequested = await ownerResend(role);
+      expect(ownerRequested.status).toBe(403);
+      expect(await ownerRequested.json()).toMatchObject({
+        code: "OWNERSHIP_TRANSFER_REQUIRED",
+      });
+      const storedResend = await ownerResend("member");
+      expect(storedResend.status).toBe(200);
+      expect(await storedResend.json()).toMatchObject({
+        id: invitation.id,
+        role,
+      });
     },
   );
 

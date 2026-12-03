@@ -384,8 +384,24 @@ describe("invitations with project access", () => {
         },
       },
     );
+    // Ownership moves only through the confirmed two-step transfer (#121).
+    expect(promoted.status).toBe(403);
+    expect(
+      (await readMemberAccessRows(ctx.workspaceId, invitee.userId)).grants,
+    ).toHaveLength(1);
 
-    expect(promoted.status).toBe(200);
+    const started = await ctx.ownerRequest(
+      `/workspace/${ctx.workspaceId}/ownership-transfer`,
+      { method: "POST", body: { toUserId: invitee.userId } },
+    );
+    expect(started.status).toBe(201);
+    const { transfer } = (await started.json()) as { transfer: { id: string } };
+    const confirmed = await projectAccessApi({ cookie: invitee.cookies })(
+      `/workspace/${ctx.workspaceId}/ownership-transfer/${transfer.id}/confirm`,
+      { method: "POST" },
+    );
+
+    expect(confirmed.status).toBe(200);
     expect(await readMemberAccessRows(ctx.workspaceId, invitee.userId)).toEqual(
       { rules: [], grants: [] },
     );

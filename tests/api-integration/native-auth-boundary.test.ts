@@ -651,17 +651,22 @@ describe("native organization scope and current workspace grants", () => {
         }),
       ).toMatchObject({ expiresAt: invitation.expiresAt });
     }
-    const ownerResend = await app.request(
-      "/api/auth/organization/invite-member",
-      {
+    const ownerResend = (role: string) =>
+      app.request("/api/auth/organization/invite-member", {
         method: "POST",
         headers: {
           authorization: `Bearer ${ownerToken}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ ...body, role: "member,owner" }),
-      },
-    );
-    expect(ownerResend.status).toBe(200);
+        body: JSON.stringify({ ...body, role }),
+      });
+    // Requesting owner needs the ownership transfer (#121); the stored check
+    // still lets the owner resend.
+    const ownerRequested = await ownerResend("member,owner");
+    expect(ownerRequested.status).toBe(403);
+    expect(await ownerRequested.json()).toMatchObject({
+      code: "OWNERSHIP_TRANSFER_REQUIRED",
+    });
+    expect((await ownerResend("member")).status).toBe(200);
   });
 });

@@ -19,6 +19,8 @@ type RecipientRow = {
   memberRole: string | null;
   storedRole: string | null;
   permission: string | null;
+  hasProjectAccess: boolean;
+  hasTaskShare: boolean;
 };
 
 function injectedDatabase(rows: RecipientRow[]) {
@@ -39,6 +41,8 @@ const member = {
   instanceRole: "user",
   memberRole: "limited",
   storedRole: "limited",
+  hasProjectAccess: true,
+  hasTaskShare: false,
 };
 
 describe("notification recipient current grants", () => {

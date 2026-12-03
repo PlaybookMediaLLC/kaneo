@@ -145,6 +145,8 @@ describe("instance admin workspace management", () => {
       "collaborator",
       "member",
       "admin",
+      // #94: the static free-seat role is assignable alongside the defaults.
+      "limited_collaborator",
       "reviewer",
     ]);
   });

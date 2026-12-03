@@ -33,6 +33,7 @@ describe("useEmailComposerDraft", () => {
         draft: {
           id: "drf_1",
           conversationId: "conv_1",
+          mailboxId: null,
           authorPrincipalId: "prn_1",
           to: ["customer@acme.test"],
           cc: ["cc@acme.test"],
@@ -68,6 +69,7 @@ describe("useEmailComposerDraft", () => {
         draft: {
           id: "drf_1",
           conversationId: "conv_1",
+          mailboxId: null,
           authorPrincipalId: "prn_1",
           to: ["customer@acme.test"],
           cc: [],

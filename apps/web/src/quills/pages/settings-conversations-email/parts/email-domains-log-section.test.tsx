@@ -38,9 +38,15 @@ describe("EmailDomainsLogSection", () => {
             items: [
               {
                 id: "log_1",
+                direction: "outbound",
+                emailType: "ConversationReplyEmail",
+                provider: null,
                 subject: "Invoice follow-up",
                 address: "billing@acme.test",
                 status: "delivered",
+                conversationId: null,
+                ticketId: null,
+                postId: null,
                 createdAt: "2026-01-01T00:00:00.000Z",
               },
             ],

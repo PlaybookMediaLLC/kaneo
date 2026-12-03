@@ -89,7 +89,9 @@ it.each(["null", "[]", "42", '"text"', "invalid JSON"])(
     expect(m.status).toHaveBeenCalledTimes(2);
   },
 );
-it("retains the Kaneo-origin skip rule for valid metadata", async () => {
+// Closed-loop sync (#297) dropped the Kaneo-origin skip: echo suppression now
+// relies on the stored state and lastSync stamps instead.
+it("applies a reopen to Kaneo-origin links", async () => {
   m.find.mockResolvedValue([{ id: "integration-1" }]);
   m.links.mockResolvedValue({
     id: "first",
@@ -97,8 +99,17 @@ it("retains the Kaneo-origin skip rule for valid metadata", async () => {
     metadata: '{"createdFrom":"kaneo"}',
   });
   await handleIssueReopened(payload);
-  expect(m.update).not.toHaveBeenCalled();
-  expect(m.status).not.toHaveBeenCalled();
+  expect(m.status).toHaveBeenCalledOnce();
+  expect(m.update).toHaveBeenCalledWith(
+    "first",
+    {
+      metadata: expect.objectContaining({
+        createdFrom: "kaneo",
+        state: "open",
+      }),
+    },
+    expect.anything(),
+  );
 });
 
 // Ownership locking is covered by integration-task-scope.test.ts. These cases
