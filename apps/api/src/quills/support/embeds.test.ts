@@ -103,7 +103,7 @@ async function hiddenIds(s: Scene) {
   }));
 }
 
-describe.skipIf(!url)("Quills embed previews", () => {
+describe.skipIf(!url)("Albus embed previews", () => {
   let s: Scene;
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });

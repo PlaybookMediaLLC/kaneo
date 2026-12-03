@@ -20,62 +20,150 @@ const getTaskCustomerContext = defineQuillsRoute({
   path: "/tasks/{taskId}/customer-context",
   operationId: "getQuillsTaskCustomerContext",
   summary: "Get customer demand context for a task",
-  description:
-    "Returns linked feedback posts visible to the caller, unique requesters (no emails), and companies. Enforces both task project access and quills:read; MRR is null without quills:view_revenue.",
+  description: [
+    "Returns the customer demand behind a task: the feedback posts linked to it (up to the first 100 links), the customers who voted for them or for posts merged into them, and those customers' companies. Only posts the caller can see count, and test customers are left out. Requesters carry no email addresses.",
+    "Requires the `quills:read` permission and read access to the task's project; a private project the caller is not a member of answers 403. Revenue fields are null without the `quills:view_revenue` permission.",
+  ].join("\n\n"),
   action: "read",
   native: { project: ["read"] },
   callerActions: true,
-  params: z.object({ taskId: z.string().trim().min(1).max(200) }),
+  params: z.object({
+    taskId: z.string().trim().min(1).max(200).openapi({
+      description: "ID of the task",
+      example: "tz4a98xxat96iws9zmbrgj3a",
+    }),
+  }),
   project: ({ params, workspaceId }) =>
     taskProjectId(workspaceId, params.taskId),
   load: async (ctx) => ({
     projects: await loadProjects(ctx),
   }),
   response: z.object({
-    taskId: z.string(),
-    summary: z.object({
-      totalLinkedPosts: z.number(),
-      totalVotes: z.number(),
-      uniqueRequesters: z.number(),
-      uniqueCompanies: z.number(),
-      totalMrrCents: z.number().nullable().openapi({
-        description: "Null without the quills:view_revenue permission.",
-      }),
+    taskId: z.string().openapi({
+      description: "ID of the task",
+      example: "tz4a98xxat96iws9zmbrgj3a",
     }),
-    linkedPosts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        boardId: z.string(),
-        boardName: z.string(),
-        statusName: z.string().nullable(),
-        voteCount: z.number(),
-      }),
-    ),
-    requesters: z.array(
-      z.object({
-        principalId: z.string(),
-        displayName: z.string().nullable(),
-        companyId: z.string().nullable(),
-        companyName: z.string().nullable(),
-        importance: z.string().nullable(),
-      }),
-    ),
-    companies: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        plan: z.string().nullable(),
-        churnRisk: z.boolean(),
-        requesterCount: z.number(),
-        mrrCents: z.number().nullable().openapi({
-          description: "Null without the quills:view_revenue permission.",
+    summary: z
+      .object({
+        totalLinkedPosts: z.number().openapi({
+          description: "Linked posts the caller can see",
+          example: 3,
         }),
+        totalVotes: z.number().openapi({
+          description: "Sum of the vote counts of those posts",
+          example: 48,
+        }),
+        uniqueRequesters: z.number().openapi({
+          description:
+            "Distinct customers who voted for the posts or for posts merged into them",
+          example: 41,
+        }),
+        uniqueCompanies: z.number().openapi({
+          description: "Distinct companies of those customers",
+          example: 12,
+        }),
+        totalMrrCents: z.number().nullable().openapi({
+          description:
+            "Sum of those companies' monthly recurring revenue, in cents. Null without the quills:view_revenue permission.",
+          example: 1250000,
+        }),
+      })
+      .openapi({ description: "Totals across the linked posts" }),
+    linkedPosts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          title: z.string().openapi({
+            description: "Post title",
+            example: "Export boards to CSV",
+          }),
+          boardId: z.string().openapi({
+            description: "ID of the post's board",
+            example: "board_01jd3k8m2q5r7t9v1w3x5y7z9b",
+          }),
+          boardName: z.string().openapi({
+            description: "Name of the post's board",
+            example: "Feature requests",
+          }),
+          statusName: z.string().nullable().openapi({
+            description: "Name of the post's status. Null when it has none.",
+            example: "Planned",
+          }),
+          voteCount: z.number().openapi({
+            description: "Post's vote count",
+            example: 31,
+          }),
+        }),
+      )
+      .openapi({ description: "Linked posts the caller can see" }),
+    requesters: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description: "Customer's principal ID",
+            example: "principal_01jd3k8m2q5r7t9v1w3x5y7z9c",
+          }),
+          displayName: z.string().nullable().openapi({
+            description:
+              "Customer's display name. Null for anonymous voters or when unknown.",
+            example: "Priya Shah",
+          }),
+          companyId: z.string().nullable().openapi({
+            description: "ID of the customer's company. Null when none.",
+            example: "company_01jd3k8m2q5r7t9v1w3x5y7z9d",
+          }),
+          companyName: z.string().nullable().openapi({
+            description: "Name of the customer's company. Null when none.",
+            example: "Northwind Labs",
+          }),
+          importance: z.string().nullable().openapi({
+            description:
+              "Importance the customer gave one of their votes: `nice`, `important` or `critical`. Null when not given.",
+            example: "important",
+          }),
+        }),
+      )
+      .openapi({
+        description: "Each customer who voted, once, test customers left out",
       }),
-    ),
+    companies: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Company ID",
+            example: "company_01jd3k8m2q5r7t9v1w3x5y7z9d",
+          }),
+          name: z.string().openapi({
+            description: "Company name",
+            example: "Northwind Labs",
+          }),
+          plan: z.string().nullable().openapi({
+            description: "Company's plan name. Null when not set.",
+            example: "Enterprise",
+          }),
+          churnRisk: z.boolean().openapi({
+            description: "True when the company is flagged as a churn risk",
+          }),
+          requesterCount: z.number().openapi({
+            description: "Requesters from this company",
+            example: 4,
+          }),
+          mrrCents: z.number().nullable().openapi({
+            description:
+              "Company's monthly recurring revenue in cents. Null without the quills:view_revenue permission, or when not set.",
+            example: 450000,
+          }),
+        }),
+      )
+      .openapi({
+        description: "Requesters' companies, most requesters first",
+      }),
   }),
   responseDescription: "Customer demand context for the task",
-  errors: { 404: "Task not found or inaccessible" },
+  errors: { 404: "No task with this ID in the workspace" },
   handler: async ({ db, params, loaded, actions }) => {
     const withRevenue = seesRevenue(actions);
     const links = await db

@@ -8,7 +8,6 @@ import {
   type Database,
   type QuillsActor,
 } from "../../database/quills/client";
-import { principal } from "../../database/quills/schema/auth";
 import { conversations } from "../../database/quills/schema/conversation";
 import type { EventRow } from "../../database/quills/schema/events";
 import { hookDeliveries } from "../../database/quills/schema/hook-deliveries";
@@ -33,13 +32,19 @@ import {
   setStatus,
   snooze,
 } from "../support/conversation-ops";
+import { walk } from "./graph";
+import {
+  LINK_TRIGGERS,
+  MAX_WORKFLOW_DEPTH,
+  linkContextOf,
+  resolveWorkflowRunTarget,
+} from "./link-subject";
 import {
   actingPrincipal,
   loadContext,
   TRIGGERS,
   type WorkflowAction,
 } from "./model";
-import { walk } from "./graph";
 
 /**
  * Workflow engine. Actor model: a run acts as the teammate who authored the workflow's newest
@@ -53,7 +58,7 @@ import { walk } from "./graph";
 type Event = Pick<
   EventRow,
   "eventId" | "type" | "entityType" | "entityId" | "payload"
->;
+> & { context?: EventRow["context"] };
 type Change = {
   type: z.input<typeof changeSchema>["type"];
   payload: Record<string, string>;
@@ -68,6 +73,8 @@ export type RunOutcome =
 
 const payloadOf = (event: Pick<Event, "payload">) =>
   event.payload as Record<string, string | undefined>;
+const contextOf = (event: Pick<Event, "context">) =>
+  (event.context ?? {}) as { depth?: number; private?: boolean };
 /** Whether a stored graph can assign a teammate, so the run needs the member roster. */
 const assigns = (graph: unknown) =>
   JSON.stringify(graph).includes('"assign_agent"');
@@ -75,14 +82,22 @@ const assigns = (graph: unknown) =>
 /**
  * Queues the runs an event starts, in run order: every live workflow on its trigger, or the one
  * workflow a teammate asked to run. Call it inside the fan-out transaction; deduplication keys
- * make a repeat queue nothing. No run starts from a change that an action made (it carries its
- * run ID) or that a sweep made (no actor): neither can start a loop.
+ * make a repeat queue nothing. System events are blocked for conversation/message triggers and
+ * allowed specifically for `link.*` triggers when `depth < 5` and non-private (#297).
  */
 export async function enqueueWorkflowRuns(
   db: Database,
   event: Event & Pick<EventRow, "actorType">,
 ) {
-  if (payloadOf(event).workflowRunId || event.actorType === "system") return;
+  const ctx = contextOf(event);
+  if (payloadOf(event).workflowRunId || ctx.private === true) return;
+  const isLinkEvent = LINK_TRIGGERS.has(event.type);
+  if (
+    event.actorType === "system" &&
+    (!isLinkEvent || (ctx.depth ?? 0) >= MAX_WORKFLOW_DEPTH)
+  ) {
+    return;
+  }
   const ids =
     event.type === "workflow.run_requested"
       ? [event.entityId]
@@ -136,6 +151,7 @@ async function apply(
   action: WorkflowAction,
 ): Promise<Change | false> {
   const conversation = await findConversation(db, conversationId, true);
+  if (conversation.visibility === "private") return false;
   const status = (value: string) => ({
     type: "conversation.status_changed" as const,
     payload: { status: value },
@@ -258,55 +274,27 @@ export async function runWorkflow(
   event: Event,
   lastAttempt: boolean,
 ): Promise<RunOutcome> {
-  const { conversationId, messageId } = subjectOf(event);
-  if (!conversationId) return "skipped";
+  const { conversationId: initialConvId, messageId } = subjectOf(event);
+  const isLinkEvent = LINK_TRIGGERS.has(event.type);
+  if (!initialConvId && !isLinkEvent) return "skipped";
   const key = `workflow:${event.eventId}:${workflowId}`;
+  const target = await withQuillsSystemWorkspace(workspaceId, (db) =>
+    resolveWorkflowRunTarget(db, workflowId, event, initialConvId, isLinkEvent),
+  );
+  if (!target) return "skipped";
+  const { conversationId } = target;
   const run = { eventId: event.eventId, workflowId, conversationId };
-  const actor = await withQuillsSystemWorkspace(workspaceId, async (db) => {
-    const [workflow] = await db
-      .select({
-        id: workflows.id,
-        triggerType: workflows.triggerType,
-        graph: workflows.graph,
-      })
-      .from(workflows)
-      .where(
-        and(
-          eq(workflows.id, workflowId),
-          eq(workflows.status, "live"),
-          isNull(workflows.deletedAt),
-        ),
-      );
-    if (
-      !workflow ||
-      (event.type !== "workflow.run_requested" &&
-        workflow.triggerType !== event.type)
-    )
-      return undefined;
-    const principalId = await actingPrincipal(db, workflow.id);
-    const [teammate] = principalId
-      ? await db
-          .select({ userId: principal.kaneoUserId })
-          .from(principal)
-          .where(eq(principal.id, principalId))
-      : [];
-    return {
-      principalId,
-      userId: teammate?.userId ?? null,
-      assigns: assigns(workflow.graph),
-    };
-  });
-  if (!actor) return "skipped";
   if (
-    !actor.userId ||
-    !(await teammateMayAct(workspaceId, actor.userId, "update"))
+    !target.userId ||
+    !(await teammateMayAct(workspaceId, target.userId, "update"))
   )
     return recordStopped(workspaceId, key, run, "denied");
-  // The member roster is a platform read: before the transaction, and only for assign_agent.
-  const members = actor.assigns ? await memberUserIds(workspaceId) : [];
+  const members = target.assigns ? await memberUserIds(workspaceId) : [];
+  const nextDepth = (contextOf(event).depth ?? 0) + 1;
+  const linkCtx = linkContextOf(event);
   try {
     return await withQuillsWorkspace(
-      { workspaceId, userId: actor.userId },
+      { workspaceId, userId: target.userId },
       async (db, teammate): Promise<RunOutcome> => {
         const [workflow] = await db
           .select({ graph: workflows.graph })
@@ -322,17 +310,14 @@ export async function runWorkflow(
         // Edited since the check (another acting teammate, or the roster is now needed): retry.
         if (
           (await actingPrincipal(db, workflowId)) !== teammate.principalId ||
-          assigns(workflow.graph) !== actor.assigns
+          assigns(workflow.graph) !== target.assigns
         )
           throw new Error("The workflow changed during the run");
         const plan = async (lock: boolean) => {
           const conversation = await findConversation(db, conversationId, lock);
-          return walk(
-            workflow.graph,
-            await loadContext(db, conversation, messageId),
-          );
+          const baseCtx = await loadContext(db, conversation, messageId);
+          return walk(workflow.graph, { ...baseCtx, link: linkCtx });
         };
-        // A walk with no actions writes nothing, not even a lock or the ledger key.
         if (!(await plan(false)).actions.length) return "no_actions";
         if (!(await claim(db, key))) return "duplicate";
         const { actions, status } = await plan(true);
@@ -363,9 +348,9 @@ export async function runWorkflow(
               entityType: "conversation",
               entityId: conversationId,
               payload: { ...change.payload, workflowRunId: row!.id },
+              context: { depth: nextDepth },
             });
         }
-        // `halted`: a condition or branch stopped the walk after the actions above.
         kinds.push(status);
         await db.insert(workflowRunEvents).values(
           kinds.map((kind) => ({

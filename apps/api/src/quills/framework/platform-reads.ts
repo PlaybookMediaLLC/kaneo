@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { statement } from "@kaneo/permissions";
 import { HTTPException } from "hono/http-exception";
 import platformDb from "../../database";
 import {
   accountTable,
   columnTable,
+  jobLeaseTable,
   projectTable,
   taskTable,
   teamTable,
@@ -787,4 +788,333 @@ export async function workspaceMemberSummaries(
   return new Map(
     rows.map((row) => [row.userId, { name: row.name, email: row.email }]),
   );
+}
+
+export interface ProjectColumnSummary {
+  id: string;
+  name: string;
+  slug: string;
+  position: number;
+  isFinal: boolean;
+}
+
+/** Ordered columns of a workspace project. 404 if the project does not belong to `workspaceId`. */
+export async function readProjectColumns(
+  workspaceId: string,
+  projectId: string,
+): Promise<ProjectColumnSummary[]> {
+  const [project] = await platformDb
+    .select({ id: projectTable.id })
+    .from(projectTable)
+    .where(
+      and(
+        eq(projectTable.id, projectId),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    )
+    .limit(1);
+  if (!project) {
+    throw new HTTPException(404, { message: "Project not found" });
+  }
+  const rows = await platformDb
+    .select({
+      id: columnTable.id,
+      name: columnTable.name,
+      slug: columnTable.slug,
+      position: columnTable.position,
+      isFinal: columnTable.isFinal,
+    })
+    .from(columnTable)
+    .where(eq(columnTable.projectId, projectId))
+    .orderBy(columnTable.position, columnTable.id)
+    .limit(200);
+  return rows;
+}
+
+export interface TaskSyncSnapshot {
+  taskId: string;
+  projectId: string;
+  workspaceId: string;
+  status: string;
+  statusRevision: bigint;
+  columnId: string | null;
+  columnSlug: string | null;
+  columnName: string | null;
+  isFinal: boolean;
+}
+
+type FallbackColumnRow = {
+  id: string;
+  projectId: string;
+  slug: string;
+  name: string;
+  isFinal: boolean;
+};
+
+async function resolveFallbackColumns(
+  projectIds: readonly string[],
+): Promise<FallbackColumnRow[]> {
+  if (!projectIds.length) return [];
+  return platformDb
+    .select({
+      id: columnTable.id,
+      projectId: columnTable.projectId,
+      slug: columnTable.slug,
+      name: columnTable.name,
+      isFinal: columnTable.isFinal,
+    })
+    .from(columnTable)
+    .where(inArray(columnTable.projectId, [...projectIds]))
+    .limit(500);
+}
+
+function toTaskSyncSnapshot(
+  row: {
+    taskId: string;
+    projectId: string;
+    workspaceId: string;
+    status: string;
+    statusRevision: number | null;
+    columnId: string | null;
+    columnSlug: string | null;
+    columnName: string | null;
+    isFinal: boolean | null;
+  },
+  fallbackCols: readonly FallbackColumnRow[],
+): TaskSyncSnapshot {
+  const fallback = row.columnId
+    ? undefined
+    : fallbackCols.find(
+        (c) => c.projectId === row.projectId && c.slug === row.status,
+      );
+  return {
+    taskId: row.taskId,
+    projectId: row.projectId,
+    workspaceId: row.workspaceId,
+    status: row.status,
+    statusRevision: BigInt(row.statusRevision ?? 0),
+    columnId: row.columnId ?? fallback?.id ?? null,
+    columnSlug: row.columnSlug ?? fallback?.slug ?? row.status,
+    columnName: row.columnName ?? fallback?.name ?? row.status,
+    isFinal: Boolean(row.isFinal ?? fallback?.isFinal ?? false),
+  };
+}
+
+/**
+ * Batch-reads current task status, revision, and resolved column finality for tasks in
+ * `workspaceId` (falling back to `(projectId, slug = task.status)` when `column_id IS NULL`).
+ */
+export async function readTaskSyncSnapshots(
+  workspaceId: string,
+  taskIds: readonly string[],
+): Promise<Map<string, TaskSyncSnapshot>> {
+  const uniqueIds = [...new Set(taskIds.filter(Boolean))].slice(0, 500);
+  const result = new Map<string, TaskSyncSnapshot>();
+  if (!uniqueIds.length) return result;
+
+  const rows = await platformDb
+    .select({
+      taskId: taskTable.id,
+      projectId: taskTable.projectId,
+      workspaceId: projectTable.workspaceId,
+      status: taskTable.status,
+      statusRevision: taskTable.statusRevision,
+      columnId: taskTable.columnId,
+      columnSlug: columnTable.slug,
+      columnName: columnTable.name,
+      isFinal: columnTable.isFinal,
+    })
+    .from(taskTable)
+    .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+    .leftJoin(columnTable, eq(columnTable.id, taskTable.columnId))
+    .where(
+      and(
+        inArray(taskTable.id, uniqueIds),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    )
+    .limit(uniqueIds.length);
+
+  const nullColProjects = [
+    ...new Set(rows.filter((r) => !r.columnId).map((r) => r.projectId)),
+  ];
+  const fallbackCols = await resolveFallbackColumns(nullColProjects);
+
+  for (const row of rows) {
+    result.set(row.taskId, toTaskSyncSnapshot(row, fallbackCols));
+  }
+  return result;
+}
+
+/**
+ * Resolves which supplied native task and project IDs belong to `workspaceId` AND are visible
+ * to `userId` (private projects without a grant are excluded).
+ */
+export async function filterVisibleNativeNodes(
+  workspaceId: string,
+  userId: string,
+  input: { taskIds: readonly string[]; projectIds: readonly string[] },
+): Promise<{ visibleTaskIds: Set<string>; visibleProjectIds: Set<string> }> {
+  const uniqueTasks = [...new Set(input.taskIds.filter(Boolean))].slice(0, 500);
+  const uniqueProjects = [...new Set(input.projectIds.filter(Boolean))].slice(
+    0,
+    500,
+  );
+  if (!uniqueTasks.length && !uniqueProjects.length) {
+    return { visibleTaskIds: new Set(), visibleProjectIds: new Set() };
+  }
+  const openProjects = await listAccessibleProjectIds(
+    platformDb,
+    workspaceId,
+    userId,
+  );
+  const visibleProjectIds = new Set(
+    uniqueProjects.filter((id) => openProjects.has(id)),
+  );
+  const taskRows = uniqueTasks.length
+    ? await platformDb
+        .select({ id: taskTable.id, projectId: taskTable.projectId })
+        .from(taskTable)
+        .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+        .where(
+          and(
+            inArray(taskTable.id, uniqueTasks),
+            eq(projectTable.workspaceId, workspaceId),
+          ),
+        )
+        .limit(uniqueTasks.length)
+    : [];
+  const visibleTaskIds = new Set(
+    taskRows.filter((t) => openProjects.has(t.projectId)).map((t) => t.id),
+  );
+  return { visibleTaskIds, visibleProjectIds };
+}
+
+/** Single-task variant of `readTaskSyncSnapshots` (optionally scoped to `workspaceId`). */
+export async function readTaskSyncSnapshot(
+  taskId: string,
+  workspaceId?: string,
+): Promise<TaskSyncSnapshot | null> {
+  const [row] = await platformDb
+    .select({
+      taskId: taskTable.id,
+      projectId: taskTable.projectId,
+      workspaceId: projectTable.workspaceId,
+      status: taskTable.status,
+      statusRevision: taskTable.statusRevision,
+      columnId: taskTable.columnId,
+      columnSlug: columnTable.slug,
+      columnName: columnTable.name,
+      isFinal: columnTable.isFinal,
+    })
+    .from(taskTable)
+    .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+    .leftJoin(columnTable, eq(columnTable.id, taskTable.columnId))
+    .where(
+      and(
+        eq(taskTable.id, taskId),
+        ...(workspaceId ? [eq(projectTable.workspaceId, workspaceId)] : []),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const fallbackCols = row.columnId
+    ? []
+    : await resolveFallbackColumns([row.projectId]);
+  return toTaskSyncSnapshot(row, fallbackCols);
+}
+
+/** Reads workspaceId and up to 500 task IDs currently in a project column (for `column.finality_changed`). */
+export async function readProjectTasksByColumnSlug(
+  projectId: string,
+  statusSlug: string,
+): Promise<{ workspaceId: string; taskIds: string[] } | null> {
+  const [project] = await platformDb
+    .select({ workspaceId: projectTable.workspaceId })
+    .from(projectTable)
+    .where(eq(projectTable.id, projectId))
+    .limit(1);
+  if (!project) return null;
+  const rows = await platformDb
+    .select({ id: taskTable.id })
+    .from(taskTable)
+    .where(
+      and(eq(taskTable.projectId, projectId), eq(taskTable.status, statusSlug)),
+    )
+    .limit(500);
+  return {
+    workspaceId: project.workspaceId,
+    taskIds: rows.map((r) => r.id),
+  };
+}
+
+/** Resolves a column's slug and finality flag within a workspace project for `quills_to_task` moves. */
+export async function readColumnSlugById(
+  workspaceId: string,
+  projectId: string,
+  columnId: string,
+): Promise<{ slug: string; isFinal: boolean } | null> {
+  const [row] = await platformDb
+    .select({ slug: columnTable.slug, isFinal: columnTable.isFinal })
+    .from(columnTable)
+    .innerJoin(projectTable, eq(projectTable.id, columnTable.projectId))
+    .where(
+      and(
+        eq(columnTable.id, columnId),
+        eq(columnTable.projectId, projectId),
+        eq(projectTable.workspaceId, workspaceId),
+      ),
+    )
+    .limit(1);
+  return row ? { slug: row.slug, isFinal: Boolean(row.isFinal) } : null;
+}
+
+/** Acquires or takes over an expired `public.job_lease` row for single-flight OAuth refresh (#301). */
+export async function acquireMailboxRefreshLease(
+  leaseName: string,
+  owner: string,
+  ttlMs: number,
+): Promise<boolean> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMs);
+  const inserted = await platformDb
+    .insert(jobLeaseTable)
+    .values({ name: leaseName, owner, expiresAt })
+    .onConflictDoNothing()
+    .returning({ name: jobLeaseTable.name });
+  if (inserted.length > 0) return true;
+  const takenOver = await platformDb
+    .update(jobLeaseTable)
+    .set({ owner, expiresAt })
+    .where(
+      and(
+        eq(jobLeaseTable.name, leaseName),
+        or(lt(jobLeaseTable.expiresAt, now), eq(jobLeaseTable.owner, owner)),
+      ),
+    )
+    .returning({ name: jobLeaseTable.name });
+  return takenOver.length > 0;
+}
+
+/** Releases a `public.job_lease` row held by `owner` (#301). */
+export async function releaseMailboxRefreshLease(
+  leaseName: string,
+  owner: string,
+): Promise<void> {
+  await platformDb
+    .delete(jobLeaseTable)
+    .where(
+      and(eq(jobLeaseTable.name, leaseName), eq(jobLeaseTable.owner, owner)),
+    )
+    .catch(() => {});
+}
+
+/** Lists workspaces with due mailbox sync or health sweeps via SECURITY DEFINER RPC (#301). */
+export async function listRunnableMailboxWorkspaces(
+  cursor: string,
+): Promise<string[]> {
+  const page = await platformDb.execute<{ workspace_id: string }>(
+    sql`SELECT workspace_id FROM quills.runnable_mailbox_workspaces(${cursor})`,
+  );
+  return page.rows.map((r) => r.workspace_id);
 }

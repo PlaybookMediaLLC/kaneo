@@ -65,11 +65,11 @@ const webhookRoute = createRoute({
   tags: ["Billing"],
   summary: "Billing webhook",
   description:
-    "Receive a Creem subscription event. Authenticated by signature, not by session, and idempotent per event id.",
+    "Receives a Creem webhook event. Authenticated by the provider's webhook signature, not by a session or API key. Idempotent per event ID: a repeated delivery changes nothing and returns `duplicate: true`. `checkout.completed` links the workspace named in the checkout metadata to its customer, subscription and plan; `subscription.*` events update the status, plan, seats, current period end and cancellation time; other event types are acknowledged without changes.",
   security: [],
   responses: {
     200: jsonResponse("The event was accepted", webhookResultSchema),
-    400: errorResponse("Signature verification failed"),
+    400: errorResponse("The webhook signature is missing or invalid"),
     404: errorResponse("Billing is not enabled on this instance"),
   },
 });
@@ -82,14 +82,16 @@ const getWorkspaceBillingRoute = createRoute({
   tags: ["Billing"],
   summary: "Get workspace billing",
   description:
-    "Get the billing state and entitlement for a workspace. When the instance has no billing configured this reports billingEnabled: false and an always-active entitlement.",
+    "Returns the billing state and entitlement of a workspace. The first read creates the workspace's billing record: a workspace created before the founding cutoff is marked free, and any other workspace starts or inherits its owner's trial. When the instance has no billing configured this reports `billingEnabled: false` and an always-active entitlement. Requires membership in the workspace.",
   request: { params: workspaceIdParam },
   responses: {
     200: jsonResponse(
       "Billing state for the workspace",
       workspaceBillingSchema,
     ),
-    404: errorResponse("Workspace not found"),
+    404: errorResponse(
+      "The workspace does not exist or the current user is not a member",
+    ),
   },
 });
 
@@ -102,7 +104,7 @@ const createCheckoutRoute = createRoute({
   tags: ["Billing"],
   summary: "Create checkout",
   description:
-    "Create a Creem checkout session for a workspace plan and return the URL to redirect the browser to. Workspace owners and admins only.",
+    "Creates a Creem checkout session for a workspace plan and returns the URL to redirect the browser to. After payment, the browser returns to the workspace's billing settings, and the subscription is linked when the `checkout.completed` webhook arrives. A team checkout is priced for the workspace's current billable members, at least one. Requires a signed-in user session (API keys are rejected) and the workspace `owner` or `admin` role. Answers 502 when the billing provider request fails.",
   request: {
     params: workspaceIdParam,
     body: {
@@ -112,9 +114,15 @@ const createCheckoutRoute = createRoute({
   },
   responses: {
     200: jsonResponse("The checkout session", checkoutSchema),
-    400: errorResponse("Invalid plan or interval"),
-    403: errorResponse("Not a workspace owner or admin"),
-    404: errorResponse("Workspace not found"),
+    400: errorResponse(
+      "Invalid body, billing is not enabled, no product is configured for the plan and interval, or the workspace already has an active subscription",
+    ),
+    403: errorResponse(
+      "Not a workspace owner or admin, the request uses an API key instead of a user session, or the workspace is archived",
+    ),
+    404: errorResponse(
+      "The workspace does not exist or the current user is not a member",
+    ),
   },
 });
 
@@ -127,13 +135,17 @@ const createPortalRoute = createRoute({
   tags: ["Billing"],
   summary: "Create portal session",
   description:
-    "Generate a Creem customer portal link for the workspace subscription. Workspace owners and admins only, and only once a billing customer exists.",
+    "Generates a Creem customer portal link where the workspace's subscription and payment details are managed. A billing customer must exist, which the first completed checkout creates. Requires a signed-in user session (API keys are rejected) and the workspace `owner` or `admin` role. Answers 502 when the billing provider request fails.",
   request: { params: workspaceIdParam },
   responses: {
     200: jsonResponse("The portal link", portalSchema),
     400: errorResponse("No billing customer exists for this workspace yet"),
-    403: errorResponse("Not a workspace owner or admin"),
-    404: errorResponse("Workspace not found"),
+    403: errorResponse(
+      "Not a workspace owner or admin, the request uses an API key instead of a user session, or the workspace is archived",
+    ),
+    404: errorResponse(
+      "The workspace does not exist or the current user is not a member",
+    ),
   },
 });
 

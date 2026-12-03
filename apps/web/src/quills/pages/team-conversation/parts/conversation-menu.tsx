@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   CircleSlash,
   EllipsisVertical,
+  Inbox,
+  MailOpen,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -32,6 +34,8 @@ export interface ConversationMenuProps {
   ipBlocked?: boolean | null;
   disabled?: boolean;
   onOfferSolution?: () => void;
+  onMarkUnread?: () => void;
+  onMoveInbox?: () => void;
   onSnooze: () => void;
   /** Reopens a snoozed conversation. */
   onUnsnooze: () => void;
@@ -43,6 +47,56 @@ export interface ConversationMenuProps {
   onUnblock: () => void;
   onBlockIp?: () => void;
   onUnblockIp?: () => void;
+}
+
+function renderBlockMenuItems(
+  props: Pick<
+    ConversationMenuProps,
+    | "blocked"
+    | "ipBlocked"
+    | "onBlock"
+    | "onUnblock"
+    | "onBlockIp"
+    | "onUnblockIp"
+  >,
+  t: (k: string) => string,
+) {
+  return (
+    <>
+      {props.blocked === null ? null : (
+        <>
+          <MenuSeparator />
+          {props.blocked ? (
+            <MenuItem onClick={props.onUnblock}>
+              <CircleSlash aria-hidden="true" />
+              {t("team-conversations.unblock")}
+            </MenuItem>
+          ) : (
+            <MenuItem variant="destructive" onClick={props.onBlock}>
+              <Ban aria-hidden="true" />
+              {t("team-conversations.block")}
+            </MenuItem>
+          )}
+        </>
+      )}
+      {props.ipBlocked === null || props.ipBlocked === undefined ? null : (
+        <>
+          <MenuSeparator />
+          {props.ipBlocked ? (
+            <MenuItem onClick={props.onUnblockIp}>
+              <CircleSlash aria-hidden="true" />
+              {t("team-conversations.unblockIp")}
+            </MenuItem>
+          ) : (
+            <MenuItem variant="destructive" onClick={props.onBlockIp}>
+              <Ban aria-hidden="true" />
+              {t("team-conversations.blockIp")}
+            </MenuItem>
+          )}
+        </>
+      )}
+    </>
+  );
 }
 
 /**
@@ -64,6 +118,18 @@ export function ConversationMenu(props: ConversationMenuProps) {
         <EllipsisVertical aria-hidden="true" />
       </MenuTrigger>
       <MenuPopup align="end">
+        {props.onMarkUnread ? (
+          <MenuItem onClick={props.onMarkUnread}>
+            <MailOpen aria-hidden="true" />
+            {t("team-conversations.mailbox.markUnread")}
+          </MenuItem>
+        ) : null}
+        {props.onMoveInbox ? (
+          <MenuItem onClick={props.onMoveInbox}>
+            <Inbox aria-hidden="true" />
+            {t("team-conversations.mailbox.moveInbox")}
+          </MenuItem>
+        ) : null}
         {props.status === "open" && props.onOfferSolution ? (
           <MenuItem onClick={props.onOfferSolution}>
             <CheckCircle2 aria-hidden="true" />
@@ -104,38 +170,7 @@ export function ConversationMenu(props: ConversationMenuProps) {
             {t("team-conversations.archive")}
           </MenuItem>
         )}
-        {props.blocked === null ? null : (
-          <>
-            <MenuSeparator />
-            {props.blocked ? (
-              <MenuItem onClick={props.onUnblock}>
-                <CircleSlash aria-hidden="true" />
-                {t("team-conversations.unblock")}
-              </MenuItem>
-            ) : (
-              <MenuItem variant="destructive" onClick={props.onBlock}>
-                <Ban aria-hidden="true" />
-                {t("team-conversations.block")}
-              </MenuItem>
-            )}
-          </>
-        )}
-        {props.ipBlocked === null || props.ipBlocked === undefined ? null : (
-          <>
-            <MenuSeparator />
-            {props.ipBlocked ? (
-              <MenuItem onClick={props.onUnblockIp}>
-                <CircleSlash aria-hidden="true" />
-                {t("team-conversations.unblockIp")}
-              </MenuItem>
-            ) : (
-              <MenuItem variant="destructive" onClick={props.onBlockIp}>
-                <Ban aria-hidden="true" />
-                {t("team-conversations.blockIp")}
-              </MenuItem>
-            )}
-          </>
-        )}
+        {renderBlockMenuItems(props, t)}
       </MenuPopup>
     </Menu>
   );

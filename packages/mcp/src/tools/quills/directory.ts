@@ -17,7 +17,7 @@ export function registerQuillsDirectoryTools({
     {
       ...readOnly,
       description:
-        "Find a Quills customer by your host app's externalId (the signed sub of the widget). Returns their principal ID for proxy voting or post attribution.",
+        "Find a Albus customer by your host app's externalId (the signed sub of the widget). Returns their principal ID for proxy voting or post attribution.",
       inputSchema: z.object({
         workspaceId,
         externalId: z.string().trim().min(1).max(255),

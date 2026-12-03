@@ -18,13 +18,37 @@ import { INVITE_TTL_MS, inviteUrl, mintInviteToken } from "./invite-token";
 // quills.mail worker (jobs/fanout.ts), never in the request. No response carries a token hash.
 
 const invite = z.object({
-  id: z.string(),
-  email: z.string(),
-  status: z.enum(["pending", "accepted", "canceled", "expired"]),
-  createdAt: responseTimestamp,
-  lastSentAt: nullableResponseTimestamp,
-  expiresAt: responseTimestamp,
-  acceptedAt: nullableResponseTimestamp,
+  id: z.string().openapi({
+    description: "The invite ID",
+    example: "invite_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  email: z.string().openapi({
+    description: "The invited email address, lowercase",
+    example: "jane@example.com",
+  }),
+  status: z.enum(["pending", "accepted", "canceled", "expired"]).openapi({
+    description:
+      "pending: the invite link works. accepted: the invitee accepted and has portal access. canceled: a teammate canceled it. expired: it passed expiresAt before acceptance.",
+    example: "pending",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the invite was created",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  lastSentAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the invite mail was last queued. Null when it was never sent.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  expiresAt: responseTimestamp.openapi({
+    description:
+      "When the invite links stop working: 30 days after the last send",
+    example: "2026-12-30T14:05:00.000Z",
+  }),
+  acceptedAt: nullableResponseTimestamp.openapi({
+    description: "When the invitee accepted. Null until accepted.",
+    example: null,
+  }),
 });
 const fields = {
   id: portalInvites.id,
@@ -44,10 +68,15 @@ const view = <T extends Row>(row: T) => ({
       ? ("expired" as const)
       : row.status,
 });
-const params = z.object({ inviteId: flexibleToTypeIdSchema("invite") });
+const params = z.object({
+  inviteId: flexibleToTypeIdSchema("invite").openapi({
+    description: "The invite ID",
+    example: "invite_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+});
 const errors = {
-  404: "Invite not found",
-  409: "The invite is no longer pending",
+  404: "No invite with this ID in the workspace",
+  409: "The invite is accepted, canceled or expired",
 };
 
 /** 404 for an invite that does not exist here, 409 for one that is not pending and unexpired. */
@@ -74,15 +103,22 @@ const send = defineQuillsRoute({
   operationId: "sendQuillsPortalInvite",
   summary: "Invite one email address to the portal",
   description:
-    "Gives the address portal access after its owner signs in with an account that has this verified email. It never adds a workspace member. The mail is sent after commit. One address per request; the source's batch of 50 is a client loop.",
+    "Creates a pending invite that gives the address portal access after its owner signs in with an account that has this verified email. It never adds a workspace member. Requires the `manage_settings` permission. Records a `portal.invite_sent` event; the invite mail with a link valid for 30 days is sent by a background job after commit. An expired pending invite for the same address is marked expired first. One address per request.",
   action: "manage_settings",
   body: z.object({
-    email: z.string().trim().toLowerCase().email().max(320),
-    message: z.string().trim().max(500).optional(),
+    email: z.string().trim().toLowerCase().email().max(320).openapi({
+      description: "The address to invite; stored lowercase",
+      example: "jane@example.com",
+    }),
+    message: z.string().trim().max(500).optional().openapi({
+      description:
+        "A personal note for the invite mail. Omitted or empty: no note.",
+      example: "Here is early access to our roadmap.",
+    }),
   }),
   response: invite,
   responseDescription: "The new invite",
-  errors: { 409: "A pending invite exists for this address" },
+  errors: { 409: "A pending, unexpired invite exists for this address" },
   event: (_input, result) => ({
     type: "portal.invite_sent",
     entityType: "portal_invite",
@@ -125,9 +161,12 @@ const list = defineQuillsRoute({
   path: "/portal/invites",
   operationId: "listQuillsPortalInvites",
   summary: "List portal invites",
-  description: "Pending invites first, then the newest. At most 100.",
+  description:
+    "Lists portal invites: pending first, then by last send and creation time, newest first. Returns at most 100; there is no pagination. A pending invite past its expiry is returned as expired. Requires the `manage_settings` permission. Never returns tokens.",
   action: "manage_settings",
-  response: z.object({ invites: z.array(invite) }),
+  response: z.object({
+    invites: z.array(invite).openapi({ description: "Portal invites" }),
+  }),
   responseDescription: "Portal invites",
   handler: async ({ db }) => {
     const rows = await db
@@ -149,7 +188,7 @@ const resend = defineQuillsRoute({
   operationId: "resendQuillsPortalInvite",
   summary: "Send a portal invite again",
   description:
-    "Extends a pending, unexpired invite by 30 days and mails a new link after commit. Earlier links keep working.",
+    "Extends a pending, unexpired invite to 30 days from now and mails a new link after commit. Earlier links keep working. Requires the `manage_settings` permission. Records a `portal.invite_resent` event.",
   action: "manage_settings",
   params,
   response: invite,
@@ -180,7 +219,7 @@ const cancel = defineQuillsRoute({
   operationId: "cancelQuillsPortalInvite",
   summary: "Cancel a pending portal invite",
   description:
-    "Every link of the invite stops working. An accepted invite cannot be canceled here, and the access policy does not override it: to remove an invitee's access, block the person.",
+    "Cancels a pending invite; every link of the invite stops working. An accepted invite cannot be canceled here, and the access policy does not override it: to remove an invitee's access, block the person. Requires the `manage_settings` permission. Records a `portal.invite_canceled` event.",
   action: "manage_settings",
   params,
   response: invite,
@@ -212,10 +251,21 @@ const link = defineQuillsRoute({
   operationId: "createQuillsPortalInviteLink",
   summary: "Create a link for a pending portal invite",
   description:
-    "For a teammate who shares the link by hand. The link expires with the invite and works only for the invited address. Earlier links keep working.",
+    "Mints a new invite link for a teammate who shares it by hand; no mail is sent. The link expires with the invite and works only for the invited address. The newest 20 links of an invite stay valid. Requires the `manage_settings` permission. Records a `portal.invite_link_created` event.",
   action: "manage_settings",
   params,
-  response: z.object({ inviteUrl: z.string(), expiresAt: responseTimestamp }),
+  response: z.object({
+    inviteUrl: z.string().openapi({
+      description:
+        "The portal invite page, with the token in the URL fragment so it never reaches a server log",
+      example:
+        "https://app.example.com/portal/pfh0haxfpzowht3oi213cqos/invite/invite_01m8rxfrbhfzr9r837k90wcggm#token=q8Zt3nV1xW0bR7kL2mP9sD4fG6hJ5cY1aE8uI3oN2tQ",
+    }),
+    expiresAt: responseTimestamp.openapi({
+      description: "When the invite, and so the link, expires",
+      example: "2026-12-30T14:05:00.000Z",
+    }),
+  }),
   responseDescription: "The invite link",
   errors,
   event: ({ params }) => ({

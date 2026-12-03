@@ -29,7 +29,7 @@ WHERE NOT EXISTS (
   AND (i.indpred IS NULL OR pg_get_expr(i.indpred, i.indrelid) = '(' || (SELECT attname FROM pg_attribute WHERE attrelid=fk.conrelid AND attnum=fk.selective[1]) || ' IS NOT NULL)'))
 ORDER BY 1`;
 
-describe.skipIf(!url)("Quills foreign key indexes", () => {
+describe.skipIf(!url)("Albus foreign key indexes", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 2 });
     await h.start(pool, url!);

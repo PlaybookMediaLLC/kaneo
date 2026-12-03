@@ -36,28 +36,84 @@ const MAX_DEPTH = 3;
 
 export const category = z
   .object({
-    id: z.string(),
+    id: z.string().openapi({
+      description: "Category ID",
+      example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
     urlId: z.number().openapi({
       description: "Public numeric ID in help-center URLs. It never changes.",
+      example: 12,
     }),
-    parentId: z.string().nullable(),
-    slug: z.string(),
-    name: z.string(),
-    description: z.string().nullable(),
-    icon: z.string().nullable(),
-    isPublic: z.boolean(),
-    segmentIds: z.array(z.string()),
-    position: z.number(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
-    deletedAt: nullableResponseTimestamp,
+    parentId: z.string().nullable().openapi({
+      description:
+        "ID of the parent category; null for a top-level category. Categories nest at most three levels deep.",
+      example: "kb_category_01jd3m4n5p6q7r8s9t0v1w2x3y",
+    }),
+    slug: z.string().openapi({
+      description:
+        "URL slug, unique among the workspace's categories, deleted ones included",
+      example: "billing",
+    }),
+    name: z.string().openapi({
+      description: "Display name in the default locale",
+      example: "Billing",
+    }),
+    description: z.string().nullable().openapi({
+      description: "Short description in the default locale; null when empty",
+      example: "Invoices, payment methods and plan changes",
+    }),
+    icon: z.string().nullable().openapi({
+      description: "Icon shown with the category, as stored; null when not set",
+    }),
+    isPublic: z.boolean().openapi({
+      description:
+        "Whether visitors can see the category on the public help center. A non-public category and its articles are hidden from public reads.",
+    }),
+    segmentIds: z.array(z.string()).openapi({
+      description:
+        "Customer segments that can see the category publicly. Empty: no segment restriction.",
+      example: ["segment_01jd3p8q2r5s7t9v1w3x5y7z9b"],
+    }),
+    position: z.number().openapi({
+      description: "Sort position among sibling categories, lowest first",
+      example: 0,
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the category was created",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "When the category was last changed",
+      example: "2026-11-20T09:15:42.000Z",
+    }),
+    deletedAt: nullableResponseTimestamp.openapi({
+      description:
+        "When the category was deleted; null for a live category. A deleted category can be restored for 30 days.",
+      example: null,
+    }),
   })
   .openapi("QuillsHelpCenterCategory");
 const counted = category.extend({
-  articleCount: z.number(),
-  publishedArticleCount: z.number(),
-  recursiveArticleCount: z.number(),
-  recursivePublishedArticleCount: z.number(),
+  articleCount: z.number().openapi({
+    description:
+      "Articles filed directly in the category, drafts and scheduled articles included",
+    example: 8,
+  }),
+  publishedArticleCount: z.number().openapi({
+    description:
+      "Articles filed directly in the category that are published now",
+    example: 6,
+  }),
+  recursiveArticleCount: z.number().openapi({
+    description:
+      "Articles in the category and all its descendants, drafts and scheduled articles included",
+    example: 14,
+  }),
+  recursivePublishedArticleCount: z.number().openapi({
+    description:
+      "Articles in the category and all its descendants that are published now",
+    example: 11,
+  }),
 });
 const columns = {
   id: helpCenterCategories.id,
@@ -75,19 +131,56 @@ const columns = {
   deletedAt: helpCenterCategories.deletedAt,
 };
 export const categoryParams = z.object({
-  categoryId: flexibleToTypeIdSchema("kb_category"),
+  categoryId: flexibleToTypeIdSchema("kb_category").openapi({
+    description: "Category ID: a `kb_category_` TypeID or its UUID",
+    example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
 });
 const live = (id: KbCategoryId) =>
   and(eq(helpCenterCategories.id, id), isNull(helpCenterCategories.deletedAt));
 const fields = {
-  name: z.string().trim().min(1).max(200),
-  slug: slug.optional(),
-  description: z.string().trim().max(2000).nullable().optional(),
-  icon: z.string().max(50).nullable().optional(),
-  isPublic: z.boolean().optional(),
-  segmentIds: idList("segment").optional(),
-  position: z.number().int().min(0).max(1000000).optional(),
-  parentId: flexibleToTypeIdSchema("kb_category").nullable().optional(),
+  name: z.string().trim().min(1).max(200).openapi({
+    description: "Display name in the default locale, trimmed",
+    example: "Billing",
+  }),
+  slug: slug.optional().openapi({
+    description:
+      "URL slug. On create, left out: made from the name. A taken slug gets the first free numeric suffix, such as `billing-2`.",
+    example: "billing",
+  }),
+  description: z.string().trim().max(2000).nullable().optional().openapi({
+    description:
+      "Short description in the default locale. Null or an empty string clears it.",
+    example: "Invoices, payment methods and plan changes",
+  }),
+  icon: z.string().max(50).nullable().optional().openapi({
+    description:
+      "Icon shown with the category, up to 50 characters. Null clears it.",
+  }),
+  isPublic: z.boolean().optional().openapi({
+    description:
+      "Whether visitors can see the category on the public help center. On create, defaults to true.",
+  }),
+  segmentIds: idList("segment")
+    .optional()
+    .openapi({
+      description:
+        "Customer segments that can see the category publicly, up to 50 distinct live segment IDs. Empty: no segment restriction. On create, defaults to empty.",
+      example: ["segment_01jd3p8q2r5s7t9v1w3x5y7z9b"],
+    }),
+  position: z.number().int().min(0).max(1000000).optional().openapi({
+    description:
+      "Sort position among sibling categories, lowest first. On create, defaults to 0.",
+    example: 0,
+  }),
+  parentId: flexibleToTypeIdSchema("kb_category")
+    .nullable()
+    .optional()
+    .openapi({
+      description:
+        "ID of a live parent category; null for top level. The tree stays at most three levels deep and a category cannot move under itself or a descendant.",
+      example: "kb_category_01jd3m4n5p6q7r8s9t0v1w2x3y",
+    }),
 };
 const event =
   (
@@ -206,16 +299,27 @@ const listCategories = defineQuillsRoute({
   operationId: "listQuillsHelpCenterCategories",
   summary: "List help-center categories with article counts",
   description:
-    "Live categories, or categories deleted in the last 30 days with `deleted=true`. Counts include draft articles; recursive counts include descendants.",
+    "Lists live categories, or with `deleted=true` the categories deleted in the last 30 days, as a flat list (use `parentId` to build the tree). Sorted by position, then name, then ID, with offset paging. Article counts include drafts and scheduled articles; recursive counts add every descendant, across the whole tree rather than only this page. With `deleted=true`, the counts cover deleted articles. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    deleted: z.enum(["true", "false"]).default("false"),
+    deleted: z.enum(["true", "false"]).default("false").openapi({
+      description:
+        "`true`: list categories deleted in the last 30 days instead of live ones. `false` (default): live categories.",
+    }),
     ...pageQuery,
-    limit: pageQuery.limit.default(100),
+    limit: pageQuery.limit.default(100).openapi({
+      description: "Maximum number of categories to return in the page",
+      example: 100,
+    }),
   }),
   response: z.object({
-    categories: z.array(counted),
-    nextOffset: z.number().nullable(),
+    categories: z.array(counted).openapi({
+      description: "Categories on this page, with article counts",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 100,
+    }),
   }),
   responseDescription: "Categories in position order",
   handler: async ({ db, query }) => {
@@ -275,11 +379,13 @@ const getCategory = defineQuillsRoute({
   path: "/help-center/categories/{categoryId}",
   operationId: "getQuillsHelpCenterCategory",
   summary: "Get a help-center category",
+  description:
+    "Gets one live category with its default-locale name and description. A deleted category is not found. Requires the `quills:read` permission.",
   action: "read",
   params: categoryParams,
   response: category,
   responseDescription: "The category",
-  errors: { 404: "Category not found" },
+  errors: { 404: "Category not found or deleted" },
   handler: ({ db, params }) => categoryById(db, params.categoryId),
 });
 
@@ -289,12 +395,15 @@ const createCategory = defineQuillsRoute({
   operationId: "createQuillsHelpCenterCategory",
   summary: "Create a help-center category",
   description:
-    "Without a slug, the category gets a free slug made from its name. The public URL ID is allocated once and never changes.",
+    "Creates a category, optionally under a parent. Without a slug, the category gets a free slug made from its name; a taken slug gets a numeric suffix. The public URL ID is allocated once and never changes. A placement deeper than three levels is rejected with 400. Records a `help_center.category_created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   body: z.object(fields),
   response: category,
   responseDescription: "The created category",
-  errors: { 404: "Parent category or segment not found", 409: "Slug taken" },
+  errors: {
+    404: "Parent category or a segment not found, or deleted",
+    409: "No free slug was found, or a concurrent create took it",
+  },
   event: event("help_center.category_created"),
   handler: async ({ db, body }) => {
     await requireSegments(db, body.segmentIds);
@@ -328,7 +437,7 @@ const updateCategory = defineQuillsRoute({
   operationId: "updateQuillsHelpCenterCategory",
   summary: "Update or move a help-center category",
   description:
-    "A taken slug gets a numeric suffix. A move keeps the tree at most three levels deep and rejects a cycle.",
+    "Changes the fields that are sent; send at least one. A taken slug gets a numeric suffix. Setting `parentId` moves the category with its descendants; a move that would go deeper than three levels or create a cycle is rejected with 400. Records a `help_center.category_updated` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: categoryParams,
   body: z
@@ -337,8 +446,8 @@ const updateCategory = defineQuillsRoute({
   response: category,
   responseDescription: "The updated category",
   errors: {
-    404: "Category, parent category or segment not found",
-    409: "Slug taken",
+    404: "Category, parent category or a segment not found, or deleted",
+    409: "No free slug was found, or a concurrent update took it",
   },
   event: event("help_center.category_updated"),
   handler: async ({ db, params: { categoryId }, body }) => {
@@ -379,16 +488,29 @@ const deleteCategory = defineQuillsRoute({
   operationId: "deleteQuillsHelpCenterCategory",
   summary: "Delete a help-center category, its descendants and their articles",
   description:
-    "A soft delete: each category and article can be restored for 30 days. Redirect rules that point at them are removed.",
+    "Soft-deletes the category, every live descendant category and every live article in them. Each can be restored for 30 days; restore categories parent first. Redirect rules that point at the deleted categories and articles are removed for good. Records a `help_center.category_deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: categoryParams,
   response: z.object({
-    id: z.string(),
-    categoryIds: z.array(z.string()),
-    articleIds: z.array(z.string()),
+    id: z.string().openapi({
+      description: "ID of the category that was deleted",
+      example: "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    categoryIds: z.array(z.string()).openapi({
+      description:
+        "IDs of every category deleted: the category itself and its descendants",
+      example: [
+        "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        "kb_category_01jd3r6s7t8v9w0x1y2z3a4b5c",
+      ],
+    }),
+    articleIds: z.array(z.string()).openapi({
+      description: "IDs of the live articles deleted with the categories",
+      example: ["article_01jd3t2v4w6x8y0z2a4b6c8d0e"],
+    }),
   }),
   responseDescription: "The deleted category and what it took with it",
-  errors: { 404: "Category not found" },
+  errors: { 404: "Category not found or already deleted" },
   event: event("help_center.category_deleted"),
   handler: async ({ db, params: { categoryId } }) => {
     const tree = await lockTree(db);
@@ -423,14 +545,14 @@ const restoreCategory = defineQuillsRoute({
   operationId: "restoreQuillsHelpCenterCategory",
   summary: "Restore a deleted help-center category",
   description:
-    "Restores the category only, within 30 days of its deletion. Restore a deleted parent first.",
+    "Restores a deleted category within 30 days of its deletion. Only the category itself comes back: its subcategories and articles stay deleted until restored one by one. Restore a deleted parent first; a restore that would make the tree deeper than three levels is rejected with 400. Records a `help_center.category_restored` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: categoryParams,
   response: category,
   responseDescription: "The restored category",
   errors: {
     404: "Category not found",
-    409: "Not deleted, deleted too long ago, or the parent is deleted",
+    409: "The category is not deleted, was deleted more than 30 days ago, or its parent is deleted",
   },
   event: event("help_center.category_restored"),
   handler: async ({ db, params: { categoryId } }) => {
@@ -473,17 +595,36 @@ const reorderCategories = defineQuillsRoute({
   operationId: "reorderQuillsHelpCenterCategories",
   summary: "Reorder the categories under one parent",
   description:
-    "Send every live child of `parentId` (null for top-level categories) once, in the new order. A partial or stale list changes nothing.",
+    "Sets the order of the live children of `parentId` (null for top-level categories). Send each of them once, in the new order; each category's position becomes its index in the list. A partial or stale list changes nothing. Records a `help_center.categories_reordered` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    parentId: flexibleToTypeIdSchema("kb_category").nullable(),
-    categoryIds: orderList("kb_category"),
+    parentId: flexibleToTypeIdSchema("kb_category").nullable().openapi({
+      description:
+        "ID of the live parent whose children are reordered; null for the top-level categories",
+      example: null,
+    }),
+    categoryIds: orderList("kb_category").openapi({
+      description:
+        "Every live child category of `parentId`, each once, first to last (1 to 500 IDs)",
+      example: [
+        "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        "kb_category_01jd3m4n5p6q7r8s9t0v1w2x3y",
+      ],
+    }),
   }),
-  response: z.object({ categoryIds: z.array(z.string()) }),
+  response: z.object({
+    categoryIds: z.array(z.string()).openapi({
+      description: "The category IDs in their new order",
+      example: [
+        "kb_category_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        "kb_category_01jd3m4n5p6q7r8s9t0v1w2x3y",
+      ],
+    }),
+  }),
   responseDescription: "The new order",
   errors: {
-    404: "Category or parent not found",
-    409: "The list is partial or stale",
+    404: "Parent category not found or deleted, or an ID is not a live child of the parent",
+    409: "The list leaves out a live child of the parent",
   },
   event: ({ workspaceId, body }) => ({
     type: "help_center.categories_reordered",

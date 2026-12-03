@@ -36,13 +36,17 @@ const manage = [
   requireWorkspacePermission({ workspace: ["manage_settings"] }),
 ];
 const errors = {
-  400: errorResponse("Invalid rule or workspace label"),
-  403: errorResponse(
-    "No access to the project, or missing required permission",
+  400: errorResponse(
+    "Invalid rule, or the rule selects labels that are not workspace labels (`Select existing labels from this workspace`)",
   ),
-  404: errorResponse("Project, integration, or linked task not found"),
+  403: errorResponse(
+    "No access to the project, missing a required permission, or the project moved to another workspace during the request",
+  ),
+  404: errorResponse(
+    "Project not found, no integration for this provider (`Integration not found`), or the issue link was not found (`Linked task not found`)",
+  ),
   409: errorResponse(
-    "Configuration, impact or comparison changed; review again",
+    "The stored sync rules are invalid, or the configuration, impact or comparison changed; preview or review again",
   ),
 };
 const path = "/project/{projectId}/{provider}";
@@ -58,11 +62,17 @@ const getRoute = createRoute({
   tags: ["Integration sync"],
   summary: "Get sync rules and current task scope",
   description:
-    "Workspace members with project and task read permissions can inspect saved rules. Rules remain active when advanced mode is hidden. Paused issue links are preserved; eligible paused tasks require review before resuming.",
+    "Returns the integration's saved label rules and the tasks they currently affect, with a `previewToken` for saving the same rules. `pausedTasks` is paged 25 at a time with the `after` cursor. Rules remain active when advanced mode is hidden. Paused issue links are preserved; eligible paused tasks require review before resuming. Requires access to the project and the `project:read` and `task:read` workspace permissions.",
   middleware: access,
   request: {
     params: syncParams,
-    query: z.object({ after: z.string().optional() }),
+    query: z.object({
+      after: z.string().optional().openapi({
+        description:
+          "Cursor for the next page of `pausedTasks`: the `pausedNextCursor` from the previous response. Only tasks with a greater ID are returned. Omit it for the first page.",
+        example: "p15q5mwm4dm31qgfyrygj35y",
+      }),
+    }),
   },
   responses: {
     200: jsonResponse("Saved rules and scope", syncPreviewSchema),
@@ -76,7 +86,7 @@ const previewRoute = createRoute({
   tags: ["Integration sync"],
   summary: "Preview a sync rule change",
   description:
-    "Returns matching tasks, new exports, paused links and a token bound to the current integration and impact. Outgoing labels are workspace label IDs; incoming labels are exact repository label names.",
+    "Returns the impact of new label rules without saving them: matching tasks, new exports, paused links (first page only) and a token bound to the current integration and impact. Outgoing labels are workspace label IDs; incoming labels are exact repository label names. Requires access to the project and the `project:read`, `task:read` and `workspace:manage_settings` workspace permissions.",
   middleware: manage,
   request: { params: syncParams, body: body(rulesBody) },
   responses: {
@@ -91,7 +101,7 @@ const saveRoute = createRoute({
   tags: ["Integration sync"],
   summary: "Apply a previewed sync rule",
   description:
-    "Save shared integration rules only if the preview is still current. Excluded links are paused, never deleted. Newly matching unlinked tasks are exported through the integration event path. Paused links require explicit review to resume.",
+    "Saves label rules only if `previewToken` still matches the current integration and impact. Excluded links are paused, never deleted. Newly matching unlinked tasks are exported through the integration event path. Paused links require explicit review to resume. Publishes `integration.sync_rules_changed` and `project.updated` events and returns the saved rules with their current scope. Requires access to the project and the `project:read`, `task:read` and `workspace:manage_settings` workspace permissions.",
   middleware: manage,
   request: { params: syncParams, body: body(saveRulesBody) },
   responses: {
@@ -105,6 +115,8 @@ const reviewRoute = createRoute({
   operationId: "reviewIntegrationSyncResume",
   tags: ["Integration sync"],
   summary: "Compare a paused task with its external issue",
+  description:
+    "Reads the external issue from the provider and returns its title, description and open or closed state next to the task's, with a comparison `token` for resuming. Nothing is changed. The integration must be on, the link paused and the task matching the current outgoing rule. Requires access to the project and the `project:read`, `task:read` and `workspace:manage_settings` workspace permissions.",
   middleware: manage,
   request: { params: resumeParams },
   responses: {
@@ -113,7 +125,12 @@ const reviewRoute = createRoute({
       resumePreviewSchema,
     ),
     ...errors,
-    502: errorResponse("External issue unavailable; sync remains paused"),
+    409: errorResponse(
+      "The integration is off, the link is not paused, or the task does not match the current rule; or the stored sync rules are invalid",
+    ),
+    502: errorResponse(
+      "External issue could not be read from the provider; sync remains paused",
+    ),
   },
 });
 const resumeRoute = createRoute({
@@ -123,17 +140,27 @@ const resumeRoute = createRoute({
   tags: ["Integration sync"],
   summary: "Resume a reviewed issue link",
   description: brandText(
-    "Explicitly choose the current Kaneo or repository title, description and open/closed state. Existing links are reused; historical comments are not replayed. The task must still match its outgoing rule. A changed comparison requires another review.",
+    "Resumes sync for a reviewed issue link. Explicitly choose the current Kaneo or repository title, description and open/closed state with `source`. Existing links are reused; historical comments are not replayed. The task must still match its outgoing rule. A changed comparison requires another review. Afterwards the issue is read again to confirm the values; if that fails, the link is paused again and an error is returned. Publishes `task.updated` and `project.updated` events. Requires access to the project and the `project:read`, `task:read`, `task:update` and `workspace:manage_settings` workspace permissions.",
   ),
   middleware: [...manage, requireWorkspacePermission({ task: ["update"] })],
   request: { params: resumeParams, body: body(resumeBody) },
   responses: {
-    200: jsonResponse("Sync resumed", z.object({ success: z.boolean() })),
+    200: jsonResponse(
+      "Sync resumed",
+      z.object({
+        success: z.boolean().openapi({
+          description: "Always `true` when sync was resumed.",
+          example: true,
+        }),
+      }),
+    ),
     ...errors,
     409: errorResponse(
-      "Comparison changed or synchronization is busy; review or retry",
+      "Comparison changed, the issue changed while resuming, no matching open or final column exists, or synchronization is busy; review or retry",
     ),
-    502: errorResponse("External issue unavailable; sync remains paused"),
+    502: errorResponse(
+      "External issue could not be read, updated or verified; sync remains paused",
+    ),
   },
 });
 

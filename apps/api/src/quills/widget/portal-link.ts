@@ -25,20 +25,24 @@ const portalLink = defineQuillsRoute({
   operationId: "sendQuillsWidgetPortalLink",
   summary: "Mail the identified visitor a sign-in link to the portal",
   description:
-    "Sends the instance's sign-in link to the email of the visitor that the host app identified. The link works once, expires after 5 minutes and opens the portal's My feedback page signed in. For the next 15 minutes, the portal asks a signed-in account with that verified address to confirm linking this widget profile (GET, POST and DELETE /portal/widget-link). A used or expired link opens the sign-in page with the error. With registration closed, only an address that has an account gets the mail, and delivery is if_account. 403 for an anonymous visitor, or when the instance cannot mail a sign-in link (no mail delivery, login form off, captcha on); 404 while the portal is closed.",
+    "Sends the instance's sign-in link to the email of the visitor that the host app identified. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. The link works once, expires after 5 minutes and opens the portal's My feedback page signed in. For the next 15 minutes, the portal asks a signed-in account with that verified address to confirm linking this widget profile (GET, POST and DELETE /portal/widget-link). A used or expired link opens the sign-in page with the error. With registration closed, only an address that has an account gets the mail, and delivery is if_account. 403 for an anonymous visitor, or when the instance cannot mail a sign-in link (no mail delivery, login form off, captcha on); 404 while the portal is closed. Records no event. Limited to 10 attempts per client IP and workspace per 15 minutes.",
   action: "create",
   rateLimit: { limit: 10, windowSeconds: 15 * 60 },
   response: z.object({
-    sent: z.boolean(),
+    sent: z.boolean().openapi({
+      description: "Always true: the link was handed to mail delivery",
+      example: true,
+    }),
     delivery: z.enum(["sent", "if_account"]).openapi({
       description:
         "sent: the instance mails any address. if_account: registration is closed, so it mails only an address that has an account; the API never says which, so the visitor is told so.",
+      example: "sent",
     }),
   }),
   responseDescription:
     "The sign-in link was handed to the instance's mail delivery",
   errors: {
-    403: "Anonymous visitor, blocked person, or the instance cannot send a sign-in link",
+    403: "The visitor is anonymous or has no email from identify, the person is blocked, or the instance cannot send a sign-in link",
   },
   event: {
     none: "A pending link request in kv_store (15 minutes) and the sign-in mail; no customer record changes",

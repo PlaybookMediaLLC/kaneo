@@ -85,7 +85,7 @@ const getGenericWebhookIntegrationRoute = createRoute({
   tags: ["Generic Webhook"],
   summary: "Get webhook integration",
   description:
-    "Get the outgoing webhook integration for a project, or null when none is configured.",
+    "Returns the project's outgoing webhook integration, or `null` when none is configured. Requires access to the project and the `project:read` workspace permission.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["read"] }),
@@ -93,11 +93,11 @@ const getGenericWebhookIntegrationRoute = createRoute({
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse(
-      "Webhook integration details, or null",
+      "The webhook integration, or null when the project has none",
       genericWebhookIntegrationSchema.nullable(),
     ),
     403: errorResponse(
-      "No access to the project, or missing project:read permission",
+      "No access to the project, or missing the `project:read` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -110,7 +110,7 @@ const createGenericWebhookIntegrationRoute = createRoute({
   tags: ["Generic Webhook"],
   summary: "Create webhook integration",
   description: brandText(
-    "Create or replace the outgoing webhook for a project. Kaneo POSTs the selected task events to this URL, signed with the secret when one is set.",
+    "Creates the project's outgoing webhook, or replaces it when one exists. A replace overwrites the URL, secret, event toggles and reminder lead time and turns the webhook back on. Kaneo POSTs the selected task events to this URL, signed with the secret when one is set. The URL's host is checked but the URL is not called, so delivery failures show up only when an event is sent. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   ),
   middleware: manageAccess,
   request: {
@@ -125,9 +125,11 @@ const createGenericWebhookIntegrationRoute = createRoute({
       "The stored integration",
       genericWebhookIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The webhook URL failed validation"),
+    400: errorResponse(
+      "The webhook URL is not an http or https URL, its host could not be resolved, or it resolves to a non-routable address",
+    ),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
     404: errorResponse("Project not found"),
   },
@@ -140,7 +142,7 @@ const updateGenericWebhookIntegrationRoute = createRoute({
   tags: ["Generic Webhook"],
   summary: "Update webhook integration",
   description:
-    "Update the outgoing webhook. Omitted fields keep their current value, event toggles merge into the existing set, and a null secret clears it.",
+    "Updates the project's outgoing webhook. Omitted fields keep their current value, event toggles merge into the existing set, and a null secret clears it. The resulting settings are validated as a whole, including the destination check on the URL. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: {
     params: projectIdParam,
@@ -154,11 +156,15 @@ const updateGenericWebhookIntegrationRoute = createRoute({
       "The updated integration",
       genericWebhookIntegrationSchema.nullable(),
     ),
-    400: errorResponse("The resulting config failed validation"),
-    403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+    400: errorResponse(
+      "The resulting URL is not an http or https URL, its host could not be resolved, or it resolves to a non-routable address",
     ),
-    404: errorResponse("Project or webhook integration not found"),
+    403: errorResponse(
+      "No access to the project, or missing the `workspace:manage_settings` permission",
+    ),
+    404: errorResponse(
+      "Project not found, or the project has no outgoing webhook (`Generic webhook integration not found`)",
+    ),
   },
 });
 
@@ -168,15 +174,18 @@ const deleteGenericWebhookIntegrationRoute = createRoute({
   path: "/project/{projectId}",
   tags: ["Generic Webhook"],
   summary: "Delete webhook integration",
-  description: "Remove the outgoing webhook from a project.",
+  description:
+    "Deletes the project's outgoing webhook and its settings. No further events are delivered. Requires access to the project and the `workspace:manage_settings` workspace permission.",
   middleware: manageAccess,
   request: { params: projectIdParam },
   responses: {
     200: jsonResponse("The integration was removed", deletedSchema),
     403: errorResponse(
-      "No access to the project, or missing workspace:manage_settings",
+      "No access to the project, or missing the `workspace:manage_settings` permission",
     ),
-    404: errorResponse("Project or webhook integration not found"),
+    404: errorResponse(
+      "Project not found, or the project has no outgoing webhook (`Generic webhook integration not found`)",
+    ),
   },
 });
 

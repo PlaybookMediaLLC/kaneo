@@ -18,7 +18,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let navigation = app.clone();
     let popups = app.clone();
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        .title("Quills")
+        .title("Albus")
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         .visible(false)

@@ -81,6 +81,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/assistant/web-sources",
   },
   {
+    operationId: "adminDisconnectQuillsMailbox",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/{mailboxId}/admin-disconnect",
+  },
+  {
     operationId: "answerQuillsKnowledgeSuggestion",
     method: "POST",
     path: "/api/quills/{workspaceId}/assistant/knowledge-suggestions/{suggestionId}/answer",
@@ -266,6 +271,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/signed/oauth/connectors/{connectorId}/callback",
   },
   {
+    operationId: "completeQuillsMailboxOAuthCallback",
+    method: "GET",
+    path: "/api/quills-public/signed/signed/mailboxes/{provider}/callback",
+  },
+  {
     operationId: "completeQuillsOAuthConnect",
     method: "GET",
     path: "/api/quills-public/signed/oauth/{type}/callback",
@@ -299,6 +309,11 @@ export const quillsOperationRoutes = [
     operationId: "confirmQuillsWidgetFeedbackCard",
     method: "PUT",
     path: "/api/quills-public/{workspace}/widget/conversations/{conversationId}/messages/{messageId}/feedback-card",
+  },
+  {
+    operationId: "connectQuillsImapMailbox",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/imap",
   },
   {
     operationId: "createQuillsAdminAssistantCopilot",
@@ -696,6 +711,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/automation/workflows",
   },
   {
+    operationId: "createQuillsWorkItemLink",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/work-item-links",
+  },
+  {
     operationId: "decideQuillsAssistantAction",
     method: "POST",
     path: "/api/quills/{workspaceId}/assistant/pending-actions/{actionId}/decision",
@@ -774,6 +794,11 @@ export const quillsOperationRoutes = [
     operationId: "deleteQuillsConnector",
     method: "DELETE",
     path: "/api/quills/{workspaceId}/assistant/connectors/{connectorId}",
+  },
+  {
+    operationId: "deleteQuillsConversationDraft",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/drafts",
   },
   {
     operationId: "deleteQuillsConversationMessage",
@@ -1031,6 +1056,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/automation/workflows/{workflowId}",
   },
   {
+    operationId: "deleteQuillsWorkItemLink",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/work-item-links/{linkId}",
+  },
+  {
     operationId: "disableQuillsHelpCenterLocale",
     method: "DELETE",
     path: "/api/quills/{workspaceId}/help-center/settings/locales",
@@ -1044,6 +1074,11 @@ export const quillsOperationRoutes = [
     operationId: "discardQuillsPortalFile",
     method: "DELETE",
     path: "/api/quills-public/{workspace}/portal/files/{fileId}",
+  },
+  {
+    operationId: "disconnectQuillsMailbox",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/{mailboxId}/disconnect",
   },
   {
     operationId: "dismissQuillsAssistantDraft",
@@ -1336,6 +1371,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/assistant-activity",
   },
   {
+    operationId: "getQuillsConversationDraft",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/drafts",
+  },
+  {
     operationId: "getQuillsConversationIpBlock",
     method: "GET",
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/ip-block",
@@ -1344,6 +1384,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsConversationLinkedTicket",
     method: "GET",
     path: "/api/quills-public/{workspace}/support/conversations/{conversationId}/ticket",
+  },
+  {
+    operationId: "getQuillsConversationMessageRaw",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/conversation-messages/{messageId}/raw",
   },
   {
     operationId: "getQuillsConversationPresence",
@@ -1699,6 +1744,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsProfileTeamContext",
     method: "GET",
     path: "/api/quills/{workspaceId}/profiles/{principalId}/team-context",
+  },
+  {
+    operationId: "getQuillsProjectStatusMap",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/projects/{projectId}/status-map",
   },
   {
     operationId: "getQuillsPublicChangelogFeed",
@@ -2346,6 +2396,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/conversations",
   },
   {
+    operationId: "listQuillsConversationShares",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/shares",
+  },
+  {
     operationId: "listQuillsConversationTags",
     method: "GET",
     path: "/api/quills/{workspaceId}/conversation-tags",
@@ -2516,6 +2571,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/macros",
   },
   {
+    operationId: "listQuillsMailboxes",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/mailboxes",
+  },
+  {
     operationId: "listQuillsMentionSuggestions",
     method: "GET",
     path: "/api/quills/{workspaceId}/mentions/suggest",
@@ -2544,6 +2604,11 @@ export const quillsOperationRoutes = [
     operationId: "listQuillsNotifications",
     method: "GET",
     path: "/api/quills/{workspaceId}/notifications",
+  },
+  {
+    operationId: "listQuillsOffboardingMailboxes",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/mailboxes/offboarding",
   },
   {
     operationId: "listQuillsPendingModeration",
@@ -2796,6 +2861,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/surveys",
   },
   {
+    operationId: "listQuillsSyncLedger",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/sync-ledger",
+  },
+  {
     operationId: "listQuillsTags",
     method: "GET",
     path: "/api/quills/{workspaceId}/tags",
@@ -2986,6 +3056,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/automation/workflows/{workflowId}/versions",
   },
   {
+    operationId: "listQuillsWorkItemLinks",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/work-item-links",
+  },
+  {
     operationId: "lookupQuillsWebsiteBranding",
     method: "POST",
     path: "/api/quills/{workspaceId}/settings/website-branding/lookup",
@@ -3091,6 +3166,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/settings/widget/install-code",
   },
   {
+    operationId: "moveQuillsConversationFolder",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/move",
+  },
+  {
     operationId: "muteQuillsTicket",
     method: "PUT",
     path: "/api/quills/{workspaceId}/tickets/{ticketId}/mute",
@@ -3176,6 +3256,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/automation/workflows/{workflowId}/publish",
   },
   {
+    operationId: "putQuillsProjectStatusMap",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/projects/{projectId}/status-map",
+  },
+  {
     operationId: "readQuillsTogether",
     method: "POST",
     path: "/api/quills/{workspaceId}/read-batch",
@@ -3209,6 +3294,11 @@ export const quillsOperationRoutes = [
     operationId: "receiveQuillsIntegrationWebhook",
     method: "POST",
     path: "/api/quills-public/signed/integrations/{type}/{integrationId}/webhook",
+  },
+  {
+    operationId: "reconnectQuillsMailbox",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/{mailboxId}/reconnect",
   },
   {
     operationId: "recordQuillsCopilotEvent",
@@ -3451,6 +3541,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/tickets/{ticketId}/reply",
   },
   {
+    operationId: "reprocessQuillsConversationMessage",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/conversation-messages/{messageId}/reprocess",
+  },
+  {
     operationId: "requestQuillsArticleTranslation",
     method: "POST",
     path: "/api/quills/{workspaceId}/help-center/articles/{articleId}/auto-translate",
@@ -3571,6 +3666,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/{workspace}/widget/resume",
   },
   {
+    operationId: "retryQuillsConversationMessageSend",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/messages/{messageId}/retry",
+  },
+  {
     operationId: "retryQuillsGitHubAgentMessage",
     method: "POST",
     path: "/api/quills/{workspaceId}/conversation-messages/{messageId}/github-retry",
@@ -3599,6 +3699,11 @@ export const quillsOperationRoutes = [
     operationId: "revokeQuillsAccessLink",
     method: "POST",
     path: "/api/quills/{workspaceId}/access-links/{linkId}/revoke",
+  },
+  {
+    operationId: "revokeQuillsConversationShare",
+    method: "DELETE",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/shares/{shareId}",
   },
   {
     operationId: "revokeQuillsWidgetSession",
@@ -3634,6 +3739,11 @@ export const quillsOperationRoutes = [
     operationId: "saveQuillsChangelogTranslation",
     method: "PUT",
     path: "/api/quills/{workspaceId}/changelog/{entryId}/translations",
+  },
+  {
+    operationId: "saveQuillsConversationDraft",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/drafts",
   },
   {
     operationId: "saveQuillsCustomerAvatar",
@@ -4156,6 +4266,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/automation/settings/close-spam",
   },
   {
+    operationId: "shareQuillsConversation",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/shares",
+  },
+  {
     operationId: "shareQuillsPost",
     method: "POST",
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/share-post",
@@ -4164,6 +4279,11 @@ export const quillsOperationRoutes = [
     operationId: "snoozeQuillsConversation",
     method: "POST",
     path: "/api/quills/{workspaceId}/conversations/{conversationId}/snooze",
+  },
+  {
+    operationId: "starQuillsConversation",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/conversations/{conversationId}/star",
   },
   {
     operationId: "startQuillsAgentConversation",
@@ -4224,6 +4344,11 @@ export const quillsOperationRoutes = [
     operationId: "startQuillsLinearOAuthConnect",
     method: "GET",
     path: "/api/quills/{workspaceId}/oauth/linear/connect",
+  },
+  {
+    operationId: "startQuillsMailboxOAuth",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/oauth/start",
   },
   {
     operationId: "startQuillsMondayOAuthConnect",
@@ -4364,6 +4489,11 @@ export const quillsOperationRoutes = [
     operationId: "translateQuillsPortalContent",
     method: "POST",
     path: "/api/quills-public/{workspace}/portal/translations",
+  },
+  {
+    operationId: "triggerQuillsMailboxSync",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/mailboxes/{mailboxId}/sync",
   },
   {
     operationId: "triggerQuillsTaskAgentIntake",
@@ -4676,6 +4806,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/macros/{macroId}",
   },
   {
+    operationId: "updateQuillsMailbox",
+    method: "PATCH",
+    path: "/api/quills/{workspaceId}/mailboxes/{mailboxId}",
+  },
+  {
     operationId: "updateQuillsNotificationChannel",
     method: "PATCH",
     path: "/api/quills/{workspaceId}/integrations/{integrationId}/channels/{channel}",
@@ -4834,6 +4969,11 @@ export const quillsOperationRoutes = [
     operationId: "updateQuillsWorkflow",
     method: "PATCH",
     path: "/api/quills/{workspaceId}/automation/workflows/{workflowId}",
+  },
+  {
+    operationId: "updateQuillsWorkItemLink",
+    method: "PATCH",
+    path: "/api/quills/{workspaceId}/work-item-links/{linkId}",
   },
   {
     operationId: "uploadQuillsAssistantDocument",

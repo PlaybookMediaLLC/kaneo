@@ -24,7 +24,12 @@ const csvTypes = new Set([
   "application/csv",
   "application/vnd.ms-excel",
 ]);
-const runParams = z.object({ runId: flexibleToTypeIdSchema("import_run") });
+const runParams = z.object({
+  runId: flexibleToTypeIdSchema("import_run").openapi({
+    description: "The import run ID.",
+    example: "import_run_01m8rxfrbhfzr9r83a29m5ke14",
+  }),
+});
 
 const createRun = defineQuillsRoute({
   method: "post",
@@ -32,7 +37,7 @@ const createRun = defineQuillsRoute({
   operationId: "createQuillsImport",
   summary: "Start a post CSV import run",
   description:
-    "Upload the CSV with a URL from POST /files/uploads (purpose `file`), then start the run. Columns: `title` (required), and `content`, `status`, `tags`, `board`, `author_email`, `author_name`, `created_at` and `source_id`. Headers match case and spacing aside, and the common names of other feedback tools' exports also match (for example `Post Title`, `Details`, `Description`, `Post Status`, `Email`, `Created`, `URL`), so such an export imports as it is. Their status words (for example `shipped`, `declined`, `in development`) map to the default status of the same meaning, and a date and time without a zone is read as UTC. Vote counts are not imported. Rows without `board` go to `boardId`. The job checks every row first: one invalid row fails the run with an error report and imports nothing. A row whose `source_id` an earlier import created is skipped.",
+    "Upload the CSV with a URL from POST /files/uploads (purpose `file`), then start the run. Columns: `title` (required), and `content`, `status`, `tags`, `board`, `author_email`, `author_name`, `created_at` and `source_id`. Headers match case and spacing aside, and the common names of other feedback tools' exports also match (for example `Post Title`, `Details`, `Description`, `Post Status`, `Email`, `Created`, `URL`), so such an export imports as it is. Their status words (for example `shipped`, `declined`, `in development`) map to the default status of the same meaning, and a date and time without a zone is read as UTC. Vote counts are not imported. Rows without `board` go to `boardId`. The job checks every row first: one invalid row fails the run with an error report and imports nothing. A row whose `source_id` an earlier import created is skipped. Records an `import.requested` event; a background job imports the file after commit. Poll `getQuillsImportRuns` for the outcome. The file must be a CSV of at most 10 MB. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: uploadedObject.extend({
     name: z
@@ -40,18 +45,37 @@ const createRun = defineQuillsRoute({
       .trim()
       .min(1)
       .max(255)
-      .regex(/^[^\\/\p{Cc}]+$/u, "Invalid file name"),
-    boardId: flexibleToTypeIdSchema("board"),
+      .regex(/^[^\\/\p{Cc}]+$/u, "Invalid file name")
+      .openapi({
+        description:
+          "The file name to show in the run history. It must not contain slashes or control characters.",
+        example: "feedback-export.csv",
+      }),
+    boardId: flexibleToTypeIdSchema("board").openapi({
+      description:
+        "The board that receives rows without a `board` column value. The caller must be able to see it.",
+      example: "board_01m8rxfrbhfzr9r83a29m5ke14",
+    }),
   }),
   response: z.object({
-    runId: z.string(),
-    status: z.enum(importRuns.status.enumValues),
-    fileId: z.string(),
+    runId: z.string().openapi({
+      description: "The new import run's ID.",
+      example: "import_run_01m8rxfrbhfzr9r83a29m5ke14",
+    }),
+    status: z.enum(importRuns.status.enumValues).openapi({
+      description: "The run's status: `pending` until the job picks it up.",
+      example: "pending",
+    }),
+    fileId: z.string().openapi({
+      description:
+        "The ID of the file record that keeps the upload until the job has read it. It does not appear in file lists.",
+      example: "file_01m8rxfrbhfzr9r83t8d2n37cb",
+    }),
   }),
   responseDescription: "The queued run",
   errors: {
-    404: "Upload or board not found",
-    409: "This upload is already registered",
+    404: "The upload was not found in storage, or the board does not exist or the caller cannot see it",
+    409: "This upload is already registered to a file",
   },
   load: async ({ body, workspaceId, userId }) => {
     if (!csvTypes.has(body.contentType) || body.size > MAX_IMPORT_BYTES)
@@ -111,11 +135,13 @@ const getRun = defineQuillsRoute({
   path: "/transfer/import-runs/{runId}",
   operationId: "getQuillsImportRuns",
   summary: "Get an import run with its totals and error report",
+  description:
+    "Returns one import run of the workspace with its row counts and error report. Poll it after `createQuillsImport` until `status` is `completed` or `failed`. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: runParams,
   response: importRunItem,
   responseDescription: "Import run",
-  errors: { 404: "Import run not found" },
+  errors: { 404: "No import run with this ID exists in this workspace" },
   handler: async ({ db, params }) => {
     const [run] = await db
       .select(importRunFields)

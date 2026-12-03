@@ -18,15 +18,42 @@ import { workspaceIdParam } from "./schema";
 
 const oidcMappingSchema = z
   .object({
-    id: z.string(),
-    workspaceId: z.string(),
-    groupName: z.string(),
-    role: z.string(),
-    priority: z.number().int(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
+    id: z.string().openapi({
+      description: "ID of the mapping.",
+      example: "kz3m0x8q2v7d1c4b9n6w5r0t",
+    }),
+    workspaceId: z.string().openapi({
+      description: "ID of the workspace the mapping belongs to.",
+      example: "cfklow33tpuxgpxko9nxqllg",
+    }),
+    groupName: z.string().openapi({
+      description:
+        "Name of the OIDC group, as sent by the identity provider. Unique within the workspace.",
+      example: "engineering",
+    }),
+    role: z.string().openapi({
+      description:
+        "Workspace role mapped to the group: a built-in role (owner, admin, member, viewer) or the name of a custom role, stored as given.",
+      example: "admin",
+    }),
+    priority: z.number().int().openapi({
+      description:
+        "Priority of the mapping, from 0 to 1000. Mappings are listed from highest to lowest priority.",
+      example: 10,
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the mapping was created, in UTC.",
+      example: "2026-11-02T14:05:00.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description: "Time the mapping was last changed, in UTC.",
+      example: "2026-11-20T09:30:00.000Z",
+    }),
   })
-  .openapi("OidcGroupRoleMapping");
+  .openapi("OidcGroupRoleMapping", {
+    description:
+      "A rule that maps an OIDC group from the identity provider to a workspace role.",
+  });
 
 const listMappingsRoute = createRoute({
   method: "get",
@@ -34,6 +61,8 @@ const listMappingsRoute = createRoute({
   path: "/{workspaceId}/oidc-group-mappings",
   tags: ["Workspaces"],
   summary: "List OIDC group-to-role mappings for this workspace",
+  description:
+    "Lists the workspace's OIDC group-to-role mappings, sorted by priority from highest to lowest. The list is not paginated. Requires the `workspace:read` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ workspace: ["read"] }),
@@ -42,9 +71,17 @@ const listMappingsRoute = createRoute({
   responses: {
     200: jsonResponse(
       "OIDC group mappings",
-      z.object({ items: z.array(oidcMappingSchema) }),
+      z.object({
+        items: z.array(oidcMappingSchema).openapi({
+          description:
+            "The workspace's mappings, sorted by priority from highest to lowest.",
+        }),
+      }),
     ),
-    403: errorResponse("Missing workspace:read permission"),
+    403: errorResponse(
+      "Missing the `workspace:read` permission, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+    ),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 
@@ -54,6 +91,8 @@ const upsertMappingRoute = createRoute({
   path: "/{workspaceId}/oidc-group-mappings",
   tags: ["Workspaces"],
   summary: "Create or update an OIDC group-to-role mapping for this workspace",
+  description:
+    "Creates a mapping for an OIDC group, or, when the workspace already has a mapping with exactly the same group name, replaces its role and priority. The role is stored as given and is not checked against the workspace's roles. Requires the `workspace:update` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ workspace: ["update"] }),
@@ -64,9 +103,21 @@ const upsertMappingRoute = createRoute({
       content: {
         "application/json": {
           schema: z.object({
-            groupName: z.string().trim().min(1).max(200),
-            role: z.string().trim().min(1).max(100),
-            priority: z.number().int().min(0).max(1000).default(0),
+            groupName: z.string().trim().min(1).max(200).openapi({
+              description:
+                "Name of the OIDC group, as sent by the identity provider, from 1 to 200 characters after surrounding spaces are removed. Identifies the mapping to create or replace.",
+              example: "engineering",
+            }),
+            role: z.string().trim().min(1).max(100).openapi({
+              description:
+                "Workspace role to map the group to, from 1 to 100 characters after surrounding spaces are removed: a built-in role (owner, admin, member, viewer) or the name of a custom role.",
+              example: "admin",
+            }),
+            priority: z.number().int().min(0).max(1000).default(0).openapi({
+              description:
+                "Priority of the mapping, an integer from 0 to 1000. Defaults to 0.",
+              example: 10,
+            }),
           }),
         },
       },
@@ -76,9 +127,12 @@ const upsertMappingRoute = createRoute({
   responses: {
     200: jsonResponse("Saved OIDC group mapping", oidcMappingSchema),
     400: errorResponse(
-      "Invalid role: owner and comma-separated roles cannot be mapped via OIDC",
+      "Invalid body, or an invalid role: owner and comma-separated roles cannot be mapped via OIDC",
     ),
-    403: errorResponse("Missing workspace:update permission"),
+    403: errorResponse(
+      "Missing the `workspace:update` permission, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+    ),
+    404: errorResponse("Workspace not found or the caller is not a member"),
   },
 });
 
@@ -88,19 +142,36 @@ const deleteMappingRoute = createRoute({
   path: "/{workspaceId}/oidc-group-mappings/{mappingId}",
   tags: ["Workspaces"],
   summary: "Delete an OIDC group-to-role mapping",
+  description:
+    "Deletes one of the workspace's OIDC group-to-role mappings and returns its ID. Requires the `workspace:update` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ workspace: ["update"] }),
   ] as const,
   request: {
     params: workspaceIdParam.extend({
-      mappingId: z.string().min(1).max(100),
+      mappingId: z.string().min(1).max(100).openapi({
+        description: "ID of the mapping to delete.",
+        example: "kz3m0x8q2v7d1c4b9n6w5r0t",
+      }),
     }),
   },
   responses: {
-    200: jsonResponse("Deleted mapping ID", z.object({ id: z.string() })),
-    403: errorResponse("Missing workspace:update permission"),
-    404: errorResponse("Mapping not found"),
+    200: jsonResponse(
+      "Deleted mapping ID",
+      z.object({
+        id: z.string().openapi({
+          description: "ID of the deleted mapping.",
+          example: "kz3m0x8q2v7d1c4b9n6w5r0t",
+        }),
+      }),
+    ),
+    403: errorResponse(
+      "Missing the `workspace:update` permission, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+    ),
+    404: errorResponse(
+      "Mapping not found in this workspace, or workspace not found or the caller is not a member",
+    ),
   },
 });
 

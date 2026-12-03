@@ -1,5 +1,5 @@
 type Row = Record<string, unknown>;
-type Sanitizer = (row: Row, mapTask: (id: string) => string) => void;
+type Sanitizer = (row: Row) => void;
 
 function resetActiveSyncOperation(row: Row) {
   if (!["queued", "running", "retry_wait"].includes(String(row.state))) return;
@@ -21,19 +21,6 @@ function resetEmailSendingDomain(row: Row) {
   row.last_checked_at = null;
   row.auto_check_until = null;
   row.pending_signing_key = null;
-}
-
-function sanitizeVerifiedReleaseRow(row: Row, mapTask: (id: string) => string) {
-  if (row.task_ids !== undefined && row.task_ids !== null) {
-    if (
-      !Array.isArray(row.task_ids) ||
-      !row.task_ids.every((id) => typeof id === "string")
-    ) {
-      throw new Error("verified_releases.task_ids must be an array of strings");
-    }
-    row.task_ids = [...new Set(row.task_ids.map(mapTask))];
-  }
-  row.shipped_refs = [];
 }
 
 const TABLE_SANITIZERS: Record<string, Sanitizer> = {
@@ -66,7 +53,6 @@ const TABLE_SANITIZERS: Record<string, Sanitizer> = {
       row.status = "expired";
     }
   },
-  verified_releases: sanitizeVerifiedReleaseRow,
   email_sending_domains: resetEmailSendingDomain,
   channel_accounts: (row) => {
     row.config = {};
@@ -74,10 +60,7 @@ const TABLE_SANITIZERS: Record<string, Sanitizer> = {
 };
 
 /** Sanitize table-specific operational & security fields during workspace archive import. */
-export function sanitizeImportedTableRow(
-  name: string,
-  row: Row,
-  mapTask: (id: string) => string,
-) {
-  TABLE_SANITIZERS[name]?.(row, mapTask);
+// Native task/project/team references (verified_releases.task_ids included) are remapped by remapArchiveNativeRefs.
+export function sanitizeImportedTableRow(name: string, row: Row) {
+  TABLE_SANITIZERS[name]?.(row);
 }

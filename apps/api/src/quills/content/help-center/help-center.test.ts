@@ -45,7 +45,7 @@ const send = (method: string, path: string, body?: unknown) => {
   return call(app, env, env.owner, method, path, body);
 };
 
-describe.skipIf(!url)("Quills help center", () => {
+describe.skipIf(!url)("Albus help center", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

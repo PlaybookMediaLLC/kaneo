@@ -29,23 +29,46 @@ import { recordActivity } from "./activity";
 
 type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID, as a TypeID or a UUID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const commentParams = z.object({
-  commentId: flexibleToTypeIdSchema("post_comment"),
+  commentId: flexibleToTypeIdSchema("post_comment").openapi({
+    description: "Comment ID, as a TypeID or a UUID",
+    example: "post_comment_01jd3kf1m3p5r7t9w1y3a5c7e9",
+  }),
 });
 const reject = z.object({
-  reason: z
-    .string()
-    .trim()
-    .max(500)
-    .openapi({ description: "Kept in the audit log; may be empty" }),
+  reason: z.string().trim().max(500).openapi({
+    description:
+      "Reason for the rejection, up to 500 characters. Recorded in the change event and the audit log; may be empty.",
+    example: "Duplicate of an existing request",
+  }),
 });
-const done = z.object({ id: z.string() });
-const requireApproval = z.enum(["none", "anonymous", "authenticated", "all"]);
+const done = z.object({
+  id: z.string().openapi({
+    description: "ID of the post or comment that was moderated",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
+const requireApproval = z
+  .enum(["none", "anonymous", "authenticated", "all"])
+  .openapi({
+    description:
+      "Which new content waits for review unless a board's own rule says otherwise. `none`: nothing. `anonymous`: posts by people who are not signed in. `authenticated`: posts by signed-in people. `all`: every post and comment.",
+  });
 const moderationDefault = z.object({
   requireApproval,
-  holdImages: z.boolean(),
-  holdLinks: z.boolean(),
+  holdImages: z.boolean().openapi({
+    description:
+      "Image hold setting. It is stored and counts toward the moderation status `enabled` flag.",
+  }),
+  holdLinks: z.boolean().openapi({
+    description: "Hold a post or comment whose text contains a link",
+  }),
   holdSpam: z.boolean().openapi({
     description:
       "Hold a post or comment that the spam rules flag (links, phrases, shouting, repetition)",
@@ -95,25 +118,37 @@ const setPostVisibility = defineQuillsRoute({
   operationId: "setQuillsPostVisibility",
   summary: "Show a post on its board, to its author only, or hide it",
   description:
-    "Moves a published post to archived (hidden) or back. With visible and authorOnly the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost. Sends no mail or notification.",
+    "Moves a published post to `archived` (hidden from its board, so only the team sees it) or back to `published`. With `visible` and `authorOnly` the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost instead. Requires the `quills:update` permission and access to the post's board. Records a `post.updated` event and, when author-only visibility changes, a `post.hidden` or `post.shown` activity entry. Repeating the same request changes nothing. Sends no mail or notification.",
   action: "update",
   params: postParams,
   body: z.object({
-    visible: z.boolean(),
+    visible: z.boolean().openapi({
+      description:
+        "Whether the post is shown: true publishes it, false moves it to `archived`",
+    }),
     authorOnly: z.boolean().optional().openapi({
-      description: "With visible: only the post's author and the team see it",
+      description:
+        "With `visible`: only the post's author and the team see it. Ignored when `visible` is false. Absent means false.",
     }),
   }),
   load: loadProjects,
   response: z.object({
-    id: z.string(),
-    moderationState: z.string(),
-    isHidden: z.boolean(),
+    id: z.string().openapi({
+      description: "Post ID",
+      example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    moderationState: z.string().openapi({
+      description: "New moderation state: `published` or `archived`",
+      example: "published",
+    }),
+    isHidden: z.boolean().openapi({
+      description: "Whether only the author and the team see the post",
+    }),
   }),
   responseDescription: "The post and its new moderation state",
   errors: {
-    404: "Post not found",
-    409: "The post is neither published nor hidden",
+    404: "Post not found, deleted, or on a board the caller cannot see",
+    409: "The post is neither published nor archived, for example it waits for review",
   },
   event: ({ params }) => ({
     type: "post.visibility_changed",
@@ -189,38 +224,99 @@ const listPending = defineQuillsRoute({
   operationId: "listQuillsPendingModeration",
   summary: "List posts or comments that wait for review",
   description:
-    "Newest first. Only content that the caller may see: deleted, test-customer and hidden-board content is left out.",
+    "Lists pending posts or pending comments, newest first, with offset paging. Only content that the caller may see: deleted content, test-customer content and content on boards the caller cannot see (a board linked to projects needs access to one of them) are left out. Requires the `quills:read` permission.",
   action: "read",
   query: z.object({
-    type: z.enum(["post", "comment"]).default("post"),
+    type: z.enum(["post", "comment"]).default("post").openapi({
+      description:
+        "Queue to list. `post`: pending posts, returned in `posts`. `comment`: pending comments, returned in `comments`. Default `post`.",
+    }),
     ...pageQuery,
   }),
   load: loadProjects,
   response: z.object({
-    posts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        content: z.string(),
-        createdAt: responseTimestamp,
-        boardId: z.string(),
-        boardName: z.string(),
-        authorName: z.string().nullable(),
+    posts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Post ID",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          title: z
+            .string()
+            .openapi({ description: "Post title", example: "Dark mode" }),
+          content: z.string().openapi({
+            description: "Post body text",
+            example: "Please add a dark theme for night shifts.",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the post was created",
+            example: "2026-11-18T14:32:05.000Z",
+          }),
+          boardId: z.string().openapi({
+            description: "ID of the post's board",
+            example: "board_01jd3k9p4s6v8x0z2b4d6f8h0j",
+          }),
+          boardName: z.string().openapi({
+            description: "Name of the post's board",
+            example: "Feature requests",
+          }),
+          authorName: z.string().nullable().openapi({
+            description:
+              "Display name of the author; null when the author has none",
+            example: "Ada Park",
+          }),
+        }),
+      )
+      .openapi({
+        description: "Pending posts when `type` is `post`; empty otherwise",
       }),
-    ),
-    comments: z.array(
-      z.object({
-        id: z.string(),
-        content: z.string(),
-        createdAt: responseTimestamp,
-        postId: z.string(),
-        postTitle: z.string(),
-        boardName: z.string(),
-        boardSlug: z.string(),
-        authorName: z.string().nullable(),
+    comments: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Comment ID",
+            example: "post_comment_01jd3kf1m3p5r7t9w1y3a5c7e9",
+          }),
+          content: z.string().openapi({
+            description: "Comment text",
+            example: "Same problem here, it blocks our rollout.",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the comment was created",
+            example: "2026-11-19T08:04:11.000Z",
+          }),
+          postId: z.string().openapi({
+            description: "ID of the post the comment is on",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          postTitle: z.string().openapi({
+            description: "Title of the post the comment is on",
+            example: "Dark mode",
+          }),
+          boardName: z.string().openapi({
+            description: "Name of the post's board",
+            example: "Feature requests",
+          }),
+          boardSlug: z.string().openapi({
+            description: "URL slug of the post's board",
+            example: "feature-requests",
+          }),
+          authorName: z.string().nullable().openapi({
+            description:
+              "Display name of the comment's author; null when the author has none",
+            example: "Ada Park",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Pending comments when `type` is `comment`; empty otherwise",
       }),
-    ),
-    nextOffset: z.number().nullable(),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "One page of the requested queue",
   handler: async ({ db, query, loaded }) => {
@@ -285,9 +381,20 @@ const getStatus = defineQuillsRoute({
   path: "/moderation/status",
   operationId: "getQuillsModerationStatus",
   summary: "Get whether moderation is in use and how much waits for review",
+  description:
+    "Returns whether moderation is in use and how many posts and comments wait for review. Counts only content the caller may see, as listQuillsPendingModeration does. Requires the `quills:read` permission.",
   action: "read",
   load: loadProjects,
-  response: z.object({ enabled: z.boolean(), pendingCount: z.number() }),
+  response: z.object({
+    enabled: z.boolean().openapi({
+      description:
+        "Whether moderation is in use: the workspace default holds content (`requireApproval` other than `none`, `holdImages` or `holdLinks`), a board the caller can see has its own moderation rule on, or content waits for review",
+    }),
+    pendingCount: z.number().openapi({
+      description: "Number of pending posts plus pending comments",
+      example: 3,
+    }),
+  }),
   responseDescription:
     "Moderation status over the content that the caller may see",
   handler: async ({ db, loaded }) => {
@@ -338,13 +445,16 @@ const approvePost = defineQuillsRoute({
   operationId: "approveQuillsPost",
   summary: "Publish a post that waits for review",
   description:
-    "Records post.approved for later announcement handlers. This request sends no mail, webhook or notification.",
+    "Moves a pending post to `published`. Requires the `quills:update` permission and access to the post's board. Records a `post.approved` event for later announcement handlers; this request itself sends no mail, webhook or notification.",
   action: "update",
   params: postParams,
   load: loadProjects,
   response: done,
   responseDescription: "The published post",
-  errors: { 404: "Post not found", 409: "The post is not awaiting review" },
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+    409: "The post is not awaiting review",
+  },
   event: ({ params }) => ({
     type: "post.approved",
     entityType: "post",
@@ -366,13 +476,18 @@ const rejectPost = defineQuillsRoute({
   path: "/moderation/posts/{postId}/reject",
   operationId: "rejectQuillsPost",
   summary: "Reject a post that waits for review",
+  description:
+    "Soft-deletes a pending post and keeps it `pending`, so restoring it returns it to the review queue. When the post was merged into another post, recounts that post's votes and comments. Requires the `quills:update` permission and access to the post's board. Records a `post.rejected` event with the reason. Sends no mail or notification.",
   action: "update",
   params: postParams,
   body: reject,
   load: loadProjects,
   response: done,
   responseDescription: "The rejected post",
-  errors: { 404: "Post not found", 409: "The post is not awaiting review" },
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+    409: "The post is not awaiting review",
+  },
   event: (input) => ({
     type: "post.rejected",
     entityType: "post",
@@ -398,14 +513,14 @@ const approveComment = defineQuillsRoute({
   operationId: "approveQuillsComment",
   summary: "Publish a comment that waits for review",
   description:
-    "Also counts a public comment on its post, and on the canonical post of a merged post.",
+    "Moves a pending comment to `published`. A public comment by a real (non-test) customer is added to its post's comment count, and to the count of the post it was merged into. Requires the `quills:update` permission and access to the post's board. Records a `comment.approved` event. Sends no mail or notification.",
   action: "update",
   params: commentParams,
   load: loadProjects,
   response: done,
   responseDescription: "The published comment",
   errors: {
-    404: "Comment not found",
+    404: "Comment not found or deleted, or its post is deleted or on a board the caller cannot see",
     409: "The comment is not awaiting review",
   },
   event: ({ params }) => ({
@@ -437,6 +552,8 @@ const rejectComment = defineQuillsRoute({
   path: "/moderation/comments/{commentId}/reject",
   operationId: "rejectQuillsComment",
   summary: "Reject a comment that waits for review",
+  description:
+    "Soft-deletes a pending comment and leaves it `pending`. Requires the `quills:update` permission and access to the post's board. Records a `comment.rejected` event with the reason. Sends no mail or notification.",
   action: "update",
   params: commentParams,
   body: reject,
@@ -444,7 +561,7 @@ const rejectComment = defineQuillsRoute({
   response: done,
   responseDescription: "The rejected comment",
   errors: {
-    404: "Comment not found",
+    404: "Comment not found or deleted, or its post is deleted or on a board the caller cannot see",
     409: "The comment is not awaiting review",
   },
   event: (input) => ({
@@ -469,18 +586,33 @@ const setDefault = defineQuillsRoute({
   operationId: "setQuillsModerationDefault",
   summary: "Set the workspace moderation default",
   description:
-    "Changes only portalConfig.moderationDefault; other portal settings stay as stored.",
+    "Sets which new posts and comments wait for review across the workspace. A board's own moderation rule overrides it. Changes only the moderation default; other portal settings stay as stored. An omitted hold flag keeps its stored value (false when never set). Requires the `quills:manage_settings` permission. Records a `settings.moderation_updated` event.",
   action: "manage_settings",
   body: z.object({
     requireApproval,
-    holdImages: z.boolean().optional(),
-    holdLinks: z.boolean().optional(),
-    holdSpam: z.boolean().optional(),
-    holdSensitive: z.boolean().optional(),
+    holdImages: z.boolean().optional().openapi({
+      description: "Image hold setting; absent keeps the stored value",
+    }),
+    holdLinks: z.boolean().optional().openapi({
+      description:
+        "Hold a post or comment whose text contains a link; absent keeps the stored value",
+    }),
+    holdSpam: z.boolean().optional().openapi({
+      description:
+        "Hold a post or comment that the spam rules flag; absent keeps the stored value",
+    }),
+    holdSensitive: z.boolean().optional().openapi({
+      description:
+        "Hold a post or comment that shows personal or secret data such as an email, a card number or a secret key; absent keeps the stored value",
+    }),
   }),
-  response: z.object({ moderationDefault }),
+  response: z.object({
+    moderationDefault: moderationDefault.openapi({
+      description: "The moderation default as stored after the change",
+    }),
+  }),
   responseDescription: "The stored moderation default",
-  errors: { 409: "Stored settings are not a JSON object" },
+  errors: { 409: "The stored portal settings are not a JSON object" },
   event: (_input, result) => ({
     type: "settings.moderation_updated",
     entityType: "settings",

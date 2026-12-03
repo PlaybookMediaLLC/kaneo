@@ -25,14 +25,32 @@ export function configuration(env) {
     /^[a-f0-9-]{36}$/i,
     "Invalid AZURE_SUBSCRIPTION_ID",
   );
+  const hostname = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
   const domain = env.DO_APP_DOMAIN;
   if (domain) {
     assert.match(
       domain,
-      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+      hostname,
       "DO_APP_DOMAIN must be a hostname without a scheme or path",
     );
   }
+  // Extra hostnames served by the same app, such as a dedicated API hostname.
+  const aliases = (env.DO_APP_ALIASES || "")
+    .split(",")
+    .map((alias) => alias.trim())
+    .filter(Boolean);
+  assert.ok(!aliases.length || domain, "DO_APP_ALIASES requires DO_APP_DOMAIN");
+  assert.equal(
+    new Set([domain, ...aliases]).size,
+    aliases.length + 1,
+    "DO_APP_ALIASES must not repeat a hostname or DO_APP_DOMAIN",
+  );
+  for (const alias of aliases)
+    assert.match(
+      alias,
+      hostname,
+      "DO_APP_ALIASES must be comma-separated hostnames without a scheme or path",
+    );
   for (const prefix of ["GITHUB_OAUTH", "GOOGLE", "CUSTOM_OAUTH"]) {
     assert.equal(
       Boolean(env[`${prefix}_CLIENT_ID`]),
@@ -58,6 +76,7 @@ export function configuration(env) {
   return {
     name,
     domain,
+    aliases,
     subscription,
     group: env.AZURE_RESOURCE_GROUP || `${name}-data`,
     location: env.AZURE_LOCATION || "northcentralus",
@@ -121,7 +140,15 @@ export function appSpec(config, runtime, probeSource) {
     name: config.name,
     region: config.region,
     ...(config.domain
-      ? { domains: [{ domain: config.domain, type: "PRIMARY" }] }
+      ? {
+          domains: [
+            { domain: config.domain, type: "PRIMARY" },
+            ...config.aliases.map((alias) => ({
+              domain: alias,
+              type: "ALIAS",
+            })),
+          ],
+        }
       : {}),
     egress: { type: "DEDICATED_IP" },
     alerts: [{ rule: "DEPLOYMENT_FAILED" }],

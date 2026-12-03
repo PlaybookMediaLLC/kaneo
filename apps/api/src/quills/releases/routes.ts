@@ -1,20 +1,10 @@
-import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  nullableResponseTimestamp,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
 import { posts } from "../../database/quills/schema/posts";
-import {
-  RELEASE_SOURCES,
-  VERIFIED_RELEASE_STATUSES,
-  verifiedReleases,
-} from "../../database/quills/schema/releases";
+import { RELEASE_SOURCES } from "../../database/quills/schema/releases";
 import { tickets } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
 import {
@@ -25,163 +15,9 @@ import { publicReleasePostFilter } from "../integrations/work-item-graph";
 import { resolveAllowedTeamIds } from "../support/team-scope";
 import { createVerifiedReleaseDraft } from "./create-draft";
 import { approveAndShipRelease } from "./draft-and-ship";
-import {
-  hydrateVerifiedRelease,
-  scopeReleaseListIds,
-  summarizeReleases,
-} from "./hydrate";
-
-const count = z.number().int().nonnegative();
-
-const verifiedReleaseSchema = z.object({
-  id: z.string(),
-  version: z.string(),
-  title: z.string(),
-  source: z.enum(RELEASE_SOURCES),
-  externalUrl: z.string().nullable(),
-  commitSha: z.string().nullable(),
-  taskIds: z.array(z.string()),
-  postIds: z.array(z.string()),
-  ticketIds: z.array(z.string()),
-  changelogEntryId: z.string().nullable(),
-  status: z.enum(VERIFIED_RELEASE_STATUSES),
-  verifiedAt: responseTimestamp,
-  approvedAt: nullableResponseTimestamp,
-  shippedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-});
-
-const releaseListItemSchema = verifiedReleaseSchema.extend({
-  postCount: count,
-  ticketCount: count,
-  taskCount: count,
-  notifiedCount: count,
-});
-
-const hydratedReleaseSchema = z.object({
-  release: verifiedReleaseSchema,
-  changelog: z
-    .object({
-      id: z.string(),
-      title: z.string(),
-      content: z.string(),
-      publishedAt: nullableResponseTimestamp,
-    })
-    .nullable(),
-  posts: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      boardName: z.string(),
-      statusId: z.string().nullable(),
-    }),
-  ),
-  tickets: z.array(
-    z.object({
-      id: z.string(),
-      number: z.number().int(),
-      title: z.string(),
-      statusId: z.string().nullable(),
-    }),
-  ),
-  tasks: z.array(
-    z.object({
-      taskId: z.string(),
-      title: z.string(),
-      key: z.string().nullable(),
-      projectId: z.string(),
-      columnName: z.string().nullable(),
-      columnColor: z.string().nullable(),
-      done: z.boolean(),
-      assigneeName: z.string().nullable(),
-    }),
-  ),
-  hiddenTaskCount: count,
-  pendingRequesterCount: count,
-  notifiedCount: count,
-});
-
-const listReleases = defineQuillsRoute({
-  method: "get",
-  path: "/releases",
-  operationId: "listQuillsVerifiedReleases",
-  summary: "List verified releases and their approval/shipped status",
-  action: "read",
-  callerActions: true,
-  query: z.object({
-    status: z.enum(VERIFIED_RELEASE_STATUSES).optional(),
-    version: z.string().trim().min(1).max(120).optional(),
-  }),
-  response: z.object({
-    items: z.array(releaseListItemSchema),
-    summary: z.object({
-      total: count,
-      draft: count,
-      shipped: count,
-    }),
-  }),
-  responseDescription: "Verified releases for this workspace",
-  handler: async ({ db, actor, actions, query }) => {
-    const conditions: SQL[] = [];
-    if (query.status)
-      conditions.push(eq(verifiedReleases.status, query.status));
-    if (query.version)
-      conditions.push(eq(verifiedReleases.version, query.version));
-    const rows = await db
-      .select()
-      .from(verifiedReleases)
-      .where(conditions.length ? and(...conditions) : undefined)
-      .orderBy(desc(verifiedReleases.verifiedAt), desc(verifiedReleases.id))
-      .limit(50);
-    const [
-      { summary, notifiedByRelease },
-      { visiblePostSet, visibleTicketSet },
-    ] = await Promise.all([
-      summarizeReleases(
-        db,
-        rows.map((r) => r.id),
-      ),
-      scopeReleaseListIds(db, actor, actions, rows),
-    ]);
-    return {
-      items: rows.map((row) => {
-        const postIds = row.postIds.filter((id) => visiblePostSet.has(id));
-        const ticketIds = row.ticketIds.filter((id) =>
-          visibleTicketSet.has(id),
-        );
-        return {
-          ...row,
-          postIds,
-          ticketIds,
-          postCount: postIds.length,
-          ticketCount: ticketIds.length,
-          taskCount: row.taskIds.length,
-          notifiedCount: notifiedByRelease.get(row.id) ?? 0,
-        };
-      }),
-      summary,
-    };
-  },
-  after: async (result, { workspaceId, userId }) => {
-    const allTaskIds = [
-      ...new Set(result.items.flatMap((item) => item.taskIds)),
-    ];
-    if (!allTaskIds.length) return result;
-    const resolved = await linkedTasks(workspaceId, userId, allTaskIds);
-    const visibleTaskSet = new Set(resolved.items.map((item) => item.taskId));
-    return {
-      ...result,
-      items: result.items.map((item) => {
-        const taskIds = item.taskIds.filter((id) => visibleTaskSet.has(id));
-        return {
-          ...item,
-          taskIds,
-          taskCount: taskIds.length,
-        };
-      }),
-    };
-  },
-});
+import { hydrateVerifiedRelease } from "./hydrate";
+import { listReleases } from "./list-route";
+import { hydratedReleaseSchema, verifiedReleaseSchema } from "./schemas";
 
 const getRelease = defineQuillsRoute({
   method: "get",
@@ -226,14 +62,29 @@ const verifyRelease = defineQuillsRoute({
   summary:
     "Record a verified release and draft its approval-pending changelog entry",
   description:
-    "Creates a verified release in `draft` status with an unpublished changelog draft linking every affected feedback post and support ticket. Sends zero customer notifications until approved.",
+    "Creates a verified release in `draft` status and an unpublished changelog entry for it. The release covers the feedback posts linked to `taskIds`, the posts in `postIds`, and the support tickets linked to those posts or named in `ticketIds`. The changelog draft is the `content` sent or, without it, Markdown that lists the shipped posts grouped by board and the resolved tickets. Nothing is published and no customer is notified until the release is approved. Requires the `quills:manage_settings` permission. Records a `release.verified` event when it creates the release. Idempotent by `version`: if a release with that version exists, it is returned unchanged with `created: false`, the rest of the body is ignored and no event is recorded.",
   action: "manage_settings",
   callerActions: true,
   body: z.object({
-    version: z.string().trim().min(1).max(120),
-    title: z.string().trim().min(1).max(200).optional(),
-    content: z.string().trim().min(1).max(50_000).optional(),
-    source: z.enum(RELEASE_SOURCES).default("manual"),
+    version: z.string().trim().min(1).max(120).openapi({
+      description:
+        "Release version, unique in the workspace. Leading and trailing spaces are trimmed.",
+      example: "v2.14.0",
+    }),
+    title: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Release title for the changelog entry and notifications. Defaults to `Release <version>`.",
+      example: "Faster board filters",
+    }),
+    content: z.string().trim().min(1).max(50_000).optional().openapi({
+      description:
+        "Markdown body for the changelog draft, up to 50,000 characters. Omit it to generate one from the release's posts and tickets.",
+      example: "# Faster board filters\n\n## Roadmap\n\n- **Filter by tag**",
+    }),
+    source: z.enum(RELEASE_SOURCES).default("manual").openapi({
+      description:
+        "What verified the release. `github_release`: a published GitHub release. `github_tag`: a pushed release tag. `github_deployment`: a successful production deployment. `manual`: a teammate recorded it.",
+    }),
     externalUrl: z
       .string()
       .url()
@@ -243,17 +94,55 @@ const verifyRelease = defineQuillsRoute({
         "URL must use http or https",
       )
       .nullable()
-      .optional(),
-    commitSha: z.string().trim().max(128).nullable().optional(),
-    taskIds: z.array(z.string().min(1).max(200)).max(200).default([]),
-    postIds: z.array(flexibleToTypeIdSchema("post")).max(200).default([]),
-    ticketIds: z.array(flexibleToTypeIdSchema("ticket")).max(200).default([]),
+      .optional()
+      .openapi({
+        description:
+          "Link to the release at its source, using http or https. Omit or send null for none.",
+        example: "https://github.com/example/app/releases/tag/v2.14.0",
+      }),
+    commitSha: z.string().trim().max(128).nullable().optional().openapi({
+      description:
+        "Commit SHA the release was built from. Omit or send null for none.",
+      example: "3f9c2a7e1b4d8f6a0c5e9b2d7a1f4c8e6b3d0a9f",
+    }),
+    taskIds: z
+      .array(z.string().min(1).max(200))
+      .max(200)
+      .default([])
+      .openapi({
+        description:
+          "IDs of the tasks the release delivers. Feedback posts linked to these tasks join the release.",
+        example: ["tz4a98xxat96iws9zmbrgj3a"],
+      }),
+    postIds: z
+      .array(flexibleToTypeIdSchema("post"))
+      .max(200)
+      .default([])
+      .openapi({
+        description:
+          "IDs of feedback posts to include besides those linked to `taskIds`. Deleted posts are skipped.",
+        example: ["post_01jd3k8m2q5r7t9v1w3x5y7z9b"],
+      }),
+    ticketIds: z
+      .array(flexibleToTypeIdSchema("ticket"))
+      .max(200)
+      .default([])
+      .openapi({
+        description:
+          "IDs of support tickets to include besides those linked to the release's posts. Deleted tickets are skipped.",
+        example: ["ticket_01jd3k8m2q5r7t9v1w3x5y7z9c"],
+      }),
   }),
   load: ({ workspaceId, userId, body }) =>
     assertAccessibleTaskIds(workspaceId, userId, body.taskIds),
   response: z.object({
-    release: verifiedReleaseSchema,
-    created: z.boolean(),
+    release: verifiedReleaseSchema.openapi({
+      description: "The new release, or the existing release with this version",
+    }),
+    created: z.boolean().openapi({
+      description:
+        "True when this call created the release; false when a release with the same version already existed",
+    }),
   }),
   responseDescription: "The verified release draft",
   errors: {
@@ -326,30 +215,62 @@ const approveRelease = defineQuillsRoute({
   method: "post",
   path: "/releases/{releaseId}/approve",
   operationId: "approveQuillsVerifiedRelease",
-  summary:
-    "Approve and ship a verified release, closing linked items and notifying requesters once",
-  description:
-    "Publishes the release changelog, moves linked feedback posts to shipped, closes linked open support tickets, and sends one deduplicated personal update per customer quoting their original request.",
+  summary: "Approve and ship a verified release",
+  description: [
+    "Approves a verified release and ships it in one transaction. It gives the release's changelog entry the final title (and `content`, when sent) and publishes it, dated now, if it isn't published yet. It recollects the release's posts and tickets, so posts newly linked to its tasks, and new voters and followers, are included. It moves each linked post that is not deleted to the first post status in the `complete` category, if the workspace has one. It closes each linked open ticket with the first status in the `closed` category and adds a system message to the ticket.",
+    "Unless `notify` is false, it then sends one in-app notification per affected customer who allows them: post authors, voters, followers who get status updates, and ticket requesters. Blocked, test and service principals are skipped. Each message quotes the customer's original request and lists their shipped items. A customer is notified at most once per release.",
+    "Requires the `quills:manage_settings` permission. Records a `release.shipped` event, and `changelog.published` when it publishes the entry. A shipped release cannot be approved again (409).",
+  ].join("\n\n"),
   action: "manage_settings",
   params: z.object({
-    releaseId: flexibleToTypeIdSchema("verified_release"),
+    releaseId: flexibleToTypeIdSchema("verified_release").openapi({
+      description: "ID of the verified release to approve",
+      example: "verified_release_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
   }),
   body: z.object({
-    title: z.string().trim().min(1).max(200).optional(),
-    content: z.string().trim().min(1).max(50_000).optional(),
-    notify: z.boolean().default(true),
+    title: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Final release title. It replaces the release and changelog titles and is used in the notifications. Omit it to keep the release's title.",
+      example: "Faster board filters",
+    }),
+    content: z.string().trim().min(1).max(50_000).optional().openapi({
+      description:
+        "Markdown body for the published changelog entry. Omit it to publish the generated draft unchanged.",
+      example: "# Faster board filters\n\n## Roadmap\n\n- **Filter by tag**",
+    }),
+    notify: z.boolean().default(true).openapi({
+      description:
+        "Whether to send the in-app notifications. `false` ships the release without notifying anyone.",
+      example: true,
+    }),
   }),
   response: z.object({
-    release: verifiedReleaseSchema,
-    shippedPostCount: z.number().int(),
-    closedTicketCount: z.number().int(),
-    notifiedCount: z.number().int(),
-    changelogPublishedNow: z.boolean(),
+    release: verifiedReleaseSchema.openapi({
+      description: "The release in `shipped` status",
+    }),
+    shippedPostCount: z.number().int().openapi({
+      description: "Number of feedback posts moved to the shipped status",
+      example: 3,
+    }),
+    closedTicketCount: z.number().int().openapi({
+      description:
+        "Number of open support tickets closed. Tickets already in a closed status are not counted.",
+      example: 2,
+    }),
+    notifiedCount: z.number().int().openapi({
+      description: "Number of customers sent an in-app notification",
+      example: 14,
+    }),
+    changelogPublishedNow: z.boolean().openapi({
+      description:
+        "True when this call published the changelog entry; false when it was already published",
+    }),
   }),
   responseDescription: "Shipped release summary and delivery counts",
   errors: {
-    404: "Verified release not found",
-    409: "Release was already shipped",
+    404: "No verified release with this ID in the workspace",
+    409: "The release was already shipped",
   },
   event: ({ params, body }, result) => {
     const outbox: Array<{

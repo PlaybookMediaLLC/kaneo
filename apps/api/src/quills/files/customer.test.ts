@@ -110,7 +110,7 @@ const setWidget = (config: object) =>
     db.update(settings).set({ widgetConfig: JSON.stringify(config) }),
   );
 
-describe.skipIf(!url)("Quills portal and widget uploads", () => {
+describe.skipIf(!url)("Albus portal and widget uploads", () => {
   beforeAll(async () => {
     vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9");
     vi.stubEnv("S3_BUCKET", "quills-customer");

@@ -27,38 +27,112 @@ import { isCustomer, loadCustomer } from "./customer";
 const REVERSIBLE_DAYS = 30;
 
 const principalParams = z.object({
-  principalId: flexibleToTypeIdSchema("principal"),
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description:
+      "Principal ID of the contact, a customer or lead. Accepts the TypeID or its UUID.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
 });
 
 const identityParams = z.object({
-  principalId: flexibleToTypeIdSchema("principal"),
-  identityId: z.string().uuid(),
+  principalId: flexibleToTypeIdSchema("principal").openapi({
+    description:
+      "Principal ID of the contact that holds the identity. Accepts the TypeID or its UUID.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
+  identityId: z.string().uuid().openapi({
+    description: "ID of the linked identity, a UUID.",
+    example: "3f6c2a9e-8b1d-4c57-a0e2-6d9b4f1c7e35",
+  }),
 });
 
 const mergeParams = z.object({
-  mergeId: z.string().uuid(),
+  mergeId: z.string().uuid().openapi({
+    description: "ID of the contact merge record, a UUID.",
+    example: "a2b7c1d4-5e6f-4a8b-9c0d-1e2f3a4b5c6d",
+  }),
 });
 
+const kindDescription =
+  "`email`: an email address; `external_id`: an ID from your app; `phone`: a phone number; `slack_id`: a Slack user ID; `github_id`: a GitHub username or ID.";
+
 const identitySchema = z.object({
-  id: z.string(),
-  principalId: z.string(),
-  kind: z.enum(CONTACT_IDENTITY_KINDS),
-  value: z.string(),
-  verified: z.boolean(),
-  source: z.string(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "ID of the identity, a UUID.",
+    example: "3f6c2a9e-8b1d-4c57-a0e2-6d9b4f1c7e35",
+  }),
+  principalId: z.string().openapi({
+    description: "Principal ID of the contact the identity belongs to.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
+  kind: z.enum(CONTACT_IDENTITY_KINDS).openapi({
+    description: `Kind of identity. ${kindDescription}`,
+    example: "email",
+  }),
+  value: z.string().openapi({
+    description:
+      "Normalized value of the identity: an email in lowercase, a phone number without spaces, parentheses, dots or dashes, any other kind trimmed.",
+    example: "dana.personal@example.com",
+  }),
+  verified: z.boolean().openapi({
+    description: "Whether the identity is marked as verified.",
+    example: false,
+  }),
+  source: z.string().openapi({
+    description:
+      "How the identity was linked. `manual`: added by a teammate or through the API; `merge`: copied from the email of a contact merged into this one.",
+    example: "manual",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "Time the identity was linked, in ISO 8601 UTC.",
+    example: "2026-03-14T09:26:53.000Z",
+  }),
 });
 
 const mergeRecordSchema = z.object({
-  id: z.string(),
-  sourcePrincipalId: z.string(),
-  targetPrincipalId: z.string(),
-  mergedByPrincipalId: z.string().nullable(),
-  reason: z.string().nullable(),
-  reversibleUntil: responseTimestamp,
-  undoneAt: nullableResponseTimestamp,
-  undoneByPrincipalId: z.string().nullable(),
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description:
+      "ID of the merge record, a UUID. Pass it to the undo route within the undo window.",
+    example: "a2b7c1d4-5e6f-4a8b-9c0d-1e2f3a4b5c6d",
+  }),
+  sourcePrincipalId: z.string().openapi({
+    description:
+      "Principal ID of the contact that was merged away. It stays hidden from the people list while the merge holds.",
+    example: "principal_01m8rz9gc9fztr3vb2c7z8rnwv",
+  }),
+  targetPrincipalId: z.string().openapi({
+    description:
+      "Principal ID of the surviving contact that received the source's activity.",
+    example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+  }),
+  mergedByPrincipalId: z.string().nullable().openapi({
+    description:
+      "Principal ID of the teammate who merged the contacts. Null when that principal no longer exists.",
+    example: "principal_01m8rz9gcafztr3vbfyq5qhtzq",
+  }),
+  reason: z.string().nullable().openapi({
+    description: "Reason given for the merge. Null when none was given.",
+    example: "Same person, work and personal email",
+  }),
+  reversibleUntil: responseTimestamp.openapi({
+    description:
+      "Time until which the merge can be undone, in ISO 8601 UTC: 30 days after the merge.",
+    example: "2026-04-13T09:26:53.000Z",
+  }),
+  undoneAt: nullableResponseTimestamp.openapi({
+    description:
+      "Time the merge was undone, in ISO 8601 UTC. Null while the merge holds.",
+    example: null,
+  }),
+  undoneByPrincipalId: z.string().nullable().openapi({
+    description:
+      "Principal ID of the teammate who undid the merge. Null while the merge holds, or when that principal no longer exists.",
+    example: null,
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "Time the contacts were merged, in ISO 8601 UTC.",
+    example: "2026-03-14T09:26:53.000Z",
+  }),
 });
 
 /** Normalizes an identity value by kind, returning null if invalid. */
@@ -457,12 +531,20 @@ const listIdentities = defineQuillsRoute({
   path: "/users/{principalId}/identities",
   operationId: "listQuillsContactIdentities",
   summary: "List all linked identities of a contact",
+  description:
+    "Lists every secondary identity linked to a customer or lead (emails, external IDs, phone numbers, Slack and GitHub IDs), newest first. The account email and external ID on the profile itself aren't listed. Requires the `read` permission.",
   action: "read",
   params: principalParams,
-  response: z.object({ items: z.array(identitySchema) }),
+  response: z.object({
+    items: z.array(identitySchema).openapi({
+      description: "The contact's linked identities, newest first.",
+    }),
+  }),
   responseDescription:
     "Linked emails, external IDs, phones, and channel handles",
-  errors: { 404: "Person not found" },
+  errors: {
+    404: "Person not found: no customer or lead of this workspace has this principal ID",
+  },
   handler: async ({ db, params }) => {
     await loadCustomer(db, params.principalId);
     const items = await db
@@ -488,19 +570,32 @@ const addIdentity = defineQuillsRoute({
   operationId: "addQuillsContactIdentity",
   summary:
     "Attach a secondary email, external ID, phone, or handle to a contact",
+  description:
+    "Links a secondary identity to a customer or lead. Inbound email from a linked email address resolves to the contact, and the people list's `search` matches identity values. The value is normalized first. Idempotent: when the contact already holds the identity, it's returned unchanged and `verified` is ignored. An email can't be one that another live contact uses as account or contact email, and an external ID can't be another live contact's (case-insensitive). Requires the `update` permission. Records a `contact_identity.added` event.",
   action: "update",
   params: principalParams,
   body: z.object({
-    kind: z.enum(CONTACT_IDENTITY_KINDS),
-    value: z.string().trim().min(1).max(320),
-    verified: z.boolean().optional(),
+    kind: z.enum(CONTACT_IDENTITY_KINDS).openapi({
+      description: `Kind of identity to link. ${kindDescription}`,
+      example: "email",
+    }),
+    value: z.string().trim().min(1).max(320).openapi({
+      description:
+        "Value of the identity, 1 to 320 characters after trimming. An `email` must be an address and is stored in lowercase; a `phone` is an optional `+` and 6 to 20 digits once spaces, parentheses, dots and dashes are removed; other kinds are stored as sent. An invalid value answers 400.",
+      example: "dana.personal@example.com",
+    }),
+    verified: z.boolean().optional().openapi({
+      description:
+        "Whether to mark the identity as verified. Defaults to false.",
+      example: false,
+    }),
   }),
   response: identitySchema,
   responseDescription: "The linked identity",
   errors: {
-    400: "Invalid identity value",
-    404: "Person not found",
-    409: "Identity already belongs to another contact",
+    400: "The value isn't a valid identity of this kind",
+    404: "Person not found: no customer or lead of this workspace has this principal ID",
+    409: "The identity, email or external ID already belongs to another contact, or the contact was merged into another one",
   },
   event: (_input, result) => ({
     type: "contact_identity.added",
@@ -630,11 +725,24 @@ const removeIdentity = defineQuillsRoute({
   path: "/users/{principalId}/identities/{identityId}",
   operationId: "removeQuillsContactIdentity",
   summary: "Remove a linked identity from a contact",
+  description:
+    "Unlinks one secondary identity from a contact. Not idempotent: a second call answers 404. Requires the `update` permission. Records a `contact_identity.removed` event.",
   action: "update",
   params: identityParams,
-  response: z.object({ deleted: z.literal(true), id: z.string() }),
+  response: z.object({
+    deleted: z.literal(true).openapi({
+      description: "Always true: the identity was removed.",
+      example: true,
+    }),
+    id: z.string().openapi({
+      description: "ID of the removed identity.",
+      example: "3f6c2a9e-8b1d-4c57-a0e2-6d9b4f1c7e35",
+    }),
+  }),
   responseDescription: "The removed identity",
-  errors: { 404: "Identity not found" },
+  errors: {
+    404: "Identity not found: no identity with this ID belongs to the contact",
+  },
   event: ({ params }) => ({
     type: "contact_identity.removed",
     entityType: "contact_identity",
@@ -662,20 +770,58 @@ const listDuplicates = defineQuillsRoute({
   path: "/users/duplicates",
   operationId: "listQuillsDuplicateContacts",
   summary: "Detect likely duplicate contacts in the workspace",
+  description:
+    "Returns pairs of customers and leads that look like the same person: the same email (the account email, else the contact email), or the same name (the profile name, else the display name; `anonymous` never matches), all case-insensitive. Checks at most 500 contacts that aren't merged, in no guaranteed order, so a large workspace may have pairs that aren't listed. Email pairs come first, then name pairs; each pair is listed once. Requires the `read` permission.",
   action: "read",
   response: z.object({
-    items: z.array(
-      z.object({
-        reason: z.enum(["email_match", "name_and_company_match", "name_match"]),
-        confidence: z.enum(["high", "medium"]),
-        primaryPrincipalId: z.string(),
-        duplicatePrincipalId: z.string(),
-        primaryName: z.string(),
-        duplicateName: z.string(),
-        primaryEmail: z.string().nullable(),
-        duplicateEmail: z.string().nullable(),
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          reason: z
+            .enum(["email_match", "name_and_company_match", "name_match"])
+            .openapi({
+              description:
+                "Why the pair matched. `email_match`: same email; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
+              example: "email_match",
+            }),
+          confidence: z.enum(["high", "medium"]).openapi({
+            description:
+              "How likely the pair is the same person. `high` for an email match or a name and company match; `medium` for a name match alone.",
+            example: "high",
+          }),
+          primaryPrincipalId: z.string().openapi({
+            description:
+              "Principal ID of the contact to keep. An identified customer is preferred over a lead.",
+            example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+          }),
+          duplicatePrincipalId: z.string().openapi({
+            description:
+              "Principal ID of the likely duplicate, a candidate source for the merge route.",
+            example: "principal_01m8rz9gc9fztr3vb2c7z8rnwv",
+          }),
+          primaryName: z.string().openapi({
+            description:
+              "Name of the primary contact: the profile name, else the display name, else `Anonymous`.",
+            example: "Dana Whitfield",
+          }),
+          duplicateName: z.string().openapi({
+            description:
+              "Name of the duplicate contact: the profile name, else the display name, else `Anonymous`.",
+            example: "Dana Whitfield",
+          }),
+          primaryEmail: z.string().nullable().openapi({
+            description:
+              "Email of the primary contact: the account email, else the contact email. Null when neither is set.",
+            example: "dana@example.com",
+          }),
+          duplicateEmail: z.string().nullable().openapi({
+            description:
+              "Email of the duplicate contact: the account email, else the contact email. Null when neither is set.",
+            example: "dana@example.com",
+          }),
+        }),
+      )
+      .openapi({ description: "Candidate pairs. Up to 100." }),
   }),
   responseDescription: "Candidate duplicate contact pairs",
   handler: async ({ db }) => {
@@ -778,24 +924,39 @@ const mergeContacts = defineQuillsRoute({
   summary:
     "Merge one or more contacts into a surviving contact (30-day reversible)",
   description:
-    "Re-points all conversations, tickets, feedback, votes, push devices, and identities to targetPrincipalId, tombstones each source for 30 days, and records a lossless snapshot for undo.",
+    "Merges each source contact into the target, in one transaction. Moves the source's conversations, messages, tickets, ticket activity, feedback posts, comments, votes, post subscriptions, files, email log, in-app notifications, feedback signals, survey responses, help center article ratings, page views, devices, push devices, unsubscribe links, workflow runs and linked identities to the target. A source row that would collide with one the target already has (a vote or subscription on the same post, a response to the same survey, a rating of the same article) is set aside, and vote and rating counts are adjusted. The source's account and contact emails become `email` identities of the target (source `merge`), and the target's empty contact email, company and block are filled from the source. Each source is then marked as merged and hidden from the people list, and gets a merge record that can be undone for 30 days. Requires the `update` permission. Records one `user.merged` event for the request.",
   action: "update",
   body: z.object({
     sourcePrincipalIds: z
       .array(flexibleToTypeIdSchema("principal"))
       .min(1)
-      .max(20),
-    targetPrincipalId: flexibleToTypeIdSchema("principal"),
-    reason: z.string().trim().max(500).optional(),
+      .max(20)
+      .openapi({
+        description:
+          "Principal IDs of the contacts to merge into the target, 1 to 20. Each accepts the TypeID or its UUID; a repeated ID counts once.",
+        example: ["principal_01m8rz9gc9fztr3vb2c7z8rnwv"],
+      }),
+    targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
+      description:
+        "Principal ID of the contact that survives and receives the sources' activity. Accepts the TypeID or its UUID.",
+      example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
+    }),
+    reason: z.string().trim().max(500).optional().openapi({
+      description:
+        "Why the contacts are merged, up to 500 characters. Stored on each merge record.",
+      example: "Same person, work and personal email",
+    }),
   }),
   response: z.object({
-    merges: z.array(mergeRecordSchema),
+    merges: z.array(mergeRecordSchema).openapi({
+      description: "One merge record per source, in request order.",
+    }),
   }),
   responseDescription: "Created reversible contact merge records",
   errors: {
-    400: "Cannot merge a contact into itself",
-    404: "Contact not found",
-    409: "A source or target contact is already merged",
+    400: "The target is also listed as a source: a contact can't be merged into itself",
+    404: "Person not found: the target or a source isn't a customer or lead of this workspace",
+    409: "The target or a source has already been merged into another contact",
   },
   event: ({ body }, result) => ({
     type: "user.merged",
@@ -890,8 +1051,14 @@ const listMerges = defineQuillsRoute({
   path: "/users/merges",
   operationId: "listQuillsContactMerges",
   summary: "List recent contact merges",
+  description:
+    "Lists the 100 most recent contact merges of the workspace, newest first, including undone and expired ones. There is no paging. Requires the `read` permission.",
   action: "read",
-  response: z.object({ items: z.array(mergeRecordSchema) }),
+  response: z.object({
+    items: z.array(mergeRecordSchema).openapi({
+      description: "Merge records, newest first. Up to 100.",
+    }),
+  }),
   responseDescription: "Recent contact merge records",
   handler: async ({ db }) => {
     const items = await db
@@ -918,13 +1085,15 @@ const undoMerge = defineQuillsRoute({
   path: "/users/merges/{mergeId}/undo",
   operationId: "undoQuillsContactMerge",
   summary: "Undo a contact merge within its 30-day reversibility window",
+  description:
+    "Restores the source contact of a merge, in one transaction. The rows the merge moved go back to the source when they still belong to the target, and the rows it set aside are restored when their post, survey or article still exists, with vote and rating counts adjusted. The `email` identities the merge added to the target are removed and the source's own identities move back. The target's contact email and company return to their values before the merge; a block the target had before is restored, and a block applied after the merge is kept. Activity the target gained after the merge stays with the target. Requires the `update` permission. Records a `user.merge_undone` event.",
   action: "update",
   params: mergeParams,
   response: mergeRecordSchema,
   responseDescription: "The undone contact merge record",
   errors: {
     404: "Merge record not found",
-    409: "Merge was already undone or past its 30-day undo window",
+    409: "The merge was already undone, its 30-day undo window has passed, the target was merged into another contact since (undo that merge first), or the source is now merged into a different contact",
   },
   event: ({ params }, result) => ({
     type: "user.merge_undone",

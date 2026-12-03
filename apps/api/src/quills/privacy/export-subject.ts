@@ -16,7 +16,10 @@ import { privacyRequestItemSchema } from "./erase-customer";
 import { hashSubjectEmail } from "./tombstone";
 
 const requestParams = z.object({
-  requestId: flexibleToTypeIdSchema("privacy_request"),
+  requestId: flexibleToTypeIdSchema("privacy_request").openapi({
+    description: "The privacy request ID.",
+    example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+  }),
 });
 
 function toRequestItem(row: typeof privacyRequests.$inferSelect) {
@@ -30,17 +33,22 @@ const requestAccess = defineQuillsRoute({
   operationId: "createQuillsPrivacyAccessRequest",
   summary: "Start a single-customer data access/portability export",
   description:
-    "Queues a background ZIP export containing the customer's profile, posts, comments, votes, conversations, non-internal messages, attachments, tickets, survey responses, and subscriptions.",
+    "Queues a background ZIP export containing the customer's profile, posts, comments, votes, conversations, non-internal messages, attachments, tickets, survey responses, and subscriptions. The archive holds data.json and the attachment files: files over 10 MB, and files past a 25 MB total, are left out. Records a `privacy.access_requested` event; a background job builds the archive after commit. Poll `getQuillsPrivacyRequest`, then get a URL from `downloadQuillsPrivacyAccessRequest`; the archive stays available for 7 days. Each call queues a new export. Requires the `manage_settings` permission and configured file storage.",
   action: "manage_settings",
   body: z.object({
-    principalId: flexibleToTypeIdSchema("principal"),
+    principalId: flexibleToTypeIdSchema("principal").openapi({
+      description: "The customer principal whose data to export.",
+      example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+    }),
   }),
   response: z.object({
-    request: privacyRequestItemSchema,
+    request: privacyRequestItemSchema.openapi({
+      description: "The new access request, in `pending` status.",
+    }),
   }),
   responseDescription: "The queued access request",
   errors: {
-    404: "Customer not found",
+    404: "No principal with this ID exists in the workspace",
   },
   event: (_input, result) => ({
     type: "privacy.access_requested",
@@ -92,13 +100,24 @@ const listRequests = defineQuillsRoute({
   path: "/privacy/requests",
   operationId: "listQuillsPrivacyRequests",
   summary: "List privacy erasure and access requests",
+  description:
+    "Lists the workspace's privacy requests, newest first, up to `limit`, including portal self-exports. Not paginated. Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: z.object({
-    type: z.enum(["erasure", "access"]).optional(),
-    limit: pagingNumber(1, 100, 30),
+    type: z.enum(["erasure", "access"]).optional().openapi({
+      description:
+        "Only requests of this type: `erasure` receipts or `access` exports. Leave it out for both.",
+      example: "access",
+    }),
+    limit: pagingNumber(1, 100, 30).openapi({
+      description: "The maximum number of requests to return. Default 30.",
+      example: 30,
+    }),
   }),
   response: z.object({
-    items: z.array(privacyRequestItemSchema),
+    items: z.array(privacyRequestItemSchema).openapi({
+      description: "The privacy requests, newest first.",
+    }),
   }),
   responseDescription: "Recent privacy requests and compliance receipts",
   handler: async ({ db, query }) => {
@@ -119,11 +138,13 @@ const getRequest = defineQuillsRoute({
   path: "/privacy/requests/{requestId}",
   operationId: "getQuillsPrivacyRequest",
   summary: "Get one privacy request",
+  description:
+    "Returns one erasure receipt or access request with its status and counts. Poll it after `createQuillsPrivacyAccessRequest` until `status` is `completed` or `failed`. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: requestParams,
   response: privacyRequestItemSchema,
   responseDescription: "Privacy request details",
-  errors: { 404: "Privacy request not found" },
+  errors: { 404: "No privacy request with this ID exists in this workspace" },
   handler: async ({ db, params }) => {
     const [row] = await db
       .select()
@@ -143,16 +164,28 @@ const downloadRequest = defineQuillsRoute({
   operationId: "downloadQuillsPrivacyAccessRequest",
   summary:
     "Get a short-lived download URL for a completed subject access export",
+  description:
+    "Returns a presigned URL for a completed access export's ZIP archive. The URL stops working at `expiresAt`; request a new one after that, until the export itself expires 7 days after it completed. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: requestParams,
   response: z.object({
-    url: z.string(),
-    fileName: z.string(),
-    expiresAt: responseTimestamp,
+    url: z.string().openapi({
+      description: "The presigned URL that downloads the ZIP archive.",
+      example:
+        "https://storage.example.com/privacy/export.zip?X-Amz-Signature=abc123",
+    }),
+    fileName: z.string().openapi({
+      description: "The ZIP file name.",
+      example: "privacy-export-acme-2026-11-30.zip",
+    }),
+    expiresAt: responseTimestamp.openapi({
+      description: "When `url` stops working.",
+      example: "2026-11-30T15:05:00.000Z",
+    }),
   }),
   responseDescription: "Presigned ZIP download URL",
   errors: {
-    404: "Export is not available or has expired",
+    404: "No completed access export with this ID exists, or its archive has expired",
   },
   auditRead: ({ params }) => ({
     type: "privacy.export_downloaded",

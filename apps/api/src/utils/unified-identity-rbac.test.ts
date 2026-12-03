@@ -181,7 +181,7 @@ describe.skipIf(!url)(
       }
     });
 
-    it("retires legacy Quills RBAC seeding and enforces portal access on widget help center", async () => {
+    it("retires legacy Albus RBAC seeding and enforces portal access on widget help center", async () => {
       await withQuillsSystemWorkspace(wsId, async (tx) => {
         await seedSystemData(tx);
         expect(await tx.select().from(roles)).toEqual([]);

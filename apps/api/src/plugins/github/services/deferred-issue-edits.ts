@@ -329,11 +329,6 @@ async function replayClaimedIssueEdits() {
               (field) =>
                 !repairs.some((repair) => repair.field === field) &&
                 !(field === "state" && statePaused) &&
-                !(
-                  field === "state" &&
-                  integration.type === "github" &&
-                  current.createdFrom === "kaneo"
-                ) &&
                 !inboundEcho(
                   current.lastSync?.[field],
                   values[field],

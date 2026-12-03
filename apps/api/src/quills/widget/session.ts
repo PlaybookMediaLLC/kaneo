@@ -34,18 +34,37 @@ const getSession = defineQuillsRoute({
   operationId: "getQuillsWidgetSession",
   summary: "Validate the widget session",
   description:
-    "user is null for an anonymous visitor. The session expires 7 days after identify. canPortalHandoff is true for an identified visitor while the portal is on and the instance can mail a sign-in link (mail delivery on, login form on, no captcha).",
+    "Checks the widget session and returns its visitor. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. A missing, expired or revoked session answers 401. user is null for an anonymous visitor. The session expires 7 days after identify, and rotating the widget secret ends it. canPortalHandoff is true for an identified visitor while the portal is on and the instance can mail a sign-in link (mail delivery on, login form on, no captcha).",
   action: "read",
   response: z.object({
     user: z
       .object({
-        id: z.string(),
-        name: z.string(),
-        email: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
+        id: z.string().openapi({
+          description: "The customer ID",
+          example: "user_01m8rxfrbhfzr9r84qkepvgcsq",
+        }),
+        name: z.string().openapi({
+          description: "The customer's name",
+          example: "Jane Doe",
+        }),
+        email: z.string().nullable().openapi({
+          description: "The customer's email. Null when none is known.",
+          example: "jane@example.com",
+        }),
+        avatarUrl: z.string().nullable().openapi({
+          description: "The customer's avatar URL. Null when none is set.",
+          example: "https://cdn.example.com/avatars/jane.png",
+        }),
       })
-      .nullable(),
-    canPortalHandoff: z.boolean(),
+      .nullable()
+      .openapi({
+        description: "The identified customer. Null for an anonymous visitor.",
+      }),
+    canPortalHandoff: z.boolean().openapi({
+      description:
+        "Whether the widget can take this identified visitor to the portal with a mailed sign-in link",
+      example: true,
+    }),
   }),
   responseDescription: "The session's visitor",
   handler: async ({ db, caller }) => {
@@ -110,11 +129,22 @@ const linkDevice = defineQuillsRoute({
   operationId: "linkQuillsWidgetDevice",
   summary: "Link the visitor's device to the widget session",
   description:
-    "device is the untrusted device ID from host-page storage, scoped to this workspace. Earlier unclaimed page views of the device move to the session's visitor.",
+    "Links a device ID to the session's visitor for visitor analytics. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. device is the untrusted device ID from host-page storage, scoped to this workspace; a device already linked to another visitor moves to this one. Earlier unclaimed page views of the device move to the session's visitor. Idempotent. Records no event.",
   action: "update",
   // Not named deviceId: it is a caller-chosen value, not a reference to an existing record.
-  body: z.object({ device: z.string().min(1).max(128) }),
-  response: z.object({ linked: z.boolean() }),
+  body: z.object({
+    device: z.string().min(1).max(128).openapi({
+      description:
+        "The device ID that the widget keeps in host-page storage. Chosen by the client, not a reference to an existing record.",
+      example: "d3f1c2a4-5b6e-4f70-8a9b-0c1d2e3f4a5b",
+    }),
+  }),
+  response: z.object({
+    linked: z.boolean().openapi({
+      description: "Always true on success",
+      example: true,
+    }),
+  }),
   responseDescription: "The device is linked",
   event: {
     none: "Visitor analytics only; no customer or feedback record changes",
@@ -145,15 +175,26 @@ const presenceHeartbeat = defineQuillsRoute({
   operationId: "heartbeatQuillsWidgetPresence",
   summary: "Record active widget visitor presence and read team online status",
   description:
-    "Writes a 60-second heartbeat into presence_stream so email continuation (#319) waits while the visitor is actively viewing the widget.",
+    "Records that the visitor is viewing the widget and returns whether the support team is online. Send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>`. Each call refreshes the visitor's heartbeat for streamKey, so chat-to-email continuation waits while the visitor is actively viewing the widget. Records no event. Limited to 120 requests per client IP and workspace per 10 minutes.",
   action: "update",
   rateLimit: { limit: 120, windowSeconds: 600 },
   body: z.object({
-    streamKey: z.string().min(1).max(64),
+    streamKey: z.string().min(1).max(64).openapi({
+      description:
+        "A client-chosen key for the widget view sending the heartbeat, such as one per open tab",
+      example: "tab-7f3a9c",
+    }),
   }),
   response: z.object({
-    ok: z.literal(true),
-    teamOnline: z.boolean(),
+    ok: z.literal(true).openapi({
+      description: "Always true on success",
+      example: true,
+    }),
+    teamOnline: z.boolean().openapi({
+      description:
+        "Whether a teammate has a live inbox heartbeat and has not set themselves away",
+      example: true,
+    }),
   }),
   responseDescription: "Presence updated and team availability status",
   event: {
@@ -190,20 +231,30 @@ const resumeConversation = defineQuillsRoute({
   operationId: "resumeQuillsWidgetConversation",
   summary: "Resume a widget conversation from a signed email continuation link",
   description:
-    "Exchanges a signed 7-day resume token from a chat-to-email continuation message (#319) for a fresh widget session token and conversationId.",
+    "Exchanges a signed 7-day resume token from a chat-to-email continuation message for a fresh 7-day widget session token and the conversation to open. Needs no credential: the resume token is the credential. A conversation that was merged resolves to the conversation it was merged into. Refused when the widget, its messenger tab or its secret is off, when the visitor is blocked, merged or a teammate, or when the anti-spam check blocks the client IP or visitor. Records no event. Limited to 30 attempts per client IP and workspace per 10 minutes.",
   action: "create",
   rateLimit: { limit: 30, windowSeconds: 600 },
   body: z.object({
-    resumeToken: z.string().min(10).max(2048),
+    resumeToken: z.string().min(10).max(2048).openapi({
+      description:
+        "The signed resume token from the continuation email link. Valid for 7 days.",
+    }),
   }),
   response: z.object({
-    sessionToken: z.string(),
-    conversationId: z.string(),
+    sessionToken: z.string().openapi({
+      description:
+        "A new widget session token for `Authorization: Bearer <token>`, valid for 7 days",
+      example: "Xk2v9QpL0sR4tW8yZ1aB3cD5eF7gH9jK2mN4pQ6rS8u",
+    }),
+    conversationId: z.string().openapi({
+      description: "The messenger conversation to open",
+      example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
+    }),
   }),
   responseDescription: "Fresh widget session token and target conversation ID",
   errors: {
-    403: "Invalid or expired resume token, or visitor blocked",
-    404: "Widget disabled or conversation not found",
+    403: "The resume token is invalid or expired, the conversation was marked spam or merged elsewhere, or the visitor is blocked",
+    404: "The widget, its messenger tab or its secret is off, or the token's conversation is not a messenger conversation of the visitor",
   },
   allowKeys: ["sessionToken"],
   event: {

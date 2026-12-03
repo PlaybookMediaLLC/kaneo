@@ -85,18 +85,24 @@ import {
   relatedPosts,
 } from "./visibility";
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
-const errors = {
-  404: "Post, board, status, tag or teammate not found",
-  409: "The post is not in the required state",
-};
-const fieldErrors = {
-  ...errors,
-  400: "A custom field value is missing, unknown or of the wrong type",
-};
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID, as a TypeID or a UUID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
+const postNotFound =
+  "Post not found, deleted, or on a board the caller cannot see";
 const page = {
-  offset: pagingNumber(0, 1000000, 0),
-  limit: pagingNumber(1, 100, 50),
+  offset: pagingNumber(0, 1000000, 0).openapi({
+    description:
+      "Number of items to skip before the page starts. Pass the previous response's `nextOffset` to get the next page.",
+    example: 0,
+  }),
+  limit: pagingNumber(1, 100, 50).openapi({
+    description: "Maximum number of items to return in the page",
+    example: 50,
+  }),
 };
 const nonEmpty = (fields: object) =>
   Object.values(fields).some((value) => value !== undefined);
@@ -159,22 +165,41 @@ const filterQuery = filters.extend({
     .default("newest")
     .openapi({
       description:
-        "rice: the RICE score, posts without one last. mrr: the monthly revenue of the voters' companies. score: the team score from the scoring factors, posts without a value last. trending: the most votes in the last 7 days. stale: the least recently changed first.",
+        "Order of the list. `newest`: newest first (default). `oldest`: oldest first. `votes`: most votes first. `rice`: the RICE score, posts without one last. `mrr`: the monthly revenue of the voters' companies; needs the `quills:view_revenue` permission. `score`: the team score from the scoring factors, posts without a value last. `trending`: the most votes in the last 7 days, then the most votes. `stale`: the least recently changed first.",
     }),
-  cursor: flexibleToTypeIdSchema("post").optional(),
-  limit: pagingNumber(1, 100, 20),
-  authorPrincipalId: flexibleToTypeIdSchema("principal").optional(),
+  cursor: flexibleToTypeIdSchema("post").optional().openapi({
+    description:
+      "ID of the last post of the previous page, from `nextCursor`. Omit for the first page. Use the same filters and sort for every page.",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+  limit: pagingNumber(1, 100, 20).openapi({
+    description: "Maximum number of posts to return in the page",
+    example: 20,
+  }),
+  authorPrincipalId: flexibleToTypeIdSchema("principal").optional().openapi({
+    description: "Only posts written by this principal",
+    example: "principal_01jd3kc5f7h9k1n3q5s7v9x1z3",
+  }),
   updatedSince: z.iso.datetime({ offset: true }).max(64).optional().openapi({
     description:
-      "Only posts changed at or after this time, for an integration that syncs changes",
+      "Only posts changed at or after this ISO 8601 time, for an integration that syncs changes",
+    example: "2026-11-18T00:00:00Z",
   }),
   // #79: triage by customer value.
-  minVotes: pagingNumber(0, 1000000).optional(),
+  minVotes: pagingNumber(0, 1000000).optional().openapi({
+    description: "Only posts with at least this many votes",
+    example: 10,
+  }),
   minMrrCents: pagingNumber(0, 2147483647).optional().openapi({
     description:
-      "Only posts whose voters' companies pay at least this, in cents",
+      "Only posts whose voters' companies pay at least this monthly revenue, in cents. Needs the `quills:view_revenue` permission.",
+    example: 500000,
   }),
-  segmentIds: idList("segment"),
+  segmentIds: idList("segment").openapi({
+    description:
+      "Only posts with a counted voter in at least one of these segments: comma-separated segment IDs, at most 50",
+    example: "segment_01jd3kj9t1w3y5a7c9e1g3j5m7",
+  }),
   minScore: z
     .string()
     .regex(/^-?\d{1,4}$/, "Expected an integer")
@@ -182,7 +207,9 @@ const filterQuery = filters.extend({
     .optional()
     .openapi({
       type: "integer",
-      description: "Only posts with at least this team score",
+      description:
+        "Only posts with at least this team score, an integer from -9999 to 9999",
+      example: 5,
     }),
 });
 
@@ -192,25 +219,40 @@ const listPosts = defineQuillsRoute({
   operationId: "listQuillsPosts",
   summary: "List the visible feedback posts",
   description:
-    "Leaves out merged posts, test-customer posts and posts on boards hidden by their project links. showDeleted=true lists posts deleted in the last 30 days. Each post has its demand, as getQuillsPostDemand counts it, without segments, and its team score. authorPrincipalId keeps only the posts that one person wrote. minVotes, minMrrCents, segmentIds (a counted voter in one of the segments) and minScore filter by customer value. Without quills:view_revenue, demand.mrrCents is null, and sort=mrr or minMrrCents is 403.",
+    "Lists feedback posts with cursor paging, newest first by default. Leaves out merged posts, test-customer posts and posts on boards hidden by their project links (a board linked to projects needs access to one of them). showDeleted=true lists posts deleted in the last 30 days instead. Each post has its demand, as getQuillsPostDemand counts it, without segments, and its team score. authorPrincipalId keeps only the posts that one person wrote. minVotes, minMrrCents, segmentIds (a counted voter in one of the segments) and minScore filter by customer value. Requires the `quills:read` permission. Without `quills:view_revenue`, demand.mrrCents is null, and sort=mrr or minMrrCents is 403.",
   action: "read",
   callerActions: true,
   query: filterQuery,
   response: z.object({
-    items: z.array(
-      postSchema.extend({
-        demand: demandSchema,
-        teamScore: z.number().nullable().openapi({
-          description:
-            "The sum of weight × value over the team's scoring factors; null without a value.",
+    items: z
+      .array(
+        postSchema.extend({
+          demand: demandSchema.openapi({
+            description:
+              "The post's demand, as getQuillsPostDemand counts it, without segments",
+          }),
+          teamScore: z.number().nullable().openapi({
+            description:
+              "The sum of weight × value over the team's scoring factors; null without a value.",
+            example: 6.5,
+          }),
         }),
-      }),
-    ),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+      )
+      .openapi({ description: "Posts of this page, in the requested order" }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Value to pass as `cursor` for the next page; null when this is the last page",
+      example: "post_01jd3kk2w4y6a8c0e2g4j6m8p0",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether more posts follow this page",
+    }),
   }),
   responseDescription: "One page of posts",
-  errors,
+  errors: {
+    404: "The `cursor` post was not found or is on a board the caller cannot see",
+    409: "Not returned by this operation",
+  },
   load: loadProjects,
   handler: async ({ db, query, loaded: projects, actions }) => {
     const revenue = seesRevenue(actions);
@@ -269,24 +311,44 @@ const listPosts = defineQuillsRoute({
   },
 });
 
-const facet = z.array(z.object({ id: z.string(), count: z.number() }));
+const facet = (what: string, example: string) =>
+  z
+    .array(
+      z.object({
+        id: z.string().openapi({ description: `${what} ID`, example }),
+        count: z.number().openapi({
+          description: `Number of matching posts with this ${what.toLowerCase()}`,
+          example: 12,
+        }),
+      }),
+    )
+    .openapi({
+      description: `Matching post counts per ${what.toLowerCase()}, ignoring the ${what.toLowerCase()} filter itself. Values without posts are left out.`,
+    });
 const getCounts = defineQuillsRoute({
   method: "get",
   path: "/posts/counts",
   operationId: "getQuillsPostFilterCounts",
   summary: "Count the visible posts per filter value",
   description:
-    "Uses the list filters. Each facet leaves out its own filter. `deleted` counts the posts deleted in the last 30 days.",
+    "Counts the posts that listQuillsPosts would return, per status, board and tag, for building filter menus. Uses the list filters and visibility rules. Each facet leaves out its own filter, so it shows what choosing another value would return. `deleted` counts the posts deleted in the last 30 days. Requires the `quills:read` permission.",
   action: "read",
   query: filters,
   response: z.object({
-    statuses: facet,
-    boards: facet,
-    tags: facet,
-    deleted: z.number(),
+    statuses: facet("Status", "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0"),
+    boards: facet("Board", "board_01jd3k9p4s6v8x0z2b4d6f8h0j"),
+    tags: facet("Tag", "post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2"),
+    deleted: z.number().openapi({
+      description:
+        "Number of matching posts deleted in the last 30 days, which can still be restored",
+      example: 2,
+    }),
   }),
   responseDescription: "Post counts",
-  errors,
+  errors: {
+    404: "Not returned by this operation",
+    409: "Not returned by this operation",
+  },
   load: loadProjects,
   handler: async ({ db, query, loaded: projects }) => {
     const from = <K extends typeof posts.statusId | typeof posts.boardId>(
@@ -336,21 +398,40 @@ const ownerCandidates = defineQuillsRoute({
   path: "/posts/owner-candidates",
   operationId: "listQuillsPostOwnerCandidates",
   summary: "List the teammates who can own a post",
-  description: "Current workspace members only.",
+  description:
+    "Lists the current workspace members who can be set as a post's owner, sorted by display name, with offset paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object(page),
   response: z.object({
-    items: z.array(
-      z.object({
-        principalId: z.string(),
-        name: z.string().nullable(),
-        avatarUrl: z.string().nullable(),
-      }),
-    ),
-    nextOffset: z.number().nullable(),
+    items: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description:
+              "Principal ID of the teammate; pass it as `ownerPrincipalId` to setQuillsPostOwner",
+            example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+          }),
+          name: z.string().nullable().openapi({
+            description: "Display name; null when the teammate has none",
+            example: "Sam Rivera",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description: "Avatar image URL; null when the teammate has none",
+            example: "https://example.com/avatars/sam.png",
+          }),
+        }),
+      )
+      .openapi({ description: "Teammates of this page" }),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Teammates",
-  errors,
+  errors: {
+    404: "Not returned by this operation",
+    409: "Not returned by this operation",
+  },
   load: ({ workspaceId }) => memberUserIds(workspaceId),
   handler: async ({ db, query, loaded: members }) => {
     const rows = await db
@@ -376,20 +457,42 @@ const getPost = defineQuillsRoute({
   path: "/posts/{postId}",
   operationId: "getQuillsPost",
   summary: "Get a feedback post",
+  description:
+    "Returns one post with its tags, custom fields and scores, whether the caller voted, the widget context it was sent with and its image attachments. A deleted post or a post on a board the caller cannot see is 404. Requires the `quills:read` permission.",
   action: "read",
   allowItemScoped: "read",
   params: postParams,
   response: postSchema.extend({
-    hasVoted: z.boolean(),
+    hasVoted: z.boolean().openapi({
+      description:
+        "Whether the caller has voted on the post, or on the post it was merged into or another post merged into that one",
+    }),
     /** The caller's principal, to remove the caller's vote and to find the caller's comments. */
-    viewerPrincipalId: z.string(),
+    viewerPrincipalId: z.string().openapi({
+      description:
+        "The caller's principal ID, for removing the caller's vote or finding the caller's comments",
+      example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+    }),
     /** Host-page context that the widget sent with the post, such as pageUrl and browser. */
-    widgetMetadata: z.record(z.string(), z.string()).nullable(),
+    widgetMetadata: z
+      .record(z.string(), z.string())
+      .nullable()
+      .openapi({
+        description:
+          "Host-page context that the widget sent with the post, as string key-value pairs; null when the post did not come from the widget with context",
+        example: {
+          pageUrl: "https://example.com/pricing",
+          browser: "Firefox 133",
+        },
+      }),
     /** Images the author attached; GET /files/{fileId} gives a download URL. */
-    attachments: z.array(attachment),
+    attachments: z.array(attachment).openapi({
+      description:
+        "Images the author attached; GET /files/{fileId} gives a download URL",
+    }),
   }),
   responseDescription: "Post",
-  errors,
+  errors: { 404: postNotFound, 409: "Not returned by this operation" },
   load: loadProjects,
   handler: async ({
     db,
@@ -538,22 +641,51 @@ const createPost = defineQuillsRoute({
   operationId: "createQuillsPost",
   summary: "Create a feedback post",
   description:
-    "The author is the caller, or `authorPrincipalId` to post on behalf of a person of this workspace (that also needs the update action). The author is the first voter and is subscribed to the post. On behalf of a person, the post history and the audit log record you, the person and `source`. Without a status, the post gets the default status. customFields must hold a value for each required field of the board, internal fields included; 400 for a missing or wrongly typed value.",
+    "Creates a published post on a board the caller can see. The author is the caller, or `authorPrincipalId` to post on behalf of a person of this workspace (that also needs the `quills:update` permission). The author is the first voter and is subscribed to the post. On behalf of a person, the post history and the audit log record you, the person and `source`. Without a status, the post gets the default status. customFields must hold a value for each required field of the board, internal fields included; 400 for a missing or wrongly typed value. Requires the `quills:create` permission. Records a `post.created` event and a `post.created` activity entry.",
   action: "create",
   callerActions: true,
   body: z.object({
-    boardId: flexibleToTypeIdSchema("board"),
-    title: z.string().trim().min(1).max(200),
-    content: z.string().trim().max(10000).default(""),
-    statusId: flexibleToTypeIdSchema("post_status").optional(),
-    tagIds: z.array(flexibleToTypeIdSchema("post_tag")).max(50).default([]),
-    authorPrincipalId: flexibleToTypeIdSchema("principal").optional(),
+    boardId: flexibleToTypeIdSchema("board").openapi({
+      description: "ID of the board to post on",
+      example: "board_01jd3k9p4s6v8x0z2b4d6f8h0j",
+    }),
+    title: z.string().trim().min(1).max(200).openapi({
+      description: "Post title, 1 to 200 characters after trimming",
+      example: "Export reports to CSV",
+    }),
+    content: z.string().trim().max(10000).default("").openapi({
+      description: "Post body text, up to 10,000 characters. Default empty.",
+      example: "We need to share weekly numbers with finance in a spreadsheet.",
+    }),
+    statusId: flexibleToTypeIdSchema("post_status").optional().openapi({
+      description:
+        "ID of the post's status. Absent: the workspace's default status, if one is set.",
+      example: "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0",
+    }),
+    tagIds: z
+      .array(flexibleToTypeIdSchema("post_tag"))
+      .max(50)
+      .default([])
+      .openapi({
+        description:
+          "IDs of active tags to add, at most 50; duplicates are ignored. Default none.",
+        example: ["post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2"],
+      }),
+    authorPrincipalId: flexibleToTypeIdSchema("principal").optional().openapi({
+      description:
+        "Principal ID of the person to post on behalf of, such as a customer; not a service principal. Absent or the caller's own ID: the caller is the author.",
+      example: "principal_01jd3kc5f7h9k1n3q5s7v9x1z3",
+    }),
     source: behalfSource,
     customFields: fieldValuesInput.optional(),
   }),
   response: postSchema,
   responseDescription: "Created post",
-  errors: fieldErrors,
+  errors: {
+    400: "A custom field value is missing, unknown or of the wrong type",
+    404: "Board, status, tag or author not found, or the board is one the caller cannot see",
+    409: "Not returned by this operation",
+  },
   event: ({ body }, result, raw) => ({
     type: "post.created",
     entityType: "post",
@@ -617,26 +749,45 @@ const updatePost = defineQuillsRoute({
   operationId: "updateQuillsPost",
   summary: "Edit a post's title, content, ETA, comment lock or custom fields",
   description:
-    "A title or content change keeps the previous version in the edit history. An ETA is stored as the first day of its UTC month. customFields changes the given fields only; null clears one, and a required field cannot be cleared.",
+    "Changes the given fields of a post; at least one is required, and absent fields stay as they are. A title or content change keeps the previous version in the edit history. An ETA is stored as the first day of its UTC month. customFields changes the given fields only; null clears one, and a required field cannot be cleared. Requires the `quills:update` permission and access to the post's board. Records a `post.updated` event that names the changed fields, and a `comments.locked` or `comments.unlocked` activity entry when the lock changes.",
   action: "update",
   params: postParams,
   body: z
     .object({
-      title: z.string().trim().min(1).max(200).optional(),
-      content: z.string().trim().max(10000).optional(),
+      title: z.string().trim().min(1).max(200).optional().openapi({
+        description: "New title, 1 to 200 characters after trimming",
+        example: "Export reports to CSV and Excel",
+      }),
+      content: z.string().trim().max(10000).optional().openapi({
+        description:
+          "New body text, up to 10,000 characters. Replaces any rich-text version of the body.",
+        example: "Finance needs weekly numbers in a spreadsheet.",
+      }),
       eta: z.iso
         .datetime({ offset: true })
         .max(64)
         .refine((value) => !value.startsWith("0000"), "Year 0 is not a date")
         .nullable()
-        .optional(),
-      isCommentsLocked: z.boolean().optional(),
+        .optional()
+        .openapi({
+          description:
+            "Target ship date as an ISO 8601 date-time; stored as 00:00 UTC on the first day of its UTC month. Null clears it.",
+          example: "2027-03-15T00:00:00Z",
+        }),
+      isCommentsLocked: z.boolean().optional().openapi({
+        description:
+          "Whether to lock the thread: customers cannot comment, teammates still can",
+      }),
       customFields: fieldValuesInput.optional(),
     })
     .refine(nonEmpty, { message: "Provide at least one field" }),
   response: postSchema,
   responseDescription: "Updated post",
-  errors: fieldErrors,
+  errors: {
+    400: "No field given, or a custom field value is unknown, of the wrong type, or clears a required field",
+    404: postNotFound,
+    409: "Not returned by this operation",
+  },
   event: ({ params, body }) => ({
     type: "post.updated",
     entityType: "post",
@@ -700,12 +851,22 @@ const setStatus = defineQuillsRoute({
   path: "/posts/{postId}/status",
   operationId: "setQuillsPostStatus",
   summary: "Set a post's status",
+  description:
+    "Moves a post to another status. When the status changes, records a `status.changed` activity entry. Records a `post.status_changed` event, which notifies the post's subscribers who follow status changes (in the app and by email, per their preferences) and can run the board's task rule. Setting the current status again changes nothing but still records the event. Requires the `quills:update` permission and access to the post's board.",
   action: "update",
   params: postParams,
-  body: z.object({ statusId: flexibleToTypeIdSchema("post_status") }),
+  body: z.object({
+    statusId: flexibleToTypeIdSchema("post_status").openapi({
+      description: "ID of the new status; must not be deleted",
+      example: "post_status_01jd3kb2c4e6g8j0m2p4r6t8v0",
+    }),
+  }),
   response: postSchema,
   responseDescription: "Updated post",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see, or status not found",
+    409: "Not returned by this operation",
+  },
   // The previous status lets the board task rule tell a move back (RFC 0005, decision 3), and
   // keyTasks the task actions that a scoped API key allows the rule (create, update).
   event: ({ params, body, apiKeyScope }, _result, raw) => {
@@ -765,13 +926,22 @@ const setBoard = defineQuillsRoute({
   path: "/posts/{postId}/board",
   operationId: "setQuillsPostBoard",
   summary: "Move a post to another board",
-  description: "The caller must see both boards.",
+  description:
+    "Moves a post to another board. The caller must see both boards. The post keeps its votes, comments, status and custom field values. When the board changes, records a `post.board_changed` activity entry. Records a `post.moved` event. Requires the `quills:update` permission.",
   action: "update",
   params: postParams,
-  body: z.object({ boardId: flexibleToTypeIdSchema("board") }),
+  body: z.object({
+    boardId: flexibleToTypeIdSchema("board").openapi({
+      description: "ID of the board to move the post to",
+      example: "board_01jd3kh7r9t1w3y5a7c9e1g3j5",
+    }),
+  }),
   response: postSchema,
   responseDescription: "Moved post",
-  errors,
+  errors: {
+    404: "Post or target board not found, deleted, or on a board the caller cannot see",
+    409: "Not returned by this operation",
+  },
   event: ({ params, body }) => ({
     type: "post.moved",
     entityType: "post",
@@ -806,15 +976,23 @@ const setOwner = defineQuillsRoute({
   path: "/posts/{postId}/owner",
   operationId: "setQuillsPostOwner",
   summary: "Assign or clear a post's owner",
-  description: "The owner is a current workspace member. Null clears it.",
+  description:
+    "Sets the teammate who owns a post, or clears the owner with null. The owner must be a current workspace member (see listQuillsPostOwnerCandidates). When the owner changes, records an `owner.assigned` or `owner.unassigned` activity entry. Records a `post.owner_changed` event. Requires the `quills:update` permission and access to the post's board.",
   action: "update",
   params: postParams,
   body: z.object({
-    ownerPrincipalId: flexibleToTypeIdSchema("principal").nullable(),
+    ownerPrincipalId: flexibleToTypeIdSchema("principal").nullable().openapi({
+      description:
+        "Principal ID of the teammate to own the post; null clears the owner",
+      example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+    }),
   }),
   response: postSchema,
   responseDescription: "Updated post",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see, or the owner is not a current workspace member",
+    409: "Not returned by this operation",
+  },
   event: ({ params, body }) => ({
     type: "post.owner_changed",
     entityType: "post",
@@ -928,15 +1106,28 @@ const setTags = defineQuillsRoute({
   operationId: "setQuillsPostTags",
   summary: "Replace a post's tags",
   description:
-    "All or nothing: one missing or foreign tag returns 404 and leaves the tags unchanged.",
+    "Replaces the post's tags with the given set; an empty list removes all tags. All or nothing: one missing, deleted or foreign tag returns 404 and leaves the tags unchanged. Records `tags.added` and `tags.removed` activity entries for the tags this request changed, and a `post.tags_changed` event. Requires the `quills:update` permission and access to the post's board.",
   action: "update",
   params: postParams,
   body: z.object({
-    tagIds: z.array(flexibleToTypeIdSchema("post_tag")).max(50),
+    tagIds: z
+      .array(flexibleToTypeIdSchema("post_tag"))
+      .max(50)
+      .openapi({
+        description:
+          "IDs of the active tags the post should have, at most 50; duplicates are ignored",
+        example: [
+          "post_tag_01jd3kg4p6r8t0w2y4a6c8e0g2",
+          "post_tag_01jd3km5y7a9c1e3g5j7m9p1r3",
+        ],
+      }),
   }),
   response: postSchema,
   responseDescription: "Updated post",
-  errors,
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see, or a tag not found or deleted",
+    409: "Not returned by this operation",
+  },
   event: ({ params }) => ({
     type: "post.tags_changed",
     entityType: "post",
@@ -993,7 +1184,10 @@ const patchTags = defineQuillsRoute({
     }, "addTagIds and removeTagIds cannot overlap"),
   response: postSchema,
   responseDescription: "Updated post",
-  errors,
+  errors: {
+    404: `${postNotFound}, or a tag was not found`,
+    409: "Not returned by this operation",
+  },
   event: ({ params }) => ({
     type: "post.tags_changed",
     entityType: "post",
@@ -1019,12 +1213,15 @@ const deletePost = defineQuillsRoute({
   operationId: "deleteQuillsPost",
   summary: "Delete a feedback post",
   description:
-    "Soft delete. A teammate with the delete action can restore it for 30 days.",
+    "Soft-deletes a post. A teammate with the `quills:delete` permission can restore it for 30 days. When the post was merged into another post, recounts that post's votes and comments. Records a `post.deleted` event and activity entry. Deleting an already deleted post returns 404. Requires the `quills:delete` permission and access to the post's board.",
   action: "delete",
   params: postParams,
   response: postSchema,
   responseDescription: "Deleted post",
-  errors,
+  errors: {
+    404: "Post not found, already deleted, or on a board the caller cannot see",
+    409: "Not returned by this operation",
+  },
   event: ({ params }) => ({
     type: "post.deleted",
     entityType: "post",
@@ -1053,12 +1250,15 @@ const restorePost = defineQuillsRoute({
   operationId: "restoreQuillsPost",
   summary: "Restore a deleted feedback post",
   description:
-    "Only within 30 days of the deletion. Returns 409 when the post is not deleted.",
+    "Restores a soft-deleted post, only within 30 days of the deletion. When the post was merged into another post, recounts that post's votes and comments. Records a `post.restored` event and activity entry. Requires the `quills:delete` permission and access to the post's board.",
   action: "delete",
   params: postParams,
   response: postSchema,
   responseDescription: "Restored post",
-  errors,
+  errors: {
+    404: "Post not found or on a board the caller cannot see",
+    409: "The post is not deleted, or was deleted more than 30 days ago",
+  },
   event: ({ params }) => ({
     type: "post.restored",
     entityType: "post",
@@ -1089,24 +1289,49 @@ const listActivity = defineQuillsRoute({
   path: "/posts/{postId}/activity",
   operationId: "listQuillsPostActivity",
   summary: "List a post's activity, newest first",
+  description:
+    "Lists the post's history (creation, status, board, owner and tag changes, votes added for people, comment moderation, hiding, deletion and task creation), newest first, with offset paging. Requires the `quills:read` permission and access to the post's board.",
   action: "read",
   params: postParams,
   query: z.object(page),
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        type: z.string(),
-        principalId: z.string().nullable(),
-        actorName: z.string().nullable(),
-        metadata: activityMetadata,
-        createdAt: responseTimestamp,
-      }),
-    ),
-    nextOffset: z.number().nullable(),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Activity entry ID",
+            example: "post_activity_01jd3kn8a0c2e4g6j8m0p2r4t6",
+          }),
+          type: z.string().openapi({
+            description:
+              "Activity type, such as `post.created`, `status.changed`, `post.board_changed`, `owner.assigned`, `owner.unassigned`, `tags.added`, `tags.removed`, `vote.proxy`, `vote.removed`, `comments.locked`, `comment.pinned`, `post.hidden`, `post.deleted`, `post.restored`, `task.created` or `task.create_failed`",
+            example: "status.changed",
+          }),
+          principalId: z.string().nullable().openapi({
+            description:
+              "Principal ID of the person who did it; null when not recorded",
+            example: "principal_01jd3kd8j0m2p4r6t8w0y2a4c6",
+          }),
+          actorName: z.string().nullable().openapi({
+            description:
+              "Display name of the person who did it; null when unknown or without a name",
+            example: "Sam Rivera",
+          }),
+          metadata: activityMetadata,
+          createdAt: responseTimestamp.openapi({
+            description: "When it happened",
+            example: "2026-11-20T09:15:42.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Activity entries of this page" }),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Activity",
-  errors,
+  errors: { 404: postNotFound, 409: "Not returned by this operation" },
   load: loadProjects,
   handler: async ({ db, params, query, loaded: projects }) => {
     await findPost(db, params.postId, projects);

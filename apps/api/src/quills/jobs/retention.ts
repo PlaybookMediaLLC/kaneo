@@ -24,7 +24,7 @@ export async function pruneQuillsWorkspace(
     // Registered drafts expire after a day: portal and widget uploads, and teammate uploads of the
     // `file` purpose (reply and note attachments; a post or changelog image only lives in content,
     // so its purpose stays). Row locks keep attachment commits safe.
-    sql`DELETE FROM quills.files WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.files WHERE (source IN ('portal','visitor') OR (source='agent' AND storage_key LIKE '%/quills/file/%')) AND deleted_at IS NULL AND post_id IS NULL AND comment_id IS NULL AND message_id IS NULL AND attached_at IS NULL AND created_at<now()-interval '1 day' ORDER BY created_at LIMIT 1000 FOR UPDATE SKIP LOCKED)`,
+    sql`DELETE FROM quills.files WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.files f WHERE (f.source IN ('portal','visitor','email') OR (f.source='agent' AND f.storage_key LIKE '%/quills/file/%')) AND f.deleted_at IS NULL AND f.post_id IS NULL AND f.comment_id IS NULL AND f.message_id IS NULL AND f.attached_at IS NULL AND f.created_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM quills.conversation_draft_files df WHERE df.workspace_id=f.workspace_id AND df.file_id=f.id) ORDER BY f.created_at LIMIT 1000 FOR UPDATE SKIP LOCKED)`,
     sql`DELETE FROM quills.events WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.events WHERE published_at IS NOT NULL AND published_at<now()-${policy.events}*interval '1 day' ORDER BY id LIMIT 1000)`,
     sql`DELETE FROM quills.job_queue WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.job_queue WHERE (status='succeeded' OR (status='failed' AND NOT EXISTS (SELECT 1 FROM quills.events e WHERE e.event_id=job_queue.dedupe_key AND e.published_at IS NULL))) AND finished_at<now()-${policy.jobs}*interval '1 day' ORDER BY id LIMIT 1000)`,
     // Delivery ledger rows outlive their jobs, so a replayed job finds them. Kept while their event is unpublished.
@@ -57,6 +57,8 @@ export async function pruneQuillsWorkspace(
     sql`DELETE FROM quills.request_access_links WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.request_access_links WHERE least(expires_at,revoked_at)<now()-interval '30 days' ORDER BY least(expires_at,revoked_at) LIMIT 1000)`,
     // Ephemeral webhook delivery attempt logs (#330).
     sql`DELETE FROM quills.webhook_deliveries WHERE (workspace_id,id) IN (SELECT workspace_id,id FROM quills.webhook_deliveries WHERE created_at<now()-${policy.logs}*interval '1 day' ORDER BY created_at LIMIT 1000)`,
+    // #297: prune old sync ledger hops while keeping the latest applied hop per (entity, direction) for echo suppression.
+    sql`DELETE FROM quills.sync_ledger WHERE (workspace_id,hop_key) IN (SELECT s.workspace_id,s.hop_key FROM quills.sync_ledger s WHERE s.created_at<now()-${policy.logs}*interval '1 day' AND s.hop_key <> COALESCE((SELECT latest.hop_key FROM quills.sync_ledger latest WHERE latest.workspace_id=s.workspace_id AND latest.entity_type=s.entity_type AND latest.entity_id=s.entity_id AND latest.direction=s.direction AND latest.status='applied' ORDER BY latest.created_at DESC LIMIT 1),'') ORDER BY s.created_at LIMIT 1000)`,
   ];
   let removed = 0;
   for (const statement of statements)

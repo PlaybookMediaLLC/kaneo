@@ -139,7 +139,7 @@ verified-upload/object-lock protocol. Originals must be registered in `files` or
 the relevant document/export table; arbitrary remote URLs are not storage keys.
 The lifecycle tracks originals, file/message previews, avatars, portal branding
 (including `settings.widget_icon_key` for raster-only custom widget launcher
-icons added in migration `0069_widget_icon_and_sending_domains`, indexed via
+icons added in migration `0071_widget_icon_and_sending_domains`, indexed via
 `settings_widget_icon_key_lookup_idx` and registered in all four storage SQL
 functions and `STORAGE_FIELDS.settings`), assistant documents and exports.
 Removing or replacing a reference queues cleanup in the same transaction. Workspace deletion also collects these keys through the
@@ -313,7 +313,7 @@ handlers when those features are connected.
 Two operations queues run requested work after commit. `quills.domain_check` looks up the
 TXT record of a stored custom domain (five-second cap) and activates the domain when the
 record holds its value. It also verifies custom email sending domains in
-`email_sending_domains` (migration `0069_widget_icon_and_sending_domains`, adding
+`email_sending_domains` (migration `0071_widget_icon_and_sending_domains`, adding
 `dkim_selector`, `provider`, `provider_region`, `provider_ref`, `failure_reason`, and
 `failing_since`): every domain requires per-row ownership proof via `_quills-mail.<domain>`
 TXT before AWS SES Easy DKIM or DNS-only/SMTP SPF+DKIM checks can mark it `verified`.

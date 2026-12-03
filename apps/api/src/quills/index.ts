@@ -50,6 +50,15 @@ import privacy from "./privacy/index";
 import releases from "./releases/routes";
 import agentIntake from "./agent-intake/routes";
 import shares from "./shares";
+import { workItemLinksRouter } from "./links/routes";
+import { workItemLinkItemRouter } from "./links/item-routes";
+import { syncLedgerRouter } from "./links/sync-ledger";
+import { projectStatusMapRouter } from "./links/status-map";
+import { mailboxesRouter } from "./mailboxes/routes";
+import { mailboxAdminRouter } from "./mailboxes/admin-routes";
+import { conversationSharesRouter } from "./mailboxes/shares";
+import { conversationDraftsRouter } from "./mailboxes/drafts";
+import { mailboxActionsRouter } from "./mailboxes/message-actions";
 import { brandText } from "@kaneo/branding";
 import { apiRouter, z, type BaseVariables } from "../openapi";
 import { settings } from "../database/quills/schema/auth";
@@ -59,9 +68,9 @@ const context = defineQuillsRoute({
   method: "get",
   path: "/context",
   operationId: "getQuillsWorkspaceContext",
-  summary: "Get the caller's Quills workspace context",
+  summary: "Get the caller's Albus workspace context",
   description: brandText(
-    "Uses the existing Kaneo account, workspace membership, roles and API-key scope. Initializes Quills defaults and the caller's actor when needed. Requires workspace:read and quills:read.",
+    "Uses the existing Kaneo account, workspace membership, roles and API-key scope. Initializes Albus defaults and the caller's actor when needed. Requires workspace:read and quills:read.",
   ),
   action: "read",
   response: z
@@ -78,7 +87,7 @@ const context = defineQuillsRoute({
       }),
     })
     .openapi("QuillsWorkspaceContext"),
-  responseDescription: "Workspace and actor for Quills features",
+  responseDescription: "Workspace and actor for Albus features",
   errors: {
     403: "Workspace archived or insufficient permission or API-key scope",
     404: "Workspace not found",
@@ -88,7 +97,7 @@ const context = defineQuillsRoute({
     const [workspace] = await db
       .select({ name: settings.name, slug: settings.slug })
       .from(settings);
-    if (!workspace) throw new Error("Quills workspace was not initialized");
+    if (!workspace) throw new Error("Albus workspace was not initialized");
     return { workspace: { id: actor.workspaceId, ...workspace }, actor };
   },
 });
@@ -149,6 +158,15 @@ export type QuillsTeammateRouters = [
   typeof releases,
   typeof agentIntake,
   typeof shares,
+  typeof workItemLinksRouter,
+  typeof workItemLinkItemRouter,
+  typeof syncLedgerRouter,
+  typeof projectStatusMapRouter,
+  typeof mailboxesRouter,
+  typeof mailboxAdminRouter,
+  typeof conversationSharesRouter,
+  typeof conversationDraftsRouter,
+  typeof mailboxActionsRouter,
   typeof contextRouter,
 ];
 
@@ -213,6 +231,17 @@ quillsRouter.route("/", releases);
 quillsRouter.route("/", agentIntake);
 // #94: Item-scoped shares for limited collaborators.
 quillsRouter.route("/", shares);
+// #297: Unified work-item links, sync ledger, and per-project status map.
+quillsRouter.route("/", workItemLinksRouter);
+quillsRouter.route("/", workItemLinkItemRouter);
+quillsRouter.route("/", syncLedgerRouter);
+quillsRouter.route("/", projectStatusMapRouter);
+// #301: Shared & collaborative email mailboxes, shares, drafts, and two-way actions.
+quillsRouter.route("/", mailboxesRouter);
+quillsRouter.route("/", mailboxAdminRouter);
+quillsRouter.route("/", conversationSharesRouter);
+quillsRouter.route("/", conversationDraftsRouter);
+quillsRouter.route("/", mailboxActionsRouter);
 quillsRouter.route("/", contextRouter);
 
 export default quillsRouter;

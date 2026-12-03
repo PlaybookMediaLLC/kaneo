@@ -95,11 +95,42 @@ Administration > Settings. Set `DISABLE_REGISTRATION=true` or
 `DISABLE_PASSWORD_REGISTRATION=true` only when those settings must be locked off
 by the deployment. Claim the first administrator account promptly on a new instance.
 
-Set `DO_APP_DOMAIN=quills.playbookmedia.io` to register a primary custom hostname
+`DO_APP_DOMAIN` and `DO_APP_ALIASES` can also be set as variables of the
+`digitalocean-production` environment (`gh variable set DO_APP_DOMAIN --env
+digitalocean-production --body app.usealbus.app`); a variable that is set takes
+precedence over the same key in `KANEO_DEPLOY_ENV`, so a domain change needs no
+secret edit. Deployment verification waits for App Platform to report the primary
+domain active (its certificate issued) before checking it over HTTPS.
+
+Set `DO_APP_DOMAIN=app.usealbus.app` to register a primary custom hostname
 and use it for auth, email links, the web API URL and deployment verification.
 Create its DNS CNAME pointing to the app's `ondigitalocean.app` hostname with DNS
 proxying disabled while App Platform issues its certificate. Without this setting,
 the app continues using its provider hostname.
+
+Set `DO_APP_ALIASES=api.usealbus.app` (comma-separated) to serve the same app on
+more hostnames, each with its own CNAME. Clients using API keys (including the stdio
+`@kaneo/mcp` package) can then call `https://api.usealbus.app/api`. Remote MCP over
+OAuth must keep using `DO_APP_DOMAIN`, because its OAuth resource is derived from
+`KANEO_API_URL`. The web app keeps calling its own origin, so sign-in cookies stay
+first-party; the web UI itself is not usable on an alias. Auth, email links and
+OAuth callbacks always use `DO_APP_DOMAIN`. Deployment verification checks only the
+primary hostname, so check each alias with `curl https://api.usealbus.app/api/health`.
+
+To retire an earlier hostname, redirect it at the DNS provider instead of listing it
+as an alias, because sign-in only trusts the primary origin. Use a dynamic redirect
+that keeps the path and query, for example a Cloudflare redirect rule with the
+expression `concat("https://app.usealbus.app", http.request.uri.path)` and
+"Preserve query string" on, so invite, reset, portal and widget links keep working.
+Before the cutover, re-register webhook senders and integration OAuth callbacks
+(GitHub, Slack, Linear and others) on the new hostname: many senders do not follow
+redirects for POST requests. Also update the Google consent screen's authorized
+domains and links.
+
+The public docs live under `/docs` on the marketing site at `https://usealbus.app`.
+`https://docs.usealbus.app` (the configured `docsUrl`) is a redirect host: point it
+at the same DNS provider and redirect with
+`concat("https://usealbus.app/docs", http.request.uri.path)`, preserving the query.
 
 Resend works through the existing SMTP transport: use `smtp.resend.com`, username
 `resend`, the domain-scoped sending key as `SMTP_PASSWORD`, and a sender on a
@@ -138,9 +169,9 @@ Register these exact callback URLs using your chosen public hostname:
 
 | Provider | Callback |
 | --- | --- |
-| GitHub | `https://quills.playbookmedia.io/api/auth/callback/github` |
-| Google | `https://quills.playbookmedia.io/api/auth/callback/google` |
-| WorkOS OIDC | `https://quills.playbookmedia.io/api/auth/oauth2/callback/custom` |
+| GitHub | `https://app.usealbus.app/api/auth/callback/github` |
+| Google | `https://app.usealbus.app/api/auth/callback/google` |
+| WorkOS OIDC | `https://app.usealbus.app/api/auth/oauth2/callback/custom` |
 
 For WorkOS Connect, set `CUSTOM_OAUTH_NAME=WorkOS`, its client ID and secret,
 `CUSTOM_OAUTH_DISCOVERY_URL`, and `CUSTOM_OAUTH_SCOPES=openid,profile,email`.
@@ -148,9 +179,9 @@ Keep automatic OIDC login disabled so users can choose the other sign-in methods
 Use production provider applications for public onboarding; a testing-only OAuth
 consent screen or a client restricted to test users is not a public sign-in setup.
 
-Quills publishes its public policies at `/privacy/` and `/terms/`, with links on
+Albus publishes its public policies at `/privacy/` and `/terms/`, with links on
 the sign-in and registration pages. Google branding uses these public HTTPS URLs.
-The bundled policies describe Playbook Media's Quills service and its providers;
+The bundled policies describe Playbook Media's Albus service and its providers;
 another operator must replace that copy before using this fork for its own service.
 Verify that both URLs serve the policy HTML and `/legal.css` serves CSS after a
 deployment, since the SPA fallback can also return HTTP 200 for a missing file.

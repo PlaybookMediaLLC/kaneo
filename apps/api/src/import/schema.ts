@@ -21,7 +21,9 @@ function secret(description: string) {
 
 const plankaConnection = z
   .object({
-    source: z.literal("planka"),
+    source: z
+      .literal("planka")
+      .openapi({ description: "Import source: PLANKA." }),
     url: sourceUrl("Address of the PLANKA instance."),
     apiKey: secret(
       "A PLANKA API key. Send it, or username and password.",
@@ -48,11 +50,16 @@ const plankaConnection = z
       path: ["apiKey"],
     },
   )
-  .openapi("PlankaImportConnection");
+  .openapi("PlankaImportConnection", {
+    description:
+      "Sign-in for a PLANKA instance, with an API key or a username and password.",
+  });
 
 const planeConnection = z
   .object({
-    source: z.literal("plane"),
+    source: z
+      .literal("plane")
+      .openapi({ description: "Import source: Plane." }),
     url: sourceUrl(
       "Address of the Plane instance, e.g. https://app.plane.so for Plane Cloud.",
     ),
@@ -60,20 +67,28 @@ const planeConnection = z
     workspaceSlug: z.string().trim().min(1).max(256).optional().openapi({
       description:
         "Slug of the Plane workspace to read. Optional when the URL already names it.",
+      example: "acme",
     }),
   })
-  .openapi("PlaneImportConnection");
+  .openapi("PlaneImportConnection", {
+    description:
+      "Sign-in for Plane Cloud or another Plane instance, with a personal access token.",
+  });
 
 const linearConnection = z
   .object({
-    source: z.literal("linear"),
+    source: z
+      .literal("linear")
+      .openapi({ description: "Import source: Linear." }),
     apiKey: secret("A Linear personal API key."),
   })
-  .openapi("LinearImportConnection");
+  .openapi("LinearImportConnection", {
+    description: "Sign-in for Linear, with a personal API key.",
+  });
 
 const jiraConnection = z
   .object({
-    source: z.literal("jira"),
+    source: z.literal("jira").openapi({ description: "Import source: Jira." }),
     url: sourceUrl(
       "Address of the Jira site, e.g. https://your-site.atlassian.net for Jira Cloud, or your own domain for Jira Data Center.",
       "https://your-site.atlassian.net",
@@ -81,16 +96,22 @@ const jiraConnection = z
     email: z.string().trim().min(1).max(320).optional().openapi({
       description:
         "Email of the Atlassian account the API token belongs to. Required for Jira Cloud; leave it out for Jira Data Center.",
+      example: "alex@example.com",
     }),
     apiToken: secret(
       "A Jira Cloud API token, sent with email, or a Jira Data Center personal access token, sent without email.",
     ),
   })
-  .openapi("JiraImportConnection");
+  .openapi("JiraImportConnection", {
+    description:
+      "Sign-in for Jira Cloud, with an email and API token, or for Jira Data Center, with a personal access token.",
+  });
 
 const trelloConnection = z
   .object({
-    source: z.literal("trello"),
+    source: z
+      .literal("trello")
+      .openapi({ description: "Import source: Trello." }),
     token: secret(
       brandText("A Trello token authorized for this Kaneo instance."),
     ),
@@ -99,15 +120,24 @@ const trelloConnection = z
         "Trello API key, a public app identifier. Defaults to the server's TRELLO_API_KEY.",
     }),
   })
-  .openapi("TrelloImportConnection");
+  .openapi("TrelloImportConnection", {
+    description:
+      "Sign-in for Trello, with a token from the Trello authorize page and, when the server has no Trello app, your own Trello API key.",
+  });
 
 const kaneoConnection = z
   .object({
-    source: z.literal("kaneo"),
+    source: z.literal("kaneo").openapi({
+      description: brandText("Import source: another Kaneo instance."),
+    }),
     url: sourceUrl(brandText("Address of the Kaneo instance to import from.")),
     apiKey: secret(brandText("An API key from that Kaneo instance.")),
   })
-  .openapi("KaneoImportConnection");
+  .openapi("KaneoImportConnection", {
+    description: brandText(
+      "Sign-in for another Kaneo instance, with an API key from it.",
+    ),
+  });
 
 export const importConnectionSchema = z
   .discriminatedUnion("source", [
@@ -125,12 +155,20 @@ export const importConnectionSchema = z
 export type ImportConnectionInput = z.infer<typeof importConnectionSchema>;
 
 export const listImportSourceProjectsBody = z.object({
-  workspaceId: z.string().min(1),
+  workspaceId: z.string().min(1).openapi({
+    description:
+      "ID of the workspace you plan to import into. Used to check your permissions.",
+    example: "cfklow33tpuxgpxko9nxqllg",
+  }),
   connection: importConnectionSchema,
 });
 
 export const startImportRunBody = z.object({
-  workspaceId: z.string().min(1),
+  workspaceId: z.string().min(1).openapi({
+    description:
+      "ID of the workspace to import into. Each source project becomes a new project in it.",
+    example: "cfklow33tpuxgpxko9nxqllg",
+  }),
   connection: importConnectionSchema,
   projectIds: z
     .array(z.string().trim().min(1).max(512))
@@ -141,16 +179,29 @@ export const startImportRunBody = z.object({
     })
     .openapi({
       description:
-        "Source project IDs from listImportSourceProjects, imported in this order.",
+        "Source project IDs from listImportSourceProjects, imported in this order. 1 to 50 unique IDs of up to 512 characters each.",
+      example: ["1357924680", "2468013579"],
     }),
   includeComments: z.boolean().default(true).openapi({
     description: "Import task comments too. Defaults to true.",
+    example: true,
   }),
 });
 
-export const workspaceIdParam = z.object({ workspaceId: z.string() });
+export const workspaceIdParam = z.object({
+  workspaceId: z.string().openapi({
+    description: "ID of the workspace.",
+    example: "cfklow33tpuxgpxko9nxqllg",
+  }),
+});
 
 export const importRunParam = z.object({
-  workspaceId: z.string(),
-  runId: z.string(),
+  workspaceId: z.string().openapi({
+    description: "ID of the workspace the import belongs to.",
+    example: "cfklow33tpuxgpxko9nxqllg",
+  }),
+  runId: z.string().openapi({
+    description: "ID of the import run.",
+    example: "h7i3jtaehpaixygugf24uy51",
+  }),
 });

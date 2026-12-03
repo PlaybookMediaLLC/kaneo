@@ -108,6 +108,19 @@ async function verify(appId, deploymentId, digest) {
   const primaryDomain = deployment.spec.domains?.find(
     (domain) => domain.type === "PRIMARY",
   )?.domain;
+  // A newly added custom domain serves HTTPS only once App Platform has issued its certificate.
+  if (primaryDomain)
+    app = await waitFor(
+      `${primaryDomain} to become active`,
+      () => one(doctl("apps", "get", appId)),
+      (current) => {
+        const phase = current.domains?.find(
+          (domain) => domain.spec?.domain === primaryDomain,
+        )?.phase;
+        assert.notEqual(phase, "ERROR", `${primaryDomain}: ERROR`);
+        return phase === "ACTIVE";
+      },
+    );
   const url = primaryDomain ? `https://${primaryDomain}` : app.live_url;
   assert.equal(new URL(url).protocol, "https:");
   stage = "public HTTP validation";

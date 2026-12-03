@@ -84,7 +84,7 @@ const request = (path: string, userId = alice, method = "GET", key?: string) =>
   });
 const context = (workspaceId = a, userId = alice) => ({ workspaceId, userId });
 
-describe.skipIf(!url)("Shared Kaneo and Quills platform", () => {
+describe.skipIf(!url)("Shared Kaneo and Albus platform", () => {
   beforeAll(async () => {
     const parsed = new URL(url!);
     if (
@@ -225,7 +225,7 @@ describe.skipIf(!url)("Shared Kaneo and Quills platform", () => {
       client.release();
     }
   });
-  it("grants view_revenue only to member and admin roles with the previous default Quills actions", async () => {
+  it("grants view_revenue only to member and admin roles with the previous default Albus actions", async () => {
     const revenue = (
       await readFile(
         resolve("drizzle/quills/0033_quills_view_revenue.sql"),
@@ -302,7 +302,7 @@ describe.skipIf(!url)("Shared Kaneo and Quills platform", () => {
         await db.execute("SELECT set_config('quills.workspace_id', '', true)");
         await seedSystemData(db);
       }),
-    ).rejects.toThrow("Quills seeding requires a workspace transaction");
+    ).rejects.toThrow("Albus seeding requires a workspace transaction");
   });
   it("uses Kaneo custom roles and applies role changes on the next request", async () => {
     await database()
@@ -428,7 +428,7 @@ describe.skipIf(!url)("Shared Kaneo and Quills platform", () => {
       ).rowCount,
     ).toBe(0);
   });
-  it("projects canonical workspace and profile changes without a Quills write", async () => {
+  it("projects canonical workspace and profile changes without an Albus write", async () => {
     await pool.query(
       "UPDATE public.workspace SET name='Renamed',slug=$1 WHERE id=$2",
       [`${a}_renamed`, a],

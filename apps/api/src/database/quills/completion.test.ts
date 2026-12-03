@@ -100,7 +100,7 @@ const project = prefix + "_project",
   foreignProject = prefix + "_foreign",
   task = prefix + "_task",
   team = prefix + "_team";
-describe.skipIf(!url)("Quills completion", () => {
+describe.skipIf(!url)("Albus completion", () => {
   beforeAll(async () => {
     const parsed = new URL(url!);
     if (

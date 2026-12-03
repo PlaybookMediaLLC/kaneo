@@ -94,10 +94,7 @@ export async function handleIssueReopened(payload: IssueReopenedPayload) {
               source: "issue_reopened",
             });
 
-            if (
-              existingMetadata.createdFrom === "kaneo" ||
-              existingMetadata.state === "open"
-            ) {
+            if (existingMetadata.state === "open") {
               return;
             }
 
@@ -139,6 +136,7 @@ export async function handleIssueReopened(payload: IssueReopenedPayload) {
                 afterCommit(() =>
                   publishEvent("task.status_changed", {
                     workspaceId: integration.project?.workspaceId,
+                    sourceIntegrationId: integration.id,
                     taskId: statusResult.after.id,
                     projectId: statusResult.after.projectId,
                     userId: null,

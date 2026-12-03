@@ -1,6 +1,6 @@
 {
-	"id": "4cbb4f2d-e0f7-440c-9ac3-ffd42dfa086a",
-	"prevId": "75587399-229a-4e86-b30b-90b546671131",
+	"id": "d97d4dab-cc57-423d-9462-4b40cb1c3f15",
+	"prevId": "4fd95e20-fe5b-4a66-8b3a-a6fc901adaae",
 	"version": "7",
 	"dialect": "postgresql",
 	"tables": {
@@ -8675,6 +8675,30 @@
 					"type": "text",
 					"primaryKey": false,
 					"notNull": false
+				},
+				"mailbox_id": {
+					"name": "mailbox_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"rfc_message_id": {
+					"name": "rfc_message_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"external_message_id": {
+					"name": "external_message_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"external_thread_id": {
+					"name": "external_thread_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
 				}
 			},
 			"indexes": {
@@ -8992,7 +9016,63 @@
 						}
 					],
 					"isUnique": true,
-					"where": "(metadata ->> 'emailMessageId') IS NOT NULL",
+					"where": "\"quills\".\"conversation_messages\".\"mailbox_id\" IS NULL AND (metadata ->> 'emailMessageId') IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_messages_mailbox_external_id_uq": {
+					"name": "conversation_messages_mailbox_external_id_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "mailbox_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "external_message_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"conversation_messages\".\"mailbox_id\" IS NOT NULL AND \"quills\".\"conversation_messages\".\"external_message_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_messages_mailbox_rfc_id_uq": {
+					"name": "conversation_messages_mailbox_rfc_id_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "mailbox_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "rfc_message_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"conversation_messages\".\"mailbox_id\" IS NOT NULL AND \"quills\".\"conversation_messages\".\"rfc_message_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
@@ -9056,6 +9136,16 @@
 					"columnsFrom": ["workspace_id"],
 					"columnsTo": ["id"],
 					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_messages_mailbox_id_fkey": {
+					"name": "conversation_messages_mailbox_id_fkey",
+					"tableFrom": "conversation_messages",
+					"tableTo": "email_mailboxes",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "mailbox_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
 					"onUpdate": "no action"
 				},
 				"conversation_messages_conversation_id_fkey": {
@@ -9813,6 +9903,45 @@
 					"notNull": true,
 					"default": 0
 				},
+				"mailbox_id": {
+					"name": "mailbox_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"visibility": {
+					"name": "visibility",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'shared'"
+				},
+				"owner_principal_id": {
+					"name": "owner_principal_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"ai_excluded": {
+					"name": "ai_excluded",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": false
+				},
+				"is_starred": {
+					"name": "is_starred",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": false
+				},
+				"mailbox_folder_role": {
+					"name": "mailbox_folder_role",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
 				"created_at": {
 					"name": "created_at",
 					"type": "timestamp with time zone",
@@ -10129,6 +10258,26 @@
 					"onDelete": "cascade",
 					"onUpdate": "no action"
 				},
+				"conversations_mailbox_id_fkey": {
+					"name": "conversations_mailbox_id_fkey",
+					"tableFrom": "conversations",
+					"tableTo": "email_mailboxes",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "mailbox_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"conversations_owner_principal_id_fkey": {
+					"name": "conversations_owner_principal_id_fkey",
+					"tableFrom": "conversations",
+					"tableTo": "principal",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "owner_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
 				"conversations_visitor_principal_id_fkey": {
 					"name": "conversations_visitor_principal_id_fkey",
 					"tableFrom": "conversations",
@@ -10187,7 +10336,16 @@
 					"withCheck": "\"quills\".\"conversations\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
-			"checkConstraints": {},
+			"checkConstraints": {
+				"conversations_visibility_check": {
+					"name": "conversations_visibility_check",
+					"value": "\"quills\".\"conversations\".\"visibility\" IN ('shared', 'private')"
+				},
+				"conversations_mailbox_folder_role_check": {
+					"name": "conversations_mailbox_folder_role_check",
+					"value": "\"quills\".\"conversations\".\"mailbox_folder_role\" IS NULL OR \"quills\".\"conversations\".\"mailbox_folder_role\" IN ('inbox', 'sent', 'archive', 'spam', 'drafts')"
+				}
+			},
 			"isRLSEnabled": true
 		},
 		"quills.request_access_links": {
@@ -20935,6 +21093,12 @@
 						"cycle": false
 					}
 				},
+				"seq": {
+					"name": "seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": false
+				},
 				"event_id": {
 					"name": "event_id",
 					"type": "text",
@@ -21036,6 +21200,28 @@
 						}
 					],
 					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"events_workspace_seq_uq": {
+					"name": "events_workspace_seq_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "seq",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"events\".\"seq\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
@@ -21153,6 +21339,64 @@
 					"to": ["public"],
 					"using": "\"quills\".\"events\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
 					"withCheck": "\"quills\".\"events\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {},
+			"isRLSEnabled": true
+		},
+		"quills.workspace_event_seq": {
+			"name": "workspace_event_seq",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"last_seq": {
+					"name": "last_seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "0"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"workspace_event_seq_workspace_id_workspace_id_fk": {
+					"name": "workspace_event_seq_workspace_id_workspace_id_fk",
+					"tableFrom": "workspace_event_seq",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"workspace_event_seq_workspace_id_pk": {
+					"name": "workspace_event_seq_workspace_id_pk",
+					"columns": ["workspace_id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"workspace_event_seq\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"workspace_event_seq\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
 			"checkConstraints": {},
@@ -23284,6 +23528,13 @@
 					"notNull": true,
 					"default": 0
 				},
+				"kind": {
+					"name": "kind",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'attachment'"
+				},
 				"created_at": {
 					"name": "created_at",
 					"type": "timestamp with time zone",
@@ -23316,6 +23567,28 @@
 						}
 					],
 					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"files_raw_eml_message_uq": {
+					"name": "files_raw_eml_message_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "message_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"files\".\"kind\" = 'raw_eml' AND \"quills\".\"files\".\"message_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
@@ -23463,6 +23736,10 @@
 				}
 			},
 			"checkConstraints": {
+				"files_kind_check": {
+					"name": "files_kind_check",
+					"value": "\"quills\".\"files\".\"kind\" IN ('attachment', 'raw_eml')"
+				},
 				"files_one_parent": {
 					"name": "files_one_parent",
 					"value": "num_nonnulls(\"quills\".\"files\".\"message_id\", \"quills\".\"files\".\"post_id\", \"quills\".\"files\".\"comment_id\") <= 1"
@@ -32412,8 +32689,8 @@
 			"checkConstraints": {},
 			"isRLSEnabled": true
 		},
-		"quills.item_shares": {
-			"name": "item_shares",
+		"quills.work_item_link": {
+			"name": "work_item_link",
 			"schema": "quills",
 			"columns": {
 				"workspace_id": {
@@ -32429,35 +32706,420 @@
 					"primaryKey": false,
 					"notNull": true
 				},
-				"post_id": {
-					"name": "post_id",
-					"type": "uuid",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"ticket_id": {
-					"name": "ticket_id",
-					"type": "uuid",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"conversation_id": {
-					"name": "conversation_id",
-					"type": "uuid",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"kaneo_user_id": {
-					"name": "kaneo_user_id",
+				"source_type": {
+					"name": "source_type",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": true
 				},
-				"shared_by_principal_id": {
-					"name": "shared_by_principal_id",
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_type": {
+					"name": "target_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_id": {
+					"name": "target_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"relation": {
+					"name": "relation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'relates_to'"
+				},
+				"external_state": {
+					"name": "external_state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"external_state_name": {
+					"name": "external_state_name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"target_is_final": {
+					"name": "target_is_final",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"target_column_id": {
+					"name": "target_column_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sync_mode": {
+					"name": "sync_mode",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'both'"
+				},
+				"last_synced_revision": {
+					"name": "last_synced_revision",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"last_synced_version": {
+					"name": "last_synced_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"synced_at": {
+					"name": "synced_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_by_principal_id": {
+					"name": "created_by_principal_id",
 					"type": "uuid",
 					"primaryKey": false,
 					"notNull": false
+				},
+				"actor_type": {
+					"name": "actor_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'user'"
+				},
+				"metadata": {
+					"name": "metadata",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"work_item_link_unique": {
+					"name": "work_item_link_unique",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "relation",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_ws_source_idx": {
+					"name": "work_item_link_ws_source_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_ws_target_idx": {
+					"name": "work_item_link_ws_target_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_task_reconcile_idx": {
+					"name": "work_item_link_task_reconcile_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "last_synced_revision",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"work_item_link\".\"target_type\" = 'task' AND \"quills\".\"work_item_link\".\"sync_mode\" IN ('pull', 'both')",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_created_by_principal_fk_idx": {
+					"name": "work_item_link_created_by_principal_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_by_principal_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"work_item_link\".\"created_by_principal_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"work_item_link_workspace_id_workspace_id_fk": {
+					"name": "work_item_link_workspace_id_workspace_id_fk",
+					"tableFrom": "work_item_link",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"work_item_link_created_by_fk": {
+					"name": "work_item_link_created_by_fk",
+					"tableFrom": "work_item_link",
+					"tableTo": "principal",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "created_by_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"work_item_link_workspace_id_id_pk": {
+					"name": "work_item_link_workspace_id_id_pk",
+					"columns": ["workspace_id", "id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"work_item_link\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"work_item_link\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"work_item_link_no_self_check": {
+					"name": "work_item_link_no_self_check",
+					"value": "NOT (\"quills\".\"work_item_link\".\"source_type\" = \"quills\".\"work_item_link\".\"target_type\" AND \"quills\".\"work_item_link\".\"source_id\" = \"quills\".\"work_item_link\".\"target_id\")"
+				},
+				"work_item_link_source_type_check": {
+					"name": "work_item_link_source_type_check",
+					"value": "\"quills\".\"work_item_link\".\"source_type\" IN ('post', 'ticket', 'conversation', 'task', 'board', 'project', 'gh_issue', 'external')"
+				},
+				"work_item_link_target_type_check": {
+					"name": "work_item_link_target_type_check",
+					"value": "\"quills\".\"work_item_link\".\"target_type\" IN ('post', 'ticket', 'conversation', 'task', 'board', 'project', 'gh_issue', 'external')"
+				},
+				"work_item_link_relation_check": {
+					"name": "work_item_link_relation_check",
+					"value": "\"quills\".\"work_item_link\".\"relation\" IN ('implements', 'duplicates', 'blocks', 'tracks', 'belongs_to', 'relates_to')"
+				},
+				"work_item_link_sync_mode_check": {
+					"name": "work_item_link_sync_mode_check",
+					"value": "\"quills\".\"work_item_link\".\"sync_mode\" IN ('none', 'pull', 'push', 'both')"
+				},
+				"work_item_link_actor_type_check": {
+					"name": "work_item_link_actor_type_check",
+					"value": "\"quills\".\"work_item_link\".\"actor_type\" IN ('user', 'system', 'integration')"
+				},
+				"work_item_link_symmetric_order_check": {
+					"name": "work_item_link_symmetric_order_check",
+					"value": "\"quills\".\"work_item_link\".\"relation\" NOT IN ('duplicates', 'relates_to') OR (\"quills\".\"work_item_link\".\"source_type\", \"quills\".\"work_item_link\".\"source_id\") < (\"quills\".\"work_item_link\".\"target_type\", \"quills\".\"work_item_link\".\"target_id\")"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"quills.sync_ledger": {
+			"name": "sync_ledger",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"hop_key": {
+					"name": "hop_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"link_id": {
+					"name": "link_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"entity_type": {
+					"name": "entity_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"entity_id": {
+					"name": "entity_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"entity_version": {
+					"name": "entity_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"origin": {
+					"name": "origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"provider_ref": {
+					"name": "provider_ref",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"direction": {
+					"name": "direction",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'applied'"
+				},
+				"details": {
+					"name": "details",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
 				},
 				"created_at": {
 					"name": "created_at",
@@ -32468,8 +33130,8 @@
 				}
 			},
 			"indexes": {
-				"item_shares_post_user_unique": {
-					"name": "item_shares_post_user_unique",
+				"sync_ledger_ws_entity_created_idx": {
+					"name": "sync_ledger_ws_entity_created_idx",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32478,26 +33140,31 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "post_id",
+							"expression": "entity_type",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						},
 						{
-							"expression": "kaneo_user_id",
+							"expression": "entity_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						}
 					],
-					"isUnique": true,
-					"where": "\"quills\".\"item_shares\".\"post_id\" IS NOT NULL",
+					"isUnique": false,
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"item_shares_ticket_user_unique": {
-					"name": "item_shares_ticket_user_unique",
+				"sync_ledger_ws_provider_ref_idx": {
+					"name": "sync_ledger_ws_provider_ref_idx",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32506,26 +33173,592 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "ticket_id",
+							"expression": "provider_ref",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						},
 						{
-							"expression": "kaneo_user_id",
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"sync_ledger\".\"provider_ref\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"sync_ledger_ws_created_idx": {
+					"name": "sync_ledger_ws_created_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"sync_ledger_link_fk_idx": {
+					"name": "sync_ledger_link_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "link_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"sync_ledger\".\"link_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"sync_ledger_workspace_id_workspace_id_fk": {
+					"name": "sync_ledger_workspace_id_workspace_id_fk",
+					"tableFrom": "sync_ledger",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"sync_ledger_link_fk": {
+					"name": "sync_ledger_link_fk",
+					"tableFrom": "sync_ledger",
+					"tableTo": "work_item_link",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "link_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"sync_ledger_workspace_id_hop_key_pk": {
+					"name": "sync_ledger_workspace_id_hop_key_pk",
+					"columns": ["workspace_id", "hop_key"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"sync_ledger\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"sync_ledger\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"sync_ledger_direction_check": {
+					"name": "sync_ledger_direction_check",
+					"value": "\"quills\".\"sync_ledger\".\"direction\" IN ('inbound', 'outbound', 'internal')"
+				},
+				"sync_ledger_status_check": {
+					"name": "sync_ledger_status_check",
+					"value": "\"quills\".\"sync_ledger\".\"status\" IN ('applied', 'dropped_echo', 'skipped', 'failed')"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"quills.project_status_map": {
+			"name": "project_status_map",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"project_id": {
+					"name": "project_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"column_id": {
+					"name": "column_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"post_status_id": {
+					"name": "post_status_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"ticket_status_id": {
+					"name": "ticket_status_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sync_direction": {
+					"name": "sync_direction",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'task_to_quills'"
+				},
+				"multi_task_policy": {
+					"name": "multi_task_policy",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'all_final'"
+				},
+				"reopen_on_regress": {
+					"name": "reopen_on_regress",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"project_status_map_ws_column_project_uq": {
+					"name": "project_status_map_ws_column_project_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "column_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "project_id",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": true,
-					"where": "\"quills\".\"item_shares\".\"ticket_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"item_shares_conversation_user_unique": {
-					"name": "item_shares_conversation_user_unique",
+				"project_status_map_column_fk_idx": {
+					"name": "project_status_map_column_fk_idx",
+					"columns": [
+						{
+							"expression": "column_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_ws_project_idx": {
+					"name": "project_status_map_ws_project_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "project_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_post_status_fk_idx": {
+					"name": "project_status_map_post_status_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "post_status_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"project_status_map\".\"post_status_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_ticket_status_fk_idx": {
+					"name": "project_status_map_ticket_status_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "ticket_status_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"project_status_map\".\"ticket_status_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"project_status_map_workspace_id_workspace_id_fk": {
+					"name": "project_status_map_workspace_id_workspace_id_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_column_id_column_id_fk": {
+					"name": "project_status_map_column_id_column_id_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "column",
+					"columnsFrom": ["column_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_project_fk": {
+					"name": "project_status_map_project_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "project",
+					"columnsFrom": ["workspace_id", "project_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_post_status_fk": {
+					"name": "project_status_map_post_status_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "post_statuses",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "post_status_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"project_status_map_ticket_status_fk": {
+					"name": "project_status_map_ticket_status_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "ticket_statuses",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "ticket_status_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"project_status_map_workspace_id_id_pk": {
+					"name": "project_status_map_workspace_id_id_pk",
+					"columns": ["workspace_id", "id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"project_status_map\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"project_status_map\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"project_status_map_direction_check": {
+					"name": "project_status_map_direction_check",
+					"value": "\"quills\".\"project_status_map\".\"sync_direction\" IN ('both', 'task_to_quills', 'quills_to_task', 'none')"
+				},
+				"project_status_map_multi_task_policy_check": {
+					"name": "project_status_map_multi_task_policy_check",
+					"value": "\"quills\".\"project_status_map\".\"multi_task_policy\" IN ('all_final', 'any_final')"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"quills.conversation_draft_files": {
+			"name": "conversation_draft_files",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"draft_id": {
+					"name": "draft_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"conversation_draft_files_file_idx": {
+					"name": "conversation_draft_files_file_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "file_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"conversation_draft_files_workspace_id_workspace_id_fk": {
+					"name": "conversation_draft_files_workspace_id_workspace_id_fk",
+					"tableFrom": "conversation_draft_files",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_draft_files_draft_fkey": {
+					"name": "conversation_draft_files_draft_fkey",
+					"tableFrom": "conversation_draft_files",
+					"tableTo": "conversation_drafts",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "draft_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_draft_files_file_fkey": {
+					"name": "conversation_draft_files_file_fkey",
+					"tableFrom": "conversation_draft_files",
+					"tableTo": "files",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "file_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"conversation_draft_files_workspace_id_draft_id_file_id_pk": {
+					"name": "conversation_draft_files_workspace_id_draft_id_file_id_pk",
+					"columns": ["workspace_id", "draft_id", "file_id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"conversation_draft_files\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"conversation_draft_files\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"quills.conversation_drafts": {
+			"name": "conversation_drafts",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"conversation_id": {
+					"name": "conversation_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"mailbox_id": {
+					"name": "mailbox_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"author_principal_id": {
+					"name": "author_principal_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"provider_draft_id": {
+					"name": "provider_draft_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"to_addresses": {
+					"name": "to_addresses",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"cc_addresses": {
+					"name": "cc_addresses",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"bcc_addresses": {
+					"name": "bcc_addresses",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"subject": {
+					"name": "subject",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"body_text": {
+					"name": "body_text",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"body_html": {
+					"name": "body_html",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"synced_at": {
+					"name": "synced_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"conversation_drafts_conv_author_uq": {
+					"name": "conversation_drafts_conv_author_uq",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32540,23 +33773,274 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "kaneo_user_id",
+							"expression": "author_principal_id",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": true,
-					"where": "\"quills\".\"item_shares\".\"conversation_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"item_shares_kaneo_user_id_fk_idx": {
-					"name": "item_shares_kaneo_user_id_fk_idx",
+				"conversation_drafts_provider_draft_uq": {
+					"name": "conversation_drafts_provider_draft_uq",
 					"columns": [
 						{
-							"expression": "kaneo_user_id",
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "mailbox_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "provider_draft_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"conversation_drafts\".\"mailbox_id\" IS NOT NULL AND \"quills\".\"conversation_drafts\".\"provider_draft_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_drafts_mailbox_idx": {
+					"name": "conversation_drafts_mailbox_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "mailbox_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"conversation_drafts\".\"mailbox_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_drafts_author_idx": {
+					"name": "conversation_drafts_author_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "author_principal_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"conversation_drafts_workspace_id_workspace_id_fk": {
+					"name": "conversation_drafts_workspace_id_workspace_id_fk",
+					"tableFrom": "conversation_drafts",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_drafts_conversation_fkey": {
+					"name": "conversation_drafts_conversation_fkey",
+					"tableFrom": "conversation_drafts",
+					"tableTo": "conversations",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "conversation_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_drafts_mailbox_fkey": {
+					"name": "conversation_drafts_mailbox_fkey",
+					"tableFrom": "conversation_drafts",
+					"tableTo": "email_mailboxes",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "mailbox_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"conversation_drafts_author_fkey": {
+					"name": "conversation_drafts_author_fkey",
+					"tableFrom": "conversation_drafts",
+					"tableTo": "principal",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "author_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"conversation_drafts_workspace_id_id_pk": {
+					"name": "conversation_drafts_workspace_id_id_pk",
+					"columns": ["workspace_id", "id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"conversation_drafts\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"conversation_drafts\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"quills.conversation_shares": {
+			"name": "conversation_shares",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"conversation_id": {
+					"name": "conversation_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"shared_with_principal_id": {
+					"name": "shared_with_principal_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"shared_with_team_id": {
+					"name": "shared_with_team_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"shared_by_principal_id": {
+					"name": "shared_by_principal_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"can_reply": {
+					"name": "can_reply",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"conversation_shares_principal_uq": {
+					"name": "conversation_shares_principal_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "conversation_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "shared_with_principal_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"conversation_shares\".\"shared_with_principal_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_shares_team_uq": {
+					"name": "conversation_shares_team_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "conversation_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "shared_with_team_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"conversation_shares\".\"shared_with_team_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_shares_conversation_idx": {
+					"name": "conversation_shares_conversation_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "conversation_id",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
@@ -32567,8 +34051,52 @@
 					"method": "btree",
 					"with": {}
 				},
-				"item_shares_shared_by_principal_fk_idx": {
-					"name": "item_shares_shared_by_principal_fk_idx",
+				"conversation_shares_with_principal_idx": {
+					"name": "conversation_shares_with_principal_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "shared_with_principal_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"conversation_shares\".\"shared_with_principal_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_shares_with_team_idx": {
+					"name": "conversation_shares_with_team_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "shared_with_team_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"conversation_shares\".\"shared_with_team_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"conversation_shares_shared_by_idx": {
+					"name": "conversation_shares_shared_by_idx",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32584,66 +34112,25 @@
 						}
 					],
 					"isUnique": false,
-					"where": "\"quills\".\"item_shares\".\"shared_by_principal_id\" IS NOT NULL",
-					"concurrently": false,
-					"method": "btree",
-					"with": {}
-				},
-				"item_shares_workspace_user_idx": {
-					"name": "item_shares_workspace_user_idx",
-					"columns": [
-						{
-							"expression": "workspace_id",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						},
-						{
-							"expression": "kaneo_user_id",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						}
-					],
-					"isUnique": false,
+					"where": "\"quills\".\"conversation_shares\".\"shared_by_principal_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				}
 			},
 			"foreignKeys": {
-				"item_shares_workspace_id_workspace_id_fk": {
-					"name": "item_shares_workspace_id_workspace_id_fk",
-					"tableFrom": "item_shares",
+				"conversation_shares_workspace_id_workspace_id_fk": {
+					"name": "conversation_shares_workspace_id_workspace_id_fk",
+					"tableFrom": "conversation_shares",
 					"tableTo": "workspace",
 					"columnsFrom": ["workspace_id"],
 					"columnsTo": ["id"],
 					"onDelete": "cascade",
 					"onUpdate": "no action"
 				},
-				"item_shares_post_fk": {
-					"name": "item_shares_post_fk",
-					"tableFrom": "item_shares",
-					"tableTo": "posts",
-					"schemaTo": "quills",
-					"columnsFrom": ["workspace_id", "post_id"],
-					"columnsTo": ["workspace_id", "id"],
-					"onDelete": "cascade",
-					"onUpdate": "no action"
-				},
-				"item_shares_ticket_fk": {
-					"name": "item_shares_ticket_fk",
-					"tableFrom": "item_shares",
-					"tableTo": "tickets",
-					"schemaTo": "quills",
-					"columnsFrom": ["workspace_id", "ticket_id"],
-					"columnsTo": ["workspace_id", "id"],
-					"onDelete": "cascade",
-					"onUpdate": "no action"
-				},
-				"item_shares_conversation_fk": {
-					"name": "item_shares_conversation_fk",
-					"tableFrom": "item_shares",
+				"conversation_shares_conversation_fkey": {
+					"name": "conversation_shares_conversation_fkey",
+					"tableFrom": "conversation_shares",
 					"tableTo": "conversations",
 					"schemaTo": "quills",
 					"columnsFrom": ["workspace_id", "conversation_id"],
@@ -32651,9 +34138,29 @@
 					"onDelete": "cascade",
 					"onUpdate": "no action"
 				},
-				"item_shares_shared_by_principal_fk": {
-					"name": "item_shares_shared_by_principal_fk",
-					"tableFrom": "item_shares",
+				"conversation_shares_principal_fkey": {
+					"name": "conversation_shares_principal_fkey",
+					"tableFrom": "conversation_shares",
+					"tableTo": "principal",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "shared_with_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_shares_team_fkey": {
+					"name": "conversation_shares_team_fkey",
+					"tableFrom": "conversation_shares",
+					"tableTo": "teams",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "shared_with_team_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"conversation_shares_shared_by_fkey": {
+					"name": "conversation_shares_shared_by_fkey",
+					"tableFrom": "conversation_shares",
 					"tableTo": "principal",
 					"schemaTo": "quills",
 					"columnsFrom": ["workspace_id", "shared_by_principal_id"],
@@ -32663,8 +34170,8 @@
 				}
 			},
 			"compositePrimaryKeys": {
-				"item_shares_workspace_id_id_pk": {
-					"name": "item_shares_workspace_id_id_pk",
+				"conversation_shares_workspace_id_id_pk": {
+					"name": "conversation_shares_workspace_id_id_pk",
 					"columns": ["workspace_id", "id"]
 				}
 			},
@@ -32675,120 +34182,20 @@
 					"as": "PERMISSIVE",
 					"for": "ALL",
 					"to": ["public"],
-					"using": "\"quills\".\"item_shares\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
-					"withCheck": "\"quills\".\"item_shares\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+					"using": "\"quills\".\"conversation_shares\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"conversation_shares\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
 			"checkConstraints": {
-				"item_shares_exactly_one_target": {
-					"name": "item_shares_exactly_one_target",
-					"value": "num_nonnulls(\"quills\".\"item_shares\".\"post_id\", \"quills\".\"item_shares\".\"ticket_id\", \"quills\".\"item_shares\".\"conversation_id\") = 1"
+				"conversation_shares_target_xor_check": {
+					"name": "conversation_shares_target_xor_check",
+					"value": "num_nonnulls(\"quills\".\"conversation_shares\".\"shared_with_principal_id\", \"quills\".\"conversation_shares\".\"shared_with_team_id\") = 1"
 				}
 			},
-			"isRLSEnabled": true
+			"isRLSEnabled": false
 		},
-		"quills.github_agent_intake_configs": {
-			"name": "github_agent_intake_configs",
-			"schema": "quills",
-			"columns": {
-				"workspace_id": {
-					"name": "workspace_id",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"default": "nullif(current_setting('quills.workspace_id', true), '')"
-				},
-				"kaneo_project_id": {
-					"name": "kaneo_project_id",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true
-				},
-				"enabled": {
-					"name": "enabled",
-					"type": "boolean",
-					"primaryKey": false,
-					"notNull": true,
-					"default": false
-				},
-				"intake_label": {
-					"name": "intake_label",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": true,
-					"default": "'agent-ready'"
-				},
-				"intake_assignee": {
-					"name": "intake_assignee",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"created_at": {
-					"name": "created_at",
-					"type": "timestamp with time zone",
-					"primaryKey": false,
-					"notNull": true,
-					"default": "now()"
-				},
-				"updated_at": {
-					"name": "updated_at",
-					"type": "timestamp with time zone",
-					"primaryKey": false,
-					"notNull": true,
-					"default": "now()"
-				}
-			},
-			"indexes": {
-				"github_agent_intake_configs_project_fk_idx": {
-					"name": "github_agent_intake_configs_project_fk_idx",
-					"columns": [
-						{
-							"expression": "kaneo_project_id",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						}
-					],
-					"isUnique": false,
-					"concurrently": false,
-					"method": "btree",
-					"with": {}
-				}
-			},
-			"foreignKeys": {
-				"github_agent_intake_configs_workspace_id_workspace_id_fk": {
-					"name": "github_agent_intake_configs_workspace_id_workspace_id_fk",
-					"tableFrom": "github_agent_intake_configs",
-					"tableTo": "workspace",
-					"columnsFrom": ["workspace_id"],
-					"columnsTo": ["id"],
-					"onDelete": "cascade",
-					"onUpdate": "no action"
-				}
-			},
-			"compositePrimaryKeys": {
-				"github_agent_intake_configs_workspace_id_kaneo_project_id_pk": {
-					"name": "github_agent_intake_configs_workspace_id_kaneo_project_id_pk",
-					"columns": ["workspace_id", "kaneo_project_id"]
-				}
-			},
-			"uniqueConstraints": {},
-			"policies": {
-				"workspace_isolation": {
-					"name": "workspace_isolation",
-					"as": "PERMISSIVE",
-					"for": "ALL",
-					"to": ["public"],
-					"using": "\"quills\".\"github_agent_intake_configs\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
-					"withCheck": "\"quills\".\"github_agent_intake_configs\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
-				}
-			},
-			"checkConstraints": {},
-			"isRLSEnabled": true
-		},
-		"quills.github_agent_intake_runs": {
-			"name": "github_agent_intake_runs",
+		"quills.email_mailboxes": {
+			"name": "email_mailboxes",
 			"schema": "quills",
 			"columns": {
 				"workspace_id": {
@@ -32804,32 +34211,38 @@
 					"primaryKey": false,
 					"notNull": true
 				},
-				"kaneo_task_id": {
-					"name": "kaneo_task_id",
+				"provider": {
+					"name": "provider",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": true
 				},
-				"idempotency_key": {
-					"name": "idempotency_key",
+				"account_kind": {
+					"name": "account_kind",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": true
 				},
-				"github_issue_number": {
-					"name": "github_issue_number",
-					"type": "integer",
+				"owner_principal_id": {
+					"name": "owner_principal_id",
+					"type": "uuid",
 					"primaryKey": false,
 					"notNull": false
 				},
-				"github_pr_number": {
-					"name": "github_pr_number",
-					"type": "integer",
+				"owning_team_id": {
+					"name": "owning_team_id",
+					"type": "uuid",
 					"primaryKey": false,
 					"notNull": false
 				},
-				"github_pr_url": {
-					"name": "github_pr_url",
+				"email_address": {
+					"name": "email_address",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"display_name": {
+					"name": "display_name",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": false
@@ -32839,20 +34252,122 @@
 					"type": "text",
 					"primaryKey": false,
 					"notNull": true,
-					"default": "'awaiting_runner'"
+					"default": "'active'"
 				},
-				"approved_by_principal_id": {
-					"name": "approved_by_principal_id",
-					"type": "uuid",
+				"ai_enabled": {
+					"name": "ai_enabled",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": false
+				},
+				"encrypted_credentials": {
+					"name": "encrypted_credentials",
+					"type": "text",
 					"primaryKey": false,
 					"notNull": false
 				},
-				"approved_at": {
-					"name": "approved_at",
-					"type": "timestamp with time zone",
+				"provider_config": {
+					"name": "provider_config",
+					"type": "jsonb",
 					"primaryKey": false,
 					"notNull": true,
-					"default": "now()"
+					"default": "'{}'::jsonb"
+				},
+				"sync_cursor": {
+					"name": "sync_cursor",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"health_meta": {
+					"name": "health_meta",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"next_poll_at": {
+					"name": "next_poll_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"last_synced_at": {
+					"name": "last_synced_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"last_inbound_at": {
+					"name": "last_inbound_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"last_error_code": {
+					"name": "last_error_code",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"consecutive_failures": {
+					"name": "consecutive_failures",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"sync_stall_alert_minutes": {
+					"name": "sync_stall_alert_minutes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"default": 60
+				},
+				"sync_stall_at": {
+					"name": "sync_stall_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sync_stall_alerted_at": {
+					"name": "sync_stall_alerted_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"no_inbound_alert_minutes": {
+					"name": "no_inbound_alert_minutes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"no_inbound_respect_office_hours": {
+					"name": "no_inbound_respect_office_hours",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"no_inbound_alert_at": {
+					"name": "no_inbound_alert_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"no_inbound_alerted_at": {
+					"name": "no_inbound_alerted_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"disconnected_at": {
+					"name": "disconnected_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
 				},
 				"created_at": {
 					"name": "created_at",
@@ -32870,8 +34385,8 @@
 				}
 			},
 			"indexes": {
-				"github_agent_intake_runs_idempotency_unique": {
-					"name": "github_agent_intake_runs_idempotency_unique",
+				"email_mailboxes_shared_active_uq": {
+					"name": "email_mailboxes_shared_active_uq",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32880,25 +34395,20 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "kaneo_task_id",
-							"isExpression": false,
+							"expression": "lower(\"email_address\")",
 							"asc": true,
-							"nulls": "last"
-						},
-						{
-							"expression": "idempotency_key",
-							"isExpression": false,
-							"asc": true,
+							"isExpression": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": true,
+					"where": "\"quills\".\"email_mailboxes\".\"account_kind\" = 'shared' AND \"quills\".\"email_mailboxes\".\"status\" <> 'disconnected'",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"github_agent_intake_runs_active_task_unique": {
-					"name": "github_agent_intake_runs_active_task_unique",
+				"email_mailboxes_private_active_uq": {
+					"name": "email_mailboxes_private_active_uq",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32907,35 +34417,92 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "kaneo_task_id",
+							"expression": "owner_principal_id",
 							"isExpression": false,
 							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "lower(\"email_address\")",
+							"asc": true,
+							"isExpression": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": true,
-					"where": "\"quills\".\"github_agent_intake_runs\".\"status\" IN ('awaiting_runner', 'pr_opened')",
+					"where": "\"quills\".\"email_mailboxes\".\"account_kind\" = 'private' AND \"quills\".\"email_mailboxes\".\"status\" <> 'disconnected'",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"github_agent_intake_runs_task_fk_idx": {
-					"name": "github_agent_intake_runs_task_fk_idx",
+				"email_mailboxes_next_poll_idx": {
+					"name": "email_mailboxes_next_poll_idx",
 					"columns": [
 						{
-							"expression": "kaneo_task_id",
+							"expression": "next_poll_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "workspace_id",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": false,
+					"where": "\"quills\".\"email_mailboxes\".\"status\" IN ('active', 'degraded', 'stalled') AND \"quills\".\"email_mailboxes\".\"next_poll_at\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				},
-				"github_agent_intake_runs_approved_by_fk_idx": {
-					"name": "github_agent_intake_runs_approved_by_fk_idx",
+				"email_mailboxes_sync_stall_idx": {
+					"name": "email_mailboxes_sync_stall_idx",
+					"columns": [
+						{
+							"expression": "sync_stall_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"email_mailboxes\".\"sync_stall_at\" IS NOT NULL AND \"quills\".\"email_mailboxes\".\"sync_stall_alerted_at\" IS NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"email_mailboxes_no_inbound_idx": {
+					"name": "email_mailboxes_no_inbound_idx",
+					"columns": [
+						{
+							"expression": "no_inbound_alert_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"email_mailboxes\".\"no_inbound_alert_at\" IS NOT NULL AND \"quills\".\"email_mailboxes\".\"no_inbound_alerted_at\" IS NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"email_mailboxes_owner_principal_idx": {
+					"name": "email_mailboxes_owner_principal_idx",
 					"columns": [
 						{
 							"expression": "workspace_id",
@@ -32944,43 +34511,75 @@
 							"nulls": "last"
 						},
 						{
-							"expression": "approved_by_principal_id",
+							"expression": "owner_principal_id",
 							"isExpression": false,
 							"asc": true,
 							"nulls": "last"
 						}
 					],
 					"isUnique": false,
-					"where": "\"quills\".\"github_agent_intake_runs\".\"approved_by_principal_id\" IS NOT NULL",
+					"where": "\"quills\".\"email_mailboxes\".\"owner_principal_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"email_mailboxes_owning_team_idx": {
+					"name": "email_mailboxes_owning_team_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "owning_team_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"email_mailboxes\".\"owning_team_id\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
 				}
 			},
 			"foreignKeys": {
-				"github_agent_intake_runs_workspace_id_workspace_id_fk": {
-					"name": "github_agent_intake_runs_workspace_id_workspace_id_fk",
-					"tableFrom": "github_agent_intake_runs",
+				"email_mailboxes_workspace_id_workspace_id_fk": {
+					"name": "email_mailboxes_workspace_id_workspace_id_fk",
+					"tableFrom": "email_mailboxes",
 					"tableTo": "workspace",
 					"columnsFrom": ["workspace_id"],
 					"columnsTo": ["id"],
 					"onDelete": "cascade",
 					"onUpdate": "no action"
 				},
-				"github_agent_intake_runs_approved_by_fk": {
-					"name": "github_agent_intake_runs_approved_by_fk",
-					"tableFrom": "github_agent_intake_runs",
+				"email_mailboxes_owner_principal_fkey": {
+					"name": "email_mailboxes_owner_principal_fkey",
+					"tableFrom": "email_mailboxes",
 					"tableTo": "principal",
 					"schemaTo": "quills",
-					"columnsFrom": ["workspace_id", "approved_by_principal_id"],
+					"columnsFrom": ["workspace_id", "owner_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"email_mailboxes_owning_team_fkey": {
+					"name": "email_mailboxes_owning_team_fkey",
+					"tableFrom": "email_mailboxes",
+					"tableTo": "teams",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "owning_team_id"],
 					"columnsTo": ["workspace_id", "id"],
 					"onDelete": "set null",
 					"onUpdate": "no action"
 				}
 			},
 			"compositePrimaryKeys": {
-				"github_agent_intake_runs_workspace_id_id_pk": {
-					"name": "github_agent_intake_runs_workspace_id_id_pk",
+				"email_mailboxes_workspace_id_id_pk": {
+					"name": "email_mailboxes_workspace_id_id_pk",
 					"columns": ["workspace_id", "id"]
 				}
 			},
@@ -32991,17 +34590,29 @@
 					"as": "PERMISSIVE",
 					"for": "ALL",
 					"to": ["public"],
-					"using": "\"quills\".\"github_agent_intake_runs\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
-					"withCheck": "\"quills\".\"github_agent_intake_runs\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+					"using": "\"quills\".\"email_mailboxes\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"email_mailboxes\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
 			"checkConstraints": {
-				"github_agent_intake_runs_status_check": {
-					"name": "github_agent_intake_runs_status_check",
-					"value": "\"quills\".\"github_agent_intake_runs\".\"status\" IN ('awaiting_runner', 'pr_opened', 'merged', 'canceled', 'failed')"
+				"email_mailboxes_provider_check": {
+					"name": "email_mailboxes_provider_check",
+					"value": "\"quills\".\"email_mailboxes\".\"provider\" IN ('gmail', 'microsoft365', 'imap')"
+				},
+				"email_mailboxes_account_kind_check": {
+					"name": "email_mailboxes_account_kind_check",
+					"value": "\"quills\".\"email_mailboxes\".\"account_kind\" IN ('shared', 'private')"
+				},
+				"email_mailboxes_status_check": {
+					"name": "email_mailboxes_status_check",
+					"value": "\"quills\".\"email_mailboxes\".\"status\" IN ('active', 'degraded', 'error', 'stalled', 'disconnected')"
+				},
+				"email_mailboxes_owner_kind_check": {
+					"name": "email_mailboxes_owner_kind_check",
+					"value": "(\"quills\".\"email_mailboxes\".\"account_kind\" = 'shared' AND \"quills\".\"email_mailboxes\".\"owner_principal_id\" IS NULL) OR (\"quills\".\"email_mailboxes\".\"account_kind\" = 'private' AND (\"quills\".\"email_mailboxes\".\"owner_principal_id\" IS NOT NULL OR \"quills\".\"email_mailboxes\".\"status\" = 'disconnected'))"
 				}
 			},
-			"isRLSEnabled": true
+			"isRLSEnabled": false
 		}
 	},
 	"enums": {},

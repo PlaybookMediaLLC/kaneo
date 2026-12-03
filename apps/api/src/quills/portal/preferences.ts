@@ -16,7 +16,12 @@ const language = z
     "A BCP-47 tag, like en or pt-BR",
   )
   .max(35)
-  .nullable();
+  .nullable()
+  .openapi({
+    description:
+      "The caller's preferred language, a BCP-47 tag such as en or pt-BR. Null: no preference.",
+    example: "pt-BR",
+  });
 
 const getLanguage = defineQuillsRoute({
   audience: "portal",
@@ -25,7 +30,7 @@ const getLanguage = defineQuillsRoute({
   operationId: "getQuillsMyLanguagePreference",
   summary: "Get the caller's language preference",
   description:
-    "Null until set. A teammate's language is the account locale, not this value.",
+    "Returns the signed-in caller's preferred language for this workspace's portal. The caller authenticates with their session cookie. Null until set, and for a caller without a customer profile. A teammate's language is the account locale, not this value. Answers 404 while the portal is off.",
   action: "read",
   response: z.object({ language }),
   responseDescription: "The caller's language preference",
@@ -48,6 +53,8 @@ const setLanguage = defineQuillsRoute({
   path: "/user/language",
   operationId: "setQuillsMyLanguagePreference",
   summary: "Set or clear the caller's language preference",
+  description:
+    "Stores the signed-in caller's preferred language on their customer profile; null clears it. The caller authenticates with their session cookie; creates the caller's customer profile when missing. Idempotent. Records no event. Limited to 30 attempts per client IP and workspace per 10 minutes. Answers 404 while the portal is off.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600 },
   body: z.object({ language }),
@@ -71,25 +78,48 @@ const mentions = defineQuillsRoute({
   operationId: "listQuillsPortalMentionSuggestions",
   summary: "Suggest people to @-mention",
   description:
-    "Up to 10 people whose display name starts with q (an empty q lists the first 10). Never matches or returns an email address. scope team lists teammates only. The caller needs a customer profile.",
+    "Lists up to 10 people whose display name starts with q, case-insensitively, sorted by display name (an empty q lists the first 10). Never matches or returns an email address, and never lists the caller, blocked people or test customers. scope team lists teammates only. The caller authenticates with their session cookie, must pass the private-portal gate and needs a customer profile. Limited to 60 requests per client IP and workspace per minute.",
   action: "read",
   rateLimit: { limit: 60, windowSeconds: 60 },
   query: z.object({
-    q: z.string().trim().max(100).default(""),
-    scope: z.enum(["all", "team"]).default("all"),
+    q: z.string().trim().max(100).default("").openapi({
+      description: "Display name prefix to match. Empty: no filter.",
+      example: "ja",
+    }),
+    scope: z.enum(["all", "team"]).default("all").openapi({
+      description: "all: teammates and customers. team: teammates only.",
+      example: "all",
+    }),
   }),
   response: z.object({
-    people: z.array(
-      z.object({
-        principalId: z.string(),
-        displayName: z.string(),
-        avatarUrl: z.string().nullable(),
-        team: z.boolean(),
-      }),
-    ),
+    people: z
+      .array(
+        z.object({
+          principalId: z.string().openapi({
+            description: "The person's principal ID, used in the mention",
+            example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+          }),
+          displayName: z.string().openapi({
+            description: "The person's display name",
+            example: "Jane Doe",
+          }),
+          avatarUrl: z.string().nullable().openapi({
+            description:
+              "The person's avatar, an http or https URL. Null when none is set.",
+            example: "https://cdn.example.com/avatars/jane.png",
+          }),
+          team: z.boolean().openapi({
+            description: "Whether the person is a teammate",
+            example: false,
+          }),
+        }),
+      )
+      .openapi({ description: "Matching people, by display name" }),
   }),
   responseDescription: "Matching people",
-  errors: { 403: "Portal access denied or no customer profile" },
+  errors: {
+    403: "The private portal denies the caller, or the caller has no customer profile",
+  },
   handler: async ({ db, caller, query }) => {
     await requirePortalAccess(db, caller);
     if (!caller.principalId)

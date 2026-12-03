@@ -23,7 +23,11 @@ type Changes = Partial<
 export type TaskBefore = Pick<
   Task,
   "id" | "projectId" | "title" | "status" | "priority" | "userId" | "dueDate"
-> & { description?: string | null; columnId?: string | null };
+> & {
+  description?: string | null;
+  columnId?: string | null;
+  statusRevision?: number;
+};
 
 export async function recordTaskMutation(
   tx: Transaction,
@@ -61,6 +65,7 @@ export async function publishTaskMutation(
     fields?: Array<keyof Changes>;
     assigneeName?: string | null;
     sourceIntegrationId?: string;
+    sourceOrigin?: string;
   },
 ) {
   const changed = (field: keyof Changes) =>
@@ -75,6 +80,7 @@ export async function publishTaskMutation(
     ...(options.sourceIntegrationId
       ? { sourceIntegrationId: options.sourceIntegrationId }
       : {}),
+    ...(options.sourceOrigin ? { sourceOrigin: options.sourceOrigin } : {}),
   };
   if (changed("status")) {
     await publishEvent("task.status_changed", {
@@ -82,6 +88,9 @@ export async function publishTaskMutation(
       oldStatus: before.status,
       newStatus: after.status,
       assigneeId: after.userId,
+      ...(after.statusRevision !== undefined
+        ? { statusRevision: after.statusRevision }
+        : {}),
       type: "status_changed",
       ...(options.skipSubtaskParentRefresh
         ? { skipSubtaskParentRefresh: true }

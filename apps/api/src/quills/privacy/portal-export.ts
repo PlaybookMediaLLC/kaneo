@@ -15,13 +15,39 @@ import { principalOf, viewerFor } from "../portal/feedback/viewer";
 import { hashSubjectEmail } from "./tombstone";
 
 const portalPrivacyExportSchema = z.object({
-  id: z.string(),
-  status: z.enum(["pending", "running", "completed", "failed"]),
-  fileName: z.string().nullable(),
-  downloadUrl: z.string().nullable(),
-  expiresAt: nullableResponseTimestamp,
-  completedAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
+  id: z.string().openapi({
+    description:
+      "The export request ID. Pass it to `getQuillsPortalPrivacyExport`.",
+    example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  status: z.enum(["pending", "running", "completed", "failed"]).openapi({
+    description:
+      "`pending`: queued. `running`: the archive is being built. `completed`: ready; `downloadUrl` is set until the export expires. `failed`: the export could not be built.",
+    example: "completed",
+  }),
+  fileName: z.string().nullable().openapi({
+    description: "The ZIP file name.",
+    example: "my-data-acme-2026-11-30.zip",
+  }),
+  downloadUrl: z.string().nullable().openapi({
+    description:
+      "A short-lived presigned URL for the archive. Null until the export completes, after it expires, and always in the response that creates the request.",
+    example:
+      "https://storage.example.com/privacy/my-data.zip?X-Amz-Signature=abc123",
+  }),
+  expiresAt: nullableResponseTimestamp.openapi({
+    description:
+      "When the archive stops being available: 7 days after it completed. Null until it completes.",
+    example: "2026-12-07T14:05:00.000Z",
+  }),
+  completedAt: nullableResponseTimestamp.openapi({
+    description: "When the export completed. Null until then.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the export was requested.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 
 const requestSelfExport = defineQuillsRoute({
@@ -32,7 +58,7 @@ const requestSelfExport = defineQuillsRoute({
   operationId: "requestQuillsPortalPrivacyExport",
   summary: "Request a portable export of your own data",
   description:
-    "Authenticated portal customers can request a ZIP archive containing their profile, feedback, conversations, attachments, tickets, and subscriptions (rate-limited to 5 requests per hour).",
+    "Authenticated portal customers can request a ZIP archive containing their profile, feedback, conversations, attachments, tickets, and subscriptions (rate-limited to 5 requests per hour). The caller authenticates with their portal session; a customer profile is created for a signed-in account that has none yet. Internal notes are never included. Records a `privacy.access_requested` event; a background job builds the archive after commit. Poll `getQuillsPortalPrivacyExport` for the download URL. Requires configured file storage.",
   action: "create",
   rateLimit: { limit: 5, windowSeconds: 3600, per: "caller" },
   response: portalPrivacyExportSchema,
@@ -98,14 +124,20 @@ const getSelfExport = defineQuillsRoute({
   path: "/portal/privacy/exports/{requestId}",
   operationId: "getQuillsPortalPrivacyExport",
   summary: "Check status and get download URL for your own privacy export",
+  description:
+    "Returns the status of one of the caller's own data exports and, once it has completed and until it expires, a fresh short-lived download URL. The caller authenticates with their portal session. Another customer's export is not found.",
   action: "read",
   params: z.object({
-    requestId: flexibleToTypeIdSchema("privacy_request"),
+    requestId: flexibleToTypeIdSchema("privacy_request").openapi({
+      description:
+        "The export request ID returned by `requestQuillsPortalPrivacyExport`.",
+      example: "privacy_request_01m8rxfrbhfzr9r837k90wcggm",
+    }),
   }),
   response: portalPrivacyExportSchema,
   responseDescription: "Status and download link for the caller's own export",
   errors: {
-    404: "Privacy export not found",
+    404: "No data export with this ID belongs to the caller",
   },
   handler: async ({ db, caller, params }) => {
     const viewer = await viewerFor(db, "portal", caller);

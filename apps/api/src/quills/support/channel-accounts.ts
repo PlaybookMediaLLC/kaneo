@@ -40,59 +40,231 @@ import { notFound } from "./ticket-view";
 
 type Account = typeof channelAccounts.$inferSelect;
 type Domain = typeof emailSendingDomains.$inferSelect;
-const errors = {
-  400: "Invalid sending domain, DKIM selector, or SMTP host",
-  404: "Sending address or sending domain not found",
-  409: "No default team owns email, or the address or domain is in use",
-};
-const accountSchema = z.object({
-  id: z.string(),
-  role: z.enum(channelAccounts.role.enumValues),
-  address: z.string().nullable(),
-  module: z.enum(["support", "feedback", "changelog"]).nullable(),
-  inboundTrust: z.enum(["strict", "lenient"]),
-  forwardingTarget: z.string().nullable(),
-  smtp: z
-    .object({ host: z.string(), port: z.number(), secure: z.boolean() })
-    .nullable(),
-  sendingDomainId: z.string().nullable(),
-  sendingDomain: z
-    .object({ domain: z.string(), status: z.string() })
-    .nullable(),
-  createdAt: responseTimestamp,
-});
-const recordCheckSchema = z.object({
-  state: z.enum(["found", "missing", "mismatch", "proxied"]),
-  seen: z.string().optional(),
-  reason: z.enum(["doubled-name", "proxied", "quoted", "truncated"]).optional(),
-  checkedAt: z.string(),
-});
-const domainSchema = z.object({
-  id: z.string(),
-  domain: z.string(),
-  status: z.enum(["pending", "verified", "failed"]),
-  dnsRecords: z.array(
-    z.object({
-      type: z.string(),
-      host: z.string(),
-      value: z.string(),
-      purpose: z.string(),
-      priority: z.number().optional(),
-      check: recordCheckSchema.optional(),
+const permission = "Requires the `manage_settings` permission.";
+const moduleDescription =
+  "Product area the address sends email for: `support`, `feedback` or `changelog`.";
+const trustDescription =
+  "Sender check for inbound email. `strict`: verified senders only, that pass the sender checks of their domain (the default); `lenient`: unsigned senders are accepted too.";
+const accountSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Channel account ID.",
+      example: "channel_account_01m8rzbm5jfqfrqfgc8g1pdd2s",
     }),
-  ),
-  dkimSelector: z.string().nullable(),
-  provider: z.string().nullable(),
-  failureReason: z.string().nullable(),
-  failingSince: nullableResponseTimestamp,
-  sendsFromPlatform: z.boolean(),
-  verifiedAt: nullableResponseTimestamp,
-  mailFromLabel: z.string(),
-  dkimMode: z.enum(["easy", "byo", "shared"]),
-  signingKeyPending: z.boolean(),
-  autoCheckUntil: nullableResponseTimestamp,
-  lastCheckedAt: nullableResponseTimestamp,
-});
+    role: z.enum(channelAccounts.role.enumValues).openapi({
+      description:
+        "Role of the account. `inbound`: the workspace's inbound email route; `sending`: an address the workspace sends email from; `connection`: a link to an integration credential, never returned by these routes.",
+      example: "sending",
+    }),
+    address: z.string().nullable().openapi({
+      description:
+        "Email address, lowercase. For a sending address, the address mail is sent from. Null when the account has none, as on an inbound route created by these routes.",
+      example: "support@example.com",
+    }),
+    module: z
+      .enum(["support", "feedback", "changelog"])
+      .nullable()
+      .openapi({
+        description: `${moduleDescription} Null on the inbound route.`,
+        example: "support",
+      }),
+    inboundTrust: z.enum(["strict", "lenient"]).openapi({
+      description: `${trustDescription} Set on the inbound route; sending addresses keep \`strict\`.`,
+      example: "strict",
+    }),
+    forwardingTarget: z.string().nullable().openapi({
+      description:
+        "Forwarding address stored on the inbound route, for a copy of each support email that arrives. Null when none is set, and on sending addresses.",
+      example: "help-desk@example.com",
+    }),
+    smtp: z
+      .object({
+        host: z.string().openapi({
+          description: "SMTP server host name.",
+          example: "smtp.example.com",
+        }),
+        port: z.number().openapi({
+          description: "SMTP server port.",
+          example: 587,
+        }),
+        secure: z.boolean().openapi({
+          description: "Whether the connection uses TLS.",
+          example: true,
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "SMTP server override stored for this sending address. Null when none is set. The SMTP user is stored but never returned.",
+      }),
+    sendingDomainId: z.string().nullable().openapi({
+      description:
+        "ID of the sending domain the address belongs to. Null on the inbound route.",
+      example: "sending_domain_01m8rzbm5kfqfrqfgx3pzdaprm",
+    }),
+    sendingDomain: z
+      .object({
+        domain: z.string().openapi({
+          description: "Domain name.",
+          example: "example.com",
+        }),
+        status: z.string().openapi({
+          description:
+            "Verification status of the domain: `pending`, `verified` or `failed`.",
+          example: "pending",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Name and status of the sending domain. Filled in when reading the configuration and when adding an address; null in the other routes' responses and when there is no sending domain.",
+      }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the account was created, in ISO 8601 UTC.",
+      example: "2026-12-16T09:26:53.000Z",
+    }),
+  })
+  .openapi({
+    description:
+      "An email channel account: the inbound route or a sending address. Credentials are never returned.",
+  });
+const recordCheckSchema = z
+  .object({
+    state: z.enum(["found", "missing", "mismatch", "proxied"]).openapi({
+      description:
+        "What the last DNS check saw. `found`: the record matches; `missing`: no record; `mismatch`: a different value; `proxied`: a proxy answers instead of the record.",
+      example: "found",
+    }),
+    seen: z.string().optional().openapi({
+      description: "The value the check found, when it differs.",
+      example: "v=spf1 include:_spf.example.net ~all",
+    }),
+    reason: z
+      .enum(["doubled-name", "proxied", "quoted", "truncated"])
+      .optional()
+      .openapi({
+        description:
+          "A likely cause of a mismatch, such as the domain typed twice in the host (`doubled-name`).",
+        example: "doubled-name",
+      }),
+    checkedAt: z.string().openapi({
+      description: "When the record was checked, in ISO 8601 UTC.",
+      example: "2026-12-16T09:26:53.000Z",
+    }),
+  })
+  .openapi({ description: "The result of the last DNS check of a record." });
+const domainSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Sending domain ID.",
+      example: "sending_domain_01m8rzbm5kfqfrqfgx3pzdaprm",
+    }),
+    domain: z.string().openapi({
+      description:
+        "Domain name, lowercase: the part of a sending address after the `@`.",
+      example: "example.com",
+    }),
+    status: z.enum(["pending", "verified", "failed"]).openapi({
+      description:
+        "Verification status. `pending`: not verified yet (the status of a new domain); `verified`: the mail provider verified it; `failed`: verification failed.",
+      example: "pending",
+    }),
+    dnsRecords: z
+      .array(
+        z
+          .object({
+            type: z.string().openapi({
+              description: "DNS record type: `TXT`, `CNAME` or `MX`.",
+              example: "TXT",
+            }),
+            host: z.string().openapi({
+              description:
+                "Record name, relative to the domain; `@` means the domain itself.",
+              example: "s1._domainkey",
+            }),
+            value: z.string().openapi({
+              description: "Record value to publish.",
+              example:
+                "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AEXAMPLE",
+            }),
+            purpose: z.string().openapi({
+              description:
+                "What the record is for. `ownership`: proves the domain belongs to this workspace; `dkim`: signing (a key TXT record can also prove ownership); `mail-from`: the MAIL FROM subdomain.",
+              example: "dkim",
+            }),
+            priority: z.number().optional().openapi({
+              description:
+                "MX preference; lower is preferred. Present on `MX` records only.",
+              example: 10,
+            }),
+            check: recordCheckSchema.optional(),
+          })
+          .openapi({ description: "A DNS record to publish." }),
+      )
+      .openapi({
+        description:
+          "DNS records the domain's owner must publish before mail can be sent as the domain: ownership and SPF, plus DKIM when a selector is set. Set when the domain is added.",
+      }),
+    dkimSelector: z.string().nullable().openapi({
+      description:
+        "DKIM selector for DNS-only or SMTP verification. Null when the provider's own selectors apply.",
+      example: "s1",
+    }),
+    provider: z.string().nullable().openapi({
+      description:
+        "Mail provider mode that set up or verified the domain: `ses`, `resend`, `smtp` or `dns_only`. Null when not recorded.",
+      example: "ses",
+    }),
+    failureReason: z.string().nullable().openapi({
+      description:
+        "Machine-readable code for the last verification failure, such as `claimed_elsewhere` or `dns_missing`. Null when there is none.",
+      example: null,
+    }),
+    failingSince: nullableResponseTimestamp.openapi({
+      description:
+        "First failed check of a verified domain, in ISO 8601 UTC; the domain is demoted after 24 hours of failures. Null while checks pass.",
+      example: null,
+    }),
+    sendsFromPlatform: z.boolean().openapi({
+      description:
+        "True while mail still goes out from the platform's own address because the domain is not verified yet.",
+      example: true,
+    }),
+    verifiedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the domain was verified, in ISO 8601 UTC. Null while it isn't verified.",
+      example: null,
+    }),
+    mailFromLabel: z.string().openapi({
+      description:
+        "Label of the MAIL FROM subdomain, the part before the domain (for example `bounce` for `bounce.example.com`).",
+      example: "bounce",
+    }),
+    dkimMode: z.enum(["easy", "byo", "shared"]).openapi({
+      description:
+        "How mail for the domain is signed. `easy`: with the mail provider's keys, published as three DKIM CNAME records, plus a TXT record that proves ownership; `byo`: with a key made for this domain, published as one TXT record that also proves ownership; `shared`: the provider identity already existed, so it keeps signing with its key and the domain's own TXT record only proves ownership.",
+      example: "byo",
+    }),
+    signingKeyPending: z.boolean().openapi({
+      description:
+        "Whether the domain holds its own signing key, waiting to replace the key that its provider identity signs with once ownership is proven. The key itself is never returned.",
+      example: false,
+    }),
+    autoCheckUntil: nullableResponseTimestamp.openapi({
+      description:
+        "End of the 72-hour automatic check window that the last check restart opened, in ISO 8601 UTC. Null when no window was opened.",
+      example: "2026-12-19T09:26:53.000Z",
+    }),
+    lastCheckedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the domain's DNS records were last checked, in ISO 8601 UTC. Null when they never were.",
+      example: null,
+    }),
+  })
+  .openapi({
+    description:
+      "A domain the workspace sends email from, with the DNS records to publish for it. Signing keys are never returned.",
+  });
 const live = isNull(channelAccounts.deletedAt);
 
 const accountView = (a: Account, domains: Domain[] = []) => {
@@ -227,13 +399,19 @@ const getConfig = defineQuillsRoute({
   path: "/support/email-channel",
   operationId: "getQuillsEmailChannelConfig",
   summary: "Get the email channel configuration",
-  description:
-    "The default team's inbound route, sending addresses and sending domains. Empty when no default team exists.",
+  description: `Returns the email setup owned by the workspace's default team: its inbound route, its sending addresses (newest first) and its sending domains (newest first, at most 100). Removed addresses are left out; credentials and signing keys are never returned. Returns an empty configuration when the workspace has no default team. ${permission}`,
   action: "manage_settings",
   response: z.object({
-    inboundRoute: accountSchema.nullable(),
-    sendingAddresses: z.array(accountSchema),
-    domains: z.array(domainSchema),
+    inboundRoute: accountSchema.nullable().openapi({
+      description:
+        "The inbound route, which turns email to the workspace's inbox into conversations. Null when it hasn't been set up.",
+    }),
+    sendingAddresses: z.array(accountSchema).openapi({
+      description: "Sending addresses, newest first.",
+    }),
+    domains: z.array(domainSchema).openapi({
+      description: "Sending domains, newest first, at most 100.",
+    }),
   }),
   responseDescription: "The email channel configuration",
   handler: async ({ db }) => {
@@ -281,14 +459,21 @@ const setForwarding = defineQuillsRoute({
   path: "/support/email-channel/inbound",
   operationId: "setQuillsInboundForwarding",
   summary: "Set the inbound route's forwarding address",
-  description: "Creates the inbound route when it does not exist.",
+  description: `Sets the forwarding address of the default team's inbound route, for a copy of each support email that arrives, replacing any earlier one. Creates the inbound route, with \`strict\` sender trust, when it doesn't exist. No email is sent to the address. ${permission} Records a \`channel_account.inbound_updated\` event.`,
   action: "manage_settings",
   body: z.object({
-    forwardingTarget: z.string().trim().toLowerCase().email().max(320),
+    forwardingTarget: z.string().trim().toLowerCase().email().max(320).openapi({
+      description:
+        "Email address to forward copies to, up to 320 characters. Trimmed and lowercased.",
+      example: "help-desk@example.com",
+    }),
   }),
   response: accountSchema,
   responseDescription: "The inbound route",
-  errors,
+  errors: {
+    404: "Not returned by this route",
+    409: "The workspace has no default team, or another request is creating the inbound route; retry",
+  },
   event: inboundEvent,
   handler: async ({ db, body }) =>
     saveInbound(db, (row) => ({
@@ -302,12 +487,14 @@ const clearForwarding = defineQuillsRoute({
   path: "/support/email-channel/inbound/forwarding",
   operationId: "clearQuillsInboundForwarding",
   summary: "Remove the inbound route's forwarding address",
-  description:
-    "The workspace's own inbox address stays. Null when there is no inbound route.",
+  description: `Removes the forwarding address of the default team's inbound route, so copies stop; the workspace's own inbox address stays. Returns null and changes nothing when there is no inbound route. ${permission} Records a \`channel_account.inbound_updated\` event when the inbound route exists.`,
   action: "manage_settings",
   response: accountSchema.nullable(),
   responseDescription: "The inbound route",
-  errors,
+  errors: {
+    404: "Not returned by this route",
+    409: "The workspace has no default team",
+  },
   event: (input, account) => account !== null && inboundEvent(input, account),
   handler: async ({ db }) => {
     const teamId = await defaultTeam(db);
@@ -328,12 +515,20 @@ const setTrust = defineQuillsRoute({
   path: "/support/email-channel/inbound/trust",
   operationId: "setQuillsInboundTrust",
   summary: "Set the inbound route's sender trust",
-  description: "Creates the inbound route when it does not exist.",
+  description: `Sets whether email to the default team's inbound route must pass the sender checks of its domain. Creates the inbound route when it doesn't exist. ${permission} Records a \`channel_account.inbound_updated\` event.`,
   action: "manage_settings",
-  body: z.object({ inboundTrust: z.enum(["strict", "lenient"]) }),
+  body: z.object({
+    inboundTrust: z.enum(["strict", "lenient"]).openapi({
+      description: trustDescription,
+      example: "strict",
+    }),
+  }),
   response: accountSchema,
   responseDescription: "The inbound route",
-  errors,
+  errors: {
+    404: "Not returned by this route",
+    409: "The workspace has no default team, or another request is creating the inbound route; retry",
+  },
   event: inboundEvent,
   handler: async ({ db, body }) =>
     saveInbound(db, (row) => ({
@@ -435,7 +630,10 @@ const createDomain = defineQuillsRoute({
   }),
   response: domainSchema,
   responseDescription: "The sending domain",
-  errors,
+  errors: {
+    400: "Invalid sending domain or DKIM selector",
+    409: "The workspace has no default team, or another request is adding the same domain; retry",
+  },
   event: (_input, domain) => ({
     type: "sending_domain.created",
     entityType: "sending_domain",
@@ -460,17 +658,31 @@ const addAddress = defineQuillsRoute({
   path: "/support/email-channel/sending-addresses",
   operationId: "createQuillsSendingAddress",
   summary: "Add or move a sending address",
-  description:
-    "Adding an address again moves it to the new module. Its domain is recorded as a pending sending domain with ownership and SPF/DKIM records and queued for background verification.",
+  description: `Adds an address that the default team sends email from for one product area. Adding an existing sending address again moves it to the new area and keeps its ID. The address's domain is recorded as a \`pending\` sending domain when the team doesn't have it yet, with its ownership, SPF and DKIM records, and queued for background verification; no DNS lookup runs in the request. ${permission} Records a \`channel_account.sending_address_saved\` event.`,
   action: "manage_settings",
   body: z.object({
-    address: z.string().trim().toLowerCase().email().max(320),
-    module: z.enum(["support", "feedback", "changelog"]),
-    dkimSelector: z.string().trim().max(63).optional().nullable(),
+    address: z.string().trim().toLowerCase().email().max(320).openapi({
+      description:
+        "Email address to send from, up to 320 characters. Trimmed and lowercased. The part after the `@` becomes a sending domain.",
+      example: "support@example.com",
+    }),
+    module: z.enum(["support", "feedback", "changelog"]).openapi({
+      description: moduleDescription,
+      example: "support",
+    }),
+    dkimSelector: z.string().trim().max(63).optional().nullable().openapi({
+      description:
+        "DKIM selector to publish for DNS-only or SMTP sending, such as `s1`. Omit to use the provider's own selectors.",
+      example: "s1",
+    }),
   }),
   response: accountSchema,
   responseDescription: "The sending address",
-  errors,
+  errors: {
+    400: "Invalid sending domain or DKIM selector",
+    404: "Not returned by this route",
+    409: "The workspace has no default team, the address belongs to the inbound route, or another request is adding the same address or domain; retry",
+  },
   event: (_input, account) => ({
     type: "channel_account.sending_address_saved",
     entityType: "channel_account",
@@ -533,7 +745,11 @@ const addAddress = defineQuillsRoute({
 });
 
 const addressParams = z.object({
-  channelAccountId: flexibleToTypeIdSchema("channel_account"),
+  channelAccountId: flexibleToTypeIdSchema("channel_account").openapi({
+    description:
+      "Channel account ID of the sending address. Accepts the TypeID or its UUID.",
+    example: "channel_account_01m8rzbm5jfqfrqfgc8g1pdd2s",
+  }),
 });
 
 const setSmtp = defineQuillsRoute({
@@ -541,23 +757,43 @@ const setSmtp = defineQuillsRoute({
   path: "/support/email-channel/sending-addresses/{channelAccountId}/smtp",
   operationId: "setQuillsSendingAddressSmtp",
   summary: "Set or clear a sending address's SMTP override",
-  description:
-    "null clears the override. The SMTP user is stored but never returned.",
+  description: `Sets the SMTP server override of a sending address, replacing any earlier one, or clears it with \`smtp: null\`. The SMTP user is stored but never returned; this route takes no password, and the connection isn't tested. ${permission} Records a \`channel_account.smtp_updated\` event.`,
   action: "manage_settings",
   params: addressParams,
   body: z.object({
     smtp: z
       .object({
-        host: z.string().min(1).max(255),
-        port: z.number().int().min(1).max(65535),
-        secure: z.boolean(),
-        user: z.string().min(1).max(255),
+        host: z.string().min(1).max(255).openapi({
+          description: "SMTP server host name, 1 to 255 characters.",
+          example: "smtp.example.com",
+        }),
+        port: z.number().int().min(1).max(65535).openapi({
+          description: "SMTP server port, from 1 to 65535.",
+          example: 587,
+        }),
+        secure: z.boolean().openapi({
+          description: "Whether the connection uses TLS.",
+          example: true,
+        }),
+        user: z.string().min(1).max(255).openapi({
+          description:
+            "SMTP user name, 1 to 255 characters. Stored but never returned.",
+          example: "mailer@example.com",
+        }),
       })
-      .nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "SMTP server to store for this sending address. Null removes the override.",
+      }),
   }),
   response: accountSchema,
   responseDescription: "The sending address",
-  errors,
+  errors: {
+    400: "SMTP host is not a public hostname or IP address",
+    404: "Sending address not found or removed",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "channel_account.smtp_updated",
     entityType: "channel_account",
@@ -601,16 +837,36 @@ const removeAddress = defineQuillsRoute({
   path: "/support/email-channel/sending-addresses/{channelAccountId}",
   operationId: "deleteQuillsChannelAccount",
   summary: "Remove a sending address",
-  description:
-    "lastOnDomain names the domain when no live sending address uses it any more.",
+  description: `Removes a sending address, so the workspace stops sending from it and it's no longer listed. Its sending domain stays; \`lastOnDomain\` names the domain when no other sending address uses it, so a client can offer to remove the domain too. ${permission} Records a \`channel_account.deleted\` event.`,
   action: "manage_settings",
   params: addressParams,
   response: z.object({
-    id: z.string(),
-    lastOnDomain: z.object({ id: z.string(), domain: z.string() }).nullable(),
+    id: z.string().openapi({
+      description: "ID of the removed sending address.",
+      example: "channel_account_01m8rzbm5jfqfrqfgc8g1pdd2s",
+    }),
+    lastOnDomain: z
+      .object({
+        id: z.string().openapi({
+          description: "Sending domain ID.",
+          example: "sending_domain_01m8rzbm5kfqfrqfgx3pzdaprm",
+        }),
+        domain: z.string().openapi({
+          description: "Domain name.",
+          example: "example.com",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The address's sending domain when no other sending address links to it or ends with `@` and the domain. Null when another address still uses it, or the address had no sending domain.",
+      }),
   }),
   responseDescription: "The removed address",
-  errors,
+  errors: {
+    404: "Sending address not found or already removed",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "channel_account.deleted",
     entityType: "channel_account",
@@ -650,7 +906,10 @@ const removeAddress = defineQuillsRoute({
 });
 
 const domainParams = z.object({
-  sendingDomainId: flexibleToTypeIdSchema("sending_domain"),
+  sendingDomainId: flexibleToTypeIdSchema("sending_domain").openapi({
+    description: "Sending domain ID. Accepts the TypeID or its UUID.",
+    example: "sending_domain_01m8rzbm5kfqfrqfgx3pzdaprm",
+  }),
 });
 
 const removeDomain = defineQuillsRoute({
@@ -658,12 +917,20 @@ const removeDomain = defineQuillsRoute({
   path: "/support/email-channel/domains/{sendingDomainId}",
   operationId: "deleteQuillsSendingDomain",
   summary: "Remove a sending domain",
-  description: "Refused (409) while a live sending address uses it.",
+  description: `Permanently deletes a sending domain and its DNS record list. Refused with 409 while a sending address that isn't removed uses it; removed addresses that still point at it are unlinked first. ${permission} Records a \`sending_domain.deleted\` event.`,
   action: "manage_settings",
   params: domainParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted sending domain.",
+      example: "sending_domain_01m8rzbm5kfqfrqfgx3pzdaprm",
+    }),
+  }),
   responseDescription: "The removed domain",
-  errors,
+  errors: {
+    404: "Sending domain not found",
+    409: "A sending address still uses this domain",
+  },
   event: ({ params }) => ({
     type: "sending_domain.deleted",
     entityType: "sending_domain",
@@ -698,13 +965,15 @@ const restartChecks = defineQuillsRoute({
   path: "/support/email-channel/domains/{sendingDomainId}/checks",
   operationId: "restartQuillsSendingDomainChecks",
   summary: "Ask for a sending domain's checks to run again",
-  description:
-    "Opens a new 72-hour automatic check window and records the request. No DNS lookup runs in the request.",
+  description: `Opens a new 72-hour automatic check window for the domain, from now, replacing any earlier one, and records the request. No DNS lookup runs in the request and the domain's status doesn't change. ${permission} Records a \`sending_domain.checks_restarted\` event.`,
   action: "manage_settings",
   params: domainParams,
   response: domainSchema,
   responseDescription: "The sending domain",
-  errors,
+  errors: {
+    404: "Sending domain not found",
+    409: "Not returned by this route",
+  },
   event: ({ params }) => ({
     type: "sending_domain.checks_restarted",
     entityType: "sending_domain",
@@ -736,24 +1005,70 @@ const listEmailLog = defineQuillsRoute({
   path: "/support/email-log",
   operationId: "listQuillsRecentEmailLog",
   summary: "List the latest 50 email log entries",
-  description: "Delivery errors and provider message IDs are not returned.",
+  description: `Lists the workspace's 50 most recent email log entries, newest first, across all product areas. There is no paging. Delivery errors and provider message IDs aren't returned. ${permission}`,
   action: "manage_settings",
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        direction: z.string(),
-        emailType: z.string(),
-        provider: z.string().nullable(),
-        address: z.string(),
-        subject: z.string().nullable(),
-        status: z.string(),
-        conversationId: z.string().nullable(),
-        ticketId: z.string().nullable(),
-        postId: z.string().nullable(),
-        createdAt: responseTimestamp,
+    items: z
+      .array(
+        z
+          .object({
+            id: z.string().openapi({
+              description: "Email log entry ID.",
+              example: "emaillog_01m8rzbm5mfqfrqfkerjz0yf0w",
+            }),
+            direction: z.string().openapi({
+              description: "Direction of the email, such as `outbound`.",
+              example: "outbound",
+            }),
+            emailType: z.string().openapi({
+              description:
+                "Kind of email, named after its template, such as `ConversationReplyEmail` or `WeeklyDigestEmail`.",
+              example: "ConversationReplyEmail",
+            }),
+            provider: z.string().nullable().openapi({
+              description:
+                "Mail provider that handled the email. Null when not recorded.",
+              example: null,
+            }),
+            address: z.string().openapi({
+              description:
+                "Email address of the other party; for outbound email, the recipient.",
+              example: "dana.lee@example.com",
+            }),
+            subject: z.string().nullable().openapi({
+              description: "Subject line. Null when not recorded.",
+              example: "Re: Can't sign in to my account",
+            }),
+            status: z.string().openapi({
+              description:
+                "Delivery outcome, such as `sent`, `skipped` (nothing was sent), `failed` or `uncertain`.",
+              example: "sent",
+            }),
+            conversationId: z.string().nullable().openapi({
+              description:
+                "ID of the conversation the email belongs to. Null when none.",
+              example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+            }),
+            ticketId: z.string().nullable().openapi({
+              description:
+                "ID of the ticket the email belongs to. Null when none.",
+              example: null,
+            }),
+            postId: z.string().nullable().openapi({
+              description:
+                "ID of the feedback post the email belongs to. Null when none.",
+              example: null,
+            }),
+            createdAt: responseTimestamp.openapi({
+              description: "Time the entry was logged, in ISO 8601 UTC.",
+              example: "2026-12-16T09:26:53.000Z",
+            }),
+          })
+          .openapi({ description: "An email log entry." }),
+      )
+      .openapi({
+        description: "The 50 most recent email log entries, newest first.",
       }),
-    ),
   }),
   responseDescription: "The latest email log entries",
   handler: async ({ db }) => ({

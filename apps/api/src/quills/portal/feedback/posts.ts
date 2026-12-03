@@ -80,15 +80,38 @@ import { postSearch } from "../../feedback/post-search";
 // with audience: "widget" in ../../widget/feedback. Writes keep the teammate invariants: the
 // vote count moves with the vote row, held posts wait for review, and activity rows are written.
 
-const postParams = z.object({ postId: flexibleToTypeIdSchema("post") });
+const postParams = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID (TypeID or UUID)",
+    example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+  }),
+});
 const errors = {
-  403: "Blocked account, no portal access, or the action is not allowed",
-  404: "Post or board not found",
+  403: "The account is blocked, the portal's access rules do not admit the caller, or the board's tiers do not allow the action",
+  404: "The post or board does not exist or the caller cannot see it, or the portal or widget is off",
 };
-const writeErrors = { ...errors, 409: "Idempotency key reused" };
-const importance = z.enum(postVotes.importance.enumValues);
+const writeErrors = {
+  ...errors,
+  409: "The idempotency key was already used with a different payload",
+};
+// Customer-facing access, per audience.
+const readAccess = (audience: Customer) =>
+  audience === "portal"
+    ? "Works without sign-in; a session cookie signs the caller in. 404 while the portal is off; 403 when a private portal does not admit the caller."
+    : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session works. 404 while the widget is off; on a private portal, an anonymous session gets 403.";
+const writeAccess = (audience: Customer) =>
+  audience === "portal"
+    ? "The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."
+    : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous session writes only while the workspace allows anonymous interaction.";
+const importance = z.enum(postVotes.importance.enumValues).openapi({
+  description:
+    "How much the voter needs the post: nice (nice to have), important or critical",
+  example: "important",
+});
 const voteCount = z.number().optional().openapi({
-  description: "Left out when the post's board hides vote counts",
+  description:
+    "Number of counted votes on the post (test customers' votes are not counted). Left out when the post's board hides vote counts.",
+  example: 17,
 });
 /** Host-page context from the widget (RFC 0003 feature 6), kept with the post for the team. */
 export const widgetMetadata = z
@@ -100,49 +123,169 @@ export const widgetMetadata = z
   );
 
 export const postItem = z.object({
-  id: z.string(),
-  title: z.string(),
-  content: z.string(),
-  board: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
-  status: z
-    .object({ id: z.string(), name: z.string(), color: z.string() })
-    .nullable(),
-  stage: z.enum(STAGES).nullable(),
-  author: z.object({
-    name: z.string().nullable(),
-    avatarUrl: z.string().nullable(),
-    isTeamMember: z.boolean(),
+  id: z.string().openapi({
+    description: "Post ID",
+    example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
   }),
+  title: z.string().openapi({
+    description: "Post title",
+    example: "Dark mode for the dashboard",
+  }),
+  content: z.string().openapi({
+    description: "Post body text; can be empty",
+    example: "The dashboard is hard to read at night.",
+  }),
+  board: z
+    .object({
+      id: z.string().openapi({
+        description: "Board ID",
+        example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
+      }),
+      name: z
+        .string()
+        .openapi({ description: "Board name", example: "Feature requests" }),
+      slug: z
+        .string()
+        .openapi({ description: "Board slug", example: "feature-requests" }),
+    })
+    .openapi({ description: "The board that holds the post" }),
+  status: z
+    .object({
+      id: z.string().openapi({
+        description: "Post status ID",
+        example: "post_status_01m8rxmftrfzvv1w9k18evzkhr",
+      }),
+      name: z
+        .string()
+        .openapi({ description: "Status name", example: "Planned" }),
+      color: z.string().openapi({
+        description: "Status color as a hex code",
+        example: "#a855f7",
+      }),
+    })
+    .nullable()
+    .openapi({ description: "The post's current status. Null: no status." }),
+  stage: z.enum(STAGES).nullable().openapi({
+    description:
+      "Public stage of the post's status: open (no status or another active status), planned, in_progress or shipped (a complete status). Null for a closed status.",
+    example: "planned",
+  }),
+  author: z
+    .object({
+      name: z.string().nullable().openapi({
+        description: "Author's display name. Null for an anonymous author.",
+        example: "Jane Cooper",
+      }),
+      avatarUrl: z.string().nullable().openapi({
+        description:
+          "Author's avatar URL (http or https). Null for an anonymous author or when none is set.",
+        example: "https://example.com/avatars/jane.png",
+      }),
+      isTeamMember: z.boolean().openapi({
+        description: "Whether the author is a teammate of the workspace",
+      }),
+    })
+    .openapi({ description: "The post's author as customers see them" }),
   voteCount,
-  commentCount: z.number(),
-  pending: z
+  commentCount: z.number().openapi({
+    description: "Comment count stored on the post",
+    example: 4,
+  }),
+  pending: z.boolean().openapi({
+    description:
+      "Whether this is the caller's own post that waits for moderation review",
+  }),
+  isAuthor: z
     .boolean()
-    .openapi({ description: "The caller's own post that waits for review" }),
-  isAuthor: z.boolean(),
-  voted: z.boolean(),
-  following: z.boolean(),
-  tags: z.array(
-    z.object({ id: z.string(), name: z.string(), color: z.string() }),
-  ),
-  createdAt: responseTimestamp,
+    .openapi({ description: "Whether the caller wrote the post" }),
+  voted: z.boolean().openapi({
+    description:
+      "Whether the caller voted on the post; a vote on a post merged into it counts",
+  }),
+  following: z.boolean().openapi({
+    description: "Whether the caller follows the post's status changes",
+  }),
+  tags: z
+    .array(
+      z.object({
+        id: z.string().openapi({
+          description: "Post tag ID",
+          example: "post_tag_01m8rxmftrfzvv1w9sa0v3a098",
+        }),
+        name: z
+          .string()
+          .openapi({ description: "Tag name", example: "Mobile" }),
+        color: z.string().openapi({
+          description: "Tag color as a hex code",
+          example: "#6b7280",
+        }),
+      }),
+    )
+    .openapi({ description: "The post's public tags, by name" }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the post was created",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 const postDetail = postItem.extend({
-  attachments: z.array(attachment),
-  canVote: z.boolean(),
-  canComment: z.boolean(),
-  canEdit: z.boolean(),
-  canDelete: z.boolean(),
-  isCommentsLocked: z.boolean(),
-  authorOnlyReplies: z.boolean(),
-  mergedInto: z.object({ id: z.string(), title: z.string() }).nullable(),
+  attachments: z
+    .array(attachment)
+    .openapi({ description: "Files attached to the post, oldest first" }),
+  canVote: z.boolean().openapi({
+    description: "Whether the board's tiers let the caller vote on the post",
+  }),
+  canComment: z.boolean().openapi({
+    description:
+      "Whether the caller may comment now: the board allows it, comments are not locked, the post is not merged, and on an author-only board the caller wrote the post",
+  }),
+  canEdit: z.boolean().openapi({
+    description:
+      "Whether the caller may edit the post: only its author, and only before votes, comments, a merge or a team review unless the workspace allows edits after engagement",
+  }),
+  canDelete: z.boolean().openapi({
+    description:
+      "Whether the caller may delete the post: only its author, and only before votes, any comment, a merge or a team review unless the workspace allows deletes after engagement",
+  }),
+  isCommentsLocked: z
+    .boolean()
+    .openapi({ description: "Whether the team locked comments on the post" }),
+  authorOnlyReplies: z.boolean().openapi({
+    description:
+      "Whether the board lets only the post's author comment among customers",
+  }),
+  mergedInto: z
+    .object({
+      id: z.string().openapi({
+        description: "ID of the post this post was merged into",
+        example: "post_01m8rxmftrfzvv1w90xc0akc8b",
+      }),
+      title: z.string().openapi({
+        description: "Title of that post",
+        example: "Dark theme",
+      }),
+    })
+    .nullable()
+    .openapi({
+      description:
+        "The post this post was merged into. Null when it is not merged or the caller cannot see that post.",
+    }),
   importance: importance.nullable().openapi({
     description:
       "How much the caller needs the post, when the caller voted and said so",
   }),
-  customFields: z.array(fieldValueItem.extend({ label: z.string() })).openapi({
-    description:
-      "The post's values of the board's public custom fields, in the board's order. Internal fields are never included.",
-  }),
+  customFields: z
+    .array(
+      fieldValueItem.extend({
+        label: z.string().openapi({
+          description: "The custom field's label, as the board defines it",
+          example: "Company size",
+        }),
+      }),
+    )
+    .openapi({
+      description:
+        "The post's values of the board's public custom fields, in the board's order. Internal fields are never included.",
+    }),
 });
 
 const fields = {
@@ -342,25 +485,51 @@ export const listPosts = (audience: Customer) =>
     path: `/${audience}/posts`,
     operationId: `listQuills${title(audience)}Posts`,
     summary: "List the feedback posts that the caller may see",
-    description:
-      "Merged, deleted, test-customer and other people's held posts are left out; the caller's own held posts are marked pending. stage maps statuses to open, planned, in_progress and shipped; a closed status has no stage.",
+    description: `Lists one page of posts on the boards that the caller may see. Merged, deleted, hidden, test-customer and other people's held posts are left out; the caller's own held posts are marked pending. stage maps statuses to open, planned, in_progress and shipped; a closed status has no stage. Cursor pagination: pass nextCursor as cursor with the same filters and sort. ${readAccess(audience)}`,
     action: "read",
     query: z.object({
-      boardId: flexibleToTypeIdSchema("board").optional(),
+      boardId: flexibleToTypeIdSchema("board").optional().openapi({
+        description:
+          "Only posts on this board. Absent: every board that the caller may see.",
+        example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
+      }),
       boardIds: queryIdList("board"),
-      stage: z.enum(STAGES).optional(),
-      search: z.string().trim().min(1).max(200).optional(),
+      stage: z.enum(STAGES).optional().openapi({
+        description: "Only posts in this public stage",
+        example: "planned",
+      }),
+      search: z.string().trim().min(1).max(200).optional().openapi({
+        description:
+          "Search text matched against titles and bodies: web search syntax (quoted phrases, OR, -word to exclude), word prefixes and close spellings of title words",
+        example: "dark mode",
+      }),
       sort: z.enum(["newest", "oldest", "votes", "random"]).optional().openapi({
         description:
-          "Without sort: the default sort of the board that boardId names, else newest. random is the same order for one caller for one UTC day.",
+          "Post order. newest and oldest: by creation time. votes: most votes first. Without sort: the default sort of the board that boardId names, else newest. random is the same order for one caller for one UTC day.",
+        example: "votes",
       }),
-      cursor: flexibleToTypeIdSchema("post").optional(),
-      limit: pagingNumber(1, 50, 20),
+      cursor: flexibleToTypeIdSchema("post").optional().openapi({
+        description:
+          "nextCursor from the previous page. Must be a post the caller can see (404 otherwise).",
+        example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+      }),
+      limit: pagingNumber(1, 50, 20).openapi({
+        description: "Maximum number of posts to return",
+        example: 20,
+      }),
     }),
     response: z.object({
-      items: z.array(postItem),
-      nextCursor: z.string().nullable(),
-      hasMore: z.boolean(),
+      items: z
+        .array(postItem)
+        .openapi({ description: "Posts in the requested order" }),
+      nextCursor: z.string().nullable().openapi({
+        description:
+          "Cursor for the next page: the ID of the last post on this page. Null on the last page.",
+        example: "post_01m8rxmftrfzvv1w90xc0akc8b",
+      }),
+      hasMore: z
+        .boolean()
+        .openapi({ description: "Whether another page follows this one" }),
     }),
     responseDescription: "One page of posts",
     errors,
@@ -421,24 +590,51 @@ export const similarPosts = (audience: Customer) =>
     summary: "Find visible posts with a title like the given text",
     // Each call ranks every match; bound how often one client can ask.
     rateLimit: { limit: 60, windowSeconds: 60 },
-    description:
-      "Full-text match on any word, best match first. The source's embedding search is not ported.",
+    description: `Finds visible, unmerged posts whose title or body shares any word with the given text (English full-text match), best match first, then most votes; use it to suggest duplicates before submitting. Limited to 60 requests per minute per client IP and workspace. ${readAccess(audience)}`,
     action: "read",
     query: z.object({
-      title: z.string().trim().min(3).max(200),
+      title: z.string().trim().min(3).max(200).openapi({
+        description: "Text to match, usually the title of a draft post",
+        example: "Export to CSV",
+      }),
       boardIds: queryIdList("board"),
-      limit: pagingNumber(1, 10, 5),
+      limit: pagingNumber(1, 10, 5).openapi({
+        description: "Maximum number of matches",
+        example: 5,
+      }),
     }),
     response: z.object({
-      items: z.array(
-        z.object({
-          id: z.string(),
-          title: z.string(),
-          voteCount,
-          stage: z.enum(STAGES).nullable(),
-          board: z.object({ id: z.string(), slug: z.string() }),
-        }),
-      ),
+      items: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "Post ID",
+              example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+            }),
+            title: z
+              .string()
+              .openapi({ description: "Post title", example: "CSV export" }),
+            voteCount,
+            stage: z.enum(STAGES).nullable().openapi({
+              description:
+                "Public stage of the post's status. Null for a closed status.",
+              example: "open",
+            }),
+            board: z
+              .object({
+                id: z.string().openapi({
+                  description: "Board ID",
+                  example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
+                }),
+                slug: z.string().openapi({
+                  description: "Board slug",
+                  example: "feature-requests",
+                }),
+              })
+              .openapi({ description: "The board that holds the post" }),
+          }),
+        )
+        .openapi({ description: "Matching posts, best match first" }),
     }),
     responseDescription: "Similar posts",
     handler: async ({ db, caller, query }) => {
@@ -500,8 +696,7 @@ export const getPost = (audience: Customer) =>
     path: `/${audience}/posts/{postId}`,
     operationId: `getQuills${title(audience)}Post`,
     summary: "Get a feedback post with the caller's permissions on it",
-    description:
-      "Includes what the source served as vote sidebar, comments section and post permission data. mergedInto names the post that a merged post points to when the caller can see it.",
+    description: `Returns a visible post with its attachments, public custom field values and the caller's permissions on it (vote, comment, edit, delete), plus the caller's vote importance. mergedInto names the post that a merged post points to when the caller can see it. ${readAccess(audience)}`,
     action: "read",
     params: postParams,
     response: postDetail,
@@ -583,28 +778,48 @@ export const createPost = (audience: Customer) =>
     path: `/${audience}/posts`,
     operationId: `createQuills${title(audience)}Post`,
     summary: "Submit a feedback post",
-    description:
-      "Without boardId, the first board (by name) that accepts the caller's submissions. Without title, the first line of content; with AI configured and neither title nor boardId sent, a job then writes a short title and may move the post to a board with the same access rules. customFields must hold a value for each required public field of the board (see the board list); 400 for a missing, unknown or wrongly typed value. The author's vote and subscription are added. A held post waits for review and is visible only to its author. idempotencyKey returns the first post for a repeated request; another payload under the same key is 409.",
+    description: `Creates a post as the caller. Without boardId, the first board (by name) that accepts the caller's submissions. Without title, the first line of content; with AI configured and neither title nor boardId sent, a job then writes a short title and may move the post to a board with the same access rules. customFields must hold a value for each required public field of the board (see the board list); 400 for a missing, unknown or wrongly typed value. The author's vote and subscription are added. A held post waits for review and is visible only to its author. idempotencyKey returns the first post for a repeated request; another payload under the same key is 409. Records a post.created event. Limited to 20 requests per 10 minutes per client IP and workspace. ${writeAccess(audience)}`,
     action: "create",
     rateLimit: { limit: 20, windowSeconds: 600 },
     body: z
       .object({
-        boardId: flexibleToTypeIdSchema("board").optional(),
-        title: z.string().trim().min(1).max(200).optional(),
-        content: z.string().trim().max(10000),
+        boardId: flexibleToTypeIdSchema("board").optional().openapi({
+          description:
+            "Board to post on. Absent: the first board, by name, that accepts the caller's submissions.",
+          example: "board_01m8rxmftrfzvv1w9eq8gdrwzq",
+        }),
+        title: z.string().trim().min(1).max(200).optional().openapi({
+          description:
+            "Post title. Absent: the first line of content, cut to 200 characters.",
+          example: "Dark mode for the dashboard",
+        }),
+        content: z.string().trim().max(10000).openapi({
+          description: "Post body text; may be empty when title is set",
+          example: "The dashboard is hard to read at night.",
+        }),
         attachmentIds,
-        idempotencyKey: z.string().min(1).max(128).optional(),
+        idempotencyKey: z.string().min(1).max(128).optional().openapi({
+          description:
+            "Client-chosen key that makes a retry safe for 24 hours: the same key and payload return the first post with replayed true; the same key with another payload is 409",
+          example: "8f14e45f-ceea-467f-a8f4-6c2f9a0b1d3e",
+        }),
         customFields: fieldValuesInput.optional(),
         ...(audience === "widget" && { metadata: widgetMetadata }),
       })
       .refine((body) => body.title || body.content, {
         message: "Provide a title or content",
       }),
-    response: postItem.extend({ replayed: z.boolean() }),
+    response: postItem.extend({
+      replayed: z.boolean().openapi({
+        description:
+          "True when an earlier request with the same idempotencyKey created the post; nothing new was written",
+      }),
+    }),
     responseDescription: "The created post",
     errors: {
       ...writeErrors,
       400: "A custom field value is missing, unknown or of the wrong type",
+      404: "The board does not exist, the caller cannot see it or no board accepts the caller's submissions, an attachment is not the caller's unused feedback upload, or the portal or widget is off",
     },
     event: (input, result) =>
       !result.replayed && {
@@ -705,18 +920,27 @@ const editPost = defineQuillsRoute({
   operationId: "editQuillsPortalOwnPost",
   summary: "Edit the caller's own post",
   description:
-    "Only the author. Without allowEditAfterEngagement, a reviewed or merged-into post or one with votes or comments from others is 403. The previous text goes to the edit history. The new text goes through moderation again: a held edit takes the post back to review.",
+    "Replaces the title and body of the caller's own post. Only the author. Without allowEditAfterEngagement, a reviewed or merged-into post or one with votes or comments from others is 403. The previous text goes to the edit history. The new text goes through moderation again: a held edit takes the post back to review. Records a post.updated event. Limited to 30 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie.",
   action: "update",
   rateLimit: { limit: 30, windowSeconds: 600 },
   params: postParams,
   body: z.object({
-    title: z.string().trim().min(1).max(200),
-    content: z.string().trim().max(10000),
+    title: z.string().trim().min(1).max(200).openapi({
+      description: "New post title",
+      example: "Dark mode for the dashboard",
+    }),
+    content: z.string().trim().max(10000).openapi({
+      description: "New post body text",
+      example: "The dashboard is hard to read at night.",
+    }),
     attachmentIds,
   }),
   response: postItem,
   responseDescription: "The edited post",
-  errors,
+  errors: {
+    403: "The account is blocked, the portal does not admit the caller, the caller is not the author, or the post already has votes, comments, a merge or a team review",
+    404: "The post does not exist or the caller cannot see it, an attachment is not the caller's unused feedback upload, or the portal is off",
+  },
   event: ({ params }) => ({
     type: "post.updated",
     entityType: "post",
@@ -775,13 +999,21 @@ const deletePost = defineQuillsRoute({
   operationId: "deleteQuillsPortalOwnPost",
   summary: "Delete the caller's own post",
   description:
-    "Soft delete, only by the author. Without allowDeleteAfterEngagement, a reviewed or merged-into post or one with votes from others or any comment is 403.",
+    "Soft-deletes the caller's own post. Only the author. Without allowDeleteAfterEngagement, a reviewed or merged-into post or one with votes from others or any comment is 403. Records a post.deleted event. Limited to 30 requests per 10 minutes per client IP and workspace. The caller authenticates with their session cookie.",
   action: "delete",
   rateLimit: { limit: 30, windowSeconds: 600 },
   params: postParams,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted post",
+      example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+    }),
+  }),
   responseDescription: "The deleted post",
-  errors,
+  errors: {
+    403: "The account is blocked, the portal does not admit the caller, the caller is not the author, or the post already has votes, comments, a merge or a team review",
+    404: "The post does not exist or the caller cannot see it, or the portal is off",
+  },
   event: ({ params }) => ({
     type: "post.deleted",
     entityType: "post",
@@ -821,23 +1053,43 @@ export const setVote = (audience: Customer) =>
     path: `/${audience}/posts/{postId}/vote`,
     operationId: `setQuills${title(audience)}Vote`,
     summary: "Set the caller's vote on a post",
-    description:
-      "Desired state, not a toggle: a retry changes nothing. A vote on a merged post counts on the post it was merged into. changed is false when the vote was already in that state. importance (only with voted: true) says how much the caller needs the post; without it, a stored importance stays. Removing the vote removes its importance.",
+    description: `Sets whether the caller votes on a post. Desired state, not a toggle: a retry changes nothing. A vote on a merged post counts on the post it was merged into. changed is false when the vote was already in that state. importance (only with voted: true) says how much the caller needs the post; without it, a stored importance stays. Removing the vote removes its importance. Records post.voted or post.unvoted when the vote changed, and post.vote_importance_set when the importance changed. Limited to 120 requests per 10 minutes per client IP and workspace. ${writeAccess(audience)}`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
     params: postParams,
     body: z
-      .object({ voted: z.boolean(), importance: importance.optional() })
+      .object({
+        voted: z.boolean().openapi({
+          description: "Desired state: true to vote, false to remove the vote",
+          example: true,
+        }),
+        importance: importance.optional().openapi({
+          description:
+            "How much the caller needs the post. Only with voted true; absent: a stored importance stays.",
+        }),
+      })
       .refine((body) => body.voted || body.importance === undefined, {
         message: "importance needs voted: true",
         path: ["importance"],
       }),
     response: z.object({
-      postId: z.string(),
-      voted: z.boolean(),
+      postId: z.string().openapi({
+        description:
+          "ID of the post that holds the vote: for a merged post, the post it was merged into",
+        example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+      }),
+      voted: z
+        .boolean()
+        .openapi({ description: "Whether the caller now votes on the post" }),
       voteCount,
-      changed: z.boolean(),
-      importance: importance.nullable(),
+      changed: z.boolean().openapi({
+        description:
+          "Whether this request added or removed a vote; false when the vote was already in that state",
+      }),
+      importance: importance.nullable().openapi({
+        description:
+          "The caller's stored importance. Null when the caller does not vote or set none.",
+      }),
     }),
     responseDescription: "The vote state",
     errors,
@@ -976,13 +1228,25 @@ export const setFollow = (audience: Customer) =>
     path: `/${audience}/posts/{postId}/follow`,
     operationId: `setQuills${title(audience)}Follow`,
     summary: "Follow or unfollow a post",
-    description:
-      "Desired state. Following records interest in comments and status changes; it is not consent to other mail.",
+    description: `Sets whether the caller follows a post. Desired state, so a retry changes nothing. Following records interest in comments and status changes; it is not consent to other mail. Following again after an unsubscribe turns comment and status notices back on. Records no event. Limited to 120 requests per 10 minutes per client IP and workspace. ${writeAccess(audience)}`,
     action: "update",
     rateLimit: { limit: 120, windowSeconds: 600 },
     params: postParams,
-    body: z.object({ following: z.boolean() }),
-    response: z.object({ postId: z.string(), following: z.boolean() }),
+    body: z.object({
+      following: z.boolean().openapi({
+        description: "Desired state: true to follow, false to unfollow",
+        example: true,
+      }),
+    }),
+    response: z.object({
+      postId: z.string().openapi({
+        description: "Post ID",
+        example: "post_01m8rxmftqfzvv1w8t6rzanvpn",
+      }),
+      following: z
+        .boolean()
+        .openapi({ description: "Whether the caller now follows the post" }),
+    }),
     responseDescription: "The follow state",
     errors,
     event: { none: "The caller's own subscription; no shared record changes" },
@@ -1022,10 +1286,14 @@ export const votedPosts = (audience: Customer) =>
     path: `/${audience}/voted-posts`,
     operationId: `listQuills${title(audience)}VotedPosts`,
     summary: "List the visible posts that the caller voted on",
-    description:
-      "At most 1,000, newest vote first. Empty without a customer profile. Merged posts report the post they were merged into.",
+    description: `Lists the IDs of visible posts that the caller voted on, at most 1,000, newest vote first. Empty without a customer profile. Merged posts report the post they were merged into, only when the caller can see that post. ${readAccess(audience)}`,
     action: "read",
-    response: z.object({ postIds: z.array(z.string()) }),
+    response: z.object({
+      postIds: z.array(z.string()).openapi({
+        description: "Post IDs, newest vote first, without duplicates",
+        example: ["post_01m8rxmftqfzvv1w8t6rzanvpn"],
+      }),
+    }),
     responseDescription: "Post IDs",
     handler: async ({ db, caller }) => {
       const viewer = await viewerFor(db, audience, caller);
@@ -1091,13 +1359,25 @@ export const userStats = (audience: Customer) =>
     path: `/${audience}/user/stats`,
     operationId: `getQuills${title(audience)}UserStats`,
     summary: "Count the caller's own posts, comments and votes",
-    description:
-      "Live rows only. Zero for an account without a customer profile.",
+    description: `Counts the caller's own posts, comments and votes in the workspace. Deleted posts and comments are not counted. Zero for an account without a customer profile. ${
+      audience === "portal"
+        ? "The caller authenticates with their session cookie."
+        : "Send the widget session token as `Authorization: Bearer <token>`."
+    }`,
     action: "read",
     response: z.object({
-      posts: z.number(),
-      comments: z.number(),
-      votes: z.number(),
+      posts: z.number().openapi({
+        description: "Number of posts the caller wrote that are not deleted",
+        example: 3,
+      }),
+      comments: z.number().openapi({
+        description: "Number of comments the caller wrote that are not deleted",
+        example: 12,
+      }),
+      votes: z.number().openapi({
+        description: "Number of votes the caller cast",
+        example: 25,
+      }),
     }),
     responseDescription: "The caller's activity counts",
     handler: async ({ db, caller }) => {

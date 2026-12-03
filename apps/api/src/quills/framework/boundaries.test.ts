@@ -75,6 +75,8 @@ const allowedImport = (file: string, specifier: string) => {
         "framework/internal",
         "framework/oauth-result",
         "framework/read-batch",
+        "framework/link-mirror",
+        "framework/mailbox-bridge",
         // Static widget page and bundles: reads files, never the database (see the module).
         "widget/host",
         // MCP connector client: reaches a connector URL only through the destination guard, never
@@ -148,7 +150,7 @@ const matching = (files: typeof quills, rule: RegExp) =>
     .map((file) => file.path)
     .sort();
 
-describe("Quills module boundaries", () => {
+describe("Albus module boundaries", () => {
   it("imports the AI SDK only in the AI layer (assistant/ai/README.md)", () => {
     expect(
       quills

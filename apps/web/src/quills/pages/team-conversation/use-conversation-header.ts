@@ -10,14 +10,34 @@ import { useGetConversationIpBlock } from "../../hooks/team/use-get-conversation
 import { useUnblockConversationIp } from "../../hooks/team/use-unblock-conversation-ip";
 import { useEndConversation } from "../../hooks/team/use-end-conversation";
 import { useGetUser } from "../../hooks/team/use-get-user";
+import { useMarkConversationUnreadFromMessage } from "../../hooks/team/use-mark-conversation-unread-from-message";
+import { useMoveConversationFolder } from "../../hooks/team/use-move-conversation-folder";
 import { useRestoreConversationFromSpam } from "../../hooks/team/use-restore-conversation-from-spam";
 import { useSetConversationStatus } from "../../hooks/team/use-set-conversation-status";
+import { useStarConversation } from "../../hooks/team/use-star-conversation";
 import { useUnarchiveConversation } from "../../hooks/team/use-unarchive-conversation";
 import { useUnblockUser } from "../../hooks/team/use-unblock-user";
 
 import { useTeamRuntime } from "../../team/runtime";
 
 import type { ConversationHeaderProps } from "./parts/conversation-header";
+
+function deriveHeaderFlags(
+  conversation: ConversationHeaderProps["conversation"],
+  profile: { blockedAt?: string | null } | undefined,
+  ip: { available?: boolean; blockedUntil?: string | null } | undefined,
+  unknownLabel: string,
+) {
+  const spam = conversation?.endReason === "spam";
+  const canMoveInbox = Boolean(
+    conversation?.mailboxId && (spam || conversation.archivedAt),
+  );
+  const blocked = profile ? Boolean(profile.blockedAt) : null;
+  const ipBlocked = ip?.available ? Boolean(ip.blockedUntil) : null;
+  const name =
+    conversation?.visitorName ?? conversation?.visitorEmail ?? unknownLabel;
+  return { spam, canMoveInbox, blocked, ipBlocked, name };
+}
 
 export function useConversationHeader({
   workspaceId,
@@ -36,6 +56,9 @@ export function useConversationHeader({
   const unblockIp = useUnblockConversationIp(team.viewer);
   const archive = useArchiveConversation(team.viewer);
   const unarchive = useUnarchiveConversation(team.viewer);
+  const star = useStarConversation(team.viewer);
+  const moveFolder = useMoveConversationFolder(team.viewer);
+  const markUnread = useMarkConversationUnreadFromMessage(team.viewer);
   const offerSolution = useMutation({
     mutationFn: async () => {
       if (!conversation) return;
@@ -66,20 +89,24 @@ export function useConversationHeader({
     unblockIp,
     archive,
     unarchive,
+    star,
+    moveFolder,
+    markUnread,
   ];
+  const activeWorkspace = conversation ? workspaceId : "";
   const sender = {
     workspaceId,
     principalId: conversation?.visitorPrincipalId ?? "",
   };
   // An anonymous visitor has no profile: the menu then offers no blocking.
   const profile = useGetUser(
-    { param: { ...sender, workspaceId: conversation ? workspaceId : "" } },
+    { param: { ...sender, workspaceId: activeWorkspace } },
     team.viewer,
   ).data;
   const param = { workspaceId, conversationId: conversation?.id ?? "" };
   // The sender's address, kept 90 days, can be blocked for 30 days (an anonymous visitor too).
   const ip = useGetConversationIpBlock(
-    { param: { ...param, workspaceId: conversation ? workspaceId : "" } },
+    { param: { ...param, workspaceId: activeWorkspace } },
     team.viewer,
   ).data;
   const locked =
@@ -90,11 +117,12 @@ export function useConversationHeader({
     for (const change of changes) change.reset();
     offerSolution.reset();
   };
-  const spam = conversation?.endReason === "spam";
-  const name =
-    conversation?.visitorName ??
-    conversation?.visitorEmail ??
-    t("team-conversations.unknown");
+  const { spam, canMoveInbox, blocked, ipBlocked, name } = deriveHeaderFlags(
+    conversation,
+    profile,
+    ip,
+    t("team-conversations.unknown"),
+  );
   return {
     t,
     team,
@@ -108,6 +136,9 @@ export function useConversationHeader({
     unblockIp,
     archive,
     unarchive,
+    star,
+    moveFolder,
+    markUnread,
     offerSolution,
     changes,
     sender,
@@ -117,6 +148,9 @@ export function useConversationHeader({
     locked,
     reset,
     spam,
+    canMoveInbox,
+    blocked,
+    ipBlocked,
     name,
   };
 }

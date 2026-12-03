@@ -48,10 +48,22 @@ export const deliveryInput = z.object({
 });
 export const deliveryView = z
   .object({
-    projectId: z.string(),
-    columnId: z.string().nullable(),
-    priority,
-    triggerStatusId: z.string().nullable(),
+    projectId: z.string().openapi({
+      description: "project that receives the board's tasks.",
+    }),
+    columnId: z.string().nullable().openapi({
+      description:
+        "Column of new tasks. Null: the project's first column that is not final.",
+    }),
+    priority: priority.openapi({
+      description: "Priority of new tasks.",
+      example: "medium",
+    }),
+    triggerStatusId: z.string().nullable().openapi({
+      description:
+        "Post status that creates a task when a teammate moves a request of this board to it. Null: the rule is off.",
+      example: "post_status_01m8rxs5z8e8mtfnjtmnjtr0d0",
+    }),
   })
   .nullable()
   .openapi({ description: "Null: the board has no delivery project." });

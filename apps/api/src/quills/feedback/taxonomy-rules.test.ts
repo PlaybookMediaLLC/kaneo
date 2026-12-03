@@ -44,7 +44,7 @@ const send = (method: string, path: string, body?: unknown) =>
 const inA = <T>(work: (db: Database) => Promise<T>) =>
   contractEnv().scoped(contractEnv().a, work);
 
-describe.skipIf(!url)("Quills taxonomy rules", () => {
+describe.skipIf(!url)("Albus taxonomy rules", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);

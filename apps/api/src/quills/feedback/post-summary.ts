@@ -24,9 +24,14 @@ const summarize = defineQuillsRoute({
   operationId: "summarizeQuillsPost",
   summary: "Summarize a feedback post and its comments with AI",
   description:
-    "Returns a short summary for the teammate: what is asked, why, and what is still open. It reads the post and its newest 30 comments, private notes included, as the teammate can. Saves nothing; the usage log row is its record. 409 when AI is not configured, 502 when the provider fails.",
+    "Asks the instance's configured AI provider for a short summary of a post for the teammate: what is asked, why, and what is still open, in at most five sentences. It reads the post's title, board and details and its newest 30 comments that are not deleted, private notes included. Saves nothing and records no event; the AI usage log row is its record. Requires the `quills:read` permission and a post the caller can see.",
   action: "read",
-  params: z.object({ postId: flexibleToTypeIdSchema("post") }),
+  params: z.object({
+    postId: flexibleToTypeIdSchema("post").openapi({
+      description: "ID of the post to summarize",
+      example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   load: async (input) => {
     requireAi();
     return loadProjects(input);
@@ -81,14 +86,21 @@ const summarize = defineQuillsRoute({
       throw toHttp(error);
     }),
   response: z.object({
-    postId: z.string(),
-    summary: z.string().openapi({ description: "Plain text" }),
+    postId: z.string().openapi({
+      description: "ID of the summarized post",
+      example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+    summary: z.string().openapi({
+      description: "Summary in plain text, up to 2,000 characters",
+      example:
+        "Customers want to export a board to CSV to share it with finance. Two teams need it monthly. Still open: whether comments are included.",
+    }),
   }),
   responseDescription: "The summary for review",
   errors: {
-    404: "Post not found",
-    409: "AI is not configured",
-    502: "The AI provider failed",
+    404: "No post with this ID that the caller can see",
+    409: "AI is not configured on this instance",
+    502: "The AI provider timed out, was busy, rejected the request, could not be reached or returned an unusable answer",
   },
   event: {
     none: "A summary changes no domain data; the usage log row is its record",

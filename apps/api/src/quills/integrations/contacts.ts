@@ -12,13 +12,44 @@ import { oauthProvider } from "./providers";
 /** A CRM record as a response returns it: selected fields, each one bounded. */
 export const contactView = z
   .object({
-    name: z.string().nullable(),
-    company: z.string().nullable(),
+    name: z.string().nullable().openapi({
+      description:
+        "Contact's name in the provider. Null when the record has none.",
+      example: "Jane Doe",
+    }),
+    company: z.string().nullable().openapi({
+      description:
+        "Company or account that the contact belongs to in the provider. Null when unknown.",
+      example: "Acme Corp",
+    }),
     /** The record in the provider's own tool. */
-    url: z.string().nullable(),
-    fields: z.array(z.object({ label: z.string(), value: z.string() })),
+    url: z.string().nullable().openapi({
+      description:
+        "HTTPS link to the record in the provider's own tool. Null when the provider gives none.",
+      example: "https://app.hubspot.com/contacts/1234567/contact/987654",
+    }),
+    fields: z
+      .array(
+        z.object({
+          label: z.string().openapi({
+            description: "Field label, as the provider integration names it.",
+            example: "Job title",
+          }),
+          value: z.string().openapi({
+            description: "Field value, as text.",
+            example: "Head of Support",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Selected fields of the record, at most 10, in the provider's order. Empty fields are left out.",
+      }),
   })
-  .openapi("QuillsCrmContact");
+  .openapi("QuillsCrmContact", {
+    description:
+      "A CRM record from the connected provider, with selected and bounded fields",
+  });
 
 const clip = (value: string | null, max: number) =>
   value?.trim().slice(0, max) || null;
@@ -40,7 +71,10 @@ export const boundContact = (
 });
 
 /** An email address to look up. The same bounds as the people directory. */
-export const lookupEmail = z.string().trim().email().max(254);
+export const lookupEmail = z.string().trim().email().max(254).openapi({
+  description: "Email address to look up in the provider.",
+  example: "jane@example.com",
+});
 
 /**
  * The time limits of a lookup, in milliseconds. Tests shorten them.
@@ -57,17 +91,22 @@ const searchContact = defineQuillsRoute({
   operationId: "searchQuillsIntegrationContact",
   summary: "Look up a contact by email in a CRM connection",
   description:
-    "Sends the email to the connected provider and returns its first matching record, with selected fields only. Calls the provider. Only for an OAuth connection with contact lookup (HubSpot, Intercom, Zendesk, Salesforce): another OAuth connection gives 409, and a connection that is not OAuth gives 404. The customer context reads Freshdesk and Stripe.",
+    "Sends the email to the connected provider and returns its first matching record, with selected fields only. Calls the provider with no database transaction open, and gives up after 8 seconds (502). A refreshed access token is stored even when the lookup fails. Only for an active OAuth connection with contact lookup (HubSpot, Intercom, Zendesk, Salesforce): another OAuth connection gives 409, and a connection that is not OAuth gives 404. The customer context also reads Freshdesk and Stripe. Requires the `update` permission, because the email leaves the workspace. Nothing is recorded.",
   // The lookup sends an email to the connected account and returns its records: viewers may not.
   action: "update",
   params: integrationParams,
   query: z.object({ email: lookupEmail }),
-  response: z.object({ contact: contactView.nullable() }),
+  response: z.object({
+    contact: contactView.nullable().openapi({
+      description:
+        "The provider's first matching record. Null when none matches.",
+    }),
+  }),
   responseDescription: "The matching contact, or null",
   errors: {
-    403: "Insufficient permission",
-    404: "Integration not found, or not an OAuth connection",
-    409: "Reconnect the integration, or it has no contact lookup",
+    403: "The caller lacks the update permission, or the API key lacks its scope",
+    404: "No active integration with this ID, or it is not an OAuth connection",
+    409: "The saved credentials cannot be read or were refused (reconnect), or the provider has no contact lookup",
     502: "The provider could not be reached or did not answer in time",
   },
   prepare: async ({ db, params }) => {

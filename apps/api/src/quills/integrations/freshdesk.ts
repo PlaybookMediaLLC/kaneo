@@ -13,15 +13,22 @@ const saveFreshdesk = defineQuillsRoute({
   operationId: "saveQuillsFreshdeskKey",
   summary: "Connect Freshdesk with an API key",
   description:
-    "Checks the key with one request to the help desk's Freshdesk API. The key is stored encrypted and never returned. A rejected key returns 400; an unreachable provider returns 502.",
+    "Checks the key with one request to the help desk's Freshdesk API. The key is stored encrypted and never returned. A rejected key returns 400; an unreachable provider returns 502. Creates the connection, or replaces the credentials of an existing one (a new installation; event mappings stay). Records an `integration.connected` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    apiKey: z.string().max(200).regex(credentialText),
+    apiKey: z.string().max(200).regex(credentialText).openapi({
+      description: "Freshdesk API key. Stored encrypted and never returned.",
+    }),
     subdomain: z
       .string()
       .min(1)
       .max(63)
-      .regex(/^[a-z0-9-]+$/),
+      .regex(/^[a-z0-9-]+$/)
+      .openapi({
+        description:
+          "Help desk subdomain, as in {subdomain}.freshdesk.com. The connection's `account` becomes that host.",
+        example: "acme",
+      }),
   }),
   load: async ({ body }) => {
     const domain = `${body.subdomain}.freshdesk.com`;

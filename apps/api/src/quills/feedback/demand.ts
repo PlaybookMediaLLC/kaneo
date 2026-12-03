@@ -13,7 +13,6 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import type { PostId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
 import { boards } from "../../database/quills/schema/boards";
@@ -22,9 +21,16 @@ import { posts, postVotes } from "../../database/quills/schema/posts";
 import { segments, userSegments } from "../../database/quills/schema/segments";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import {
+  demandParams,
+  demandResponse,
+  type demandSchema,
+} from "./demand-schema";
 import type { Sort } from "./post-filters";
 import { seesRevenue } from "./schemas";
 import { boardVisible, findPost, loadProjects, notTest } from "./visibility";
+
+export { demandSchema } from "./demand-schema";
 
 // Who asks for a post (RFC 0003, D3, feature 7): voters, their companies and revenue, segments and
 // importance, computed at read time. The counted votes are the ones the vote count is made of: on
@@ -70,19 +76,6 @@ function countedVotes(
   );
 }
 
-export const demandSchema = z.object({
-  voters: z.number(),
-  companies: z.number().openapi({ description: "Distinct voter companies" }),
-  mrrCents: z.number().nullable().openapi({
-    description:
-      "The monthly revenue of the voters' companies, in cents. Each company counts once. Null without the quills:view_revenue permission.",
-  }),
-  importance: z.object({
-    nice: z.number(),
-    important: z.number(),
-    critical: z.number(),
-  }),
-});
 type Demand = z.output<typeof demandSchema>;
 
 /**
@@ -251,18 +244,15 @@ const getDemand = defineQuillsRoute({
   operationId: "getQuillsPostDemand",
   summary: "Get the demand for a post",
   description:
-    "Voters, their companies and revenue (null without quills:view_revenue), the five segments with the most voters, and the importance that voters gave. For a merged post: the demand of the post it was merged into. Votes on boards that the caller cannot see and test customers' votes are left out.",
+    "Gets who asks for a post: voters, their companies and revenue (null without quills:view_revenue), the five segments with the most voters, and the importance that voters gave. Votes on live posts merged into it count too. For a merged post: the demand of the post it was merged into. Votes on boards that the caller cannot see and test customers' votes are left out. Computed at read time. Requires the `quills:read` permission; revenue also needs `quills:view_revenue`.",
   action: "read",
   callerActions: true,
-  params: z.object({ postId: flexibleToTypeIdSchema("post") }),
-  response: demandSchema.extend({
-    postId: z.string(),
-    segments: z.array(
-      z.object({ id: z.string(), name: z.string(), voters: z.number() }),
-    ),
-  }),
+  params: demandParams,
+  response: demandResponse,
   responseDescription: "Demand",
-  errors: { 404: "Post not found" },
+  errors: {
+    404: "Post not found, deleted, or on a board the caller cannot see",
+  },
   load: loadProjects,
   handler: async ({ db, params, loaded: projects, actions }) => {
     const post = await findPost(db, params.postId, projects);
@@ -296,12 +286,19 @@ const revenueAtRisk = defineQuillsRoute({
   operationId: "getQuillsRevenueAtRisk",
   summary: "Sum the revenue of companies with a critical vote on an open post",
   description:
-    "An open post is live, not merged and has no complete or closed status. Votes count as in getQuillsPostDemand. Each company counts once. Needs quills:view_revenue.",
+    "Sums the monthly revenue of the companies whose people gave a `critical` vote on an open post. An open post is live, not merged and has no complete or closed status. Votes count as in getQuillsPostDemand, on boards that the caller can see and without test customers. Each company counts once. Requires the `quills:read` and `quills:view_revenue` permissions.",
   action: "read",
   alsoRequires: ["view_revenue"],
   response: z.object({
-    companies: z.number(),
-    mrrCents: z.number().openapi({ description: "Monthly revenue in cents" }),
+    companies: z.number().openapi({
+      description:
+        "Number of distinct companies with at least one critical vote on an open post",
+      example: 4,
+    }),
+    mrrCents: z.number().openapi({
+      description: "Monthly revenue in cents",
+      example: 860000,
+    }),
   }),
   responseDescription: "Revenue at risk",
   load: loadProjects,

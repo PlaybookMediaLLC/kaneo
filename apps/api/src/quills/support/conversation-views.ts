@@ -27,89 +27,298 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
-import { errors, notFound, priorities, statuses } from "./conversation-model";
+import { notFound, priorities, statuses } from "./conversation-model";
 
 // Saved inbox views: workspace-shared by default, or private to their creator. Pins are personal.
 
 const viewParams = z.object({
-  viewId: flexibleToTypeIdSchema("conversation_view"),
+  viewId: flexibleToTypeIdSchema("conversation_view").openapi({
+    description:
+      "Saved view ID. Accepts the TypeID or its UUID. Deleted views, and other teammates' private views, are not found.",
+    example: "conversation_view_01m8rzdgxqecrb410kagt8m9wy",
+  }),
 });
 const id = z.string().min(1).max(64);
-const rule = z.discriminatedUnion("field", [
-  z.object({ field: z.literal("status"), value: z.enum(statuses) }),
-  z.object({ field: z.literal("priority"), value: z.enum(priorities) }),
-  z.object({ field: z.literal("assignee"), value: id }),
-  z.object({ field: z.literal("team"), value: id }),
-  z.object({ field: z.literal("tag"), value: id }),
-  z.object({ field: z.literal("source"), value: z.string().min(1).max(32) }),
-  z.object({ field: z.literal("waiting"), value: z.literal(true) }),
-  // listQuillsConversations unreadOnly=true and view=archived.
-  z.object({ field: z.literal("unread"), value: z.literal(true) }),
-  z.object({ field: z.literal("archived"), value: z.literal(true) }),
-  z.object({
-    field: z.literal("kind"),
-    value: z.enum(["conversation", "ticket"]),
-  }),
-  z.object({
-    field: z.literal("ticket_type"),
-    value: z.enum(["customer", "back_office", "tracker"]),
-  }),
-  z.object({
-    field: z.literal("ticket_status_category"),
-    value: z.enum(["open", "pending", "closed"]),
-  }),
-  z.object({
-    field: z.literal("ticket_stage"),
-    value: z.string().min(1).max(64),
-  }),
-  z.object({
-    field: z.literal("attribute"),
-    key: z.string().trim().min(1).max(100),
-    operator: z.enum([
-      "eq",
-      "neq",
-      "contains",
-      "not_contains",
-      "gt",
-      "gte",
-      "lt",
-      "lte",
-      "includes_any",
-      "excludes_all",
-      "is_set",
-      "is_empty",
-    ]),
-    value: z
-      .union([
-        z.string().max(500),
-        z.number(),
-        z.boolean(),
-        z.array(z.string().max(200)).max(50),
-      ])
-      .optional(),
-  }),
-]);
-const filters = z.object({ rules: z.array(rule).max(15) });
+const fieldOf = (description: string) => ({
+  description: `Rule type. ${description}`,
+});
+const rule = z
+  .discriminatedUnion("field", [
+    z.object({
+      field: z
+        .literal("status")
+        .openapi(fieldOf("`status`: conversations with this status.")),
+      value: z.enum(statuses).openapi({
+        description:
+          "Conversation status. `open`: active; `snoozed`: set aside; `closed`: ended.",
+        example: "open",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("priority")
+        .openapi(fieldOf("`priority`: items with this priority.")),
+      value: z.enum(priorities).openapi({
+        description:
+          "Priority. `none` means no priority set; `low`, `medium`, `high` and `urgent` go from lowest to highest.",
+        example: "urgent",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("assignee")
+        .openapi(fieldOf("`assignee`: items with this assigned teammate.")),
+      value: id.openapi({
+        description:
+          "`me` for the teammate using the view, `unassigned` for no assigned teammate, or a teammate's principal ID (TypeID or UUID; stored as the TypeID). Up to 64 characters.",
+        example: "me",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("team")
+        .openapi(fieldOf("`team`: items assigned to this team.")),
+      value: id.openapi({
+        description:
+          "ID of a live team of this workspace. Accepts the TypeID or its UUID; stored as the TypeID.",
+        example: "team_01m8rzdgxqecrb411a33m7dten",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("tag")
+        .openapi(fieldOf("`tag`: conversations that carry this tag.")),
+      value: id.openapi({
+        description:
+          "ID of a live conversation tag of this workspace. Accepts the TypeID or its UUID; stored as the TypeID.",
+        example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("source")
+        .openapi(fieldOf("`source`: conversations from this source.")),
+      value: z.string().min(1).max(32).openapi({
+        description:
+          "Source the conversation arrived from, such as `widget`, `portal` or `email`. 1 to 32 characters.",
+        example: "widget",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("waiting")
+        .openapi(
+          fieldOf(
+            "`waiting`: conversations where the customer awaits a reply.",
+          ),
+        ),
+      value: z.literal(true).openapi({
+        description: "Always `true`.",
+        example: true,
+      }),
+    }),
+    // listQuillsConversations unreadOnly=true and view=archived.
+    z.object({
+      field: z
+        .literal("unread")
+        .openapi(
+          fieldOf(
+            "`unread`: conversations with a customer message after the team's read mark.",
+          ),
+        ),
+      value: z.literal(true).openapi({
+        description: "Always `true`.",
+        example: true,
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("archived")
+        .openapi(fieldOf("`archived`: archived conversations.")),
+      value: z.literal(true).openapi({
+        description: "Always `true`.",
+        example: true,
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("kind")
+        .openapi(fieldOf("`kind`: only conversations or only tickets.")),
+      value: z.enum(["conversation", "ticket"]).openapi({
+        description: "Item kind. `conversation` or `ticket`.",
+        example: "ticket",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("ticket_type")
+        .openapi(fieldOf("`ticket_type`: tickets of this category.")),
+      value: z.enum(["customer", "back_office", "tracker"]).openapi({
+        description:
+          "Ticket category. `customer`: a request from a customer; `back_office`: internal work customers don't see; `tracker`: an issue that groups other tickets.",
+        example: "customer",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("ticket_status_category")
+        .openapi(
+          fieldOf(
+            "`ticket_status_category`: tickets whose status is in this category.",
+          ),
+        ),
+      value: z.enum(["open", "pending", "closed"]).openapi({
+        description:
+          "Ticket status category. `open`: waiting on the team; `pending`: waiting on someone else; `closed`: done.",
+        example: "pending",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("ticket_stage")
+        .openapi(
+          fieldOf(
+            "`ticket_stage`: tickets whose status projects to this requester-facing stage.",
+          ),
+        ),
+      value: z.string().min(1).max(64).openapi({
+        description:
+          "Requester-facing stage, such as `received`, `in_progress`, `awaiting_requester` or `resolved`. 1 to 64 characters.",
+        example: "in_progress",
+      }),
+    }),
+    z.object({
+      field: z
+        .literal("attribute")
+        .openapi(
+          fieldOf(
+            "`attribute`: conversations whose custom attribute matches `operator` and `value`.",
+          ),
+        ),
+      key: z.string().trim().min(1).max(100).openapi({
+        description:
+          "Key of the conversation attribute to compare, 1 to 100 characters after trimming.",
+        example: "plan_tier",
+      }),
+      operator: z
+        .enum([
+          "eq",
+          "neq",
+          "contains",
+          "not_contains",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "includes_any",
+          "excludes_all",
+          "is_set",
+          "is_empty",
+        ])
+        .openapi({
+          description:
+            "Comparison. `eq`/`neq`: equal or not equal; `contains`/`not_contains`: text contains or doesn't contain; `gt`, `gte`, `lt`, `lte`: greater or less than (or equal); `includes_any`: has any of the listed options; `excludes_all`: has none of them; `is_set`/`is_empty`: has a value or not (no `value` needed).",
+          example: "eq",
+        }),
+      value: z
+        .union([
+          z.string().max(500),
+          z.number(),
+          z.boolean(),
+          z.array(z.string().max(200)).max(50),
+        ])
+        .optional()
+        .openapi({
+          description:
+            "Value to compare with: a string up to 500 characters, a number, a boolean, or an array of up to 50 strings (option IDs) for `includes_any` and `excludes_all`. Omit for `is_set` and `is_empty`.",
+          example: "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93",
+        }),
+    }),
+  ])
+  .openapi({
+    description:
+      "One filter rule. `field` selects the rule type and the shape of `value`.",
+  });
+const filters = z
+  .object({
+    rules: z.array(rule).max(15).openapi({
+      description:
+        "Filter rules, up to 15. Tag, team and teammate values must name live records of this workspace (404 otherwise).",
+    }),
+  })
+  .openapi({ description: "Filter set the view saves." });
+const sortDescription =
+  "Saved sort order. `recent`: latest activity first; `oldest`: earliest activity first; `created`: newest first; `waiting`: longest-waiting customer first; `priority`: highest priority first.";
 // A view saves a filter set, not a search term; the sorts are the list's own.
 const sort = z.enum(["recent", "oldest", "created", "waiting", "priority"]);
 /** The stored rules as one closed shape: `key` and `operator` only on attribute rules. */
-const ruleOut = z.object({
-  field: z.string(),
-  key: z.string().optional(),
-  operator: z.string().optional(),
-  value: z
-    .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
-    .optional(),
-});
-const view = z.object({
-  id: z.string(),
-  name: z.string(),
-  filters: z.object({ rules: z.array(ruleOut) }),
-  sort: sort.nullable(),
-  isShared: z.boolean(),
-  isPinned: z.boolean(),
-  createdByPrincipalId: z.string().nullable(),
-});
+const ruleOut = z
+  .object({
+    field: z.string().openapi({
+      description:
+        "Rule type: `status`, `priority`, `assignee`, `team`, `tag`, `source`, `waiting`, `unread`, `archived`, `kind`, `ticket_type`, `ticket_status_category`, `ticket_stage` or `attribute`.",
+      example: "status",
+    }),
+    key: z.string().optional().openapi({
+      description: "Conversation attribute key. Only on `attribute` rules.",
+      example: "plan_tier",
+    }),
+    operator: z.string().optional().openapi({
+      description:
+        "Comparison operator, such as `eq` or `includes_any`. Only on `attribute` rules.",
+      example: "eq",
+    }),
+    value: z
+      .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+      .optional()
+      .openapi({
+        description:
+          "Value the rule matches. Tag, team and teammate IDs are TypeIDs. Absent on `attribute` rules with `is_set` or `is_empty`.",
+        example: "open",
+      }),
+  })
+  .openapi({ description: "One saved filter rule." });
+const view = z
+  .object({
+    id: z.string().openapi({
+      description: "Saved view ID (TypeID).",
+      example: "conversation_view_01m8rzdgxqecrb410kagt8m9wy",
+    }),
+    name: z.string().openapi({
+      description: "View name.",
+      example: "Urgent billing",
+    }),
+    filters: z
+      .object({
+        rules: z.array(ruleOut).openapi({
+          description:
+            "Saved filter rules. A view saved in an older format that doesn't fit the rule schema reads with no rules.",
+        }),
+      })
+      .openapi({ description: "Saved filter set." }),
+    sort: sort.nullable().openapi({
+      description: `${sortDescription} Null when the view saves no sort.`,
+      example: "priority",
+    }),
+    isShared: z.boolean().openapi({
+      description:
+        "Whether every teammate sees the view. False for a view private to its creator.",
+      example: true,
+    }),
+    isPinned: z.boolean().openapi({
+      description:
+        "Whether the caller pinned the view. Pins are personal to each teammate.",
+      example: false,
+    }),
+    createdByPrincipalId: z.string().nullable().openapi({
+      description:
+        "Principal ID (TypeID) of the teammate who created the view. Null when unknown.",
+      example: "principal_01m8rzdgxqecrb4117p85yxmdw",
+    }),
+  })
+  .openapi({ description: "A saved inbox view." });
+const viewMissing =
+  "The view doesn't exist, was deleted or is another teammate's private view";
 
 /** Shared views and the caller's own private ones. */
 const visible = (actor: QuillsActor) =>
@@ -251,11 +460,18 @@ const listViews = defineQuillsRoute({
   operationId: "listQuillsConversationViews",
   summary: "List saved inbox views",
   description:
-    "Shared views and your own private ones, pinned first, then by name.",
+    "Lists the saved inbox views the caller can see: every shared view and the caller's own private ones. Views the caller pinned come first, then the rest, each group ordered by name. At most 500, with no pagination. Requires the `read` permission.",
   action: "read",
-  response: z.object({ items: z.array(view) }),
-  responseDescription: "Views",
-  errors,
+  response: z.object({
+    items: z.array(view).openapi({
+      description: "Visible views, pinned first, then by name.",
+    }),
+  }),
+  responseDescription: "The saved views the caller can see",
+  errors: {
+    404: "Not returned by this route",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, actor }) => ({ items: await loadViews(db, actor) }),
 });
 
@@ -265,17 +481,33 @@ const createView = defineQuillsRoute({
   operationId: "createQuillsConversationView",
   summary: "Save an inbox view",
   description:
-    "At most 15 rules. Tag, team and teammate rule values must exist in this workspace (404 otherwise). Shared unless isShared is false.",
+    "Saves a set of inbox filter rules, and optionally a sort, as a named view created by the caller. At most 15 rules. Tag, team and teammate rule values must name live records of this workspace, and are stored as TypeIDs. The view is shared with every teammate unless `isShared` is false. Requires the `create` permission. Records a `conversation_view.created` event.",
   action: "create",
   body: z.object({
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(80).openapi({
+      description: "View name, 1 to 80 characters after trimming.",
+      example: "Urgent billing",
+    }),
     filters,
-    sort: sort.nullable().default(null),
-    isShared: z.boolean().default(true),
+    sort: sort
+      .nullable()
+      .default(null)
+      .openapi({
+        description: `${sortDescription} Null or omitted saves no sort.`,
+        example: "priority",
+      }),
+    isShared: z.boolean().default(true).openapi({
+      description:
+        "Whether every teammate sees the view. `false` keeps it private to the caller. Defaults to `true`.",
+      example: true,
+    }),
   }),
   response: view,
-  responseDescription: "View",
-  errors,
+  responseDescription: "The new view",
+  errors: {
+    404: "A tag, team or teammate that a rule names doesn't exist in this workspace",
+    409: "Not returned by this route",
+  },
   event: (_input, result) => ({
     type: "conversation_view.created",
     entityType: "conversation_view",
@@ -302,20 +534,38 @@ const updateView = defineQuillsRoute({
   operationId: "updateQuillsConversationView",
   summary: "Change a saved inbox view",
   description:
-    "A private view is visible to, and changed by, its creator only. Only the creator can share or unshare a view (403 otherwise).",
+    "Changes a saved view's name, rules, sort or sharing. Send at least one field; omitted fields keep their value, and `filters` replaces every rule. Any teammate who can see a shared view can change it; a private view is visible to, and changed by, its creator only. Only the creator can share or unshare a view (403 otherwise). Rule values are checked as on create. Requires the `update` permission. Records a `conversation_view.updated` event.",
   action: "update",
   params: viewParams,
   body: z
     .object({
-      name: z.string().trim().min(1).max(80).optional(),
-      filters: filters.optional(),
-      sort: sort.nullable().optional(),
-      isShared: z.boolean().optional(),
+      name: z.string().trim().min(1).max(80).optional().openapi({
+        description: "New view name, 1 to 80 characters after trimming.",
+        example: "Urgent billing",
+      }),
+      filters: filters.optional().openapi({
+        description: "New filter set. Replaces every saved rule.",
+      }),
+      sort: sort
+        .nullable()
+        .optional()
+        .openapi({
+          description: `${sortDescription} Null removes the saved sort; omit to keep it.`,
+          example: "waiting",
+        }),
+      isShared: z.boolean().optional().openapi({
+        description:
+          "Whether every teammate sees the view. Only the view's creator can change it.",
+        example: false,
+      }),
     })
     .refine(someField, { message: "Provide at least one field" }),
   response: view,
-  responseDescription: "View",
-  errors,
+  responseDescription: "The updated view",
+  errors: {
+    404: `${viewMissing}, or a tag, team or teammate that a rule names doesn't exist in this workspace`,
+    409: "Not returned by this route",
+  },
   event: viewEvent("conversation_view.updated"),
   handler: async ({ db, actor, params, body }) => {
     const current = await findView(db, actor, params.viewId);
@@ -345,12 +595,21 @@ const deleteView = defineQuillsRoute({
   path: "/conversation-views/{viewId}",
   operationId: "deleteQuillsConversationView",
   summary: "Delete a saved inbox view",
-  description: "Soft delete; every teammate's pin of it is removed.",
+  description:
+    "Deletes (soft-deletes) a saved view the caller can see, and removes every teammate's pin of it. Any teammate with the permission can delete a shared view; a private view only by its creator. Requires the `delete` permission. Records a `conversation_view.deleted` event.",
   action: "delete",
   params: viewParams,
-  response: z.object({ id: z.string() }),
-  responseDescription: "Deleted view",
-  errors,
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted view (TypeID).",
+      example: "conversation_view_01m8rzdgxqecrb410kagt8m9wy",
+    }),
+  }),
+  responseDescription: "The deleted view's ID",
+  errors: {
+    404: viewMissing,
+    409: "Not returned by this route",
+  },
   event: viewEvent("conversation_view.deleted"),
   handler: async ({ db, actor, params }) => {
     const current = await findView(db, actor, params.viewId);
@@ -374,12 +633,18 @@ const pin = <M extends "put" | "delete">(method: M) =>
         ? "pinQuillsConversationView"
         : "unpinQuillsConversationView",
     summary: method === "put" ? "Pin a saved view" : "Unpin a saved view",
-    description: "Pins are personal to the caller. Idempotent.",
+    description:
+      method === "put"
+        ? "Pins a saved view for the caller, so it lists first. Pins are personal: other teammates' lists don't change. Idempotent. Requires the `update` permission. Records no event."
+        : "Unpins a saved view for the caller. Pins are personal: other teammates' lists don't change. Idempotent. Requires the `update` permission. Records no event.",
     action: "update",
     params: viewParams,
     response: view,
-    responseDescription: "View",
-    errors,
+    responseDescription: "The view with the caller's pin state",
+    errors: {
+      404: viewMissing,
+      409: "Not returned by this route",
+    },
     event: {
       none: "A personal pin: no other teammate's view or data changes.",
     },

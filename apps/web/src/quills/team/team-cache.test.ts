@@ -25,11 +25,20 @@ describe("isOtherQuillsScope", () => {
         "listBoards",
       ),
       quillsKey("workspace_1", { kind: "anonymous" }, "portal", "config"),
+      ["task", "customer-context", "workspace_2", "user_1", "task_1"],
+      ["task", "customer-context", "workspace_1", "user_2", "task_1"],
     ])
       expect(isOtherQuillsScope(key, "workspace_1", "user_1")).toBe(true);
+    expect(
+      isOtherQuillsScope(
+        ["task", "customer-context", "workspace_1", "user_1", "task_1"],
+        "workspace_1",
+        "user_1",
+      ),
+    ).toBe(false);
   });
 
-  it("leaves Kaneo and older Quills keys alone", () => {
+  it("leaves Kaneo and older Albus keys alone", () => {
     expect(
       isOtherQuillsScope(
         ["quills-context", "user_2", "workspace_2"],

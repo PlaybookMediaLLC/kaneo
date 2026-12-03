@@ -24,39 +24,103 @@ const receive = defineQuillsRoute({
   operationId: "receiveQuillsAppHook",
   summary: "Receive a Slack app event for the assistant",
   description:
-    "Slack signs the body (x-slack-signature, x-slack-request-timestamp; five minutes). Answers the URL verification challenge. A repeated event changes nothing.",
+    "Called by the Slack Events API, not by API clients. The path names the Slack integration; the signing secret saved with the workspace's Slack app credentials checks the request: Slack signs the body (x-slack-signature, x-slack-request-timestamp; five minutes). Answers the URL verification challenge. While the workspace's Slack assistant is on, a mention of the app or a direct message to it, from a person in the connected Slack team, is kept for one day for the assistant to answer, and an `integration.hook_received` event is recorded; the message text never enters the event. Other events are ignored. A repeated event (the same `event_id`) changes nothing.",
   action: "create",
   params: z.object({
-    type: z.enum(["slack"]),
-    integrationId: z.string().regex(/^integration_[0-9a-z]{26}$/),
-    kind: z.enum(["events"]),
+    type: z.enum(["slack"]).openapi({
+      description: "Provider that sends the event. Always `slack`.",
+      example: "slack",
+    }),
+    integrationId: z
+      .string()
+      .regex(/^integration_[0-9a-z]{26}$/)
+      .openapi({
+        description: "ID of the Slack integration.",
+        example: "integration_01m8rxs5z7e8mtfnhk1f9zhgnz",
+      }),
+    kind: z.enum(["events"]).openapi({
+      description: "Hook kind. Always `events` (the Slack Events API).",
+      example: "events",
+    }),
   }),
   body: z.object({
-    type: z.string().max(64),
-    challenge: z.string().max(500).optional(),
-    team_id: slackId.optional(),
+    type: z.string().max(64).openapi({
+      description:
+        "Slack payload type: `url_verification` for the challenge, `event_callback` for an event. Others are ignored.",
+      example: "event_callback",
+    }),
+    challenge: z.string().max(500).optional().openapi({
+      description: "Challenge of a `url_verification` payload, echoed back.",
+    }),
+    team_id: slackId.optional().openapi({
+      description:
+        "Slack team of the event. Must be the connected team, or the event is ignored.",
+      example: "T0123ABCD",
+    }),
     event_id: z
       .string()
       .regex(/^[A-Za-z0-9]{1,100}$/)
-      .optional(),
+      .optional()
+      .openapi({
+        description:
+          "Slack event ID. Identifies a delivery, so a Slack retry is a replay.",
+        example: "Ev08ABCDEF12",
+      }),
     event: z
       .object({
-        type: z.string().max(64),
+        type: z.string().max(64).openapi({
+          description:
+            "Slack event type. Only `app_mention`, and `message` in a direct message (`channel_type` `im`), are answered.",
+          example: "app_mention",
+        }),
         // Other event types carry objects here; they are ignored, not refused.
-        user: slackId.optional().catch(undefined),
-        text: z.string().max(40_000).optional(),
-        channel: slackId.optional().catch(undefined),
-        channel_type: z.string().max(32).optional(),
-        ts: slackId.optional(),
-        thread_ts: slackId.optional(),
-        bot_id: slackId.optional(),
-        subtype: z.string().max(64).optional(),
+        user: slackId.optional().catch(undefined).openapi({
+          description: "Slack user who sent the message.",
+          example: "U0123ABCD",
+        }),
+        text: z.string().max(40_000).optional().openapi({
+          description: "Message text. Kept for the assistant for one day.",
+        }),
+        channel: slackId.optional().catch(undefined).openapi({
+          description: "Slack channel of the message.",
+          example: "C08ABCD1234",
+        }),
+        channel_type: z.string().max(32).optional().openapi({
+          description: "Slack channel type, such as `im` for a direct message.",
+          example: "channel",
+        }),
+        ts: slackId.optional().openapi({
+          description: "Slack timestamp of the message.",
+          example: "1764511500.000100",
+        }),
+        thread_ts: slackId.optional().openapi({
+          description:
+            "Slack timestamp of the thread's parent message, when in a thread.",
+          example: "1764511400.000200",
+        }),
+        bot_id: slackId.optional().openapi({
+          description:
+            "Set when a bot sent the message; such events are ignored.",
+        }),
+        subtype: z.string().max(64).optional().openapi({
+          description:
+            "Message subtype; events with one (edits, joins) are ignored.",
+        }),
       })
-      .optional(),
+      .optional()
+      .openapi({
+        description: "The Slack event of an `event_callback` payload.",
+      }),
   }),
   response: z.object({
-    challenge: z.string().nullable(),
-    accepted: z.boolean(),
+    challenge: z.string().nullable().openapi({
+      description:
+        "The challenge of a `url_verification` payload. Null for other payloads.",
+    }),
+    accepted: z.boolean().openapi({
+      description:
+        "True when the assistant will answer the event; false when it was ignored or repeated.",
+    }),
   }),
   responseDescription:
     "The URL verification challenge, or whether the assistant will answer the event",

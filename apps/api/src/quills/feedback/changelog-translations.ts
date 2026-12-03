@@ -27,14 +27,33 @@ const locale = z
   .openapi({
     description:
       "A BCP 47 tag. It is stored as its language (de-AT is de; Chinese keeps zh-cn or zh-tw).",
+    example: "de",
   });
-const entryParams = z.object({ entryId: flexibleToTypeIdSchema("changelog") });
+const entryParams = z.object({
+  entryId: flexibleToTypeIdSchema("changelog").openapi({
+    description: "Changelog entry ID",
+    example: "changelog_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const versionParams = entryParams.extend({ locale });
 const version = z.object({
-  locale: z.string(),
-  title: z.string(),
-  content: z.string(),
-  updatedAt: responseTimestamp,
+  locale: z.string().openapi({
+    description:
+      "Language of this version, as stored (lowercase language code)",
+    example: "de",
+  }),
+  title: z.string().openapi({
+    description: "Entry title in this language",
+    example: "Schnellere Board-Filter",
+  }),
+  content: z.string().openapi({
+    description: "Entry body in this language, in Markdown",
+    example: "Filter werden jetzt sofort angewendet.",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When this version was last written, in ISO 8601 UTC",
+    example: "2026-11-19T10:00:00.000Z",
+  }),
 });
 const notFound = (what: string) =>
   new HTTPException(404, { message: `${what} not found` });
@@ -56,11 +75,18 @@ const list = defineQuillsRoute({
   path: "/changelog/{entryId}/translations",
   operationId: "listQuillsChangelogTranslations",
   summary: "List the other-language versions of a changelog entry",
+  description:
+    "Lists the translated versions of a changelog entry, sorted by language code. The entry's own title and content are the default language and are not included. Requires the `quills:read` permission.",
   action: "read",
   params: entryParams,
-  response: z.object({ items: z.array(version) }),
+  response: z.object({
+    items: z.array(version).openapi({
+      description:
+        "Translated versions, sorted by language code. Empty when there are none.",
+    }),
+  }),
   responseDescription: "Versions by language",
-  errors: { 404: "Changelog entry not found" },
+  errors: { 404: "No changelog entry with this ID, or it was deleted" },
   handler: async ({ db, params }) => {
     await liveEntry(db, params.entryId);
     const items = await db
@@ -83,17 +109,25 @@ const save = defineQuillsRoute({
   operationId: "saveQuillsChangelogTranslation",
   summary: "Write a changelog entry's version in one language",
   description:
-    "Creates or replaces the version in `locale`. Readers whose language it is get it in the portal, the widget and the changelog mail; others get the entry's own text.",
+    "Creates the entry's version in `locale`, or replaces it if one exists. Readers whose language it is get it in the portal, the widget and the changelog mail; others get the entry's own text. Requires the `quills:update` permission. Records a `changelog.translation_saved` event.",
   action: "update",
   params: entryParams,
   body: z.object({
     locale,
-    title: z.string().trim().min(1).max(200),
-    content: z.string().trim().min(1).max(100000),
+    title: z.string().trim().min(1).max(200).openapi({
+      description:
+        "Entry title in this language, 1 to 200 characters after trimming",
+      example: "Schnellere Board-Filter",
+    }),
+    content: z.string().trim().min(1).max(100000).openapi({
+      description:
+        "Entry body in this language, in Markdown, up to 100,000 characters",
+      example: "Filter werden jetzt sofort angewendet.",
+    }),
   }),
   response: version,
   responseDescription: "The saved version",
-  errors: { 404: "Changelog entry not found" },
+  errors: { 404: "No changelog entry with this ID, or it was deleted" },
   event: ({ params, body }) => ({
     type: "changelog.translation_saved",
     entityType: "changelog",
@@ -134,12 +168,17 @@ const remove = defineQuillsRoute({
   path: "/changelog/{entryId}/translations/{locale}",
   operationId: "deleteQuillsChangelogTranslation",
   summary: "Delete a changelog entry's version in one language",
-  description: "Readers of that language then get the entry's own text.",
+  description:
+    "Deletes the entry's version in `locale`; readers of that language then get the entry's own text. Requires the `quills:update` permission. Records a `changelog.translation_deleted` event.",
   action: "update",
   params: versionParams,
-  response: z.object({ deleted: z.literal(true) }),
+  response: z.object({
+    deleted: z.literal(true).openapi({ description: "Always true" }),
+  }),
   responseDescription: "The version was deleted",
-  errors: { 404: "Changelog entry or version not found" },
+  errors: {
+    404: "No changelog entry with this ID, it was deleted, or it has no version in this language",
+  },
   event: ({ params }) => ({
     type: "changelog.translation_deleted",
     entityType: "changelog",

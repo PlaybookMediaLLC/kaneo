@@ -92,6 +92,8 @@ import {
   readEmailAutoAck,
 } from "../../support/support-settings";
 import { getWaitTimeEstimate } from "../../support/wait-estimate";
+import { listWorkspaceMailboxAddresses } from "../../mailboxes/service";
+import { sendViaConnectedMailbox } from "./mailbox-outbound";
 
 // Support delivery: the customer's copy of a teammate reply on an email conversation, mention and
 // ticket-watcher notices for teammates, and the send-time decision for customer post mail.
@@ -232,6 +234,7 @@ async function agentReply(db: Database, event: DeliveryEvent, target?: string) {
       senderType: conversationMessages.senderType,
       isInternal: conversationMessages.isInternal,
       content: conversationMessages.content,
+      metadata: conversationMessages.metadata,
       author: principal.displayName,
     })
     .from(conversationMessages)
@@ -247,6 +250,7 @@ async function agentReply(db: Database, event: DeliveryEvent, target?: string) {
     !message?.conversationId ||
     message.senderType !== "agent" ||
     message.isInternal ||
+    message.metadata?.syncedFromProvider === true ||
     !message.content.trim()
   )
     return undefined;
@@ -444,6 +448,53 @@ async function threading(
  * and the address is the conversation's captured address, else the customer's contact or profile
  * address.
  */
+async function resolveReplyCtaUrl(
+  db: Database,
+  workspaceId: string,
+  conversation: typeof conversations.$inferSelect,
+  singleRecipient: boolean,
+) {
+  if (conversation.visibility === "private") return undefined;
+  const portalUrl = await customerConversationLink(
+    db,
+    workspaceId,
+    conversation,
+  );
+  if (portalUrl) return portalUrl;
+  return singleRecipient
+    ? mintConversationMagicLink(db, workspaceId, conversation)
+    : undefined;
+}
+
+async function resolveReplyTargets(
+  db: Database,
+  workspaceId: string,
+  conversation: typeof conversations.$inferSelect,
+  metadata: (typeof conversationMessages.$inferSelect)["metadata"],
+) {
+  const fallbackTo = await visitorAddress(db, conversation);
+  const explicitTo = metadata?.to?.filter(Boolean) ?? [];
+  const toList = explicitTo.length
+    ? explicitTo
+    : fallbackTo
+      ? [fallbackTo]
+      : [];
+  const to = toList[0];
+  if (!to) return null;
+  const cc =
+    metadata?.cc ?? (await participantCcAddresses(db, conversation.id, to));
+  const bcc = metadata?.bcc ?? [];
+  const singleRecipient =
+    toList.length === 1 && cc.length === 0 && bcc.length === 0;
+  const ctaUrl = await resolveReplyCtaUrl(
+    db,
+    workspaceId,
+    conversation,
+    singleRecipient,
+  );
+  return { to, toList, cc, bcc, ctaUrl };
+}
+
 const replyMail: NonNullable<Subscribers["mail"]> = async (
   db,
   event,
@@ -452,15 +503,20 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
 ) => {
   const reply = await emailReply(db, event, target);
   if (!reply) {
-    if (await portalReply(db, event, target)) {
-      return portalReplyMail(db, event, target);
-    }
-    return widgetReplyMail(db, event, target);
+    return (await portalReply(db, event, target))
+      ? portalReplyMail(db, event, target)
+      : widgetReplyMail(db, event, target);
   }
   const { message, conversation } = reply;
-  const to = await visitorAddress(db, conversation);
   const workspace = await workspaceOf(db);
-  if (!to || !workspace) return undefined;
+  if (!workspace) return undefined;
+  const targets = await resolveReplyTargets(
+    db,
+    workspace.id,
+    conversation,
+    message.metadata,
+  );
+  if (!targets) return undefined;
   const mailCtx = await resolveWorkspaceMailContext(
     db,
     workspace.id,
@@ -468,21 +524,16 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
     conversation,
   );
   const from = mailCtx.from;
+  const workspaceName = mailCtx.brandName || workspace.name;
+  const senderName = message.author || workspaceName;
   const thread = await threading(db, workspace, conversation.id, message);
   const stored = await messageFiles(db, message.id);
-  const cc = await participantCcAddresses(db, conversation.id, to);
-  // Never embed a requester-bound bearer magic link when CC recipients also receive this email (#313/#325).
-  const ctaUrl =
-    (await customerConversationLink(db, workspace.id, conversation)) ??
-    (cc.length === 0
-      ? await mintConversationMagicLink(db, workspace.id, conversation)
-      : undefined);
   let attachments: EmailAttachment[] = [];
   let bodyHtml: string | undefined;
   return {
     type: "conversation_reply",
     emailType: "ConversationReplyEmail",
-    to,
+    to: targets.to,
     conversationId: conversation.id,
     prepare: async () => {
       const media = await loadMailMedia(workspace.id, stored);
@@ -492,18 +543,42 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
           ? renderOutboundMessageHtml(message.content, media.inlineImages)
           : undefined;
     },
-    send: (address) =>
-      sendConversationMessageEmail({
-        // Sealed: the address read from the conversation and its visitor at send time.
+    send: (address) => {
+      if (conversation.mailboxId) {
+        const subjectBase = conversation.subject?.trim() || "Support";
+        return sendViaConnectedMailbox({
+          workspaceId: workspace.id,
+          mailboxId: conversation.mailboxId,
+          conversationId: conversation.id,
+          messageId: message.id,
+          fromName: message.author ?? workspace.name,
+          to: targets.toList.length > 0 ? targets.toList : [address],
+          cc: targets.cc,
+          bcc: targets.bcc,
+          subject: subjectBase.startsWith("Re:")
+            ? subjectBase
+            : `Re: ${subjectBase}`,
+          text: message.content,
+          html: bodyHtml,
+          mintedMessageId:
+            thread.messageId ??
+            outboundMessageId(message.id) ??
+            `<${message.id}@mail.invalid>`,
+          inReplyTo: thread.inReplyTo,
+          references: thread.references,
+          attachments,
+        });
+      }
+      return sendConversationMessageEmail({
         to: address as SealedEmail,
-        ...(cc.length > 0 ? { cc } : {}),
+        ...(targets.cc.length > 0 ? { cc: targets.cc } : {}),
         direction: "agent_reply",
         attachments,
         ...(bodyHtml ? { bodyHtml } : {}),
-        senderName: message.author || mailCtx.brandName || workspace.name,
+        senderName,
         messagePreview: clip(message.content, 500),
-        ctaUrl,
-        workspaceName: mailCtx.brandName || workspace.name,
+        ctaUrl: targets.ctaUrl,
+        workspaceName,
         logoUrl: mailCtx.logoUrl,
         showPoweredBy: mailCtx.showPoweredBy,
         channel: "email",
@@ -512,7 +587,8 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
         conversationId: conversation.id,
         from,
         ...thread,
-      }),
+      });
+    },
   };
 };
 
@@ -1180,7 +1256,9 @@ async function isOwnSupportAddress(
       ),
     )
     .limit(1);
-  return Boolean(ownChannel);
+  if (ownChannel) return true;
+  const mailboxAddrs = await listWorkspaceMailboxAddresses(db);
+  return mailboxAddrs.has(normalized);
 }
 
 /**

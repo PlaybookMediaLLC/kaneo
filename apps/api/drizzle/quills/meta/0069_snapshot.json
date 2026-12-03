@@ -1,5 +1,5 @@
 {
-	"id": "d97d4dab-cc57-423d-9462-4b40cb1c3f15",
+	"id": "96578a1f-933b-4a69-a749-1214d3738731",
 	"prevId": "2da56845-c993-48ed-b8de-0357186fc0cb",
 	"version": "7",
 	"dialect": "postgresql",
@@ -799,12 +799,6 @@
 				},
 				"widget_hero_key": {
 					"name": "widget_hero_key",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"widget_icon_key": {
-					"name": "widget_icon_key",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": false
@@ -13253,42 +13247,6 @@
 					"notNull": true,
 					"default": "'{}'::jsonb"
 				},
-				"dkim_selector": {
-					"name": "dkim_selector",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"provider": {
-					"name": "provider",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"provider_region": {
-					"name": "provider_region",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"provider_ref": {
-					"name": "provider_ref",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"failure_reason": {
-					"name": "failure_reason",
-					"type": "text",
-					"primaryKey": false,
-					"notNull": false
-				},
-				"failing_since": {
-					"name": "failing_since",
-					"type": "timestamp with time zone",
-					"primaryKey": false,
-					"notNull": false
-				},
 				"pending_signing_key": {
 					"name": "pending_signing_key",
 					"type": "text",
@@ -13337,44 +13295,6 @@
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
-				},
-				"email_sending_domains_verified_domain_unique": {
-					"name": "email_sending_domains_verified_domain_unique",
-					"columns": [
-						{
-							"expression": "domain",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						}
-					],
-					"isUnique": true,
-					"where": "\"quills\".\"email_sending_domains\".\"status\" = 'verified'",
-					"concurrently": false,
-					"method": "btree",
-					"with": {}
-				},
-				"email_sending_domains_check_due_idx": {
-					"name": "email_sending_domains_check_due_idx",
-					"columns": [
-						{
-							"expression": "workspace_id",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						},
-						{
-							"expression": "last_checked_at",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						}
-					],
-					"isUnique": false,
-					"where": "(\"quills\".\"email_sending_domains\".\"status\" = 'pending' AND \"quills\".\"email_sending_domains\".\"auto_check_until\" IS NOT NULL) OR \"quills\".\"email_sending_domains\".\"status\" = 'verified'",
-					"concurrently": false,
-					"method": "btree",
-					"with": {}
 				}
 			},
 			"foreignKeys": {
@@ -13415,24 +13335,7 @@
 					"withCheck": "\"quills\".\"email_sending_domains\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
-			"checkConstraints": {
-				"email_sending_domains_status_check": {
-					"name": "email_sending_domains_status_check",
-					"value": "\"quills\".\"email_sending_domains\".\"status\" IN ('pending', 'verified', 'failed')"
-				},
-				"email_sending_domains_verified_at_check": {
-					"name": "email_sending_domains_verified_at_check",
-					"value": "\"quills\".\"email_sending_domains\".\"status\" <> 'verified' OR \"quills\".\"email_sending_domains\".\"verified_at\" IS NOT NULL"
-				},
-				"email_sending_domains_provider_check": {
-					"name": "email_sending_domains_provider_check",
-					"value": "\"quills\".\"email_sending_domains\".\"provider\" IS NULL OR \"quills\".\"email_sending_domains\".\"provider\" IN ('ses', 'resend', 'smtp', 'dns_only')"
-				},
-				"email_sending_domains_domain_normalized_check": {
-					"name": "email_sending_domains_domain_normalized_check",
-					"value": "\"quills\".\"email_sending_domains\".\"domain\" = lower(\"quills\".\"email_sending_domains\".\"domain\") AND right(\"quills\".\"email_sending_domains\".\"domain\", 1) <> '.' AND char_length(\"quills\".\"email_sending_domains\".\"domain\") BETWEEN 3 AND 253"
-				}
-			},
+			"checkConstraints": {},
 			"isRLSEnabled": true
 		},
 		"quills.email_ses_tenants": {
@@ -20935,6 +20838,12 @@
 						"cycle": false
 					}
 				},
+				"seq": {
+					"name": "seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": false
+				},
 				"event_id": {
 					"name": "event_id",
 					"type": "text",
@@ -21036,6 +20945,28 @@
 						}
 					],
 					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"events_workspace_seq_uq": {
+					"name": "events_workspace_seq_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "seq",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"where": "\"quills\".\"events\".\"seq\" IS NOT NULL",
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
@@ -21153,6 +21084,64 @@
 					"to": ["public"],
 					"using": "\"quills\".\"events\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
 					"withCheck": "\"quills\".\"events\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {},
+			"isRLSEnabled": true
+		},
+		"quills.workspace_event_seq": {
+			"name": "workspace_event_seq",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"last_seq": {
+					"name": "last_seq",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "0"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"workspace_event_seq_workspace_id_workspace_id_fk": {
+					"name": "workspace_event_seq_workspace_id_workspace_id_fk",
+					"tableFrom": "workspace_event_seq",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"workspace_event_seq_workspace_id_pk": {
+					"name": "workspace_event_seq_workspace_id_pk",
+					"columns": ["workspace_id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"workspace_event_seq\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"workspace_event_seq\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
 				}
 			},
 			"checkConstraints": {},
@@ -32410,6 +32399,866 @@
 				}
 			},
 			"checkConstraints": {},
+			"isRLSEnabled": true
+		},
+		"quills.work_item_link": {
+			"name": "work_item_link",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source_type": {
+					"name": "source_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_type": {
+					"name": "target_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_id": {
+					"name": "target_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"relation": {
+					"name": "relation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'relates_to'"
+				},
+				"external_state": {
+					"name": "external_state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"external_state_name": {
+					"name": "external_state_name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"target_is_final": {
+					"name": "target_is_final",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"target_column_id": {
+					"name": "target_column_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sync_mode": {
+					"name": "sync_mode",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'both'"
+				},
+				"last_synced_revision": {
+					"name": "last_synced_revision",
+					"type": "bigint",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"last_synced_version": {
+					"name": "last_synced_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"synced_at": {
+					"name": "synced_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_by_principal_id": {
+					"name": "created_by_principal_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"actor_type": {
+					"name": "actor_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'user'"
+				},
+				"metadata": {
+					"name": "metadata",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"work_item_link_unique": {
+					"name": "work_item_link_unique",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "relation",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_ws_source_idx": {
+					"name": "work_item_link_ws_source_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "source_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_ws_target_idx": {
+					"name": "work_item_link_ws_target_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_task_reconcile_idx": {
+					"name": "work_item_link_task_reconcile_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "last_synced_revision",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"work_item_link\".\"target_type\" = 'task' AND \"quills\".\"work_item_link\".\"sync_mode\" IN ('pull', 'both')",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"work_item_link_created_by_principal_fk_idx": {
+					"name": "work_item_link_created_by_principal_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_by_principal_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"work_item_link\".\"created_by_principal_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"work_item_link_workspace_id_workspace_id_fk": {
+					"name": "work_item_link_workspace_id_workspace_id_fk",
+					"tableFrom": "work_item_link",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"work_item_link_created_by_fk": {
+					"name": "work_item_link_created_by_fk",
+					"tableFrom": "work_item_link",
+					"tableTo": "principal",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "created_by_principal_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"work_item_link_workspace_id_id_pk": {
+					"name": "work_item_link_workspace_id_id_pk",
+					"columns": ["workspace_id", "id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"work_item_link\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"work_item_link\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"work_item_link_no_self_check": {
+					"name": "work_item_link_no_self_check",
+					"value": "NOT (\"quills\".\"work_item_link\".\"source_type\" = \"quills\".\"work_item_link\".\"target_type\" AND \"quills\".\"work_item_link\".\"source_id\" = \"quills\".\"work_item_link\".\"target_id\")"
+				},
+				"work_item_link_source_type_check": {
+					"name": "work_item_link_source_type_check",
+					"value": "\"quills\".\"work_item_link\".\"source_type\" IN ('post', 'ticket', 'conversation', 'task', 'board', 'project', 'gh_issue', 'external')"
+				},
+				"work_item_link_target_type_check": {
+					"name": "work_item_link_target_type_check",
+					"value": "\"quills\".\"work_item_link\".\"target_type\" IN ('post', 'ticket', 'conversation', 'task', 'board', 'project', 'gh_issue', 'external')"
+				},
+				"work_item_link_relation_check": {
+					"name": "work_item_link_relation_check",
+					"value": "\"quills\".\"work_item_link\".\"relation\" IN ('implements', 'duplicates', 'blocks', 'tracks', 'belongs_to', 'relates_to')"
+				},
+				"work_item_link_sync_mode_check": {
+					"name": "work_item_link_sync_mode_check",
+					"value": "\"quills\".\"work_item_link\".\"sync_mode\" IN ('none', 'pull', 'push', 'both')"
+				},
+				"work_item_link_actor_type_check": {
+					"name": "work_item_link_actor_type_check",
+					"value": "\"quills\".\"work_item_link\".\"actor_type\" IN ('user', 'system', 'integration')"
+				},
+				"work_item_link_symmetric_order_check": {
+					"name": "work_item_link_symmetric_order_check",
+					"value": "\"quills\".\"work_item_link\".\"relation\" NOT IN ('duplicates', 'relates_to') OR (\"quills\".\"work_item_link\".\"source_type\", \"quills\".\"work_item_link\".\"source_id\") < (\"quills\".\"work_item_link\".\"target_type\", \"quills\".\"work_item_link\".\"target_id\")"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"quills.sync_ledger": {
+			"name": "sync_ledger",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"hop_key": {
+					"name": "hop_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"link_id": {
+					"name": "link_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"entity_type": {
+					"name": "entity_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"entity_id": {
+					"name": "entity_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"entity_version": {
+					"name": "entity_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"origin": {
+					"name": "origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"provider_ref": {
+					"name": "provider_ref",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"direction": {
+					"name": "direction",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'applied'"
+				},
+				"details": {
+					"name": "details",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"sync_ledger_ws_entity_created_idx": {
+					"name": "sync_ledger_ws_entity_created_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "entity_type",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "entity_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"sync_ledger_ws_provider_ref_idx": {
+					"name": "sync_ledger_ws_provider_ref_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "provider_ref",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"sync_ledger\".\"provider_ref\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"sync_ledger_ws_created_idx": {
+					"name": "sync_ledger_ws_created_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"sync_ledger_link_fk_idx": {
+					"name": "sync_ledger_link_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "link_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"sync_ledger\".\"link_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"sync_ledger_workspace_id_workspace_id_fk": {
+					"name": "sync_ledger_workspace_id_workspace_id_fk",
+					"tableFrom": "sync_ledger",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"sync_ledger_link_fk": {
+					"name": "sync_ledger_link_fk",
+					"tableFrom": "sync_ledger",
+					"tableTo": "work_item_link",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "link_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"sync_ledger_workspace_id_hop_key_pk": {
+					"name": "sync_ledger_workspace_id_hop_key_pk",
+					"columns": ["workspace_id", "hop_key"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"sync_ledger\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"sync_ledger\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"sync_ledger_direction_check": {
+					"name": "sync_ledger_direction_check",
+					"value": "\"quills\".\"sync_ledger\".\"direction\" IN ('inbound', 'outbound', 'internal')"
+				},
+				"sync_ledger_status_check": {
+					"name": "sync_ledger_status_check",
+					"value": "\"quills\".\"sync_ledger\".\"status\" IN ('applied', 'dropped_echo', 'skipped', 'failed')"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"quills.project_status_map": {
+			"name": "project_status_map",
+			"schema": "quills",
+			"columns": {
+				"workspace_id": {
+					"name": "workspace_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "nullif(current_setting('quills.workspace_id', true), '')"
+				},
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"project_id": {
+					"name": "project_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"column_id": {
+					"name": "column_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"post_status_id": {
+					"name": "post_status_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"ticket_status_id": {
+					"name": "ticket_status_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"sync_direction": {
+					"name": "sync_direction",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'task_to_quills'"
+				},
+				"multi_task_policy": {
+					"name": "multi_task_policy",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'all_final'"
+				},
+				"reopen_on_regress": {
+					"name": "reopen_on_regress",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"project_status_map_ws_column_project_uq": {
+					"name": "project_status_map_ws_column_project_uq",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "column_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "project_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_column_fk_idx": {
+					"name": "project_status_map_column_fk_idx",
+					"columns": [
+						{
+							"expression": "column_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_ws_project_idx": {
+					"name": "project_status_map_ws_project_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "project_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_post_status_fk_idx": {
+					"name": "project_status_map_post_status_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "post_status_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"project_status_map\".\"post_status_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"project_status_map_ticket_status_fk_idx": {
+					"name": "project_status_map_ticket_status_fk_idx",
+					"columns": [
+						{
+							"expression": "workspace_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "ticket_status_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"where": "\"quills\".\"project_status_map\".\"ticket_status_id\" IS NOT NULL",
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"project_status_map_workspace_id_workspace_id_fk": {
+					"name": "project_status_map_workspace_id_workspace_id_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "workspace",
+					"columnsFrom": ["workspace_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_column_id_column_id_fk": {
+					"name": "project_status_map_column_id_column_id_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "column",
+					"columnsFrom": ["column_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_project_fk": {
+					"name": "project_status_map_project_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "project",
+					"columnsFrom": ["workspace_id", "project_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"project_status_map_post_status_fk": {
+					"name": "project_status_map_post_status_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "post_statuses",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "post_status_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				},
+				"project_status_map_ticket_status_fk": {
+					"name": "project_status_map_ticket_status_fk",
+					"tableFrom": "project_status_map",
+					"tableTo": "ticket_statuses",
+					"schemaTo": "quills",
+					"columnsFrom": ["workspace_id", "ticket_status_id"],
+					"columnsTo": ["workspace_id", "id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"project_status_map_workspace_id_id_pk": {
+					"name": "project_status_map_workspace_id_id_pk",
+					"columns": ["workspace_id", "id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {
+				"workspace_isolation": {
+					"name": "workspace_isolation",
+					"as": "PERMISSIVE",
+					"for": "ALL",
+					"to": ["public"],
+					"using": "\"quills\".\"project_status_map\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')",
+					"withCheck": "\"quills\".\"project_status_map\".\"workspace_id\" = nullif(current_setting('quills.workspace_id', true), '')"
+				}
+			},
+			"checkConstraints": {
+				"project_status_map_direction_check": {
+					"name": "project_status_map_direction_check",
+					"value": "\"quills\".\"project_status_map\".\"sync_direction\" IN ('both', 'task_to_quills', 'quills_to_task', 'none')"
+				},
+				"project_status_map_multi_task_policy_check": {
+					"name": "project_status_map_multi_task_policy_check",
+					"value": "\"quills\".\"project_status_map\".\"multi_task_policy\" IN ('all_final', 'any_final')"
+				}
+			},
 			"isRLSEnabled": true
 		}
 	},

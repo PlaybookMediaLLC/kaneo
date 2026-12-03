@@ -40,13 +40,15 @@ const listPluginsRoute = createRoute({
   tags: ["Plugins"],
   summary: "List plugins",
   description:
-    "List the plugins installed on this instance. With workspaceId, each plugin also includes whether it is enabled in that workspace and its settings. Secret settings are never returned.",
+    "Lists the plugins installed on this instance with the settings each one declares. With `workspaceId`, each plugin also includes whether it is on in that workspace and its current settings; this requires membership in the workspace, and a non-member gets 404. Secret settings are never returned.",
   middleware: [workspaceAccessWhenQueried] as const,
   request: { query: listPluginsQuery },
   responses: {
     200: jsonResponse("Installed plugins", pluginListSchema),
-    400: errorResponse("Invalid query"),
-    403: errorResponse("No access to the workspace"),
+    400: errorResponse("The query failed validation"),
+    403: errorResponse(
+      "The workspace is archived, or the API key is not valid for it",
+    ),
   },
 });
 
@@ -57,7 +59,7 @@ const updateWorkspacePluginRoute = createRoute({
   tags: ["Plugins"],
   summary: "Update a plugin in a workspace",
   description:
-    "Enable or disable a plugin in a workspace and save its settings. Omitted fields keep their current value. Enabling a plugin requires its required settings to be filled in.",
+    "Turns a plugin on or off in a workspace and saves its settings, returning the plugin's state there. Omitted fields keep their current value; sent settings are merged over the stored ones and checked against what the plugin declares. Turning a plugin on requires every required setting to have a value. Publishes a `workspace_plugin.updated` event. Requires the `workspace:manage_settings` workspace permission.",
   middleware: [
     workspaceAccess.fromParam("workspaceId"),
     requireWorkspacePermission({ workspace: ["manage_settings"] }),
@@ -75,17 +77,22 @@ const updateWorkspacePluginRoute = createRoute({
       workspacePluginStateSchema,
     ),
     400: {
-      description: "Invalid body, or settings that failed validation",
+      description:
+        "The body failed validation, or settings failed the plugin's checks (JSON with a message per field)",
       content: {
         "application/json": { schema: pluginSettingsErrorSchema },
         "text/plain": { schema: z.string() },
       },
     },
     403: errorResponse(
-      "No workspace access, or missing workspace:manage_settings permission",
+      "Missing the `workspace:manage_settings` permission or API key scope, or the workspace is archived",
     ),
-    404: errorResponse("Plugin not found"),
-    409: errorResponse("Plugin settings changed; retry the update"),
+    404: errorResponse(
+      "No plugin with this ID is installed, or the workspace was not found",
+    ),
+    409: errorResponse(
+      "The stored settings kept changing during the update; retry it",
+    ),
   },
 });
 
@@ -105,7 +112,9 @@ const purgePluginDataRoute = createRoute({
   request: { params: pluginDataParams },
   responses: {
     200: jsonResponse("Rows deleted from each table", pluginDataPurgeSchema),
-    400: errorResponse("Invalid plugin ID"),
+    400: errorResponse(
+      "The plugin ID is not lowercase letters, digits and dashes",
+    ),
     403: errorResponse(
       "The caller lacks the instance:settings permission or is authenticated with an API key",
     ),

@@ -20,25 +20,39 @@ import { findBoard, loadProjects } from "./visibility";
 // fields (issue #71). They live in boards.settings next to keys that other features own; a write
 // changes only its own keys.
 
-const boardParams = z.object({ boardId: flexibleToTypeIdSchema("board") });
+const boardParams = z.object({
+  boardId: flexibleToTypeIdSchema("board").openapi({
+    description: "Board ID",
+    example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const voteDisplay = z.enum(VOTE_DISPLAYS).openapi({
   description:
-    "hidden leaves vote counts out of portal and widget responses. Voting still works.",
+    "How the portal and widget show vote counts. `count` (the default): show them. `hidden`: leave vote counts out of portal and widget responses; voting still works.",
 });
 const defaultSort = z.enum(DEFAULT_SORTS).nullable().openapi({
   description:
-    "The order of the board's portal and widget posts when the caller names none. random is stable for one viewer for one UTC day. Null: newest in the API, the portal's own default in the web portal.",
+    "The order of the board's portal and widget posts when the caller names none. `votes`: most votes first. `newest`: newest first. `random`: a shuffled order that stays the same for one viewer for one UTC day. Null: newest in the API, the portal's own default in the web portal.",
 });
 const customFields = fieldDefinitions.openapi({
   description:
     "The fields that the board asks for (at most 20). An internal field is for teammates only: the portal, the widget and customer responses never include it. A required checkbox must be checked.",
 });
 const voting = z.object({
-  boardId: z.string(),
+  boardId: z.string().openapi({
+    description: "ID of the board these settings belong to",
+    example: "board_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
   voteDisplay,
   defaultSort,
-  taskSync: taskSyncView,
-  customFields: z.array(fieldDefinition),
+  taskSync: taskSyncView.openapi({
+    description:
+      "Post statuses that the board's linked posts move to when their linked tasks change. A key that is absent or null makes no change.",
+  }),
+  customFields: z.array(fieldDefinition).openapi({
+    description:
+      "The custom fields that the board asks for, in display order. Internal fields are for teammates only.",
+  }),
   delivery: deliveryView,
 });
 /** The response view of the stored settings. */
@@ -57,18 +71,24 @@ const view = (boardId: string, settings: unknown) => {
     delivery: deliveryOf(settings),
   };
 };
-const errors = { 404: "Board or status not found" };
+const errors = {
+  404: "Board not found, deleted, or linked only to projects the caller cannot open; or a task sync status is not a live post status",
+};
 
 const getSettings = defineQuillsRoute({
   method: "get",
   path: "/boards/{boardId}/settings",
   operationId: "getQuillsBoardSettings",
   summary: "Get a board's voting, task sync and custom field settings",
+  description:
+    "Gets a board's vote display, default sort, task sync statuses, custom fields and delivery settings. Missing or unreadable stored values read as their defaults. Requires the `quills:read` permission.",
   action: "read",
   params: boardParams,
   response: voting,
-  responseDescription: "Voting, task sync and custom field settings",
-  errors,
+  responseDescription: "Voting, task sync, custom field and delivery settings",
+  errors: {
+    404: "Board not found, deleted, or linked only to projects the caller cannot open",
+  },
   load: loadProjects,
   handler: async ({ db, params, loaded: projects }) => {
     const board = await findBoard(db, params.boardId, projects);
@@ -86,14 +106,17 @@ const updateSettings = defineQuillsRoute({
   operationId: "updateQuillsBoardSettings",
   summary: "Change a board's voting, task sync and custom field settings",
   description:
-    "Changes only the given keys and keeps every other board setting. defaultSort null removes the board's default. taskSync status IDs must be live post statuses of the workspace; null turns the sync off. customFields replaces the board's whole field list; values that posts already hold stay stored.",
+    "Changes only the given keys and keeps every other board setting; at least one key is required. `defaultSort` null removes the board's default. `taskSync` status IDs must be live post statuses of the workspace; null turns that sync off. `customFields` replaces the board's whole field list; values that posts already hold stay stored. Records a `board.settings_updated` event that names the changed keys. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params: boardParams,
   body: z
     .object({
       voteDisplay: voteDisplay.optional(),
       defaultSort: defaultSort.optional(),
-      taskSync: taskSyncInput.optional(),
+      taskSync: taskSyncInput.optional().openapi({
+        description:
+          "Post statuses that linked posts move to when their linked tasks change. It replaces the stored task sync as a whole: `statusOnTaskDone` is required, and an omitted planned or in-progress key turns that sync off.",
+      }),
       customFields: customFields.optional(),
     })
     .refine(
@@ -105,7 +128,8 @@ const updateSettings = defineQuillsRoute({
       { message: "Provide at least one field" },
     ),
   response: voting,
-  responseDescription: "Voting, task sync and custom field settings",
+  responseDescription:
+    "The board's voting, task sync, custom field and delivery settings after the change",
   errors,
   event: ({ params, body }) => ({
     type: "board.settings_updated",

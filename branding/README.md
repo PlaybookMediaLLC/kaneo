@@ -4,9 +4,10 @@ This fork keeps upstream package names and compatibility identifiers. Product co
 uses `@kaneo/branding`; translation **values** are adapted when loaded, while their
 keys remain upstream-compatible. Do not pass user content to `brandText`.
 
-The product is `quills`. The app is hosted at `https://quills.playbookmedia.io`
-(client URL) and the marketing site at `https://quills-site.playbookmedia.io`
-(public URL), on separate origins like upstream. Its name, public URL and client
+The product is `albus` (formerly `quills`). The app is hosted at
+`https://app.usealbus.app` (client URL), its API also answers at
+`https://api.usealbus.app`, the marketing site is `https://usealbus.app` (public
+URL) and the docs are at `https://docs.usealbus.app`, on separate origins like upstream. Its name, public URL and client
 URL are set in `config.json`, alongside the other public destinations. Release
 still requires fork-owned image and registry identifiers
 and approved artwork.
@@ -95,13 +96,13 @@ technical-reference review and asset approvals pass together.
 
 ## Existing product identity boundaries
 
-The identity work is tracked in [M0](https://github.com/PlaybookMediaLLC/kaneo/issues/6) and [M6](https://github.com/PlaybookMediaLLC/kaneo/issues/12). The product name is `quills`, with the approved Q/quill logo and neutral light/dark colorways.
+The identity work is tracked in [M0](https://github.com/PlaybookMediaLLC/kaneo/issues/6) and [M6](https://github.com/PlaybookMediaLLC/kaneo/issues/12). The product name is `albus` (formerly `quills`). The approved logo is the Albus monogram "a" with a lowercase wordmark, in neutral light/dark colorways.
 
 Do not copy UserJot assets, imply affiliation with Orchestrator, delete upstream attributions, or bundle proprietary third-party fonts/logos. The official Orchestrator desktop is **not** being modified or rebranded.
 
 See [attribution](../docs/attribution.md). The approved logo master is saved at
-[assets/quills-logo-v1.png](assets/quills-logo-v1.png), with its
-[generation prompt](assets/quills-logo-v1.prompt.md). The complete derived kit is
+[assets/albus-logo-v1.png](assets/albus-logo-v1.png), with its
+[generation prompt](assets/albus-logo-v1.prompt.md). The complete derived kit is
 in [assets/quills](assets/quills/README.md), with light/dark SVG and PNG logos,
 favicons, install icons, email mark, native exports, a preview page and ZIP archive.
 These replacements have approved hashes in `config.json`. Unrelated screenshots

@@ -62,7 +62,7 @@ const stored = async (value: string) =>
     )
   ).rows;
 
-describe.skipIf(!url)("Quills operations", () => {
+describe.skipIf(!url)("Albus operations", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 6 });
     w = await startFeature(pool, url!, "operations");

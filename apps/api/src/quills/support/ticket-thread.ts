@@ -54,31 +54,98 @@ import {
   type TicketRow,
 } from "./ticket-view";
 
-const errors = { 404: "Ticket or message not found" };
 type MessageRow = typeof conversationMessages.$inferSelect;
+const teamScope =
+  "Callers without the `update` permission who belong to one or more teams only reach tickets assigned to those teams; any other ticket is not found.";
 
 const messageSchema = z.object({
-  id: z.string(),
-  ticketId: z.string().nullable(),
-  conversationId: z.string().nullable(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  isInternal: z.boolean(),
-  sendStatus: z.enum(["sent", "scheduled", "recalled"]),
-  scheduledSendAt: nullableResponseTimestamp,
+  id: z.string().openapi({
+    description: "Message ID (TypeID).",
+    example: "conversation_msg_01m8ry2xt9fzv9y3vza7xjnt5j",
+  }),
+  ticketId: z.string().nullable().openapi({
+    description:
+      "Ticket the message is stored on (TypeID). Null when it's stored on the paired conversation instead.",
+    example: "ticket_01m8rxs1h9fk3s7qpjpm85d8v4",
+  }),
+  conversationId: z.string().nullable().openapi({
+    description:
+      "Conversation the message is stored on (TypeID). Set for messages of a customer ticket's paired conversation; null for messages stored on the ticket.",
+    example: null,
+  }),
+  senderType: z.enum(conversationMessages.senderType.enumValues).openapi({
+    description:
+      "Who wrote the message. `visitor`: the customer; `agent`: a teammate; `system`: written automatically for status and link updates.",
+    example: "agent",
+  }),
+  isInternal: z.boolean().openapi({
+    description:
+      "Whether the message is an internal note, never shown to the customer.",
+    example: false,
+  }),
+  sendStatus: z.enum(["sent", "scheduled", "recalled"]).openapi({
+    description:
+      "Delivery state. `sent`: posted; `scheduled`: held until `scheduledSendAt` and can still be recalled; `recalled`: withdrawn before delivery.",
+    example: "sent",
+  }),
+  scheduledSendAt: nullableResponseTimestamp.openapi({
+    description:
+      "Time a scheduled message will be sent, in ISO 8601 UTC. Null for a message that wasn't scheduled.",
+    example: null,
+  }),
   author: z
-    .object({ principalId: z.string(), displayName: z.string().nullable() })
-    .nullable(),
-  content: z.string(),
+    .object({
+      principalId: z.string().openapi({
+        description: "Principal ID of the author (TypeID).",
+        example: "principal_01m8rxs1h9fk3s7qprjefcmm25",
+      }),
+      displayName: z.string().nullable().openapi({
+        description: "Author's display name. Null when unknown.",
+        example: "Dana Whitaker",
+      }),
+    })
+    .nullable()
+    .openapi({
+      description: "Author of the message. Null for system messages.",
+    }),
+  content: z.string().openapi({
+    description: "Message text.",
+    example:
+      "We've issued the refund; it should arrive within 5 business days.",
+  }),
   systemEvent: z
     .object({
-      kind: z.string(),
-      stageLabel: z.string().optional(),
-      closed: z.boolean().optional(),
-      ticketReference: z.string().optional(),
-      trackerReference: z.string().optional(),
+      kind: z.string().openapi({
+        description: "Kind of system event, such as `ticket_status_changed`.",
+        example: "ticket_status_changed",
+      }),
+      stageLabel: z.string().optional().openapi({
+        description:
+          "Requester-facing stage label the ticket moved to, for a status change.",
+        example: "In progress",
+      }),
+      closed: z.boolean().optional().openapi({
+        description: "Present and true when the event closed the ticket.",
+        example: true,
+      }),
+      ticketReference: z.string().optional().openapi({
+        description: "Reference (`#1042`) of a ticket the event names.",
+        example: "#1042",
+      }),
+      trackerReference: z.string().optional().openapi({
+        description: "Reference (`#987`) of a tracker the event names.",
+        example: "#987",
+      }),
     })
-    .nullable(),
-  createdAt: responseTimestamp,
+    .nullable()
+    .openapi({
+      description:
+        "Details of a system message, such as a status change. Null for messages people wrote.",
+    }),
+  createdAt: responseTimestamp.openapi({
+    description: "Time the message was created, in ISO 8601 UTC.",
+    example: "2026-03-14T09:30:12.000Z",
+  }),
 });
 
 async function messageViews(db: Database, rows: MessageRow[]) {
@@ -144,24 +211,45 @@ const listMessages = defineQuillsRoute({
   path: "/tickets/{ticketId}/messages",
   operationId: "listQuillsTicketMessages",
   summary: "List a support ticket's thread",
-  description:
-    "Oldest first. A customer ticket's thread includes its conversation's messages. Internal notes need includeInternal=true. Pass the oldest message ID as `before` for the previous page.",
+  description: `Returns the newest page of the ticket's thread, oldest message first within the page. A customer ticket's thread also includes its paired conversation's messages. Deleted and recalled messages are left out, and internal notes only appear with \`includeInternal=true\`. To page back in time, pass \`nextCursor\` as \`before\`. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
   allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   query: z.object({
-    before: flexibleToTypeIdSchema("conversation_msg").optional(),
-    includeInternal: z.enum(["true", "false"]).default("false"),
-    limit: pagingNumber(1, 100, 50),
+    before: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
+      description:
+        "Return messages older than this message (TypeID or UUID), usually the previous page's `nextCursor`. Omit for the newest page.",
+      example: "conversation_msg_01m8ry2xt9fzv9y3vza7xjnt5j",
+    }),
+    includeInternal: z.enum(["true", "false"]).default("false").openapi({
+      description: "`true` also returns internal notes. Defaults to `false`.",
+      example: "true",
+    }),
+    limit: pagingNumber(1, 100, 50).openapi({
+      description:
+        "Maximum number of messages to return, from 1 to 100. Defaults to 50.",
+      example: 50,
+    }),
   }),
   response: z.object({
-    items: z.array(messageSchema),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
+    items: z.array(messageSchema).openapi({
+      description: "Messages on this page, oldest first.",
+    }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "ID of the oldest message on this page, to pass as `before` for older messages. Null when there are none.",
+      example: "conversation_msg_01m8ry2xt9fzv9y3vza7xjnt5j",
+    }),
+    hasMore: z.boolean().openapi({
+      description: "Whether older messages exist before this page.",
+      example: false,
+    }),
   }),
   responseDescription: "One page of the thread",
-  errors,
+  errors: {
+    404: "Ticket not found or hidden from the caller, or the `before` message isn't in the visible thread",
+  },
   handler: async ({
     db,
     workspaceId,
@@ -292,7 +380,12 @@ const delaySecondsSchema = z
   .refine((v) => v === 0 || (v >= 5 && v <= 30), {
     message: "delaySeconds must be 0 or between 5 and 30",
   })
-  .optional();
+  .optional()
+  .openapi({
+    description:
+      "Seconds to hold the reply so it can be recalled: 0 sends it now, or 5 to 30. Omit to use the workspace's undo-send setting. Ignored when `scheduledAt` is sent.",
+    example: 10,
+  });
 
 const reply = defineQuillsRoute({
   method: "post",
@@ -300,18 +393,30 @@ const reply = defineQuillsRoute({
   operationId: "replyQuillsTicket",
   summary: "Reply to a support ticket",
   description:
-    "A customer-visible reply. The request only records it; delivery to the requester runs after commit. Pass scheduledAt (or enable workspace undo-send / pass delaySeconds 5–30) to hold the reply so it can be recalled before delivery. On a tracker, replyAll=true also posts the reply on every linked customer ticket in the same transaction.",
+    "Posts a customer-visible reply as the caller. On a customer ticket the reply goes on the paired conversation; otherwise it stays on the ticket thread and sets `firstResponseAt` if unset. The request only records the reply: delivery to the requester runs after commit. Send `scheduledAt`, or `delaySeconds` from 5 to 30, or rely on the workspace's undo-send setting, to hold the reply as `scheduled` so it can be recalled before delivery. The caller becomes a watcher. On a tracker, `replyAll: true` also posts the reply on every linked ticket in the same transaction. Requires the `update` permission. Records a `ticket.replied` event (teammate watchers get an in-app notification), or `message.send_scheduled` for a held reply.",
   action: "update",
   params: ticketParams,
   body: z.object({
-    content,
-    replyAll: z.boolean().default(false),
-    scheduledAt: z.iso.datetime().max(64).optional(),
+    content: content.openapi({
+      description: "Reply text, 1 to 4000 characters after trimming.",
+      example:
+        "We've issued the refund; it should arrive within 5 business days.",
+    }),
+    replyAll: z.boolean().default(false).openapi({
+      description:
+        "On a `tracker`, also post the reply on every ticket it tracks. Ignored on other tickets. Defaults to `false`.",
+      example: false,
+    }),
+    scheduledAt: z.iso.datetime().max(64).optional().openapi({
+      description:
+        "Time to send the reply, as an ISO 8601 date-time with `Z` (UTC). Must be in the future and at most 30 days ahead.",
+      example: "2026-03-15T14:00:00Z",
+    }),
     delaySeconds: delaySecondsSchema,
   }),
   response: messageSchema,
   responseDescription: "The reply",
-  errors,
+  errors: { 404: "Ticket not found or deleted" },
   // One event names the tracker. Delivery finds the reply-all copies by the tracker message
   // (`repliedAllFromMessageId`) and mails and tells each linked requester once.
   event: ({ params, body }, message) => {
@@ -380,27 +485,45 @@ const note = defineQuillsRoute({
   path: "/tickets/{ticketId}/note",
   operationId: "addQuillsTicketNote",
   summary: "Add an internal note to a support ticket",
-  description:
-    "Never customer-visible. shareWithConversation=true also copies the note, as an internal note, onto each conversation the ticket was opened from (not a customer pair's conversation). Each mentioned principal must be a teammate of a current workspace member.",
+  description: `Adds an internal note to the ticket thread. Notes are never shown to the customer. \`shareWithConversation: true\` also copies the note, as an internal note, onto each conversation the ticket was opened from (not a customer ticket's paired conversation). Each mentioned principal must be a teammate who is a current workspace member. ${teamScope} Requires the \`comment_internal\` or \`update\` permission. Records a \`ticket.note_added\` event; teammate watchers and mentioned teammates get an in-app notification.`,
   action: ["comment_internal", "update"],
   allowItemScoped: "comment",
   callerActions: true,
   params: ticketParams,
   body: z.object({
-    content,
-    shareWithConversation: z.boolean().default(false),
+    content: content.openapi({
+      description: "Note text, 1 to 4000 characters after trimming.",
+      example: "Engineering confirmed the double charge; refund approved.",
+    }),
+    shareWithConversation: z.boolean().default(false).openapi({
+      description:
+        "Also copy the note onto the conversations the ticket was opened from. Defaults to `false`.",
+      example: false,
+    }),
     mentionPrincipalIds: z
-      .array(flexibleToTypeIdSchema("principal"))
+      .array(
+        flexibleToTypeIdSchema("principal").openapi({
+          description: "Principal ID of a teammate (TypeID or UUID).",
+          example: "principal_01m8rxs1h9fk3s7qprjefcmm25",
+        }),
+      )
       .max(20)
       .default([])
       .refine(
         (ids) => new Set(ids).size === ids.length,
         "Each principal can appear only once",
-      ),
+      )
+      .openapi({
+        description:
+          "Teammates to mention, up to 20, each at most once. Defaults to none.",
+        example: ["principal_01m8rxs1h9fk3s7qprjefcmm25"],
+      }),
   }),
   response: messageSchema,
   responseDescription: "The note",
-  errors,
+  errors: {
+    404: "Ticket not found or hidden from the caller, or a mentioned principal isn't a current teammate",
+  },
   event: ({ params }, message) => ({
     type: "ticket.note_added",
     entityType: "ticket",
@@ -500,44 +623,86 @@ const listActivity = defineQuillsRoute({
   path: "/tickets/{ticketId}/activity",
   operationId: "listQuillsTicketActivity",
   summary: "List a support ticket's activity timeline",
-  description: "Newest first, at most 200 entries.",
+  description: `Lists the ticket's activity log (creation, status, priority and assignment changes), newest first, at most 200 entries, with no pagination. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
   callerActions: true,
   params: ticketParams,
   response: z.object({
-    items: z.array(
-      z.object({
-        id: z.string(),
-        type: z.string(),
-        principalId: z.string().nullable(),
-        actorName: z.string().nullable(),
-        metadata: z.object(
-          Object.fromEntries(
-            [
-              "fromId",
-              "fromName",
-              "toId",
-              "toName",
-              "from",
-              "to",
-              "fromPrincipalId",
-              "fromPrincipalName",
-              "toPrincipalId",
-              "toPrincipalName",
-              "fromTeamId",
-              "fromTeamName",
-              "toTeamId",
-              "toTeamName",
-              "ticketType",
-            ].map((key) => [key, z.string().nullable().optional()]),
-          ),
-        ),
-        createdAt: responseTimestamp,
-      }),
-    ),
+    items: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Activity entry ID (TypeID).",
+            example: "ticket_activity_01m8ry2xt9fzv9y3w85v7zh5h9",
+          }),
+          type: z.string().openapi({
+            description:
+              "What happened: `ticket.created`, `status.changed`, `priority.changed` or `ticket.assigned`.",
+            example: "status.changed",
+          }),
+          principalId: z.string().nullable().openapi({
+            description:
+              "Principal ID of who did it (TypeID). Null when unknown or removed.",
+            example: "principal_01m8rxs1h9fk3s7qprjefcmm25",
+          }),
+          actorName: z.string().nullable().openapi({
+            description: "Display name of who did it. Null when unknown.",
+            example: "Dana Whitaker",
+          }),
+          metadata: z
+            .object(
+              Object.fromEntries(
+                [
+                  ["fromId", "ID of the previous status."],
+                  ["fromName", "Name of the previous status."],
+                  ["toId", "ID of the new status."],
+                  ["toName", "Name of the new status."],
+                  ["from", "Previous value, such as the previous priority."],
+                  ["to", "New value, such as the new priority."],
+                  [
+                    "fromPrincipalId",
+                    "Previously assigned teammate's principal ID.",
+                  ],
+                  ["fromPrincipalName", "Previously assigned teammate's name."],
+                  ["toPrincipalId", "Newly assigned teammate's principal ID."],
+                  ["toPrincipalName", "Newly assigned teammate's name."],
+                  ["fromTeamId", "Previously assigned team's ID."],
+                  ["fromTeamName", "Previously assigned team's name."],
+                  ["toTeamId", "Newly assigned team's ID."],
+                  ["toTeamName", "Newly assigned team's name."],
+                  ["ticketType", "Ticket category at creation."],
+                ].map(([key, description]) => [
+                  key,
+                  z
+                    .string()
+                    .nullable()
+                    .optional()
+                    .openapi({
+                      description: `${description} Present only for the activity types that record it; null when the value was empty.`,
+                    }),
+                ]),
+              ),
+            )
+            .openapi({
+              description:
+                "Details of the change. Which keys appear depends on `type`; only string and null values are returned.",
+              example: {
+                fromId: "ticket_status_01m8rxs1h8fk3s7qnra8n1c4x3",
+                fromName: "Open",
+                toId: "ticket_status_01m8rxs1h9fk3s7qp6pvwkrgpj",
+                toName: "Waiting on engineering",
+              },
+            }),
+          createdAt: responseTimestamp.openapi({
+            description: "Time of the change, in ISO 8601 UTC.",
+            example: "2026-03-14T09:41:10.000Z",
+          }),
+        }),
+      )
+      .openapi({ description: "Activity entries, newest first." }),
   }),
   responseDescription: "The ticket's activity",
-  errors,
+  errors: { 404: "Ticket not found or hidden from the caller" },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,

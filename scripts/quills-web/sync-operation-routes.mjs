@@ -7,7 +7,8 @@ export function operationRoutes(document) {
   const routes = [];
   for (const [path, methods] of Object.entries(document.paths ?? {})) {
     for (const [method, operation] of Object.entries(methods)) {
-      if (!operation.operationId || !operation.tags?.includes("Quills"))
+      // The API reference tags these routes by resource, so select them by their mount path.
+      if (!operation.operationId || !/^\/quills(-public)?\//.test(path))
         continue;
       routes.push({
         operationId: operation.operationId,

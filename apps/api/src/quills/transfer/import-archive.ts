@@ -8,6 +8,7 @@ import { initializeQuillsWorkspace } from "../../database/quills/initialize-work
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
 import { recordQuillsChange } from "../events";
 import { sanitizeImportedTableRow } from "./sanitize-import-row";
+import { suppressLinkMirrorForTransaction } from "../framework/link-mirror";
 import {
   collectStorageKeys,
   storageValues,
@@ -18,7 +19,8 @@ import {
   quote,
   type WorkspaceArchive,
 } from "./archive";
-import { mappingSchema, requiredMapping } from "./import-mapping";
+import { mappingSchema } from "./import-mapping";
+import { remapArchiveNativeRefs } from "./remap-links";
 
 export type CanonicalMember = {
   id: string;
@@ -79,9 +81,7 @@ export function prepareArchive(
           throw new Error("Unsupported public number in archive");
       }
 
-      sanitizeImportedTableRow(name, row, (id) =>
-        requiredMapping(mapping.tasks, id, "task"),
-      );
+      sanitizeImportedTableRow(name, row);
       if (name === "audit_log" && !row.actor_principal_id && row.actor_user_id)
         row.actor_principal_id = actorByCustomer.get(row.actor_user_id) ?? null;
       if (name === "customer_identity") row.kaneo_user_id = null;
@@ -111,24 +111,7 @@ export function prepareArchive(
         row.avatar_url = user.image;
         row.avatar_key = null;
       }
-      if (name === "board_projects")
-        row.project_id = requiredMapping(
-          mapping.projects,
-          String(row.project_id),
-          "project",
-        );
-      if (name === "post_tasks")
-        row.task_id = requiredMapping(
-          mapping.tasks,
-          String(row.task_id),
-          "task",
-        );
-      if (name === "teams" && row.kaneo_team_id)
-        row.kaneo_team_id = requiredMapping(
-          mapping.teams,
-          String(row.kaneo_team_id),
-          "team",
-        );
+      remapArchiveNativeRefs(name, row, mapping);
     }
   }
   // Live conversation tags that differ only in case would break the unique index on lower(name).
@@ -228,6 +211,7 @@ export async function importWorkspaceArchive(
   await lockStorageObjects(db, archive.storageKeys);
   for (const key of archive.storageKeys) await verifyPrivateObjectExists(key);
   await db.execute(sql`SET CONSTRAINTS ALL DEFERRED`);
+  await suppressLinkMirrorForTransaction(db);
   for (const name of [
     "principal_role_assignments",
     "role_permissions",

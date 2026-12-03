@@ -38,12 +38,21 @@ const UNCERTAIN = "Mail outcome uncertain; not sent again";
  * SMTP errors carry the server's reply code; Resend and SES errors carry the provider's HTTP status.
  */
 export function rejection(error: unknown) {
-  const { name, retryable, responseCode, status } = (error ?? {}) as {
+  const { name, retryable, recoverable, responseCode, status } = (error ??
+    {}) as {
     name?: unknown;
     retryable?: unknown;
+    recoverable?: unknown;
     responseCode?: unknown;
     status?: unknown;
   };
+  if (name === "MailboxProviderError") {
+    return {
+      error:
+        error instanceof Error ? error.message.slice(0, 200) : "Mailbox error",
+      permanent: recoverable === false,
+    };
+  }
   if (name === "SendRateQueueFullError")
     return { error: "Send rate limit reached", permanent: false };
   if (typeof responseCode === "number")

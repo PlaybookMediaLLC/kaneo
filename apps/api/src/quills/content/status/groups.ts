@@ -18,12 +18,31 @@ import { notFound } from "./shared";
 
 const group = z
   .object({
-    id: z.string(),
-    name: z.string(),
-    position: z.number(),
-    collapsed: z.boolean(),
-    createdAt: responseTimestamp,
-    updatedAt: responseTimestamp,
+    id: z.string().openapi({
+      description: "Group ID",
+      example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
+    }),
+    name: z.string().openapi({
+      description: "Group name shown on the status page",
+      example: "Core services",
+    }),
+    position: z.number().openapi({
+      description:
+        "Sort position among groups, starting at 0; lower comes first",
+      example: 0,
+    }),
+    collapsed: z.boolean().openapi({
+      description: "Whether the public status page shows the group collapsed",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "When the group was created, in ISO 8601 UTC",
+      example: "2026-10-01T09:00:00.000Z",
+    }),
+    updatedAt: responseTimestamp.openapi({
+      description:
+        "When the group was last renamed or collapsed, in ISO 8601 UTC",
+      example: "2026-11-18T14:32:05.000Z",
+    }),
   })
   .openapi("QuillsStatusGroup");
 const columns = {
@@ -34,8 +53,20 @@ const columns = {
   createdAt: statusComponentGroups.createdAt,
   updatedAt: statusComponentGroups.updatedAt,
 };
-const params = z.object({ groupId: flexibleToTypeIdSchema("status_group") });
-const name = z.string().trim().min(1).max(200);
+const params = z.object({
+  groupId: flexibleToTypeIdSchema("status_group").openapi({
+    description: "Group ID, as a TypeID or a UUID",
+    example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
+  }),
+});
+const name = z.string().trim().min(1).max(200).openapi({
+  description: "Group name, 1 to 200 characters after trimming",
+  example: "Core services",
+});
+const collapsed = z.boolean().optional().openapi({
+  description:
+    "Whether the public status page shows the group collapsed. Default false on create.",
+});
 const event =
   (
     type:
@@ -54,9 +85,10 @@ const createGroup = defineQuillsRoute({
   path: "/status/groups",
   operationId: "createQuillsStatusGroup",
   summary: "Create a status component group",
-  description: "The group goes last.",
+  description:
+    "Creates a status component group at the end of the order. Records a `status.group_created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ name, collapsed: z.boolean().optional() }),
+  body: z.object({ name, collapsed }),
   response: group,
   responseDescription: "The created group",
   event: event("status.group_created"),
@@ -78,10 +110,12 @@ const updateGroup = defineQuillsRoute({
   path: "/status/groups/{groupId}",
   operationId: "updateQuillsStatusGroup",
   summary: "Rename or collapse a status component group",
+  description:
+    "Renames a group or changes whether it shows collapsed; send at least one field. Records a `status.group_updated` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
-    .object({ name: name.optional(), collapsed: z.boolean().optional() })
+    .object({ name: name.optional(), collapsed })
     .refine(someField, "Change at least one field"),
   response: group,
   responseDescription: "The updated group",
@@ -107,10 +141,16 @@ const deleteGroup = defineQuillsRoute({
   path: "/status/groups/{groupId}",
   operationId: "deleteQuillsStatusGroup",
   summary: "Delete a status component group",
-  description: "Its components stay and become ungrouped.",
+  description:
+    "Permanently deletes a group. Its components stay and become ungrouped. Records a `status.group_deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted group",
+      example: "status_group_01jd3j8fssz5awsh8vhtpre95b",
+    }),
+  }),
   responseDescription: "The deleted group",
   errors: { 404: "Group not found" },
   event: event("status.group_deleted"),
@@ -138,12 +178,26 @@ const reorderGroups = defineQuillsRoute({
   operationId: "reorderQuillsStatusGroups",
   summary: "Reorder all status component groups",
   description:
-    "Send every group ID once, in the new order. A partial or stale list changes nothing.",
+    "Sets the order of all status component groups. Send every group ID exactly once, in the new order; a partial or stale list changes nothing. Records a `status.groups_reordered` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ groupIds: orderList("status_group") }),
-  response: z.object({ groupIds: z.array(z.string()) }),
+  body: z.object({
+    groupIds: orderList("status_group").openapi({
+      description:
+        "Every group ID exactly once, in the new order, as TypeIDs or UUIDs (1 to 500)",
+      example: ["status_group_01jd3j8fssz5awsh8vhtpre95b"],
+    }),
+  }),
+  response: z.object({
+    groupIds: z.array(z.string()).openapi({
+      description: "Group IDs in their new order",
+      example: ["status_group_01jd3j8fssz5awsh8vhtpre95b"],
+    }),
+  }),
   responseDescription: "The new order",
-  errors: { 404: "Group not found", 409: "The list is partial or stale" },
+  errors: {
+    404: "A listed group does not exist",
+    409: "The list does not name every group exactly once",
+  },
   event: ({ workspaceId, body }) => ({
     type: "status.groups_reordered",
     entityType: "workspace",

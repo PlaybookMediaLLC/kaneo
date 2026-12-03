@@ -17,6 +17,14 @@ export { emailAttachmentSchema } from "./attachment";
 export { directionOf } from "./direction";
 export { safeEmailErrorDetail } from "./error-sanitize";
 import { safeEmailErrorDetail } from "./error-sanitize";
+export {
+  buildRawMimeMessage,
+  openSmtpLookupSocket,
+  sendPerMailboxSmtp,
+  type PerMailboxSmtpConfig,
+  type PerMailboxSmtpSendResult,
+  type RawMimeBuildInput,
+} from "./mailbox-mime";
 /**
  * Email sending module for Quackback
  *

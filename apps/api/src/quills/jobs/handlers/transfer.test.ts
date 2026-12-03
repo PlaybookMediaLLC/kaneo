@@ -629,7 +629,7 @@ describe.skipIf(!url)("Transfer run jobs", () => {
         {
           row: 0,
           message:
-            "The teammate who started this import can no longer read Quills",
+            "The teammate who started this import can no longer read Albus",
         },
       ],
     });

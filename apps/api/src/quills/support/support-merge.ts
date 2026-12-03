@@ -27,6 +27,11 @@ import {
 } from "../../database/quills/schema/tickets";
 import { ticketSubscriptions } from "../../database/quills/schema/ticket-subscriptions";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import {
+  reparentWorkItemLinks,
+  restoreReparentedLinks,
+  type ReparentedLinkRecord,
+} from "../links/lifecycle";
 import { findConversation, preview } from "./conversation-model";
 
 // Reversible conversation and ticket merges (#322):
@@ -37,21 +42,76 @@ import { findConversation, preview } from "./conversation-model";
 // - Moves conversation_messages cleanly (preserving files.messageId attachments automatically).
 // - Stores complete snapshot in quills.support_merge_records so Undo restores byte-for-byte.
 
-const mergeRecordSchema = z.object({
-  id: z.string(),
-  entityKind: z.enum(["conversation", "ticket"]),
-  sourceId: z.string(),
-  targetId: z.string(),
-  crossRequester: z.boolean(),
-  crossCompany: z.boolean(),
-  notifyRequester: z.boolean(),
-  mergedByPrincipalId: z.string().nullable(),
-  undoneAt: nullableResponseTimestamp,
-  undoneByPrincipalId: z.string().nullable(),
-  createdAt: responseTimestamp,
-});
+const mergeRecordSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "Merge record ID, a UUID. Use it to undo the merge.",
+      example: "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe",
+    }),
+    entityKind: z.enum(["conversation", "ticket"]).openapi({
+      description:
+        "What was merged. `conversation`: a conversation into another; `ticket`: a ticket into another.",
+      example: "conversation",
+    }),
+    sourceId: z.string().openapi({
+      description:
+        "ID of the conversation or ticket that was merged away (the source).",
+      example: "conversation_01m8rzbm5kfqfrqfj1rjzd94ch",
+    }),
+    targetId: z.string().openapi({
+      description:
+        "ID of the conversation or ticket that the source was merged into (the target).",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    crossRequester: z.boolean().openapi({
+      description: "Whether the source and target had different requesters.",
+      example: false,
+    }),
+    crossCompany: z.boolean().openapi({
+      description:
+        "Whether the source and target belonged to different companies, both known.",
+      example: false,
+    }),
+    notifyRequester: z.boolean().openapi({
+      description:
+        "Whether the merge notices in the conversations were posted as customer-visible system messages rather than internal notes. A ticket's own merge note is always internal.",
+      example: false,
+    }),
+    mergedByPrincipalId: z.string().nullable().openapi({
+      description:
+        "Principal ID of the teammate who merged. Null when that principal was deleted.",
+      example: "principal_01m8rzbm5kfqfrqfhab8sk7x9b",
+    }),
+    undoneAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the merge was undone, in ISO 8601 UTC. Null while it's in place.",
+      example: null,
+    }),
+    undoneByPrincipalId: z.string().nullable().openapi({
+      description:
+        "Principal ID of the teammate who undid the merge. Null while it's in place or when that principal was deleted.",
+      example: null,
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time of the merge, in ISO 8601 UTC.",
+      example: "2026-12-16T09:26:53.000Z",
+    }),
+  })
+  .openapi({
+    description:
+      "A reversible merge of one conversation or ticket into another, with what's needed to undo it kept on the server.",
+  });
 
-const mergeParams = z.object({ mergeId: z.string().uuid() });
+const mergeParams = z.object({
+  mergeId: z.string().uuid().openapi({
+    description: "Merge record ID, a UUID, as returned by the merge.",
+    example: "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe",
+  }),
+});
+const confirmCrossRequester =
+  "Set to `true` to allow a merge between different requesters. Defaults to `false`; such a merge then answers 409.";
+const confirmCrossCompany =
+  "Set to `true` to allow a merge between different companies. Defaults to `false`; such a merge then answers 409.";
 
 async function refreshConversationSummary(
   db: Database,
@@ -117,6 +177,15 @@ async function mergeOneConversation(
   }
   const source = await findConversation(db, sourceId as never, true);
   const target = await findConversation(db, targetId as never, true);
+
+  if (
+    source.visibility !== target.visibility ||
+    source.visibility === "private"
+  ) {
+    throw new HTTPException(409, {
+      message: "Private conversations cannot be merged",
+    });
+  }
 
   if (source.mergedIntoConversationId) {
     throw new HTTPException(409, {
@@ -243,6 +312,13 @@ async function mergeOneConversation(
     })
     .returning({ id: conversationMessages.id });
 
+  const reparentedWorkItemLinks = await reparentWorkItemLinks(
+    db,
+    "conversation",
+    source.id,
+    target.id,
+  );
+
   const now = new Date();
   const snapshot: SupportMergeSnapshot = {
     movedMessageIds: movedMsgs.map((m) => m.id),
@@ -250,6 +326,7 @@ async function mergeOneConversation(
     addedParticipantIds,
     targetNoticeMessageId: targetNotice?.id ?? null,
     sourceNoticeMessageId: sourceNotice?.id ?? null,
+    reparentedWorkItemLinks,
     sourceBefore: {
       status: source.status,
       resolvedAt: source.resolvedAt?.toISOString() ?? null,
@@ -398,6 +475,15 @@ async function undoOneConversationMerge(
         ),
       );
   }
+  if (snap.reparentedWorkItemLinks?.length) {
+    await restoreReparentedLinks(
+      db,
+      "conversation",
+      row.sourceId,
+      row.targetId,
+      snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
+    );
+  }
   // Restore exact original source state
   await db
     .update(conversations)
@@ -451,25 +537,64 @@ const previewConversationMerge = defineQuillsRoute({
   operationId: "previewQuillsConversationMerge",
   summary:
     "Preview merging one or more conversations into a target conversation",
+  description:
+    "Reports what merging the source conversations into the target would do, and changes nothing: how many messages and attachments would move, and whether the merge crosses requesters or companies and so needs confirmation. Repeated source IDs count once. It doesn't check whether a conversation is already merged. Requires the `read` permission.",
   action: "read",
   body: z.object({
     sourceConversationIds: z
       .array(flexibleToTypeIdSchema("conversation"))
       .min(1)
-      .max(20),
-    targetConversationId: flexibleToTypeIdSchema("conversation"),
+      .max(20)
+      .openapi({
+        description:
+          "IDs of the conversations to merge into the target, 1 to 20. Each accepts the TypeID or its UUID; a repeated ID counts once.",
+        example: ["conversation_01m8rzbm5kfqfrqfj1rjzd94ch"],
+      }),
+    targetConversationId: flexibleToTypeIdSchema("conversation").openapi({
+      description:
+        "ID of the conversation to merge into. Accepts the TypeID or its UUID.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
   }),
   response: z.object({
-    targetConversationId: z.string(),
-    sourceCount: z.number(),
-    messagesToMove: z.number(),
-    attachmentsToMove: z.number(),
-    crossRequester: z.boolean(),
-    crossCompany: z.boolean(),
-    requiresConfirmation: z.boolean(),
+    targetConversationId: z.string().openapi({
+      description: "ID of the target conversation.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    sourceCount: z.number().openapi({
+      description: "Number of distinct source conversations.",
+      example: 1,
+    }),
+    messagesToMove: z.number().openapi({
+      description:
+        "Number of messages that would move into the target, internal notes and system messages included.",
+      example: 7,
+    }),
+    attachmentsToMove: z.number().openapi({
+      description: "Number of files attached to those messages.",
+      example: 2,
+    }),
+    crossRequester: z.boolean().openapi({
+      description:
+        "Whether any source conversation has a different requester than the target.",
+      example: false,
+    }),
+    crossCompany: z.boolean().openapi({
+      description:
+        "Whether any source's requester belongs to a different company than the target's requester, both known.",
+      example: false,
+    }),
+    requiresConfirmation: z.boolean().openapi({
+      description:
+        "Whether the merge needs `confirmCrossRequester` or `confirmCrossCompany`: true when `crossRequester` or `crossCompany` is.",
+      example: false,
+    }),
   }),
   responseDescription: "Impact preview of the conversation merge",
-  errors: { 400: "Invalid merge targets", 404: "Conversation not found" },
+  errors: {
+    400: "A source conversation is the target",
+    404: "The target or a source conversation was not found",
+  },
   event: { none: "Read-only preview writes nothing" },
   handler: async ({ db, body }) => {
     const target = await findConversation(db, body.targetConversationId);
@@ -527,24 +652,48 @@ const mergeConversations = defineQuillsRoute({
   summary:
     "Merge one or more conversations into a target conversation (reversible)",
   description:
-    "Moves messages and attachments into targetConversationId silently by default. Cross-requester or cross-company merges require explicit confirmation flags (409 otherwise).",
+    "Merges each source conversation into the target, in request order and in one transaction: when one fails, nothing is merged. For each source, all its messages (internal notes included) move to the target with their attachments; the tags and participants the target lacks are copied; a system message about the merge is added to both conversations, as an internal note unless `notifyRequester` is true; the source is closed with the end reason `merged`; and the target's last-message preview is refreshed. A merge between different requesters, or between requesters of different companies, needs the matching confirmation flag. Each merge can be undone. Requires the `update` permission. Records one `conversation.merged` event for the request.",
   action: "update",
   body: z.object({
     sourceConversationIds: z
       .array(flexibleToTypeIdSchema("conversation"))
       .min(1)
-      .max(20),
-    targetConversationId: flexibleToTypeIdSchema("conversation"),
-    confirmCrossRequester: z.boolean().default(false),
-    confirmCrossCompany: z.boolean().default(false),
-    notifyRequester: z.boolean().default(false),
+      .max(20)
+      .openapi({
+        description:
+          "IDs of the conversations to merge into the target, 1 to 20. Each accepts the TypeID or its UUID; a repeated ID counts once.",
+        example: ["conversation_01m8rzbm5kfqfrqfj1rjzd94ch"],
+      }),
+    targetConversationId: flexibleToTypeIdSchema("conversation").openapi({
+      description:
+        "ID of the conversation to merge into. Accepts the TypeID or its UUID. Its status doesn't change.",
+      example: "conversation_01m8rzbm5kfqfrqfhr5vnf92pk",
+    }),
+    confirmCrossRequester: z.boolean().default(false).openapi({
+      description: confirmCrossRequester,
+      example: false,
+    }),
+    confirmCrossCompany: z.boolean().default(false).openapi({
+      description: confirmCrossCompany,
+      example: false,
+    }),
+    notifyRequester: z.boolean().default(false).openapi({
+      description:
+        "Whether the merge notices are posted as customer-visible system messages instead of internal notes. Defaults to `false`.",
+      example: false,
+    }),
   }),
-  response: z.object({ merges: z.array(mergeRecordSchema) }),
+  response: z.object({
+    merges: z.array(mergeRecordSchema).openapi({
+      description:
+        "One merge record per distinct source conversation, in request order.",
+    }),
+  }),
   responseDescription: "Created reversible conversation merge records",
   errors: {
-    400: "Cannot merge a conversation into itself",
-    404: "Conversation not found",
-    409: "Cross-requester/company confirmation required or already merged",
+    400: "A source conversation is the target",
+    404: "The target or a source conversation was not found",
+    409: "A merge crosses requesters or companies without the confirmation flag, or the target or a source conversation is already merged into another",
   },
   event: ({ body }, result) => ({
     type: "conversation.merged",
@@ -582,11 +731,16 @@ const undoConversationMerge = defineQuillsRoute({
   operationId: "undoQuillsConversationMerge",
   summary:
     "Undo a conversation merge and restore all messages, attachments, and state",
+  description:
+    "Undoes a conversation merge: the messages it moved go back to the source with their attachments, its two merge notices are deleted, the tags and participants it added to the target are removed, the source's status, end reason, end note and resolved and archived times are restored, and both conversations' last-message previews are refreshed. Messages added to the target after the merge stay there. When the target has since been merged into another conversation, undo that merge first. Requires the `update` permission. Records a `conversation.merge_undone` event.",
   action: "update",
   params: mergeParams,
   response: mergeRecordSchema,
   responseDescription: "The undone merge record",
-  errors: { 404: "Merge record not found", 409: "Merge was already undone" },
+  errors: {
+    404: "No conversation merge record with that ID",
+    409: "The merge was already undone, the target conversation has since been merged into another (undo that merge first), or the source is now merged into a different conversation",
+  },
   event: ({ params }, result) => ({
     type: "conversation.merge_undone",
     entityType: "support_merge",
@@ -614,21 +768,60 @@ const previewTicketMerge = defineQuillsRoute({
   path: "/tickets/merge/preview",
   operationId: "previewQuillsTicketMerge",
   summary: "Preview merging one or more tickets into a target ticket",
+  description:
+    "Reports what merging the source tickets into the target would do, and changes nothing: how many ticket messages and notes would move, and whether the merge crosses requesters or companies. Repeated source IDs count once. It doesn't check whether a ticket is already merged, and it compares only the tickets' own companies, while the merge also falls back to the requesters' companies. Requires the `read` permission.",
   action: "read",
   body: z.object({
-    sourceTicketIds: z.array(flexibleToTypeIdSchema("ticket")).min(1).max(20),
-    targetTicketId: flexibleToTypeIdSchema("ticket"),
+    sourceTicketIds: z
+      .array(flexibleToTypeIdSchema("ticket"))
+      .min(1)
+      .max(20)
+      .openapi({
+        description:
+          "IDs of the tickets to merge into the target, 1 to 20. Each accepts the TypeID or its UUID; a repeated ID counts once.",
+        example: ["ticket_01m8rzbm5mfqfrqfjz2v3vzkrh"],
+      }),
+    targetTicketId: flexibleToTypeIdSchema("ticket").openapi({
+      description:
+        "ID of the ticket to merge into. Accepts the TypeID or its UUID.",
+      example: "ticket_01m8rzbm5kfqfrqfjkzrcv5gtz",
+    }),
   }),
   response: z.object({
-    targetTicketId: z.string(),
-    sourceCount: z.number(),
-    messagesToMove: z.number(),
-    crossRequester: z.boolean(),
-    crossCompany: z.boolean(),
-    requiresConfirmation: z.boolean(),
+    targetTicketId: z.string().openapi({
+      description: "ID of the target ticket.",
+      example: "ticket_01m8rzbm5kfqfrqfjkzrcv5gtz",
+    }),
+    sourceCount: z.number().openapi({
+      description: "Number of distinct source tickets.",
+      example: 1,
+    }),
+    messagesToMove: z.number().openapi({
+      description:
+        "Number of ticket-scoped messages and notes that would move to the target.",
+      example: 4,
+    }),
+    crossRequester: z.boolean().openapi({
+      description:
+        "Whether any source ticket has a different requester than the target, both set.",
+      example: false,
+    }),
+    crossCompany: z.boolean().openapi({
+      description:
+        "Whether any source ticket's company differs from the target ticket's company, both set.",
+      example: false,
+    }),
+    requiresConfirmation: z.boolean().openapi({
+      description:
+        "Whether the merge needs `confirmCrossRequester` or `confirmCrossCompany`: true when `crossRequester` or `crossCompany` is.",
+      example: false,
+    }),
   }),
   responseDescription: "Impact preview of the ticket merge",
-  errors: { 400: "Invalid merge targets", 404: "Ticket not found" },
+  errors: {
+    400: "A source ticket is the target",
+    404: "The target or a source ticket was not found or is deleted",
+  },
   event: { none: "Read-only preview writes nothing" },
   handler: async ({ db, body }) => {
     const target = await findTicket(db, body.targetTicketId);
@@ -679,21 +872,48 @@ const mergeTickets = defineQuillsRoute({
   operationId: "mergeQuillsTickets",
   summary: "Merge one or more tickets into a target ticket (reversible)",
   description:
-    "Moves ticket-scoped notes, merges linked customer conversations safely, copies watchers, closes source tickets as merged, and supports lossless undo.",
+    "Merges each source ticket into the target, in request order and in one transaction: when one fails, nothing is merged. For each source, its ticket-scoped messages and notes move to the target; its watchers that the target lacks are added; when both are customer tickets linked to different conversations, the source's conversation is merged into the target's (without needing the confirmation flags) unless it's already merged; an internal note about the merge is added to the target; and the source is moved to the first closed status (when the workspace has one), resolved and marked as merged. A merge between different requesters, or different companies (the ticket's company, else its requester's), needs the matching confirmation flag. Each merge can be undone. Requires the `update` permission. Records one `ticket.merged` event for the request.",
   action: "update",
   body: z.object({
-    sourceTicketIds: z.array(flexibleToTypeIdSchema("ticket")).min(1).max(20),
-    targetTicketId: flexibleToTypeIdSchema("ticket"),
-    confirmCrossRequester: z.boolean().default(false),
-    confirmCrossCompany: z.boolean().default(false),
-    notifyRequester: z.boolean().default(false),
+    sourceTicketIds: z
+      .array(flexibleToTypeIdSchema("ticket"))
+      .min(1)
+      .max(20)
+      .openapi({
+        description:
+          "IDs of the tickets to merge into the target, 1 to 20. Each accepts the TypeID or its UUID; a repeated ID counts once.",
+        example: ["ticket_01m8rzbm5mfqfrqfjz2v3vzkrh"],
+      }),
+    targetTicketId: flexibleToTypeIdSchema("ticket").openapi({
+      description:
+        "ID of the ticket to merge into. Accepts the TypeID or its UUID. Its status doesn't change.",
+      example: "ticket_01m8rzbm5kfqfrqfjkzrcv5gtz",
+    }),
+    confirmCrossRequester: z.boolean().default(false).openapi({
+      description: confirmCrossRequester,
+      example: false,
+    }),
+    confirmCrossCompany: z.boolean().default(false).openapi({
+      description: confirmCrossCompany,
+      example: false,
+    }),
+    notifyRequester: z.boolean().default(false).openapi({
+      description:
+        "Whether the merge notices in merged linked conversations are posted as customer-visible system messages instead of internal notes. The note on the target ticket is always internal. Defaults to `false`.",
+      example: false,
+    }),
   }),
-  response: z.object({ merges: z.array(mergeRecordSchema) }),
+  response: z.object({
+    merges: z.array(mergeRecordSchema).openapi({
+      description:
+        "One merge record per distinct source ticket, in request order. Linked conversation merges have their own records and aren't listed.",
+    }),
+  }),
   responseDescription: "Created reversible ticket merge records",
   errors: {
-    400: "Cannot merge a ticket into itself",
-    404: "Ticket not found",
-    409: "Cross-requester/company confirmation required or already merged",
+    400: "A source ticket is the target",
+    404: "The target or a source ticket was not found or is deleted",
+    409: "A merge crosses requesters or companies without the confirmation flag, the target or a source ticket is already merged, or the target's linked conversation is already merged",
   },
   event: ({ body }, result) => ({
     type: "ticket.merged",
@@ -857,6 +1077,13 @@ const mergeTickets = defineQuillsRoute({
         })
         .returning({ id: conversationMessages.id });
 
+      const reparentedWorkItemLinks = await reparentWorkItemLinks(
+        db,
+        "ticket",
+        src.id,
+        target.id,
+      );
+
       const now = new Date();
       const snapshot: SupportMergeSnapshot = {
         movedMessageIds: movedMsgs.map((m) => m.id),
@@ -868,6 +1095,7 @@ const mergeTickets = defineQuillsRoute({
           resolvedAt: src.resolvedAt?.toISOString() ?? null,
         },
         linkedConversationMergeId,
+        reparentedWorkItemLinks,
       };
 
       await db
@@ -919,11 +1147,16 @@ const undoTicketMerge = defineQuillsRoute({
   operationId: "undoQuillsTicketMerge",
   summary:
     "Undo a ticket merge and restore messages, linked conversation, and state",
+  description:
+    "Undoes a ticket merge: the messages and notes it moved go back to the source, its merge note is deleted, the watchers it added to the target are removed, the linked conversation merge it made is undone when it's still in place, and the source's status and resolved time are restored. Messages added to the target after the merge stay there. When the target has since been merged into another ticket, undo that merge first. Requires the `update` permission. Records a `ticket.merge_undone` event.",
   action: "update",
   params: mergeParams,
   response: mergeRecordSchema,
   responseDescription: "The undone ticket merge record",
-  errors: { 404: "Merge record not found", 409: "Merge was already undone" },
+  errors: {
+    404: "No ticket merge record with that ID",
+    409: "The merge was already undone, the target ticket has since been merged into another (undo that merge first), the source is now merged into a different ticket, or the linked conversation merge can't be undone",
+  },
   event: ({ params }, result) => ({
     type: "ticket.merge_undone",
     entityType: "support_merge",
@@ -1014,6 +1247,15 @@ const undoTicketMerge = defineQuillsRoute({
           snap.linkedConversationMergeId,
         );
       }
+    }
+    if (snap.reparentedWorkItemLinks?.length) {
+      await restoreReparentedLinks(
+        db,
+        "ticket",
+        row.sourceId,
+        row.targetId,
+        snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
+      );
     }
     await db
       .update(tickets)

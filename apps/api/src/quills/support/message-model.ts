@@ -10,69 +10,29 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
-import { nullableResponseTimestamp, responseTimestamp, z } from "../../openapi";
+import { z } from "../../openapi";
 import { principal, user } from "../../database/quills/schema/auth";
 import {
   conversationMessageFlags,
   conversationMessageReactions,
   conversationMessages,
+  conversations,
 } from "../../database/quills/schema/conversation";
 import type { Database, QuillsActor } from "../framework/define-route";
 import { conflict, notFound } from "./conversation-model";
+import { assertCurrentActorCanViewConversation } from "./visibility";
+import {
+  loadMessageEmailMedia,
+  projectEmailMessageFields,
+} from "./message-email-media";
+import { reactions } from "./message-schema";
+export { messageSchema, reactionsSchema } from "./message-schema";
 
 // Message shapes for teammates. Reactions, flags and internal notes are team-only:
 // a later customer route must not reuse this projection.
 
 export type MessageId = TypeId<"conversation_msg">;
 export const reactionEmojis = ["👍", "❤️", "🎉", "😄", "🤔", "👀"] as const;
-const emailAuthResults = ["pass", "fail", "none"] as const;
-
-const reactions = z.array(
-  z.object({ emoji: z.string(), count: z.number(), reacted: z.boolean() }),
-);
-export const messageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string(),
-  senderType: z.enum(conversationMessages.senderType.enumValues),
-  /** Team-only: an internal note or a team-only notice. */
-  isInternal: z.boolean(),
-  authorPrincipalId: z.string().nullable(),
-  authorName: z.string().nullable(),
-  content: z.string(),
-  systemKind: z.string().nullable(),
-  /** The teammate who resolved or reopened, on those notices; null otherwise and on older rows. */
-  systemActorPrincipalId: z.string().nullable(),
-  /** The receiving server's SPF, DKIM and DMARC results of an inbound email; null otherwise. */
-  emailAuth: z
-    .object({
-      spf: z.enum(emailAuthResults),
-      dkim: z.enum(emailAuthResults),
-      dmarc: z.enum(emailAuthResults),
-    })
-    .nullable(),
-  /** Host-page context that the widget sent with a visitor's message, such as pageUrl and browser. */
-  widgetMetadata: z.record(z.string(), z.string()).nullable(),
-  embeds: z.array(z.object({ kind: z.string(), id: z.string() })),
-  attachments: z.array(
-    z.object({
-      fileId: z.string().nullable(),
-      name: z.string(),
-      contentType: z.string(),
-      size: z.number(),
-    }),
-  ),
-  reactions,
-  flaggedAt: nullableResponseTimestamp,
-  sendStatus: z.enum(["sent", "scheduled", "recalled"]),
-  scheduledSendAt: nullableResponseTimestamp,
-  createdAt: responseTimestamp,
-  editedAt: nullableResponseTimestamp,
-  redactedAt: nullableResponseTimestamp,
-  redactedByPrincipalId: z.string().nullable(),
-  redactedByName: z.string().nullable(),
-  redactionReason: z.string().nullable(),
-});
-export const reactionsSchema = reactions;
 
 /** Messages joined to their author. The caller adds order and limit. */
 export const selectMessages = (db: Database, where: SQL | undefined) =>
@@ -175,18 +135,21 @@ export async function toMessages(
         .filter((id): id is NonNullable<typeof id> => Boolean(id)),
     ),
   ];
-  const redactors = redactorIds.length
-    ? await db
-        .select({
-          id: principal.id,
-          name: sql<
-            string | null
-          >`coalesce(${user.name}, ${principal.displayName})`,
-        })
-        .from(principal)
-        .leftJoin(user, eq(user.id, principal.userId))
-        .where(inArray(principal.id, redactorIds))
-    : [];
+  const [redactors, emailMedia] = await Promise.all([
+    redactorIds.length
+      ? db
+          .select({
+            id: principal.id,
+            name: sql<
+              string | null
+            >`coalesce(${user.name}, ${principal.displayName})`,
+          })
+          .from(principal)
+          .leftJoin(user, eq(user.id, principal.userId))
+          .where(inArray(principal.id, redactorIds))
+      : Promise.resolve([]),
+    loadMessageEmailMedia(db, rows),
+  ]);
   const redactorMap = new Map(redactors.map((r) => [r.id, r.name]));
   return rows.map(({ contentJson, metadata, attachments, ...row }) => ({
     ...row,
@@ -194,6 +157,7 @@ export async function toMessages(
     systemKind: metadata?.systemEvent?.kind ?? null,
     systemActorPrincipalId: metadata?.systemEvent?.actorPrincipalId ?? null,
     emailAuth: metadata?.emailAuth ?? null,
+    ...projectEmailMessageFields(row.id, metadata, emailMedia),
     // Only string values: the column also holds other channels' structured metadata.
     widgetMetadata: metadata?.widgetMetadata
       ? Object.fromEntries(
@@ -240,8 +204,14 @@ export async function findMessage(db: Database, id: MessageId) {
       scheduledSendAt: conversationMessages.scheduledSendAt,
       createdAt: conversationMessages.createdAt,
       metadata: conversationMessages.metadata,
+      visibility: conversations.visibility,
+      ownerPrincipalId: conversations.ownerPrincipalId,
     })
     .from(conversationMessages)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, conversationMessages.conversationId),
+    )
     .where(
       and(
         eq(conversationMessages.id, id),
@@ -252,6 +222,15 @@ export async function findMessage(db: Database, id: MessageId) {
     )
     .limit(1);
   if (!message) throw notFound("Message");
+  await assertCurrentActorCanViewConversation(
+    db,
+    {
+      id: message.conversationId!,
+      visibility: message.visibility,
+      ownerPrincipalId: message.ownerPrincipalId,
+    },
+    "Message",
+  );
   return { ...message, conversationId: message.conversationId! };
 }
 

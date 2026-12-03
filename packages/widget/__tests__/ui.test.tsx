@@ -11,11 +11,11 @@ import { WidgetView } from "../src/ui/index.js";
 afterEach(cleanup);
 
 describe("widget view", () => {
-  it("keeps Quills attribution separate from the host brand and switches Phosphor weights", () => {
+  it("keeps Albus attribution separate from the host brand and switches Phosphor weights", () => {
     render(<WidgetView brandName="Acme" onClose={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Acme support" })).toBeDefined();
     expect(document.querySelector(".qb-footer")?.textContent).toBe(
-      "Powered by Quills",
+      "Powered by Albus",
     );
     const home = screen.getByRole("button", { name: "Home" });
     const messages = screen.getByRole("button", { name: "Messages" });

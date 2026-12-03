@@ -5,7 +5,6 @@ import {
   desc,
   eq,
   gt,
-  gte,
   inArray,
   isNull,
   ne,
@@ -17,6 +16,7 @@ import { createId, type BoardId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
+import { conversations } from "../../database/quills/schema/conversation";
 import { events as eventsTable } from "../../database/quills/schema/events";
 import { jobQueue } from "../../database/quills/schema/job-queue";
 import { rateBucket } from "../../database/quills/schema/kv";
@@ -36,25 +36,100 @@ import {
 
 // Every webhook route needs manage_settings: a target URL can carry the receiver's credentials.
 const MAX_WEBHOOKS = 25;
-const params = z.object({ webhookId: flexibleToTypeIdSchema("webhook") });
-const url = z.url().max(2048);
-const events = z.array(webhookEvent).min(1).max(50);
-const boardIds = z.array(flexibleToTypeIdSchema("board")).max(50);
+const params = z.object({
+  webhookId: flexibleToTypeIdSchema("webhook").openapi({
+    description: "Webhook ID. Accepts the TypeID or its UUID.",
+    example: "webhook_01m8rz8mp2eshrhd0a8nhmyenk",
+  }),
+});
+const url = z.url().max(2048).openapi({
+  description:
+    "URL that receives the deliveries, up to 2,048 characters. Must use HTTPS (plain HTTP is accepted only outside production), carry no user name, password or fragment, and resolve to a public address.",
+  example: "https://hooks.example.com/support",
+});
+const events = z
+  .array(webhookEvent)
+  .min(1)
+  .max(50)
+  .openapi({
+    description:
+      "Event types the webhook receives, from 1 to 50. Duplicates are removed. Internal types such as `webhook.failing`, `webhook.replay_requested` and `notification.digest_sent` are refused.",
+    example: ["post.created", "post.status_changed", "comment.created"],
+  });
+const boardIds = z
+  .array(flexibleToTypeIdSchema("board"))
+  .max(50)
+  .openapi({
+    description:
+      "Board filter, up to 50 board IDs (TypeIDs or UUIDs). Each must be a live board of the workspace. When set, events about posts and comments on other boards are not delivered; events that aren't about a board are always delivered. An empty list means no filter.",
+    example: ["board_01m8rz8mp3eshrhd0rsxjkejgn"],
+  });
 const webhook = z
   .object({
-    id: z.string(),
-    url: z.string(),
-    events: z.array(z.string()),
-    boardIds: z.array(z.string()).nullable(),
-    status: z.enum(["active", "disabled"]),
-    failureCount: z.number(),
-    lastError: z.string().nullable(),
-    lastTriggeredAt: z.string().nullable(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
+    id: z.string().openapi({
+      description: "Webhook ID (TypeID).",
+      example: "webhook_01m8rz8mp2eshrhd0a8nhmyenk",
+    }),
+    url: z.string().openapi({
+      description:
+        "URL that receives the deliveries, as normalized when saved.",
+      example: "https://hooks.example.com/support",
+    }),
+    events: z.array(z.string()).openapi({
+      description: "Event types the webhook receives.",
+      example: ["post.created", "post.status_changed", "comment.created"],
+    }),
+    boardIds: z
+      .array(z.string())
+      .nullable()
+      .openapi({
+        description:
+          "Board IDs (TypeIDs) that limit deliveries about posts and comments to those boards. Null when there's no board filter. Events that aren't about a board are always delivered.",
+        example: ["board_01m8rz8mp3eshrhd0rsxjkejgn"],
+      }),
+    status: z.enum(["active", "disabled"]).openapi({
+      description:
+        "Whether the webhook gets deliveries. `active`: new events are delivered; `disabled`: nothing is delivered and queued deliveries are skipped.",
+      example: "active",
+    }),
+    failureCount: z.number().openapi({
+      description:
+        "Number of failed delivery attempts in a row. Reset to 0 by a successful delivery or by setting `status` to `active`.",
+      example: 0,
+    }),
+    lastError: z.string().nullable().openapi({
+      description:
+        "Error of the latest failed delivery attempt, for example `HTTP 500` or `Destination is not a public address`. Null after a successful delivery or when the webhook is turned back on.",
+      example: null,
+    }),
+    lastTriggeredAt: z.string().nullable().openapi({
+      description:
+        "Time of the latest queued delivery attempt, successful or not, in ISO 8601 UTC. Test sends don't change it. Null before the first delivery.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    createdAt: z.string().openapi({
+      description:
+        "Time the webhook was created, in ISO 8601 UTC. The webhook receives only events that occurred after this time.",
+      example: "2026-03-01T15:04:12.000Z",
+    }),
+    updatedAt: z.string().openapi({
+      description:
+        "Time the webhook's settings or secret last changed, in ISO 8601 UTC.",
+      example: "2026-03-10T08:30:00.000Z",
+    }),
   })
-  .openapi("QuillsWebhook");
-const withSecret = z.object({ webhook, secret: z.string() });
+  .openapi("QuillsWebhook", {
+    description:
+      "An outgoing webhook of the workspace. Its signing secret is never included; it's shown only when the webhook is created or its secret is rotated.",
+  });
+const withSecret = z.object({
+  webhook,
+  secret: z.string().openapi({
+    description:
+      "Signing secret of the webhook: 32 random bytes, base64url-encoded. Shown only in this response and stored encrypted. Verify each delivery by computing the hex HMAC-SHA256 of `{x-kaneo-timestamp}.{raw body}` with this secret and comparing it to the `x-kaneo-signature` header after its `sha256=` prefix.",
+    example: "ZXhhbXBsZS1zaWduaW5nLXNlY3JldC1ub3QtcmVhbCE",
+  }),
+});
 const columns = {
   id: webhooks.id,
   url: webhooks.url,
@@ -74,11 +149,15 @@ const view = (row: Row) => ({
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
-const errors = { 403: "Insufficient permission", 404: "Webhook not found" };
-const secretErrors = {
-  ...errors,
-  409: "Set NOTIFICATION_SECRET_ENCRYPTION_KEY first, or the webhook limit is reached",
+const errors = {
+  403: "The caller lacks the `manage_settings` permission",
+  404: "No webhook with this ID in the workspace, or it was deleted",
 };
+const keyMissing =
+  "NOTIFICATION_SECRET_ENCRYPTION_KEY is not set, so no signing secret can be stored";
+// Shared delivery format, traced from jobs/handlers/webhook.ts, jobs/fanout.ts and jobs/queue.ts.
+const deliveryNote =
+  "After an event commits, a worker POSTs JSON `{ id, type, createdAt, data }` to the URL: `id` is the event ID, `createdAt` the time it occurred, and `data` holds the event's payload strings plus `entityType` and `entityId`. Headers: `x-kaneo-event` (event type), `x-kaneo-delivery` (delivery ID, the same for every retry of one event; a replay gets a new one), `x-kaneo-timestamp` (Unix seconds) and `x-kaneo-signature` (`sha256=` followed by the hex HMAC-SHA256 of `{timestamp}.{body}`, keyed with the signing secret). A 2xx response counts as delivered. A 408, 429 or 5xx response, or a host that can't be resolved, is retried, for up to 10 attempts over about a day; other HTTP statuses and private addresses fail at once. A timeout (5 seconds) or a dropped connection is not retried, because the receiver may have processed the request. Private comments are never delivered. After 10 failed attempts in a row, a `webhook.failing` event is recorded, at most once a day.";
 const notFound = () => new HTTPException(404, { message: "Webhook not found" });
 const live = (webhookId: Row["id"]) =>
   and(eq(webhooks.id, webhookId), isNull(webhooks.deletedAt));
@@ -100,9 +179,15 @@ const listWebhooks = defineQuillsRoute({
   method: "get",
   path: "/webhooks",
   operationId: "listQuillsWebhooks",
-  summary: "List Quills webhooks",
+  summary: "List Albus webhooks",
+  description:
+    "Lists the workspace's webhooks that aren't deleted, newest first, up to 25 (the most a workspace can have). Signing secrets are never returned. Requires the `manage_settings` permission, because a target URL can carry the receiver's credentials.",
   action: "manage_settings",
-  response: z.object({ webhooks: z.array(webhook) }),
+  response: z.object({
+    webhooks: z.array(webhook).openapi({
+      description: "The webhooks, newest first.",
+    }),
+  }),
   responseDescription: "Webhooks without their signing secrets",
   errors: { 403: errors[403] },
   handler: async ({ db }) => ({
@@ -121,7 +206,9 @@ const getWebhook = defineQuillsRoute({
   method: "get",
   path: "/webhooks/{webhookId}",
   operationId: "getQuillsWebhook",
-  summary: "Get a Quills webhook",
+  summary: "Get an Albus webhook",
+  description:
+    "Returns one webhook without its signing secret. A deleted webhook answers 404. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   response: z.object({ webhook }),
@@ -141,9 +228,8 @@ const createWebhook = defineQuillsRoute({
   method: "post",
   path: "/webhooks",
   operationId: "createQuillsWebhook",
-  summary: "Create a Quills webhook",
-  description:
-    "Returns the signing secret once. Deliveries are signed with HMAC-SHA256 over the x-kaneo-timestamp value, a dot and the body, in the x-kaneo-signature header.",
+  summary: "Create an Albus webhook",
+  description: `Creates an active webhook for the listed event types and returns its signing secret, which is shown only in this response. The webhook receives only events that occur after it's created. A URL that isn't HTTPS, carries credentials or a fragment, or doesn't resolve to a public address answers 400. A workspace can have at most ${MAX_WEBHOOKS} webhooks. ${deliveryNote} Records a \`webhook.created\` event. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   body: z.object({ url, events, boardIds: boardIds.optional() }),
   // DNS and secret generation run after the permission checks and outside the transaction.
@@ -153,7 +239,11 @@ const createWebhook = defineQuillsRoute({
   }),
   response: withSecret,
   responseDescription: "The webhook and its signing secret, shown only here",
-  errors: secretErrors,
+  errors: {
+    403: errors[403],
+    404: "A `boardIds` entry is not a live board of this workspace",
+    409: `${keyMissing}, or the workspace already has ${MAX_WEBHOOKS} webhooks`,
+  },
   allowKeys: ["secret"],
   event: (_input, result) => ({
     type: "webhook.created",
@@ -189,8 +279,9 @@ const updateWebhook = defineQuillsRoute({
   method: "patch",
   path: "/webhooks/{webhookId}",
   operationId: "updateQuillsWebhook",
-  summary: "Update a Quills webhook",
-  description: "Enabling a webhook resets its failure count.",
+  summary: "Update an Albus webhook",
+  description:
+    "Changes the fields that the request sends and keeps the others; at least one is required. A new URL is checked as on create and answers 400 when refused. `boardIds` set to null or an empty list removes the board filter. A disabled webhook gets no new deliveries, and its queued deliveries are skipped. Setting `status` to `active` also resets `failureCount` to 0 and clears `lastError`. Records a `webhook.updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
@@ -198,14 +289,21 @@ const updateWebhook = defineQuillsRoute({
       url: url.optional(),
       events: events.optional(),
       boardIds: boardIds.nullable().optional(),
-      status: z.enum(["active", "disabled"]).optional(),
+      status: z.enum(["active", "disabled"]).optional().openapi({
+        description:
+          "New delivery state. `active`: turns deliveries on and resets the failure count; `disabled`: stops deliveries.",
+        example: "active",
+      }),
     })
     .refine((value) => Object.keys(value).length > 0, "Nothing to update"),
   load: async ({ body }) =>
     body.url ? await validateWebhookUrl(body.url) : undefined,
   response: z.object({ webhook }),
   responseDescription: "The updated webhook",
-  errors,
+  errors: {
+    403: errors[403],
+    404: `${errors[404]}; or a \`boardIds\` entry is not a live board of this workspace`,
+  },
   event: ({ params }) => ({
     type: "webhook.updated",
     entityType: "webhook",
@@ -236,11 +334,17 @@ const deleteWebhook = defineQuillsRoute({
   method: "delete",
   path: "/webhooks/{webhookId}",
   operationId: "deleteQuillsWebhook",
-  summary: "Delete a Quills webhook",
-  description: "Soft delete. Queued deliveries for it are skipped.",
+  summary: "Delete an Albus webhook",
+  description:
+    "Soft-deletes the webhook: it no longer appears in the API, gets no new deliveries, and its queued deliveries are skipped. Deleting it again answers 404. Records a `webhook.deleted` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ deleted: z.boolean() }),
+  response: z.object({
+    deleted: z.boolean().openapi({
+      description: "Always `true` when the webhook was deleted.",
+      example: true,
+    }),
+  }),
   responseDescription: "Webhook deleted",
   errors,
   event: ({ params }) => ({
@@ -263,16 +367,16 @@ const rotateSecret = defineQuillsRoute({
   method: "post",
   path: "/webhooks/{webhookId}/rotate",
   operationId: "rotateQuillsWebhookSecret",
-  summary: "Rotate a Quills webhook signing secret",
+  summary: "Rotate an Albus webhook signing secret",
   description:
-    "Returns the new secret once. Queued deliveries are signed with it.",
+    "Replaces the webhook's signing secret and returns the new one, which is shown only in this response. Every delivery sent after this, including queued retries, is signed with the new secret, so update the receiver right away. Works for a disabled webhook too. Records a `webhook.secret_rotated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   load: async () => newSigningSecret(),
   response: withSecret,
   responseDescription:
     "The webhook and its new signing secret, shown only here",
-  errors: secretErrors,
+  errors: { ...errors, 409: keyMissing },
   allowKeys: ["secret"],
   event: ({ params }) => ({
     type: "webhook.secret_rotated",
@@ -290,22 +394,70 @@ const rotateSecret = defineQuillsRoute({
   },
 });
 
+const deliveryStatusDescription =
+  "`succeeded`: the receiver answered 2xx; `failed`: the attempt failed and won't be retried; `retrying`: the attempt failed and another is scheduled.";
 const deliverySchema = z
   .object({
-    id: z.string(),
-    webhookId: z.string(),
-    eventId: z.string(),
-    eventType: z.string(),
-    attempt: z.number(),
-    status: z.enum(["succeeded", "failed", "retrying"]),
-    httpStatus: z.number().nullable(),
-    durationMs: z.number().nullable(),
-    responseSnippet: z.string().nullable(),
-    error: z.string().nullable(),
-    deliveredAt: z.string().nullable(),
-    createdAt: z.string(),
+    id: z.string().openapi({
+      description: "Delivery attempt ID (TypeID).",
+      example: "webhook_delivery_01m8rz8mp3eshrhd0kwm636acn",
+    }),
+    webhookId: z.string().openapi({
+      description: "ID of the webhook the attempt was sent to (TypeID).",
+      example: "webhook_01m8rz8mp2eshrhd0a8nhmyenk",
+    }),
+    eventId: z.string().openapi({
+      description:
+        "ID of the delivered event, the `id` in the delivery body. A test send has a `test_` ID that matches no event.",
+      example: "evt_01m8rzadndf21vwmg1q6myz3ar",
+    }),
+    eventType: z.string().openapi({
+      description:
+        "Type of the delivered event, or `webhook.test` for a test send.",
+      example: "post.status_changed",
+    }),
+    attempt: z.number().openapi({
+      description:
+        "Attempt number of the delivery job, starting at 1. A test send is always 1.",
+      example: 1,
+    }),
+    status: z.enum(["succeeded", "failed", "retrying"]).openapi({
+      description: `Outcome of the attempt. ${deliveryStatusDescription}`,
+      example: "succeeded",
+    }),
+    httpStatus: z.number().nullable().openapi({
+      description:
+        "HTTP status code the receiver answered with. Null when no response arrived, for example after a timeout or a refused destination.",
+      example: 200,
+    }),
+    durationMs: z.number().nullable().openapi({
+      description: "Time the attempt took, in milliseconds.",
+      example: 182,
+    }),
+    responseSnippet: z.string().nullable().openapi({
+      description:
+        "Start of the receiver's response body, up to 2,048 characters. Null when no response was read.",
+      example: '{"ok":true}',
+    }),
+    error: z.string().nullable().openapi({
+      description:
+        "Why the attempt failed, for example `HTTP 503`, `Destination is not a public address` or `Webhook outcome uncertain; not sent again`. Null when it succeeded.",
+      example: null,
+    }),
+    deliveredAt: z.string().nullable().openapi({
+      description:
+        "Time the receiver accepted the delivery, in ISO 8601 UTC. Null unless `status` is `succeeded`.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    createdAt: z.string().openapi({
+      description: "Time the attempt was logged, in ISO 8601 UTC.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
   })
-  .openapi("QuillsWebhookDelivery");
+  .openapi("QuillsWebhookDelivery", {
+    description:
+      "One attempt to send an event, or a test event, to a webhook. Each retry is a separate attempt.",
+  });
 
 const deliveryView = (row: typeof webhookDeliveries.$inferSelect) => ({
   id: row.id,
@@ -326,17 +478,39 @@ const listDeliveries = defineQuillsRoute({
   method: "get",
   path: "/webhooks/{webhookId}/deliveries",
   operationId: "listQuillsWebhookDeliveries",
-  summary: "List recent delivery attempts for a webhook (#330)",
+  summary: "List recent delivery attempts for a webhook",
+  description:
+    "Lists the webhook's delivery attempts, test sends included, newest first; each retry is its own row. Filter by `status` and page with `limit` and `offset`; `total` counts every matching attempt. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
   query: z.object({
-    status: z.enum(["succeeded", "failed", "retrying"]).optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
-    offset: z.coerce.number().int().min(0).max(10000).default(0),
+    status: z
+      .enum(["succeeded", "failed", "retrying"])
+      .optional()
+      .openapi({
+        description: `Only attempts with this outcome. ${deliveryStatusDescription} Omit for all.`,
+        example: "failed",
+      }),
+    limit: z.coerce.number().int().min(1).max(100).default(25).openapi({
+      description:
+        "Maximum number of attempts to return, from 1 to 100. Defaults to 25.",
+      example: 25,
+    }),
+    offset: z.coerce.number().int().min(0).max(10000).default(0).openapi({
+      description:
+        "Number of attempts to skip, from 0 to 10,000. Defaults to 0.",
+      example: 0,
+    }),
   }),
   response: z.object({
-    deliveries: z.array(deliverySchema),
-    total: z.number(),
+    deliveries: z.array(deliverySchema).openapi({
+      description: "One page of delivery attempts, newest first.",
+    }),
+    total: z.number().openapi({
+      description:
+        "Number of attempts that match the filter, across all pages.",
+      example: 42,
+    }),
   }),
   responseDescription: "Recent delivery attempts, newest first",
   errors,
@@ -403,9 +577,9 @@ const testWebhook = defineQuillsRoute({
   method: "post",
   path: "/webhooks/{webhookId}/test",
   operationId: "testQuillsWebhook",
-  summary: "Send a signed synthetic test event to a webhook (#330)",
+  summary: "Send a signed test event to a webhook",
   description:
-    "Fires a single signed `webhook.test` POST outside any database transaction and logs the result in webhook_deliveries.",
+    'Sends one signed `webhook.test` event to the webhook\'s URL right away, outside the delivery queue, and logs the attempt as a delivery. The body is `{ id, type: "webhook.test", createdAt, data: { entityType: "webhook", entityId, test: "true" } }`, with the same headers and signature as a real delivery. Works for a disabled webhook too. The send is never retried and doesn\'t change `failureCount`, `lastError` or `lastTriggeredAt`. At most 30 test sends per webhook in a 10-minute window; more answer 429. Records no event. Requires the `manage_settings` permission.',
   action: "manage_settings",
   params,
   prepare: async ({ db, params }) => {
@@ -420,7 +594,11 @@ const testWebhook = defineQuillsRoute({
   call: async (hook) => sendTestWebhook(hook),
   response: z.object({
     delivery: deliverySchema,
-    ok: z.boolean(),
+    ok: z.boolean().openapi({
+      description:
+        "Whether the receiver answered with a 2xx status. False also when the signing secret can't be decrypted or the URL isn't a public address.",
+      example: true,
+    }),
   }),
   responseDescription: "The test delivery result",
   errors,
@@ -450,18 +628,34 @@ const replayDelivery = defineQuillsRoute({
   method: "post",
   path: "/webhooks/{webhookId}/deliveries/{deliveryId}/replay",
   operationId: "replayQuillsWebhookDelivery",
-  summary: "Re-enqueue a single webhook delivery attempt (#330)",
+  summary: "Replay one webhook delivery",
+  description:
+    "Queues the event of an earlier delivery attempt to be sent to this webhook again, even when the webhook no longer subscribes to that event type. The worker sends it with the webhook's current URL and secret, under a new `x-kaneo-delivery` ID, with the same retry rules as other deliveries. The webhook must be active. Test sends can't be replayed. At most 60 replay requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: params.extend({
-    deliveryId: flexibleToTypeIdSchema("webhook_delivery"),
+    deliveryId: flexibleToTypeIdSchema("webhook_delivery").openapi({
+      description:
+        "ID of the delivery attempt whose event to send again. Accepts the TypeID or its UUID. Must belong to this webhook.",
+      example: "webhook_delivery_01m8rz8mp3eshrhd0kwm636acn",
+    }),
   }),
-  response: z.object({ queued: z.boolean(), jobId: z.string() }),
+  response: z.object({
+    queued: z.boolean().openapi({
+      description: "Always `true` when the replay was queued.",
+      example: true,
+    }),
+    jobId: z.string().openapi({
+      description:
+        "ID of the queued replay job (TypeID). The attempt appears in the delivery list once the worker sends it.",
+      example: "job_01m8rz8mp3eshrhd2jnjxw0t47",
+    }),
+  }),
   responseDescription: "Queued replay job ID",
   errors: {
-    ...errors,
-    400: "Synthetic test deliveries cannot be replayed",
-    404: "Webhook or delivery not found",
-    409: "Webhook is disabled",
+    403: errors[403],
+    400: "The delivery is a test send, which can't be replayed",
+    404: "No live webhook with this ID, or no delivery attempt with this ID for the webhook",
+    409: "The webhook is disabled; enable it before replaying",
   },
   event: ({ params }, result) => ({
     type: "webhook.replay_requested",
@@ -524,12 +718,23 @@ const replayFailed = defineQuillsRoute({
   method: "post",
   path: "/webhooks/{webhookId}/deliveries/replay-failed",
   operationId: "replayQuillsFailedWebhookDeliveries",
-  summary: "Re-enqueue up to 50 recent failed deliveries for a webhook (#330)",
+  summary: "Replay a webhook's recent failed deliveries",
+  description:
+    "Queues a replay for each event whose latest attempt to this webhook failed and that was never delivered, taken from the 50 most recent such attempts. Test sends are skipped. Each replay is sent like a single replay: current URL and secret, a new `x-kaneo-delivery` ID, the usual retry rules. The webhook must be active. At most 10 requests per webhook in a 10-minute window; more answer 429. Records a `webhook.replay_requested` event with the count. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ queuedCount: z.number() }),
+  response: z.object({
+    queuedCount: z.number().openapi({
+      description:
+        "Number of events queued for replay, from 0 to 50. 0 when no failed delivery needs a replay.",
+      example: 3,
+    }),
+  }),
   responseDescription: "Number of failed events re-queued",
-  errors: { ...errors, 409: "Webhook is disabled" },
+  errors: {
+    ...errors,
+    409: "The webhook is disabled; enable it before replaying",
+  },
   event: ({ params }, result) => ({
     type: "webhook.replay_requested",
     entityType: "webhook",
@@ -607,49 +812,173 @@ const INTERNAL_EVENT_TYPES = [
   "request_link.revoked",
 ] as const;
 
+const numericCursor = z
+  .string()
+  .max(19)
+  .regex(/^\d+$/)
+  .transform(BigInt)
+  .pipe(z.bigint().min(0n).max(9223372036854775807n));
+
+async function filterVisibleOutboxEvents<
+  T extends { entityType: string; entityId: string; payload: unknown },
+>(db: Database, page: T[]): Promise<T[]> {
+  const commentIds = page
+    .filter((row) => row.entityType === "comment")
+    .flatMap((row) => {
+      const p = flexibleToTypeIdSchema("post_comment").safeParse(row.entityId);
+      return p.success ? [p.data] : [];
+    });
+  const privateCommentIds = commentIds.length
+    ? new Set(
+        (
+          await db
+            .select({ id: postComments.id })
+            .from(postComments)
+            .where(
+              and(
+                inArray(postComments.id, commentIds),
+                eq(postComments.isPrivate, true),
+              ),
+            )
+        ).map((c) => String(c.id)),
+      )
+    : new Set<string>();
+  const convIdOf = (row: T) =>
+    row.entityType === "conversation"
+      ? row.entityId
+      : typeof (row.payload as Record<string, unknown> | null)
+            ?.conversationId === "string"
+        ? String((row.payload as Record<string, unknown>).conversationId)
+        : null;
+  const conversationIds = page.flatMap((row) => {
+    const rawId = convIdOf(row);
+    const p = rawId
+      ? flexibleToTypeIdSchema("conversation").safeParse(rawId)
+      : null;
+    return p?.success ? [p.data] : [];
+  });
+  const privateConversationIds = conversationIds.length
+    ? new Set(
+        (
+          await db
+            .select({ id: conversations.id })
+            .from(conversations)
+            .where(
+              and(
+                inArray(conversations.id, conversationIds),
+                eq(conversations.visibility, "private"),
+              ),
+            )
+        ).map((c) => String(c.id)),
+      )
+    : new Set<string>();
+  return page.filter((row) => {
+    if (row.entityType === "comment" && privateCommentIds.has(row.entityId))
+      return false;
+    const convId = convIdOf(row);
+    return !(convId && privateConversationIds.has(convId));
+  });
+}
+
 const listEvents = defineQuillsRoute({
   method: "get",
   path: "/events",
   operationId: "listQuillsEvents",
-  summary: "List workspace outbox events for cursor-based replay (#330)",
+  summary: "List workspace outbox events for cursor-based replay (#297, #330)",
   description:
-    "Lets webhook consumers catch up after downtime by polling deliverable non-private events strictly after a timestamp (`since`) or numeric cursor (`afterId`).",
+    "Lists the workspace's recorded events in the order they were recorded, so a consumer can catch up after downtime by polling strictly after a per-workspace `seq` integer (`since=<seq>`), timestamp (`since=<ISO>`), or legacy `afterId`. Internal event types (such as internal notes, `webhook.failing`, `webhook.secret_rotated` and `notification.digest_sent`), events recorded as not deliverable and events about private comments are left out. Requires the `manage_settings` permission.",
   action: "manage_settings",
   query: z.object({
-    since: z.iso.datetime().max(64).optional(),
-    afterId: z
-      .string()
-      .max(19)
-      .regex(/^\d+$/)
-      .transform(BigInt)
-      .pipe(z.bigint().min(0n).max(9223372036854775807n))
-      .optional(),
-    type: z.string().min(1).max(100).optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+    since: z
+      .union([numericCursor, z.iso.datetime().max(64)])
+      .optional()
+      .openapi({
+        description:
+          "Only events strictly after this per-workspace sequence integer (`seq`) or ISO 8601 UTC timestamp.",
+        example: "18234",
+      }),
+    afterId: numericCursor.optional().openapi({
+      description:
+        "Only events after this cursor: a decimal string, as returned in `cursor` or `nextCursor`. Omit to start from the oldest event.",
+      example: "18234",
+    }),
+    type: z.string().min(1).max(100).optional().openapi({
+      description: "Only events of this exact type.",
+      example: "post.status_changed",
+    }),
+    limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+      description:
+        "Maximum number of events to return, from 1 to 100. Defaults to 50.",
+      example: 50,
+    }),
   }),
   response: z.object({
-    events: z.array(
-      z.object({
-        cursor: z.string(),
-        id: z.string(),
-        type: z.string(),
-        entityType: z.string(),
-        entityId: z.string(),
-        payload: eventPayload,
-        occurredAt: z.string(),
-      }),
-    ),
-    nextCursor: z.string().nullable(),
+    events: z
+      .array(
+        z
+          .object({
+            cursor: z.string().openapi({
+              description:
+                "Position of the event in the workspace's event log, as a decimal string. Pass it as `afterId` to read the events after it.",
+              example: "18234",
+            }),
+            seq: z.string().nullable().openapi({
+              description:
+                "Monotonic per-workspace sequence number for cursor replay, as a decimal string. Pass it as `since` to read events after it.",
+              example: "42",
+            }),
+            id: z.string().openapi({
+              description:
+                "Event ID, the same `id` that webhook deliveries of this event carry.",
+              example: "evt_01m8rzadndf21vwmg1q6myz3ar",
+            }),
+            type: z.string().openapi({
+              description: "Event type.",
+              example: "post.status_changed",
+            }),
+            entityType: z.string().openapi({
+              description: "Kind of record the event is about.",
+              example: "post",
+            }),
+            entityId: z.string().openapi({
+              description: "ID of the record the event is about.",
+              example: "post_01m8rz8mp3eshrhd1nt2x5sfqm",
+            }),
+            payload: eventPayload,
+            occurredAt: z.string().openapi({
+              description: "Time the event occurred, in ISO 8601 UTC.",
+              example: "2026-03-14T09:26:53.000Z",
+            }),
+          })
+          .openapi({ description: "A recorded workspace event." }),
+      )
+      .openapi({ description: "One page of events, oldest first." }),
+    nextCursor: z.string().nullable().openapi({
+      description:
+        "Cursor to pass as `afterId` for the next page. Null when there are no more events.",
+      example: "18284",
+    }),
+    nextSeq: z.string().nullable().openapi({
+      description:
+        "Sequence cursor to pass as `since` for the next page. Null when no sequence-numbered events remain.",
+      example: "92",
+    }),
   }),
   responseDescription: "Chronological page of outbox events",
   errors: { 403: errors[403] },
   handler: async ({ db, query }) => {
+    const bySeq = typeof query.since === "bigint";
     const conditions = [
       sql`coalesce(${eventsTable.context}->>'deliver', 'true') = 'true'`,
+      sql`coalesce(${eventsTable.context}->>'private', 'false') <> 'true'`,
+      sql`coalesce(${eventsTable.payload}->>'visibility', 'shared') <> 'private'`,
       notInArray(eventsTable.type, [...INTERNAL_EVENT_TYPES]),
     ];
-    if (query.since) {
-      conditions.push(gte(eventsTable.occurredAt, new Date(query.since)));
+    if (bySeq) {
+      conditions.push(sql`${eventsTable.seq} IS NOT NULL`);
+      conditions.push(gt(eventsTable.seq, query.since as bigint));
+    } else if (typeof query.since === "string") {
+      conditions.push(gt(eventsTable.occurredAt, new Date(query.since)));
     }
     if (query.afterId !== undefined) {
       conditions.push(gt(eventsTable.id, query.afterId));
@@ -660,6 +989,7 @@ const listEvents = defineQuillsRoute({
     const rows = await db
       .select({
         id: eventsTable.id,
+        seq: eventsTable.seq,
         eventId: eventsTable.eventId,
         type: eventsTable.type,
         entityType: eventsTable.entityType,
@@ -669,40 +999,16 @@ const listEvents = defineQuillsRoute({
       })
       .from(eventsTable)
       .where(and(...conditions))
-      .orderBy(asc(eventsTable.id))
+      .orderBy(bySeq ? asc(eventsTable.seq) : asc(eventsTable.id))
       .limit(query.limit + 1);
     const page = rows.slice(0, query.limit);
     const hasMore = rows.length > query.limit;
-    const commentIds = page
-      .filter((row) => row.entityType === "comment")
-      .flatMap((row) => {
-        const parsed = flexibleToTypeIdSchema("post_comment").safeParse(
-          row.entityId,
-        );
-        return parsed.success ? [parsed.data] : [];
-      });
-    const privateCommentIds = commentIds.length
-      ? new Set(
-          (
-            await db
-              .select({ id: postComments.id })
-              .from(postComments)
-              .where(
-                and(
-                  inArray(postComments.id, commentIds),
-                  eq(postComments.isPrivate, true),
-                ),
-              )
-          ).map((c) => String(c.id)),
-        )
-      : new Set<string>();
-    const visible = page.filter(
-      (row) =>
-        !(row.entityType === "comment" && privateCommentIds.has(row.entityId)),
-    );
+    const visible = await filterVisibleOutboxEvents(db, page);
+    const tail = page.at(-1);
     return {
       events: visible.map((row) => ({
         cursor: String(row.id),
+        seq: row.seq !== null ? String(row.seq) : null,
         id: row.eventId,
         type: row.type,
         entityType: row.entityType,
@@ -710,7 +1016,11 @@ const listEvents = defineQuillsRoute({
         payload: eventPayload.parse(row.payload ?? {}),
         occurredAt: row.occurredAt.toISOString(),
       })),
-      nextCursor: hasMore && page.length > 0 ? String(page.at(-1)!.id) : null,
+      nextCursor: hasMore && tail ? String(tail.id) : null,
+      nextSeq:
+        hasMore && tail?.seq !== null && tail?.seq !== undefined
+          ? String(tail.seq)
+          : null,
     };
   },
 });

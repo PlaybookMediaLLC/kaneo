@@ -2,7 +2,7 @@
   "name": "@quills/widget",
   "version": "0.1.6",
   "license": "MIT",
-  "description": "Official SDK for the Quills feedback widget. Embed Quills in your app.",
+  "description": "Official SDK for the Albus feedback widget. Embed Albus in your app.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

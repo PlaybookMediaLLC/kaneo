@@ -23,19 +23,64 @@ import { findMessage } from "./message-model";
 // runs in `call`, with no transaction open.
 
 const conflict = (message: string) => new HTTPException(409, { message });
-const status = z.object({
-  connected: z.boolean(),
-  status: z.string().nullable(),
-  inboxEnabled: z.boolean(),
-  hasToken: z.boolean(),
-  webhookReady: z.boolean(),
-  repo: z.string().nullable(),
-  username: z.string().nullable(),
-  lastError: z.string().nullable(),
-  lastErrorAt: z.string().nullable(),
-  lastOutboundAt: z.string().nullable(),
-  lastInboundAt: z.string().nullable(),
-});
+const status = z
+  .object({
+    connected: z.boolean().openapi({
+      description: "Whether the GitHub connection is `active` or `paused`.",
+      example: true,
+    }),
+    status: z.string().nullable().openapi({
+      description:
+        "Status of the GitHub connection, such as `active` or `paused`. Null when GitHub was never connected.",
+      example: "active",
+    }),
+    inboxEnabled: z.boolean().openapi({
+      description:
+        "Whether the GitHub inbox channel is on, so issues and comments arrive as conversations and teammate replies post as issue comments.",
+      example: true,
+    }),
+    hasToken: z.boolean().openapi({
+      description:
+        "Whether a GitHub access token is stored. The token itself is never returned.",
+      example: true,
+    }),
+    webhookReady: z.boolean().openapi({
+      description:
+        "Whether status sync has an active repository webhook that the inbox can use.",
+      example: true,
+    }),
+    repo: z.string().nullable().openapi({
+      description:
+        "Repository of the status-sync webhook, as `owner/name`. Null while `webhookReady` is false.",
+      example: "acme/website",
+    }),
+    username: z.string().nullable().openapi({
+      description: "GitHub login of the connected account. Null when unknown.",
+      example: "acme-support",
+    }),
+    lastError: z.string().nullable().openapi({
+      description:
+        "Last error of the GitHub connection, such as a failed webhook update. When the inbox is on but no token is stored, a reminder to connect GitHub. Null when there is none.",
+      example:
+        "The webhook update failed. Check the repository webhook in GitHub.",
+    }),
+    lastErrorAt: z.string().nullable().openapi({
+      description:
+        "Time of the last error, in ISO 8601 UTC. Null when none is recorded.",
+      example: "2026-03-14T09:26:53.000Z",
+    }),
+    lastOutboundAt: z.string().nullable().openapi({
+      description:
+        "Time the connection last sent something to GitHub, in ISO 8601 UTC. Null when it never has.",
+      example: "2026-03-14T09:20:11.000Z",
+    }),
+    lastInboundAt: z.string().nullable().openapi({
+      description:
+        "Time the connection last received something from GitHub, in ISO 8601 UTC. Null when it never has.",
+      example: "2026-03-14T09:18:42.000Z",
+    }),
+  })
+  .openapi({ description: "Status of the GitHub inbox channel." });
 type Sync = { target?: unknown; hookId?: unknown; state?: unknown };
 
 async function read(db: Database) {
@@ -106,7 +151,7 @@ const getStatus = defineQuillsRoute({
   operationId: "getQuillsGitHubChannelStatus",
   summary: "Get the GitHub inbox channel status",
   description:
-    "The connection, whether the inbox is on, and its last errors. `hasToken` says whether a token is stored; the token is never returned.",
+    "Returns the GitHub connection's state, whether the GitHub inbox channel is on, the status-sync webhook it relies on, and the connection's last error and activity times. `hasToken` says whether a token is stored; the token is never returned. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: status,
   responseDescription: "The GitHub channel status",
@@ -120,14 +165,25 @@ const setInbox = defineQuillsRoute({
   operationId: "setQuillsGitHubInboxEnabled",
   summary: "Turn the GitHub inbox channel on or off",
   description:
-    "The inbox uses the status-sync webhook of the GitHub connection: turn status sync on first. The webhook's events change in GitHub; when that fails the switch still changes and `lastError` says so.",
+    "Turns the GitHub inbox channel on or off. The inbox uses the status-sync webhook of the GitHub connection, so turning it on needs an active (not paused) connection with a token and status sync on for a repository. Turning it on gives the channel to the workspace's default team, restoring the team's earlier GitHub channel with its issue threads when there is one; turning it off removes the channel. The server also changes the repository webhook's events in GitHub (`issues` and `issue_comment` when on, `issues` only when off); when that call fails the switch still changes and `lastError` says so, and a successful call clears `lastError`. Setting the current state changes nothing (`changed: false`). Requires the `manage_settings` permission. Records a `github_inbox.settings_updated` event when something changed.",
   action: "manage_settings",
-  body: z.object({ enabled: z.boolean() }),
-  response: status.extend({ changed: z.boolean() }),
-  responseDescription: "The GitHub channel status",
+  body: z.object({
+    enabled: z.boolean().openapi({
+      description: "Whether the GitHub inbox channel should be on.",
+      example: true,
+    }),
+  }),
+  response: status.extend({
+    changed: z.boolean().openapi({
+      description:
+        "Whether the request turned the channel on or off. False when it was already in the requested state.",
+      example: true,
+    }),
+  }),
+  responseDescription: "The GitHub channel status after the change",
   allowKeys: ["hasToken"],
   errors: {
-    409: "GitHub is not connected, status sync is off, or no default team exists",
+    409: "Turning the channel on needs GitHub connected and not paused, status sync on for a repository, and a default team; the message says which is missing",
   },
   event: ({ body }, result) =>
     result.changed && {
@@ -251,18 +307,33 @@ const retry = defineQuillsRoute({
   operationId: "retryQuillsGitHubAgentMessage",
   summary: "Send a failed reply to GitHub again",
   description:
-    "For a teammate reply on a GitHub conversation whose delivery failed, or is still pending after ten minutes. The worker first looks for the comment on the issue, so a reply that reached GitHub is not posted twice.",
+    "Queues a teammate's reply on a GitHub conversation for delivery as an issue comment again, when its delivery failed or has been pending for more than ten minutes. Sets the reply's delivery status back to `pending`. The worker first lists the issue's comments and marks the reply sent when one already carries it, so a reply that reached GitHub isn't posted twice. Requires the `update` permission. Records a `github_inbox.message_retried` event, which queues the delivery.",
   action: "update",
-  params: z.object({ messageId: flexibleToTypeIdSchema("conversation_msg") }),
+  params: z.object({
+    messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+      description:
+        "ID of the teammate's reply to send again. Accepts the TypeID or its UUID.",
+      example: "conversation_msg_01m8rzdgxqecrb411rt5pxq1s4",
+    }),
+  }),
   response: z.object({
-    messageId: z.string(),
-    conversationId: z.string(),
-    status: z.literal("pending"),
+    messageId: z.string().openapi({
+      description: "ID of the queued reply (TypeID).",
+      example: "conversation_msg_01m8rzdgxqecrb411rt5pxq1s4",
+    }),
+    conversationId: z.string().openapi({
+      description: "ID of the reply's conversation (TypeID).",
+      example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
+    }),
+    status: z.literal("pending").openapi({
+      description: "New delivery status. Always `pending`.",
+      example: "pending",
+    }),
   }),
   responseDescription: "The reply is queued for delivery",
   errors: {
-    404: "Message not found",
-    409: "The reply was sent, or it is still being sent",
+    404: "The message doesn't exist, or isn't a teammate's customer-visible reply on a GitHub conversation",
+    409: "The reply is already on GitHub, or its delivery hasn't failed and hasn't been pending for more than ten minutes",
   },
   event: ({ params }, result) => ({
     type: "github_inbox.message_retried",

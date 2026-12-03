@@ -40,6 +40,10 @@ import mcpRoutes, { mcpWellKnownRoutes } from "./mcp";
 import { migrateColumns } from "./migrations/column-migration";
 import { createRoute, z } from "./openapi";
 import {
+  referenceIntroduction,
+  withReferenceNavigation,
+} from "./openapi-reference";
+import {
   loadConfiguredPlugins,
   PluginLoadError,
   startPluginEventBridge,
@@ -286,9 +290,7 @@ export function createApp() {
       info: {
         title: brandText("Kaneo API"),
         version: "1.0.0",
-        description: brandText(
-          "Kaneo Project Management API - Manage projects, tasks, labels, and more",
-        ),
+        description: referenceIntroduction,
       },
       servers: [
         {
@@ -343,7 +345,7 @@ export function createApp() {
       }
     }
 
-    const body = JSON.stringify(document);
+    const body = JSON.stringify(withReferenceNavigation(document));
     const etag = `"${createHash("sha256").update(body).digest("base64url").slice(0, 16)}"`;
     cachedOpenApi = { body, etag };
     return serveOpenApi(c, cachedOpenApi);

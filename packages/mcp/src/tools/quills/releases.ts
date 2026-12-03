@@ -18,7 +18,7 @@ function registerListReleasesTool({
     {
       ...readOnly,
       description:
-        "List verified Quills releases and their draft/approved/shipped status. Filter by status or exact version.",
+        "List verified Albus releases and their draft/approved/shipped status. Filter by status or exact version.",
       inputSchema: z.object({
         workspaceId,
         status: z.enum(["draft", "approved", "shipped"]).optional(),

@@ -6,11 +6,7 @@ import {
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
-import {
-  conversationParams,
-  errors,
-  findConversation,
-} from "./conversation-model";
+import { conversationParams, findConversation } from "./conversation-model";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 
 // The customer ticket that shares a conversation's thread (the 1:1 pair in
@@ -22,26 +18,54 @@ const getTicketLink = defineQuillsRoute({
   operationId: "getQuillsConversationTicketLink",
   summary: "Get the customer ticket of a conversation",
   description:
-    "The customer ticket paired with the conversation, or null. A deleted ticket is null.",
+    "Returns a summary of the customer ticket paired with the conversation (the ticket that shares its thread), or null when there is none or it was deleted. Tickets merely opened from the conversation aren't returned. Callers without the `update` permission who belong to teams only reach conversations assigned to those teams. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   params: conversationParams,
   response: z.object({
     ticket: z
       .object({
-        id: z.string(),
-        number: z.number(),
-        reference: z.string(),
-        title: z.string(),
-        status: z.object({
-          name: z.string(),
-          category: z.enum(ticketStatuses.category.enumValues),
+        id: z.string().openapi({
+          description: "Ticket ID (TypeID).",
+          example: "ticket_01m8rxs1h9fk3s7qpjpm85d8v4",
         }),
+        number: z.number().openapi({
+          description: "Sequential ticket number within the workspace.",
+          example: 1042,
+        }),
+        reference: z.string().openapi({
+          description: "The number prefixed with `#`.",
+          example: "#1042",
+        }),
+        title: z.string().openapi({
+          description: "Ticket title.",
+          example: "Refund for duplicate charge on invoice INV-2291",
+        }),
+        status: z
+          .object({
+            name: z.string().openapi({
+              description: "Name of the ticket's current status.",
+              example: "Waiting on engineering",
+            }),
+            category: z.enum(ticketStatuses.category.enumValues).openapi({
+              description:
+                "Category of the status. `open`: waiting on the team; `pending`: waiting on someone else; `closed`: done.",
+              example: "pending",
+            }),
+          })
+          .openapi({ description: "Current status of the ticket." }),
       })
-      .nullable(),
+      .nullable()
+      .openapi({
+        description:
+          "The paired customer ticket. Null when the conversation has none or it was deleted.",
+      }),
   }),
   responseDescription: "The paired customer ticket",
-  errors,
+  errors: {
+    404: "Conversation not found or hidden from the caller",
+    409: "Not returned by this route",
+  },
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,

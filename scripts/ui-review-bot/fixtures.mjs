@@ -1,5 +1,6 @@
 import { WORKSPACE_CAPABILITY_NAMES } from "../../packages/permissions/src/capabilities.ts";
 import { intercept } from "@kaneo/browser-test";
+import { avatar } from "./avatars.mjs";
 const date = "2026-09-01T10:00:00.000Z";
 const user = {
   id: "ui-review-user",
@@ -7,7 +8,7 @@ const user = {
   email: "alex@example.test",
   emailVerified: true,
   isAnonymous: false,
-  image: null,
+  image: avatar("Alex Morgan"),
   locale: "en-US",
   createdAt: date,
   updatedAt: date,
@@ -62,7 +63,7 @@ const task = {
   userId: user.id,
   assigneeId: user.id,
   assigneeName: user.name,
-  assigneeImage: null,
+  assigneeImage: user.image,
   labels: [],
   externalLinks: [],
   customFieldValues: [],
@@ -228,11 +229,13 @@ export function fixture(url, method) {
           id: user.id,
           name: user.name,
           email: user.email,
-          image: null,
+          image: user.image,
           role: "owner",
         },
       ];
     if (p === "/api/task/assigned") return { tasks: [], total: 0 };
+    // The plugin host is asked on every workspace page; captures run with none installed.
+    if (p === "/api/plugins") return { plugins: [] };
     if (p === "/api/admin/access") return { permissions: [] };
     if (p === "/api/user/sessions")
       return {

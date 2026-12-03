@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { isTypeId } from "@kaneo/ids";
-import { apiRouter, nullableResponseTimestamp, z } from "../../openapi";
+import { apiRouter, z } from "../../openapi";
 import { boards } from "../../database/quills/schema/boards";
 import { changelogEntries } from "../../database/quills/schema/changelog";
 import { helpCenterArticles } from "../../database/quills/schema/kb";
@@ -31,51 +31,13 @@ import { preview } from "./conversation-model";
 import { requireSurface, type Customer } from "./customer/model";
 import { mine } from "./customer/tickets";
 import { stageLabels } from "./ticket-view";
+import { response } from "./embeds-schema";
 
 // Embed previews for customers: a card for a post, a changelog entry, a help-center article or a
 // ticket that rich text or a message embeds. Each kind reuses the customer read rule of its own
 // routes, so a card never shows what the caller could not open. A record the caller may not see,
 // or that does not exist, answers { unavailable: true } and names nothing.
 
-const card = z.object({
-  title: z.string(),
-  url: z.string().nullable(),
-});
-const response = z.object({
-  unavailable: z.boolean(),
-  post: card
-    .extend({
-      postId: z.string(),
-      excerpt: z.string().nullable(),
-      voteCount: z.number(),
-      statusName: z.string().nullable(),
-      statusColor: z.string().nullable(),
-      boardName: z.string(),
-      boardSlug: z.string(),
-      createdAt: nullableResponseTimestamp,
-    })
-    .nullable(),
-  changelog: card
-    .extend({ entryId: z.string(), publishedAt: nullableResponseTimestamp })
-    .nullable(),
-  article: card
-    .extend({
-      articleId: z.string(),
-      slug: z.string(),
-      excerpt: z.string().nullable(),
-      categorySlug: z.string(),
-    })
-    .nullable(),
-  ticket: card
-    .extend({
-      ticketId: z.string(),
-      conversationId: z.string().nullable(),
-      reference: z.string(),
-      stageLabel: z.string().nullable(),
-      createdAt: nullableResponseTimestamp,
-    })
-    .nullable(),
-});
 type Preview = z.input<typeof response>;
 type Cards = Omit<Preview, "unavailable">;
 type Link = (path: string) => string;
@@ -253,23 +215,31 @@ export const embedRoutes = (audience: Customer) =>
           ? "getQuillsWidgetEmbedPreview"
           : "getQuillsEmbedPreview",
       summary: `Get an embed preview card for the ${title(audience).toLowerCase()}`,
-      description:
-        "`id` is the post, changelog entry or ticket ID, or the article slug (visible ASCII). A record the caller may not see, or that does not exist, answers unavailable: true. A ticket shows only to its requester.",
+      description: `Returns a preview card for a record that rich text or a message embeds: a feedback post, a changelog entry, a help-center article or a ticket. Each kind follows the read rule of its own customer routes, so a card never shows what the caller couldn't open: a post the caller can see on the portal, a published changelog entry the caller may read, an article of the help center while it's open to the caller, or the caller's own customer ticket while the tickets tab is on. A record that is missing or hidden from the caller answers \`unavailable: true\` and names nothing. The card sits under the key named by \`kind\`; the other cards are null. ${audience === "widget" ? "Needs a widget session (an anonymous one works)" : "Sign-in is optional"}. Answers 404 while the ${audience === "widget" ? "widget" : "portal"} is off, and 403 for a blocked account or when the portal is private and ${audience === "widget" ? "the visitor isn't identified" : "the caller has no access"}.`,
       action: "read",
       query: z.object({
-        kind: z.enum(["post", "changelog", "article", "ticket"]),
+        kind: z.enum(["post", "changelog", "article", "ticket"]).openapi({
+          description:
+            "Kind of record to preview. `post`: a feedback post. `changelog`: a changelog entry. `article`: a help-center article. `ticket`: one of the caller's own tickets.",
+          example: "post",
+        }),
         // IDs and slugs are visible ASCII; a NUL byte would fail as a PostgreSQL text parameter.
         id: z
           .string()
           .min(1)
           .max(200)
-          .regex(/^[\x21-\x7e]+$/),
+          .regex(/^[\x21-\x7e]+$/)
+          .openapi({
+            description:
+              "TypeID of the post, changelog entry or ticket, or the slug of the article. Visible ASCII characters only, 1 to 200.",
+            example: "post_01m8rzgvbkeh787gg7n4dxh1eg",
+          }),
       }),
       response,
       responseDescription: "The card, or unavailable",
       errors: {
-        403: "Blocked account or no portal access",
-        404: `${title(audience)} not found`,
+        403: "Blocked account, or a private portal that the caller can't access",
+        404: `${title(audience)} not found or off`,
       },
       handler: async ({ db, caller, query, workspaceId }) => {
         // The surface gates first: the portal or widget switch and the private portal answer 404 or 403.

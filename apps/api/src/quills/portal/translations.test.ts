@@ -106,7 +106,7 @@ describe("the translation cache language", () => {
   });
 });
 
-describe.skipIf(!url)("Quills portal translations", () => {
+describe.skipIf(!url)("Albus portal translations", () => {
   let s: Scene;
   beforeAll(async () => {
     pool = new Pool({ connectionString: url, max: 5 });

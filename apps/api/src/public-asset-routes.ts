@@ -58,19 +58,32 @@ export function registerPublicAssetRoutes(
       tags: ["Assets"],
       summary: "Download asset",
       description:
-        "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment.",
+        "Downloads an uploaded asset. An asset uploaded to a description in a public project can be read without signing in, unless its workspace is archived. Any other asset needs a session cookie, bearer token or API key of a workspace member who can access the asset's project and holds the `task:read` workspace permission. A staged upload, made while a task is being created and not yet attached to it, can only be read by the user who uploaded it, who needs `task:create` instead. PNG, JPEG, GIF, WebP, AVIF, APNG, HEIC and HEIF images are served inline with their type; everything else is served as an `application/octet-stream` attachment. Public assets may be cached for 5 minutes, others privately for 2 minutes.",
       security: [],
-      request: { params: z.object({ id: z.string() }) },
+      request: {
+        params: z.object({
+          id: z.string().openapi({
+            description: "ID of the asset.",
+            example: "yodwh0iimi26g59fib7eqzer",
+          }),
+        }),
+      },
       responses: {
         200: {
-          description: "The requested asset binary stream",
+          description:
+            "The asset's bytes, with `Content-Disposition` carrying its original file name",
           content: { "*/*": { schema: { type: "string", format: "binary" } } },
         },
         304: { description: "Not modified" },
-        403: errorResponse(
-          "Staged upload owned by another user, or no access to the asset's project",
+        401: errorResponse(
+          "The asset is not public and the request is not signed in",
         ),
-        404: errorResponse("Asset not found"),
+        403: errorResponse(
+          "Staged upload owned by another user, no access to the asset's project, missing the `task:read` permission (`task:create` for a staged upload), an API key that is not valid for the workspace, or the workspace is archived (code `WORKSPACE_ARCHIVED`)",
+        ),
+        404: errorResponse(
+          "Asset not found, the caller is not a member of its workspace, the public asset's workspace is archived, or the stored file is missing",
+        ),
         429: rateLimitResponse,
       },
     }),
@@ -150,18 +163,32 @@ export function registerPublicAssetRoutes(
       tags: ["User"],
       summary: "Download avatar",
       description:
-        "Download a user avatar by its avatar ID. Public, immutable, and cache-friendly: the id changes whenever the avatar is replaced.",
+        "Downloads a user avatar by its avatar ID. Public, immutable, and cache-friendly: the ID changes whenever the avatar is replaced, so responses may be cached for a year. Send the returned `ETag` in `If-None-Match` to get a 304.",
       security: [],
-      request: { params: z.object({ id: z.string() }) },
+      request: {
+        params: z.object({
+          id: z.string().openapi({
+            description:
+              "ID of the avatar, the last part of the URL returned by `uploadUserAvatar`. Not the user ID.",
+            example: "yodwh0iimi26g59fib7eqzer",
+          }),
+        }),
+      },
       responses: {
         200: {
-          description: "The avatar image",
+          description:
+            "The avatar image, as PNG, JPEG or WebP, in the type it was uploaded with",
           content: {
             "image/*": { schema: { type: "string", format: "binary" } },
           },
         },
-        304: { description: "Not modified" },
-        404: errorResponse("Avatar not found"),
+        304: {
+          description:
+            "Not modified: `If-None-Match` matches the avatar's ETag",
+        },
+        404: errorResponse(
+          "Avatar not found, for example because it was replaced or removed",
+        ),
       },
     }),
     async (c) => {

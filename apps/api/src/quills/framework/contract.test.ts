@@ -34,6 +34,8 @@ import * as privacyFixtures from "../privacy/index.fixture";
 import * as releaseFixtures from "../releases/index.fixture";
 import * as agentIntakeFixtures from "../agent-intake/routes.fixture";
 import * as shareFixtures from "../shares.fixture";
+import * as workItemLinkFixtures from "../links/index.fixture";
+import * as mailboxFixtures from "../mailboxes/index.fixture";
 import {
   checkRoute,
   contractApp,
@@ -76,15 +78,19 @@ vi.spyOn(S3Client.prototype, "send").mockImplementation((async (
 ) => {
   if (!(command instanceof GetObjectCommand))
     throw new Error("Unexpected storage call");
-  // A PDF upload (assistant documents) must parse.
+  const key = command.input.Key ?? "";
   return {
     Body: Readable.from([
-      command.input.Key?.endsWith(".pdf")
+      key.endsWith(".pdf")
         ? Buffer.from(samplePdf("Refunds take 5 business days."))
-        : Buffer.from([
-            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
-            0x0d,
-          ]),
+        : key.endsWith(".eml")
+          ? Buffer.from(
+              "From: vip@client.test\r\nTo: support@acme.test\r\nSubject: Private Thread\r\nMessage-ID: <reproc@client.test>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nReprocessed body",
+            )
+          : Buffer.from([
+              0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
+              0x0d,
+            ]),
     ]),
   };
 }) as never);
@@ -121,6 +127,8 @@ const fixtures: Record<string, Fixture> = {
   ...releaseFixtures,
   ...agentIntakeFixtures,
   ...shareFixtures,
+  ...workItemLinkFixtures,
+  ...mailboxFixtures,
 };
 const app = contractApp(quillsRouter, publicRouter);
 // CI runs the routes in shards ("2/3"). Each fingerprint hashes every row that earlier routes seeded.
@@ -130,7 +138,7 @@ if (!(Number.isInteger(shard) && shard >= 1 && shard <= shards))
   throw new Error(`QUILLS_CONTRACT_SHARD must be i/n, got ${shardSpec}`);
 const routes = [...registry.keys()].filter((_, i) => i % shards === shard - 1);
 
-describe.skipIf(!url)("Quills route contract", () => {
+describe.skipIf(!url)("Albus route contract", () => {
   beforeAll(async () => {
     // Presigning is local; these values never reach a network.
     vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9");
@@ -138,6 +146,10 @@ describe.skipIf(!url)("Quills route contract", () => {
     vi.stubEnv("S3_ACCESS_KEY_ID", "contract");
     vi.stubEnv("S3_SECRET_ACCESS_KEY", "contract-secret");
     vi.stubEnv("S3_KEY_PREFIX", "");
+    vi.stubEnv(
+      "MAILBOX_CREDENTIAL_ENCRYPTION_KEY",
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    );
     pool = new Pool({ connectionString: url, max: 5 });
     await startContract(pool, url!);
   }, 120000);
@@ -147,7 +159,7 @@ describe.skipIf(!url)("Quills route contract", () => {
     await stopContract();
   }, 120000);
 
-  it("mounts every Quills route through defineQuillsRoute", () => {
+  it("mounts every Albus route through defineQuillsRoute", () => {
     expect(registry.size).toBeGreaterThan(0);
     expect(unregisteredRoutes(app)).toEqual([]);
   });

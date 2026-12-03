@@ -19,7 +19,11 @@ export const apiErrorSchema = z
               "Dotted path to the invalid input, prefixed with the request part (body, query, params, header).",
             example: "body.title",
           }),
-          message: z.string().openapi({ example: "Required" }),
+          message: z.string().openapi({
+            description:
+              "English description of this issue. Show it to people; branch on code instead.",
+            example: "Too small: expected string to have >=1 characters",
+          }),
           code: z.string().optional().openapi({
             description:
               "The validator's issue code, such as too_small, too_big, invalid_format or invalid_type. Translate from it rather than from message.",
@@ -55,4 +59,20 @@ export const apiErrorSchema = z
         example: ["task:update"],
       }),
   })
-  .openapi("ApiError");
+  .openapi("ApiError", {
+    description:
+      "The body of every error response. Branch on code, not on message. New fields may be added.",
+    example: {
+      message: "title: Too small: expected string to have >=1 characters",
+      code: "VALIDATION_ERROR",
+      issues: [
+        {
+          path: "body.title",
+          message: "Too small: expected string to have >=1 characters",
+          code: "too_small",
+          origin: "string",
+          minimum: 1,
+        },
+      ],
+    },
+  });

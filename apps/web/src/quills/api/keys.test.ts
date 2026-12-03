@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vite-plus/test";
 import { quillsKey, quillsOperationKey } from "./keys";
 
-describe("Quills keys", () => {
+describe("Albus keys", () => {
   it("scopes data to workspace and viewer", () => {
     expect(
       quillsKey("workspace_1", { kind: "user", id: "user_1" }, "posts", "list"),

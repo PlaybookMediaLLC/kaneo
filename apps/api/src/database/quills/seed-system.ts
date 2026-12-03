@@ -23,8 +23,7 @@ export async function seedSystemData(db: Database): Promise<void> {
       sql`SELECT nullif(current_setting('quills.workspace_id', true), '') AS "workspaceId"`,
     )
   ).rows[0]?.workspaceId;
-  if (!scope)
-    throw new Error("Quills seeding requires a workspace transaction");
+  if (!scope) throw new Error("Albus seeding requires a workspace transaction");
   // Startup reconciliation and lazy initialization share the same workspace lock.
   await db.execute(
     sql`SELECT pg_advisory_xact_lock(48204, hashtext(${scope}))`,

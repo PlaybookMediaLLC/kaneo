@@ -13,46 +13,128 @@ import { realConversation } from "../support/conversation-model";
 import { resolveAllowedTeamIds } from "../support/team-scope";
 import { testRequester } from "../support/ticket-list";
 
+const resolvedCountDescription =
+  "Items created in the window that were resolved at least once: resolved now, or reopened after a resolution";
+const reopenRateDescription =
+  "`reopenedCount` as a percentage of `resolvedCount`, rounded to one decimal place. 0 when nothing was resolved.";
+
 const reopenReportSchema = z.object({
-  days: z.number().int(),
-  conversations: z.object({
-    resolvedCount: z.number().int(),
-    reopenedCount: z.number().int(),
-    reopenRatePercent: z.number(),
-    topReopened: z.array(
-      z.object({
-        id: z.string(),
-        subject: z.string().nullable(),
-        reopenedCount: z.number().int(),
-        updatedAt: responseTimestamp.nullable(),
-      }),
-    ),
+  days: z.number().int().openapi({
+    description: "Length of the window in days, as requested",
+    example: 30,
   }),
-  tickets: z.object({
-    resolvedCount: z.number().int(),
-    reopenedCount: z.number().int(),
-    reopenRatePercent: z.number(),
-    topReopened: z.array(
-      z.object({
-        id: z.string(),
-        number: z.number(),
-        title: z.string(),
-        reopenedCount: z.number().int(),
-        updatedAt: responseTimestamp,
+  conversations: z
+    .object({
+      resolvedCount: z.number().int().openapi({
+        description: resolvedCountDescription,
+        example: 120,
       }),
-    ),
-  }),
+      reopenedCount: z.number().int().openapi({
+        description:
+          "Conversations created in the window that were reopened at least once",
+        example: 9,
+      }),
+      reopenRatePercent: z.number().openapi({
+        description: reopenRateDescription,
+        example: 7.5,
+      }),
+      topReopened: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "Conversation ID",
+              example: "conversation_01jd3k8m2q5r7t9v1w3x5y7z9a",
+            }),
+            subject: z.string().nullable().openapi({
+              description: "Conversation subject. Null when it has none.",
+              example: "Invoice shows the wrong plan",
+            }),
+            reopenedCount: z.number().int().openapi({
+              description: "Times the conversation was reopened",
+              example: 3,
+            }),
+            updatedAt: responseTimestamp.nullable().openapi({
+              description:
+                "When the conversation last changed, in ISO 8601 UTC",
+              example: "2026-11-19T16:20:00.000Z",
+            }),
+          }),
+        )
+        .openapi({
+          description:
+            "Up to 10 reopened conversations, most reopens first, then most recently updated",
+        }),
+    })
+    .openapi({
+      description:
+        "Conversations created in the window. Conversations ended as spam and those with test customers are left out.",
+    }),
+  tickets: z
+    .object({
+      resolvedCount: z.number().int().openapi({
+        description: resolvedCountDescription,
+        example: 64,
+      }),
+      reopenedCount: z.number().int().openapi({
+        description:
+          "Tickets created in the window that were reopened at least once",
+        example: 5,
+      }),
+      reopenRatePercent: z.number().openapi({
+        description: reopenRateDescription,
+        example: 7.8,
+      }),
+      topReopened: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "Ticket ID",
+              example: "ticket_01jd3k8m2q5r7t9v1w3x5y7z9b",
+            }),
+            number: z.number().openapi({
+              description: "Ticket number shown to teammates and customers",
+              example: 1042,
+            }),
+            title: z.string().openapi({
+              description: "Ticket title",
+              example: "Webhook deliveries failing",
+            }),
+            reopenedCount: z.number().int().openapi({
+              description: "Times the ticket was reopened",
+              example: 2,
+            }),
+            updatedAt: responseTimestamp.openapi({
+              description: "When the ticket last changed, in ISO 8601 UTC",
+              example: "2026-11-19T16:20:00.000Z",
+            }),
+          }),
+        )
+        .openapi({
+          description:
+            "Up to 10 reopened tickets, most reopens first, then most recently updated",
+        }),
+    })
+    .openapi({
+      description:
+        "Tickets created in the window. Deleted tickets and tickets from test customers are left out.",
+    }),
 });
 
 const getReopenReport = defineQuillsRoute({
   method: "get",
   path: "/reporting/support/reopens",
   operationId: "getQuillsReopenReport",
-  summary: "Get ticket and conversation reopen counts and rates (#311)",
+  summary: "Get ticket and conversation reopen rates",
+  description:
+    "Returns how often resolved conversations and tickets were reopened, for those created in the last `days` days (a rolling window ending now), with the most reopened items. Requires the `quills:read` permission. A caller without `quills:update` who belongs to one or more teams sees only conversations and tickets assigned to those teams; other callers see the whole workspace.",
   action: "read",
   callerActions: true,
   query: z.object({
-    days: z.coerce.number().int().min(1).max(365).default(30),
+    days: z.coerce.number().int().min(1).max(365).default(30).openapi({
+      description:
+        "Window length in days, counted back from now. Only items created in the window count.",
+      example: 30,
+    }),
   }),
   response: reopenReportSchema,
   responseDescription: "Reopen metrics over the requested window",
@@ -79,6 +161,7 @@ const getReopenReport = defineQuillsRoute({
     const convScope = and(
       gt(conversations.createdAt, since),
       realConversation,
+      eq(conversations.visibility, "shared"),
       sql`coalesce(${conversations.endReason}, '') <> 'spam'`,
       convTeamFilter,
     );

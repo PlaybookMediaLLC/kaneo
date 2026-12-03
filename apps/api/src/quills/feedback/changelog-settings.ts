@@ -5,7 +5,16 @@ import { readSettingsKey, writeSettingsKey } from "./settings-json";
 
 // Stored in settings.metadata under this key, as in Quackback's settings.changelog.ts.
 const KEY = "changelogSettings";
-const audience = z.enum(["public", "authenticated"]);
+const audience = z.enum(["public", "authenticated"]).openapi({
+  description:
+    "Who can read the portal changelog. `public`: anyone, signed in or not. `authenticated`: signed-in customers only. Defaults to `public`.",
+});
+const autoSubscribeDescription =
+  "Whether customers identified through the widget are subscribed to the changelog automatically. A customer who unsubscribed is never subscribed again. Defaults to true.";
+const emailsDisabledDescription =
+  "Changelog email preference. It is stored and returned, but it does not stop the shipped notices sent when an entry is published; use `notify` on the entry for that. Defaults to false.";
+const widgetAutoOpenDescription =
+  "The widget opens the newest unread entry on a customer's next visit, once. Off by default.";
 const stored = z
   .object({
     audience,
@@ -18,12 +27,18 @@ const stored = z
 const response = z
   .object({
     audience,
-    collaborationDisabled: z.boolean(),
-    autoSubscribe: z.boolean(),
-    emailsDisabled: z.boolean(),
-    widgetAutoOpen: z.boolean().openapi({
+    collaborationDisabled: z.boolean().openapi({
       description:
-        "The widget opens the newest unread entry on a customer's next visit, once. Off by default.",
+        "Stored collaboration flag. Defaults to false; the update operation does not change it.",
+    }),
+    autoSubscribe: z
+      .boolean()
+      .openapi({ description: autoSubscribeDescription }),
+    emailsDisabled: z.boolean().openapi({
+      description: emailsDisabledDescription,
+    }),
+    widgetAutoOpen: z.boolean().openapi({
+      description: widgetAutoOpenDescription,
     }),
   })
   .openapi("QuillsChangelogSettings");
@@ -49,6 +64,8 @@ const getSettings = defineQuillsRoute({
   path: "/changelog/settings",
   operationId: "getQuillsChangelogSettings",
   summary: "Get changelog settings",
+  description:
+    "Returns the workspace's changelog settings. Settings that were never set, or whose stored value is invalid, read as their defaults. Requires the `quills:read` permission.",
   action: "read",
   response,
   responseDescription: "Changelog settings with defaults applied",
@@ -62,19 +79,30 @@ const updateSettings = defineQuillsRoute({
   operationId: "updateQuillsChangelogSettings",
   summary: "Update changelog settings",
   description:
-    "Changes only the changelog settings key; other workspace settings stay as stored.",
+    "Changes the changelog settings that are sent and keeps the others; send at least one. Other workspace settings are not touched. Requires the `quills:manage_settings` permission. Records a `settings.changelog_updated` event.",
   action: "manage_settings",
   body: z
     .object({
       audience: audience.optional(),
-      autoSubscribe: z.boolean().optional(),
-      emailsDisabled: z.boolean().optional(),
-      widgetAutoOpen: z.boolean().optional(),
+      autoSubscribe: z
+        .boolean()
+        .optional()
+        .openapi({ description: autoSubscribeDescription }),
+      emailsDisabled: z
+        .boolean()
+        .optional()
+        .openapi({ description: emailsDisabledDescription }),
+      widgetAutoOpen: z
+        .boolean()
+        .optional()
+        .openapi({ description: widgetAutoOpenDescription }),
     })
     .refine(someField, "Change at least one field"),
   response,
   responseDescription: "The updated changelog settings",
-  errors: { 409: "Stored settings are not a JSON object" },
+  errors: {
+    409: "The workspace's stored settings are not a JSON object, so they cannot be merged",
+  },
   event: (_input, result) => ({
     type: "settings.changelog_updated",
     entityType: "settings",

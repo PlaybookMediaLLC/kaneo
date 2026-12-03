@@ -41,6 +41,7 @@ import { loadProjects } from "../feedback/visibility";
 import { notSpam } from "../support/conversation-list";
 import { realConversation } from "../support/conversation-model";
 import { resolveAllowedTeamIds } from "../support/team-scope";
+import { conversationVisibilitySql } from "../support/visibility";
 import { testRequester } from "../support/ticket-list";
 import {
   bestFirst,
@@ -79,6 +80,7 @@ type Search = {
   projects: string[];
   members: string[];
   allowedTeamIds: TypeId<"team">[] | null;
+  actorPrincipalId: TypeId<"principal">;
 };
 type Row = {
   id: string;
@@ -108,18 +110,24 @@ function bestMessages(db: Database, s: Search, parent: SQL, paired = false) {
     })
     .from(conversationMessages)
     .$dynamic();
-  // A customer ticket's messages live on its paired conversation.
-  if (paired)
-    query = query.leftJoin(
-      ticketConversations,
-      and(
-        eq(
-          ticketConversations.conversationId,
-          conversationMessages.conversationId,
+  // A customer ticket's messages live on its paired conversation; enforce private conversation visibility (#301).
+  if (paired) {
+    query = query
+      .leftJoin(
+        ticketConversations,
+        and(
+          eq(
+            ticketConversations.conversationId,
+            conversationMessages.conversationId,
+          ),
+          eq(ticketConversations.ticketType, "customer"),
         ),
-        eq(ticketConversations.ticketType, "customer"),
-      ),
-    );
+      )
+      .leftJoin(
+        conversations,
+        eq(conversations.id, conversationMessages.conversationId),
+      );
+  }
   return query
     .where(
       and(
@@ -127,6 +135,12 @@ function bestMessages(db: Database, s: Search, parent: SQL, paired = false) {
         eq(conversationMessages.sendStatus, "sent"),
         sql`${conversationMessages.searchVector} @@ ${s.tsq}`,
         sql`${parent} is not null`,
+        paired
+          ? or(
+              isNull(conversationMessages.conversationId),
+              conversationVisibilitySql(s.actorPrincipalId),
+            )
+          : undefined,
       ),
     )
     .orderBy(parent, sql`${rank} desc`, desc(conversationMessages.createdAt))
@@ -193,6 +207,7 @@ const searchers: Record<Kind, (db: Database, s: Search) => Promise<Row[]>> = {
       .where(
         and(
           realConversation,
+          conversationVisibilitySql(s.actorPrincipalId),
           notSpam,
           or(subject.where, isNotNull(best.parentId)),
           ...(s.allowedTeamIds !== null
@@ -379,13 +394,40 @@ const searchers: Record<Kind, (db: Database, s: Search) => Promise<Row[]>> = {
 };
 
 const result = z.object({
-  kind: z.enum(KINDS),
-  id: z.string(),
-  title: z.string(),
-  excerpt: z.string().nullable(),
-  subtitle: z.string().nullable(),
-  updatedAt: nullableResponseTimestamp,
-  score: z.number(),
+  kind: z.enum(KINDS).openapi({
+    description:
+      "The record's kind. person: a customer. teammate: a current workspace member's principal.",
+    example: "post",
+  }),
+  id: z.string().openapi({
+    description:
+      "The record's ID; its prefix follows the kind (post_, conversation_, ticket_, article_, changelog_, principal_ for person and teammate, company_)",
+    example: "post_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  title: z.string().openapi({
+    description:
+      "Display title: the post, ticket, article or changelog title, the conversation subject or customer name, the person's name or email, the teammate's name, or the company name. Empty string when the record has none.",
+    example: "Export boards to CSV",
+  }),
+  excerpt: z.string().nullable().openapi({
+    description:
+      "Plain-text passage around the first query word found: from the record's content, or from a conversation's or ticket's best-matching message (internal notes included). Null for people, teammates and companies, and for a conversation or ticket matched only by its subject or title.",
+    example: "…we need to export every board to CSV for our quarterly review…",
+  }),
+  subtitle: z.string().nullable().openapi({
+    description:
+      "Secondary line: a person's email or a company's domain. Null for other kinds and when unknown.",
+    example: null,
+  }),
+  updatedAt: nullableResponseTimestamp.openapi({
+    description: "When the record last changed. Null for teammates.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  score: z.number().openapi({
+    description:
+      "Relevance score; higher is better. Comparable only within one response.",
+    example: 2.35,
+  }),
 });
 type Result = z.output<typeof result>;
 
@@ -406,14 +448,27 @@ const search = defineQuillsRoute({
   operationId: "searchQuillsWorkspace",
   summary: "Search the workspace",
   description:
-    "Posts, conversations, tickets, articles, changelog entries, customers, teammates and companies in one ranked list. Each kind shows only records that its own list shows the caller: a post on a board the caller cannot see, a test customer's or spam conversation and a deleted record are never found. A query under 2 characters finds nothing; `offset + limit` stops at 100.",
+    "Searches posts, conversations, tickets, articles, changelog entries, customers, teammates and companies and returns one ranked list, sorted by score, then newest update, then kind and ID. Each kind shows only records that its own list shows the caller: a post on a board the caller cannot see, a test customer's or spam conversation and a deleted record are never found. Conversations and tickets are limited to the teams that the caller may see. A query under 2 characters finds nothing; `offset + limit` stops at 100. Requires the `read` permission.",
   action: "read",
   callerActions: true,
   query: z.object({
-    q: z.string().trim().max(200),
-    kind: z.enum(KINDS).optional(),
-    offset: pagingNumber(0, MAX_DEPTH, 0),
-    limit: pagingNumber(1, 50, 20),
+    q: z.string().trim().max(200).openapi({
+      description:
+        "Search text. Full-text matching for content kinds (web search syntax); people, teammates and companies match when a name, email or domain contains it. Under 2 characters returns no results.",
+      example: "csv export",
+    }),
+    kind: z.enum(KINDS).optional().openapi({
+      description: "Only search this kind. Omit to search every kind.",
+      example: "post",
+    }),
+    offset: pagingNumber(0, MAX_DEPTH, 0).openapi({
+      description: "Number of results to skip. Default: 0.",
+      example: 0,
+    }),
+    limit: pagingNumber(1, 50, 20).openapi({
+      description: "Maximum number of results on the page. Default: 20.",
+      example: 20,
+    }),
   }),
   load: async (input) => {
     const [projects, members] = await Promise.all([
@@ -422,7 +477,16 @@ const search = defineQuillsRoute({
     ]);
     return { projects, members };
   },
-  response: z.object({ results: z.array(result), hasMore: z.boolean() }),
+  response: z.object({
+    results: z
+      .array(result)
+      .openapi({ description: "The page of results, best first" }),
+    hasMore: z.boolean().openapi({
+      description:
+        "Whether another page follows. Always false once offset + limit reaches 100.",
+      example: true,
+    }),
+  }),
   responseDescription: "One page of results, best first",
   handler: async ({ db, workspaceId, actor, actions, query, loaded }) => {
     const text = query.q;
@@ -440,6 +504,7 @@ const search = defineQuillsRoute({
       tsq: sql`websearch_to_tsquery('english', ${text})`,
       depth: end + 1,
       allowedTeamIds,
+      actorPrincipalId: actor.principalId,
       ...loaded,
     };
     const merged: Result[] = [];

@@ -309,7 +309,7 @@ describe("link fetch guard", () => {
   }, 10_000);
 });
 
-describe.skipIf(!url)("Quills link preview routes", () => {
+describe.skipIf(!url)("Albus link preview routes", () => {
   const send = async (path: string, headers: Record<string, string> = {}) => {
     const res = await app.request(path, { headers });
     return { status: res.status, body: await res.json() };

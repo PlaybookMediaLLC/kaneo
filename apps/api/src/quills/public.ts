@@ -8,6 +8,7 @@ import inboundEmail from "./inbound/email";
 import emailEvents from "./inbound/events";
 import integrationWebhooks from "./integrations/inbound";
 import { oauthCallback } from "./integrations/oauth";
+import { mailboxOAuthCallback } from "./mailboxes/oauth-callback";
 import jobWake from "./jobs/wake";
 import portalFeedback from "./portal/feedback/index";
 import contentPublic from "./content/public/index";
@@ -36,6 +37,7 @@ export type QuillsPublicRouters = [
   typeof widgetHost,
   typeof integrationWebhooks,
   typeof oauthCallback,
+  typeof mailboxOAuthCallback,
   typeof connectorOAuthCallback,
   typeof inboundEmail,
   typeof emailEvents,
@@ -66,6 +68,7 @@ const quillsPublicRouter = apiRouter();
 quillsPublicRouter.route("/", widgetHost);
 quillsPublicRouter.route("/", integrationWebhooks);
 quillsPublicRouter.route("/", oauthCallback);
+quillsPublicRouter.route("/", mailboxOAuthCallback);
 quillsPublicRouter.route("/", connectorOAuthCallback);
 quillsPublicRouter.route("/", inboundEmail);
 quillsPublicRouter.route("/", emailEvents);

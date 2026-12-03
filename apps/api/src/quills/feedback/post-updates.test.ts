@@ -106,7 +106,7 @@ const call = (path: string, body: unknown, user = contractEnv().owner) =>
     }),
   ).then(async (res) => ({ status: res.status, body: await res.json() }));
 
-describe.skipIf(!url)("Quills send update", () => {
+describe.skipIf(!url)("Albus send update", () => {
   let post: { postId: string; title: string };
   let other: { postId: string; title: string };
   let segmentId: string;

@@ -89,7 +89,7 @@ export async function initializeQuillsWorkspace(
       .limit(1)
   )[0];
   if (current && current.version > CATALOGUE_VERSION)
-    throw new Error("Quills catalogue is newer than this application");
+    throw new Error("Albus catalogue is newer than this application");
   if (current?.version === CATALOGUE_VERSION) return false;
   await seedSystemData(db);
   if (current) {

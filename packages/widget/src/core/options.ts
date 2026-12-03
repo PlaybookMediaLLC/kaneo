@@ -66,7 +66,7 @@ const isPx = (v: unknown): v is number =>
 const ok = <T>(data: T): SafeResult<T> => ({ success: true, data });
 const err = (msg: string): SafeResult<never> => ({
   success: false,
-  error: new Error(`Quills: ${msg}`),
+  error: new Error(`Albus: ${msg}`),
 });
 const makeSchema = <T>(safeParse: (v: unknown) => SafeResult<T>) => ({
   safeParse,

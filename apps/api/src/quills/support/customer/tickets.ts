@@ -30,6 +30,7 @@ import {
 import { defineQuillsRoute, type Database } from "../../framework/define-route";
 import { attributesInput, validateFieldValues } from "../ticket-fields";
 import {
+  DEFAULT_STAGE_LABELS,
   recordActivity,
   STAGES,
   stageLabels,
@@ -51,26 +52,80 @@ import {
 // (`/support/...`). Internal status names never reach a requester: a status without a public
 // stage shows no stage. Replies ride the ticket's paired conversation (conversations.ts).
 
-const errors = {
-  404: "Ticket, conversation, ticket type or tickets surface not found",
-};
-const myTicket = z.object({
-  id: z.string(),
-  number: z.number(),
-  reference: z.string(),
-  title: z.string(),
-  stage: z.enum(STAGES).nullable(),
-  stageLabel: z.string().nullable(),
-  ticketType: z.object({ name: z.string() }).nullable(),
-  /** The paired conversation that carries the ticket's thread. */
-  conversationId: z.string().nullable(),
-  createdAt: responseTimestamp,
-  updatedAt: nullableResponseTimestamp,
-  resolvedAt: nullableResponseTimestamp,
-});
+const myTicket = z
+  .object({
+    id: z.string().openapi({
+      description: "Ticket ID.",
+      example: "ticket_01m8rxs1h9fk3s7qpjpm85d8v4",
+    }),
+    number: z.number().openapi({
+      description: "Sequential ticket number, unique to the ticket.",
+      example: 1042,
+    }),
+    reference: z.string().openapi({
+      description: "Display reference: `#` followed by the number.",
+      example: "#1042",
+    }),
+    title: z.string().openapi({
+      description: "Title of the ticket.",
+      example: "Refund for a duplicate charge",
+    }),
+    stage: z.enum(STAGES).nullable().openapi({
+      description:
+        "Requester-facing stage of the ticket's status. `received`: logged, not started; `in_progress`: the team is working on it; `awaiting_requester`: the team waits for the requester's reply; `resolved`: done. Null when the status has no public stage, so internal status names never show.",
+      example: "in_progress",
+    }),
+    stageLabel: z.string().nullable().openapi({
+      description:
+        "The workspace's label for `stage`, or the default label. Null when `stage` is null.",
+      example: "In progress",
+    }),
+    ticketType: z
+      .object({
+        name: z.string().openapi({
+          description: "Name of the ticket type.",
+          example: "Billing question",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description: "Type of the ticket. Null when it has none.",
+      }),
+    /** The paired conversation that carries the ticket's thread. */
+    conversationId: z.string().nullable().openapi({
+      description:
+        "ID of the paired conversation that carries the ticket's thread; read and reply there. Null when the ticket has none.",
+      example: "conversation_01m8rzbs0sfk1asmzrwghg3gz9",
+    }),
+    createdAt: responseTimestamp.openapi({
+      description: "Time the ticket was opened, in ISO 8601 UTC.",
+      example: "2026-03-14T09:02:11.000Z",
+    }),
+    updatedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the ticket last changed, in ISO 8601 UTC. Null when it hasn't changed since it was opened.",
+      example: "2026-03-14T10:15:42.000Z",
+    }),
+    resolvedAt: nullableResponseTimestamp.openapi({
+      description:
+        "Time the ticket was resolved, in ISO 8601 UTC. Null while it's unresolved.",
+      example: null,
+    }),
+  })
+  .openapi({
+    description:
+      "A ticket as its requester sees it. Internal status names, priority, assignees and internal fields never appear.",
+  });
 const watchStatus = z.object({
-  watching: z.boolean(),
-  mutedUntil: nullableResponseTimestamp,
+  watching: z.boolean().openapi({
+    description: "Whether the caller watches the ticket.",
+    example: true,
+  }),
+  mutedUntil: nullableResponseTimestamp.openapi({
+    description:
+      "Time until which the caller's watch is muted, in ISO 8601 UTC. Null when not muted or not watching.",
+    example: null,
+  }),
 });
 
 /** The caller's live customer tickets. */
@@ -187,6 +242,15 @@ export function ticketRoutes(audience: Customer) {
     widget ? forWidget : forPortal;
   const who = widget ? "the widget visitor" : "the signed-in customer";
   const writer = widget ? {} : { ensureCustomer: true };
+  // Description text shared by this audience's routes.
+  const off = widget
+    ? "the widget's tickets tab is off"
+    : "the portal or its support is off";
+  const access = widget
+    ? "Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's tickets tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow."
+    : "Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked.";
+  const writeAccess = `${access} Writes from a blocked IP address also get 403.${widget ? "" : " Creates the caller's customer profile on first use."}`;
+  const ticketMissing = `Ticket not found or not the caller's, or ${off}`;
 
   const list = defineQuillsRoute({
     audience,
@@ -194,19 +258,32 @@ export function ticketRoutes(audience: Customer) {
     path: `${base}/tickets`,
     operationId: name("getQuillsWidgetMyTickets", "getQuillsMyTickets"),
     summary: `List the tickets of ${who}`,
-    description:
-      "Newest first. `cursor` is the last ticket of the previous page. The stage is the status's public stage; a status without one shows no stage.",
+    description: `Lists the live customer tickets where the caller is the requester, newest first. Pages with \`cursor\` and \`limit\`; \`nextCursor\` is null on the last page. A caller without a customer profile yet gets an empty list. ${access}`,
     action: "read",
     query: z.object({
-      cursor: flexibleToTypeIdSchema("ticket").optional(),
-      limit: pagingNumber(1, 50, 20),
+      cursor: flexibleToTypeIdSchema("ticket").optional().openapi({
+        description:
+          "ID of the last ticket on the previous page; the page starts after it. Must be one of the caller's tickets (404 otherwise). Accepts the TypeID or its UUID. Omit for the first page.",
+        example: "ticket_01m8rxs1h9fk3s7qpjpm85d8v4",
+      }),
+      limit: pagingNumber(1, 50, 20).openapi({
+        description:
+          "Maximum number of tickets to return, from 1 to 50. Defaults to 20.",
+        example: 20,
+      }),
     }),
     response: z.object({
-      items: z.array(myTicket),
-      nextCursor: z.string().nullable(),
+      items: z.array(myTicket).openapi({
+        description: "The caller's tickets on this page.",
+      }),
+      nextCursor: z.string().nullable().openapi({
+        description:
+          "Value of `cursor` for the next page: the ID of the last ticket here. Null on the last page.",
+        example: null,
+      }),
     }),
     responseDescription: "One page of the caller's tickets",
-    errors,
+    errors: { 404: `Cursor ticket not found or not the caller's, or ${off}` },
     handler: async ({ db, caller, query }) => {
       await requireSurface(db, audience, caller, "tickets");
       const me = caller.principalId;
@@ -235,30 +312,70 @@ export function ticketRoutes(audience: Customer) {
     path: `${base}/ticket-form`,
     operationId: name("getQuillsWidgetMyTicketForm", "getQuillsMyTicketForm"),
     summary: `Get the ticket types and fields ${who} can file`,
-    description:
-      "Live customer types shown on the intake form, with only their customer-visible fields.",
+    description: `Returns the ticket types the caller can file: live customer types shown on the intake form, in the workspace's order, each with only its customer-visible fields in form order. Answer the fields in \`fieldValues\` when opening a ticket. ${access}`,
     action: "read",
     response: z.object({
-      types: z.array(
-        z.object({
-          id: z.string(),
-          name: z.string(),
-          slug: z.string(),
-          isDefault: z.boolean(),
-          fields: z.array(
-            z.object({
-              key: z.string(),
-              label: z.string(),
-              type: z.string(),
-              required: z.boolean(),
-              options: z.array(z.string()),
+      types: z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "Ticket type ID, for `ticketTypeId`.",
+              example: "ticket_type_01m8rzbs0tfk1asn0xzha8ebsg",
             }),
-          ),
+            name: z.string().openapi({
+              description: "Name of the ticket type.",
+              example: "Billing question",
+            }),
+            slug: z.string().openapi({
+              description: "URL-safe identifier of the ticket type.",
+              example: "billing-question",
+            }),
+            isDefault: z.boolean().openapi({
+              description:
+                "Whether this is the default type, used when a ticket names none.",
+              example: true,
+            }),
+            fields: z
+              .array(
+                z.object({
+                  key: z.string().openapi({
+                    description: "Key of the field in `fieldValues`.",
+                    example: "order_number",
+                  }),
+                  label: z.string().openapi({
+                    description: "Label to show for the field.",
+                    example: "Order number",
+                  }),
+                  type: z.string().openapi({
+                    description:
+                      "Kind of answer. `text` and `long_text`: a string of up to 4,000 characters; `number`: a number; `select`: one of `options`; `date`: an ISO 8601 date; `checkbox`: a boolean.",
+                    example: "text",
+                  }),
+                  required: z.boolean().openapi({
+                    description:
+                      "Whether the field must be answered; a required checkbox must be checked.",
+                    example: true,
+                  }),
+                  options: z.array(z.string()).openapi({
+                    description:
+                      "Allowed answers of a `select` field. Empty for other kinds.",
+                    example: [],
+                  }),
+                }),
+              )
+              .openapi({
+                description:
+                  "Customer-visible fields of the type, in form order.",
+              }),
+          }),
+        )
+        .openapi({
+          description:
+            "Ticket types the caller can choose from. Empty when none is set up.",
         }),
-      ),
     }),
     responseDescription: "The intake form",
-    errors,
+    errors: { 404: off.charAt(0).toUpperCase() + off.slice(1) },
     handler: async ({ db, caller }) => {
       await requireSurface(db, audience, caller, "tickets");
       return {
@@ -286,19 +403,33 @@ export function ticketRoutes(audience: Customer) {
     path: `${base}/tickets`,
     operationId: name("createQuillsWidgetMyTicket", "createQuillsMyTicket"),
     summary: `Open a ticket as ${who}`,
-    description:
-      "The caller is the requester. Without ticketTypeId the default intake type applies, if any. fieldValues answer only the type's customer-visible fields. The ticket gets its own conversation, which carries its thread; the description is the first message. An anonymous visitor needs a contact email first.",
+    description: `Opens a customer ticket with the caller as its requester, in the workspace's default status and with no priority. Without \`ticketTypeId\` the default intake type applies, if there is one. \`fieldValues\` answer the type's customer-visible fields, which are checked against the form (400 for a missing required answer or an invalid one); keys that aren't fields of the form are dropped. The ticket gets its own paired conversation, which carries its thread, with the description as the first message. The caller watches the ticket as its requester. An anonymous widget visitor needs a contact email first (409). Records a \`ticket.created\` event. Limited to 10 attempts per 10 minutes per client IP address, failed ones included (429). ${writeAccess}`,
     action: "create",
     rateLimit: { limit: 10, windowSeconds: 600 },
     body: z.object({
-      title: z.string().trim().min(1).max(300),
-      description: z.string().trim().max(4000).optional(),
-      ticketTypeId: flexibleToTypeIdSchema("ticket_type").optional(),
+      title: z.string().trim().min(1).max(300).openapi({
+        description:
+          "Title of the ticket, 1 to 300 characters after trimming surrounding whitespace.",
+        example: "Refund for a duplicate charge",
+      }),
+      description: z.string().trim().max(4000).optional().openapi({
+        description:
+          "Details of the request, up to 4,000 characters after trimming. Becomes the first message of the ticket's conversation. Omit or leave empty for no first message.",
+        example: "I was charged twice for my March invoice. Order A-10442.",
+      }),
+      ticketTypeId: flexibleToTypeIdSchema("ticket_type").optional().openapi({
+        description:
+          "ID of the ticket type, from the intake form. Must be a live customer type shown on the form (404 otherwise). Accepts the TypeID or its UUID. Omit for the default type.",
+        example: "ticket_type_01m8rzbs0tfk1asn0xzha8ebsg",
+      }),
       fieldValues: attributesInput.optional(),
     }),
     response: myTicket,
     responseDescription: "The new ticket",
-    errors: { ...errors, 409: "No default ticket status, or no contact email" },
+    errors: {
+      404: `Ticket type not found or not on the intake form, or ${off}`,
+      409: "No contact email for an anonymous visitor, or no default ticket status is configured",
+    },
     event: (_input, ticket) => ({
       type: "ticket.created",
       entityType: "ticket",
@@ -398,16 +529,23 @@ export function ticketRoutes(audience: Customer) {
       "getQuillsMyTicketStageLabels",
     ),
     summary: "Get the requester-facing ticket stage labels",
-    description:
-      "The workspace's saved labels over the defaults, for the stage tracker.",
+    description: `Returns the label to show for each requester-facing ticket stage, for the stage tracker: the workspace's saved label, else the default (\`Received\`, \`In progress\`, \`Awaiting your reply\`, \`Resolved\`). ${access}`,
     action: "read",
     response: z.object(
-      Object.fromEntries(STAGES.map((stage) => [stage, z.string()])) as {
+      Object.fromEntries(
+        STAGES.map((stage) => [
+          stage,
+          z.string().openapi({
+            description: `Label of the \`${stage}\` stage, up to 60 characters. Defaults to "${DEFAULT_STAGE_LABELS[stage]}".`,
+            example: DEFAULT_STAGE_LABELS[stage],
+          }),
+        ]),
+      ) as {
         [K in (typeof STAGES)[number]]: z.ZodString;
       },
     ),
     responseDescription: "The stage labels",
-    errors,
+    errors: { 404: off.charAt(0).toUpperCase() + off.slice(1) },
     handler: async ({ db, caller }) => {
       await requireSurface(db, audience, caller, "tickets");
       return stageLabels(db);
@@ -423,11 +561,12 @@ export function ticketRoutes(audience: Customer) {
       "getQuillsMyTicketWatchStatus",
     ),
     summary: `Get whether ${who} watches a ticket`,
+    description: `Returns whether the caller watches one of their own tickets, and until when the watch is muted. ${access}`,
     action: "read",
     params: ticketParams,
     response: watchStatus,
     responseDescription: "The caller's watch state",
-    errors,
+    errors: { 404: ticketMissing },
     handler: async ({ db, caller, params }) => {
       await requireSurface(db, audience, caller, "tickets");
       const ticket = await ownTicket(db, caller.principalId, params.ticketId);
@@ -448,13 +587,13 @@ export function ticketRoutes(audience: Customer) {
         ? `Watch a ticket of ${who}`
         : `Stop watching a ticket of ${who}`,
       description: on
-        ? "Idempotent. An existing subscription keeps its reason and mute."
-        : "Idempotent.",
+        ? `Subscribes the caller to one of their own tickets. Idempotent: an existing subscription keeps its reason and mute. Records no event, since a watch is the requester's own preference. ${writeAccess}`
+        : `Removes the caller's subscription to one of their own tickets, whatever its reason. Idempotent. Records no event, since a watch is the requester's own preference. ${writeAccess}`,
       action: "update",
       params: ticketParams,
       response: watchStatus,
       responseDescription: "The caller's watch state",
-      errors,
+      errors: { 404: ticketMissing },
       event: { none: "A watch is the requester's own preference" },
       handler: async ({ db, caller, params }) => {
         await requireSurface(db, audience, caller, "tickets");
@@ -483,12 +622,19 @@ export function ticketRoutes(audience: Customer) {
       "getQuillsConversationLinkedTicket",
     ),
     summary: `Get the ticket paired with a conversation of ${who}`,
-    description: "Null when the conversation has no ticket of the caller.",
+    description: `Returns the customer ticket paired with one of the caller's conversations, or null when the conversation has no live ticket of the caller. ${access}`,
     action: "read",
     params: conversationParams,
-    response: z.object({ ticket: myTicket.nullable() }),
+    response: z.object({
+      ticket: myTicket.nullable().openapi({
+        description:
+          "The ticket paired with the conversation. Null when there's none.",
+      }),
+    }),
     responseDescription: "The paired ticket, or null",
-    errors,
+    errors: {
+      404: `Conversation not found or not the caller's, or ${off}`,
+    },
     handler: async ({ db, caller, params }) => {
       await requireSurface(db, audience, caller, "tickets");
       const me = caller.principalId;

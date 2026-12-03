@@ -45,7 +45,7 @@ function registerDraftChangelogTool({
     "quills_draft_changelog",
     {
       description:
-        "Draft a changelog entry (a title and a Markdown body) from shipped Quills posts with AI. It saves and publishes nothing: review the draft first. Fails when the workspace has no AI provider.",
+        "Draft a changelog entry (a title and a Markdown body) from shipped Albus posts with AI. It saves and publishes nothing: review the draft first. Fails when the workspace has no AI provider.",
       inputSchema: z.object({
         workspaceId,
         postIds: uniqueIdArray("Post", 25),
@@ -70,7 +70,7 @@ function registerListChangelogTool({
     {
       ...readOnly,
       description:
-        "List Quills changelog entries in a workspace (drafts, scheduled, and published). Filter by status, categoryIds, or full-text search.",
+        "List Albus changelog entries in a workspace (drafts, scheduled, and published). Filter by status, categoryIds, or full-text search.",
       inputSchema: z.object({
         workspaceId,
         status: z.enum(["draft", "scheduled", "published", "all"]).optional(),
@@ -117,7 +117,7 @@ function registerGetChangelogTool({
     {
       ...readOnly,
       description:
-        "Get one Quills changelog entry (drafts included), with its linked posts and categories.",
+        "Get one Albus changelog entry (drafts included), with its linked posts and categories.",
       inputSchema: z.object({
         workspaceId,
         entryId: id("Changelog entry"),
@@ -141,7 +141,7 @@ function registerListChangelogCategoriesTool({
     {
       ...readOnly,
       description:
-        "List Quills changelog categories of a workspace, with their IDs.",
+        "List Albus changelog categories of a workspace, with their IDs.",
       inputSchema: z.object({ workspaceId, ...page }),
     },
     async ({ workspaceId: ws, limit, offset }) =>
@@ -161,7 +161,7 @@ function registerCreateChangelogTool({
     "quills_create_changelog",
     {
       description:
-        "Create a Quills changelog entry (defaults to draft). When status is 'published', you MUST explicitly pass notify (true or false). Supply idempotencyKey for retry-safe CI publishing.",
+        "Create a Albus changelog entry (defaults to draft). When status is 'published', you MUST explicitly pass notify (true or false). Supply idempotencyKey for retry-safe CI publishing.",
       inputSchema: z.object({
         workspaceId,
         title: z.string().trim().min(1).max(200),
@@ -222,7 +222,7 @@ function registerUpdateChangelogTool({
     "quills_update_changelog",
     {
       description:
-        "Update a Quills changelog entry. Uses additive addLinkedPostIds/removeLinkedPostIds (never replaces unseen linked posts). When changing status to 'published', you MUST explicitly pass notify (true or false).",
+        "Update a Albus changelog entry. Uses additive addLinkedPostIds/removeLinkedPostIds (never replaces unseen linked posts). When changing status to 'published', you MUST explicitly pass notify (true or false).",
       inputSchema: z.object({
         workspaceId,
         entryId: id("Changelog entry"),

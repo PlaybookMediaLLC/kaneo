@@ -32,7 +32,7 @@ const bindTeam = defineQuillsRoute({
   method: "post",
   path: "/teams",
   operationId: "bindQuillsTeam",
-  summary: "Bind a workspace team to Quills",
+  summary: "Bind a workspace team to Albus",
   action: "manage_settings",
   body: z.object({
     kaneoTeamId: z.string().min(1).max(200),
@@ -75,7 +75,7 @@ const updateBinding = defineQuillsRoute({
   method: "put",
   path: "/teams/{teamId}/binding",
   operationId: "updateQuillsTeamBinding",
-  summary: "Change the team binding of a Quills team",
+  summary: "Change the team binding of an Albus team",
   action: "manage_settings",
   params: z.object({ teamId: flexibleToTypeIdSchema("team") }),
   body: z.object({
@@ -109,8 +109,7 @@ const updateBinding = defineQuillsRoute({
       .set({ kaneoTeamId: body.kaneoTeamId, isDefault: body.isDefault })
       .where(and(eq(teams.id, params.teamId), isNull(teams.deletedAt)))
       .returning(teamFields);
-    if (!row)
-      throw new HTTPException(404, { message: "Quills team not found" });
+    if (!row) throw new HTTPException(404, { message: "Albus team not found" });
     return row;
   },
 });
@@ -122,7 +121,7 @@ const updateTeam = defineQuillsRoute({
   method: "put",
   path: "/teams/{teamId}",
   operationId: "updateQuillsTeam",
-  summary: "Update the Quills settings of a team",
+  summary: "Update the Albus settings of a team",
   action: "manage_settings",
   params: teamParams,
   body: z
@@ -154,8 +153,7 @@ const updateTeam = defineQuillsRoute({
       })
       .where(and(eq(teams.id, params.teamId), isNull(teams.deletedAt)))
       .returning(teamFields);
-    if (!row)
-      throw new HTTPException(404, { message: "Quills team not found" });
+    if (!row) throw new HTTPException(404, { message: "Albus team not found" });
     return row;
   },
 });
@@ -164,7 +162,7 @@ const deleteTeam = defineQuillsRoute({
   method: "delete",
   path: "/teams/{teamId}",
   operationId: "deleteQuillsTeam",
-  summary: "Delete a Quills team",
+  summary: "Delete an Albus team",
   description: "Soft delete. The linked workspace team and its members stay.",
   action: "manage_settings",
   params: teamParams,
@@ -182,8 +180,7 @@ const deleteTeam = defineQuillsRoute({
       .set({ deletedAt: new Date(), isDefault: false })
       .where(and(eq(teams.id, params.teamId), isNull(teams.deletedAt)))
       .returning({ id: teams.id });
-    if (!row)
-      throw new HTTPException(404, { message: "Quills team not found" });
+    if (!row) throw new HTTPException(404, { message: "Albus team not found" });
     return row;
   },
 });
@@ -192,7 +189,7 @@ const listTeams = defineQuillsRoute({
   method: "get",
   path: "/teams",
   operationId: "listQuillsTeams",
-  summary: "List Quills teams and their rosters",
+  summary: "List Albus teams and their rosters",
   action: "read",
   response: z.object({
     teams: z.array(team),

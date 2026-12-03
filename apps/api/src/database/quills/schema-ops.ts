@@ -99,6 +99,41 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS events_workspace_pending_idx ON quills.events (workspace_id, id) WHERE published_at IS NULL",
   },
   {
+    name: "events_workspace_unsequenced_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS events_workspace_unsequenced_idx ON quills.events (workspace_id, id) WHERE seq IS NULL",
+  },
+  {
+    name: "conversations_shared_inbox_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_shared_inbox_idx ON quills.conversations (workspace_id, last_message_at DESC, id) WHERE visibility = 'shared' AND archived_at IS NULL",
+  },
+  {
+    name: "conversations_private_owner_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_private_owner_idx ON quills.conversations (workspace_id, owner_principal_id, last_message_at DESC, id) WHERE visibility = 'private' AND owner_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversations_mailbox_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_mailbox_id_idx ON quills.conversations (workspace_id, mailbox_id) WHERE mailbox_id IS NOT NULL",
+  },
+  {
+    name: "conversations_owner_principal_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_owner_principal_idx ON quills.conversations (workspace_id, owner_principal_id) WHERE owner_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversation_messages_mailbox_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversation_messages_mailbox_id_idx ON quills.conversation_messages (workspace_id, mailbox_id) WHERE mailbox_id IS NOT NULL",
+  },
+  {
+    name: "conversation_messages_mailbox_thread_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversation_messages_mailbox_thread_idx ON quills.conversation_messages (workspace_id, mailbox_id, external_thread_id) WHERE mailbox_id IS NOT NULL AND external_thread_id IS NOT NULL",
+  },
+  {
     name: "email_log_workspace_retention_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_workspace_retention_idx ON quills.email_log (workspace_id, created_at)",
@@ -531,18 +566,18 @@ export async function verifyQuillsPostconditions(
     );
     if (match.rows[0]?.matches !== true)
       throw new Error(
-        "Quills restored schema differs from its migration manifest",
+        "Albus restored schema differs from its migration manifest",
       );
   }
   const invalid = await client.query(
     `SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='quills' AND NOT i.indisvalid`,
   );
-  if (invalid.rowCount) throw new Error("Quills contains invalid indexes");
+  if (invalid.rowCount) throw new Error("Albus contains invalid indexes");
   const unsafe = await client.query(
     `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='quills' AND c.relkind IN ('r','p') AND NOT c.relispartition AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='workspace_isolation'))`,
   );
   if (unsafe.rowCount)
-    throw new Error("Quills workspace isolation is incomplete");
+    throw new Error("Albus workspace isolation is incomplete");
 
   // Steady-state restarts with an unchanged schema manifest skip per-table catalog loops and
   // temp-table DDL probes; migrations, CI, and QUILLS_STRICT_STARTUP_VERIFY=1 run full probes.
@@ -558,7 +593,7 @@ export async function verifyQuillsPostconditions(
     );
     const columns = new Set(actual.rows.map((row) => row.attname));
     if (expected.columns.some((column) => !columns.has(column.name)))
-      throw new Error(`Quills table or column missing: ${expected.name}`);
+      throw new Error(`Albus table or column missing: ${expected.name}`);
     const constraints = await client.query<{ conname: string }>(
       `SELECT co.conname FROM pg_constraint co JOIN pg_class c ON c.oid=co.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='quills' AND c.relname=$1`,
       [expected.name],
@@ -567,7 +602,7 @@ export async function verifyQuillsPostconditions(
     if (
       expected.foreignKeys.some((key) => !names.has(key.getName().slice(0, 63)))
     )
-      throw new Error(`Quills foreign key missing: ${expected.name}`);
+      throw new Error(`Albus foreign key missing: ${expected.name}`);
   }
 
   for (const spec of CONCURRENT_INDEX_SPECS) {
@@ -575,7 +610,7 @@ export async function verifyQuillsPostconditions(
       `SELECT pg_get_indexdef(c.oid) AS definition FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_index i ON i.indexrelid=c.oid WHERE n.nspname='quills' AND c.relname=$1 AND i.indisvalid`,
       [spec.name],
     );
-    if (!actual.rows[0]) throw new Error(`Missing Quills index: ${spec.name}`);
+    if (!actual.rows[0]) throw new Error(`Missing Albus index: ${spec.name}`);
     // Let PostgreSQL normalize expressions and predicates on an empty temporary table.
     const table = / ON quills\.([a-z_]+)/.exec(spec.ddl)?.[1];
     if (!table)
@@ -600,7 +635,7 @@ export async function verifyQuillsPostconditions(
         suffix(actual.rows[0].definition) !==
         suffix(expected.rows[0]!.definition)
       )
-        throw new Error(`Quills index definition differs: ${spec.name}`);
+        throw new Error(`Albus index definition differs: ${spec.name}`);
     } finally {
       await client.query("DROP TABLE quills_index_probe");
     }

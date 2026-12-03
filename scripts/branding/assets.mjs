@@ -8,6 +8,7 @@ export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const assetRoots = [
   "apps/web/public",
   "apps/site/public",
+  "apps/www/public",
   "apps/docs",
   "apps/mobile/assets",
 ];
@@ -56,14 +57,16 @@ export async function safeCacheOutput(output) {
 }
 
 export async function applyAssets(surface, output) {
+  // apps/www copies apps/site, so site replacements apply to www output too.
+  const reviewed = surface.replace(/^apps\/www\//, "apps/site/");
   for (const asset of brand.assets.filter((item) =>
-    item.target.startsWith(surface + "/"),
+    item.target.startsWith(reviewed + "/"),
   )) {
     const source = safePath(path.join(root, "branding"), asset.source);
     if (!asset.approved || digest(await readFile(source)) !== asset.sha256) {
       throw new Error(`Unapproved or changed replacement: ${asset.source}`);
     }
-    const target = safePath(output, asset.target.slice(surface.length + 1));
+    const target = safePath(output, asset.target.slice(reviewed.length + 1));
     await mkdir(path.dirname(target), { recursive: true });
     await copyFile(source, target);
   }

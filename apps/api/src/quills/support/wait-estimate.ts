@@ -68,6 +68,7 @@ export async function getWaitTimeEstimate(
       .where(
         and(
           isNotNull(conversations.firstResponseAt),
+          eq(conversations.visibility, "shared"),
           gt(conversations.createdAt, sql`now() - interval '30 days'`),
           sql`${conversations.firstResponseAt} >= ${conversations.createdAt}`,
           sql`coalesce(${conversations.endReason}, '') <> 'spam'`,

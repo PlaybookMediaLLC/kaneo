@@ -8,6 +8,7 @@ import { useListTicketExternalLinks } from "../../../hooks/team/use-list-ticket-
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { teamHref } from "../../../team/team-href";
+import { WorkItemLinksButton } from "../../../team/work-item-links/work-item-links-button";
 
 export interface TicketLinksProps {
   ticketId: string;
@@ -114,6 +115,13 @@ export function TicketLinks({ ticketId }: TicketLinksProps) {
             </ul>
           )}
         </TeamStateView>
+        <div>
+          <WorkItemLinksButton
+            workspaceId={workspaceId}
+            nodeType="ticket"
+            nodeId={ticketId}
+          />
+        </div>
       </div>
     </PanelSection>
   );

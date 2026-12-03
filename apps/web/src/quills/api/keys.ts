@@ -31,3 +31,11 @@ export function quillsOperationKey(
     operation,
   ] as const;
 }
+
+export function taskCustomerContextKey(workspaceId: string) {
+  return ["task", "customer-context", workspaceId] as const;
+}
+
+export function quillsLinksSummaryKey() {
+  return ["quills-links"] as const;
+}

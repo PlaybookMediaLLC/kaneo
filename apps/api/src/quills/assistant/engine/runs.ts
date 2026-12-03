@@ -21,6 +21,7 @@ import {
   transcript,
   type Work,
 } from "./shared";
+import { translateMessage as runTranslateMessage } from "./translate";
 
 // Runs other than the copilot: one provider call each, with the requester's access re-checked.
 
@@ -39,43 +40,10 @@ const value = z.union([
   z.null(),
 ]);
 
-async function translateMessage(
+const translateMessage = (
   workspaceId: string,
   input: Record<string, unknown>,
-) {
-  const [message] = await withQuillsSystemWorkspace(workspaceId, (db) =>
-    db
-      .select({ content: conversationMessages.content })
-      .from(conversationMessages)
-      .where(
-        and(
-          eq(conversationMessages.id, String(input.messageId) as never),
-          isNull(conversationMessages.deletedAt),
-        ),
-      ),
-  );
-  if (!message) return "The message was deleted";
-  const { value: answer, usage } = await chatJson(
-    z.object({ text: z.string().min(1).max(20000) }),
-    [
-      {
-        role: "system",
-        content: `Translate the message into ${String(input.language).slice(0, 60)}. Keep names, URLs and placeholders. Answer with one JSON object: {"text": string}.`,
-      },
-      {
-        role: "user",
-        content: untrusted("message", message.content.slice(0, 10000)),
-      },
-    ],
-    4000,
-  );
-  return {
-    output: output({ text: answer.text }),
-    usage: [
-      { step: "message_translation", callType: "chat_completion", usage },
-    ],
-  } satisfies Answer;
-}
+) => runTranslateMessage(workspaceId, input, output);
 
 async function previewAttribute(
   workspaceId: string,
@@ -390,7 +358,8 @@ export const answerRun: Work = async (workspaceId, event) => {
       ? finish({ status: "failed", error: answer })
       : finish({ status: "succeeded", output: answer.output }, answer.usage);
   } catch (error) {
-    const usage = [failedUsage(handler.step, "chat_completion", error)];
-    return finish({ status: "failed", error: (error as Error).message }, usage);
+    return finish({ status: "failed", error: (error as Error).message }, [
+      failedUsage(handler.step, "chat_completion", error),
+    ]);
   }
 };

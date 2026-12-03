@@ -77,10 +77,69 @@ function compactLower(value: string): string {
   return out;
 }
 
+function sanitizeHrefAttr(val: string): string | null {
+  const norm = compactLower(decodeEntities(val));
+  const safe =
+    norm.startsWith("https://") ||
+    norm.startsWith("http://") ||
+    norm.startsWith("mailto:");
+  return safe ? `href="${escapeHtml(val.trim())}"` : null;
+}
+
+function sanitizeSrcAttr(val: string): string | null {
+  const trimmed = val.trim();
+  const norm = compactLower(decodeEntities(trimmed));
+  if (norm.startsWith("cid:") || trimmed.startsWith("__QUILLS_INLINE_IMG_")) {
+    return `src="${escapeHtml(trimmed)}"`;
+  }
+  if (norm.startsWith("https://") || norm.startsWith("http://")) {
+    return `data-remote-src="${escapeHtml(trimmed)}"`;
+  }
+  return null;
+}
+
+function sanitizeSingleAttr(
+  tag: string,
+  name: string,
+  val: string,
+): { attr: string; isHref: boolean } | null {
+  if (name === "href") {
+    const attr = tag === "a" ? sanitizeHrefAttr(val) : null;
+    return attr ? { attr, isHref: true } : null;
+  }
+  if (name === "src") {
+    const attr = tag === "img" ? sanitizeSrcAttr(val) : null;
+    return attr ? { attr, isHref: false } : null;
+  }
+  return { attr: `${name}="${escapeHtml(val)}"`, isHref: false };
+}
+
 /**
- * Strict allowlist HTML sanitizer for inbound email HTML (#326).
- * Preserves safe formatting tags and `<img>` with `https:`, `cid:`, or `quills-file://` sources.
+ * Strict allowlist HTML sanitizer for inbound email HTML (#326, #301).
+ * - Strips untrusted `quills-file://` references (only injected post-sanitization via `rewriteCidToQuillsFiles`).
+ * - Rewrites remote `http(s)://` `<img src>` to `data-remote-src` to block tracking pixels by default.
+ * - Forces `target="_blank" rel="noopener noreferrer"` on links.
  */
+function sanitizeTagAttrs(tag: string, rawAttrs: string): string[] {
+  const attrs: string[] = [];
+  let hasHref = false;
+  const attrRe =
+    /(?:^|[\s/])([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`/]+)))?/g;
+  for (const match of rawAttrs.matchAll(attrRe)) {
+    const name = match[1]?.toLowerCase();
+    if (!name || !ALLOWED_INBOUND_ATTRS.has(name)) continue;
+    const val = match[2] ?? match[3] ?? match[4] ?? "";
+    const out = sanitizeSingleAttr(tag, name, val);
+    if (!out) continue;
+    attrs.push(out.attr);
+    if (out.isHref) hasHref = true;
+  }
+  if (tag === "a" && hasHref) {
+    attrs.push('target="_blank"', 'rel="noopener noreferrer"');
+  }
+  return attrs;
+}
+
 export function sanitizeInboundHtml(html: string): string {
   let cleaned = html.replace(/<!--[\s\S]*?-->/g, "");
   const blocked =
@@ -96,43 +155,7 @@ export function sanitizeInboundHtml(html: string): string {
       const tag = rawTag.toLowerCase();
       if (!ALLOWED_INBOUND_TAGS.has(tag)) return "";
       if (slash === "/") return VOID_INBOUND_TAGS.has(tag) ? "" : `</${tag}>`;
-      const attrs: string[] = [];
-      const attrRe =
-        /(?:^|[\s/])([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`/]+)))?/g;
-      let match: RegExpExecArray | null;
-      while ((match = attrRe.exec(rawAttrs)) !== null) {
-        const name = match[1]?.toLowerCase();
-        if (!name || !ALLOWED_INBOUND_ATTRS.has(name)) continue;
-        const val = match[2] ?? match[3] ?? match[4] ?? "";
-        if (name === "href") {
-          if (tag !== "a") continue;
-          const norm = compactLower(decodeEntities(val));
-          if (
-            !norm.startsWith("https://") &&
-            !norm.startsWith("http://") &&
-            !norm.startsWith("mailto:")
-          ) {
-            continue;
-          }
-          attrs.push(`href="${escapeHtml(val.trim())}"`);
-        } else if (name === "src") {
-          if (tag !== "img") continue;
-          const trimmed = val.trim();
-          const norm = compactLower(decodeEntities(trimmed));
-          if (
-            !norm.startsWith("https://") &&
-            !norm.startsWith("http://") &&
-            !norm.startsWith("cid:") &&
-            !norm.startsWith("quills-file://") &&
-            !trimmed.startsWith("__QUILLS_INLINE_IMG_")
-          ) {
-            continue;
-          }
-          attrs.push(`src="${escapeHtml(trimmed)}"`);
-        } else {
-          attrs.push(`${name}="${escapeHtml(val)}"`);
-        }
-      }
+      const attrs = sanitizeTagAttrs(tag, rawAttrs);
       const attrStr = attrs.length ? ` ${attrs.join(" ")}` : "";
       return VOID_INBOUND_TAGS.has(tag)
         ? `<${tag}${attrStr} />`

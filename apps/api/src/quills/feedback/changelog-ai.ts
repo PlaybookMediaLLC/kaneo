@@ -31,8 +31,10 @@ const draft = defineQuillsRoute({
   path: "/changelog/drafts",
   operationId: "draftQuillsChangelogFromPosts",
   summary: "Draft a changelog entry from shipped posts with AI",
-  description:
-    "Returns a title and a Markdown body for review. Saves and publishes nothing; the usage log row is its record. Every post must be one the caller may see. 409 when AI is not configured, 502 when the provider fails.",
+  description: [
+    "Asks the instance's configured AI provider to draft a changelog entry from the given posts and returns a title and a Markdown body for review. The model sees each post's title, board, status, vote count and the first 500 characters of its details, and is told not to add features, dates, numbers or customer names.",
+    "Saves and publishes nothing: create the entry with `createQuillsChangelogEntry`. The call is recorded only as an AI usage log row; no event is recorded. Every post must be one the caller can see. Requires the `quills:create` permission.",
+  ].join("\n\n"),
   action: "create",
   body: z.object({
     postIds: z
@@ -42,7 +44,15 @@ const draft = defineQuillsRoute({
       .refine(
         (ids) => new Set(ids).size === ids.length,
         "Each ID can appear only once",
-      ),
+      )
+      .openapi({
+        description:
+          "IDs of the posts to announce, 1 to 25, each once. They are usually posts in a `complete` status, but any post the caller can see is accepted.",
+        example: [
+          "post_01jd3k8m2q5r7t9v1w3x5y7z9d",
+          "post_01jd3k8m2q5r7t9v1w3x5y7z9g",
+        ],
+      }),
   }),
   load: async (input) => {
     requireAi();
@@ -113,18 +123,35 @@ const draft = defineQuillsRoute({
     })),
   }),
   response: z.object({
-    title: z.string(),
-    body: z.string().openapi({ description: "Markdown" }),
-    postIds: z.array(z.string()),
+    title: z.string().openapi({
+      description: "Suggested entry title, up to 200 characters",
+      example: "Faster filters and CSV export",
+    }),
+    body: z.string().openapi({
+      description:
+        "Suggested entry body in Markdown, up to 20,000 characters: a short intro sentence and one bullet per post",
+      example:
+        "This update makes boards quicker to work with.\n\n- **Filter by tag**: find related requests in one click.",
+    }),
+    postIds: z.array(z.string()).openapi({
+      description:
+        "The post IDs from the request, to link when you create the entry",
+      example: [
+        "post_01jd3k8m2q5r7t9v1w3x5y7z9d",
+        "post_01jd3k8m2q5r7t9v1w3x5y7z9g",
+      ],
+    }),
     requesterCount: z.number().openapi({
-      description: "Distinct people who voted for the posts",
+      description:
+        "Distinct people who voted for the posts, test customers left out",
+      example: 37,
     }),
   }),
   responseDescription: "The draft for review",
   errors: {
-    404: "Post not found",
-    409: "AI is not configured",
-    502: "The AI provider failed",
+    404: "A post was not found or is not visible to the caller",
+    409: "AI is not configured on this instance",
+    502: "The AI provider timed out, was busy, rejected the request, could not be reached or returned an unusable answer",
   },
   event: {
     none: "A draft changes no domain data; the usage log row is its record",

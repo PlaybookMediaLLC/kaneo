@@ -8,9 +8,9 @@ const globalUnique = {
   custom_domains_domain_unique: "domain",
   email_sending_domains_verified_domain_unique: "domain",
 };
-describe("Quills schema ownership", () => {
+describe("Albus schema ownership", () => {
   it("keeps every feature table tenant-scoped and outside Kaneo's namespace", () => {
-    expect(tables.length).toBe(185);
+    expect(tables.length).toBe(193);
     for (const table of tables) {
       const config = getTableConfig(table);
       expect(config.schema, config.name).toBe("quills");

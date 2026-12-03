@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { RouteHandler } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
@@ -11,6 +12,12 @@ import {
 } from "../../database/quills/client";
 import { ApiError } from "../../errors/api-error";
 import { validationError } from "../../errors/validation-error";
+
+const actorStorage = new AsyncLocalStorage<QuillsActor>();
+/** The authenticated teammate/app actor for the active `defineQuillsRoute` call, if any. */
+export function currentQuillsActor(): QuillsActor | undefined {
+  return actorStorage.getStore();
+}
 /** For a handler that finds an invalid input the schema cannot see, such as a CSV row. */
 export { validationError };
 import { boundedRequestBody } from "../../utils/bounded-request-body";
@@ -45,6 +52,7 @@ import {
   type RequestMeta,
 } from "./audience";
 import { registry } from "./registry";
+import { routeTag } from "./route-tag";
 import {
   deliverySeen,
   internalTokenValid,
@@ -696,7 +704,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/${audience}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: [routeTag(audience, d.path)],
       summary: d.summary,
       description: [
         d.description,
@@ -921,7 +929,7 @@ export function buildQuillsRoute<
       method: d.method,
       path: `/{workspace}${d.path}`,
       operationId: d.operationId,
-      tags: ["Quills"],
+      tags: [routeTag(audience, d.path)],
       summary: d.summary,
       description: d.description,
       // Portal callers use their Kaneo session; widget callers use a widget session Bearer token.
@@ -931,11 +939,10 @@ export function buildQuillsRoute<
       }),
       request: {
         params: z.object({
-          workspace: z
-            .string()
-            .min(1)
-            .max(200)
-            .openapi({ description: "Workspace ID or slug" }),
+          workspace: z.string().min(1).max(200).openapi({
+            description: "The workspace's ID or its slug.",
+            example: "acme",
+          }),
           ...d.params?.shape,
         }),
         query: d.query,
@@ -1207,7 +1214,7 @@ export function buildQuillsRoute<
     // App routes share one prefix, so a later CORS rule can name them.
     path: `/{workspaceId}${app ? "/apps" : ""}${d.path}`,
     operationId: d.operationId,
-    tags: ["Quills"],
+    tags: [routeTag(audience, d.path)],
     summary: d.summary,
     description: app
       ? [
@@ -1225,7 +1232,11 @@ export function buildQuillsRoute<
     ],
     request: {
       params: z.object({
-        workspaceId: z.string().min(1).max(200),
+        workspaceId: z.string().min(1).max(200).openapi({
+          description:
+            "ID of the workspace. The caller must be a member with the permission that the action needs.",
+          example: "tz4a98xxat96iws9zmbrgj3a",
+        }),
         ...d.params?.shape,
       }),
       query: d.query,
@@ -1322,7 +1333,9 @@ export function buildQuillsRoute<
         { ...access, readOnly: false },
         async (db, actor) => {
           await gate(db);
-          return prepare({ ...input, db, actor, loaded, actions });
+          return actorStorage.run(actor, () =>
+            prepare({ ...input, db, actor, loaded, actions }),
+          );
         },
       );
       called = await d.call!(prepared, input);
@@ -1331,14 +1344,16 @@ export function buildQuillsRoute<
     const reqCtx = requestAuditContext(c);
     const result = await withQuillsRequest(c, access, async (db, actor) => {
       const appId = await gate(db);
-      const raw = await handle({
-        ...input,
-        db,
-        actor,
-        loaded,
-        actions,
-        called,
-      });
+      const raw = await actorStorage.run(actor, () =>
+        handle({
+          ...input,
+          db,
+          actor,
+          loaded,
+          actions,
+          called,
+        }),
+      );
       const result = d.response.parse(raw) as z.output<R>;
       const change =
         typeof d.event === "function"

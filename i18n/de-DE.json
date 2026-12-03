@@ -1512,7 +1512,7 @@
 				"invitation": "Einladungen",
 				"team": "Teams",
 				"ac": "Rollen und Berechtigungen",
-				"quills": "Quills",
+				"quills": "Albus",
 				"shared_item": "Shared items"
 			},
 			"permissions": {
@@ -1668,24 +1668,24 @@
 				},
 				"quills": {
 					"read": {
-						"label": "View Quills content",
+						"label": "View Albus content",
 						"description": "View feedback, conversations, tickets, and knowledge in this workspace."
 					},
 					"create": {
-						"label": "Create Quills content",
+						"label": "Create Albus content",
 						"description": "Create feedback, conversations, tickets, and knowledge."
 					},
 					"update": {
-						"label": "Edit Quills content",
-						"description": "Update Quills content in this workspace."
+						"label": "Edit Albus content",
+						"description": "Update Albus content in this workspace."
 					},
 					"delete": {
-						"label": "Delete Quills content",
-						"description": "Delete Quills content in this workspace."
+						"label": "Delete Albus content",
+						"description": "Delete Albus content in this workspace."
 					},
 					"manage_settings": {
-						"label": "Manage Quills settings",
-						"description": "Change Quills configuration for this workspace."
+						"label": "Manage Albus settings",
+						"description": "Change Albus configuration for this workspace."
 					},
 					"comment_internal": {
 						"description": "Add internal notes and @mention teammates without sending external customer replies.",

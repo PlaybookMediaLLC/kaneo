@@ -13,7 +13,6 @@ import {
   changedConversation,
   conversationParams,
   endReasons,
-  errors,
   findConversation,
   loadConversation,
   priorities,
@@ -52,9 +51,11 @@ const common = {
   action: "update" as const,
   params: conversationParams,
   response: changedConversation,
-  responseDescription: "The conversation and whether it changed",
-  errors,
+  responseDescription:
+    "The conversation after the request, with `changed` saying whether anything changed",
 };
+const conversationMissing = "The conversation doesn't exist in this workspace";
+const no409 = "Not returned by this route";
 
 const setStatusRoute = defineQuillsRoute({
   ...common,
@@ -63,8 +64,18 @@ const setStatusRoute = defineQuillsRoute({
   operationId: "setQuillsConversationStatus",
   summary: "Set a conversation's status",
   description:
-    "Closing needs every required attribute filled (409 names the missing ones). `snoozed` means until the customer replies; use the snooze route for a wake time.",
-  body: z.object({ status: z.enum(statuses) }),
+    "Sets the status to `open`, `snoozed` or `closed`. `snoozed` here means until the customer replies; use `POST /conversations/{conversationId}/snooze` for a wake time. Closing an open or snoozed conversation needs every attribute marked required to close filled (409 names the missing ones), sets `resolvedAt` and posts a `Conversation ended` notice that the customer also sees. Reopening a closed conversation clears its end reason, end note, spam marker and any offered-solution auto-close timer, and posts a `Conversation reopened` notice that the customer also sees. Setting the current status changes nothing (`changed: false`), except that `snoozed` on a conversation snoozed until a time switches it to until the customer replies. Requires the `update` permission. Records a `conversation.status_changed` event when something changed.",
+  body: z.object({
+    status: z.enum(statuses).openapi({
+      description:
+        "New status. `open`: reopen or wake the conversation. `snoozed`: set it aside until the customer replies. `closed`: close it without an end reason (use `POST /conversations/{conversationId}/end` to give one).",
+      example: "closed",
+    }),
+  }),
+  errors: {
+    404: conversationMissing,
+    409: "Closing is blocked because an attribute marked required to close is empty; the message names the missing attributes",
+  },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.status_changed",
@@ -87,10 +98,15 @@ const snoozeRoute = defineQuillsRoute({
   operationId: "snoozeQuillsConversation",
   summary: "Snooze a conversation",
   description:
-    "Until a wake time, or until the customer replies (null). The transcript notice is team-only.",
+    "Snoozes the conversation until `until`, or until the customer replies when `until` is null. A customer message always wakes it; a timed snooze also reopens at `until`. Clears `resolvedAt` and any offered-solution auto-close timer; a closed conversation also loses its end reason, end note and spam marker. Posts a team-only transcript notice. Snoozing again with the same wake time changes nothing. Requires the `update` permission. Records a `conversation.status_changed` event when something changed.",
   body: z.object({
-    until: z.iso.datetime({ offset: true }).max(64).nullable(),
+    until: z.iso.datetime({ offset: true }).max(64).nullable().openapi({
+      description:
+        "Wake time, ISO 8601 with a UTC offset. Null snoozes until the customer replies.",
+      example: "2026-03-16T08:00:00Z",
+    }),
   }),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.status_changed",
@@ -111,11 +127,23 @@ const endRoute = defineQuillsRoute({
   operationId: "endQuillsConversation",
   summary: "End a conversation with a reason",
   description:
-    "Closes the conversation. Unless the reason is spam, every required attribute must be filled (409 names the missing ones).",
+    "Closes the conversation and stores why it ended. Closing an open or snoozed conversation for any reason other than `spam` needs every attribute marked required to close filled (409 names the missing ones). The reason `spam` files it as spam (`spamReason` `manual`), which takes it out of every view except `spam` and `archived`; any other reason clears an earlier spam marker. Sets `resolvedAt`. Posts a `Conversation ended` notice that the customer also sees when the conversation wasn't already closed. Ending an already closed conversation updates its reason and note; repeating the same reason and note changes nothing. Requires the `update` permission. Records a `conversation.status_changed` event with the reason when something changed.",
   body: z.object({
-    reason: z.enum(endReasons),
-    note: z.string().trim().max(2000).optional(),
+    reason: z.enum(endReasons).openapi({
+      description:
+        "Why the conversation ended. `resolved`: the question was answered. `tracked_as_feedback`: followed up as product feedback. `duplicate`: covered by another conversation. `no_response`: the customer stopped replying. `spam`: unwanted or abusive. `other`: anything else.",
+      example: "resolved",
+    }),
+    note: z.string().trim().max(2000).optional().openapi({
+      description:
+        "Optional free-text note on why it ended, up to 2,000 characters. Omitted or empty stores no note and clears an earlier one.",
+      example: "Customer confirmed the new password works.",
+    }),
   }),
+  errors: {
+    404: conversationMissing,
+    409: "Closing is blocked because an attribute marked required to close is empty; the message names the missing attributes",
+  },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.status_changed",
@@ -139,7 +167,8 @@ const archiveRoute = defineQuillsRoute({
   operationId: "archiveQuillsConversation",
   summary: "Archive a conversation",
   description:
-    "Takes the conversation out of every inbox list and count except the archived view (`view=archived`). The status does not change. A new customer message unarchives it.",
+    "Takes the conversation out of every inbox list and count except the archived view (`view=archived`) and sets `archivedAt`. The status doesn't change. A new customer message unarchives it. Archiving an archived conversation changes nothing. Requires the `update` permission. Records a `conversation.updated` event when something changed.",
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.updated",
@@ -160,7 +189,8 @@ const unarchiveRoute = defineQuillsRoute({
   operationId: "unarchiveQuillsConversation",
   summary: "Unarchive a conversation",
   description:
-    "Puts an archived conversation back in the inbox lists and counts.",
+    "Puts an archived conversation back in the inbox lists and counts and clears `archivedAt`. The status doesn't change. Unarchiving a conversation that isn't archived changes nothing. Requires the `update` permission. Records a `conversation.updated` event when something changed.",
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.updated",
@@ -180,13 +210,18 @@ const restoreSpamRoute = defineQuillsRoute({
   path: "/conversations/{conversationId}/restore-spam",
   operationId: "restoreQuillsConversationFromSpam",
   summary: "Restore a spam-ended conversation",
-  description: "Returns 409 unless the conversation was ended as spam.",
+  description:
+    "Reopens a conversation that was ended as spam: the status becomes `open` and the end reason, end note, spam marker and `resolvedAt` are cleared, so it's back in the inbox lists and counts unless it's archived. Posts a team-only transcript notice. Always counts as a change. Requires the `update` permission. Records a `conversation.status_changed` event.",
+  errors: {
+    404: conversationMissing,
+    409: "The conversation wasn't ended as spam",
+  },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.status_changed",
       entityType: "conversation",
       entityId: params.conversationId,
-      payload: { status: "open" },
+      payload: { status: "open", fromSpam: "true" },
     },
   handler: ({ db, params }) =>
     apply(db, params.conversationId, (conversation) =>
@@ -200,7 +235,16 @@ const priorityRoute = defineQuillsRoute({
   path: "/conversations/{conversationId}/priority",
   operationId: "setQuillsConversationPriority",
   summary: "Set a conversation's priority",
-  body: z.object({ priority: z.enum(priorities) }),
+  description:
+    "Sets the triage priority. A new priority posts a team-only transcript notice naming the caller. When a teammate other than the assignee does this on a snoozed conversation, it also wakes it (status `open`, `snoozedUntil` cleared), even if the priority is unchanged. Otherwise setting the current priority changes nothing. Requires the `update` permission. Records a `conversation.priority_changed` event when something changed.",
+  body: z.object({
+    priority: z.enum(priorities).openapi({
+      description:
+        "New priority. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest.",
+      example: "high",
+    }),
+  }),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.priority_changed",
@@ -221,8 +265,12 @@ const assignRoute = defineQuillsRoute({
   operationId: "assignQuillsConversation",
   summary: "Assign a conversation to a teammate",
   description:
-    "The assignee is `me`, a teammate of a current workspace member, or null to unassign. Never changes the team.",
+    "Assigns the conversation to `me` (the caller), to the teammate principal of a current workspace member, or to nobody (null). Never changes the team. Assigning someone posts a `Conversation assigned to <name>` notice that the customer also sees; unassigning posts none. When the caller isn't the current assignee, a snoozed conversation also wakes (status `open`). Assigning the current assignee changes nothing. Requires the `update` permission. Records a `conversation.assigned` event when something changed.",
   body: z.object({ assigneePrincipalId: assigneeInput }),
+  errors: {
+    404: "The conversation doesn't exist in this workspace, or the assignee isn't the teammate principal of a current workspace member",
+    409: no409,
+  },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.assigned",
@@ -254,8 +302,18 @@ const teamRoute = defineQuillsRoute({
   operationId: "assignQuillsConversationTeam",
   summary: "Assign a conversation to a team",
   description:
-    "Null clears the team. Never changes the assigned teammate; automatic distribution to a member is not available yet.",
-  body: z.object({ teamId: flexibleToTypeIdSchema("team").nullable() }),
+    "Assigns the conversation to a team, or clears the team with null. Never changes the assigned teammate, and doesn't distribute the conversation to a team member. Assigning a team posts a `Conversation assigned to the <name> team` notice that the customer also sees. When the caller isn't the assignee, a snoozed conversation also wakes (status `open`). Assigning the current team changes nothing. Requires the `update` permission. Records a `conversation.assigned` event when something changed.",
+  body: z.object({
+    teamId: flexibleToTypeIdSchema("team").nullable().openapi({
+      description:
+        "Team to assign, as a TypeID or its UUID. The team must exist and not be deleted. Null clears the team.",
+      example: "team_01m8rxv9wze05sk3nqtd18s18g",
+    }),
+  }),
+  errors: {
+    404: "The conversation or the team doesn't exist in this workspace, or the team is deleted",
+    409: no409,
+  },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.assigned",
@@ -278,8 +336,14 @@ const contactEmailRoute = defineQuillsRoute({
   operationId: "captureQuillsVisitorContactEmail",
   summary: "Store a contact email for the conversation's visitor",
   description:
-    "Team-only. Never replaces an address already on file, on the visitor or on the conversation.",
-  body: z.object({ email: z.email().max(320) }),
+    "Stores an email address for following up with the visitor, for example an anonymous widget visitor. It's saved, lowercased, as the visitor's contact email and as the conversation's visitor email, each only where none is set yet: an address already on file is never replaced. The customer isn't notified. Changes nothing when both already have an address. Requires the `update` permission. Records a `conversation.updated` event when something changed.",
+  body: z.object({
+    email: z.email().max(320).openapi({
+      description: "Email address of the visitor. Up to 320 characters.",
+      example: "dana@example.com",
+    }),
+  }),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.updated",
@@ -321,8 +385,14 @@ const translationRoute = defineQuillsRoute({
   operationId: "setQuillsInboxTranslationEnabled",
   summary: "Turn inbox translation on or off for a conversation",
   description:
-    "Stores the toggle only; message translation needs the AI provider and is not available yet.",
-  body: z.object({ enabled: z.boolean() }),
+    "Turns inbox translation on or off for this conversation (`translation.enabled`). Turning it on also clears a dismissed suggestion. Stores the setting only: messages aren't translated by this operation. Setting the current value changes nothing. Requires the `update` permission. Records a `conversation.updated` event when something changed.",
+  body: z.object({
+    enabled: z.boolean().openapi({
+      description: "True turns translation on, false turns it off.",
+      example: true,
+    }),
+  }),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params, body }, result) =>
     result.changed && {
       type: "conversation.updated",
@@ -351,6 +421,9 @@ const dismissRoute = defineQuillsRoute({
   path: "/conversations/{conversationId}/translation/dismiss",
   operationId: "dismissQuillsInboxTranslationSuggestion",
   summary: "Dismiss the translation suggestion for a conversation",
+  description:
+    "Records that a teammate dismissed the suggestion to translate this conversation (`translation.dismissedAt`), so it isn't offered again. Dismissing again changes nothing. Requires the `update` permission. Records a `conversation.updated` event when something changed.",
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.updated",
@@ -375,15 +448,31 @@ const availabilityRoute = defineQuillsRoute({
   operationId: "setQuillsAgentAvailability",
   summary: "Set your chat availability",
   description:
-    "`away` opts the caller out of chat routing. Always the caller's own.",
+    "Sets the caller's own chat availability; it can't be set for another teammate. While `away`, the caller never counts as an online agent in what customers see, even with the inbox open. Setting the current value changes nothing. Requires the `update` permission. Records an `agent.availability_changed` event when something changed.",
   action: "update",
-  body: z.object({ availability: z.enum(["online", "away"]) }),
-  response: z.object({
-    principalId: z.string(),
-    availability: z.enum(["online", "away"]),
-    changed: z.boolean(),
+  body: z.object({
+    availability: z.enum(["online", "away"]).openapi({
+      description:
+        "New availability. `online`: counts as an online agent while the inbox is open. `away`: never counts as online.",
+      example: "away",
+    }),
   }),
-  responseDescription: "Availability",
+  response: z.object({
+    principalId: z.string().openapi({
+      description: "Principal ID of the caller.",
+      example: "principal_01m8rxv9wze05sk3n53hn2z16n",
+    }),
+    availability: z.enum(["online", "away"]).openapi({
+      description: "The caller's availability after the request.",
+      example: "away",
+    }),
+    changed: z.boolean().openapi({
+      description:
+        "True when the availability changed. False when it already had this value.",
+      example: true,
+    }),
+  }),
+  responseDescription: "The caller's availability",
   event: (_input, result) =>
     result.changed && {
       type: "agent.availability_changed",
@@ -417,11 +506,19 @@ const setRequesterRoute = defineQuillsRoute({
   operationId: "setQuillsConversationRequester",
   summary: "Override the customer requester on a conversation",
   description:
-    "Reassigns a conversation's requester by email (creating the customer profile if needed) and clears any forward-parse warning (#325).",
+    "Makes the person with this email address the conversation's visitor (requester), for example when a forwarded email was attributed to the wrong sender. The address is matched case-insensitively; when nobody has it, a new customer account and profile are created. Sets `visitorEmail` to the address and clears `forwardParseFailed`. Changes nothing when that person is already the requester with that address and no warning is set. Requires the `update` permission. Records a `conversation.requester_changed` event with the new visitor's principal ID when something changed.",
   body: z.object({
-    email: z.email().max(320),
-    name: z.string().trim().min(1).max(200).optional(),
+    email: z.email().max(320).openapi({
+      description: "Email address of the requester. Up to 320 characters.",
+      example: "dana@example.com",
+    }),
+    name: z.string().trim().min(1).max(200).optional().openapi({
+      description:
+        "Display name for a newly created customer account or profile, 1 to 200 characters. Defaults to the part of the address before `@`. Ignored when the person already has both.",
+      example: "Dana Whitfield",
+    }),
   }),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.requester_changed",
@@ -491,15 +588,19 @@ const offerSolutionRoute = defineQuillsRoute({
   method: "post",
   path: "/conversations/{conversationId}/offer-solution",
   operationId: "offerQuillsConversationSolution",
-  summary:
-    "Offer a solution and start the quiet auto-close confirmation window (#311)",
+  summary: "Offer a solution and start the auto-close timer",
   description:
-    "Keeps the conversation open in solution-offered state, schedules one polite reminder before quiet auto-close, and avoids prematurely closing a ticket before the customer confirms.",
+    "Marks that a solution was offered and starts a quiet auto-close timer, leaving the status unchanged. Posts a transcript notice that the customer also sees. A background sweep posts one customer-visible check-in reminder shortly before the deadline (the workspace reopen policy's `reminderBeforeCloseHours`, 24 by default) and, if the conversation is still open at the deadline, closes it as `resolved`, unless an attribute marked required to close is empty, in which case the timer is dropped. A teammate or customer reply cancels the timer. Calling it again restarts the timer. A closed conversation changes nothing. Requires the `update` permission. Records a `conversation.solution_offered` event when something changed.",
   body: z
     .object({
-      autoCloseAfterDays: z.number().int().min(1).max(30).optional(),
+      autoCloseAfterDays: z.number().int().min(1).max(30).optional().openapi({
+        description:
+          "Days until the conversation closes quietly, 1 to 30. Defaults to the workspace reopen policy's `autoCloseAfterDays` (5 unless changed).",
+        example: 5,
+      }),
     })
     .default({}),
+  errors: { 404: conversationMissing, 409: no409 },
   event: ({ params }, result) =>
     result.changed && {
       type: "conversation.solution_offered",

@@ -55,18 +55,55 @@ const cssValue = z
   .string()
   .max(300)
   .regex(/^[^;{}<>]*$/, "Not a CSS value");
+/** The OpenAPI text of one theme token, by the kind of CSS value that it holds. */
+const tokenDoc = (key: (typeof colorKeys)[number]) =>
+  key.startsWith("shadow")
+    ? {
+        description: `The CSS box-shadow of the ${key} token. Absent when the theme does not set it.`,
+        example: "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+      }
+    : key === "fontSans"
+      ? {
+          description:
+            "The CSS font-family list of the sans-serif font. Absent when the theme does not set it.",
+          example: "Inter, sans-serif",
+        }
+      : key === "radius"
+        ? {
+            description:
+              "The base corner radius, a CSS length. Absent when the theme does not set it.",
+            example: "0.5rem",
+          }
+        : {
+            description: `The CSS color of the ${key} token. Absent when the theme does not set it.`,
+            example: "#4f46e5",
+          };
 /** The theme shape over one value schema: strict for writes, plain for stored reads. */
 const themeOf = <V extends z.ZodString>(value: V, preset: z.ZodString) => {
   const colors = z.object(
-    Object.fromEntries(colorKeys.map((key) => [key, value.optional()])) as {
+    Object.fromEntries(
+      colorKeys.map((key) => [key, value.optional().openapi(tokenDoc(key))]),
+    ) as {
       [K in (typeof colorKeys)[number]]: z.ZodOptional<V>;
     },
   );
   return z.object({
-    preset: preset.optional(),
-    themeMode: z.enum(["light", "dark", "user"]).optional(),
-    light: colors.optional(),
-    dark: colors.optional(),
+    preset: preset.optional().openapi({
+      description:
+        "The name of the theme preset that the theme was built from. Absent when none is recorded.",
+      example: "default",
+    }),
+    themeMode: z.enum(["light", "dark", "user"]).optional().openapi({
+      description:
+        "light or dark: the portal always uses that theme. user: it follows the visitor's preference. Absent: user.",
+      example: "user",
+    }),
+    light: colors.optional().openapi({
+      description: "The token values of the light theme",
+    }),
+    dark: colors.optional().openapi({
+      description: "The token values of the dark theme",
+    }),
   });
 };
 const theme = themeOf(cssValue, z.string().max(64));
@@ -93,10 +130,25 @@ export default settingsArea({
   title: "Branding",
   label: "branding",
   response: z.object({
-    theme: themeOf(z.string(), z.string()),
-    customCss: z.string(),
-    headerDisplayMode: z.string(),
-    headerDisplayName: z.string().nullable(),
+    theme: themeOf(z.string(), z.string()).openapi({
+      description:
+        "The portal theme: the preset, the theme mode and the light and dark token values",
+    }),
+    customCss: z.string().openapi({
+      description:
+        "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
+      example: ".portal-header { letter-spacing: 0.01em; }",
+    }),
+    headerDisplayMode: z.string().openapi({
+      description:
+        "How the brand shows in the portal header. logo_and_name: the square logo and the display name (the default). logo_only: the square logo alone. custom_logo: the header logo (a horizontal wordmark).",
+      example: "logo_and_name",
+    }),
+    headerDisplayName: z.string().nullable().openapi({
+      description:
+        "The name shown next to the logo in logo_and_name mode. Null: the workspace name.",
+      example: "Acme Feedback",
+    }),
   }),
   read: (row) => {
     const config = parseJson(row.brandingConfig);
@@ -118,13 +170,35 @@ export default settingsArea({
   },
   patch: z.object({
     /** Replaces the whole theme. */
-    theme: theme.optional(),
+    theme: theme.optional().openapi({
+      description:
+        "The new theme. Replaces the stored theme whole: tokens left out are cleared, not kept. A token value cannot contain ; { } < or >.",
+    }),
     customCss: z
       .string()
       .max(50 * 1024)
-      .optional(),
-    headerDisplayMode: z.enum(displayModes).optional(),
-    headerDisplayName: z.string().trim().max(100).nullable().optional(),
+      .optional()
+      .openapi({
+        description:
+          "Custom CSS for the portal, applied after the theme styles. An empty string removes it.",
+        example: ".portal-header { letter-spacing: 0.01em; }",
+      }),
+    headerDisplayMode: z.enum(displayModes).optional().openapi({
+      description:
+        "How the brand shows in the portal header. logo_and_name: the square logo and the display name. logo_only: the square logo alone. custom_logo: the header logo (a horizontal wordmark), set with PUT /settings/header-logo.",
+      example: "logo_and_name",
+    }),
+    headerDisplayName: z
+      .string()
+      .trim()
+      .max(100)
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "The name shown next to the logo in logo_and_name mode. Null or an empty string clears it, so the workspace name shows.",
+        example: "Acme Feedback",
+      }),
   }),
   receipt: brandingReceipt,
   apply: (_row, patch) => ({

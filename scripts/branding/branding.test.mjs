@@ -19,6 +19,7 @@ import {
   validateReleaseConfig,
   sourceFindings,
   exceptionValue,
+  checkAssets,
 } from "./check.mjs";
 import { root, safePath, digest } from "./assets.mjs";
 import { transformCopy } from "./source.mjs";
@@ -379,6 +380,68 @@ test("vendored static branding passes artifact validation without the private wo
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("apps/www copy is branded like apps/site and still scanned", async () => {
+  const directory = await mkdtemp(
+    path.join(root, "apps/www/lib/branding-probe-"),
+  );
+  try {
+    const branded = path.join(directory, "branded.ts");
+    const misspelt = path.join(directory, "misspelt.ts");
+    await writeFile(branded, 'export const label = "Kaneo";');
+    await writeFile(misspelt, 'export const label = "Caneo";');
+    const findings = await sourceFindings();
+    assert.ok(
+      !findings.some(
+        (finding) => finding.file === path.relative(root, branded),
+      ),
+    );
+    assert.ok(
+      findings.some(
+        (finding) =>
+          finding.file === path.relative(root, misspelt) &&
+          finding.term === "Caneo",
+      ),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("apps/www assets pass only as exact copies of reviewed apps/site assets", async () => {
+  const probe = path.join(root, "apps/www/public/branding-probe.svg");
+  // A reviewed site asset with no brand replacement, so its www copy is hash-checked.
+  const twin = path.join(root, "apps/www/public/cursors/pointing-hand.svg");
+  const original = await readFile(twin);
+  await writeFile(probe, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await writeFile(
+    twin,
+    '<svg xmlns="http://www.w3.org/2000/svg"><title>changed</title></svg>',
+  );
+  try {
+    assert.ok(
+      (await checkAssets(["apps/www/public"])).some((finding) =>
+        finding.startsWith("apps/www/public/cursors/pointing-hand.svg:"),
+      ),
+      "a www asset that differs from its reviewed site twin is flagged",
+    );
+    await writeFile(twin, original);
+    const findings = await checkAssets(["apps/www/public"]);
+    assert.ok(
+      findings.some((finding) =>
+        finding.startsWith("apps/www/public/branding-probe.svg:"),
+      ),
+    );
+    assert.ok(
+      !findings.some((finding) =>
+        finding.startsWith("apps/www/public/favicon.svg:"),
+      ),
+    );
+  } finally {
+    await writeFile(twin, original);
+    await rm(probe, { force: true });
   }
 });
 

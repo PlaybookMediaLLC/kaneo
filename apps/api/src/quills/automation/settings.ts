@@ -7,16 +7,34 @@ import { someField } from "../feedback/schemas";
 // Storage only: their consumers (parked journeys, AI spam classification) are not ported.
 
 const abandoned = z.object({
-  enabled: z.boolean(),
-  waitMinutes: z.number().int().min(1).max(60),
-  keepIfEmailCaptured: z.boolean(),
+  enabled: z.boolean().openapi({
+    description:
+      "Whether conversations whose customer abandoned the journey close automatically. Default false.",
+    example: false,
+  }),
+  waitMinutes: z.number().int().min(1).max(60).openapi({
+    description:
+      "Minutes to wait after the customer leaves before closing. Default 5.",
+    example: 5,
+  }),
+  keepIfEmailCaptured: z.boolean().openapi({
+    description:
+      "Whether to keep the conversation open when the customer left an email address. Default true.",
+    example: true,
+  }),
 });
 const ABANDONED_DEFAULT = {
   enabled: false,
   waitMinutes: 5,
   keepIfEmailCaptured: true,
 };
-const closeSpam = z.object({ enabled: z.boolean() });
+const closeSpam = z.object({
+  enabled: z.boolean().openapi({
+    description:
+      "Whether conversations classified as spam close automatically. Default false.",
+    example: false,
+  }),
+});
 const CLOSE_SPAM_DEFAULT = { enabled: false };
 
 /** Each valid stored field over its default; an invalid or missing field reads as the default. */
@@ -48,7 +66,8 @@ const getAbandoned = defineQuillsRoute({
   path: "/automation/settings/abandoned-auto-close",
   operationId: "getQuillsWorkflowAbandonedAutoClose",
   summary: "Get the abandoned-journey auto-close setting",
-  description: "Unset or invalid stored values read as the defaults.",
+  description:
+    "Returns the workspace's abandoned-journey auto-close setting. Unset or invalid stored values read as the defaults. The setting is stored and kept through workspace transfers, but no automation acts on it yet. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: abandoned,
   responseDescription: "The setting",
@@ -63,11 +82,12 @@ const setAbandoned = defineQuillsRoute({
   path: "/automation/settings/abandoned-auto-close",
   operationId: "setQuillsWorkflowAbandonedAutoClose",
   summary: "Set the abandoned-journey auto-close setting",
-  description: "Fields left out keep their stored value.",
+  description:
+    "Changes the fields sent; fields left out keep their stored value. The setting is stored, but no automation acts on it yet. Records a `settings.workflow_abandoned_auto_close_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: abandoned.partial().refine(someField, "Change at least one field"),
   response: abandoned,
-  responseDescription: "The setting",
+  responseDescription: "The setting after the change",
   event: ({ workspaceId }) => ({
     type: "settings.workflow_abandoned_auto_close_updated",
     entityType: "settings",
@@ -90,7 +110,8 @@ const getCloseSpam = defineQuillsRoute({
   path: "/automation/settings/close-spam",
   operationId: "getQuillsWorkflowCloseSpam",
   summary: "Get the close-spam setting",
-  description: "Unset or invalid stored values read as the defaults.",
+  description:
+    "Returns the workspace's close-spam setting. An unset or invalid stored value reads as the default. The setting is stored and kept through workspace transfers, but no automation acts on it yet. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: closeSpam,
   responseDescription: "The setting",
@@ -103,10 +124,12 @@ const setCloseSpam = defineQuillsRoute({
   path: "/automation/settings/close-spam",
   operationId: "setQuillsWorkflowCloseSpam",
   summary: "Set the close-spam setting",
+  description:
+    "Replaces the close-spam setting. The setting is stored, but no automation acts on it yet. Records a `settings.workflow_close_spam_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: closeSpam,
   response: closeSpam,
-  responseDescription: "The setting",
+  responseDescription: "The setting after the change",
   event: ({ workspaceId }) => ({
     type: "settings.workflow_close_spam_updated",
     entityType: "settings",

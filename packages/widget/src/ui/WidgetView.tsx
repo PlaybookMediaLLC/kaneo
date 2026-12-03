@@ -670,7 +670,7 @@ function WidgetViewBody({
       {showPoweredBy !== false &&
         ((!selected && composer !== "feedback") || !!conversation) && (
           <footer className="qb-footer">
-            {t("Powered by")} <strong>Quills</strong>
+            {t("Powered by")} <strong>Albus</strong>
           </footer>
         )}
     </section>

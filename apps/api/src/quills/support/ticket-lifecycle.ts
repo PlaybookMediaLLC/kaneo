@@ -78,7 +78,7 @@ const firstResponse = (ticket: TicketRow, now: Date) =>
  */
 export async function changeStatus(
   db: Database,
-  actor: QuillsActor,
+  actor: QuillsActor | null,
   ticket: TicketRow,
   target: Status,
   cascade = true,
@@ -98,7 +98,7 @@ export async function changeStatus(
     .set({
       statusId: target.id,
       updatedAt: now,
-      ...firstResponse(ticket, now),
+      ...(actor ? firstResponse(ticket, now) : {}),
       ...(entering && { resolvedAt: now }),
       ...(leaving && {
         resolvedAt: null,
@@ -108,12 +108,18 @@ export async function changeStatus(
     .where(eq(tickets.id, ticket.id))
     .returning();
   if (ticket.statusId === target.id) return updated!;
-  await recordActivity(db, ticket.id, actor.principalId, "status.changed", {
-    fromId: ticket.statusId,
-    fromName: current?.name ?? null,
-    toId: target.id,
-    toName: target.name,
-  });
+  await recordActivity(
+    db,
+    ticket.id,
+    actor?.principalId ?? null,
+    "status.changed",
+    {
+      fromId: ticket.statusId,
+      fromName: current?.name ?? null,
+      toId: target.id,
+      toName: target.name,
+    },
+  );
   const stage = target.publicStage;
   if (stage && stage !== (current?.publicStage ?? null)) {
     const label = (await stageLabels(db))[stage];

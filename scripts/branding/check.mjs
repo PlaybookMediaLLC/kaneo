@@ -206,6 +206,8 @@ export async function sourceFindings() {
   ];
   const findings = [];
   for (const file of filenames) {
+    // apps/www is the next marketing site and follows the apps/site copy rules.
+    const site = file.replace(/^apps\/www\//, "apps/site/");
     if (
       file.startsWith("apps/docs/") &&
       isOmittedDoc(file.slice("apps/docs/".length).replace(/\.mdx$/, ""))
@@ -219,9 +221,9 @@ export async function sourceFindings() {
     if (
       /\.(md|mdx)$/.test(file) &&
       !(
-        file.startsWith("apps/docs/") || file.startsWith("apps/site/content/")
+        file.startsWith("apps/docs/") || site.startsWith("apps/site/content/")
       ) &&
-      !file.startsWith("apps/site/content/") &&
+      !site.startsWith("apps/site/content/") &&
       !/^packages\/(cli|mcp|planka-import|plugin-sdk|config)\/README.md$/.test(
         file,
       )
@@ -249,7 +251,7 @@ export async function sourceFindings() {
     }
     if (file === "packages/mcp/server.json")
       source = JSON.stringify(registryMetadata(JSON.parse(source)));
-    if (file === "apps/site/public/images/product/manifest.json")
+    if (site === "apps/site/public/images/product/manifest.json")
       source = JSON.stringify(brandResources(JSON.parse(source)));
     if (file === "apps/mobile/app.json")
       source = JSON.stringify({
@@ -280,7 +282,7 @@ export async function sourceFindings() {
     } else if (code.test(file)) {
       findings.push(
         ...scanCode(
-          file.startsWith("apps/site/") && /\/(app|lib|components)\//.test(file)
+          site.startsWith("apps/site/") && /\/(app|lib|components)\//.test(file)
             ? transformCopy(source, file)
             : source,
           file,
@@ -288,8 +290,8 @@ export async function sourceFindings() {
       );
     } else if (
       file.startsWith("apps/docs/") ||
-      file.startsWith("apps/site/content/") ||
-      file.startsWith("apps/site/public/cli/") ||
+      site.startsWith("apps/site/content/") ||
+      site.startsWith("apps/site/public/cli/") ||
       /^packages\/(cli|mcp|planka-import|plugin-sdk|config)\/README.md$/.test(
         file,
       )
@@ -303,7 +305,7 @@ export async function sourceFindings() {
               file,
             )
           : scanText(
-              file.startsWith("apps/site/public/cli/")
+              site.startsWith("apps/site/public/cli/")
                 ? brandInstaller(source, file)
                 : brandMarkdown(source),
               file,
@@ -334,8 +336,12 @@ export async function checkAssets(surfaces = assetRoots) {
       if (!media.test(file)) continue;
       const relative = path.relative(root, file);
       seen.add(relative);
-      const entry = inventory[relative];
-      const replacement = brand.assets.find((item) => item.target === relative);
+      // apps/www copies apps/site; a www file must match the reviewed site entry at the same path.
+      const twin = relative.replace(/^apps\/www\//, "apps/site/");
+      const entry = inventory[relative] ?? inventory[twin];
+      const replacement = brand.assets.find(
+        (item) => item.target === relative || item.target === twin,
+      );
       if (replacement) {
         const bytes = await readFile(
           safePath(path.join(root, "branding"), replacement.source),
@@ -417,10 +423,10 @@ export async function checkOutput(directory) {
     return !matches(uncovered).some((match) => match.term === finding.term);
   };
   const compiled =
-    /^(?:packages\/[^/]+\/dist|\.cache\/npm\/[^/]+|apps\/(?:web\/dist|site\/(?:\.next|out)))(?:\/|$)/.test(
+    /^(?:packages\/[^/]+\/dist|\.cache\/npm\/[^/]+|apps\/(?:web\/dist|(?:site|www)\/(?:\.next|out)))(?:\/|$)/.test(
       directory,
     );
-  const exported = /^apps\/site\/out(?:\/|$)/.test(directory);
+  const exported = /^apps\/(?:site|www)\/out(?:\/|$)/.test(directory);
   const isExportedDocsCovered = exported
     ? createExportedDocsMatcher({
         exceptions,
@@ -488,8 +494,13 @@ export async function checkOutput(directory) {
       : isJson
         ? scanValues(parsedJson, relative)
         : scanText(source, relative);
+    // apps/www output is reviewed against the apps/site sources it was copied from.
+    const siteRelative = relative.replace(
+      /^apps\/www\/out\//,
+      "apps/site/out/",
+    );
     const docsTarget = exported
-      ? resolveExportedDocsTarget(relative, root)
+      ? resolveExportedDocsTarget(siteRelative, root)
       : null;
     // Compilers lose source paths; retain only exact reviewed technical values. Source CI still checks their original locations.
     findings.push(
@@ -519,7 +530,7 @@ export async function checkOutput(directory) {
         const sourceFile =
           docsTarget?.kind === "openapi"
             ? docsTarget.sourceFile
-            : relative
+            : siteRelative
                 .replace(/^\.cache\/npm\/([^/]+)\//, "packages/$1/")
                 .replace(/^apps\/web\/dist\//, "apps/web/public/")
                 .replace(/^apps\/site\/out\//, "apps/site/public/")
@@ -578,8 +589,14 @@ async function main() {
   }
   const remaining = findings.filter((finding) => {
     if (typeof finding.value !== "string") return true;
-    const prefix = `${finding.file}\0${exceptionValue(finding.value)}\0`;
-    const index = reviewed.get(prefix + finding.term) ?? reviewed.get(prefix);
+    const value = `\0${exceptionValue(finding.value)}\0`;
+    // apps/www started as a copy of apps/site; a reviewed site value covers the same www file.
+    const twin = finding.file.replace(/^apps\/www\//, "apps/site/");
+    const index =
+      reviewed.get(finding.file + value + finding.term) ??
+      reviewed.get(finding.file + value) ??
+      reviewed.get(twin + value + finding.term) ??
+      reviewed.get(twin + value);
     if (index === undefined) return true;
     used.add(index);
     return false;

@@ -33,7 +33,7 @@ export function appKeyScope(
   const missing = needed.filter((action) => !actions.has(action));
   if (missing.length)
     throw new ApiError(403, {
-      message: "The app's scopes need Quills actions that you do not hold",
+      message: "The app's scopes need Albus actions that you do not hold",
       code: "MISSING_PERMISSION",
       missingPermissions: missing.map((action) => `quills:${action}`),
     });

@@ -28,7 +28,7 @@ test("CLI provisions then verifies the requested deployment, and fails closed on
       import { syncBuiltinESMExports } from 'node:module';
       let spec, updated=false, bootstrapFinished=false, reads=0;
       const scenario=process.env.SCENARIO;
-      const app = () => ({ id: 'app-1', spec: spec || {name:'kaneo-production',egress:{type:'DEDICATED_IP'}}, live_url:bootstrapFinished?'https://app.example':null, dedicated_ips:[{ip:'192.0.2.1',status:'ASSIGNED'},{ip:'192.0.2.2',status:'ASSIGNED'}],
+      const app = () => ({ id: 'app-1', spec: spec || {name:'kaneo-production',egress:{type:'DEDICATED_IP'}}, live_url:bootstrapFinished?'https://app.example':null, domains:scenario==='custom-domain'?[{spec:{domain:'quills.example.com',type:'PRIMARY'},phase:'ACTIVE'}]:undefined, dedicated_ips:[{ip:'192.0.2.1',status:'ASSIGNED'},{ip:'192.0.2.2',status:'ASSIGNED'}],
         ...(updated ? {active_deployment:{id:scenario==='wrong-active'?'old':'release-1'}} : bootstrapFinished ? {active_deployment:{id:'bootstrap'}} : scenario==='pending-bootstrap'||scenario==='existing-pending' ? {pending_deployment:{id:'bootstrap'}} : scenario==='missing-bootstrap-id'&&reads<2 ? {} : {in_progress_deployment:{id:'bootstrap'}})
       });
       child.execFileSync = (binary, args) => {

@@ -1,13 +1,7 @@
 import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { PostStatusId } from "@kaneo/ids";
-import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
-import {
-  apiRouter,
-  responseTimestamp,
-  z,
-  type BaseVariables,
-} from "../../openapi";
+import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { posts } from "../../database/quills/schema/posts";
 import {
   postStatuses,
@@ -19,22 +13,16 @@ import {
 } from "../framework/define-route";
 import { checkOrder, positionCase } from "./id-sets";
 import { hexColor, idList, page, pageQuery, someField } from "./schemas";
+import {
+  categoryNote,
+  name,
+  params,
+  showOnRoadmapNote,
+  status,
+} from "./statuses-schema";
 
 type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
-const status = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    color: z.string(),
-    category: z.enum(STATUS_CATEGORIES),
-    position: z.number(),
-    showOnRoadmap: z.boolean(),
-    isDefault: z.boolean(),
-    createdAt: responseTimestamp,
-  })
-  .openapi("QuillsStatus");
 const columns = {
   id: postStatuses.id,
   name: postStatuses.name,
@@ -46,8 +34,6 @@ const columns = {
   isDefault: postStatuses.isDefault,
   createdAt: postStatuses.createdAt,
 };
-const params = z.object({ statusId: flexibleToTypeIdSchema("post_status") });
-const name = z.string().trim().min(1).max(50);
 const live = (id: PostStatusId) =>
   and(eq(postStatuses.id, id), isNull(postStatuses.deletedAt));
 const notFound = () => new HTTPException(404, { message: "Status not found" });
@@ -80,11 +66,19 @@ const listStatuses = defineQuillsRoute({
   path: "/statuses",
   operationId: "listQuillsStatuses",
   summary: "List post statuses",
+  description:
+    "Lists the workspace's live post statuses, sorted by category (`active`, then `complete`, then `closed`), then by position. Uses offset paging. Requires the `quills:read` permission.",
   action: "read",
   query: z.object(pageQuery),
   response: z.object({
-    statuses: z.array(status),
-    nextOffset: z.number().nullable(),
+    statuses: z.array(status).openapi({
+      description: "Statuses on this page, by category, then position",
+    }),
+    nextOffset: z.number().nullable().openapi({
+      description:
+        "Offset to request the next page with, or null on the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "Statuses by category, then position",
   handler: async ({ db, query }) => {
@@ -109,11 +103,13 @@ const getStatus = defineQuillsRoute({
   path: "/statuses/{statusId}",
   operationId: "getQuillsStatus",
   summary: "Get a post status",
+  description:
+    "Gets one live post status. Requires the `quills:read` permission.",
   action: "read",
   params,
   response: status,
   responseDescription: "The status",
-  errors: { 404: "Status not found" },
+  errors: { 404: "Status not found or deleted" },
   handler: ({ db, params }) => getRow(db, params.statusId),
 });
 
@@ -122,23 +118,45 @@ const createStatus = defineQuillsRoute({
   path: "/statuses",
   operationId: "createQuillsStatus",
   summary: "Create a post status",
+  description:
+    "Creates a post status. With `isDefault: true`, it becomes the default and the previous default loses that flag. Records a `status.created` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    name,
+    name: name.openapi({
+      description: "Status name. Leading and trailing spaces are removed.",
+      example: "In progress",
+    }),
     slug: z
       .string()
       .min(1)
       .max(50)
-      .regex(/^[a-z0-9_]+$/, "Use lowercase letters, digits and underscores"),
+      .regex(/^[a-z0-9_]+$/, "Use lowercase letters, digits and underscores")
+      .openapi({
+        description:
+          "Stable key of the status: lowercase letters, digits and underscores. Must be unique in the workspace, including deleted statuses. It cannot be changed later.",
+        example: "in_progress",
+      }),
     color: hexColor,
-    category: z.enum(STATUS_CATEGORIES),
-    position: z.number().int().min(0).max(10000).optional(),
-    showOnRoadmap: z.boolean().optional(),
-    isDefault: z.boolean().optional(),
+    category: z.enum(STATUS_CATEGORIES).openapi({ description: categoryNote }),
+    position: z.number().int().min(0).max(10000).optional().openapi({
+      description:
+        "Sort position within the category, lowest first. Defaults to 0.",
+      example: 2,
+    }),
+    showOnRoadmap: z
+      .boolean()
+      .optional()
+      .openapi({ description: `${showOnRoadmapNote} Defaults to false.` }),
+    isDefault: z.boolean().optional().openapi({
+      description:
+        "Whether the new status becomes the default status for new posts. Defaults to false.",
+    }),
   }),
   response: status,
   responseDescription: "The created status",
-  errors: { 409: "A status with this slug exists" },
+  errors: {
+    409: "A status with this slug exists, including a deleted one",
+  },
   event: (_input, result) => ({
     type: "status.created",
     entityType: "status",
@@ -173,19 +191,31 @@ const updateStatus = defineQuillsRoute({
   path: "/statuses/{statusId}",
   operationId: "updateQuillsStatus",
   summary: "Update a post status",
+  description:
+    "Changes the fields that the body names; at least one is required. The slug and category cannot be changed. `isDefault: true` makes this the default status and clears the flag on the previous default; `isDefault: false` clears it, leaving no default. Records a `status.updated` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
   body: z
     .object({
-      name: name.optional(),
+      name: name.optional().openapi({
+        description:
+          "New status name. Leading and trailing spaces are removed.",
+        example: "In progress",
+      }),
       color: hexColor.optional(),
-      showOnRoadmap: z.boolean().optional(),
-      isDefault: z.boolean().optional(),
+      showOnRoadmap: z
+        .boolean()
+        .optional()
+        .openapi({ description: showOnRoadmapNote }),
+      isDefault: z.boolean().optional().openapi({
+        description:
+          "True makes this the default status for new posts; false removes the default flag from it",
+      }),
     })
     .refine(someField, "Change at least one field"),
   response: status,
   responseDescription: "The updated status",
-  errors: { 404: "Status not found" },
+  errors: { 404: "Status not found or deleted" },
   event: ({ params }) => ({
     type: "status.updated",
     entityType: "status",
@@ -211,13 +241,20 @@ const deleteStatus = defineQuillsRoute({
   path: "/statuses/{statusId}",
   operationId: "deleteQuillsStatus",
   summary: "Delete a post status that no post uses",
+  description:
+    "Soft-deletes a post status. The default status cannot be deleted, nor a status that a live post still uses; move those posts first. The slug stays reserved. Records a `status.deleted` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
   params,
-  response: z.object({ id: z.string() }),
+  response: z.object({
+    id: z.string().openapi({
+      description: "ID of the deleted status",
+      example: "post_status_01jd3k8m2q5r7t9v1w3x5y7z9a",
+    }),
+  }),
   responseDescription: "The deleted status",
   errors: {
-    404: "Status not found",
-    409: "The status is the default or posts still use it",
+    404: "Status not found or already deleted",
+    409: "The status is the default, or live posts still use it",
   },
   event: ({ params }) => ({
     type: "status.deleted",
@@ -258,12 +295,33 @@ const reorderStatuses = defineQuillsRoute({
   operationId: "reorderQuillsStatuses",
   summary: "Reorder all post statuses",
   description:
-    "Send every live status ID once, in the new order. A partial or stale list changes nothing.",
+    "Sets the position of every live post status: each status's position becomes its 0-based index in `statusIds`. Send every live status ID once, in the new order. A partial or stale list changes nothing. Records a `status.reordered` event. Requires the `quills:manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({ statusIds: idList("post_status").min(1) }),
-  response: z.object({ statusIds: z.array(z.string()) }),
+  body: z.object({
+    statusIds: idList("post_status")
+      .min(1)
+      .openapi({
+        description: "Every live post status ID exactly once, in the new order",
+        example: [
+          "post_status_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          "post_status_02k7m9p3r5t8v0w2x4y6z8a1b3",
+        ],
+      }),
+  }),
+  response: z.object({
+    statusIds: z.array(z.string()).openapi({
+      description: "The status IDs in their new order",
+      example: [
+        "post_status_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        "post_status_02k7m9p3r5t8v0w2x4y6z8a1b3",
+      ],
+    }),
+  }),
   responseDescription: "The new order",
-  errors: { 404: "Status not found", 409: "The list is partial or stale" },
+  errors: {
+    404: "A status ID is unknown or deleted",
+    409: "The list leaves out a live status",
+  },
   event: ({ workspaceId, body }) => ({
     type: "status.reordered",
     entityType: "workspace",

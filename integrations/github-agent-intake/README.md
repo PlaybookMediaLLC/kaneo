@@ -1,6 +1,6 @@
 # GitHub agent intake
 
-**Status:** Implemented in `apps/api/src/quills/agent-intake/` (Quills migration `0071_github_agent_intake`). **Milestones:** [M3](https://github.com/PlaybookMediaLLC/kaneo/issues/9), [M6](https://github.com/PlaybookMediaLLC/kaneo/issues/12).
+**Status:** Implemented in `apps/api/src/quills/agent-intake/` (Quills migration `0073_github_agent_intake`). **Milestones:** [M3](https://github.com/PlaybookMediaLLC/kaneo/issues/9), [M6](https://github.com/PlaybookMediaLLC/kaneo/issues/12).
 
 Converts founder-approved Kaneo tasks into actionable GitHub issues that an **opted-in, unmodified** Orchestrator installation can discover — without adding upstream Kaneo migrations or auto-launching agents from untrusted customer feedback.
 

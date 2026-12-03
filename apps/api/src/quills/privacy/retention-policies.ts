@@ -23,35 +23,100 @@ import {
   type RetentionChannel,
 } from "../../database/quills/schema/privacy";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { scrubCustomerMailboxData } from "./erase-mailbox-data";
 import { snapshotConversationsIntoDailyStats } from "./stats-snapshot";
 import { getOrCreateDeletedPrincipal } from "./tombstone";
 
 const dayLimit = z.number().int().min(1).max(3650).nullable();
 
+const channelDescription =
+  "The channel the schedule covers. `all`: the default for every channel without its own schedule. `messenger`: chat conversations that did not start in the widget. `widget`: chat conversations that started in the widget. `email`: email conversations. `ticket`: stored, but closed-conversation retention currently runs only for `messenger`, `widget` and `email`.";
+const actionDescription =
+  "What happens to closed conversations past `closedAfterDays`. `delete`: the conversation, its messages and their attachments are permanently deleted; daily reporting totals are kept. `anonymize`: message content and the subject are replaced with a redaction notice; attachments, translations and summaries are deleted; the conversation's customer becomes a deleted-user placeholder, and its email, CSAT comment and custom attributes are cleared.";
+const closedDescription =
+  "Days after a closed, non-spam conversation was resolved (or last updated) before `action` applies to it. Null: closed conversations on this channel are kept, unless the `all` schedule sets a value.";
+const spamDescription =
+  "Days after a conversation closed as spam was resolved before it is permanently deleted. Applies workspace-wide: the `all` schedule's value wins, otherwise the first schedule that sets one. Null: no spam deletion from this schedule.";
+const softDeletedDescription =
+  "Days after a message, post comment or post was soft-deleted before it is permanently deleted. Applies workspace-wide like `spamAfterDays`. Null: no purge from this schedule.";
+const aiLogsDescription =
+  "Days to keep AI assistant tool calls, assistant events and cached message translations before they are deleted. Applies workspace-wide like `spamAfterDays`. Null: no purge from this schedule.";
 export const retentionPolicyItemSchema = z.object({
-  id: z.string(),
-  channel: z.enum(RETENTION_CHANNELS),
-  action: z.enum(RETENTION_ACTIONS),
-  closedAfterDays: z.number().int().nullable(),
-  spamAfterDays: z.number().int().nullable(),
-  softDeletedAfterDays: z.number().int().nullable(),
-  aiLogsAfterDays: z.number().int().nullable(),
-  updatedByPrincipalId: z.string().nullable(),
-  createdAt: responseTimestamp,
-  updatedAt: responseTimestamp,
+  id: z.string().openapi({
+    description: "The retention schedule ID.",
+    example: "retention_policy_01m8rxfrbhfzr9r837k90wcggm",
+  }),
+  channel: z
+    .enum(RETENTION_CHANNELS)
+    .openapi({ description: channelDescription, example: "all" }),
+  action: z
+    .enum(RETENTION_ACTIONS)
+    .openapi({ description: actionDescription, example: "anonymize" }),
+  closedAfterDays: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({ description: closedDescription, example: 365 }),
+  spamAfterDays: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({ description: spamDescription, example: 30 }),
+  softDeletedAfterDays: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({ description: softDeletedDescription, example: 30 }),
+  aiLogsAfterDays: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({ description: aiLogsDescription, example: 90 }),
+  updatedByPrincipalId: z.string().nullable().openapi({
+    description:
+      "The teammate principal who last saved the schedule. Null when unknown.",
+    example: "principal_01m8rxfrbhfzr9r84aes8ej5z4",
+  }),
+  createdAt: responseTimestamp.openapi({
+    description: "When the schedule was first saved.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
+  updatedAt: responseTimestamp.openapi({
+    description: "When the schedule was last saved.",
+    example: "2026-11-30T14:05:00.000Z",
+  }),
 });
 
 const policyParams = z.object({
-  policyId: flexibleToTypeIdSchema("retention_policy"),
+  policyId: flexibleToTypeIdSchema("retention_policy").openapi({
+    description: "The retention schedule ID.",
+    example: "retention_policy_01m8rxfrbhfzr9r837k90wcggm",
+  }),
 });
 
 const upsertPolicyBody = z.object({
-  channel: z.enum(RETENTION_CHANNELS),
-  action: z.enum(RETENTION_ACTIONS),
-  closedAfterDays: dayLimit.default(null),
-  spamAfterDays: dayLimit.default(null),
-  softDeletedAfterDays: dayLimit.default(null),
-  aiLogsAfterDays: dayLimit.default(null),
+  channel: z
+    .enum(RETENTION_CHANNELS)
+    .openapi({ description: channelDescription, example: "all" }),
+  action: z
+    .enum(RETENTION_ACTIONS)
+    .openapi({ description: actionDescription, example: "anonymize" }),
+  closedAfterDays: dayLimit.default(null).openapi({
+    description: `${closedDescription} Default null.`,
+    example: 365,
+  }),
+  spamAfterDays: dayLimit.default(null).openapi({
+    description: `${spamDescription} Default null.`,
+    example: 30,
+  }),
+  softDeletedAfterDays: dayLimit.default(null).openapi({
+    description: `${softDeletedDescription} Default null.`,
+    example: 30,
+  }),
+  aiLogsAfterDays: dayLimit.default(null).openapi({
+    description: `${aiLogsDescription} Default null.`,
+    example: 90,
+  }),
 });
 
 const listPolicies = defineQuillsRoute({
@@ -60,10 +125,12 @@ const listPolicies = defineQuillsRoute({
   operationId: "listQuillsRetentionPolicies",
   summary: "List workspace retention schedules",
   description:
-    "Returns configured retention policies per channel. Channels without an explicit override inherit from the `all` policy when configured.",
+    "Lists the workspace's retention schedules, one per channel at most, ordered by channel. Channels without an explicit override inherit from the `all` policy when configured. Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({
-    items: z.array(retentionPolicyItemSchema),
+    items: z.array(retentionPolicyItemSchema).openapi({
+      description: "The saved schedules, ordered by channel.",
+    }),
   }),
   responseDescription: "Configured retention schedules",
   handler: async ({ db }) => {
@@ -81,7 +148,7 @@ const upsertPolicy = defineQuillsRoute({
   operationId: "upsertQuillsRetentionPolicy",
   summary: "Create or update a retention schedule for a channel",
   description:
-    "Configures automatic retention enforcement for closed conversations, spam, soft-deleted records, and AI logs. Null values disable that category.",
+    "Creates the channel's schedule or replaces it: each channel has at most one. Configures automatic retention enforcement for closed conversations, spam, soft-deleted records, and AI logs. Null values disable that category. A periodic background sweep applies the schedules in bounded batches, so a large backlog clears over several runs; the deletions and redactions it makes are permanent. Records a `privacy.retention_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: upsertPolicyBody,
   response: retentionPolicyItemSchema,
@@ -132,14 +199,24 @@ const deletePolicy = defineQuillsRoute({
   path: "/privacy/retention-policies/{policyId}",
   operationId: "deleteQuillsRetentionPolicy",
   summary: "Remove a retention schedule",
+  description:
+    "Deletes the schedule; data it already removed stays removed. A channel schedule's removal makes the channel fall back to the `all` schedule, if any. Records a `privacy.retention_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   params: policyParams,
   response: z.object({
-    id: z.string(),
-    channel: z.enum(RETENTION_CHANNELS),
+    id: z.string().openapi({
+      description: "The removed schedule's ID.",
+      example: "retention_policy_01m8rxfrbhfzr9r837k90wcggm",
+    }),
+    channel: z.enum(RETENTION_CHANNELS).openapi({
+      description: "The channel the removed schedule covered.",
+      example: "email",
+    }),
   }),
   responseDescription: "Removed retention schedule",
-  errors: { 404: "Retention policy not found" },
+  errors: {
+    404: "No retention schedule with this ID exists in this workspace",
+  },
   event: ({ params }, result) => ({
     type: "privacy.retention_updated",
     entityType: "retention_policy",
@@ -236,6 +313,7 @@ export async function enforceWorkspaceRetentionPolicies(
 
     if (effective.action === "delete") {
       await snapshotConversationsIntoDailyStats(tx, ids);
+      await scrubCustomerMailboxData(tx, ids, []);
       const msgs = await tx
         .select({ id: conversationMessages.id })
         .from(conversationMessages)
@@ -255,6 +333,7 @@ export async function enforceWorkspaceRetentionPolicies(
       affected += deleted.length;
     } else {
       const tombstoneId = await getOrCreateDeletedPrincipal(tx);
+      await scrubCustomerMailboxData(tx, ids, []);
       const msgs = await tx
         .select({ id: conversationMessages.id })
         .from(conversationMessages)
@@ -329,6 +408,19 @@ export async function enforceWorkspaceRetentionPolicies(
       .limit(CONVERSATION_BATCH);
     if (spamRows.length > 0) {
       const spamIds = spamRows.map((r) => r.id);
+      await scrubCustomerMailboxData(tx, spamIds, []);
+      const spamMsgs = await tx
+        .select({ id: conversationMessages.id })
+        .from(conversationMessages)
+        .where(inArray(conversationMessages.conversationId, spamIds));
+      if (spamMsgs.length > 0) {
+        await tx.delete(files).where(
+          inArray(
+            files.messageId,
+            spamMsgs.map((m) => m.id),
+          ),
+        );
+      }
       const deleted = await tx
         .delete(conversations)
         .where(inArray(conversations.id, spamIds))
@@ -345,16 +437,24 @@ export async function enforceWorkspaceRetentionPolicies(
     null;
   if (softDays) {
     const cutoff = new Date(Date.now() - softDays * 86_400_000);
-    const delMsgs = await tx
-      .delete(conversationMessages)
+    const expiredMsgs = await tx
+      .select({ id: conversationMessages.id })
+      .from(conversationMessages)
       .where(
         and(
           isNotNull(conversationMessages.deletedAt),
           lt(conversationMessages.deletedAt, cutoff),
         ),
-      )
-      .returning({ id: conversationMessages.id });
-    affected += delMsgs.length;
+      );
+    if (expiredMsgs.length > 0) {
+      const expiredIds = expiredMsgs.map((m) => m.id);
+      await tx.delete(files).where(inArray(files.messageId, expiredIds));
+      const delMsgs = await tx
+        .delete(conversationMessages)
+        .where(inArray(conversationMessages.id, expiredIds))
+        .returning({ id: conversationMessages.id });
+      affected += delMsgs.length;
+    }
 
     const delComments = await tx
       .delete(postComments)

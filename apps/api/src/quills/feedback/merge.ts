@@ -25,6 +25,11 @@ import {
   defineQuillsRoute,
   type AnyQuillsRoute,
 } from "../framework/define-route";
+import {
+  reparentLegacyPostLinks,
+  reparentWorkItemLinks,
+  restoreReparentedLinks,
+} from "../links/lifecycle";
 import { page, pageQuery } from "./schemas";
 import { recount, uniqueVoters } from "./thread-counts";
 import {
@@ -40,7 +45,12 @@ type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 // Merge links a duplicate to its canonical post, as in Quackback's post.merge.ts:
 // votes and comments stay on the duplicate and count on the canonical post (thread-counts.ts).
 
-const params = z.object({ postId: flexibleToTypeIdSchema("post") });
+const params = z.object({
+  postId: flexibleToTypeIdSchema("post").openapi({
+    description: "Post ID, as a TypeID or a UUID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+});
 const notFound = () => new HTTPException(404, { message: "Post not found" });
 const conflict = (message: string) => new HTTPException(409, { message });
 
@@ -59,13 +69,34 @@ const lockPosts = (db: Db, ids: PostId[], where: SQL) =>
     .for("update");
 
 const summary = z.object({
-  id: z.string(),
-  title: z.string(),
-  voteCount: z.number(),
-  commentCount: z.number(),
-  boardId: z.string(),
-  boardName: z.string(),
-  canonicalPostId: z.string().nullable(),
+  id: z.string().openapi({
+    description: "Post ID",
+    example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+  }),
+  title: z
+    .string()
+    .openapi({ description: "Post title", example: "Export reports to CSV" }),
+  voteCount: z.number().openapi({
+    description: "Current vote count of the post",
+    example: 12,
+  }),
+  commentCount: z.number().openapi({
+    description: "Current comment count of the post",
+    example: 4,
+  }),
+  boardId: z.string().openapi({
+    description: "ID of the post's board",
+    example: "board_01jd3k9p4s6v8x0z2b4d6f8h0j",
+  }),
+  boardName: z.string().openapi({
+    description: "Name of the post's board",
+    example: "Feature requests",
+  }),
+  canonicalPostId: z.string().nullable().openapi({
+    description:
+      "ID of the post this post is already merged into; null when it is not merged",
+    example: null,
+  }),
 });
 
 const preview = defineQuillsRoute({
@@ -74,19 +105,37 @@ const preview = defineQuillsRoute({
   operationId: "getQuillsPostMergePreview",
   summary: "Preview a merge of this post into another post",
   description:
-    "Both posts must be visible to the caller. The merged vote count counts each voter once.",
+    "Shows both posts and what their counts would be after merging the path post (the duplicate) into `into` (the canonical post). Changes nothing. Both posts must be visible to the caller: not deleted, not test-customer posts, on boards the caller can see. The merged vote count counts each voter once. A post cannot merge into itself (400). Requires the `quills:read` permission.",
   action: "read",
   params,
-  query: z.object({ into: flexibleToTypeIdSchema("post") }),
+  query: z.object({
+    into: flexibleToTypeIdSchema("post").openapi({
+      description: "ID of the canonical post to merge into",
+      example: "post_01jd3kp1c3e5g7j9m1p3r5t7w9",
+    }),
+  }),
   load: loadProjects,
   response: z.object({
-    duplicate: summary,
-    canonical: summary,
-    mergedVoteCount: z.number(),
-    mergedCommentCount: z.number(),
+    duplicate: summary.openapi({
+      description: "The post that would be merged away",
+    }),
+    canonical: summary.openapi({
+      description: "The post that would keep the merged votes and comments",
+    }),
+    mergedVoteCount: z.number().openapi({
+      description:
+        "Vote count of the canonical post after the merge, counting each voter of either thread once",
+      example: 15,
+    }),
+    mergedCommentCount: z.number().openapi({
+      description: "Sum of both posts' comment counts",
+      example: 9,
+    }),
   }),
   responseDescription: "Both posts and the counts after a merge",
-  errors: { 404: "Post not found" },
+  errors: {
+    404: "Either post not found, deleted, a test-customer post, or on a board the caller cannot see",
+  },
   handler: async ({ db, params: { postId }, query: { into }, loaded }) => {
     if (postId === into)
       throw new HTTPException(400, {
@@ -158,6 +207,8 @@ export async function mergePosts(
       mergedByPrincipalId: actor.principalId,
     })
     .where(eq(posts.id, postId));
+  await reparentLegacyPostLinks(db, postId, canonicalPostId);
+  await reparentWorkItemLinks(db, "post", postId, canonicalPostId);
   const voteCount = await recount(db, canonicalPostId, true);
   await db.insert(postActivity).values([
     {
@@ -204,6 +255,9 @@ async function unlink(
         pairs.map((pair) => pair.id),
       ),
     );
+  for (const { id, canonicalPostId } of pairs) {
+    await restoreReparentedLinks(db, "post", id, canonicalPostId);
+  }
   await db.insert(postActivity).values(
     pairs.flatMap(({ id, canonicalPostId }) => [
       {
@@ -291,19 +345,43 @@ const mergePost = defineQuillsRoute({
   operationId: "mergeQuillsPost",
   summary: "Merge this post into a canonical post",
   description:
-    "One transaction: the link, both counts, the activity entries and post.merged. Both posts must be visible to the caller.",
+    "Links the path post (the duplicate) to `canonicalPostId`. Votes and comments stay on the duplicate and count on the canonical post, which is recounted with each voter counted once. Runs in one transaction: the link, both counts, `post.merged_in` and `post.merged_away` activity entries and a `post.merged` event. Both posts must be visible to the caller: not deleted, not test-customer posts, on boards the caller can see. A post cannot merge into itself (400). Requires the `quills:update` permission. Sends no mail or notification.",
   action: "update",
   params,
-  body: z.object({ canonicalPostId: flexibleToTypeIdSchema("post") }),
+  body: z.object({
+    canonicalPostId: flexibleToTypeIdSchema("post").openapi({
+      description:
+        "ID of the canonical post to merge into; it must not itself be merged",
+      example: "post_01jd3kp1c3e5g7j9m1p3r5t7w9",
+    }),
+  }),
   load: loadProjects,
   response: z.object({
-    canonicalPost: z.object({ id: z.string(), voteCount: z.number() }),
-    duplicatePost: z.object({ id: z.string() }),
+    canonicalPost: z
+      .object({
+        id: z.string().openapi({
+          description: "ID of the canonical post",
+          example: "post_01jd3kp1c3e5g7j9m1p3r5t7w9",
+        }),
+        voteCount: z.number().openapi({
+          description: "The canonical post's vote count after the merge",
+          example: 15,
+        }),
+      })
+      .openapi({ description: "The post that the duplicate now counts on" }),
+    duplicatePost: z
+      .object({
+        id: z.string().openapi({
+          description: "ID of the merged post",
+          example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        }),
+      })
+      .openapi({ description: "The post that was merged" }),
   }),
   responseDescription: "The canonical post's new vote count",
   errors: {
-    404: "Post not found",
-    409: "A post is already merged, or the duplicate has merged posts",
+    404: "Either post not found, deleted, a test-customer post, or on a board the caller cannot see",
+    409: "The duplicate is already merged, the target is itself a merged post, or the duplicate has posts merged into it",
   },
   event: ({ params, body }) => ({
     type: "post.merged",
@@ -321,16 +399,37 @@ const unmergePost = defineQuillsRoute({
   operationId: "unmergeQuillsPost",
   summary: "Make a merged post independent again",
   description:
-    "One transaction: the link, both counts, the activity entries and post.unmerged.",
+    "Removes the merge link of the path post, so its votes and comments count on it again. Both posts are recounted. Runs in one transaction: the link, both counts, a `post.unmerged` activity entry on each post and a `post.unmerged` event. The merged post must be visible to the caller; the canonical post may be deleted but must be on a board the caller can see. Requires the `quills:update` permission. Sends no mail or notification.",
   action: "update",
   params,
   load: loadProjects,
   response: z.object({
-    post: z.object({ id: z.string() }),
-    canonicalPost: z.object({ id: z.string(), voteCount: z.number() }),
+    post: z
+      .object({
+        id: z.string().openapi({
+          description: "ID of the post that is independent again",
+          example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+        }),
+      })
+      .openapi({ description: "The unmerged post" }),
+    canonicalPost: z
+      .object({
+        id: z.string().openapi({
+          description: "ID of the post it was merged into",
+          example: "post_01jd3kp1c3e5g7j9m1p3r5t7w9",
+        }),
+        voteCount: z.number().openapi({
+          description: "That post's vote count after the unmerge",
+          example: 12,
+        }),
+      })
+      .openapi({ description: "The post it was merged into" }),
   }),
   responseDescription: "The canonical post's new vote count",
-  errors: { 404: "Post not found", 409: "The post is not merged" },
+  errors: {
+    404: "Post not found, deleted, a test-customer post, or on a board the caller cannot see, or its canonical post is on such a board",
+    409: "The post is not merged, or its merge changed during the request",
+  },
   event: ({ params }, result) => ({
     type: "post.unmerged",
     entityType: "post",
@@ -379,26 +478,56 @@ const listMerged = defineQuillsRoute({
   path: "/posts/{postId}/merged",
   operationId: "listQuillsMergedPosts",
   summary: "List the posts merged into a post",
-  description: "Merged posts that the caller may see, oldest merge first.",
+  description:
+    "Lists the posts merged into this post that the caller may see (not deleted, not test-customer posts, on boards the caller can see), oldest merge first, with offset paging. Requires the `quills:read` permission.",
   action: "read",
   params,
   query: z.object(pageQuery),
   load: loadProjects,
   response: z.object({
-    posts: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        voteCount: z.number(),
-        authorName: z.string().nullable(),
-        createdAt: responseTimestamp,
-        mergedAt: nullableResponseTimestamp,
+    posts: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "ID of the merged post",
+            example: "post_01jd3k8m2q5r7t9v1w3x5y7z9a",
+          }),
+          title: z.string().openapi({
+            description: "Title of the merged post",
+            example: "CSV export for reports",
+          }),
+          voteCount: z.number().openapi({
+            description:
+              "Number of votes stored on the merged post itself, without test customers",
+            example: 3,
+          }),
+          authorName: z.string().nullable().openapi({
+            description:
+              "Display name of the author; null when the author has none",
+            example: "Ada Park",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the merged post was created",
+            example: "2026-11-02T10:20:00.000Z",
+          }),
+          mergedAt: nullableResponseTimestamp.openapi({
+            description: "When the post was merged; null when not recorded",
+            example: "2026-11-21T16:45:00.000Z",
+          }),
+        }),
+      )
+      .openapi({
+        description: "Merged posts of this page, oldest merge first",
       }),
-    ),
-    nextOffset: z.number().nullable(),
+    nextOffset: z.number().nullable().openapi({
+      description: "Offset of the next page; null when this is the last page",
+      example: 50,
+    }),
   }),
   responseDescription: "One page of merged posts",
-  errors: { 404: "Post not found" },
+  errors: {
+    404: "Post not found, deleted, a test-customer post, or on a board the caller cannot see",
+  },
   handler: async ({ db, params: { postId }, query, loaded }) => {
     const [canonical] = await db
       .select({ id: posts.id })
