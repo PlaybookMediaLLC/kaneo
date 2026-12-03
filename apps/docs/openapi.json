@@ -16914,8 +16914,8 @@
                             "string",
                             "null"
                           ],
-                          "description": "The workspace logo URL, http or https. Uploaded logos get a signed URL that expires. Null when no logo is set.",
-                          "example": "https://cdn.example.com/logos/acme.png"
+                          "description": "The workspace logo URL: a versioned link to the uploaded logo, absolute when the API's public URL is configured. Null when no logo is set.",
+                          "example": "https://api.example.com/api/quills-public/ws_123/branding/logo?v=3f2a9c1b7d4e"
                         },
                         "faviconUrl": {
                           "type": [
@@ -115380,7 +115380,7 @@
           "Feedback boards"
         ],
         "summary": "Show a post on its board, to its author only, or hide it",
-        "description": "Moves a published post to `archived` (hidden from its board, so only the team sees it) or back to `published`. With `visible` and `authorOnly` the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost instead. Requires the `quills:update` permission and access to the post's board. Records a `post.updated` event and, when author-only visibility changes, a `post.hidden` or `post.shown` activity entry. Repeating the same request changes nothing. Sends no mail or notification.",
+        "description": "Moves a published post to `archived` (hidden from its board, so only the team sees it) or back to `published`. With `visible` and `authorOnly` the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost instead. Requires the `quills:update` permission and access to the post's board. Records a `post.visibility_changed` event and, when author-only visibility changes, a `post.hidden` or `post.shown` activity entry. Repeating the same request changes nothing. Sends no mail or notification.",
         "parameters": [
           {
             "schema": {

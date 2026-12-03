@@ -240,19 +240,15 @@ describe("workspace invitation visibility", () => {
             resend: true,
           }),
         });
-      // Requesting owner needs the ownership transfer (#121); the owner can
-      // still resend the stored invitation.
-      const ownerRequested = await ownerResend(role);
-      expect(ownerRequested.status).toBe(403);
-      expect(await ownerRequested.json()).toMatchObject({
-        code: "OWNERSHIP_TRANSFER_REQUIRED",
-      });
-      const storedResend = await ownerResend("member");
-      expect(storedResend.status).toBe(200);
-      expect(await storedResend.json()).toMatchObject({
-        id: invitation.id,
-        role,
-      });
+      // Ownership needs the two-step transfer (#121): the owner can neither
+      // request owner nor extend the stored owner invitation.
+      for (const requested of [role, "member"]) {
+        const response = await ownerResend(requested);
+        expect(response.status, requested).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: "OWNERSHIP_TRANSFER_REQUIRED",
+        });
+      }
     },
   );
 

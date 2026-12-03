@@ -660,13 +660,14 @@ describe("native organization scope and current workspace grants", () => {
         },
         body: JSON.stringify({ ...body, role }),
       });
-    // Requesting owner needs the ownership transfer (#121); the stored check
-    // still lets the owner resend.
-    const ownerRequested = await ownerResend("member,owner");
-    expect(ownerRequested.status).toBe(403);
-    expect(await ownerRequested.json()).toMatchObject({
-      code: "OWNERSHIP_TRANSFER_REQUIRED",
-    });
-    expect((await ownerResend("member")).status).toBe(200);
+    // Ownership needs the two-step transfer (#121): the owner can neither
+    // request owner nor extend the stored owner invitation.
+    for (const role of ["member,owner", "member"]) {
+      const response = await ownerResend(role);
+      expect(response.status, role).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: "OWNERSHIP_TRANSFER_REQUIRED",
+      });
+    }
   });
 });

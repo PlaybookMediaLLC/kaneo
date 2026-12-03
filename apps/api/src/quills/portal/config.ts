@@ -210,8 +210,9 @@ const portalConfig = defineQuillsRoute({
       .object({
         logoUrl: z.string().nullable().openapi({
           description:
-            "The workspace logo URL, http or https. Uploaded logos get a signed URL that expires. Null when no logo is set.",
-          example: "https://cdn.example.com/logos/acme.png",
+            "The workspace logo URL: a versioned link to the uploaded logo, absolute when the API's public URL is configured. Null when no logo is set.",
+          example:
+            "https://api.example.com/api/quills-public/ws_123/branding/logo?v=3f2a9c1b7d4e",
         }),
         faviconUrl: z.string().nullable().openapi({
           description:

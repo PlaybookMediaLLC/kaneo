@@ -37,7 +37,7 @@ Removing a share, changing a member's role, or removing a member from the worksp
 
 ## Two-step workspace ownership transfer
 
-Transferring a workspace to a client or new owner requires explicit confirmation from the incoming owner so ownership can never be hijacked or lost accidentally. Direct member role updates, invitations, and OIDC group mappings cannot assign or replace the `owner` role (`403 OWNERSHIP_TRANSFER_REQUIRED`).
+Transferring a workspace to a client or new owner requires explicit confirmation from the incoming owner so ownership can never be hijacked or lost accidentally. Direct member role updates, invitations, and OIDC group mappings cannot assign or replace the `owner` role (`403 OWNERSHIP_TRANSFER_REQUIRED`). A pending owner invitation sent before this change can still be accepted until it expires, but it can no longer be resent or extended.
 
 ### 1. Initiate transfer (current owner)
 

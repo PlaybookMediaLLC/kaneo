@@ -49,6 +49,52 @@ BEGIN
 			AND r.old_role = ANY(string_to_array(role, ','));
 	END LOOP;
 END $$;--> statement-breakpoint
+-- Rows with the exact same name all granted access before this migration: give the surviving row
+-- their combined permissions. Case variants applied to different members, so they are not merged.
+DO $$
+DECLARE
+	g record;
+	raw text;
+	perm jsonb;
+	pairs jsonb;
+	merged jsonb;
+BEGIN
+	FOR g IN
+		SELECT workspace_id, role FROM "workspace_role"
+		GROUP BY workspace_id, role HAVING count(*) > 1
+	LOOP
+		pairs := '[]'::jsonb;
+		FOR raw IN
+			SELECT permission FROM "workspace_role"
+			WHERE workspace_id = g.workspace_id AND role = g.role
+		LOOP
+			BEGIN
+				perm := raw::jsonb;
+			EXCEPTION WHEN others THEN
+				CONTINUE;
+			END;
+			IF jsonb_typeof(perm) = 'object' THEN
+				pairs := pairs || coalesce((
+					SELECT jsonb_agg(jsonb_build_array(e.key, a.action))
+					FROM jsonb_each(perm) AS e(key, value)
+					CROSS JOIN LATERAL jsonb_array_elements_text(
+						CASE WHEN jsonb_typeof(e.value) = 'array' THEN e.value ELSE '[]'::jsonb END
+					) AS a(action)
+				), '[]'::jsonb);
+			END IF;
+		END LOOP;
+		SELECT coalesce(jsonb_object_agg(resource, actions), '{}'::jsonb) INTO merged
+		FROM (
+			SELECT x->>0 AS resource, jsonb_agg(DISTINCT x->>1 ORDER BY x->>1) AS actions
+			FROM jsonb_array_elements(pairs) AS x
+			GROUP BY x->>0
+		) combined;
+		IF merged <> '{}'::jsonb THEN
+			UPDATE "workspace_role" SET permission = merged::text
+			WHERE workspace_id = g.workspace_id AND role = g.role;
+		END IF;
+	END LOOP;
+END $$;--> statement-breakpoint
 WITH ranked AS (
 	SELECT
 		id,

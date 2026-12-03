@@ -746,17 +746,21 @@ const BRANDING_PATHS = {
   widget_icon: "widget/launcher-icon",
 } as const;
 
-/** Durable versioned public URL for workspace branding images (never exposes a 300s presigned URL). */
+/**
+ * Durable versioned public URL for workspace branding images (never exposes a 300s presigned URL).
+ * Absolute when KANEO_API_URL is set: mails, the widget on customer sites and a separately hosted
+ * web app all load it from elsewhere. Same-origin installs without it get a relative path.
+ */
 export function durableBrandingImageUrl(
   workspace: string,
   kind: keyof typeof BRANDING_PATHS,
   key: string | null | undefined,
-  options: { absolute?: boolean } = {},
 ): string | null {
   if (!key) return null;
   const version = createHash("sha256").update(key).digest("hex").slice(0, 12);
-  const path = `/api/quills-public/${encodeURIComponent(workspace)}/${BRANDING_PATHS[kind]}?v=${version}`;
-  if (!options.absolute) return path;
+  const path = `/quills-public/${encodeURIComponent(workspace)}/${BRANDING_PATHS[kind]}?v=${version}`;
+  // Same normalization as apiBase(): KANEO_API_URL may or may not end in /api.
   const base = (process.env.KANEO_API_URL || "").replace(/\/+$/, "");
-  return base ? `${base}${path}` : path;
+  if (!base) return `/api${path}`;
+  return `${base.endsWith("/api") ? base : `${base}/api`}${path}`;
 }

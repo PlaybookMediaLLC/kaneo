@@ -98,9 +98,7 @@ export async function resolveWorkspaceMailContext(
   ];
 
   const logoUrl =
-    durableBrandingImageUrl(workspaceId, "logo", ws?.logoKey, {
-      absolute: true,
-    }) ?? undefined;
+    durableBrandingImageUrl(workspaceId, "logo", ws?.logoKey) ?? undefined;
 
   return {
     from: ownVerifiedAddress(candidates),
