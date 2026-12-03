@@ -10,8 +10,10 @@ import {
   conversationDrafts,
 } from "../../database/quills/schema/email-mailboxes";
 import type { files } from "../../database/quills/schema/files";
+import { postComments } from "../../database/quills/schema/posts";
 import { tickets } from "../../database/quills/schema/tickets";
 import type { Database } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { assertTeamVisible } from "../support/team-scope";
 import { assertConversationVisible } from "../support/visibility";
 
@@ -128,7 +130,63 @@ export async function assertFileVisible(
   ) {
     return;
   }
+  // Unattached files uploaded by another teammate are not visible to team-scoped collaborators.
+  if (allowedTeams === null) return;
   if (!row.postId && !row.commentId && row.uploadedById !== actorPrincipalId) {
     throw new HTTPException(404, { message: "File not found" });
   }
+}
+
+/** Visibility for limited collaborators who reach a file only through an item share (#94). */
+export async function assertSharedFileVisible(
+  db: Database,
+  row: {
+    messageId: typeof files.$inferSelect.messageId;
+    postId: typeof files.$inferSelect.postId;
+    commentId: typeof files.$inferSelect.commentId;
+  },
+  kaneoUserId: string,
+) {
+  if (row.postId) {
+    await assertQuillsItemShare(db, kaneoUserId, "post", row.postId);
+    return;
+  }
+  if (row.commentId) {
+    const [comment] = await db
+      .select({ postId: postComments.postId })
+      .from(postComments)
+      .where(eq(postComments.id, row.commentId))
+      .limit(1);
+    if (!comment) throw new HTTPException(404, { message: "File not found" });
+    await assertQuillsItemShare(db, kaneoUserId, "post", comment.postId);
+    return;
+  }
+  if (row.messageId) {
+    const [msg] = await db
+      .select({
+        conversationId: conversationMessages.conversationId,
+        ticketId: conversationMessages.ticketId,
+        sendStatus: conversationMessages.sendStatus,
+      })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.id, row.messageId))
+      .limit(1);
+    if (!msg || msg.sendStatus !== "sent") {
+      throw new HTTPException(404, { message: "File not found" });
+    }
+    if (msg.conversationId) {
+      await assertQuillsItemShare(
+        db,
+        kaneoUserId,
+        "conversation",
+        msg.conversationId,
+      );
+      return;
+    }
+    if (msg.ticketId) {
+      await assertQuillsItemShare(db, kaneoUserId, "ticket", msg.ticketId);
+      return;
+    }
+  }
+  throw new HTTPException(404, { message: "File not found" });
 }

@@ -7,6 +7,7 @@ import { importRuns } from "../../database/quills/schema/import-runs";
 import { initializeQuillsWorkspace } from "../../database/quills/initialize-workspace";
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
 import { recordQuillsChange } from "../events";
+import { sanitizeImportedTableRow } from "./sanitize-import-row";
 import { suppressLinkMirrorForTransaction } from "../framework/link-mirror";
 import {
   collectStorageKeys,
@@ -80,46 +81,7 @@ export function prepareArchive(
           throw new Error("Unsupported public number in archive");
       }
 
-      if (
-        name === "integration_sync_operations" &&
-        ["queued", "running", "retry_wait"].includes(String(row.state))
-      ) {
-        row.state = row.dispatched_at ? "uncertain" : "cancelled";
-        row.cancel_requested = true;
-        row.lease_token = null;
-        row.lease_expires_at = null;
-        row.finished_at = new Date().toISOString();
-      }
-      // An imported webhook must not send this workspace's events until an admin turns it on here.
-      if (name === "webhooks") {
-        row.status = "disabled";
-        if (row.secret == null) row.secret = "";
-      }
-      // The same for an imported integration: it delivers nothing until an admin enables it here.
-      if (name === "integrations") row.status = "paused";
-      // An imported connector sends no thread text to its server until a manager here enables it.
-      if (name === "connectors") row.enabled = false;
-      // An invite link of the source workspace must not open this one: no token survives the import.
-      if (name === "portal_invites") {
-        row.token_hashes = [];
-        if (row.status === "pending") row.status = "expired";
-      }
-      // An imported workflow acts only after a teammate here publishes it and becomes its actor.
-      if (name === "workflows" && row.status === "live") row.status = "paused";
-      if (
-        name === "workflow_runs" &&
-        ["running", "waiting"].includes(String(row.state))
-      ) {
-        row.state = "interrupted";
-        row.ended_at = new Date().toISOString();
-      }
-      if (name === "assistant_pending_actions") {
-        row.approval_token_hash = null;
-        if (["proposed", "approved"].includes(String(row.status))) {
-          row.status = "expired";
-        }
-      }
-
+      sanitizeImportedTableRow(name, row);
       if (name === "audit_log" && !row.actor_principal_id && row.actor_user_id)
         row.actor_principal_id = actorByCustomer.get(row.actor_user_id) ?? null;
       if (name === "customer_identity") row.kaneo_user_id = null;

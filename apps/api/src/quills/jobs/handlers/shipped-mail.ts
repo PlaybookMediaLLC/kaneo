@@ -35,6 +35,7 @@ import {
 } from "../../portal/unsubscribe-token";
 import type { DeliveryEvent, Subscribers } from "../fanout";
 import { changelogTranslations } from "../../../database/quills/schema/changelog-translations";
+import { resolveWorkspaceMailContext } from "./mail-sender";
 import { recipientLanguage } from "./recipient-language";
 
 // Shipped notices (RFC 0003, feature 13). When a changelog entry is published, the voters and the
@@ -238,6 +239,11 @@ const entry: Subscribers = {
       .from(settings)
       .limit(1);
     if (!workspace) return undefined;
+    const mailCtx = await resolveWorkspaceMailContext(
+      db,
+      workspace.id,
+      "changelog",
+    );
     const token = await mintUnsubscribeToken(
       db,
       principalId,
@@ -268,7 +274,10 @@ const entry: Subscribers = {
           entryTitle: version?.title ?? shipped.title,
           entryUrl: portalPaths.changelogEntry(workspace.id, shipped.id),
           requestTitle: request.title,
-          workspaceName: workspace.name,
+          workspaceName: mailCtx.brandName || workspace.name,
+          logoUrl: mailCtx.logoUrl,
+          from: mailCtx.from,
+          showPoweredBy: mailCtx.showPoweredBy,
           unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
           oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
         }),

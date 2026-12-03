@@ -38,6 +38,8 @@ const REQUIRED_PUBLIC_INDEXES = [
   "task_relation_target_idx",
   "workspace_member_workspaceId_idx",
   "workspace_member_userId_idx",
+  "admin_audit_log_workspace_created_idx",
+  "admin_audit_log_source_event_unique",
 ];
 
 type SeededScaleState = {
@@ -144,6 +146,21 @@ async function seedScaleDataset(): Promise<SeededScaleState> {
     isRead: idx % 2 === 0,
   }));
   await db.insert(schema.notificationTable).values(notificationRows);
+
+  const auditRows = Array.from({ length: 1500 }, (_, idx) => ({
+    id: `perf-audit-${String(idx).padStart(4, "0")}`,
+    action: idx % 2 === 0 ? "feedback.post_approved" : "workspace.member_added",
+    targetType: idx % 2 === 0 ? "post" : "workspace",
+    targetId: `target-${idx}`,
+    workspaceId:
+      idx < 40
+        ? primary.workspace.id
+        : idx < 1200
+          ? secondary.workspace.id
+          : null,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, idx)),
+  }));
+  await db.insert(schema.adminAuditLogTable).values(auditRows);
 
   const pool = getDatabasePool();
   await pool.query("ANALYZE");
@@ -295,6 +312,22 @@ describe("PostgreSQL query performance, indexes, and N+1 guardrails", () => {
       timestamp: new Date().toISOString(),
       queries: explainReport,
     });
+  });
+
+  it("uses admin_audit_log_workspace_created_idx without Seq Scan for ?workspaceId= queries", async () => {
+    const pool = getDatabasePool();
+    const metrics = await explainQuery(
+      pool,
+      `SELECT id, action, target_type, target_id, workspace_id, created_at
+       FROM admin_audit_log
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT 25 OFFSET 0`,
+      [state.workspaceId],
+    );
+    expect(metrics.seqScanTables).not.toContain("admin_audit_log");
+    expect(metrics.executionTimeMs).toBeLessThanOrEqual(80);
+    expect(metrics.totalSharedBlocks).toBeLessThanOrEqual(600);
   });
 
   it("enforces bounded SQL query counts per API request (N+1 detector)", async () => {

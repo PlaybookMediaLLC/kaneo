@@ -28,6 +28,12 @@ export const setQuillsInboundTrust = fixture({
   seed,
   valid: () => ({ body: { inboundTrust: "lenient" } }),
 });
+export const createQuillsSendingDomain = fixture({
+  seed,
+  valid: ({ a }: Ids) => ({
+    body: { domain: `mail-${a.domainName}`, dkimSelector: "s1" },
+  }),
+});
 export const createQuillsSendingAddress = fixture({
   seed,
   valid: ({ a }: Ids) => ({

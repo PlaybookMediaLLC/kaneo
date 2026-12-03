@@ -32,7 +32,7 @@ async function signup(email: string) {
   return { id: body.user.id as string, cookie };
 }
 beforeEach(() => resetTestDatabase());
-it("revokes provider administrative permissions after the owner saves an empty role", async () => {
+it("revokes provider administrative permissions after the owner narrows a role", async () => {
   const owner = await signup("owner@example.com");
   const admin = await signup("admin@example.com");
   const [workspace] = await db
@@ -79,15 +79,18 @@ it("revokes provider administrative permissions after the owner saves an empty r
       admin.cookie,
     );
   expect(await (await canManage()).json()).toMatchObject({ success: true });
-  const demote = await post(
-    "/organization/update-role",
-    {
-      organizationId: workspace.id,
-      roleName: "admin",
-      data: { permission: {} },
-    },
-    owner.cookie,
-  );
+  const saveAdmin = (permission: Record<string, string[]>) =>
+    post(
+      "/organization/update-role",
+      { organizationId: workspace.id, roleName: "admin", data: { permission } },
+      owner.cookie,
+    );
+  // #94: a role must keep at least one permission; a rejected save changes nothing.
+  const empty = await saveAdmin({});
+  expect(empty.status).toBe(400);
+  expect(await empty.json()).toMatchObject({ code: "EMPTY_ROLE_PERMISSIONS" });
+  expect(await (await canManage()).json()).toMatchObject({ success: true });
+  const demote = await saveAdmin({ workspace: ["read"] });
   expect(demote.status).toBe(200);
   expect(await (await canManage()).json()).toMatchObject({ success: false });
   const restore = await post(

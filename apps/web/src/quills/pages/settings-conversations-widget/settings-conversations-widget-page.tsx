@@ -18,6 +18,7 @@ import {
 } from "../../ui/upstream";
 import { HomeSection } from "./parts/home-section";
 import { LauncherForm } from "./parts/launcher-form";
+import { LauncherIconRow } from "./parts/launcher-icon-row";
 import { ReplyTimeRow } from "./parts/reply-time-row";
 
 export interface SettingsConversationsWidgetPageProps {
@@ -120,6 +121,11 @@ export function SettingsConversationsWidgetPage({
                     value={data.replyTime}
                     disabled={locked}
                     onChange={(replyTime) => save({ replyTime })}
+                  />
+                  <LauncherIconRow
+                    workspaceId={workspaceId}
+                    iconUrl={data.launcherIconUrl ?? null}
+                    disabled={locked}
                   />
                   {locked ? null : (
                     <LauncherForm

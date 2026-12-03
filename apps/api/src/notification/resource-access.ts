@@ -20,12 +20,22 @@ export function notificationResourceAccess(
   userId: string,
   resourceId: string | null | SQLWrapper,
   resourceType: string | null | SQLWrapper,
-  readGrants?: { taskWorkspaceIds: string[]; workspaceIds: string[] },
+  readGrants?: {
+    taskWorkspaceIds: string[];
+    sharedTaskWorkspaceIds?: string[];
+    workspaceIds: string[];
+  },
 ) {
   const taskRead = readGrants
     ? inArray(
         sql`notification_project.workspace_id`,
         readGrants.taskWorkspaceIds,
+      )
+    : sql`true`;
+  const sharedTaskRead = readGrants
+    ? inArray(
+        sql`notification_project.workspace_id`,
+        readGrants.sharedTaskWorkspaceIds ?? [],
       )
     : sql`true`;
   const workspaceRead = readGrants
@@ -40,8 +50,19 @@ export function notificationResourceAccess(
       JOIN workspace AS notification_workspace ON notification_workspace.id = notification_project.workspace_id
       WHERE notification_task.id = ${resourceId} AND notification_member.user_id = ${userId}
         AND notification_workspace.archived_at IS NULL
-        AND ${projectAccessCondition(userId, sql`notification_project.id`)}
-        AND ${taskRead}
+        AND (
+          (${projectAccessCondition(userId, sql`notification_project.id`)} AND ${taskRead})
+          OR (
+            ${sharedTaskRead}
+            AND EXISTS (
+              SELECT 1 FROM task_share AS notification_share
+              WHERE notification_share.workspace_id = notification_project.workspace_id
+                AND notification_share.project_id = notification_task.project_id
+                AND notification_share.task_id = notification_task.id
+                AND notification_share.user_id = ${userId}
+            )
+          )
+        )
     ))
     OR (${resourceType}::text = 'workspace' AND EXISTS (
       SELECT 1 FROM workspace_member AS notification_member
@@ -70,10 +91,80 @@ export async function notificationReadAccess(
     taskWorkspaceIds: grants.workspaceIds.filter((id) =>
       grants.allows(id, { task: ["read"] }),
     ),
+    sharedTaskWorkspaceIds: grants.workspaceIds.filter((id) =>
+      grants.allows(id, { shared_item: ["read"] }),
+    ),
     workspaceIds: grants.workspaceIds.filter((id) =>
       grants.allows(id, { workspace: ["read"] }),
     ),
   });
+}
+
+function evaluateNotificationRoleAccess(
+  rows: Array<{
+    instanceRole: string | null;
+    memberRole: string | null;
+    storedRole: string | null;
+    permission: string | null;
+    hasProjectAccess: boolean;
+    hasTaskShare: boolean;
+  }>,
+  resourceType?: string | null,
+): boolean {
+  if (hasInstanceAdminRole(rows[0]?.instanceRole)) return true;
+  const memberRoles = splitRoles(rows[0]?.memberRole);
+  const stored = rows.flatMap((row) =>
+    row.storedRole
+      ? [{ role: row.storedRole, permission: row.permission }]
+      : [],
+  );
+  if (resourceType === "task") {
+    const canViaProject =
+      Boolean(rows[0]?.hasProjectAccess) &&
+      rolesAllow(memberRoles, stored, { task: ["read"] });
+    const canViaShare =
+      Boolean(rows[0]?.hasTaskShare) &&
+      rolesAllow(memberRoles, stored, { shared_item: ["read"] });
+    return canViaProject || canViaShare;
+  }
+  return rolesAllow(memberRoles, stored, { workspace: ["read"] });
+}
+
+function buildNotificationTargetExpressions(
+  userId: string,
+  targetId: string | null,
+  targetType: string | null,
+) {
+  const workspaceId = sql<string>`CASE
+    WHEN ${targetType}::text = 'workspace' THEN ${targetId}::text
+    WHEN ${targetType}::text = 'task' THEN (
+      SELECT recipient_project.workspace_id FROM task AS recipient_task
+      JOIN project AS recipient_project ON recipient_project.id = recipient_task.project_id
+      WHERE recipient_task.id = ${targetId}
+    )
+  END`;
+  const hasProjectAccess = sql<boolean>`CASE
+    WHEN ${targetType}::text = 'task' THEN EXISTS (
+      SELECT 1 FROM task AS access_task
+      JOIN project AS access_project ON access_project.id = access_task.project_id
+      WHERE access_task.id = ${targetId}
+        AND ${projectAccessCondition(userId, sql`access_project.id`)}
+    )
+    ELSE false
+  END`;
+  const hasTaskShare = sql<boolean>`CASE
+    WHEN ${targetType}::text = 'task' THEN EXISTS (
+      SELECT 1 FROM task AS share_task
+      JOIN project AS share_project ON share_project.id = share_task.project_id
+      JOIN task_share AS active_share ON active_share.workspace_id = share_project.workspace_id
+        AND active_share.project_id = share_task.project_id
+        AND active_share.task_id = share_task.id
+        AND active_share.user_id = ${userId}
+      WHERE share_task.id = ${targetId}
+    )
+    ELSE false
+  END`;
+  return { workspaceId, hasProjectAccess, hasTaskShare };
 }
 
 export async function canReceiveResourceNotification(
@@ -82,17 +173,10 @@ export async function canReceiveResourceNotification(
   resourceType?: string | null,
   database: Pick<typeof db, "select"> = db,
 ) {
-  // Keep creation/delivery authorization to one SELECT, including when the
-  // caller injects a transaction. Joining the current resource's role rows
-  // avoids adding grant lookups for every recipient or scheduled reminder.
-  const workspaceId = sql<string>`CASE
-    WHEN ${resourceType ?? null}::text = 'workspace' THEN ${resourceId ?? null}::text
-    WHEN ${resourceType ?? null}::text = 'task' THEN (
-      SELECT recipient_project.workspace_id FROM task AS recipient_task
-      JOIN project AS recipient_project ON recipient_project.id = recipient_task.project_id
-      WHERE recipient_task.id = ${resourceId ?? null}
-    )
-  END`;
+  const targetId = resourceId ?? null;
+  const targetType = resourceType ?? null;
+  const { workspaceId, hasProjectAccess, hasTaskShare } =
+    buildNotificationTargetExpressions(userId, targetId, targetType);
   const rows = await database
     .select({
       id: userTable.id,
@@ -100,6 +184,8 @@ export async function canReceiveResourceNotification(
       memberRole: workspaceUserTable.role,
       storedRole: workspaceRoleTable.role,
       permission: workspaceRoleTable.permission,
+      hasProjectAccess,
+      hasTaskShare,
     })
     .from(userTable)
     .leftJoin(
@@ -117,25 +203,10 @@ export async function canReceiveResourceNotification(
       and(
         eq(userTable.id, userId),
         notBannedCondition(),
-        notificationResourceAccess(
-          userId,
-          resourceId ?? null,
-          resourceType ?? null,
-        ),
+        notificationResourceAccess(userId, targetId, targetType),
       ),
     );
   if (!rows.length) return false;
-  if (!resourceId && !resourceType) return true;
-  if (hasInstanceAdminRole(rows[0]?.instanceRole)) return true;
-  const required: PermissionMap =
-    resourceType === "task" ? { task: ["read"] } : { workspace: ["read"] };
-  return rolesAllow(
-    splitRoles(rows[0]?.memberRole),
-    rows.flatMap((row) =>
-      row.storedRole
-        ? [{ role: row.storedRole, permission: row.permission }]
-        : [],
-    ),
-    required,
-  );
+  if (!targetId && !targetType) return true;
+  return evaluateNotificationRoleAccess(rows, targetType);
 }

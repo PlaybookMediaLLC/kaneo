@@ -9,9 +9,10 @@ import {
 export const statement = {
   ...defaultStatements,
   project: ["create", "read", "update", "delete", "share"],
-  task: ["create", "read", "update", "delete", "assign"],
+  task: ["create", "read", "update", "delete", "assign", "comment"],
   label: ["create", "read", "update", "delete"],
   workspace: ["read", "update", "delete", "manage_settings"],
+  shared_item: ["read", "comment"],
   // view_revenue: customer revenue (company MRR and the revenue of a request's companies).
   // comment_internal: internal notes and @mentions without customer-facing reply access (#328).
   quills: [
@@ -26,6 +27,15 @@ export const statement = {
 } as const;
 
 export const ac = createAccessControl(statement);
+
+/**
+ * Static, immutable, default-deny free-seat role (#94).
+ * Grants ZERO broad workspace/project/task/label/quills read permissions;
+ * access is exclusively opt-in per explicitly shared Kaneo task or Quills item.
+ */
+export const limited_collaborator = ac.newRole({
+  shared_item: ["read", "comment"],
+});
 
 export const viewer = ac.newRole({
   ...memberAc.statements,
@@ -89,6 +99,7 @@ export const owner = ac.newRole({
 });
 
 export const builtInRoles = {
+  limited_collaborator,
   viewer,
   collaborator,
   member,
@@ -98,8 +109,30 @@ export const builtInRoles = {
 
 export type BuiltInRoleName = keyof typeof builtInRoles;
 
-/** Roles that never count as paid billing seats on any plan (#328). */
-export const FREE_SEAT_ROLES = ["viewer", "collaborator"] as const;
+/** Static immutable roles that stay compiled on better-auth and are never seeded into workspace_role. */
+export const STATIC_ROLE_NAMES = ["owner", "limited_collaborator"] as const;
+export type StaticRoleName = (typeof STATIC_ROLE_NAMES)[number];
+
+export function isStaticRole(role: string): boolean {
+  return (STATIC_ROLE_NAMES as readonly string[]).includes(
+    role.trim().toLowerCase(),
+  );
+}
+
+export function isLimitedCollaboratorRole(role: string): boolean {
+  return role
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
+    .includes("limited_collaborator");
+}
+
+/** Roles that never count as paid billing seats on any plan (#328, #94). */
+export const FREE_SEAT_ROLES = [
+  "viewer",
+  "collaborator",
+  "limited_collaborator",
+] as const;
 export type FreeSeatRoleName = (typeof FREE_SEAT_ROLES)[number];
 
 export function isFreeSeatRole(role: string): boolean {
@@ -111,8 +144,8 @@ export function isFreeSeatRole(role: string): boolean {
 // Default-role names that the API seeds per workspace. These ARE editable in
 // the UI (their permissions live as rows in `workspace_role`), but their names
 // are reserved and the rows are auto-created on workspace creation /
-// backfilled at boot. `owner` is intentionally NOT in this list because it
-// stays a true static role on the better-auth side.
+// backfilled at boot. `owner` and `limited_collaborator` stay true static
+// immutable roles on the better-auth side.
 export const DEFAULT_ROLE_NAMES = [
   "viewer",
   "collaborator",

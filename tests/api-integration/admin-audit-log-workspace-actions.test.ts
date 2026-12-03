@@ -86,8 +86,20 @@ describe("audit of admin workspace membership changes", () => {
             name: ctx.restricted.name,
             email: ctx.restricted.email,
           },
+          // #121: the entry names the previous and new owner explicitly.
+          newOwner: {
+            id: ctx.restricted.id,
+            name: ctx.restricted.name,
+            email: ctx.restricted.email,
+          },
+          previousOwner: {
+            id: ctx.owner.id,
+            name: ctx.owner.name,
+            email: ctx.owner.email,
+          },
           previousRole: "member",
           previousOwnerIds: [ctx.owner.id],
+          workspaceId: ctx.workspace.id,
         },
       ],
     ]);

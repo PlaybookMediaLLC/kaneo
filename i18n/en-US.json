@@ -10,6 +10,7 @@
 			"markAllRead": "Mark all read",
 			"remove": "Remove",
 			"reset": "Reset",
+			"retry": "Retry",
 			"filter": "Filter"
 		},
 		"a11y": {
@@ -929,7 +930,8 @@
 				"apiKey": "API keys",
 				"role": "Roles",
 				"instance": "Instance settings",
-				"webhook": "Webhooks"
+				"webhook": "Webhooks",
+				"feedback": "Feedback"
 			},
 			"loadError": "The audit log could not be loaded.",
 			"retry": "Retry",
@@ -952,7 +954,31 @@
 				"workspace": "Workspace",
 				"role": "Role",
 				"instance": "Instance",
-				"webhook": "Webhook"
+				"webhook": "Webhook",
+				"post": "Feedback post",
+				"comment": "Comment",
+				"board": "Board",
+				"status": "Status",
+				"integration": "Integration",
+				"integrationSync": "Integration sync",
+				"sendingDomain": "Sending domain",
+				"customDomain": "Custom domain",
+				"brand": "Brand",
+				"exportRun": "Export",
+				"exportSchedule": "Export schedule",
+				"importRun": "Import",
+				"spamBlock": "Spam rule",
+				"principal": "Customer",
+				"settings": "Settings",
+				"portalInvite": "Portal invitation",
+				"privacyRequest": "Privacy request",
+				"app": "App",
+				"apiKey": "API key",
+				"conversation": "Conversation",
+				"ticket": "Ticket",
+				"assistantConnector": "Assistant connector",
+				"supportMerge": "Support merge",
+				"contactMerge": "Contact merge"
 			},
 			"actions": {
 				"emailTestSent": "Sent test email",
@@ -987,7 +1013,82 @@
 				"webhookCreated": "Created webhook",
 				"webhookUpdated": "Updated webhook",
 				"webhookDeleted": "Deleted webhook",
-				"webhookSecretRotated": "Rotated webhook secret"
+				"webhookSecretRotated": "Rotated webhook secret",
+				"apiKeyCreated": "Created an API key",
+				"workspaceOwnerTransferInitiated": "Requested workspace ownership transfer",
+				"workspaceOwnerTransferAccepted": "Accepted workspace ownership transfer",
+				"workspaceOwnerTransferDeclined": "Declined workspace ownership transfer",
+				"workspaceOwnerTransferCanceled": "Canceled workspace ownership transfer",
+				"feedbackPostApproved": "Approved feedback post",
+				"feedbackPostRejected": "Rejected feedback post",
+				"feedbackPostMerged": "Merged feedback post",
+				"feedbackPostUnmerged": "Unmerged feedback post",
+				"feedbackPostVisibilityChanged": "Changed feedback post visibility",
+				"feedbackPostDeleted": "Deleted feedback post",
+				"feedbackCommentApproved": "Approved feedback comment",
+				"feedbackCommentRejected": "Rejected feedback comment",
+				"feedbackCommentDeleted": "Deleted feedback comment",
+				"feedbackSpamBlockCreated": "Created spam block",
+				"feedbackSpamBlockDeleted": "Deleted spam block",
+				"feedbackUserBlocked": "Blocked portal user",
+				"feedbackUserUnblocked": "Unblocked portal user",
+				"feedbackModerationSettingsUpdated": "Updated moderation settings",
+				"feedbackConversationMerged": "Merged conversation",
+				"feedbackConversationMergeUndone": "Undid conversation merge",
+				"feedbackTicketMerged": "Merged ticket",
+				"feedbackTicketMergeUndone": "Undid ticket merge",
+				"feedbackUserMerged": "Merged contact",
+				"feedbackUserMergeUndone": "Undid contact merge",
+				"feedbackBoardCreated": "Created feedback board",
+				"feedbackBoardUpdated": "Updated feedback board",
+				"feedbackBoardDeleted": "Deleted feedback board",
+				"feedbackBoardSettingsUpdated": "Updated board settings",
+				"feedbackBoardProjectLinked": "Linked board to project",
+				"feedbackBoardProjectUnlinked": "Unlinked board from project",
+				"feedbackStatusCreated": "Created feedback status",
+				"feedbackStatusUpdated": "Updated feedback status",
+				"feedbackStatusDeleted": "Deleted feedback status",
+				"feedbackSettingsUpdated": "Updated feedback settings",
+				"feedbackDomainUpdated": "Updated custom domain",
+				"feedbackSendingDomainUpdated": "Updated email sending domain",
+				"feedbackBrandUpdated": "Updated brand settings",
+				"feedbackPortalInviteSent": "Sent portal invitation",
+				"feedbackPortalInviteRevoked": "Canceled portal invitation",
+				"feedbackImportRequested": "Requested data import",
+				"feedbackImportCompleted": "Completed data import",
+				"feedbackWorkspaceImported": "Imported workspace data",
+				"feedbackCompanyImported": "Imported companies",
+				"feedbackSubscribersImported": "Imported subscribers",
+				"feedbackExportRequested": "Requested data export",
+				"feedbackExportCompleted": "Completed data export",
+				"feedbackExportDownloaded": "Downloaded data export",
+				"feedbackExportScheduleUpdated": "Updated export schedule",
+				"feedbackExportScheduleDeleted": "Deleted export schedule",
+				"feedbackPrivacyExportRequested": "Requested privacy data export",
+				"feedbackPrivacyExportCompleted": "Completed privacy data export",
+				"feedbackPrivacyExportDownloaded": "Downloaded privacy data export",
+				"feedbackSubscribersExported": "Exported status subscribers",
+				"feedbackApiKeyCreated": "Created app API key",
+				"feedbackApiKeyRevoked": "Revoked app API key",
+				"feedbackAppUpdated": "Updated workspace app",
+				"feedbackWebhookCreated": "Created feedback webhook",
+				"feedbackWebhookUpdated": "Updated feedback webhook",
+				"feedbackWebhookDeleted": "Deleted feedback webhook",
+				"feedbackWebhookSecretRotated": "Rotated feedback webhook secret",
+				"feedbackWidgetSecretRotated": "Rotated widget secret",
+				"feedbackWidgetSecretRead": "Viewed widget secret",
+				"feedbackWidgetInstallCodeMinted": "Created widget install code",
+				"feedbackWidgetInstallCodeRedeemed": "Redeemed widget install code",
+				"feedbackAiProviderKeysUpdated": "Updated AI provider keys",
+				"feedbackTranscriptExported": "Exported conversation transcript",
+				"feedbackIntegrationConnected": "Connected integration",
+				"feedbackIntegrationUpdated": "Updated integration",
+				"feedbackIntegrationDeleted": "Removed integration",
+				"feedbackIntegrationChannelChanged": "Updated integration channel",
+				"feedbackIntegrationCredentialsChanged": "Updated integration credentials",
+				"feedbackIntegrationStatusSyncChanged": "Updated integration status sync",
+				"feedbackIntegrationSyncRecovered": "Recovered integration sync",
+				"feedbackConnectorChanged": "Updated assistant connector"
 			},
 			"fields": {
 				"name": "name",
@@ -1006,7 +1107,8 @@
 				"sessionCount_one": "{{count}} session",
 				"sessionCount_other": "{{count}} sessions",
 				"workspaceContents": "{{members}} members, {{projects}} projects",
-				"permissionsChanged": "{{added}} permissions added, {{removed}} removed"
+				"permissionsChanged": "{{added}} permissions added, {{removed}} removed",
+				"moderationApproval": "Approval mode: {{mode}}"
 			}
 		},
 		"informationPage": {
@@ -1302,7 +1404,37 @@
 				"dialogTitle": "Transfer ownership?",
 				"dialogDescription": "{{name}} will become the sole owner of {{workspace}}. You'll keep admin access but lose owner-only abilities like deleting the workspace or transferring it again.",
 				"transferring": "Transferring…",
-				"confirm": "Transfer ownership"
+				"confirm": "Transfer ownership",
+				"initiatedToast": "Ownership transfer requested",
+				"initiatedNoEmailToast": "Ownership transfer requested. Email isn't configured, so copy and share the confirmation link.",
+				"adminRoleNote": "After confirmation, you'll become an admin (keeping billing access until your role changes) and any workspace app keys you created will be revoked.",
+				"apiKeysHeading": "Your active API keys ({{count}})",
+				"apiKeysEmpty": "You have no active API keys.",
+				"apiKeysKeyFallback": "Unnamed key",
+				"apiKeysLastUsed": "Last used {{date}}",
+				"apiKeysNeverUsed": "Never used",
+				"revokeTokensLabel": "Revoke all my personal API keys when transfer completes",
+				"revokeTokensHint": "Personal API keys work across all your workspaces. Check this to delete them automatically on acceptance.",
+				"pendingStatusTitle": "Pending ownership transfer",
+				"pendingStatusDescription": "Waiting for {{name}} to confirm ownership of {{workspace}}. Expires {{expiresAt}}.",
+				"pendingStatusRevokeTokens": "Your personal API keys will be revoked when accepted.",
+				"copyLink": "Copy confirmation link",
+				"copiedLink": "Confirmation link copied",
+				"copyLinkError": "Couldn't copy confirmation link",
+				"cancelButton": "Cancel transfer",
+				"canceling": "Canceling…",
+				"canceledToast": "Ownership transfer canceled",
+				"cancelError": "Failed to cancel ownership transfer",
+				"bannerTitle": "Ownership transfer pending",
+				"bannerDescription": "{{name}} wants to transfer ownership of {{workspace}} to you. Accepting makes you the workspace owner and demotes them to admin. Expires {{expiresAt}}.",
+				"acceptButton": "Accept ownership",
+				"accepting": "Accepting…",
+				"acceptedToast": "You are now the owner of {{workspace}}",
+				"acceptError": "Failed to accept ownership transfer",
+				"declineButton": "Decline",
+				"declining": "Declining…",
+				"declinedToast": "Ownership transfer declined",
+				"declineError": "Failed to decline ownership transfer"
 			},
 			"ownershipTitle": "Ownership",
 			"ownershipSubtitle": "Only the owner sees this."
@@ -1350,7 +1482,8 @@
 				"invitation": "Invitations",
 				"team": "Teams",
 				"ac": "Roles and permissions",
-				"quills": "Albus"
+				"quills": "Albus",
+				"shared_item": "Shared items"
 			},
 			"permissions": {
 				"project": {
@@ -1395,6 +1528,10 @@
 					"assign": {
 						"label": "Assign",
 						"description": "Can assign tasks to members"
+					},
+					"comment": {
+						"label": "Comment",
+						"description": "Post, edit, and delete own comments on tasks without broader task edit permissions."
 					}
 				},
 				"label": {
@@ -1523,6 +1660,16 @@
 					"comment_internal": {
 						"label": "Comment internally",
 						"description": "Add internal notes and @mention teammates without sending external customer replies."
+					}
+				},
+				"shared_item": {
+					"read": {
+						"label": "View shared items",
+						"description": "View tasks, feedback posts, tickets, and conversations explicitly shared with this member."
+					},
+					"comment": {
+						"label": "Comment on shared items",
+						"description": "Post comments and internal notes on explicitly shared items."
 					}
 				}
 			},
@@ -2957,6 +3104,11 @@
 				"response": "Invalid response"
 			},
 			"save": "Save"
+		},
+		"workspaceSettings": {
+			"transfer": {
+				"switchWorkspaceError": "Could not switch to the requested workspace."
+			}
 		}
 	},
 	"navigation": {
@@ -3985,6 +4137,21 @@
 			"durationSeconds": "{{seconds, number}}s",
 			"durationMinutes": "{{minutes, number}}m",
 			"durationHoursMinutes": "{{hours, number}}h {{minutes, number}}m"
+		},
+		"share": {
+			"button": "Share",
+			"title": "Share task",
+			"description": "Grant a limited collaborator or teammate access to view and comment on this task.",
+			"selectMember": "Select a workspace member",
+			"add": "Share",
+			"empty": "Not shared with any individual members yet.",
+			"added": "Task shared with member",
+			"error": "Failed to share task",
+			"revoked": "Share revoked",
+			"revokeError": "Failed to revoke share",
+			"revokeAria": "Revoke access",
+			"loading": "Loading…",
+			"loadError": "Could not load task shares."
 		}
 	},
 	"invitations": {
@@ -4154,7 +4321,8 @@
 			"admin": "Admin",
 			"member": "Member",
 			"collaborator": "Collaborator",
-			"viewer": "Viewer"
+			"viewer": "Viewer",
+			"limited_collaborator": "Limited collaborator (free)"
 		},
 		"members": {
 			"pageTitle": "Members",
@@ -4178,7 +4346,9 @@
 			"error": "Failed to invite team member",
 			"createdTitle": "Invitation created",
 			"shareLinkDescription": "Share this link with {{email}} so they can join the workspace.",
-			"done": "Done"
+			"done": "Done",
+			"roleLabel": "Role",
+			"limitedCollaboratorHint": "Free seat with access only to tasks, posts, tickets, and conversations explicitly shared with them."
 		},
 		"membersTable": {
 			"emptyTitle": "No team members yet",
@@ -4205,7 +4375,8 @@
 			"cancelInviteSuccess": "Invitation cancelled successfully",
 			"cancelInviteError": "Failed to cancel invitation",
 			"roleUpdateSuccess": "Role updated",
-			"roleUpdateError": "Failed to update role"
+			"roleUpdateError": "Failed to update role",
+			"changeRoleAria": "Role for {{name}}"
 		},
 		"projectAccess": {
 			"label": "Project access",
@@ -4227,6 +4398,18 @@
 			"save": "Save",
 			"updateSuccess": "Project access updated",
 			"updateError": "Failed to update project access"
+		},
+		"sharedWithMe": {
+			"pageTitle": "Shared with me",
+			"title": "Shared with me",
+			"subtitle": "Tasks, feedback posts, tickets, and conversations explicitly shared with you in this workspace.",
+			"empty": "Nothing has been shared with you in this workspace yet.",
+			"tasksHeading": "Tasks",
+			"postsHeading": "Feedback posts",
+			"ticketsHeading": "Support tickets",
+			"conversationsHeading": "Conversations",
+			"loading": "Loading shared items…",
+			"error": "Could not load items shared with you."
 		}
 	},
 	"publicProject": {

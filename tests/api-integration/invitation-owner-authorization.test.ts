@@ -11,6 +11,10 @@ import { readMemberAccessRows } from "./helpers/project-access/read-member-acces
 
 beforeEach(resetTestDatabase);
 
+// Invitations no longer grant ownership; only the confirmed two-step transfer
+// does (#121, apps/docs/quills/roles-and-ownership.mdx).
+const transferRequired = { code: "OWNERSHIP_TRANSFER_REQUIRED" };
+
 const ownerRoles = [
   "owner",
   "member,owner",
@@ -35,9 +39,7 @@ describe("invitation ownership authorization", () => {
             resend,
           });
           expect(response.status, JSON.stringify({ role, resend })).toBe(403);
-          expect(await response.json()).toMatchObject({
-            code: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
-          });
+          expect(await response.json()).toMatchObject(transferRequired);
         }
       }
       expect(await db.select().from(schema.invitationTable)).toEqual([]);
@@ -69,29 +71,22 @@ describe("invitation ownership authorization", () => {
   });
 
   it.each(["owner", "member,owner"])(
-    "allows a true %s to grant normalized multi-role ownership",
+    "requires an ownership transfer even when a true %s invites an owner",
     async (ownerRole) => {
       const ctx = await invitationSecurityFixture();
       await db
         .update(schema.workspaceUserTable)
         .set({ role: ownerRole })
         .where(eq(schema.workspaceUserTable.userId, ctx.owner.userId));
+      const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
       const created = await ctx.invite(ctx.owner.cookies, [
         "member",
         " owner ",
       ]);
-      expect(created.status).toBe(200);
-      const invitation = (await created.json()) as { id: string; role: string };
-      expect(invitation.role).toBe("member,owner");
-      const { response, invitee } = await ctx.accept(invitation.id);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        member: { role: "member,owner" },
-      });
-      const followup = await ctx.invite(invitee.cookies, "owner", {
-        email: "next@example.com",
-      });
-      expect(followup.status).toBe(200);
+      expect(created.status).toBe(403);
+      expect(await created.json()).toMatchObject(transferRequired);
+      expect(await db.select().from(schema.invitationTable)).toEqual([]);
+      expect(send).not.toHaveBeenCalled();
     },
   );
 
@@ -137,7 +132,7 @@ describe("invitation ownership authorization", () => {
     },
   );
 
-  it("normalizes ownership before enforcing the owner project-access invariant", async () => {
+  it("rejects normalized ownership with selected project access before persistence", async () => {
     const ctx = await invitationSecurityFixture();
     const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
     const response = await ctx.invite(
@@ -148,7 +143,8 @@ describe("invitation ownership authorization", () => {
         projectIds: [ctx.project.id],
       },
     );
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject(transferRequired);
     expect(await db.select().from(schema.invitationTable)).toEqual([]);
     expect(send).not.toHaveBeenCalled();
   });

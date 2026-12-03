@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import useDeleteComment from "@/hooks/mutations/comment/use-delete-comment";
 import useUpdateComment from "@/hooks/mutations/comment/use-update-comment";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
@@ -73,6 +74,8 @@ export default function CommentCard({
 }: CommentCardProps) {
   const { t } = useTranslation();
   const { user: currentUser } = useAuth();
+  const { canCommentTasks, canUpdateTasks, canCommentSharedItems } =
+    useWorkspacePermission();
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState(content);
   const { mutateAsync: updateComment, isPending } = useUpdateComment();
@@ -80,7 +83,11 @@ export default function CommentCard({
     useDeleteComment(taskId);
   const queryClient = useQueryClient();
 
-  const canEdit = currentUser?.id === user?.id;
+  const canComment =
+    (canCommentTasks?.() ?? false) ||
+    (canUpdateTasks?.() ?? false) ||
+    (canCommentSharedItems?.() ?? false);
+  const canEdit = currentUser?.id === user?.id && canComment;
   const forge = forgeOf(externalSource);
   const sourceName = forge
     ? forge.name
@@ -250,16 +257,17 @@ export default function CommentCard({
         </div>
 
         {canEdit && !isEditing && (
-          <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={t("activity:comment.edit")}
                   onClick={handleEdit}
                   className="h-6 w-6 rounded-md p-0 text-muted-foreground hover:text-foreground"
                 >
-                  <Pencil className="size-3.5" />
+                  <Pencil className="size-3.5" aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -271,11 +279,12 @@ export default function CommentCard({
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={t("common:actions.delete")}
                   onClick={() => deleteComment({ activityId: commentId })}
                   disabled={isDeleting}
                   className="h-6 w-6 rounded-md p-0 text-muted-foreground hover:text-destructive"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-3.5" aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>

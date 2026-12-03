@@ -233,10 +233,15 @@ describe.skipIf(!url)("Shared Kaneo and Albus platform", () => {
       )
     ).split("--> statement-breakpoint")[0]!;
     const client = await pool.connect();
-    const role = (id: string, name: string, permission: string) =>
+    const role = (
+      id: string,
+      name: string,
+      permission: string,
+      workspace = b,
+    ) =>
       client.query(
         "INSERT INTO public.workspace_role(id,workspace_id,role,permission,created_at) VALUES($1,$2,$3,$4,now())",
-        [`${suffix}_rev_${id}`, b, name, permission],
+        [`${suffix}_rev_${id}`, workspace, name, permission],
       );
     const permission = async (id: string) =>
       (
@@ -261,13 +266,14 @@ describe.skipIf(!url)("Shared Kaneo and Albus platform", () => {
         "member",
         JSON.stringify({ quills: ["read", "create", "update"] }),
       );
+      // Role names are unique in a workspace (migration 0080): the second member and admin rows go to A.
       const customized = JSON.stringify({ quills: ["read", "create"] });
-      await role("customized", "member", customized);
+      await role("customized", "member", customized, a);
       const viewer = JSON.stringify({ quills: ["read"] });
       await role("viewer", "viewer", viewer);
       const custom = JSON.stringify({ quills: ["read", "create", "update"] });
       await role("custom", "support", custom);
-      await role("invalid", "admin", "invalid json");
+      await role("invalid", "admin", "invalid json", a);
       await client.query(revenue);
       expect(JSON.parse(await permission("admin")).quills).toEqual([
         "update",

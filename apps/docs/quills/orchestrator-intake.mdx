@@ -1,0 +1,79 @@
+---
+title: "Unmodified Orchestrator setup & intake"
+description: "Hand off founder-approved tasks to GitHub issues for discovery by an unmodified local Orchestrator installation."
+---
+
+Connect your feedback-to-delivery workflow with the **unmodified official [Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator)** desktop/daemon application (Apache License, Version 2.0) using GitHub issue intake.
+
+Approving a task in the web app is an **explicit GitHub handoff**, not remote code execution. You install Orchestrator and authenticate your local coding CLI directly on your own machine — no forks, patches, bundled binaries, or exposed local HTTP ports are required.
+
+## Prerequisites & compatibility checklist
+
+Before enabling intake for a project, verify each step:
+
+1. **Install official Orchestrator:** Download and install an official release of [Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) that supports GitHub issue tracker intake.
+2. **Authenticate locally:** Sign in to GitHub and your preferred local coding agent CLI (Claude Code, Codex, or OpenCode) on your workstation. Never enter CLI subscription tokens into the web app.
+3. **Connect GitHub on the project:** Connect the target GitHub repository in your project's GitHub integration settings so tasks can synchronize with GitHub issues and pull requests.
+4. **Align Orchestrator intake filters:** Configure Orchestrator to watch the same repository, label (default `agent-ready`), and optional assignee that you configure below.
+5. **Keep the local daemon private:** Never expose Orchestrator's local primary HTTP daemon listener to the public internet.
+
+## Configure per-project intake
+
+An administrator with `quills:manage_settings` and `project:update` access to the project configures intake settings via `GET` / `PUT /quills/{workspaceId}/agent-intake/projects/{projectId}`:
+
+```bash
+curl -X PUT "https://your-instance-host/api/quills/WORKSPACE_ID/agent-intake/projects/PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "enabled": true,
+    "intakeLabel": "agent-ready",
+    "intakeAssignee": "your-github-username"
+  }'
+```
+
+- `enabled`: Must be `true` before tasks in this project can be handed off.
+- `intakeLabel`: Label applied to approved GitHub issues (defaults to `agent-ready`).
+- `intakeAssignee`: Optional GitHub username assigned as an additional intake filter.
+
+## Approve a task for agent handoff
+
+Untrusted customer feedback never auto-launches an agent. A teammate with an interactive user session (`task:update` and access to the project) explicitly triggers handoff via `POST /quills/{workspaceId}/agent-intake/tasks/{taskId}` with an `idempotencyKey`:
+
+```bash
+curl -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/agent-intake/tasks/TASK_ID" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: YOUR_SESSION_COOKIE" \
+  -d '{
+    "idempotencyKey": "handoff-2026-12-02-01",
+    "extraContext": "Add CSV export button on the invoices table and cover empty-state behavior."
+  }'
+```
+
+When you approve a handoff, the server:
+
+1. **Reuses existing GitHub issues:** Acquires a sync lease and checks existing external issue links for the task. If the task is already linked to a GitHub issue, that issue is reused (preventing duplicate issues that break pull-request linking); a new issue is created only if none exists.
+2. **Applies the intake trigger:** Adds the configured `intakeLabel` and optional `intakeAssignee` on GitHub.
+3. **Posts a `[bot]` implementation brief comment:** Posts the founder-approved, PII-scrubbed implementation brief as a GitHub App `[bot]` comment on the issue rather than overwriting the task description. Because inbound issue-comment synchronization skips `[bot]` comments, this avoids comment echo loops and keeps the canonical task description intact.
+4. **Records `awaiting_runner`:** Persists an idempotent intake run (at most one active run per task) in `awaiting_runner` status.
+
+## Run states & truthfulness
+
+| Status | Meaning |
+| --- | --- |
+| `awaiting_runner` | GitHub issue carries the intake label/assignee and is waiting for an online local Orchestrator installation to pick it up. Offline machines stay `awaiting_runner` — never falsely shown as running. |
+| `pr_opened` | Authoritative GitHub pull-request evidence linked to the task/issue has arrived. |
+| `merged` | The linked pull request was merged. Customers are still not notified until deployment or founder approval in [Verified releases & CI changelog](/quills/verified-releases). |
+| `canceled` | The founder canceled the handoff and removed GitHub intake eligibility. |
+| `failed` | The handoff could not complete (for example, GitHub rejected a non-assignable username with HTTP 422 or repository permissions changed). |
+
+## Cancel an active handoff
+
+To stop an unstarted or active handoff from being rediscovered by Orchestrator, call `DELETE /quills/{workspaceId}/agent-intake/tasks/{taskId}`:
+
+```bash
+curl -X DELETE "https://your-instance-host/api/quills/WORKSPACE_ID/agent-intake/tasks/TASK_ID" \
+  -H "Cookie: YOUR_SESSION_COOKIE"
+```
+
+Cancellation removes both `intakeLabel` and `intakeAssignee` from the GitHub issue and transitions the run to `canceled` so a local Orchestrator poller will not pick it up again.

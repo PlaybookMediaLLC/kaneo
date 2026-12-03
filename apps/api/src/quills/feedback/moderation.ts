@@ -118,7 +118,7 @@ const setPostVisibility = defineQuillsRoute({
   operationId: "setQuillsPostVisibility",
   summary: "Show a post on its board, to its author only, or hide it",
   description:
-    "Moves a published post to `archived` (hidden from its board, so only the team sees it) or back to `published`. With `visible` and `authorOnly` the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost instead. Requires the `quills:update` permission and access to the post's board. Records a `post.updated` event and, when author-only visibility changes, a `post.hidden` or `post.shown` activity entry. Repeating the same request changes nothing. Sends no mail or notification.",
+    "Moves a published post to `archived` (hidden from its board, so only the team sees it) or back to `published`. With `visible` and `authorOnly` the post stays published but only its author and the team see it. A post that waits for review uses approveQuillsPost instead. Requires the `quills:update` permission and access to the post's board. Records a `post.visibility_changed` event and, when author-only visibility changes, a `post.hidden` or `post.shown` activity entry. Repeating the same request changes nothing. Sends no mail or notification.",
   action: "update",
   params: postParams,
   body: z.object({
@@ -151,7 +151,7 @@ const setPostVisibility = defineQuillsRoute({
     409: "The post is neither published nor archived, for example it waits for review",
   },
   event: ({ params }) => ({
-    type: "post.updated",
+    type: "post.visibility_changed",
     entityType: "post",
     entityId: params.postId,
     payload: { fields: "visibility" },

@@ -520,6 +520,37 @@ export async function verifyTaskAssetUpload(
   return { size, contentType: object.ContentType };
 }
 
+/** Read up to `maxBytes` from the start of an S3 object for magic-byte validation. */
+export async function readS3ObjectHeaderBytes(
+  key: string,
+  maxBytes = 16,
+  config: StorageConfig = getStorageConfig(),
+): Promise<Uint8Array> {
+  const client = getClient(config);
+  const res = await client.send(
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Range: `bytes=0-${Math.max(1, maxBytes) - 1}`,
+    }),
+    { abortSignal: AbortSignal.timeout(10_000) },
+  );
+  if (!res.Body) return new Uint8Array();
+  if (typeof res.Body.transformToByteArray === "function") {
+    const bytes = await res.Body.transformToByteArray();
+    return bytes.slice(0, maxBytes);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of res.Body as AsyncIterable<Uint8Array | Buffer>) {
+    const buf = chunk instanceof Uint8Array ? chunk : Buffer.from(chunk);
+    chunks.push(buf);
+    total += buf.byteLength;
+    if (total >= maxBytes) break;
+  }
+  return Buffer.concat(chunks).subarray(0, maxBytes);
+}
+
 export function assertStorageConfigured() {
   return getStorageConfig();
 }

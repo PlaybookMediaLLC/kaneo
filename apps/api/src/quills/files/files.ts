@@ -19,7 +19,7 @@ import {
   type VerifiedUpload,
 } from "../framework/files";
 import { resolveAllowedTeamIds } from "../support/team-scope";
-import { assertFileVisible } from "./file-visibility";
+import { assertFileVisible, assertSharedFileVisible } from "./file-visibility";
 
 const file = z.object({
   id: z.string().openapi({
@@ -191,6 +191,7 @@ const getFile = defineQuillsRoute({
   description:
     "Returns the file's details and a signed download URL. Images open inline; other files download as attachments. A teammate without the `update` permission who belongs to support teams sees message files only from conversations and tickets of those teams, and unattached files only when they uploaded them. Requires the `read` permission.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: fileParams,
   response: file.extend({
@@ -207,13 +208,14 @@ const getFile = defineQuillsRoute({
   }),
   responseDescription: "File",
   errors: notFound,
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const [row] = await db
       .select({
         ...fileFields,
@@ -227,7 +229,17 @@ const getFile = defineQuillsRoute({
       .where(live(params.fileId))
       .limit(1);
     if (!row) throw new HTTPException(404, { message: "File not found" });
-    await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    if (isLimitedCollaborator) {
+      await assertSharedFileVisible(db, row, actor.userId);
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    }
     const {
       storageKey,
       messageId: _m,

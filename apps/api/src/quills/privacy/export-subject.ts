@@ -187,6 +187,12 @@ const downloadRequest = defineQuillsRoute({
   errors: {
     404: "No completed access export with this ID exists, or its archive has expired",
   },
+  auditRead: ({ params }) => ({
+    type: "privacy.export_downloaded",
+    entityType: "privacy_request",
+    entityId: params.requestId,
+    payload: {},
+  }),
   handler: async ({ db, params }) => {
     const [row] = await db
       .select()

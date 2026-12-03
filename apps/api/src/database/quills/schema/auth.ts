@@ -298,6 +298,9 @@ export const settings = quillsSchema
       // Widget Home hero image - S3 storage key. A column, not widget_config JSON, so the
       // storage lifecycle (probe, cleanup trigger, deletion listing, transfer) sees it.
       widgetHeroKey: text("widget_hero_key"),
+      // Custom widget launcher icon - S3 storage key (raster-only). Stored as a column so the
+      // shared storage lifecycle (probe, cleanup trigger, deletion listing, transfer) tracks it.
+      widgetIconKey: text("widget_icon_key"),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
       metadata: text("metadata"),
       /**

@@ -48,6 +48,8 @@ import postSummary from "./feedback/post-summary";
 import assistantGuardrails from "./assistant/guardrails";
 import privacy from "./privacy/index";
 import releases from "./releases/routes";
+import agentIntake from "./agent-intake/routes";
+import shares from "./shares";
 import { workItemLinksRouter } from "./links/routes";
 import { workItemLinkItemRouter } from "./links/item-routes";
 import { syncLedgerRouter } from "./links/sync-ledger";
@@ -154,6 +156,8 @@ export type QuillsTeammateRouters = [
   typeof assistantGuardrails,
   typeof privacy,
   typeof releases,
+  typeof agentIntake,
+  typeof shares,
   typeof workItemLinksRouter,
   typeof workItemLinkItemRouter,
   typeof syncLedgerRouter,
@@ -223,6 +227,10 @@ quillsRouter.route("/", postSummary);
 quillsRouter.route("/", privacy);
 // #298: Verified release loop (drafts, human approval, deduplicated notifications).
 quillsRouter.route("/", releases);
+// #12: Optional GitHub agent intake queue.
+quillsRouter.route("/", agentIntake);
+// #94: Item-scoped shares for limited collaborators.
+quillsRouter.route("/", shares);
 // #297: Unified work-item links, sync ledger, and per-project status map.
 quillsRouter.route("/", workItemLinksRouter);
 quillsRouter.route("/", workItemLinkItemRouter);

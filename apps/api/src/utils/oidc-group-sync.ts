@@ -5,6 +5,7 @@ import {
   workspaceUserTable,
 } from "../database/schema";
 import { isOwnerRole } from "../project-access/is-owner-role";
+import { cancelPendingOwnershipTransfersForUser } from "../workspace/ownership-transfer-helpers";
 import { revokeWorkspaceRoleChange } from "../ws";
 
 /** Extracts normalized OIDC group names from a standard `groups` / `roles` IdP claim. */
@@ -96,7 +97,13 @@ export async function reconcileOidcGroupRoles(
     if (mappings.length === 0) continue;
 
     const nextRole = resolveOidcMappedRole(userGroups, mappings, "member");
-    if (nextRole === membership.role) continue;
+    if (
+      nextRole === membership.role ||
+      nextRole.includes(",") ||
+      isOwnerRole(nextRole)
+    ) {
+      continue;
+    }
 
     // Never demote the sole owner of a workspace.
     if (isOwnerRole(membership.role) && !isOwnerRole(nextRole)) {
@@ -128,6 +135,12 @@ export async function reconcileOidcGroupRoles(
       nextRole,
     });
   }
+
+  await Promise.all(
+    changes.map((change) =>
+      cancelPendingOwnershipTransfersForUser(db, change.workspaceId, userId),
+    ),
+  );
 
   return changes;
 }

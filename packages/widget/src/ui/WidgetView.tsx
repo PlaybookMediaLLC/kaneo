@@ -49,7 +49,8 @@ export function WidgetView(props: WidgetViewProps) {
 }
 
 function WidgetViewBody({
-  brandName = "Albus",
+  brandName = "",
+  showPoweredBy = true,
   dir,
   identified = false,
   theme = "auto",
@@ -109,6 +110,8 @@ function WidgetViewBody({
 }: WidgetViewProps) {
   const t = useT();
   const locale = useLocale();
+  const trimmedBrand = brandName.trim();
+  const displayBrand = trimmedBrand || t("Support");
   const [attachmentReset, setAttachmentReset] = useState(0);
   const close = () => {
     nav.content.current
@@ -263,7 +266,11 @@ function WidgetViewBody({
       data-theme={theme}
       data-expanded={expanded}
       data-composer={composer}
-      aria-label={t("{brand} support", { brand: brandName })}
+      aria-label={
+        trimmedBrand
+          ? t("{brand} support", { brand: trimmedBrand })
+          : t("Support")
+      }
       lang={locale}
       dir={dir ?? (isRtl(locale) ? "rtl" : "ltr")}
       onKeyDown={(event) => {
@@ -332,7 +339,7 @@ function WidgetViewBody({
             <span className="qb-brand-mark">
               <Icon name="messages" />
             </span>
-            <strong>{brandName}</strong>
+            <strong>{displayBrand}</strong>
           </>
         )}
         {!nav.canGoBack && (!!onReadActivity || activities.length > 0) && (
@@ -407,6 +414,7 @@ function WidgetViewBody({
             onFindSimilar={onFindSimilar}
             onVote={onVoteFeedback}
             teamMember={teamMember}
+            brandName={trimmedBrand || undefined}
             attachmentsEnabled={
               attachmentsEnabled === true ||
               (attachmentsEnabled === "feedback" && composer === "feedback")
@@ -659,11 +667,12 @@ function WidgetViewBody({
           </nav>
         </>
       )}
-      {((!selected && composer !== "feedback") || !!conversation) && (
-        <footer className="qb-footer">
-          {t("Powered by")} <strong>Albus</strong>
-        </footer>
-      )}
+      {showPoweredBy !== false &&
+        ((!selected && composer !== "feedback") || !!conversation) && (
+          <footer className="qb-footer">
+            {t("Powered by")} <strong>Albus</strong>
+          </footer>
+        )}
     </section>
   );
 }

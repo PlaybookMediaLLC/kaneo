@@ -384,7 +384,7 @@ const listAuditLogRoute = createRoute({
   tags: ["Admin"],
   summary: "List the admin audit log",
   description:
-    "Lists recorded administrative actions one page at a time, newest first. Optional filters match an exact action or a whole category, the acting user, and the target type and ID; `total` counts every match. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
+    "Lists recorded administrative actions one page at a time, newest first. Optional filters match an exact action or a whole category, the acting user, the target type and ID, and the workspace; `total` counts every match. Entries never contain passwords, tokens, reset links, or API key values. Requires the `audit:read` instance permission; API keys are rejected.",
   middleware: [
     requireUserSession,
     requireInstancePermission("audit:read"),
@@ -395,6 +395,7 @@ const listAuditLogRoute = createRoute({
     400: errorResponse(
       "Invalid query: an action that is not lowercase letters and underscores with at most one dot, a filter that is too long, or a page or limit outside its range",
     ),
+    401: errorResponse("Authentication required"),
     403: forbidden,
   },
 });

@@ -154,8 +154,12 @@ describe.skipIf(!url)("Albus customer feedback", () => {
     // A CSAT link in a support mail must work too: an email-only workspace may keep its portal off.
     // support/customer/customer.test.ts covers both routes with the portal off.
     // An uploaded avatar also shows in the widget and to teammates, so its image ignores the portal.
+    // So do the branding images: their durable URLs go into mails and the widget configuration.
     const alwaysOn = new Set([
       "getQuillsAvatarImage",
+      "getQuillsBrandingLogo",
+      "getQuillsBrandingFavicon",
+      "getQuillsBrandingHeaderLogo",
       // Support email links and their attachments work without a public portal.
       "getQuillsPublicMedia",
       "getQuillsRequestByMagicLink",
@@ -261,7 +265,11 @@ describe.skipIf(!url)("Albus customer feedback", () => {
       headerDisplayName: "Demo",
     });
     expect(response.body.branding.theme.light.background).toBeUndefined();
-    expect(response.body.branding.logoUrl).toMatch(/^http:/);
+    // An uploaded logo gets its durable public URL, versioned by a hash of the key, not the key.
+    expect(response.body.branding.logoUrl).toMatch(
+      /^\/api\/quills-public\/[^/]+\/branding\/logo\?v=[0-9a-f]{12}$/,
+    );
+    expect(JSON.stringify(response.body)).not.toContain("demo-logo");
     expect(JSON.stringify(response.body)).not.toContain("customCss");
     // The AI flag follows the instance provider setting. Only the AI variables are
     // restored, because the S3 stubs of this file must stay.

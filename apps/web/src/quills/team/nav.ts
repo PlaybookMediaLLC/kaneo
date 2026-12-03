@@ -6,9 +6,17 @@ import {
   Users,
 } from "lucide-react";
 import type { GetTeamCountsResponse } from "../api/team/get-team-counts";
+import type { ListSettingsResponse } from "../api/team/list-settings";
 import { statusProgress } from "../core/status-progress";
-import { conversationViews, workspaceViews, type TeamView } from "./nav-views";
+import {
+  conversationViews,
+  workspaceViews,
+  type TeamNavModule,
+  type TeamView,
+} from "./nav-views";
 import { teamHref } from "./team-href";
+
+export type TeamModules = Partial<ListSettingsResponse["modules"]>;
 
 /** A number of the team counts route (`getQuillsTeamCounts`). */
 export type TeamCountKey = {
@@ -43,80 +51,124 @@ export interface TeamNavSection {
   items: readonly TeamNavItem[];
 }
 
+function moduleEnabled(
+  modules: TeamModules | undefined,
+  gate?: TeamNavModule,
+): boolean {
+  return !gate || modules?.[gate] !== false;
+}
+
+function buildWorkspaceItems(
+  workspaceId: string,
+  modules: TeamModules | undefined,
+  view: (item: TeamView) => TeamNavItem,
+): TeamNavItem[] {
+  const visible = workspaceViews.filter((item) =>
+    moduleEnabled(modules, item.module),
+  );
+  const overview = visible.find((item) => item.id === "overview");
+  const changelog = visible.find((item) => item.id === "changelog");
+  const extras = visible
+    .filter((item) => item.id !== "overview" && item.id !== "changelog")
+    .map(view);
+  return [
+    ...(overview ? [view(overview)] : []),
+    ...(moduleEnabled(modules, "roadmap")
+      ? [
+          {
+            id: "roadmap",
+            labelKey: "team.nav.roadmap",
+            icon: MapIcon,
+            to: teamHref(workspaceId, "/roadmap"),
+          },
+        ]
+      : []),
+    ...(changelog ? [view(changelog)] : []),
+    {
+      id: "members",
+      labelKey: "team.nav.members",
+      icon: Users,
+      to: teamHref(workspaceId, "/members"),
+    },
+    {
+      id: "share",
+      labelKey: "team.nav.share",
+      icon: Share2,
+      to: teamHref(workspaceId, "/share"),
+    },
+    ...extras,
+  ];
+}
+
+function buildRequestItems(
+  workspaceId: string,
+  counts: Partial<GetTeamCountsResponse> | undefined,
+  modules: TeamModules | undefined,
+): TeamNavItem[] {
+  if (!moduleEnabled(modules, "feedback")) return [];
+  const statuses = counts?.postStatuses ?? [];
+  const open = statuses.map((status) => ({ ...status, category: "active" }));
+  const posts = teamHref(workspaceId, "/posts");
+  return [
+    ...statuses.map((status, index) => ({
+      id: `status-${status.id}`,
+      label: status.name,
+      status: {
+        color: status.color,
+        progress: statusProgress(open, status.id),
+      },
+      to: posts,
+      search: { statusId: status.id },
+      count: status.count,
+      attention: index === 0,
+    })),
+    {
+      id: "all-requests",
+      labelKey: "team.nav.allRequests",
+      icon: Inbox,
+      to: posts,
+      search: { status: "all" },
+    },
+  ];
+}
+
 /**
  * The sidebar sections of a workspace. The Requests items come from the open post statuses
  * of the counts, in status order; the first has the orange badge when it has posts.
+ * Disabled modules (`false`) are hidden; while modules load (`undefined`), every view shows.
  */
 export function teamSections(
   workspaceId: string,
   counts?: Partial<GetTeamCountsResponse>,
+  modules?: TeamModules,
 ): readonly TeamNavSection[] {
-  const view = ({ path, countKey, ...item }: TeamView): TeamNavItem => ({
+  const view = ({
+    path,
+    countKey,
+    module: _module,
+    ...item
+  }: TeamView): TeamNavItem => ({
     ...item,
     to: teamHref(workspaceId, path),
     count: countKey ? counts?.[countKey] : undefined,
   });
-  const statuses = counts?.postStatuses ?? [];
-  const open = statuses.map((status) => ({ ...status, category: "active" }));
-  const posts = teamHref(workspaceId, "/posts");
-  const [overview, changelog, ...extras] = workspaceViews.map(view);
   return [
     {
       id: "conversations",
       labelKey: "team.sections.conversations",
-      items: conversationViews.map(view),
+      items: conversationViews
+        .filter((item) => moduleEnabled(modules, item.module))
+        .map(view),
     },
     {
       id: "requests",
       labelKey: "team.sections.requests",
-      items: [
-        ...statuses.map((status, index) => ({
-          id: `status-${status.id}`,
-          label: status.name,
-          status: {
-            color: status.color,
-            progress: statusProgress(open, status.id),
-          },
-          to: posts,
-          search: { statusId: status.id },
-          count: status.count,
-          attention: index === 0,
-        })),
-        {
-          id: "all-requests",
-          labelKey: "team.nav.allRequests",
-          icon: Inbox,
-          to: posts,
-          search: { status: "all" },
-        },
-      ],
+      items: buildRequestItems(workspaceId, counts, modules),
     },
     {
       id: "workspace",
       labelKey: "team.sections.workspace",
-      items: [
-        overview!,
-        {
-          id: "roadmap",
-          labelKey: "team.nav.roadmap",
-          icon: MapIcon,
-          to: teamHref(workspaceId, "/roadmap"),
-        },
-        changelog!,
-        {
-          id: "members",
-          labelKey: "team.nav.members",
-          icon: Users,
-          to: teamHref(workspaceId, "/members"),
-        },
-        {
-          id: "share",
-          labelKey: "team.nav.share",
-          icon: Share2,
-          to: teamHref(workspaceId, "/share"),
-        },
-        ...extras,
-      ],
+      items: buildWorkspaceItems(workspaceId, modules, view),
     },
   ];
 }

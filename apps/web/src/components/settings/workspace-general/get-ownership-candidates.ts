@@ -1,3 +1,5 @@
+import { isOwnerRole } from "@/lib/is-owner-role";
+
 type OwnershipMember = {
   id: string;
   role: string;
@@ -9,9 +11,9 @@ export function getOwnershipCandidates<T extends OwnershipMember>(
   currentUserId: string | undefined,
 ) {
   return {
-    currentOwner: members.find((member) => member.role === "owner"),
+    currentOwner: members.find((member) => isOwnerRole(member.role)),
     eligibleNewOwners: members.filter(
-      (member) => member.role !== "owner" && member.userId !== currentUserId,
+      (member) => !isOwnerRole(member.role) && member.userId !== currentUserId,
     ),
   };
 }

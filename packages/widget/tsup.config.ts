@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import { defineConfig } from "tsup";
 
 const BANNER =
-  "/*! @quills/widget | Based on @quackback/widget, Copyright (c) 2026 Quackback Ltd | MIT License: https://github.com/QuackbackIO/quackback/blob/main/packages/widget/LICENSE */";
+  "/*! @quills/widget | Based on @quackback/widget (c) 2026 Quackback Ltd & Phosphor Icons (c) 2023 | MIT License */";
 
 export default defineConfig([
   // Library build — ESM + CJS + declarations.

@@ -1286,4 +1286,36 @@ describe("sdk facade click-to-load default (#316)", () => {
     ).not.toBeNull();
     expect(sdk.isOpen()).toBe(true);
   });
+
+  it("applies init launcherIconUrl immediately and updates it from server config (#95)", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        enabled: true,
+        config: { launcherIconUrl: "https://cdn.acme.com/server-icon.png" },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    sdk = createSDK();
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: WORKSPACE,
+      launcherIconUrl: "https://cdn.acme.com/init-icon.png",
+    });
+
+    const btn = document.querySelector<HTMLButtonElement>(
+      ".quackback-launcher",
+    );
+    expect(btn?.querySelector("img")?.src).toBe(
+      "https://cdn.acme.com/init-icon.png",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Hover warms server config and swaps in the server-configured icon.
+    btn!.dispatchEvent(new Event("pointerenter"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(btn?.querySelector("img")?.src).toBe(
+      "https://cdn.acme.com/server-icon.png",
+    );
+  });
 });

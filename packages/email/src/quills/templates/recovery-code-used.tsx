@@ -33,6 +33,7 @@ export function RecoveryCodeUsedEmail({
     <EmailLayout
       preview={`A recovery code was used to sign in${workspaceLabel}`}
       logoUrl={logoUrl}
+      logoAlt={workspaceName}
     >
       <Heading
         className="k-text"

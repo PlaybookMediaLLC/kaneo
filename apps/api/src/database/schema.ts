@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   customType,
   foreignKey,
   index,
@@ -165,6 +166,8 @@ export const adminAuditLogTable = pgTable(
     targetType: text("target_type").notNull(),
     targetId: text("target_id"),
     targetLabel: text("target_label"),
+    workspaceId: text("workspace_id"),
+    sourceEventId: text("source_event_id"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
@@ -179,6 +182,12 @@ export const adminAuditLogTable = pgTable(
     ),
     index("admin_audit_log_actorUserId_idx").on(table.actorUserId),
     index("admin_audit_log_target_idx").on(table.targetType, table.targetId),
+    index("admin_audit_log_workspace_created_idx")
+      .on(table.workspaceId, table.createdAt.desc(), table.id.desc())
+      .where(sql`${table.workspaceId} is not null`),
+    uniqueIndex("admin_audit_log_source_event_unique")
+      .on(table.sourceEventId)
+      .where(sql`${table.sourceEventId} is not null`),
   ],
 );
 
@@ -497,6 +506,10 @@ export const workspaceRoleTable = pgTable(
   (table) => [
     index("workspace_role_workspaceId_idx").on(table.workspaceId),
     index("workspace_role_role_idx").on(table.role),
+    uniqueIndex("workspace_role_workspace_lower_role_unique").on(
+      table.workspaceId,
+      sql`lower(${table.role})`,
+    ),
   ],
 );
 
@@ -735,6 +748,68 @@ export const taskTable = pgTable(
     index("task_assigneeId_idx").on(table.userId),
     index("task_columnId_idx").on(table.columnId),
     unique("task_project_number_unique").on(table.projectId, table.number),
+    unique("task_project_id_unique").on(table.projectId, table.id),
+  ],
+);
+
+export const taskShareTable = pgTable(
+  "task_share",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    projectId: text("project_id").notNull(),
+    taskId: text("task_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    sharedByUserId: text("shared_by_user_id").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    unique("task_share_workspace_task_user_unique").on(
+      table.workspaceId,
+      table.taskId,
+      table.userId,
+    ),
+    foreignKey({
+      name: "task_share_workspace_project_fk",
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projectTable.workspaceId, projectTable.id],
+    })
+      .onDelete("cascade")
+      .onUpdate("cascade"),
+    foreignKey({
+      name: "task_share_project_task_fk",
+      columns: [table.projectId, table.taskId],
+      foreignColumns: [taskTable.projectId, taskTable.id],
+    })
+      .onDelete("cascade")
+      .onUpdate("cascade"),
+    index("task_share_workspace_user_idx").on(table.workspaceId, table.userId),
+    index("task_share_task_idx").on(table.taskId),
+    index("task_share_user_idx").on(table.userId),
+    index("task_share_shared_by_user_idx")
+      .on(table.sharedByUserId)
+      .where(sql`${table.sharedByUserId} IS NOT NULL`),
+    index("task_share_workspace_project_idx").on(
+      table.workspaceId,
+      table.projectId,
+    ),
   ],
 );
 
@@ -1584,6 +1659,69 @@ export const oidcGroupRoleMappingTable = pgTable(
       table.groupName,
     ),
     index("oidc_group_role_mapping_ws_idx").on(table.workspaceId),
+  ],
+);
+
+/** Two-step agency workspace ownership transfer requests (#121). */
+export const workspaceOwnershipTransferTable = pgTable(
+  "workspace_ownership_transfer",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    fromUserId: text("from_user_id").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    toUserId: text("to_user_id").references(() => userTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    status: text("status").notNull().default("pending"),
+    revokeOldOwnerTokens: boolean("revoke_old_owner_tokens")
+      .notNull()
+      .default(false),
+    expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    resolvedAt: timestamp("resolved_at", { mode: "date" }),
+  },
+  (table) => [
+    check(
+      "workspace_ownership_transfer_distinct_users_check",
+      sql`${table.fromUserId} is null or ${table.toUserId} is null or ${table.fromUserId} <> ${table.toUserId}`,
+    ),
+    check(
+      "workspace_ownership_transfer_status_check",
+      sql`${table.status} in ('pending', 'accepted', 'declined', 'canceled', 'expired')`,
+    ),
+    check(
+      "workspace_ownership_transfer_resolved_at_check",
+      sql`(${table.status} = 'pending' and ${table.resolvedAt} is null) or (${table.status} <> 'pending' and ${table.resolvedAt} is not null)`,
+    ),
+    uniqueIndex("workspace_ownership_transfer_pending_ws_unique")
+      .on(table.workspaceId)
+      .where(sql`${table.status} = 'pending'`),
+    index("workspace_ownership_transfer_ws_created_idx").on(
+      table.workspaceId,
+      table.createdAt,
+    ),
+    index("workspace_ownership_transfer_pending_to_user_idx")
+      .on(table.toUserId)
+      .where(sql`${table.status} = 'pending'`),
+    index("workspace_ownership_transfer_from_user_idx")
+      .on(table.fromUserId)
+      .where(sql`${table.fromUserId} IS NOT NULL`),
+    index("workspace_ownership_transfer_to_user_idx")
+      .on(table.toUserId)
+      .where(sql`${table.toUserId} IS NOT NULL`),
   ],
 );
 

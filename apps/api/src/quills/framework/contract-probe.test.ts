@@ -6,6 +6,7 @@ import type { AnyQuillsRoute } from "./define-route";
 const query = vi.hoisted(() => vi.fn());
 vi.mock("./contract-world", () => ({
   env: { a: "workspace-a" },
+  fingerprintSql: { domain: "domain fingerprint" },
   pool: { query },
   users: { limited: "actor" },
 }));
@@ -142,5 +143,46 @@ describe("contract probes", () => {
         "before",
       ),
     ).toEqual(["a route without an event wrote an outbox row"]);
+  });
+  it("expects an audited read's change and no domain row", async () => {
+    const audited: AnyQuillsRoute = {
+      ...route,
+      method: "get",
+      event: undefined,
+      auditRead: route.event as AnyQuillsRoute["auditRead"],
+    };
+    const counts = {
+      rows: [
+        {
+          events: 1,
+          matchingEvents: 1,
+          audit: 1,
+          matchingAudit: 1,
+          jobs: 1,
+          eventJobs: 1,
+        },
+      ],
+    };
+    const domain = (h: string) => ({ rows: [{ h }] });
+    query.mockResolvedValueOnce(counts).mockResolvedValueOnce(domain("before"));
+    expect(await outboxIssues(audited, {}, {}, "2026-01-01", "before")).toEqual(
+      [],
+    );
+    query.mockResolvedValueOnce(counts).mockResolvedValueOnce(domain("after"));
+    expect(await outboxIssues(audited, {}, {}, "2026-01-01", "before")).toEqual(
+      ["a read wrote rows"],
+    );
+    query
+      .mockResolvedValueOnce({ rows: [{ events: 0, audit: 0, jobs: 0 }] })
+      .mockResolvedValueOnce(domain("before"));
+    expect(
+      await outboxIssues(
+        { ...audited, auditRead: () => false },
+        {},
+        {},
+        "2026-01-01",
+        "before",
+      ),
+    ).toEqual(["the audited read recorded no audit event"]);
   });
 });

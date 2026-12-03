@@ -99,6 +99,7 @@ export function registerPublicAssetRoutes(
           createdBy: schema.assetTable.createdBy,
           workspaceId: schema.assetTable.workspaceId,
           projectId: schema.assetTable.projectId,
+          taskId: schema.assetTable.taskId,
           isPublic: schema.projectTable.isPublic,
           workspaceArchived: sql<boolean>`${schema.workspaceTable.archivedAt} is not null`,
         })

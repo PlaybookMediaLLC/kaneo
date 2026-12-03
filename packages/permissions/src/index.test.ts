@@ -5,6 +5,10 @@ import {
   builtInRoles,
   DEFAULT_ROLE_NAMES,
   defaultRolePayloads,
+  isFreeSeatRole,
+  isLimitedCollaboratorRole,
+  isStaticRole,
+  limited_collaborator,
   member,
   owner,
   statement,
@@ -26,6 +30,7 @@ describe("@kaneo/permissions statement surface", () => {
       "update",
       "delete",
       "assign",
+      "comment",
     ]);
     expect(statement.label).toEqual(["create", "read", "update", "delete"]);
     expect(statement.workspace).toEqual([
@@ -34,6 +39,7 @@ describe("@kaneo/permissions statement surface", () => {
       "delete",
       "manage_settings",
     ]);
+    expect(statement.shared_item).toEqual(["read", "comment"]);
     // The organization plugin's defaults must still be present so we can
     // reuse them in member/admin/owner roles without breaking better-auth
     // checks like organization:update.
@@ -48,6 +54,29 @@ describe("@kaneo/permissions statement surface", () => {
 });
 
 describe("built-in role privileges", () => {
+  it("limited_collaborator is default-deny with only shared_item read/comment", () => {
+    expect(limited_collaborator.statements.shared_item).toEqual([
+      "read",
+      "comment",
+    ]);
+    expect(limited_collaborator.authorize({ project: ["read"] }).success).toBe(
+      false,
+    );
+    expect(limited_collaborator.authorize({ task: ["read"] }).success).toBe(
+      false,
+    );
+    expect(limited_collaborator.authorize({ quills: ["read"] }).success).toBe(
+      false,
+    );
+    expect(
+      limited_collaborator.authorize({ workspace: ["read"] }).success,
+    ).toBe(false);
+    expect(isFreeSeatRole("limited_collaborator")).toBe(true);
+    expect(isStaticRole("limited_collaborator")).toBe(true);
+    expect(isLimitedCollaboratorRole("limited_collaborator")).toBe(true);
+    expect(isLimitedCollaboratorRole("member")).toBe(false);
+  });
+
   it("viewer can read but cannot create or modify", () => {
     expect(viewer.statements.project).toEqual(["read"]);
     expect(viewer.statements.task).toEqual(["read"]);
@@ -85,14 +114,16 @@ describe("built-in role privileges", () => {
     );
   });
 
-  it("groups all five roles under builtInRoles by name", () => {
+  it("groups all six roles under builtInRoles by name", () => {
     expect(Object.keys(builtInRoles).sort()).toEqual([
       "admin",
       "collaborator",
+      "limited_collaborator",
       "member",
       "owner",
       "viewer",
     ]);
+    expect(builtInRoles.limited_collaborator).toBe(limited_collaborator);
     expect(builtInRoles.viewer).toBe(viewer);
     expect(builtInRoles.member).toBe(member);
     expect(builtInRoles.admin).toBe(admin);
@@ -101,7 +132,7 @@ describe("built-in role privileges", () => {
 });
 
 describe("default-role seed payloads", () => {
-  it("names the seedable defaults but excludes owner (kept as static role)", () => {
+  it("names the seedable defaults but excludes static roles (owner, limited_collaborator)", () => {
     expect(DEFAULT_ROLE_NAMES).toEqual([
       "viewer",
       "collaborator",
@@ -109,6 +140,7 @@ describe("default-role seed payloads", () => {
       "admin",
     ]);
     expect(DEFAULT_ROLE_NAMES).not.toContain("owner");
+    expect(DEFAULT_ROLE_NAMES).not.toContain("limited_collaborator");
     expect(Object.keys(defaultRolePayloads).sort()).toEqual([
       "admin",
       "collaborator",

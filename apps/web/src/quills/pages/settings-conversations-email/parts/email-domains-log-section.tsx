@@ -1,4 +1,4 @@
-import { Globe, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GetEmailChannelConfigResponse } from "../../../api/team/get-email-channel-config";
 import type { ListRecentEmailLogResponse } from "../../../api/team/list-recent-email-log";
@@ -10,7 +10,7 @@ import {
   SettingsSection,
   StatusBadge,
 } from "../../../ui/upstream";
-import { DomainRows } from "./domain-rows";
+import { DomainsSection } from "./domains-section";
 
 export interface EmailDomainsLogSectionProps {
   workspaceId: string;
@@ -27,25 +27,7 @@ export function EmailDomainsLogSection({
   const { t, i18n } = useTranslation("quills");
   return (
     <>
-      <SettingsSection title={t("settings-conversations.email.domains")}>
-        <SettingsCard>
-          {domains.length ? (
-            domains.map((domain) => (
-              <DomainRows
-                key={domain.id}
-                workspaceId={workspaceId}
-                domain={domain}
-              />
-            ))
-          ) : (
-            <SettingsEmpty
-              icon={<Globe />}
-              title={t("settings-conversations.email.noDomains")}
-              description={t("settings-conversations.email.noDomainsText")}
-            />
-          )}
-        </SettingsCard>
-      </SettingsSection>
+      <DomainsSection workspaceId={workspaceId} domains={domains} />
       <SettingsSection title={t("settings-conversations.email.log")}>
         <SettingsCard>
           {log?.items.length ? (

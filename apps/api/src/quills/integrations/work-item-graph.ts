@@ -26,12 +26,16 @@ export interface ReleasePostNode {
   title: string;
   content: string;
   boardName: string;
+  statusId: TypeId<"post_status"> | null;
   authorPrincipalId: TypeId<"principal"> | null;
 }
 
 export interface ReleaseTicketNode {
   id: TypeId<"ticket">;
+  number: number;
   title: string;
+  statusId: TypeId<"ticket_status"> | null;
+  teamId: TypeId<"team"> | null;
   requesterPrincipalId: TypeId<"principal"> | null;
 }
 
@@ -49,6 +53,25 @@ export interface ReleaseScope {
   posts: ReleasePostNode[];
   tickets: ReleaseTicketNode[];
   requesters: ReleaseRequesterDigest[];
+}
+
+/**
+ * Canonical public/customer-facing post filter for verified releases and changelogs (#12).
+ * Keeps the intentional `board_projects` exclusion (internal/project-linked boards must never
+ * leak into public changelogs) and also excludes hidden, unmoderated, segment-restricted,
+ * and team-only posts.
+ */
+export function publicReleasePostFilter() {
+  return and(
+    isNull(posts.deletedAt),
+    isNull(boards.deletedAt),
+    eq(posts.isHidden, false),
+    eq(posts.moderationState, "published"),
+    isNull(boards.visibleSegmentIds),
+    sql`coalesce(${boards.access}->>'view', 'anonymous') in ('anonymous', 'authenticated')`,
+    notTest(posts.principalId),
+    sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
+  );
 }
 
 function excerpt(text: string | null | undefined, max = 180): string | null {
@@ -108,19 +131,12 @@ export async function collectReleaseScope(
           title: posts.title,
           content: posts.content,
           boardName: boards.name,
+          statusId: posts.statusId,
           authorPrincipalId: posts.principalId,
         })
         .from(posts)
         .innerJoin(boards, eq(boards.id, posts.boardId))
-        .where(
-          and(
-            inArray(posts.id, postIds),
-            isNull(posts.deletedAt),
-            isNull(boards.deletedAt),
-            notTest(posts.principalId),
-            sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
-          ),
-        )
+        .where(and(inArray(posts.id, postIds), publicReleasePostFilter()))
     : [];
 
   const ticketLinksFromPosts = postRows.length
@@ -151,7 +167,10 @@ export async function collectReleaseScope(
     ? await db
         .select({
           id: tickets.id,
+          number: tickets.number,
           title: tickets.title,
+          statusId: tickets.statusId,
+          teamId: tickets.assigneeTeamId,
           requesterPrincipalId: tickets.requesterPrincipalId,
         })
         .from(tickets)

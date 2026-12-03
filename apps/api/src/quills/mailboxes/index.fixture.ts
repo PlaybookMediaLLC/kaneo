@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { conversationMessages } from "../../database/quills/schema/conversation";
 import { fixture, type ContractEnv } from "../framework/contract";
 import { mintMailboxOAuthState } from "../framework/signed";
 import {
@@ -157,8 +159,36 @@ export const starQuillsConversation = fixture({
   foreign: ({ b }: MailboxSeed) => ({ conversationId: b.conversationId }),
 });
 
+/** Only a failed outbound delivery can be retried. */
+const failDelivery = (
+  env: ContractEnv,
+  workspaceId: string,
+  messageId: MailboxSeed["a"]["messageId"],
+) =>
+  env.scoped(workspaceId, async (db) => {
+    await db
+      .update(conversationMessages)
+      .set({
+        metadata: {
+          to: ["vip@client.test"],
+          channelDelivery: {
+            status: "failed",
+            channel: "email",
+            at: new Date().toISOString(),
+            error: "The provider refused the message.",
+          },
+        },
+      })
+      .where(eq(conversationMessages.id, messageId));
+  });
+
 export const retryQuillsConversationMessageSend = fixture({
-  seed: seedBothMailboxes,
+  seed: async (env: ContractEnv, caller: string) => {
+    const seeded = await seedBothMailboxes(env, caller);
+    await failDelivery(env, env.a, seeded.a.messageId);
+    await failDelivery(env, env.b, seeded.b.messageId);
+    return seeded;
+  },
   valid: ({ a }: MailboxSeed) => ({
     params: { conversationId: a.conversationId, messageId: a.messageId },
   }),
@@ -200,8 +230,9 @@ const mailboxCallbackReq = (
 });
 
 export const completeQuillsMailboxOAuthCallback = fixture({
+  // A new account per seed: each signed delivery connects a new mailbox, not a duplicate (409).
   seed: async (env: ContractEnv) => {
-    installMailboxTestProviders();
+    installMailboxTestProviders(`${env.id("oauth")}@acme.test`);
     return env;
   },
   valid: (env: ContractEnv) => mailboxCallbackReq(env.a, env.owner),

@@ -39,16 +39,20 @@ describe("ShareConversationRows", () => {
         items={[
           {
             id: "share_1",
+            conversationId: "conv_1",
             principalId: "p_1",
             teamId: null,
             canReply: true,
+            sharedByPrincipalId: null,
             createdAt: "2026-01-01T00:00:00.000Z",
           },
           {
             id: "share_2",
+            conversationId: "conv_1",
             principalId: "p_2",
             teamId: null,
             canReply: false,
+            sharedByPrincipalId: null,
             createdAt: "2026-01-01T00:00:00.000Z",
           },
         ]}

@@ -18,6 +18,7 @@ export const workspaceCapabilities = {
   createTasks: { task: ["create"] },
   deleteTasks: { task: ["delete"] },
   assignTasks: { task: ["assign"] },
+  commentTasks: { task: ["comment"] },
   createLabels: { label: ["create"] },
   updateLabels: { label: ["update"] },
   deleteLabels: { label: ["delete"] },
@@ -28,6 +29,12 @@ export const workspaceCapabilities = {
   manageTeam: { member: ["update", "delete"] },
   updateMembers: { member: ["update"] },
   removeMembers: { member: ["delete"] },
+  readRoles: { ac: ["read"] },
+  createRoles: { ac: ["create"] },
+  updateRoles: { ac: ["update"] },
+  deleteRoles: { ac: ["delete"] },
+  readSharedItems: { shared_item: ["read"] },
+  commentSharedItems: { shared_item: ["comment"] },
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 
 export type WorkspaceCapability = keyof typeof workspaceCapabilities;

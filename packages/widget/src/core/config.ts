@@ -24,6 +24,10 @@ export interface ServerConfig {
   visitorDeviceTracking?: boolean;
   launcherGreeting?: string | null;
   launcherLabel?: string | null;
+  launcherIconUrl?: string | null;
+  brandName?: string | null;
+  logoUrl?: string | null;
+  showPoweredBy?: boolean;
   position?: "left" | "right";
 }
 
@@ -44,6 +48,37 @@ function copyChecked(
 const isBool = (v: unknown) => typeof v === "boolean";
 const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
+function parseThemeConfig(
+  raw: unknown,
+): NonNullable<ServerConfig["theme"]> | null {
+  if (!isRec(raw)) return null;
+  const t: NonNullable<ServerConfig["theme"]> = {};
+  if (
+    !copyChecked(
+      raw,
+      t,
+      [
+        "lightPrimary",
+        "lightPrimaryForeground",
+        "darkPrimary",
+        "darkPrimaryForeground",
+      ],
+      isNullStr,
+    )
+  )
+    return null;
+  if (raw.themeMode !== undefined) {
+    if (
+      raw.themeMode !== "light" &&
+      raw.themeMode !== "dark" &&
+      raw.themeMode !== "user"
+    )
+      return null;
+    t.themeMode = raw.themeMode;
+  }
+  return t;
+}
+
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
   safeParse(
@@ -53,31 +88,8 @@ export const serverConfigSchema = {
     if (!isRec(raw)) return fail;
     const out: ServerConfig = {};
     if (raw.theme !== undefined) {
-      if (!isRec(raw.theme)) return fail;
-      const t: NonNullable<ServerConfig["theme"]> = {};
-      if (
-        !copyChecked(
-          raw.theme,
-          t,
-          [
-            "lightPrimary",
-            "lightPrimaryForeground",
-            "darkPrimary",
-            "darkPrimaryForeground",
-          ],
-          isNullStr,
-        )
-      )
-        return fail;
-      if (raw.theme.themeMode !== undefined) {
-        if (
-          raw.theme.themeMode !== "light" &&
-          raw.theme.themeMode !== "dark" &&
-          raw.theme.themeMode !== "user"
-        )
-          return fail;
-        t.themeMode = raw.theme.themeMode;
-      }
+      const t = parseThemeConfig(raw.theme);
+      if (!t) return fail;
       out.theme = t;
     }
     if (raw.tabs !== undefined) {
@@ -111,13 +123,20 @@ export const serverConfigSchema = {
           "hmacRequired",
           "visitorAnalytics",
           "visitorDeviceTracking",
+          "showPoweredBy",
         ],
         isBool,
       ) ||
       !copyChecked(
         raw,
         out as Record<string, unknown>,
-        ["launcherGreeting", "launcherLabel"],
+        [
+          "launcherGreeting",
+          "launcherLabel",
+          "launcherIconUrl",
+          "brandName",
+          "logoUrl",
+        ],
         isNullStr,
       )
     )

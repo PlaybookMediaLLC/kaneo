@@ -26,6 +26,9 @@ function render(
     onNavigate = vi.fn(),
     create = true,
     favorites = [] as { path: string; label: string }[],
+    modules = undefined as
+      | Partial<Record<"supportTickets" | "surveys" | "ai", boolean>>
+      | undefined,
   } = {},
 ) {
   return renderComponent(
@@ -46,6 +49,7 @@ function render(
           workspaceId="workspace_1"
           section={section}
           counts={getTeamCountsFixture.ok()}
+          modules={modules}
           favorites={favorites}
           onNavigate={onNavigate}
         />
@@ -87,6 +91,21 @@ describe("TeamSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Overview" })).toBeVisible();
     expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
     expect(view.queryByRole("link", { name: "New request" })).toBeNull();
+  });
+
+  it("hides disabled modules such as tickets, surveys and autopilot", () => {
+    const conv = render("conversations", {
+      modules: { supportTickets: false },
+    });
+    expect(conv.queryByRole("link", { name: /Tickets/ })).toBeNull();
+    expect(conv.getByRole("link", { name: /Queue/ })).toBeVisible();
+
+    const ws = render("workspace", {
+      modules: { surveys: false, ai: false },
+    });
+    expect(ws.queryByRole("link", { name: /Surveys/ })).toBeNull();
+    expect(ws.queryByRole("link", { name: /Autopilot/ })).toBeNull();
+    expect(ws.getByRole("link", { name: "Overview" })).toBeVisible();
   });
 
   it("lists the starred views above the section's views", () => {

@@ -257,9 +257,11 @@ export async function outboxIssues(
     kaneoUserId: users.limited,
   },
 ): Promise<string[]> {
+  // Like define-route: an audited read (#126) records its auditRead change as a mutation records its event.
+  const record = typeof d.event === "function" ? d.event : d.auditRead;
   const declared =
-    typeof d.event === "function" &&
-    d.event(
+    record &&
+    record(
       {
         params: d.params?.parse(input.params),
         query: d.query?.parse(input.query ?? {}),
@@ -301,18 +303,27 @@ export async function outboxIssues(
       !byTeammate && actor.principalId ? toUuid(actor.principalId) : null,
     ],
   );
-  if (d.method === "get" && d.audience !== "signed")
+  const read = d.method === "get" && d.audience !== "signed";
+  if (read && !d.auditRead)
     return n.events ||
       n.audit ||
       n.jobs ||
       domain !== (await fingerprint(env.a, "domain"))
       ? ["a read wrote rows"]
       : [];
-  if (typeof d.event !== "function")
+  // An audited read writes its audit change and nothing else.
+  if (read && domain !== (await fingerprint(env.a, "domain")))
+    return ["a read wrote rows"];
+  if (!record)
     return n.events || n.jobs
       ? ["a route without an event wrote an outbox row"]
       : [];
-  if (!change) return ["the authorized mutation recorded no change event"];
+  if (!change)
+    return [
+      read
+        ? "the audited read recorded no audit event"
+        : "the authorized mutation recorded no change event",
+    ];
   return [
     ...(n.events === expected && n.matchingEvents >= 1
       ? []
@@ -338,7 +349,9 @@ export async function rollbackIssues(
   scope?: PermissionMap,
 ) {
   const issues: string[] = [];
-  const event = d.event;
+  const { event, auditRead } = d;
+  const invalid = (change: any) =>
+    change && [change].flat().map((one) => ({ ...one, entityId: "" }));
   const failures: Partial<AnyQuillsRoute>[] = [
     {
       handler: async (input) => {
@@ -349,18 +362,21 @@ export async function rollbackIssues(
     ...(typeof event === "function"
       ? [
           {
-            event: (input: any, result: any, raw: unknown) => {
-              const change = event(input, result, raw);
-              return (
-                change &&
-                [change].flat().map((one) => ({ ...one, entityId: "" }))
-              );
-            },
+            event: (input: any, result: any, raw: unknown) =>
+              invalid(event(input, result, raw)),
           },
         ]
-      : []),
+      : auditRead
+        ? [
+            // A failed audit write fails the audited read: no data without its audit row.
+            {
+              auditRead: (input: any, result: any, raw: unknown) =>
+                invalid(auditRead(input, result, raw)),
+            },
+          ]
+        : []),
   ];
-  const reads = d.method === "get" && d.audience !== "signed";
+  const reads = d.method === "get" && !auditRead && d.audience !== "signed";
   for (const failure of reads ? [] : failures) {
     const failing = apiRouter<
       BaseVariables & { workspaceId: string }

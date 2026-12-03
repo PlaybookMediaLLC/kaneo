@@ -15,6 +15,7 @@ import {
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   attributesInput,
@@ -182,6 +183,7 @@ const getTicket = defineQuillsRoute({
   summary: "Get a support ticket",
   description: `Returns one non-deleted ticket. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   response: ticketSchema,
@@ -190,15 +192,26 @@ const getTicket = defineQuillsRoute({
     404: "Ticket not found, deleted, or hidden from the caller",
     409: "Not returned by this route",
   },
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeamIds = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+    } else {
+      const allowedTeamIds = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    }
     return ticketView(db, ticket);
   },
 });

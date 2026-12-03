@@ -1,0 +1,74 @@
+---
+title: "Custom roles, limited collaborators & ownership transfer"
+description: "Configure custom workspace roles, share individual items with default-deny limited collaborators, transfer workspace ownership safely, and audit feedback admin actions."
+---
+
+Workspace access control combines immutable built-in roles, workspace-scoped custom roles, static default-deny `limited_collaborator` free seats, confirmed two-step ownership transfer, and durable admin audit logging.
+
+## Built-in & custom workspace roles
+
+Manage roles under **Settings › Workspace › Roles** (gated on `ac:read`, `ac:create`, `ac:update`, and `ac:delete` capabilities):
+
+- **Built-in roles (`owner`, `admin`, `member`, `collaborator`, `viewer`, `limited_collaborator`):** Built-in default roles cannot be deleted or renamed (by name or by `roleId`). Static roles (`owner` and `limited_collaborator`) are completely immutable.
+- **Custom roles:** Created per workspace with unique case-insensitive names. Every custom role must grant at least one valid resource/action permission (empty permission maps are rejected). Custom roles currently assigned to active members cannot be renamed until reassigned so member records never become orphaned.
+- **Immediate revocation:** Editing or deleting a custom role immediately revokes active real-time WebSocket permissions for every affected workspace member.
+- **Role selection on invite:** The team invitation dialog lets authorized teammates invite members directly as a default role, `limited_collaborator`, or any workspace custom role.
+
+## Limited collaborator free seats (`limited_collaborator`)
+
+Use `limited_collaborator` when you need external contractors, clients, or reviewers to collaborate on specific items without seeing the rest of the workspace.
+
+### Default-deny security model
+
+- **Zero broad access:** `limited_collaborator` grants zero broad workspace, project, task, label, or feedback read permissions — only `shared_item: ["read", "comment"]`. Every unshared API route, workspace member roster endpoint, and project WebSocket channel fails closed (`403`).
+- **Cannot mix roles:** A member cannot hold `limited_collaborator` together with another role, preventing privilege escalation.
+- **Not assignable to tasks:** Limited collaborators are excluded from task assignee lists.
+
+### Sharing & revoking individual items
+
+Teammates with update permission and access to an item can share it with an active workspace member (including `limited_collaborator`) using the **Share with collaborator** dialog or API:
+
+- **Tasks:** `GET` / `POST /api/task/{taskId}/shares` and `DELETE /api/task/{taskId}/shares/{userId}`
+- **Feedback posts, tickets & conversations:** `GET` / `POST /quills/{workspaceId}/shares/{entityType}/{entityId}` and `DELETE /quills/{workspaceId}/shares/{entityType}/{entityId}/{userId}` (`entityType` is `post`, `ticket`, or `conversation`)
+
+Limited collaborators open **Shared with me** (`GET /api/shared/tasks/{workspaceId}` and `GET /quills/{workspaceId}/shared-with-me`) to view shared items, post comments (locked to private internal notes on shared feedback posts), upload comment images on shared tasks, and download non-draft attachments belonging to shared items.
+
+Removing a share, changing a member's role, or removing a member from the workspace immediately cleans up their shares and revokes real-time updates.
+
+## Two-step workspace ownership transfer
+
+Transferring a workspace to a client or new owner requires explicit confirmation from the incoming owner so ownership can never be hijacked or lost accidentally. Direct member role updates, invitations, and OIDC group mappings cannot assign or replace the `owner` role (`403 OWNERSHIP_TRANSFER_REQUIRED`). A pending owner invitation sent before this change can still be accepted until it expires, but it can no longer be resent or extended.
+
+### 1. Initiate transfer (current owner)
+
+Open **Settings › Workspace › General › Transfer ownership** or call `POST /api/workspace/{workspaceId}/ownership-transfer` with an interactive user session (API keys cannot transfer ownership):
+
+- Select an active, non-banned, non-anonymous member of the workspace.
+- Review your active user-scoped API keys (shown only to the initiating owner) and optionally enable **Revoke all my API keys on transfer**.
+- The transfer remains `pending` for **7 days** while you keep full `owner` rights. The server sends an in-app notification and confirmation email (when SMTP is configured) and returns a copyable confirmation URL (`/dashboard/settings/workspace/general?workspaceId=<id>`) for zero-SMTP self-hosted instances.
+- You can cancel a pending transfer at any time via **Cancel** (`DELETE /api/workspace/{workspaceId}/ownership-transfer/{transferId}`).
+
+### 2. Confirm or decline (nominated member)
+
+The nominated member sees a confirmation banner on **Settings › Workspace › General** (and opening the deep link switches the active workspace automatically if needed):
+
+- **Confirm (`POST .../confirm`):** Atomically promotes the nominee to `owner`, demotes the previous owner to `admin` (retaining billing access until adjusted), revokes workspace-bound feedback app API keys created by the previous owner, revokes the previous owner's user-scoped API keys if opted in, updates paid/free seat counts, refreshes WebSocket permissions, and writes a `workspace.owner_transferred` audit log entry.
+- **Decline (`POST .../decline`):** Closes the request without changing roles.
+
+If either member leaves the workspace or changes ownership state before confirmation, any pending transfer is automatically canceled.
+
+## Feedback events in the instance admin audit log
+
+Instance administrators with an interactive session and `audit:read` permission can inspect workspace feedback admin activity alongside platform events in **Admin › Audit Log** or via `GET /api/admin/audit-log?workspaceId=<id>`.
+
+A durable outbox worker projects 7 feedback admin categories into `admin_audit_log` exactly once per source event (`feedback.*` actions):
+
+1. **Boards:** board creation, updates, deletions, delivery/settings changes, and project links.
+2. **Moderation:** post/comment approvals and rejections, visibility changes, moderation settings, spam blocks, and customer blocks.
+3. **Merges:** post, conversation, ticket, and customer merge/unmerge actions.
+4. **Imports:** workspace, company, and subscriber imports (including async completions).
+5. **Exports:** export requests, completions, schedules, privacy exports, and sensitive download reads.
+6. **Tokens & secrets:** widget secret views/rotations, install codes, app registrations, webhooks, AI provider key updates, portal invites, and API key creation/deletion.
+7. **Integrations:** OAuth connections, updates, deletions, credential changes, channel changes, and sync recoveries.
+
+Strict per-event metadata allowlists record structural IDs, counts, and categories only — never raw secrets, token values, private customer message text, or free-text moderation notes.

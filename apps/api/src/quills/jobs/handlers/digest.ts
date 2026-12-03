@@ -63,6 +63,7 @@ import { claimDelivery, settleDelivery } from "../ledger";
 import { wants } from "../preferences";
 import { enqueueQuillsJob, finishQuillsJob } from "../queue";
 import { rejection } from "./mail";
+import { resolveWorkspaceMailContext } from "./mail-sender";
 import { recipientDirection } from "./recipient-language";
 
 // The weekly digest (RFC 0003, feature 16, D15). The first sweep of each ISO week (UTC) queues one
@@ -303,13 +304,18 @@ export async function runDigestJob(workspaceId: string, job: JobQueueRow) {
         .from(settings)
         .limit(1);
       if (!items.length || !workspace) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
         "unsubscribe_digest",
       );
       const dir = await recipientDirection(db, principalId);
-      return { items, workspace, token, dir };
+      return { items, workspace, mailCtx, token, dir };
     }));
   if (!prepared) return finish();
   const key = `digest:${principalId}:${digest}`;
@@ -319,7 +325,7 @@ export async function runDigestJob(workspaceId: string, job: JobQueueRow) {
   if (claim === "completed") return finish();
   if (claim === "uncertain") return finish(UNCERTAIN, true);
 
-  const { items, workspace, token, dir } = prepared;
+  const { items, workspace, mailCtx, token, dir } = prepared;
   let result: EmailResult | undefined;
   let failure: { error: string; permanent: boolean } | undefined;
   let uncertain = false;
@@ -336,7 +342,10 @@ export async function runDigestJob(workspaceId: string, job: JobQueueRow) {
             url: portalPaths.post(workspace.id, item.id),
           })),
           myFeedbackUrl: portalPaths.myFeedback(workspace.id),
-          workspaceName: workspace.name,
+          workspaceName: mailCtx.brandName || workspace.name,
+          logoUrl: mailCtx.logoUrl,
+          from: mailCtx.from,
+          showPoweredBy: mailCtx.showPoweredBy,
           unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
           oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
         }),

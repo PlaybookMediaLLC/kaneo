@@ -5,6 +5,7 @@ import { isOwnerRole } from "../project-access/is-owner-role";
 import { assertStoredOwnerRoleSafe } from "../workspace-members/assert-stored-owner-role-safe";
 import { normalizeInvitationRole } from "../workspace-members/normalize-invitation-role";
 import { roleHasWorkspacePermission } from "./require-workspace-permission";
+import { assertValidRoleAssignment } from "./workspace-role-guards";
 
 export async function assertOwnerInvitationResendAllowed(
   userId: string,
@@ -49,14 +50,17 @@ export async function assertOwnerInvitationResendAllowed(
     assertStoredOwnerRoleSafe(invitation.role);
   }
   if (
-    !owner &&
-    invitations.some((invitation) =>
+    !invitations.some((invitation) =>
       isOwnerRole(normalizeInvitationRole(invitation.role)),
     )
-  ) {
+  )
+    return;
+  if (!owner) {
     throw new APIError("FORBIDDEN", {
       code: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
       message: "You are not allowed to invite a user with this role",
     });
   }
+  // A pending owner invitation from before the two-step transfer (#121) can't be extended, even by owners.
+  assertValidRoleAssignment("owner", { allowOwner: false });
 }

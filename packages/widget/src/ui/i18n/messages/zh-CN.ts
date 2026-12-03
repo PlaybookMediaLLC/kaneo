@@ -261,6 +261,7 @@ const zh_CN: Catalog = {
   "Connecting you with the team…": "正在为您转接团队…",
   "Could not connect to a person. Please try again.":
     "无法转接人工客服，请重试。",
+  Support: "支持",
 };
 
 export default zh_CN;

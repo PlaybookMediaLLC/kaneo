@@ -121,6 +121,16 @@ const allowedImport = (file: string, specifier: string) => {
         "inbound/automated",
         // Pure office-hours next-open, wait-time formatting, and plain customer status helper (#333); never the database.
         "support/office-hours-calc",
+        // Pure domain validation & lazy default-team helper for sending domains (#95); runs only on the route's scoped tx.
+        "support/sending-domain-helpers",
+        // Item-scoped share lookup on the route's own scoped transaction (#94).
+        "framework/item-share-access",
+        // Pure PII-scrubbed implementation brief builder for GitHub agent intake (#12); never the database.
+        "agent-intake/brief",
+        // Pure Zod response schemas for release routes; never the database.
+        "releases/schemas",
+        // Pure widget config builder from a stored settings row; never the database.
+        "widget/build-config",
         "../openapi",
       ].includes(target) ||
       target.startsWith("../database/quills/schema/"))

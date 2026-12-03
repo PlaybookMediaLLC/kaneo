@@ -123,6 +123,9 @@ export function renderPage(
       },
       branding: {
         logoUrl: null,
+        faviconUrl: null,
+        headerLogoUrl: null,
+        showPoweredBy: true,
         theme: { themeMode: "user", light: {}, dark: {} },
         headerDisplayMode: "logo_and_name",
         headerDisplayName: null,
@@ -204,10 +207,13 @@ export function renderQuillsHook<Result, Props>(
   options: RenderHookOptions<Props>,
 ) {
   const queryClient = createQuillsTestQueryClient();
+  const Inner = options.wrapper;
   const result = renderHook(hook, {
     ...options,
     wrapper: ({ children }) => (
-      <Providers client={queryClient}>{children}</Providers>
+      <Providers client={queryClient}>
+        {Inner ? <Inner>{children}</Inner> : children}
+      </Providers>
     ),
   });
   return Object.assign(result, { queryClient });

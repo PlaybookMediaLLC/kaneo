@@ -18,6 +18,7 @@ import {
 } from "../portal/feedback/attachments";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import type { TypeId } from "@kaneo/ids";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import {
   apiRouter,
   pagingNumber,
@@ -459,6 +460,7 @@ const getPost = defineQuillsRoute({
   description:
     "Returns one post with its tags, custom fields and scores, whether the caller voted, the widget context it was sent with and its image attachments. A deleted post or a post on a board the caller cannot see is 404. Requires the `quills:read` permission.",
   action: "read",
+  allowItemScoped: "read",
   params: postParams,
   response: postSchema.extend({
     hasVoted: z.boolean().openapi({
@@ -492,8 +494,23 @@ const getPost = defineQuillsRoute({
   responseDescription: "Post",
   errors: { 404: postNotFound, 409: "Not returned by this operation" },
   load: loadProjects,
-  handler: async ({ db, actor, params, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    params,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     // Votes count on the post a merged post points to, as the vote routes store them.
     const voted = await db
       .select({ id: postVotes.id })

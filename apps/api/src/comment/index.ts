@@ -7,10 +7,11 @@ import {
   errorResponse,
   jsonResponse,
 } from "../openapi";
+import { hasWorkspacePermission } from "../utils/require-workspace-permission";
 import {
-  hasWorkspacePermission,
-  requireWorkspacePermission,
-} from "../utils/require-workspace-permission";
+  requireTaskCommentOrShared,
+  requireTaskReadOrShared,
+} from "../utils/task-share-access";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import createComment from "./controllers/create-comment";
 import deleteComment from "./controllers/delete-comment";
@@ -33,8 +34,8 @@ const getTaskCommentsRoute = createRoute({
   description:
     "Get every comment on a task, oldest first, each with its author's name and avatar.",
   middleware: [
-    workspaceAccess.fromTaskId(),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTaskId(),
+    requireTaskReadOrShared(),
   ] as const,
   request: { params: taskIdParam },
   responses: {
@@ -53,8 +54,8 @@ const createTaskCommentRoute = createRoute({
   description:
     "Add a comment to a task. Mentions in the content notify the mentioned users, and the assignee is notified too. Returns the stored activity row, which carries no author object -- read the list route for that.",
   middleware: [
-    workspaceAccess.fromTaskId(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedTaskId(),
+    requireTaskCommentOrShared(),
   ] as const,
   request: {
     params: taskIdParam,
@@ -67,7 +68,7 @@ const createTaskCommentRoute = createRoute({
     200: jsonResponse("The created comment", activitySchema),
     400: errorResponse("Invalid body"),
     403: errorResponse(
-      "No access to the project, missing task:update permission, or external attribution without workspace:manage_settings",
+      "No access to the project, missing task:update/task:comment permission, or external attribution without workspace:manage_settings",
     ),
     404: errorResponse("Task not found"),
   },
@@ -82,8 +83,8 @@ const updateTaskCommentRoute = createRoute({
   description:
     "Replaces the body of a comment and returns the stored activity row. Only the comment's author can edit it. Publishes a `comment.updated` event. Requires the `task:update` workspace permission.",
   middleware: [
-    workspaceAccess.fromComment(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedComment(),
+    requireTaskCommentOrShared(),
   ] as const,
   request: {
     params: commentParam,
@@ -96,7 +97,7 @@ const updateTaskCommentRoute = createRoute({
     200: jsonResponse("The updated comment", activitySchema),
     400: errorResponse("Invalid body"),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Comment not found, or the caller is not its author"),
   },
@@ -111,14 +112,14 @@ const deleteTaskCommentRoute = createRoute({
   description:
     "Deletes a comment and returns the deleted activity row. Only the comment's author can delete it. Publishes a `comment.deleted` event. Requires the `task:update` workspace permission.",
   middleware: [
-    workspaceAccess.fromComment(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedComment(),
+    requireTaskCommentOrShared(),
   ] as const,
   request: { params: commentParam },
   responses: {
     200: jsonResponse("The deleted comment", activitySchema),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Comment not found, or the caller is not its author"),
   },

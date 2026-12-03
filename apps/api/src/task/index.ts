@@ -31,6 +31,10 @@ import {
   requireWorkspacePermission,
 } from "../utils/require-workspace-permission";
 import {
+  requireTaskImageUploadPermission,
+  requireTaskReadOrShared,
+} from "../utils/task-share-access";
+import {
   validateAndParseDate,
   validateDateRange,
 } from "../utils/validate-dates";
@@ -71,6 +75,7 @@ import {
   getDescriptionPage,
 } from "./description-pages";
 import "./recurrence/subscribe";
+import { taskShareRoutes } from "./shares";
 import {
   assignedTasksSchema,
   boardSchema,
@@ -385,8 +390,8 @@ const getTaskRoute = createRoute({
   description:
     "Returns a task by ID with its assignee's name, column and workspace. With `view=board` it returns the compact card instead: a description above 64 KiB is omitted with `descriptionDeferred` set, `workspaceId` is left out, and the task's subtask progress and that of its parents in the same project are added. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskReadOrShared(),
   ] as const,
   request: {
     params: taskParam,
@@ -795,8 +800,8 @@ const createTaskImageUploadRoute = createRoute({
   description:
     "Returns a presigned URL for uploading a file, such as an image, used in a task's description or in a comment on it. PUT the bytes to `uploadUrl` with the returned headers before it expires, then call the finalize route with the returned `key`. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskImageUploadPermission(),
     requireEntitlement,
   ] as const,
   request: {
@@ -812,7 +817,7 @@ const createTaskImageUploadRoute = createRoute({
       "Missing content type, or a size that is not a positive integer or is above the upload limit",
     ),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Task not found"),
     503: errorResponse("Image uploads are not configured on this instance"),
@@ -828,8 +833,8 @@ const finalizeTaskImageUploadRoute = createRoute({
   description:
     "Confirms an upload after its bytes were PUT to the presigned URL: checks that the stored object exists and matches the declared size and content type, records it as an asset of the task, and returns its ID and the URL to reference it by. Finalizing the same key again updates the existing asset. Requires access to the task's project and the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
   middleware: [
-    workspaceAccess.fromTask(),
-    requireWorkspacePermission({ task: ["update"] }),
+    workspaceAccess.fromSharedTask(),
+    requireTaskImageUploadPermission(),
     requireEntitlement,
   ] as const,
   request: {
@@ -845,7 +850,7 @@ const finalizeTaskImageUploadRoute = createRoute({
       "Invalid upload, a key issued for another task or surface, or the stored object is missing or does not match the declared size and content type",
     ),
     403: errorResponse(
-      "No access to the project, or missing task:update permission",
+      "No access to the project, or missing task:update/task:comment permission",
     ),
     404: errorResponse("Task not found"),
   },
@@ -890,8 +895,8 @@ const descriptionPageRoute = createRoute({
   description:
     "Returns one page of a task's description: up to 32,768 Unicode characters starting at `offset`. Use it to read descriptions that task lists omit. Start at offset 0, then request each `nextOffset` with the `version` from the first page; if the task changes in between, the request fails with 409 and reading must restart from offset 0. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
-    workspaceAccess.fromTaskId("id"),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTaskId("id"),
+    requireTaskReadOrShared(),
   ] as const,
   request: { params: taskParam, query: descriptionPageQuery },
   responses: {
@@ -1460,6 +1465,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     });
 
     return c.json(task, 200);
-  });
+  })
+  .route("/", taskShareRoutes);
 
 export default task;

@@ -8,6 +8,7 @@ import { createEmitter } from "./events.js";
 import {
   createBridge,
   type Bridge,
+  type InboundMessage,
   type OutboundMessage,
 } from "./postmessage.js";
 import {
@@ -210,17 +211,19 @@ export function createSDK(): SDK {
     return mode === "user" ? "auto" : mode;
   }
 
-  function sendMobileState(): void {
-    if (ready && bridge) bridge.send("quackback:mobile", !!mobileMql?.matches);
+  function send(type: InboundMessage["type"], data?: unknown): void {
+    if (ready && bridge) bridge.send(type, data);
   }
 
+  function sendMobileState(): void {
+    send("quackback:mobile", !!mobileMql?.matches);
+  }
+
+  const baseFor = () =>
+    widgetBase(config!.instanceUrl, config!.workspace, config!.baseUrl);
+
   function iframeOrigin(): string {
-    const base = widgetBase(
-      config!.instanceUrl,
-      config!.workspace,
-      config!.baseUrl,
-    );
-    return new URL(base, window.location.href).origin;
+    return new URL(baseFor(), window.location.href).origin;
   }
 
   /**
@@ -254,7 +257,7 @@ export function createSDK(): SDK {
             !!element.closest(
               ".quackback-launcher, .quackback-greeting, .quackback-panel, .quackback-backdrop",
             ),
-          `${widgetBase(config.instanceUrl, config.workspace, config.baseUrl)}/capture.js`,
+          `${baseFor()}/capture.js`,
         );
       } catch {
         image = null;
@@ -272,15 +275,15 @@ export function createSDK(): SDK {
         ready = true;
         panel?.markReady();
         flushIdentity();
-        if (config?.locale) bridge!.send("quackback:locale", config.locale);
-        if (hostTheme) bridge!.send("quackback:theme", hostTheme);
+        if (config?.locale) send("quackback:locale", config.locale);
+        if (hostTheme) send("quackback:theme", hostTheme);
         sendContext();
         if (pendingDevice && hostTracking && !privacyOptedOut()) {
-          bridge!.send("quackback:device", pendingDevice);
+          send("quackback:device", pendingDevice);
           pendingDevice = null;
         }
         if (pendingOpen) {
-          bridge!.send("quackback:open", pendingOpen);
+          send("quackback:open", pendingOpen);
           pendingOpen = null;
         }
         sendMobileState();
@@ -315,19 +318,17 @@ export function createSDK(): SDK {
         }
         loggingOut = false;
         currentUser = msg.success ? (msg.user ?? null) : null;
-        emitter.emit("identify", {
-          success: msg.success,
-          user: currentUser,
-          anonymous: msg.success && !currentUser,
-          error: msg.error,
-          ...(msg.warnings?.length && { warnings: msg.warnings }),
-        });
-        settle?.({
+        const result: IdentifyResult = {
           success: msg.success,
           user: currentUser,
           ...(msg.error && { error: msg.error }),
           ...(msg.warnings?.length && { warnings: msg.warnings }),
+        };
+        emitter.emit("identify", {
+          ...result,
+          anonymous: msg.success && !currentUser,
         });
+        settle?.(result);
         if (!msg.success)
           fail("IDENTIFY_FAILED", msg.error ?? "Identify failed");
         changed();
@@ -418,11 +419,7 @@ export function createSDK(): SDK {
     const container = config!.container
       ? (document.querySelector(config!.container) ?? undefined)
       : undefined;
-    const base = widgetBase(
-      config!.instanceUrl,
-      config!.workspace,
-      config!.baseUrl,
-    );
+    const base = baseFor();
     const createdPanel = createPanel({
       widgetUrl: config!.baseUrl ? `${base}/` : base,
       placement,
@@ -519,6 +516,18 @@ export function createSDK(): SDK {
     });
   }
 
+  function applyLauncherServerConfig(
+    target: LauncherHandle | null,
+    serverConfig: ServerConfig,
+  ): void {
+    applyServerTheme(serverConfig);
+    if (!target) return;
+    target.setGreeting(serverConfig.launcherGreeting);
+    target.setLabel(serverConfig.launcherLabel);
+    if (serverConfig.launcherIconUrl !== undefined)
+      target.setIcon(serverConfig.launcherIconUrl);
+  }
+
   // Reveal the launcher only after brand colors are set (or via the fallback
   // if the config fetch is slow/fails), so users never see the default color
   // flash before the brand color lands.
@@ -527,9 +536,7 @@ export function createSDK(): SDK {
   function applyServerConfig(serverConfig: ServerConfig, gen: number): void {
     if (!config || initGeneration !== gen) return;
     lastServerConfig = serverConfig;
-    applyServerTheme(serverConfig);
-    launcher?.setGreeting(serverConfig.launcherGreeting);
-    launcher?.setLabel(serverConfig.launcherLabel);
+    applyLauncherServerConfig(launcher, serverConfig);
     if (serverConfig.position) {
       placement = serverConfig.position;
       launcher?.setPlacement(placement);
@@ -586,6 +593,14 @@ export function createSDK(): SDK {
     }
   }
 
+  const getBakedConfig = (instanceUrl?: string) => {
+    const baked = window.__QUACKBACK_CONFIG__;
+    return baked !== undefined &&
+      (!window.__QUACKBACK_URL__ || window.__QUACKBACK_URL__ === instanceUrl)
+      ? baked
+      : undefined;
+  };
+
   function loadServerConfig(gen: number): void {
     const active = config;
     if (configLoaded || configAbort || !active || initGeneration !== gen)
@@ -595,11 +610,8 @@ export function createSDK(): SDK {
       revealElapsed = true;
       launcher?.reveal();
     };
-    const baked = window.__QUACKBACK_CONFIG__;
-    const bakedMatches =
-      !window.__QUACKBACK_URL__ ||
-      window.__QUACKBACK_URL__ === active.instanceUrl;
-    if (baked !== undefined && bakedMatches) {
+    const baked = getBakedConfig(active.instanceUrl);
+    if (baked !== undefined) {
       configLoaded = true;
       const parsed = serverConfigSchema.safeParse(baked);
       applyServerConfig(parsed.success ? parsed.data : {}, gen);
@@ -680,6 +692,7 @@ export function createSDK(): SDK {
       onClick: () => dispatch("toggle"),
       onIntent: () => loadServerConfig(gen),
     });
+    if (config.launcherIconUrl) launcher.setIcon(config.launcherIconUrl);
     if (launcherHidden) launcher.setHidden(true);
     return launcher;
   }
@@ -739,17 +752,13 @@ export function createSDK(): SDK {
         // Facade-first (#316): by default (`preload: "interaction"`), make zero network requests
         // and mount no iframe until the visitor interacts or the host calls `open()`.
         // Inline containers and explicit `preload: "idle"` opt-ins still boot proactively.
-        const baked = window.__QUACKBACK_CONFIG__;
-        const bakedMatches =
-          !window.__QUACKBACK_URL__ ||
-          window.__QUACKBACK_URL__ === next.instanceUrl;
         if (next.container) {
           loadServerConfig(gen);
           dispatch("open");
         } else if (next.preload === "idle") {
           schedulePanelPreload();
           loadServerConfig(gen);
-        } else if (baked !== undefined && bakedMatches) {
+        } else if (getBakedConfig(next.instanceUrl) !== undefined) {
           loadServerConfig(gen);
         } else {
           revealElapsed = true;
@@ -838,7 +847,7 @@ export function createSDK(): SDK {
         if (!theme.success) return fail("INVALID_OPTIONS", "Invalid theme");
         hostTheme = theme.data;
         if (serverTheme) applyServerTheme({ theme: serverTheme });
-        if (ready && bridge) bridge.send("quackback:theme", theme.data);
+        send("quackback:theme", theme.data);
         changed();
         return;
       }
@@ -847,7 +856,7 @@ export function createSDK(): SDK {
           return fail("INVALID_OPTIONS", "Invalid locale");
         pendingLocale = a;
         if (config) config = { ...config, locale: a };
-        if (ready && bridge) bridge.send("quackback:locale", a);
+        send("quackback:locale", a);
         launcher?.setLocale(a);
         panel?.setLocale(a);
         changed();
@@ -864,9 +873,7 @@ export function createSDK(): SDK {
             if (unreadCount > 0) created.setUnread(unreadCount);
             if (panelOpen) created.setOpen(true);
             if (lastServerConfig) {
-              applyServerTheme(lastServerConfig);
-              created.setGreeting(lastServerConfig.launcherGreeting);
-              created.setLabel(lastServerConfig.launcherLabel);
+              applyLauncherServerConfig(created, lastServerConfig);
               created.reveal();
             } else if (!configAbort || revealElapsed) {
               created.reveal();
@@ -905,7 +912,7 @@ export function createSDK(): SDK {
           clearDeviceId();
           // The panel keeps the id it was given for linking sessions to the
           // device; a null tells it to drop it.
-          if (ready && bridge) bridge.send("quackback:device", null);
+          send("quackback:device", null);
         }
         return;
       case "destroy": {

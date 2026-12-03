@@ -1,4 +1,4 @@
-import { ensureStyles } from "./style.js";
+import { ensureStyles, svgIcon } from "./style.js";
 import { ensureAccessibleForeground } from "./contrast.js";
 import { CHAT_CIRCLE, X } from "../icons/phosphor.js";
 import { launcherCopy } from "./launcher-copy.js";
@@ -41,6 +41,8 @@ export interface LauncherHandle {
   /** Text label beside the icon — turns the circular button into a pill.
    *  Empty/unset restores the icon-only circle. Driven by the server config. */
   setLabel(text: string | null | undefined): void;
+  /** Custom raster icon inside the launcher; null/empty/invalid restores the default SVG. */
+  setIcon(url: string | null | undefined): void;
   /** Move the button (and its greeting bubble) between bottom corners. */
   setPlacement(side: "left" | "right"): void;
   /** Change the language of the launcher's accessible names. */
@@ -57,7 +59,25 @@ export interface LauncherHandle {
 const DEFAULT_BG = "#ffffff";
 const DEFAULT_FG = "#171717";
 
-const MESSENGER_ICON = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 256 256" fill="currentColor"><path d="${CHAT_CIRCLE}"/></svg>`;
+const MESSENGER_ICON = svgIcon(22, CHAT_CIRCLE);
+
+function safeIconUrl(raw: string | null | undefined): string | null {
+  const s = raw?.trim();
+  if (!s) return null;
+  if (s.startsWith("/")) return /^\/[^/\\]/.test(s) ? s : null;
+  try {
+    const u = new URL(s);
+    if (
+      u.protocol === "https:" ||
+      (u.protocol === "http:" &&
+        (u.hostname === "localhost" || u.hostname === "127.0.0.1"))
+    )
+      return u.href;
+  } catch {
+    /* invalid URL */
+  }
+  return null;
+}
 
 function rectsOverlap(a: DOMRect, b: DOMRect, margin = 8): boolean {
   if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0)
@@ -85,8 +105,6 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   ensureStyles(opts.placement);
   const listeners = new AbortController();
   const listen = { signal: listeners.signal };
-  let bg = DEFAULT_BG;
-  let fg = DEFAULT_FG;
   // Unread counts only need attention while the widget is closed.
   let unreadCount = 0;
   let isOpen = false;
@@ -116,9 +134,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   };
   const side = opts.placement === "left" ? "left" : "right";
   const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+  const flexCenter = "display:flex;align-items:center;justify-content:center";
+  const pos = `position:${contained ? "absolute" : "fixed"}`;
   const btn = mk(
     "button",
-    `position:${contained ? "absolute" : "fixed"};bottom:${bottom}px;${side}:${edge};z-index:2147483647;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background-color:${bg};color:${fg};font-size:14px;font-weight:600;font-family:${font};cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13),0 1px 1.5px rgba(0,0,0,.04),0 8px 16px rgba(0,0,0,.05);opacity:0;transition:opacity 450ms ease,background-color 200ms cubic-bezier(.32,.72,0,1),transform 150ms ease-out`,
+    `${pos};bottom:${bottom}px;${side}:${edge};z-index:2147483647;${flexCenter};width:40px;height:40px;padding:0;border:0;border-radius:50%;background-color:${DEFAULT_BG};color:${DEFAULT_FG};font:600 14px ${font};cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13),0 1px 1.5px rgba(0,0,0,.04),0 8px 16px rgba(0,0,0,.05);opacity:0;transition:opacity 450ms ease,background-color 200ms cubic-bezier(.32,.72,0,1),transform 150ms ease-out`,
   );
   btn.type = "button";
   btn.className = "quackback-launcher";
@@ -151,7 +171,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   // Unread-count badge, top-right of the button. High-contrast red (#dc2626 on #fff >= 4.8:1).
   const badge = mk(
     "span",
-    "position:absolute;top:-2px;right:-2px;display:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;align-items:center;justify-content:center;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none",
+    `position:absolute;top:-2px;right:-2px;${flexCenter};display:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none`,
   );
   badge.setAttribute("aria-hidden", "true");
   btn.appendChild(badge);
@@ -166,7 +186,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   // Proactive greeting bubble — WCAG 2.2 AA: role="status", dismissible via >=24px button & Escape.
   const bubble = mk(
     "div",
-    `position:${contained ? "absolute" : "fixed"};bottom:${bottom + 64}px;${side}:${edge};z-index:2147483646;display:none;align-items:center;gap:8px;max-width:260px;padding:10px 12px;border-radius:14px;background:#fff;color:#111827;font-size:13px;line-height:1.35;font-family:${font};box-shadow:0 12px 32px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.12)`,
+    `${pos};bottom:${bottom + 64}px;${side}:${edge};z-index:2147483646;display:none;align-items:center;gap:8px;max-width:260px;padding:10px 12px;border-radius:14px;background:#fff;color:#111827;font:13px/1.35 ${font};box-shadow:0 12px 32px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.12)`,
   );
   bubble.className = "quackback-greeting quackback-bubble";
   bubble.setAttribute("role", "status");
@@ -190,11 +210,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast (#374151 on #ffffff = 10.3:1).
   const bubbleClose = mk(
     "button",
-    "flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#374151;font-size:16px;line-height:1;cursor:pointer",
+    `flex-shrink:0;${flexCenter};width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#374151;font-size:16px;line-height:1;cursor:pointer`,
   );
   bubbleClose.type = "button";
   bubbleClose.setAttribute("aria-label", copy.dismiss);
-  bubbleClose.innerHTML = `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 256 256" fill="currentColor"><path d="${X}"/></svg>`;
+  bubbleClose.innerHTML = svgIcon(12, X);
   const renderGreeting = () => {
     bubbleText.textContent = announcement?.text ?? greetingText ?? "";
     const show =
@@ -255,15 +275,13 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
           : ignoreActiveElement
             ? null
             : document.activeElement;
-      const isOwn = (node: Element | null) =>
-        Boolean(node && (btn.contains(node) || bubble.contains(node)));
       const btnRect = btn.getBoundingClientRect();
       const bubbleRect =
         bubble.style.display !== "none" ? bubble.getBoundingClientRect() : null;
       let hideBtn = false;
       let hideBubble = false;
       const test = (node: Element) => {
-        if (isOwn(node)) return;
+        if (btn.contains(node) || bubble.contains(node)) return;
         const rect = node.getBoundingClientRect();
         if (rectsOverlap(btnRect, rect)) hideBtn = true;
         if (bubbleRect && rectsOverlap(bubbleRect, rect)) hideBubble = true;
@@ -271,7 +289,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       if (
         el instanceof HTMLElement &&
         el.matches(
-          'input,textarea,select,[contenteditable=""],[contenteditable="true"],[aria-invalid="true"]',
+          'input,textarea,select,[contenteditable=""],[contenteditable="true"]',
         )
       ) {
         test(el);
@@ -315,6 +333,12 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     addEventListener("resize", schedule, passive);
   }
 
+  let currentIconUrl: string | null = null;
+  const restoreDefaultIcon = () => {
+    currentIconUrl = null;
+    wrapper.innerHTML = MESSENGER_ICON;
+  };
+
   mount.appendChild(btn);
 
   return {
@@ -329,14 +353,13 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       renderGreeting();
     },
     setColors(colors) {
-      bg = colors.backgroundColor || DEFAULT_BG;
-      btn.style.backgroundColor = bg;
-      fg = ensureAccessibleForeground(
-        bg,
+      const nextBg = colors.backgroundColor || DEFAULT_BG;
+      btn.style.backgroundColor = nextBg;
+      btn.style.color = ensureAccessibleForeground(
+        nextBg,
         colors.foregroundColor || DEFAULT_FG,
         4.5,
       );
-      btn.style.color = fg;
     },
     setUnread(count) {
       unreadCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
@@ -362,6 +385,27 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       btn.style.padding = show ? "0 16px 0 10px" : "0";
       btn.style.gap = show ? "8px" : "0";
       syncAriaLabel();
+    },
+    setIcon(url) {
+      const safe = safeIconUrl(url);
+      if (!safe) {
+        if (currentIconUrl !== null) restoreDefaultIcon();
+        return;
+      }
+      if (safe === currentIconUrl) return;
+      currentIconUrl = safe;
+      const img = mk(
+        "img",
+        "width:22px;height:22px;object-fit:contain;border-radius:4px;display:block",
+      );
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => {
+        if (wrapper.firstChild === img) restoreDefaultIcon();
+      };
+      img.src = safe;
+      wrapper.replaceChildren(img);
     },
     setLocale(locale) {
       copy = launcherCopy(locale ?? navigator.language);

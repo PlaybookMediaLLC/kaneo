@@ -98,6 +98,8 @@ export interface InitOptions {
   fallbackEmail?: string;
   /** Milliseconds to wait for the widget iframe before calling onLoadError (default 3000) (#318). */
   loadTimeoutMs?: number;
+  /** Optional custom raster icon URL for the launcher button before server config loads (#95). */
+  launcherIconUrl?: string;
   /** Invoked when the widget fails to load or times out (e.g., blocked by an ad-blocker) (#318). */
   onLoadError?: (error: { code: string; message: string }) => void;
 }

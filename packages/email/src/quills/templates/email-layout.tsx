@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { EmailNote } from "../../components/email-note";
 import React from "react";
 import { Text, Link } from "@react-email/components";
@@ -29,7 +30,7 @@ interface EmailLayoutProps {
 export function EmailLayout({
   preview,
   logoUrl,
-  logoAlt = "Albus",
+  logoAlt = "",
   children,
   footer,
   showPoweredBy: showPoweredByOverride,
@@ -47,6 +48,7 @@ export function EmailLayout({
       brandName={logoAlt}
       logoUrl={logoUrl}
       logoAlt={logoAlt}
+      hideDefaultMark={!showPoweredBy}
     >
       {children}
       {footer}
@@ -59,8 +61,12 @@ export function EmailLayout({
             paddingTop: "24px",
           }}
         >
-          <Link href="https://quills.io" className="k-link" style={utils.link}>
-            Powered by Albus
+          <Link
+            href={brandText("https://kaneo.app")}
+            className="k-link"
+            style={utils.link}
+          >
+            {brandText("Powered by Kaneo")}
           </Link>
         </Text>
       ) : null}

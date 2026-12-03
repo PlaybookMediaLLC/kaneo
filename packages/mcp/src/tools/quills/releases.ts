@@ -34,6 +34,30 @@ function registerListReleasesTool({
 
 // Creates an approval-pending draft only; sends zero customer notifications.
 // Human approval stays in the UI/REST API (no autonomous quills_approve_release MCP tool).
+const verifyReleaseInputSchema = z.object({
+  workspaceId,
+  version: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(200).optional(),
+  content: z.string().trim().min(1).max(50_000).optional(),
+  source: z
+    .enum(["github_release", "github_tag", "github_deployment", "manual"])
+    .optional(),
+  externalUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .refine(
+      (value) => /^https?:\/\//i.test(value),
+      "URL must use http or https",
+    )
+    .nullable()
+    .optional(),
+  commitSha: z.string().trim().min(1).max(128).nullable().optional(),
+  taskIds: uniqueIdArray("Task", 200).optional(),
+  postIds: uniqueIdArray("Post", 200).optional(),
+  ticketIds: uniqueIdArray("Ticket", 200).optional(),
+});
+
 function registerVerifyReleaseTool({
   registerTool,
   client,
@@ -42,36 +66,20 @@ function registerVerifyReleaseTool({
     "quills_verify_release",
     {
       description:
-        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in Albus.",
-      inputSchema: z.object({
-        workspaceId,
-        version: z.string().trim().min(1).max(120),
-        title: z.string().trim().min(1).max(200).optional(),
-        content: z.string().trim().min(1).max(50_000).optional(),
-        source: z
-          .enum(["github_release", "github_tag", "github_deployment", "manual"])
-          .optional(),
-        externalUrl: z
-          .string()
-          .url()
-          .max(2000)
-          .refine(
-            (value) => /^https?:\/\//i.test(value),
-            "URL must use http or https",
-          )
-          .nullable()
-          .optional(),
-        commitSha: z.string().trim().min(1).max(128).nullable().optional(),
-        taskIds: uniqueIdArray("Task", 200).optional(),
-        postIds: uniqueIdArray("Post", 200).optional(),
-        ticketIds: uniqueIdArray("Ticket", 200).optional(),
-      }),
+        "Record a verified release and draft its approval-pending changelog entry. Sends zero customer notifications until a teammate approves the release in the app.",
+      inputSchema: verifyReleaseInputSchema,
     },
     async ({ workspaceId: ws, ...payload }) =>
       run(() =>
         client.json(quillsPath(ws, "/releases/verify"), {
           method: "POST",
-          body: JSON.stringify(payload),
+          body: JSON.stringify(
+            Object.fromEntries(
+              Object.entries(payload).filter(
+                ([, value]) => value !== undefined,
+              ),
+            ),
+          ),
         }),
       ),
   );

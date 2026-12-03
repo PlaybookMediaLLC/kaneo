@@ -94,6 +94,7 @@ import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRouteIm
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/projects'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/search'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/shared'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdAutopilotIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/autopilot/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/boards/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/changelog/index'
@@ -103,6 +104,7 @@ import { Route as LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRouteImpor
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/members/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/my-tickets/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/posts/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/releases/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/roadmap/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/share/index'
@@ -646,6 +648,12 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute =
     path: '/search',
     getParentRoute: () => LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
   } as any)
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRouteImport.update({
+    id: '/shared',
+    path: '/shared',
+    getParentRoute: () => LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+  } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdAutopilotIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdAutopilotIndexRouteImport.update({
     id: '/autopilot/',
@@ -698,6 +706,12 @@ const LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport.update({
     id: '/posts/',
     path: '/posts/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRouteImport.update({
+    id: '/releases/',
+    path: '/releases/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute =
@@ -1192,6 +1206,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
   '/dashboard/workspace/$workspaceId/projects': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute
   '/dashboard/workspace/$workspaceId/search': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute
+  '/dashboard/workspace/$workspaceId/shared': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute
   '/portal/$workspaceId/hc/$locale/articles/$idSlug': typeof PortalWorkspaceIdHcLocaleArticlesIdSlugRoute
   '/portal/$workspaceId/hc/$locale/collections/$idSlug': typeof PortalWorkspaceIdHcLocaleCollectionsIdSlugRoute
   '/dashboard/settings/admin/': typeof LayoutAuthenticatedDashboardSettingsAdminIndexRoute
@@ -1205,6 +1220,7 @@ export interface FileRoutesByFullPath {
   '/feedback/$workspaceId/members/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/feedback/$workspaceId/my-tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
   '/feedback/$workspaceId/posts/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/feedback/$workspaceId/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/feedback/$workspaceId/roadmap/': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/feedback/$workspaceId/settings/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/feedback/$workspaceId/share/': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
@@ -1335,6 +1351,7 @@ export interface FileRoutesByTo {
   '/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
   '/dashboard/workspace/$workspaceId/projects': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute
   '/dashboard/workspace/$workspaceId/search': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute
+  '/dashboard/workspace/$workspaceId/shared': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute
   '/portal/$workspaceId/hc/$locale/articles/$idSlug': typeof PortalWorkspaceIdHcLocaleArticlesIdSlugRoute
   '/portal/$workspaceId/hc/$locale/collections/$idSlug': typeof PortalWorkspaceIdHcLocaleCollectionsIdSlugRoute
   '/dashboard/settings/admin': typeof LayoutAuthenticatedDashboardSettingsAdminIndexRoute
@@ -1348,6 +1365,7 @@ export interface FileRoutesByTo {
   '/feedback/$workspaceId/members': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/feedback/$workspaceId/my-tickets': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
   '/feedback/$workspaceId/posts': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/feedback/$workspaceId/releases': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/feedback/$workspaceId/roadmap': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/feedback/$workspaceId/settings': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/feedback/$workspaceId/share': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
@@ -1487,6 +1505,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/projects': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/search': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/shared': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute
   '/portal/$workspaceId/hc/$locale/articles/$idSlug': typeof PortalWorkspaceIdHcLocaleArticlesIdSlugRoute
   '/portal/$workspaceId/hc/$locale/collections/$idSlug': typeof PortalWorkspaceIdHcLocaleCollectionsIdSlugRoute
   '/_layout/_authenticated/dashboard/settings/admin/': typeof LayoutAuthenticatedDashboardSettingsAdminIndexRoute
@@ -1500,6 +1519,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/feedback/$workspaceId/members/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/my-tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/posts/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/roadmap/': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/share/': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
@@ -1638,6 +1658,7 @@ export interface FileRouteTypes {
     | '/dashboard/workspace/$workspaceId/my-tasks'
     | '/dashboard/workspace/$workspaceId/projects'
     | '/dashboard/workspace/$workspaceId/search'
+    | '/dashboard/workspace/$workspaceId/shared'
     | '/portal/$workspaceId/hc/$locale/articles/$idSlug'
     | '/portal/$workspaceId/hc/$locale/collections/$idSlug'
     | '/dashboard/settings/admin/'
@@ -1651,6 +1672,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/members/'
     | '/feedback/$workspaceId/my-tickets/'
     | '/feedback/$workspaceId/posts/'
+    | '/feedback/$workspaceId/releases/'
     | '/feedback/$workspaceId/roadmap/'
     | '/feedback/$workspaceId/settings/'
     | '/feedback/$workspaceId/share/'
@@ -1781,6 +1803,7 @@ export interface FileRouteTypes {
     | '/dashboard/workspace/$workspaceId/my-tasks'
     | '/dashboard/workspace/$workspaceId/projects'
     | '/dashboard/workspace/$workspaceId/search'
+    | '/dashboard/workspace/$workspaceId/shared'
     | '/portal/$workspaceId/hc/$locale/articles/$idSlug'
     | '/portal/$workspaceId/hc/$locale/collections/$idSlug'
     | '/dashboard/settings/admin'
@@ -1794,6 +1817,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/members'
     | '/feedback/$workspaceId/my-tickets'
     | '/feedback/$workspaceId/posts'
+    | '/feedback/$workspaceId/releases'
     | '/feedback/$workspaceId/roadmap'
     | '/feedback/$workspaceId/settings'
     | '/feedback/$workspaceId/share'
@@ -1932,6 +1956,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/projects'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/search'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/shared'
     | '/portal/$workspaceId/hc/$locale/articles/$idSlug'
     | '/portal/$workspaceId/hc/$locale/collections/$idSlug'
     | '/_layout/_authenticated/dashboard/settings/admin/'
@@ -1945,6 +1970,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/feedback/$workspaceId/members/'
     | '/_layout/_authenticated/feedback/$workspaceId/my-tickets/'
     | '/_layout/_authenticated/feedback/$workspaceId/posts/'
+    | '/_layout/_authenticated/feedback/$workspaceId/releases/'
     | '/_layout/_authenticated/feedback/$workspaceId/roadmap/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/'
     | '/_layout/_authenticated/feedback/$workspaceId/share/'
@@ -2612,6 +2638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/shared': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/shared'
+      path: '/shared'
+      fullPath: '/dashboard/workspace/$workspaceId/shared'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/autopilot/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/autopilot/'
       path: '/autopilot'
@@ -2673,6 +2706,13 @@ declare module '@tanstack/react-router' {
       path: '/posts'
       fullPath: '/feedback/$workspaceId/posts/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/releases/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/releases/'
+      path: '/releases'
+      fullPath: '/feedback/$workspaceId/releases/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/roadmap/': {
@@ -3219,6 +3259,7 @@ interface LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren {
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdQuillsSplatRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdQuillsSplatRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute
@@ -3243,6 +3284,8 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren: LayoutAuthe
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectsRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSharedRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdQuillsSplatRoute:
@@ -3308,6 +3351,7 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
@@ -3370,6 +3414,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute:

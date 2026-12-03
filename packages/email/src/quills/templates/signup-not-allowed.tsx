@@ -32,6 +32,7 @@ export function SignupNotAllowedEmail({
     <EmailLayout
       preview="About your sign-in request"
       logoUrl={logoUrl}
+      logoAlt={workspaceName}
       showPoweredBy={false}
     >
       <EmailIntro

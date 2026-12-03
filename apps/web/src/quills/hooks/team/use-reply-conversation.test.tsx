@@ -43,6 +43,12 @@ describe("useReplyConversation", () => {
         "team",
         "getTeamCounts",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getConversationDraft",
+      ),
     ],
   });
 });

@@ -115,6 +115,20 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
           taskId: task.id,
         }),
       );
+      if (integration.project?.workspaceId) {
+        const wsId = integration.project.workspaceId;
+        afterCommit(async () => {
+          const { syncAgentIntakeFromPullRequest } =
+            await import("../../../quills/agent-intake/pr-sync");
+          await syncAgentIntakeFromPullRequest(
+            wsId,
+            task.id,
+            pull_request.number,
+            pull_request.html_url,
+            pull_request.merged,
+          );
+        });
+      }
 
       const targetStatus = await resolveTargetStatus(
         integration.projectId,

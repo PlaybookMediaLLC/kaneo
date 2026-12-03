@@ -47,12 +47,20 @@ vi.mock("../../storage/s3", async (original) => ({
       expected,
   ),
 }));
+// M6 checks an image upload's first bytes with a ranged GET: answer it with a PNG signature.
+const pngHeader = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
 vi.spyOn(S3Client.prototype, "send").mockImplementation((async (
   command: unknown,
 ) => {
   if (!(command instanceof GetObjectCommand))
     throw new Error("Unexpected storage call");
-  return { Body: Readable.from([Buffer.from("image")]) };
+  return {
+    Body: Readable.from([
+      command.input.Range ? pngHeader : Buffer.from("image"),
+    ]),
+  };
 }) as never);
 vi.mock("../../utils/get-user-session", () => ({
   getUserSession: (headers: Headers) => contractSession(headers),

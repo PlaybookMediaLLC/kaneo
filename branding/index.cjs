@@ -56,6 +56,7 @@ function brandText(value) {
     result = result.split(source).join(target);
   result = result.split("ghcr.io/usekaneo").join(brand.imageBase);
   const repository =
+    brand.repositoryId ||
     new URL(brand.repositoryUrl).pathname.replace(/^\/|\/$/g, "") ||
     "OWNER/REPOSITORY";
   result = result.split("usekaneo/kaneo").join(repository);

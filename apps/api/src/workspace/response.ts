@@ -126,6 +126,7 @@ const capabilityPurposes: Record<WorkspaceCapability, string> = {
   createTasks: "create tasks",
   deleteTasks: "delete tasks",
   assignTasks: "assign tasks",
+  commentTasks: "comment on tasks",
   createLabels: "create labels",
   updateLabels: "change labels",
   deleteLabels: "delete labels",
@@ -136,6 +137,12 @@ const capabilityPurposes: Record<WorkspaceCapability, string> = {
   manageTeam: "change and remove members",
   updateMembers: "change members, such as their project access",
   removeMembers: "remove members from the workspace",
+  readRoles: "see the workspace's roles and their permissions",
+  createRoles: "create custom roles",
+  updateRoles: "change custom roles",
+  deleteRoles: "delete custom roles",
+  readSharedItems: "read the items shared with them",
+  commentSharedItems: "comment on the items shared with them",
 };
 
 function describeCapability(name: WorkspaceCapability) {

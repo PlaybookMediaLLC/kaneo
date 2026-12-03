@@ -22,8 +22,8 @@ import {
   createFakeImapServer,
 } from "./__tests__/fake-providers.fixture";
 
-export function installMailboxTestProviders() {
-  const fakeGmail = createFakeGmailServer("oauth@acme.test");
+export function installMailboxTestProviders(oauthEmail = "oauth@acme.test") {
+  const fakeGmail = createFakeGmailServer(oauthEmail);
   const fakeImap = createFakeImapServer();
   setMailboxHttpFetchForTest(fakeGmail.handleFetch);
   setImapSessionFactoryForTest(async () => fakeImap.session);

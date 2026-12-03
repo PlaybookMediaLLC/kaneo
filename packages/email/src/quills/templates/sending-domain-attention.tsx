@@ -81,7 +81,7 @@ export function SendingDomainAttentionEmail({
 }: SendingDomainAttentionEmailProps) {
   const title = `Sending from ${domain} needs attention`;
   return (
-    <EmailLayout preview={title} logoUrl={logoUrl}>
+    <EmailLayout preview={title} logoUrl={logoUrl} logoAlt={workspaceName}>
       <EmailIntro title={title} />
       <Frame title="Domain verification">
         <Text className="k-text-85" style={{ ...typography.text, margin: "0" }}>

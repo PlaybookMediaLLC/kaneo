@@ -7,4 +7,5 @@ export const WEBHOOK_CATEGORIES = [
   "instance",
   "email",
   "webhook",
+  "feedback",
 ] as const;

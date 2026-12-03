@@ -386,6 +386,7 @@
 		}
 	],
 	"repositoryUrl": "https://repository.playbookmedia.io",
+	"repositoryId": "PlaybookMediaLLC/quills",
 	"supportEmail": "support@usealbus.app",
 	"releaseApiUrl": "https://quills-release.playbookmedia.io",
 	"imageBase": "ghcr.io/playbookmediallc",

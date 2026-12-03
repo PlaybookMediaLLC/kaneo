@@ -39,6 +39,26 @@ const list = defineQuillsRoute({
               "The DNS verification status: `pending`, `verified` or `failed`",
             example: "verified",
           }),
+          dkimSelector: z.string().nullable().openapi({
+            description:
+              "The DKIM selector for DNS-only or SMTP verification. Null when the provider's own selectors apply.",
+            example: "s1",
+          }),
+          provider: z.string().nullable().openapi({
+            description:
+              "The mail provider mode that set up or verified the domain: `ses`, `resend`, `smtp` or `dns_only`. Null when not recorded.",
+            example: "ses",
+          }),
+          failureReason: z.string().nullable().openapi({
+            description:
+              "A machine-readable code for the last verification failure, such as `claimed_elsewhere` or `dns_missing`. Null when there is none.",
+            example: "dns_missing",
+          }),
+          sendsFromPlatform: z.boolean().openapi({
+            description:
+              "True while mail still goes out from the platform's own address because the domain is not verified yet.",
+            example: false,
+          }),
           verifiedAt: z.string().nullable().openapi({
             description:
               "When the domain was verified (ISO 8601). Null while it is not verified.",
@@ -67,6 +87,9 @@ const list = defineQuillsRoute({
         id: emailSendingDomains.id,
         domain: emailSendingDomains.domain,
         status: emailSendingDomains.status,
+        dkimSelector: emailSendingDomains.dkimSelector,
+        provider: emailSendingDomains.provider,
+        failureReason: emailSendingDomains.failureReason,
         verifiedAt: emailSendingDomains.verifiedAt,
         autoCheckUntil: emailSendingDomains.autoCheckUntil,
       })
@@ -103,6 +126,12 @@ const list = defineQuillsRoute({
           id: d.id,
           domain: d.domain,
           status: d.status,
+          dkimSelector: d.dkimSelector,
+          provider: d.provider,
+          failureReason: d.failureReason,
+          sendsFromPlatform: !(
+            d.status === "verified" && d.verifiedAt !== null
+          ),
           verifiedAt: d.verifiedAt?.toISOString() ?? null,
           autoCheckUntil: d.autoCheckUntil?.toISOString() ?? null,
           localParts: [...parts].sort(),

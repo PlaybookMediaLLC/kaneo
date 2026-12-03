@@ -1,0 +1,73 @@
+---
+title: "Verified releases & CI changelog"
+description: "Record deployment evidence from CI or manually, review draft changelogs safely, and notify requesters once after founder approval."
+---
+
+A merged pull request is not automatically a shipped customer release. Verified releases separate code integration from customer communication: CI or a teammate records a release **draft**, a founder reviews every linked post and changelog line in the Verified Releases screen, and customer notifications fire only after explicit approval.
+
+## How the workflow protects customers
+
+- **Zero premature emails:** Calling `POST /releases/verify` creates a release in `draft` status along with an unpublished changelog draft. No customer emails are queued until approval.
+- **Public privacy checks:** Private project-linked boards, hidden posts, and unmoderated posts are excluded from public verified release drafts so internal engineering notes never leak into public changelogs.
+- **One deduplicated update per customer:** Approving a release publishes the changelog, marks linked feedback posts as shipped, closes linked open support tickets, and sends each affected requester a single personal update referencing their request.
+
+## 1. Record a verified release from CI or manually
+
+After your deployment succeeds (for example, at the end of a GitHub Actions release job), send `POST /quills/{workspaceId}/releases/verify` with a workspace member session or API key holding `quills:manage_settings`:
+
+```bash
+curl -fsS -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/releases/verify" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "version": "v1.4.0",
+    "title": "Faster CSV exports & custom sender domains",
+    "source": "github_release",
+    "externalUrl": "https://github.com/your-org/your-repo/releases/tag/v1.4.0",
+    "commitSha": "a1b2c3d4e5f6",
+    "taskIds": ["TASK_ID_1", "TASK_ID_2"],
+    "postIds": ["post_01..."],
+    "ticketIds": ["tkt_01..."]
+  }'
+```
+
+The endpoint resolves linked public feedback posts and accessible tasks, links them to the release draft, and returns `{ "release": { ... }, "created": true }` (repeated calls for the same release remain idempotent).
+
+Supported `source` values are `manual`, `github_release`, `github_tag`, and `github_deployment`.
+
+## 2. Review the release in Verified Releases
+
+Open **Feedback › Releases** (`/feedback/{workspaceId}/releases`) in your workspace, or inspect drafts via the API (`quills:read`):
+
+- `GET /quills/{workspaceId}/releases` — list verified releases filtered optionally by `?status=draft|approved|shipped` or `?version=...`.
+- `GET /quills/{workspaceId}/releases/{releaseId}` — view hydrated details for a single release, including the draft changelog entry (`title`, `content`, `publishedAt`), linked public feedback posts, linked support tickets, accessible tasks, and pending/sent requester notification counts.
+
+Before approving, check that:
+
+- The changelog title and markdown summary are clear and customer-facing.
+- Every linked feedback post belongs on a public board and matches what actually deployed.
+- You want to notify requesters now (or set `"notify": false` for silent backfills).
+
+## 3. Approve and ship
+
+Select **Approve & ship** in the Verified Releases screen or call `POST /quills/{workspaceId}/releases/{releaseId}/approve` (`quills:manage_settings`):
+
+```bash
+curl -fsS -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/releases/RELEASE_ID/approve" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "title": "Faster CSV exports & custom sender domains",
+    "content": "Export large tables in seconds and send customer notifications from your own verified domain.",
+    "notify": true
+  }'
+```
+
+On approval, the server atomically:
+
+1. Publishes the linked changelog entry (with any final edited `title` or `content`).
+2. Moves linked feedback posts to the shipped status.
+3. Closes linked open support tickets.
+4. Queues one deduplicated notification per affected requester (when `notify: true`), sent through your workspace's verified sending domain when configured or the platform sender otherwise.
+
+The response returns `shippedPostCount`, `closedTicketCount`, `notifiedCount`, and `changelogPublishedNow`. Approving an already shipped release returns HTTP `409` to prevent duplicate broadcasts.

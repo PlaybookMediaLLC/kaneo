@@ -37,10 +37,7 @@ import {
   settings,
   user as customer,
 } from "../../../database/quills/schema/auth";
-import {
-  channelAccounts,
-  emailSendingDomains,
-} from "../../../database/quills/schema/channel-accounts";
+import { channelAccounts } from "../../../database/quills/schema/channel-accounts";
 import { inAppNotifications } from "../../../database/quills/schema/notifications";
 import { emailLog } from "../../../database/quills/schema/email-log";
 import { hookDeliveries } from "../../../database/quills/schema/hook-deliveries";
@@ -80,6 +77,7 @@ import {
 import type { DeliveryEvent, Subscribers } from "../fanout";
 import { wants } from "../preferences";
 import { loadMailMedia, messageFiles } from "./mail-attachments";
+import { resolveWorkspaceMailContext } from "./mail-sender";
 import { createHash } from "node:crypto";
 import {
   helpCenterArticles,
@@ -217,56 +215,6 @@ async function workspaceOf(db: Database) {
 
 const payloadOf = (event: DeliveryEvent) =>
   event.payload as Record<string, string | undefined>;
-
-/**
- * The verified support address that the conversation may send from, or undefined for the platform
- * sender. The only place a SendingIdentity is minted: the address must be a live sending account
- * whose own domain is verified.
- */
-async function sendingIdentity(
-  db: Database,
-  conversation: typeof conversations.$inferSelect,
-): Promise<SendingIdentity | undefined> {
-  // Without an account or a team, any verified address of the workspace would match below.
-  if (!conversation.channelAccountId && !conversation.assignedTeamId)
-    return undefined;
-  const rows = await db
-    .select({
-      address: channelAccounts.address,
-      domain: emailSendingDomains.domain,
-    })
-    .from(channelAccounts)
-    .innerJoin(
-      emailSendingDomains,
-      eq(emailSendingDomains.id, channelAccounts.sendingDomainId),
-    )
-    .where(
-      and(
-        eq(channelAccounts.role, "sending"),
-        isNull(channelAccounts.deletedAt),
-        eq(emailSendingDomains.status, "verified"),
-        or(
-          conversation.channelAccountId
-            ? eq(channelAccounts.id, conversation.channelAccountId)
-            : undefined,
-          conversation.assignedTeamId
-            ? and(
-                eq(channelAccounts.module, "support"),
-                eq(channelAccounts.owningTeamId, conversation.assignedTeamId),
-              )
-            : undefined,
-        ),
-      ),
-    )
-    .limit(5);
-  const own = rows.find(
-    (row) =>
-      row.address &&
-      row.address.slice(row.address.lastIndexOf("@") + 1).toLowerCase() ===
-        row.domain.toLowerCase(),
-  );
-  return own ? (own.address as SendingIdentity) : undefined;
-}
 
 /**
  * The event's message (or `target`, a copy the entry names) when it is a live, customer-visible
@@ -569,7 +517,15 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
     message.metadata,
   );
   if (!targets) return undefined;
-  const from = await sendingIdentity(db, conversation);
+  const mailCtx = await resolveWorkspaceMailContext(
+    db,
+    workspace.id,
+    "support",
+    conversation,
+  );
+  const from = mailCtx.from;
+  const workspaceName = mailCtx.brandName || workspace.name;
+  const senderName = message.author || workspaceName;
   const thread = await threading(db, workspace, conversation.id, message);
   const stored = await messageFiles(db, message.id);
   let attachments: EmailAttachment[] = [];
@@ -619,10 +575,12 @@ const replyMail: NonNullable<Subscribers["mail"]> = async (
         direction: "agent_reply",
         attachments,
         ...(bodyHtml ? { bodyHtml } : {}),
-        senderName: message.author ?? workspace.name,
+        senderName,
         messagePreview: clip(message.content, 500),
         ctaUrl: targets.ctaUrl,
-        workspaceName: workspace.name,
+        workspaceName,
+        logoUrl: mailCtx.logoUrl,
+        showPoweredBy: mailCtx.showPoweredBy,
         channel: "email",
         correspondence: true,
         conversationSubject: conversation.subject,
@@ -712,7 +670,12 @@ async function portalReplyMail(
     if (error instanceof HTTPException) return undefined;
     throw error;
   }
-  const from = await sendingIdentity(db, conversation);
+  const mailCtx = await resolveWorkspaceMailContext(
+    db,
+    workspace.id,
+    "support",
+    conversation,
+  );
   return {
     type: "conversation_reply",
     emailType: "ConversationMessageEmail",
@@ -723,14 +686,16 @@ async function portalReplyMail(
         // Sealed: the verified account address read at send time.
         to: address as SealedEmail,
         direction: "agent_reply",
-        senderName: message.author ?? workspace.name,
+        senderName: message.author || mailCtx.brandName || workspace.name,
         messagePreview: clip(message.content, 500),
         ctaUrl,
-        workspaceName: workspace.name,
+        workspaceName: mailCtx.brandName || workspace.name,
+        logoUrl: mailCtx.logoUrl,
+        showPoweredBy: mailCtx.showPoweredBy,
         channel: conversation.channel,
         conversationSubject: conversation.subject,
         conversationId: conversation.id,
-        from,
+        from: mailCtx.from,
       }),
   };
 }
@@ -826,7 +791,12 @@ async function widgetReplyMail(
     ? `${portalPaths.home(workspace.id)}#quills_resume=${encodeURIComponent(resumeToken)}`
     : await customerConversationLink(db, workspace.id, conversation);
 
-  const from = await sendingIdentity(db, conversation);
+  const mailCtx = await resolveWorkspaceMailContext(
+    db,
+    workspace.id,
+    "support",
+    conversation,
+  );
   const thread = await threading(db, workspace, conversation.id, message);
 
   return {
@@ -838,14 +808,16 @@ async function widgetReplyMail(
       sendConversationMessageEmail({
         to: address as SealedEmail,
         direction: "agent_reply",
-        senderName: message.author ?? workspace.name,
+        senderName: message.author || mailCtx.brandName || workspace.name,
         messagePreview: clip(message.content, 500),
         ctaUrl,
-        workspaceName: workspace.name,
+        workspaceName: mailCtx.brandName || workspace.name,
+        logoUrl: mailCtx.logoUrl,
+        showPoweredBy: mailCtx.showPoweredBy,
         channel: conversation.channel,
         conversationSubject: conversation.subject,
         conversationId: conversation.id,
-        from,
+        from: mailCtx.from,
         ...thread,
       }),
   };
@@ -1367,7 +1339,13 @@ async function autoAckCandidate(
     const to = await visitorAddress(db, conversation);
     if (!workspace || !to) return undefined;
 
-    const from = await sendingIdentity(db, conversation);
+    const mailCtx = await resolveWorkspaceMailContext(
+      db,
+      workspace.id,
+      "support",
+      conversation,
+    );
+    const from = mailCtx.from;
     if (await isOwnSupportAddress(db, to, from)) return undefined;
 
     // Skip if median response time is already fast enough that auto-ack is noise.
@@ -1596,12 +1574,13 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
       if (!candidate?.workspace || !candidate.to) return undefined;
       const { message, conversation, cfg, waitEstimate, workspace, to, from } =
         candidate;
-
-      const thread = await threading(db, workspace, conversation.id);
+      const [mailCtx, thread] = await Promise.all([
+        resolveWorkspaceMailContext(db, workspace.id, "support", conversation),
+        threading(db, workspace, conversation.id),
+      ]);
       const ctaUrl =
         (await customerConversationLink(db, workspace.id, conversation)) ??
         (await mintConversationMagicLink(db, workspace.id, conversation));
-
       const parts: string[] = [
         cfg.customMessage?.trim() ||
           `Thanks for reaching out to ${workspace.name}. We've received your message and a teammate will reply as soon as possible.`,
@@ -1621,8 +1600,7 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
           );
         }
       }
-      const bodyText = parts.join("\n\n");
-
+      const brandName = mailCtx.brandName || workspace.name;
       return {
         type: "email_auto_ack",
         emailType: "ConversationAutoAckEmail",
@@ -1633,10 +1611,12 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
           sendConversationMessageEmail({
             to: address as SealedEmail,
             direction: "agent_reply",
-            senderName: workspace.name,
-            messagePreview: bodyText,
+            senderName: brandName,
+            messagePreview: parts.join("\n\n"),
             ctaUrl,
-            workspaceName: workspace.name,
+            workspaceName: brandName,
+            logoUrl: mailCtx.logoUrl,
+            showPoweredBy: mailCtx.showPoweredBy,
             channel: "email",
             correspondence: true,
             conversationSubject: conversation.subject,
@@ -1666,6 +1646,11 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
       const note = await liveNote(db, event);
       const workspace = await workspaceOf(db);
       if (!note || !workspace) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "support",
+      );
       return {
         type: "note_mention",
         emailType: "NoteMentionEmail",
@@ -1678,7 +1663,10 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
               workspace.id,
               note.conversationId!,
             ),
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
           }),
       };
     },
@@ -1718,7 +1706,12 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
         conversation.id,
         conversation.visitorPrincipalId,
       );
-      const from = await sendingIdentity(db, conversation);
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "support",
+        conversation,
+      );
       return {
         type: "csat_request",
         emailType: "CsatRequestEmail",
@@ -1730,8 +1723,10 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
             to: address,
             promptText: "How would you rate the help you received?",
             ratingUrls: csatRatingUrls(workspace.id, token),
-            workspaceName: workspace.name,
-            from,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            showPoweredBy: mailCtx.showPoweredBy,
+            from: mailCtx.from,
             conversationId: conversation.id,
           }),
       };
@@ -1828,11 +1823,21 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
         .orderBy(desc(inAppNotifications.createdAt))
         .limit(25);
       if (unread.length === 0) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "support",
+      );
       const frequency = payloadOf(event).frequency ?? "daily";
       const summaryLines = unread.map((item) => `• ${item.title}`).join("\n");
+      const brandDisplay = mailCtx.brandName || workspace.name;
       const rendered = renderBrandedEmail({
-        brand: { name: workspace.name },
-        subject: `${workspace.name}: Your ${frequency} digest (${unread.length} unread)`,
+        brand: {
+          name: brandDisplay,
+          ...(mailCtx.logoUrl ? { logoUrl: mailCtx.logoUrl } : {}),
+          hidePoweredBy: !mailCtx.showPoweredBy,
+        },
+        subject: `${brandDisplay}: Your ${frequency} digest (${unread.length} unread)`,
         mode: "blocks",
         blocks: [
           {
@@ -1850,7 +1855,7 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
           !isEmailConfigured()
             ? Promise.resolve({ sent: false, reason: "no_provider" as const })
             : sendRawEmail({
-                from: getEmailFrom() as SendingIdentity,
+                from: mailCtx.from ?? (getEmailFrom() as SendingIdentity),
                 to,
                 subject: rendered.subject,
                 html: rendered.html,

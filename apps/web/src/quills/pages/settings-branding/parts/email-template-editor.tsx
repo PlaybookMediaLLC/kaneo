@@ -12,6 +12,7 @@ import {
 export interface EmailTemplateEditorProps {
   workspaceId: string;
   brandName: string;
+  hidePoweredBy?: boolean;
   disabled?: boolean;
 }
 
@@ -22,6 +23,7 @@ export interface EmailTemplateEditorProps {
 export function EmailTemplateEditor({
   workspaceId,
   brandName,
+  hidePoweredBy,
   disabled,
 }: EmailTemplateEditorProps) {
   const {
@@ -48,7 +50,12 @@ export function EmailTemplateEditor({
     busy,
     handlePreview,
     handleSendTest,
-  } = useEmailTemplateEditor({ workspaceId, brandName, disabled });
+  } = useEmailTemplateEditor({
+    workspaceId,
+    brandName,
+    hidePoweredBy,
+    disabled,
+  });
 
   return (
     <SettingsSection

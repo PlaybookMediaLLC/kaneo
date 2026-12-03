@@ -232,6 +232,27 @@ describe.skipIf(!url)("Albus teammate app counts", () => {
     );
     await conversationIn(env, env.b, foreign, { status: "open" }, "pending");
 
+    // Draft verified release counts; shipped does not.
+    await env.scoped(env.a, async (db) => {
+      const { verifiedReleases } =
+        await import("../../database/quills/schema/releases");
+      await db.insert(verifiedReleases).values([
+        {
+          version: env.id("v-draft"),
+          title: "Draft Release",
+          source: "manual",
+          status: "draft",
+        },
+        {
+          version: env.id("v-shipped"),
+          title: "Shipped Release",
+          source: "manual",
+          status: "shipped",
+          shippedAt: new Date(),
+        },
+      ]);
+    });
+
     expect(delta(await counts(env.owner), ownerBefore)).toEqual({
       myConversations: 1,
       unassignedConversations: 1,
@@ -240,6 +261,7 @@ describe.skipIf(!url)("Albus teammate app counts", () => {
       openTickets: 1,
       pendingDuplicates: 2,
       pendingSignals: 1,
+      draftReleases: 1,
     });
     expect(delta(await counts(member), memberBefore)).toEqual({
       myConversations: 0,
@@ -249,6 +271,7 @@ describe.skipIf(!url)("Albus teammate app counts", () => {
       openTickets: 1,
       pendingDuplicates: 1,
       pendingSignals: 1,
+      draftReleases: 1,
     });
   });
 

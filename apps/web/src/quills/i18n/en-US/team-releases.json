@@ -1,0 +1,49 @@
+{
+	"nav": "Releases",
+	"title": "Verified releases",
+	"subtitle": "Review release drafts, confirm linked tasks and customer requests, and publish once verified.",
+	"newRelease": "Record release",
+	"status": {
+		"all": "All",
+		"draft": "Draft",
+		"approved": "Approved",
+		"shipped": "Shipped"
+	},
+	"summary": "{{draft}} drafts · {{shipped}} shipped",
+	"empty": "No verified releases yet",
+	"emptyHint": "Record a verified release manually or publish a GitHub release to draft your next customer update.",
+	"listLabel": "Verified releases list",
+	"counts": "{{posts}} posts · {{tickets}} tickets · {{tasks}} tasks",
+	"detail": {
+		"selectPrompt": "Select a release to inspect its changelog draft and linked work.",
+		"changelogHeading": "Changelog draft",
+		"postsHeading": "Linked feedback posts ({{count}})",
+		"ticketsHeading": "Linked support tickets ({{count}})",
+		"ticketItem": "#{{number}} {{title}}",
+		"tasksHeading": "Linked tasks ({{count}})",
+		"taskItem": "{{key}} · {{title}}",
+		"hiddenTasks": "{{count}} additional linked tasks are in projects you do not have access to.",
+		"requestersPending": "{{count}} customers waiting to be notified once approved.",
+		"requestersNotified": "{{count}} customers notified.",
+		"notifyLabel": "Send one personal update to each affected customer",
+		"approveButton": "Approve and ship",
+		"approving": "Shipping…",
+		"approvedToast": "Release {{version}} shipped ({{notified}} notified)",
+		"approveFailed": "Could not approve and ship this release",
+		"shippedBadge": "Shipped",
+		"draftBadge": "Draft"
+	},
+	"form": {
+		"heading": "Record verified release",
+		"versionLabel": "Version",
+		"versionPlaceholder": "v1.4.0",
+		"titleLabel": "Release title",
+		"titlePlaceholder": "What shipped in this release?",
+		"contentLabel": "Release notes",
+		"contentPlaceholder": "Summary shown in the draft changelog before publishing…",
+		"submit": "Create draft",
+		"cancel": "Cancel",
+		"createdToast": "Release draft {{version}} created",
+		"createFailed": "Could not create release draft"
+	}
+}

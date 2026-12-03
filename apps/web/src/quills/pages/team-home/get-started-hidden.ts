@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const key = (workspaceId: string) => `quills.get-started-hidden.${workspaceId}`;
 
@@ -14,6 +14,9 @@ export function readHidden(workspaceId: string): boolean {
 /** The hidden state of the get-started cards on this browser, and a way to hide them. */
 export function useGetStartedHidden(workspaceId: string) {
   const [hidden, setHidden] = useState(() => readHidden(workspaceId));
+  useEffect(() => {
+    setHidden(readHidden(workspaceId));
+  }, [workspaceId]);
   const hide = () => {
     setHidden(true);
     try {

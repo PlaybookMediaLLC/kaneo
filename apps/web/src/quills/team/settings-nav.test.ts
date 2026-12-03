@@ -10,6 +10,7 @@ const off = {
   changelog: false,
   helpCenter: false,
   supportInbox: false,
+  ai: false,
 };
 
 describe("settingsSections", () => {
@@ -52,6 +53,14 @@ describe("settingsSections", () => {
       "api",
       "data",
     ]);
+  });
+
+  it("hides AI settings when ai is off even if supportInbox is on (solo_founder preset)", () => {
+    const items = ids(
+      settingsSections("workspace_1", { supportInbox: true, ai: false }, false),
+    );
+    expect(items).toContain("general");
+    expect(items).not.toContain("ai");
   });
 
   it("hides Billing when the instance does not bill workspaces", () => {

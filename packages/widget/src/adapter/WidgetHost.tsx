@@ -31,6 +31,8 @@ type Config = {
   tabs: WidgetTab[];
   pollIntervalMs: number;
   ai: boolean;
+  brandName: string | null;
+  showPoweredBy: boolean;
 };
 type Target = Extract<ParentMessage, { type: "open" }>["target"];
 type Navigation = NonNullable<WidgetViewProps["navigation"]>;
@@ -149,6 +151,8 @@ export function WidgetHost({
             replyTime?: Config["replyTime"];
             home?: { greeting: string | null; subtitle: string | null };
             ai?: boolean;
+            brandName?: string | null;
+            showPoweredBy?: boolean;
           } | null;
         }>("GET", "/widget/config.json"),
         api.request<{ chat: { pollIntervalMs: number } }>(
@@ -177,6 +181,8 @@ export function WidgetHost({
         tabs: (Object.keys(on) as WidgetTab[]).filter((tab) => on[tab]),
         pollIntervalMs: Math.max(5000, capabilities.chat.pollIntervalMs),
         ai: stored.ai === true,
+        brandName: stored.brandName ?? null,
+        showPoweredBy: stored.showPoweredBy !== false,
       });
     } catch (error) {
       setConfig(
@@ -465,10 +471,14 @@ export function WidgetHost({
       {...contact}
       {...updatesSubscription}
       {...team}
-      {...(ready && {
-        replyTime: config.replyTime ?? undefined,
-        greeting: config.greeting,
-      })}
+      {...(ready
+        ? {
+            replyTime: config.replyTime ?? undefined,
+            greeting: config.greeting,
+            brandName: config.brandName ?? undefined,
+            showPoweredBy: config.showPoweredBy,
+          }
+        : { showPoweredBy: false })}
       onSearchHelp={onSearchHelp}
       onSearchHelpClick={onSearchHelpClick}
       {...data}

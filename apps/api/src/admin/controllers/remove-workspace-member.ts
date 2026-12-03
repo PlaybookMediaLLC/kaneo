@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { userTable, workspaceUserTable } from "../../database/schema";
 import { isOwnerRole } from "../../project-access/is-owner-role";
+import { cancelPendingOwnershipTransfersForUser } from "../../workspace/ownership-transfer-helpers";
 import type { AdminAuditRequest } from "../audit/admin-audit-request";
 import { recordWorkspaceMemberAction } from "../audit/record-workspace-member-action";
 import { handleMemberRemoved } from "../../workspace-members/handle-member-removed";
@@ -40,6 +41,7 @@ async function removeWorkspaceMember(
           eq(workspaceUserTable.userId, userId),
         ),
       );
+    await cancelPendingOwnershipTransfersForUser(tx, workspaceId, userId);
     await recordWorkspaceMemberAction(tx, audit, {
       action: "workspace.member_removed",
       workspaceId,

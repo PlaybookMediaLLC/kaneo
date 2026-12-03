@@ -86,7 +86,8 @@ vi.mock("../../database/index", () => ({
     },
   ),
 }));
-// Object-store calls only: the HEAD check of an upload and the delete of the cleanup worker.
+// Object-store calls only: the HEAD check of an upload and the delete of the cleanup worker. The
+// ranged GET of an image's first bytes goes to the stub.
 vi.mock("../../storage/s3", async (original) => ({
   ...(await original<typeof import("../../storage/s3")>()),
   verifyTaskAssetUpload: vi.fn(
@@ -118,6 +119,8 @@ const page = `<html><head><title>Acme</title>
 
 /** Requests the stub received, as `METHOD host/path`. */
 const received: string[] = [];
+/** Objects PUT to the stub, by path: the upload check reads an image's first bytes back. */
+const objects = new Map<string, Buffer>();
 /** Runs while the stub holds a home page request, before it answers. */
 let beforePage: (() => Promise<void>) | undefined;
 let server: Server;
@@ -245,9 +248,15 @@ beforeAll(async () => {
     // The path only: a presigned PUT carries its signature in the query.
     const path = (req.url ?? "/").split("?")[0]!;
     received.push(`${req.method} ${host}${path}`);
-    req.resume();
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", async () => {
-      if (req.method === "PUT") return res.writeHead(200).end();
+      if (req.method === "PUT") {
+        objects.set(path, Buffer.concat(chunks));
+        return res.writeHead(200).end();
+      }
+      const stored = !host && objects.get(path);
+      if (stored) return res.writeHead(200).end(stored);
       const answer = await respond(host, path);
       res.writeHead(answer.status, {
         ...answer.headers,

@@ -62,11 +62,28 @@ function renderShell(path: string) {
   );
 }
 
-/** The sidebar asks for the unread notifications first, then the shell for the counts. */
-function answer(body: unknown = counts, status = 200) {
+const allModules = {
+  feedback: true,
+  roadmap: true,
+  surveys: true,
+  ai: true,
+  changelog: true,
+  helpCenter: true,
+  supportInbox: true,
+  supportTickets: true,
+  statusPage: true,
+};
+
+/** The sidebar asks for the unread notifications first, then the shell for counts and settings. */
+function answer(
+  body: unknown = counts,
+  status = 200,
+  modules: Partial<typeof allModules> = allModules,
+) {
   const api = mockApi();
   api.reply(getNotificationUnreadCountFixture.ok());
   api.reply(body, status);
+  api.reply(listSettingsFixture.ok({ modules: { ...allModules, ...modules } }));
   return api;
 }
 
@@ -94,6 +111,22 @@ describe("TeamShell", () => {
     expect(await view.findByText("Admin")).toBeVisible();
     expect(view.getByRole("main")).toHaveTextContent("Page content");
     expect(api.calls("getQuillsTeamCounts")).toHaveLength(1);
+  });
+
+  it("hides disabled solo_founder modules in the sidebar from workspace settings", async () => {
+    answer(counts, 200, {
+      supportTickets: false,
+      surveys: false,
+      ai: false,
+      statusPage: false,
+    });
+    const view = renderShell("/feedback/workspace_1");
+    const nav = view.getByRole("navigation", { name: "Teammate app" });
+    await waitFor(() => {
+      expect(within(nav).queryByRole("link", { name: /Surveys/ })).toBeNull();
+      expect(within(nav).queryByRole("link", { name: /Autopilot/ })).toBeNull();
+    });
+    expect(within(nav).getByRole("link", { name: "Overview" })).toBeVisible();
   });
 
   it("lists the open post statuses as Requests, the first with the warning badge", async () => {
@@ -133,7 +166,7 @@ describe("TeamShell", () => {
   it("shows the views without counts when the counts request fails", async () => {
     const api = answer(getTeamCountsFixture.problem(403).body, 403);
     const view = renderShell("/feedback/workspace_1");
-    await waitFor(() => expect(api.calls()).toHaveLength(2));
+    await waitFor(() => expect(api.calls()).toHaveLength(3));
     expect(view.getByRole("link", { name: "Workspace" })).toHaveAttribute(
       "aria-current",
       "page",

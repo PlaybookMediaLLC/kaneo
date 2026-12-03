@@ -306,6 +306,10 @@ export const adminAuditLogEntrySchema = z
       example:
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
     }),
+    workspaceId: z.string().nullable().openapi({
+      description:
+        "Workspace id for workspace-scoped actions, or null for instance-wide actions.",
+    }),
   })
   .openapi("AdminAuditLogEntry", {
     description: "One recorded administrative action.",

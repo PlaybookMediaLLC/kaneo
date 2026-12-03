@@ -10,7 +10,7 @@ void React;
 
 interface MagicLinkEmailProps {
   signInUrl: string;
-  code: string;
+  code?: string;
   logoUrl?: string;
   workspaceName?: string;
 }
@@ -23,23 +23,33 @@ export function MagicLinkEmail({
 }: MagicLinkEmailProps) {
   const name = workspaceName?.trim();
   return (
-    <EmailLayout preview="Your sign-in link" logoUrl={logoUrl}>
+    <EmailLayout
+      preview="Your sign-in link"
+      logoUrl={logoUrl}
+      logoAlt={name || undefined}
+    >
       <EmailIntro
         title={name ? `Sign in to ${name}` : "Sign in"}
-        subtitle="Use the button below to finish signing in, or enter the code on the sign-in screen."
+        subtitle={
+          code
+            ? "Use the button below to finish signing in, or enter the code on the sign-in screen."
+            : "Use the button below to finish signing in."
+        }
       />
       <EmailButton href={signInUrl}>Sign in</EmailButton>
       <FallbackLink
         label="Button not working? Paste this link into your browser:"
         href={signInUrl}
       />
-      <Frame title="Sign-in code">
-        <OtpCode
-          code={code}
-          label="Or enter this code on the sign-in screen:"
-          hint="The link and code expire in 10 minutes."
-        />
-      </Frame>
+      {code ? (
+        <Frame title="Sign-in code">
+          <OtpCode
+            code={code}
+            label="Or enter this code on the sign-in screen:"
+            hint="The link and code expire in 10 minutes."
+          />
+        </Frame>
+      ) : null}
       <EmailNote title="Didn't request this?">
         You can safely ignore this email. Never share this code or forward this
         link.

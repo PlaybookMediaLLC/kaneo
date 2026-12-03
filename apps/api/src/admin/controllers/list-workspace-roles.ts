@@ -23,6 +23,7 @@ async function listWorkspaceRoles(workspaceId: string) {
   return [
     ...new Set([
       ...DEFAULT_ROLE_NAMES,
+      "limited_collaborator",
       ...custom.map((row) => row.role).filter((role) => role !== "owner"),
     ]),
   ];

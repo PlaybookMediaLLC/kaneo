@@ -114,7 +114,7 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
         "supportInbox",
       ],
       ["widget", "settings.nav.widget", "/conversations/widget", AppWindow],
-      ["ai", "settings.nav.ai", "/conversations/ai", Sparkles, "supportInbox"],
+      ["ai", "settings.nav.ai", "/conversations/ai", Sparkles, "ai"],
       [
         "moderation",
         "settings.nav.moderation",

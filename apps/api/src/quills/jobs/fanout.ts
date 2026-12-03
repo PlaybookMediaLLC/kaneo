@@ -63,11 +63,15 @@ import {
   type QuillsQueue,
 } from "./queue";
 import { postReplyAddress } from "../framework/signed";
+import { resolveWorkspaceMailContext } from "./handlers/mail-sender";
 import { recipientDirection } from "./handlers/recipient-language";
 
 /** Event type → the queue whose handler does the requested work after commit. */
 export const eventQueues: Partial<Record<string, QuillsQueue>> = {
   "custom_domain.verification_requested": "quills.domain_check",
+  "sending_domain.created": "quills.domain_check",
+  "sending_domain.checks_restarted": "quills.domain_check",
+  "channel_account.sending_address_saved": "quills.domain_check",
   "workspace.wipe_requested": "quills.wipe",
   "export.requested": "quills.transfer",
   "import.requested": "quills.transfer",
@@ -272,6 +276,11 @@ const inviteMail =
     const minted = await mintInviteToken(db, event.entityId as InviteId);
     const workspace = minted && (await workspaceOf(db));
     if (!minted || !workspace) return undefined;
+    const mailCtx = await resolveWorkspaceMailContext(
+      db,
+      workspace.id,
+      "feedback",
+    );
     const inviteLink = inviteUrl(workspace.id, event.entityId, minted.token);
     return {
       type: "portal_invite",
@@ -281,7 +290,10 @@ const inviteMail =
         sendPortalInviteEmail({
           // Sealed: the exact address the token was minted for, read from the invite row.
           to: to as SealedEmail,
-          workspaceName: workspace.name,
+          workspaceName: mailCtx.brandName || workspace.name,
+          logoUrl: mailCtx.logoUrl,
+          from: mailCtx.from,
+          showPoweredBy: mailCtx.showPoweredBy,
           inviteLink,
           personalMessage: withMessage
             ? (minted.message ?? undefined)
@@ -326,6 +338,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
         : [];
       const workspace = await workspaceOf(db);
       if (!post || !status || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -348,7 +365,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             // The event records only the new status.
             previousStatus: "",
             newStatus: status.name,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
             // Only the author reads "your feedback"; a follower gets their own copy.
@@ -378,6 +398,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       const post = comment && (await livePost(db, comment.postId));
       const workspace = await workspaceOf(db);
       if (!comment || !post || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -400,7 +425,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             commenterName: comment.author ?? "Someone",
             commentPreview: clip(comment.content, 150),
             isTeamMember: comment.authorKaneoUserId !== null,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
           }),
@@ -441,6 +469,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       const post = update && (await livePost(db, update.postId));
       const workspace = await workspaceOf(db);
       if (!update || !post || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -457,7 +490,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             postTitle: post.title,
             postUrl: postUrl(workspace.id, post.id),
             body: update.body,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
           }),
@@ -487,6 +523,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       );
       const workspace = request && (await workspaceOf(db));
       if (!request || !workspace) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "support",
+      );
       return {
         type: "contact_email_code",
         emailType: "VerifyAddressEmail",
@@ -495,7 +536,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
           sendVerifyAddressEmail({
             to,
             code: request.code,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
           }),
       };
     },
