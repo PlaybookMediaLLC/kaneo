@@ -158,9 +158,17 @@ pnpm run lint
 pnpm run typecheck
 ```
 
-`pnpm lint` checks formatting and lint rules without changing files. Use
+`pnpm lint` checks formatting and lint rules across the entire monorepo without changing files. Use
 `pnpm format` to format the repository or `pnpm exec vp check --fix` to also apply
 safe lint fixes. Install the recommended Vite Plus extension pack for editor support.
+
+Git hooks are installed automatically by `pnpm install` via Vite+ (`vp config --hooks-dir .husky --no-agent`).
+On `git commit`, `.husky/pre-commit` runs `scripts/pre-commit/run.mjs` on staged files only: it auto-formats
+and re-stages fully staged files with `oxfmt` (leaving partially staged files untouched and checking only
+their staged content), then runs `oxlint --deny-warnings`, staged AST/migration/ratchet guardrails, and
+`i18n:check` (when locale JSON files are staged) in parallel. `.husky/commit-msg` validates Conventional
+Commits locally. You can re-install hooks with `pnpm prepare` or skip them in an emergency with
+`VP_GIT_HOOKS=0` (or `HUSKY=0`).
 
 The existing `pnpm build`, `pnpm dev`, `pnpm test`, and `pnpm test:integration`
 commands use the Vite+ task runner. Package tasks in `vite.config.ts` build their

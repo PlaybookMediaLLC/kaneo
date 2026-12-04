@@ -126,40 +126,86 @@ function compareBudgetNode(baseVal, headVal, path, violations) {
   }
 }
 
-export function checkRatchetIntegrity(rootDir, baseRef) {
+function readHeadJson(rootDir, relPath, readFile) {
+  let raw;
+  if (readFile) {
+    raw = readFile(relPath);
+    if (raw == null) return { missing: true, data: null, error: null };
+  } else {
+    const fullPath = join(rootDir, relPath);
+    if (!existsSync(fullPath))
+      return { missing: true, data: null, error: null };
+    raw = readFileSync(fullPath, "utf8");
+  }
+  try {
+    return { missing: false, data: JSON.parse(raw), error: null };
+  } catch (error) {
+    return {
+      missing: false,
+      data: null,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function checkBaselineRatchet(rootDir, baseRef, readFile, violations) {
+  const relPath = "scripts/guardrails/baseline.json";
+  const baseBaseline = readGitJson(rootDir, baseRef, relPath);
+  if (!baseBaseline) return;
+  const head = readHeadJson(rootDir, relPath, readFile);
+  if (head.missing) {
+    violations.push(
+      "baseline.json was deleted. Never remove the guardrail ratchet baseline.",
+    );
+    return;
+  }
+  if (head.error || !head.data) {
+    violations.push(
+      `baseline.json is invalid JSON (${head.error ?? "empty"}).`,
+    );
+    return;
+  }
+
+  const baseEntries = baseBaseline.entries ?? {};
+  const headEntries = head.data.entries ?? {};
+  for (const [key, headCount] of Object.entries(headEntries)) {
+    const baseCount = baseEntries[key] ?? 0;
+    if (headCount > baseCount) {
+      violations.push(
+        `baseline.json increased debt for "${key}" (${baseCount} -> ${headCount}). Fix violations instead of expanding baseline.`,
+      );
+    }
+  }
+}
+
+function checkBudgetsRatchet(rootDir, baseRef, readFile, violations) {
+  const relPath = "scripts/guardrails/budgets.json";
+  const baseBudgets = readGitJson(rootDir, baseRef, relPath);
+  if (!baseBudgets) return;
+  const head = readHeadJson(rootDir, relPath, readFile);
+  if (head.missing) {
+    violations.push(
+      "budgets.json was deleted. Never remove guardrail performance budgets.",
+    );
+    return;
+  }
+  if (head.error || !head.data) {
+    violations.push(`budgets.json is invalid JSON (${head.error ?? "empty"}).`);
+    return;
+  }
+  compareBudgetNode(baseBudgets, head.data, "", violations);
+}
+
+export function checkRatchetIntegrity(rootDir, baseRef, options = {}) {
   const violations = [];
   if (!baseRef) return violations;
 
-  const baseBaseline = readGitJson(
-    rootDir,
-    baseRef,
-    "scripts/guardrails/baseline.json",
-  );
-  const headBaselinePath = join(rootDir, "scripts/guardrails/baseline.json");
-  if (baseBaseline && existsSync(headBaselinePath)) {
-    const headBaseline = JSON.parse(readFileSync(headBaselinePath, "utf8"));
-    const baseEntries = baseBaseline.entries ?? {};
-    const headEntries = headBaseline.entries ?? {};
-    for (const [key, headCount] of Object.entries(headEntries)) {
-      const baseCount = baseEntries[key] ?? 0;
-      if (headCount > baseCount) {
-        violations.push(
-          `baseline.json increased debt for "${key}" (${baseCount} -> ${headCount}). Fix violations instead of expanding baseline.`,
-        );
-      }
-    }
+  const { changedFiles = null, readFile = null } = options;
+  if (!changedFiles || changedFiles.has("scripts/guardrails/baseline.json")) {
+    checkBaselineRatchet(rootDir, baseRef, readFile, violations);
   }
-
-  const baseBudgets = readGitJson(
-    rootDir,
-    baseRef,
-    "scripts/guardrails/budgets.json",
-  );
-  const headBudgetsPath = join(rootDir, "scripts/guardrails/budgets.json");
-  if (baseBudgets && existsSync(headBudgetsPath)) {
-    const headBudgets = JSON.parse(readFileSync(headBudgetsPath, "utf8"));
-    compareBudgetNode(baseBudgets, headBudgets, "", violations);
+  if (!changedFiles || changedFiles.has("scripts/guardrails/budgets.json")) {
+    checkBudgetsRatchet(rootDir, baseRef, readFile, violations);
   }
-
   return violations;
 }
