@@ -1,3 +1,1 @@
-set -e
-pnpm lint
-pnpm guardrails
+exec node scripts/pre-commit/run.mjs

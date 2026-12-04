@@ -8,7 +8,9 @@ All declarative thresholds live in [`scripts/guardrails/budgets.json`](../script
 
 | Command | What it enforces |
 | --- | --- |
-| `pnpm guardrails` | Static AST structural cage, bug anti-pattern checks, and migration integrity on changed files (also runs in `.husky/pre-commit`). |
+| `pnpm precommit` | Fast staged-only pre-commit gate (runs via Vite+ hooks in `.husky/pre-commit`): auto-formats and re-stages fully staged files with `oxfmt`, then runs `oxlint --deny-warnings`, staged AST/migration/ratchet guardrails, and locale `i18n:check` (when `i18n/*.json` is staged) in parallel. |
+| `pnpm precommit:test` | Unit and integration tests covering staged formatting, partial-staging isolation, Oxlint/config-cache parity, staged guardrails, and fast Conventional Commit validation. |
+| `pnpm guardrails` | Static AST structural cage, bug anti-pattern checks, and migration integrity on changed files. |
 | `pnpm guardrails:all` | Full-repository static & migration audit against the ratchet baseline (`scripts/guardrails/baseline.json`). |
 | `pnpm guardrails:migrations` | Kaneo (`public`) + Quills (`quills`) Drizzle journal integrity, immutability of applied SQL, expand-only safety, no `DROP ... CASCADE` / `DISABLE ROW LEVEL SECURITY`, and Quills `capture_schema_manifest()`. |
 | `pnpm guardrails:test` | Unit tests covering the guardrail scanners, ratchet engine, migration checks, bundle budgets, and ship-check planner. |

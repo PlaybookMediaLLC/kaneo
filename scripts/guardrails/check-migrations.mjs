@@ -93,24 +93,42 @@ function recordNameStatus(output, sets) {
   }
 }
 
-function collectLocalWorkingTreeDiff(rootDir, sets) {
-  for (const args of [
-    [
-      "diff",
-      "--cached",
-      "--name-status",
-      "--no-renames",
-      "--",
-      "apps/api/drizzle",
-    ],
-    ["diff", "--name-status", "--no-renames", "--", "apps/api/drizzle"],
-  ]) {
+function collectLocalWorkingTreeDiff(
+  rootDir,
+  sets,
+  { stagedOnly = false } = {},
+) {
+  const diffCommands = stagedOnly
+    ? [
+        [
+          "diff",
+          "--cached",
+          "--name-status",
+          "--no-renames",
+          "--",
+          "apps/api/drizzle",
+        ],
+      ]
+    : [
+        [
+          "diff",
+          "--cached",
+          "--name-status",
+          "--no-renames",
+          "--",
+          "apps/api/drizzle",
+        ],
+        ["diff", "--name-status", "--no-renames", "--", "apps/api/drizzle"],
+      ];
+
+  for (const args of diffCommands) {
     try {
       recordNameStatus(gitExec(rootDir, args), sets);
     } catch {
       // Ignore if not in a git worktree.
     }
   }
+  if (stagedOnly) return;
   try {
     const untracked = gitExec(rootDir, [
       "ls-files",
@@ -128,7 +146,7 @@ function collectLocalWorkingTreeDiff(rootDir, sets) {
   }
 }
 
-function getGitMigrationDiff(baseRef, rootDir) {
+function getGitMigrationDiff(baseRef, rootDir, { stagedOnly = false } = {}) {
   const sets = {
     added: new Set(),
     modified: new Set(),
@@ -160,7 +178,7 @@ function getGitMigrationDiff(baseRef, rootDir) {
     );
   }
 
-  collectLocalWorkingTreeDiff(rootDir, sets);
+  collectLocalWorkingTreeDiff(rootDir, sets, { stagedOnly });
   // A file added in working tree/branch is new, not an edit to an applied migration.
   for (const addedFile of sets.added) {
     sets.modified.delete(addedFile);
@@ -168,12 +186,35 @@ function getGitMigrationDiff(baseRef, rootDir) {
   return sets;
 }
 
-function findOrphanSqlFiles(lineage, absDir, seenTags) {
+function listLineageSqlNames(lineage, rootDir, stagedOnly) {
+  if (stagedOnly) {
+    const prefix = `${lineage.dir}/`;
+    const raw = gitExec(rootDir, [
+      "--literal-pathspecs",
+      "ls-files",
+      "--cached",
+      "-z",
+      "--",
+      lineage.dir,
+    ]);
+    const names = [];
+    for (const entry of raw.split("\0")) {
+      if (!entry) continue;
+      const normalized = entry.replace(/\\/g, "/");
+      if (!normalized.startsWith(prefix)) continue;
+      const rest = normalized.slice(prefix.length);
+      if (!rest.includes("/") && rest.endsWith(".sql")) names.push(rest);
+    }
+    return names.sort();
+  }
+  const absDir = join(rootDir, lineage.dir);
+  if (!existsSync(absDir)) return [];
+  return readdirSync(absDir).filter((name) => name.endsWith(".sql"));
+}
+
+function findOrphanSqlFiles(lineage, sqlNames, seenTags) {
   const orphans = [];
-  const diskSqlFiles = readdirSync(absDir).filter((name) =>
-    name.endsWith(".sql"),
-  );
-  for (const fileName of diskSqlFiles) {
+  for (const fileName of sqlNames) {
     const tag = fileName.slice(0, -4);
     if (!seenTags.has(tag)) {
       orphans.push(
@@ -184,20 +225,30 @@ function findOrphanSqlFiles(lineage, absDir, seenTags) {
   return orphans;
 }
 
-export function validateLineageJournal(lineage, rootDir = ROOT) {
+export function validateLineageJournal(
+  lineage,
+  rootDir = ROOT,
+  readFile = null,
+  { stagedOnly = false } = {},
+) {
   const violations = [];
   const absDir = join(rootDir, lineage.dir);
+  const relJournalPath = `${lineage.dir}/meta/_journal.json`;
   const journalPath = join(absDir, "meta", "_journal.json");
 
-  if (!existsSync(journalPath)) {
-    return [
-      `${lineage.name}: missing Drizzle journal at ${lineage.dir}/meta/_journal.json`,
-    ];
+  const rawJournal = readFile
+    ? readFile(relJournalPath)
+    : existsSync(journalPath)
+      ? readFileSync(journalPath, "utf8")
+      : null;
+
+  if (rawJournal == null) {
+    return [`${lineage.name}: missing Drizzle journal at ${relJournalPath}`];
   }
 
   let journal;
   try {
-    journal = JSON.parse(readFileSync(journalPath, "utf8"));
+    journal = JSON.parse(rawJournal);
   } catch (error) {
     return [
       `${lineage.name}: invalid JSON in _journal.json (${error instanceof Error ? error.message : String(error)})`,
@@ -205,6 +256,8 @@ export function validateLineageJournal(lineage, rootDir = ROOT) {
   }
 
   const entries = Array.isArray(journal.entries) ? journal.entries : [];
+  const sqlNames = listLineageSqlNames(lineage, rootDir, stagedOnly);
+  const sqlNameSet = new Set(sqlNames);
   const seenTags = new Set();
 
   for (let index = 0; index < entries.length; index += 1) {
@@ -220,14 +273,14 @@ export function validateLineageJournal(lineage, rootDir = ROOT) {
       );
     }
     seenTags.add(entry.tag);
-    if (!existsSync(join(absDir, `${entry.tag}.sql`))) {
+    if (!sqlNameSet.has(`${entry.tag}.sql`)) {
       violations.push(
         `${lineage.name}: journal references missing SQL file ${lineage.dir}/${entry.tag}.sql`,
       );
     }
   }
 
-  violations.push(...findOrphanSqlFiles(lineage, absDir, seenTags));
+  violations.push(...findOrphanSqlFiles(lineage, sqlNames, seenTags));
   return violations;
 }
 
@@ -266,14 +319,21 @@ export function validateNewMigrationSql(
   return violations;
 }
 
-export function checkMigrations({ rootDir = ROOT, baseRef = null } = {}) {
+export function checkMigrations({
+  rootDir = ROOT,
+  baseRef = null,
+  stagedOnly = false,
+  readFile = null,
+} = {}) {
   const violations = [];
 
   for (const lineage of LINEAGES) {
-    violations.push(...validateLineageJournal(lineage, rootDir));
+    violations.push(
+      ...validateLineageJournal(lineage, rootDir, readFile, { stagedOnly }),
+    );
   }
 
-  const diff = getGitMigrationDiff(baseRef, rootDir);
+  const diff = getGitMigrationDiff(baseRef, rootDir, { stagedOnly });
   violations.push(...diff.errors);
 
   for (const filePath of diff.modified) {
@@ -287,9 +347,12 @@ export function checkMigrations({ rootDir = ROOT, baseRef = null } = {}) {
     );
   }
   for (const filePath of diff.added) {
-    const absPath = join(rootDir, filePath);
-    if (!existsSync(absPath)) continue;
-    const sql = readFileSync(absPath, "utf8");
+    const sql = readFile
+      ? readFile(filePath)
+      : existsSync(join(rootDir, filePath))
+        ? readFileSync(join(rootDir, filePath), "utf8")
+        : null;
+    if (sql == null) continue;
     const isQuills = filePath.startsWith("apps/api/drizzle/quills/");
     violations.push(
       ...validateNewMigrationSql(filePath, sql, {

@@ -34,7 +34,7 @@ COPY plugins/gantt/package.json ./plugins/gantt/
 COPY apps/api/package.json ./apps/api/
 
 # Install dependencies
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store VP_GIT_HOOKS=0 HUSKY=0 pnpm install --frozen-lockfile
 
 # Copy source files
 COPY packages/typescript-config ./packages/typescript-config
@@ -121,8 +121,8 @@ COPY packages/plugin-loader/package.json ./packages/plugin-loader/
 COPY plugins/gantt/package.json ./plugins/gantt/
 COPY apps/api/package.json ./apps/api/
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store sed -i 's/"prepare": "husky"/"prepare": ""/g' package.json && \
-  HUSKY=0 NODE_ENV=production pnpm install --prod --frozen-lockfile --no-optional
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store node -e 'const fs=require("node:fs"),p=JSON.parse(fs.readFileSync("package.json","utf8"));if(p.scripts)delete p.scripts.prepare;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")' && \
+  VP_GIT_HOOKS=0 HUSKY=0 NODE_ENV=production pnpm install --prod --frozen-lockfile --no-optional
 
 # Production stage - use specific version tag without SHA256
 FROM node:24.22.2-alpine AS runtime

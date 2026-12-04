@@ -20,30 +20,9 @@ import {
   gitExec,
   resolveBaseRef,
 } from "./git-utils.mjs";
+import { IGNORED_SEGMENTS, isScannableFile, SCAN_ROOTS } from "./paths.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-
-const SCANNABLE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs"]);
-const SCAN_ROOTS = [
-  "apps/api/src",
-  "apps/web/src",
-  "packages",
-  "scripts/guardrails",
-  "tests",
-];
-const IGNORED_SEGMENTS = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  "coverage",
-  ".cache",
-  ".next",
-  ".turbo",
-  "generated",
-  "vendor",
-  "drizzle",
-]);
-const IGNORED_FILENAMES = new Set(["routeTree.gen.ts"]);
 
 function parseArgs(argv) {
   const options = {
@@ -67,17 +46,6 @@ function parseArgs(argv) {
     }
   }
   return options;
-}
-
-function isScannableFile(relPath) {
-  const normalized = relPath.replace(/\\/g, "/");
-  if (!SCAN_ROOTS.some((prefix) => normalized.startsWith(`${prefix}/`))) {
-    return false;
-  }
-  const segments = normalized.split("/");
-  if (segments.some((segment) => IGNORED_SEGMENTS.has(segment))) return false;
-  if (IGNORED_FILENAMES.has(segments.at(-1))) return false;
-  return [...SCANNABLE_EXTENSIONS].some((ext) => normalized.endsWith(ext));
 }
 
 function collectAllFiles(rootDir) {
