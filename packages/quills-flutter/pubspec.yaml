@@ -1,0 +1,20 @@
+name: quills_support
+description: Official Flutter SDK for Kaneo's Quills AI Support Agent and feedback widget (iOS, Android, macOS).
+version: 0.1.0
+repository: https://github.com/PlaybookMediaLLC/kaneo/tree/main/packages/quills-flutter
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  http: ^1.2.2
+  url_launcher: ^6.3.1
+  webview_flutter: ^4.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

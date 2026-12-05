@@ -150,6 +150,139 @@ public struct Roadmap: Sendable, Equatable {
   public let shipped: [Post]
 }
 
+// MARK: Support Agent & Conversations
+
+public struct SupportMessageAuthor: Codable, Sendable, Equatable {
+  public let name: String?
+  public let avatarUrl: String?
+}
+
+public struct SupportMessageEmbed: Codable, Sendable, Equatable {
+  public let kind: String
+  public let id: String
+}
+
+public struct SupportMessageAttachment: Codable, Sendable, Equatable {
+  public let fileId: String?
+  public let name: String
+  public let contentType: String
+  public let size: Int
+}
+
+public struct SupportFeedbackCard: Codable, Sendable, Equatable {
+  public let title: String
+  public let body: String
+  public let status: String
+  public let postId: String?
+}
+
+public struct MessageCitation: Codable, Sendable, Equatable {
+  public let title: String
+  public let url: String
+  public let sourceType: String
+}
+
+public struct SupportMessage: Codable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let conversationId: String
+  public let fromVisitor: Bool
+  public let senderType: String
+  public let author: SupportMessageAuthor?
+  public let content: String
+  public let embeds: [SupportMessageEmbed]
+  public let attachments: [SupportMessageAttachment]
+  public let createdAt: Date
+  public let editedAt: Date?
+  public let fromAssistant: Bool
+  public let feedbackCard: SupportFeedbackCard?
+  public let citations: [MessageCitation]
+}
+
+public struct SupportMessagePage: Codable, Sendable, Equatable {
+  public let items: [SupportMessage]
+  public let nextCursor: String?
+  public let hasMore: Bool?
+}
+
+public struct SupportConversation: Codable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let status: String
+  public let customerStatus: String?
+  public let isReadOnly: Bool
+  public let subject: String?
+  public let preview: String?
+  public let lastMessageAt: Date
+  public let createdAt: Date
+  public let updatedAt: Date?
+  public let solutionOfferedAt: Date?
+  public let unreadCount: Int
+  public let csatRating: Int?
+  public let csatSubmittedAt: Date?
+}
+
+public struct SupportConversationPage: Codable, Sendable, Equatable {
+  public let items: [SupportConversation]
+  public let nextCursor: String?
+  public let hasMore: Bool?
+}
+
+public struct SentMessageResult: Codable, Sendable, Equatable {
+  public let message: SupportMessage
+  public let conversation: SupportConversation
+  public let replayed: Bool
+}
+
+public struct HandoffResult: Codable, Sendable, Equatable {
+  public let handedOff: Bool
+  public let message: SupportMessage
+}
+
+public struct MarkReadResult: Codable, Sendable, Equatable {
+  public let unreadCount: Int
+}
+
+public struct KbAskCitation: Codable, Sendable, Equatable {
+  public let type: String
+  public let id: String
+  public let title: String
+}
+
+public struct KbAskOutput: Codable, Sendable, Equatable {
+  public let text: String?
+  public let citations: [KbAskCitation]
+}
+
+public struct KbAskRun: Codable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let kind: String
+  public let status: String
+  public let output: KbAskOutput?
+  public let error: String?
+  public let createdAt: Date
+  public let finishedAt: Date?
+}
+
+public struct TeamPresence: Codable, Sendable, Equatable {
+  public let agentsOnline: Bool
+  public let withinOfficeHours: Bool
+}
+
+public struct PresenceHeartbeatResult: Codable, Sendable, Equatable {
+  public let ok: Bool
+  public let teamOnline: Bool
+}
+
+public struct CsatResult: Codable, Sendable, Equatable {
+  public let csatRating: Int
+  public let csatSubmittedAt: Date?
+}
+
+struct ChallengeResponse: Decodable {
+  let provider: String
+  let token: String?
+  let difficulty: Int?
+}
+
 struct SessionResponse: Decodable {
   let sessionToken: String
   let user: QuillsUser?

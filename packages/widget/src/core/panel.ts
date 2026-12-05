@@ -1,6 +1,7 @@
 import { ensureStyles, svgIcon } from "./style.js";
 import { X } from "../icons/phosphor.js";
 import { launcherCopy } from "./launcher-copy.js";
+import type { WidgetMode, WidgetTabKey, WidgetViewName } from "./options.js";
 
 export interface PanelOptions {
   /** Widget URL — e.g. "https://kaneo.acme.com/api/quills-public/acme/widget". */
@@ -9,6 +10,9 @@ export interface PanelOptions {
   defaultBoard?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
+  mode?: WidgetMode;
+  initialView?: WidgetViewName;
+  tabs?: Partial<Record<WidgetTabKey, boolean>>;
   showCloseButton?: boolean;
   locale?: string;
   /** Renders the panel inside this element, always open, instead of floating. */
@@ -42,6 +46,13 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   if (opts.defaultBoard) params.set("board", opts.defaultBoard);
   for (const b of opts.allowedBoards ?? []) params.append("boardScope", b);
   for (const c of opts.changelogCategories ?? []) params.append("category", c);
+  if (opts.mode === "support") params.set("mode", "support");
+  if (opts.initialView) params.set("view", opts.initialView);
+  if (opts.tabs) {
+    for (const [k, v] of Object.entries(opts.tabs)) {
+      if (v === false) params.append("hideTab", k);
+    }
+  }
   if (opts.showCloseButton) params.set("showClose", "1");
   if (opts.container) params.set("inline", "1");
   if (opts.locale) params.set("locale", opts.locale);

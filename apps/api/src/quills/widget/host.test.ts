@@ -56,14 +56,16 @@ describe("widget host page and bundles", () => {
   );
   afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
-  it("serves the iframe page with a strict policy that any web origin may frame", async () => {
+  it("serves the iframe page with a strict policy that web and desktop/mobile app schemes may frame", async () => {
     const res = await app.request("/quills-public/acme/widget");
     expect(res.status).toBe(200);
     const policy = res.headers.get("content-security-policy")!;
     expect(policy).toContain("default-src 'none'");
     expect(policy).toContain("script-src 'self'");
     expect(policy).toContain("connect-src 'self'");
-    expect(policy).toContain("frame-ancestors http: https:");
+    expect(policy).toContain(
+      "frame-ancestors http: https: tauri: capacitor: ionic: app: wails:",
+    );
     expect(policy).not.toContain("unsafe");
     expect(res.headers.get("cache-control")).toBe("no-cache");
     expect(res.headers.get("cross-origin-resource-policy")).toBe(
@@ -74,6 +76,94 @@ describe("widget host page and bundles", () => {
     expect(html).toMatch(/href="widget\/host\.css\?v=[0-9a-f]{16}"/);
     // The page carries nothing from the request: the browser reads the workspace from its URL.
     expect(html).not.toContain("acme");
+  });
+
+  it("handles cookie-free widget CORS preflights and honors workspace allowedOrigins", async () => {
+    const openPreflight = await app.request(
+      "/quills-public/acme/widget/conversations",
+      {
+        method: "OPTIONS",
+        headers: { origin: "tauri://localhost" },
+      },
+    );
+    expect(openPreflight.status).toBe(204);
+    expect(openPreflight.headers.get("access-control-allow-origin")).toBe("*");
+    expect(
+      openPreflight.headers.get("access-control-allow-credentials"),
+    ).toBeNull();
+    expect(openPreflight.headers.get("access-control-allow-headers")).toContain(
+      "Authorization",
+    );
+
+    const locked = new Hono().route(
+      "/quills-public",
+      widgetHost(
+        () => dist,
+        async () => ["tauri://localhost", "https://app.acme.test"],
+      ),
+    );
+    const lockedPage = await locked.request("/quills-public/acme/widget");
+    expect(lockedPage.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'self' tauri://localhost https://app.acme.test",
+    );
+    const allowedPreflight = await locked.request(
+      "/quills-public/acme/widget/conversations",
+      {
+        method: "OPTIONS",
+        headers: { origin: "tauri://localhost" },
+      },
+    );
+    expect(allowedPreflight.status).toBe(204);
+    expect(allowedPreflight.headers.get("access-control-allow-origin")).toBe(
+      "tauri://localhost",
+    );
+    expect(allowedPreflight.headers.get("vary")).toContain("Origin");
+
+    const deniedPreflight = await locked.request(
+      "/quills-public/acme/widget/conversations",
+      {
+        method: "OPTIONS",
+        headers: { origin: "https://evil.example" },
+      },
+    );
+    expect(deniedPreflight.status).toBe(204);
+    expect(
+      deniedPreflight.headers.get("access-control-allow-origin"),
+    ).toBeNull();
+
+    const pathOriginPreflight = await locked.request(
+      "/quills-public/acme/widget/conversations",
+      {
+        method: "OPTIONS",
+        headers: { origin: "tauri://localhost/extra" },
+      },
+    );
+    expect(
+      pathOriginPreflight.headers.get("access-control-allow-origin"),
+    ).toBeNull();
+
+    const failingOrigins = new Hono().route(
+      "/quills-public",
+      widgetHost(
+        () => dist,
+        async () => {
+          throw new Error("transient db outage");
+        },
+      ),
+    );
+    const failedPage = await failingOrigins.request(
+      "/quills-public/acme/widget",
+    );
+    expect(failedPage.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'self';",
+    );
+    const failedPreflight = await failingOrigins.request(
+      "/quills-public/acme/widget/conversations",
+      { method: "OPTIONS", headers: { origin: "https://app.acme.test" } },
+    );
+    expect(
+      failedPreflight.headers.get("access-control-allow-origin"),
+    ).toBeNull();
   });
 
   it("caches a bundle for a year only under its current content version", async () => {

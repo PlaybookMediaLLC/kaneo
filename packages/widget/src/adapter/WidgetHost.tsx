@@ -84,6 +84,67 @@ function navigationFor(target: Target):
   }
 }
 
+interface StoredWidgetConfig {
+  tabs: Surfaces & { home?: boolean };
+  theme: { themeMode: "light" | "dark" | "user" };
+  replyTime?: Config["replyTime"];
+  home?: { greeting: string | null; subtitle: string | null };
+  ai?: boolean;
+  brandName?: string | null;
+  showPoweredBy?: boolean;
+}
+
+function resolveVisibleTabs(
+  tabs: StoredWidgetConfig["tabs"],
+  supportOnly: boolean,
+  hidden: Set<string>,
+): Record<WidgetTab, boolean> {
+  const { feedback, changelog, help, messenger, home } = tabs;
+  return {
+    home: !supportOnly && home !== false && !hidden.has("home"),
+    messages: messenger && !hidden.has("messages"),
+    help: help && !hidden.has("help"),
+    feedback: !supportOnly && feedback && !hidden.has("feedback"),
+    updates: !supportOnly && changelog && !hidden.has("updates"),
+  };
+}
+
+function buildResolvedConfig(
+  stored: StoredWidgetConfig,
+  pollIntervalMs: number,
+  params: URLSearchParams,
+): { config: Config; initialView: string | null } {
+  const supportOnly = params.get("mode") === "support";
+  const on = resolveVisibleTabs(
+    stored.tabs,
+    supportOnly,
+    new Set(params.getAll("hideTab")),
+  );
+  const mode = stored.theme.themeMode;
+  return {
+    config: {
+      theme: mode === "user" ? "auto" : mode,
+      replyTime: stored.replyTime ?? null,
+      greeting: {
+        title: stored.home?.greeting ?? null,
+        subtitle: stored.home?.subtitle ?? null,
+      },
+      surfaces: {
+        feedback: on.feedback,
+        changelog: on.updates,
+        help: on.help,
+        messenger: on.messages,
+      },
+      tabs: (Object.keys(on) as WidgetTab[]).filter((tab) => on[tab]),
+      pollIntervalMs: Math.max(5000, pollIntervalMs),
+      ai: stored.ai === true,
+      brandName: stored.brandName ?? null,
+      showPoweredBy: stored.showPoweredBy !== false,
+    },
+    initialView: params.get("view") ?? (supportOnly ? "chat" : null),
+  };
+}
+
 /**
  * The page inside the SDK's iframe: one workspace's widget over the real API, connected to the
  * host page through the existing quackback:* protocol.
@@ -143,47 +204,28 @@ export function WidgetHost({
     setConfig(null);
     try {
       const [{ config: stored }, capabilities] = await Promise.all([
-        api.request<{
-          config: {
-            tabs: Surfaces & { home?: boolean };
-            theme: { themeMode: "light" | "dark" | "user" };
-            // Missing from an older API.
-            replyTime?: Config["replyTime"];
-            home?: { greeting: string | null; subtitle: string | null };
-            ai?: boolean;
-            brandName?: string | null;
-            showPoweredBy?: boolean;
-          } | null;
-        }>("GET", "/widget/config.json"),
+        api.request<{ config: StoredWidgetConfig | null }>(
+          "GET",
+          "/widget/config.json",
+        ),
         api.request<{ chat: { pollIntervalMs: number } }>(
           "GET",
           "/widget/capabilities",
         ),
       ]);
       if (!stored) return setConfig("off");
-      const { feedback, changelog, help, messenger, home } = stored.tabs;
-      const mode = stored.theme.themeMode;
-      const on: Record<WidgetTab, boolean> = {
-        home: home !== false,
-        messages: messenger,
-        help,
-        feedback,
-        updates: changelog,
-      };
-      setConfig({
-        theme: mode === "user" ? "auto" : mode,
-        replyTime: stored.replyTime ?? null,
-        greeting: {
-          title: stored.home?.greeting ?? null,
-          subtitle: stored.home?.subtitle ?? null,
-        },
-        surfaces: { feedback, changelog, help, messenger },
-        tabs: (Object.keys(on) as WidgetTab[]).filter((tab) => on[tab]),
-        pollIntervalMs: Math.max(5000, capabilities.chat.pollIntervalMs),
-        ai: stored.ai === true,
-        brandName: stored.brandName ?? null,
-        showPoweredBy: stored.showPoweredBy !== false,
-      });
+      const resolved = buildResolvedConfig(
+        stored,
+        capabilities.chat.pollIntervalMs,
+        params,
+      );
+      setConfig(resolved.config);
+      if (resolved.initialView) {
+        const initialNav = navigationFor({
+          view: resolved.initialView as Target["view"],
+        });
+        if (initialNav) setPending((prev) => prev ?? initialNav);
+      }
     } catch (error) {
       setConfig(
         error instanceof ApiError && error.status === 404 ? "off" : "error",

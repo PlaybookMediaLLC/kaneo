@@ -18,6 +18,27 @@ final class QuillsWidgetPageTests: XCTestCase {
       ))
     XCTAssertTrue(html.contains("window.webkit.messageHandlers.quills"))
     XCTAssertTrue(html.contains(#""unread""#))
+    XCTAssertTrue(html.contains(#""agent:handoff""#))
+    XCTAssertTrue(html.contains(#""conversation:started""#))
+  }
+
+  func testSupportsModeTabsAndNativeControlScripts() throws {
+    let supportConfig = try QuillsConfiguration(
+      instanceURL: URL(string: "https://projects.example.test")!,
+      workspace: "acme",
+      baseURL: URL(string: "https://support.acme.test/widget")!,
+      mode: .support,
+      initialDestination: .chat)
+    let html = QuillsWidgetPage.html(configuration: supportConfig, theme: "auto")
+    XCTAssertTrue(html.contains(#"<script src="https://support.acme.test/widget/sdk.js">"#))
+    XCTAssertTrue(html.contains(#""mode":"support""#))
+    XCTAssertTrue(html.contains(#""initialView":"chat""#))
+    XCTAssertEqual(
+      QuillsWidgetPage.setThemeScript("dark"),
+      #"window.quillsNative && window.quillsNative.setTheme("dark");"#)
+    XCTAssertEqual(
+      QuillsWidgetPage.logoutScript(clearConversationData: true),
+      "window.quillsNative && window.quillsNative.logout(true);")
   }
 
   func testScriptsEscapeWhatCouldCloseTheScript() {
@@ -54,6 +75,9 @@ final class QuillsDestinationTests: XCTestCase {
       QuillsDestination.newPost(title: "Export", body: nil, board: "ideas").openOptions,
       ["view": "new-post", "title": "Export", "board": "ideas"])
     XCTAssertEqual(QuillsDestination.help(query: "csv").openOptions, ["view": "help", "query": "csv"])
+    XCTAssertEqual(
+      QuillsDestination.conversation(id: "conversation_42").openOptions,
+      ["conversationId": "conversation_42"])
   }
 
   func testReadsDeepLinks() {
@@ -61,6 +85,9 @@ final class QuillsDestinationTests: XCTestCase {
       QuillsDestination(url: URL(string: link)!)
     }
     XCTAssertEqual(destination("myapp://feedback?quills_post=post_1"), .post(id: "post_1"))
+    XCTAssertEqual(
+      destination("myapp://support?quills_conversation=conversation_42"),
+      .conversation(id: "conversation_42"))
     XCTAssertEqual(
       destination("https://app.example.test/open?quills_entry=changelog_9"),
       .changelog(entryId: "changelog_9"))

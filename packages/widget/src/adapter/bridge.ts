@@ -64,6 +64,54 @@ const openSchema = z.object({
   category: z.optional(text(200)),
 });
 
+const PARENT_DECODERS: Record<string, (data: unknown) => ParentMessage | null> =
+  {
+    "quackback:identify": (data) => {
+      const parsed = identitySchema.safeParse(data);
+      return {
+        type: "identify",
+        identity:
+          data === null ? null : parsed.success ? parsed.data : "invalid",
+      };
+    },
+    "quackback:logout": (data) => ({
+      type: "logout",
+      clearConversationData: clearsConversationData(data),
+    }),
+    "quackback:open": (data) => {
+      // A bad target still opens the panel; only the deep link is dropped (fail closed).
+      const parsed = openSchema.safeParse(data ?? {});
+      return { type: "open", target: parsed.success ? parsed.data : {} };
+    },
+    "quackback:locale": (data) =>
+      typeof data === "string"
+        ? { type: "locale", locale: data.slice(0, 35) }
+        : null,
+    "quackback:theme": (data) =>
+      data === "auto" || data === "light" || data === "dark"
+        ? { type: "theme", theme: data }
+        : null,
+    "quackback:metadata": (data) => ({
+      type: "metadata",
+      metadata: metadataOf(data),
+    }),
+    "quackback:capture-result": (data) => {
+      const { id, image } = (data ?? {}) as { id?: unknown; image?: unknown };
+      return typeof id === "string"
+        ? { type: "capture", id, image: image instanceof Blob ? image : null }
+        : null;
+    },
+  };
+
+function decodeParentMessage(
+  type: unknown,
+  data: unknown,
+): ParentMessage | null {
+  if (typeof type !== "string") return null;
+  const decoder = PARENT_DECODERS[type];
+  return decoder ? decoder(data) : null;
+}
+
 /**
  * The iframe side of the quackback:* protocol. Only the parent window may talk to the widget,
  * and its first message fixes the host origin; replies go to that origin only. The ready
@@ -73,45 +121,19 @@ export function createParentBridge(
   onMessage: (message: ParentMessage) => void,
 ) {
   let origin: string | null = null;
+  let port: MessagePort | null = null;
   const listener = (event: MessageEvent) => {
     if (window.parent === window || event.source !== window.parent) return;
     if (origin === null) origin = event.origin;
     else if (event.origin !== origin) return;
     const { type, data } = (event.data ?? {}) as Envelope;
-    if (type === "quackback:identify") {
-      const parsed = identitySchema.safeParse(data);
-      onMessage({
-        type: "identify",
-        identity:
-          data === null ? null : parsed.success ? parsed.data : "invalid",
-      });
-    } else if (type === "quackback:logout") {
-      onMessage({
-        type: "logout",
-        clearConversationData: clearsConversationData(data),
-      });
-    } else if (type === "quackback:open") {
-      // A bad target still opens the panel; only the deep link is dropped (fail closed).
-      const parsed = openSchema.safeParse(data ?? {});
-      onMessage({ type: "open", target: parsed.success ? parsed.data : {} });
-    } else if (type === "quackback:locale" && typeof data === "string")
-      onMessage({ type: "locale", locale: data.slice(0, 35) });
-    else if (
-      type === "quackback:theme" &&
-      (data === "auto" || data === "light" || data === "dark")
-    )
-      onMessage({ type: "theme", theme: data });
-    else if (type === "quackback:metadata")
-      onMessage({ type: "metadata", metadata: metadataOf(data) });
-    else if (type === "quackback:capture-result") {
-      const { id, image } = (data ?? {}) as { id?: unknown; image?: unknown };
-      if (typeof id === "string")
-        onMessage({
-          type: "capture",
-          id,
-          image: image instanceof Blob ? image : null,
-        });
+    if (type === "quackback:connect" && event.ports?.[0]) {
+      port?.close();
+      port = event.ports[0];
+      return;
     }
+    const decoded = decodeParentMessage(type, data);
+    if (decoded) onMessage(decoded);
   };
   window.addEventListener("message", listener);
   return {
@@ -120,10 +142,20 @@ export function createParentBridge(
         window.parent.postMessage({ type: "quackback:ready" }, "*");
     },
     post(message: OutboundMessage) {
-      if (origin !== null) window.parent.postMessage(message, origin);
+      if (port) {
+        port.postMessage(message);
+        return;
+      }
+      if (origin !== null && origin !== "null") {
+        window.parent.postMessage(message, origin);
+      }
     },
     dispose() {
       window.removeEventListener("message", listener);
+      if (port) {
+        port.close();
+        port = null;
+      }
     },
   };
 }

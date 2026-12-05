@@ -1,0 +1,42 @@
+{
+  "name": "@quills/react-native",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Official React Native & Expo SDK for the Quills AI Support Agent and feedback widget.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --clean --external react --external react-native --external react-native-webview && tsc --emitDeclarationOnly",
+    "test": "vp test run --config vitest.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19",
+    "react-native": ">=0.73",
+    "react-native-webview": ">=13"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "react-native": { "optional": true },
+    "react-native-webview": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "^19.3.0",
+    "tsup": "^9.0.0",
+    "vite-plus": "catalog:"
+  }
+}

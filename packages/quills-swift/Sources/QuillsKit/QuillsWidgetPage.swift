@@ -1,24 +1,43 @@
 import Foundation
 
-/// The page that the iOS widget sheet loads in its web view: the web SDK (`widget/sdk.js`),
-/// rendered inline and always open, with a bridge to the app. The page posts each SDK event to the
-/// `quills` script message handler as a JSON string `{"type": …, "payload": …}`, and the app calls
-/// `window.quillsNative.identify(token)`, `.open(options)` and `.logout()`. Load it with the
-/// instance URL as the base URL, so the page and the widget share an origin.
+/// The page that the Apple widget sheet loads in its `WKWebView`: the web SDK (`widget/sdk.js`),
+/// rendered inline and always open, with a bridge to the native app. The page posts each SDK event
+/// to the `quills` script message handler as a JSON string `{"type": …, "payload": …}`, and the app
+/// calls `window.quillsNative.identify(token)`, `.open(options)`, `.setTheme(theme)`,
+/// `.setLocale(locale)`, `.metadata(patch)`, and `.logout(clearConversationData)`.
 public enum QuillsWidgetPage {
   /// The `WKScriptMessageHandler` name.
   public static let messageHandler = "quills"
 
-  /// The SDK events forwarded to the app.
+  /// The SDK events forwarded to the native app.
   public static let events = [
-    "ready", "open", "close", "identify", "unread", "post:created", "vote", "comment:created",
-    "announcement", "error",
+    "ready", "open", "close", "identify", "unread", "presence", "statechange",
+    "email-submitted", "conversation:started", "message:sent", "agent:handoff",
+    "post:created", "vote", "comment:created", "announcement", "error",
   ]
 
   public static func html(configuration: QuillsConfiguration, theme: String? = nil) -> String {
     var initOptions: [String: Any] = ["container": "#quills", "announcements": "none"]
-    initOptions["locale"] = configuration.locale
-    initOptions["theme"] = theme
+    if let baseURL = configuration.baseURL {
+      initOptions["baseUrl"] = baseURL.absoluteString.replacingOccurrences(
+        of: "/+$", with: "", options: .regularExpression)
+    }
+    if let locale = configuration.locale { initOptions["locale"] = locale }
+    if let theme { initOptions["theme"] = theme }
+    if let mode = configuration.mode { initOptions["mode"] = mode.rawValue }
+    if let tabs = configuration.tabs, !tabs.isEmpty {
+      initOptions["tabs"] = Dictionary(uniqueKeysWithValues: tabs.map { ($0.key.rawValue, $0.value) })
+    }
+    if let boards = configuration.allowedBoards, !boards.isEmpty {
+      initOptions["allowedBoards"] = boards
+    }
+    if let categories = configuration.changelogCategories, !categories.isEmpty {
+      initOptions["changelogCategories"] = categories
+    }
+    if let email = configuration.fallbackEmail { initOptions["fallbackEmail"] = email }
+    if let initialView = configuration.initialDestination?.openOptions["view"] {
+      initOptions["initialView"] = initialView
+    }
     return """
       <!doctype html>
       <html><head><meta charset="utf-8">
@@ -39,7 +58,13 @@ public enum QuillsWidgetPage {
         window.quillsNative = {
           identify: function (token) { window.Quills("identify", token ? { ssoToken: token } : undefined); },
           open: function (options) { window.Quills("open", options); },
-          logout: function () { window.Quills("logout"); }
+          setTheme: function (value) { window.Quills("setTheme", value); },
+          setLocale: function (value) { window.Quills("setLocale", value); },
+          metadata: function (patch) { window.Quills("metadata", patch); },
+          logout: function (clearData) {
+            if (clearData) window.Quills("destroy", { clearConversationData: true });
+            else window.Quills("logout");
+          }
         };
         window.Quills("init", \(json(initOptions)));
       })();
@@ -56,6 +81,26 @@ public enum QuillsWidgetPage {
   /// anonymous with nil.
   public static func identifyScript(token: String?) -> String {
     "window.quillsNative && window.quillsNative.identify(\(token.map { json($0) } ?? "null"));"
+  }
+
+  /// A JavaScript call that updates the widget theme live (`auto`, `light`, or `dark`).
+  public static func setThemeScript(_ theme: String) -> String {
+    "window.quillsNative && window.quillsNative.setTheme(\(json(theme)));"
+  }
+
+  /// A JavaScript call that updates the widget locale live.
+  public static func setLocaleScript(_ locale: String) -> String {
+    "window.quillsNative && window.quillsNative.setLocale(\(json(locale)));"
+  }
+
+  /// A JavaScript call that merges metadata context keys into the widget.
+  public static func metadataScript(_ metadata: [String: String]) -> String {
+    "window.quillsNative && window.quillsNative.metadata(\(json(metadata)));"
+  }
+
+  /// A JavaScript call that signs out and revokes the widget session.
+  public static func logoutScript(clearConversationData: Bool = false) -> String {
+    "window.quillsNative && window.quillsNative.logout(\(clearConversationData ? "true" : "false"));"
   }
 
   /// One message from the page's bridge, decoded.

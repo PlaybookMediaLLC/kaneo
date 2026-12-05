@@ -11,6 +11,8 @@ public enum QuillsDestination: Equatable, Sendable {
   case article(id: String)
   /// The messenger, or a new message filled in with `body`.
   case messages(body: String? = nil)
+  /// Direct deep link into a specific support conversation thread.
+  case conversation(id: String)
   case chat
   case tickets
   /// The identified visitor's activity.
@@ -28,6 +30,7 @@ public enum QuillsDestination: Equatable, Sendable {
       return compact(["view": "help", "query": query, "category": category])
     case let .article(id): return ["articleId": id]
     case let .messages(body): return compact(["view": "messages", "body": body])
+    case let .conversation(id): return ["conversationId": id]
     case .chat: return ["view": "chat"]
     case .tickets: return ["view": "tickets"]
     case .notifications: return ["view": "notifications"]
@@ -35,9 +38,9 @@ public enum QuillsDestination: Equatable, Sendable {
   }
 
   /// Reads a destination from a deep link's query, for example from a push notification or a
-  /// universal link: `quills_post=post_…`, `quills_entry=changelog_…`, `quills_article=…` or
-  /// `quills_view=home|new-post|changelog|help|messages|chat|tickets|notifications`. Nil when the
-  /// link names none.
+  /// universal link: `quills_post=post_…`, `quills_entry=changelog_…`, `quills_article=…`,
+  /// `quills_conversation=conversation_…`, or
+  /// `quills_view=home|new-post|changelog|help|messages|chat|tickets|notifications`.
   public init?(url: URL) {
     guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
     else { return nil }
@@ -50,6 +53,8 @@ public enum QuillsDestination: Equatable, Sendable {
       self = .article(id: id)
     } else if let id = value("quills_entry") {
       self = .changelog(entryId: id)
+    } else if let id = value("quills_conversation") {
+      self = .conversation(id: id)
     } else {
       switch value("quills_view") {
       case "home": self = .home

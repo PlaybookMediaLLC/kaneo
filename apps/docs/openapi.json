@@ -91600,7 +91600,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 253,
-                      "description": "An http(s) origin, or a wildcard origin for every subdomain, with no path",
+                      "description": "An http(s) origin, a wildcard http(s) subdomain origin, or an exact desktop/mobile custom app origin (such as tauri://localhost or capacitor://localhost), with no path",
                       "example": "https://*.example.com"
                     },
                     "maxItems": 50,

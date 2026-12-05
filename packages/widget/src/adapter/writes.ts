@@ -11,7 +11,11 @@ import {
 // The widget's writes, as the API takes them. Idempotency keys go in the body: the routes read
 // no Idempotency-Key header (support/customer/ROUTES.md, portal/feedback/ROUTES.md).
 
-export type Sent = { conversation: ApiConversation; message: ApiMessage };
+export type Sent = {
+  conversation: ApiConversation;
+  message: ApiMessage;
+  replayed?: boolean;
+};
 const id = encodeURIComponent;
 const queryString = (
   values: Record<string, string | number | readonly string[] | undefined>,

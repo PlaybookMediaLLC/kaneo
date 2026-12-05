@@ -30,31 +30,54 @@ export interface Bridge {
   dispose(): void;
 }
 
+function openPort(
+  frame: Window,
+  origin: string,
+  dispatch: (raw: unknown) => void,
+): MessagePort | null {
+  if (typeof MessageChannel !== "function") return null;
+  const channel = new MessageChannel();
+  channel.port1.onmessage = (e: MessageEvent) => dispatch(e.data);
+  try {
+    frame.postMessage({ type: "quackback:connect" }, origin, [channel.port2]);
+    return channel.port1;
+  } catch {
+    channel.port1.close();
+    channel.port2.close();
+    return null;
+  }
+}
+
 export function createBridge(opts: BridgeOptions): Bridge {
   const handlers = new Set<(msg: OutboundMessage) => void>();
+  let port: MessagePort | null = null;
 
-  const listener = (event: MessageEvent) => {
-    if (event.origin !== opts.origin) return;
-    const frame = opts.getIframe()?.contentWindow;
-    if (!frame || event.source !== frame) return;
-    const parsed = outboundMessageSchema.safeParse(event.data);
+  const dispatch = (raw: unknown) => {
+    const parsed = outboundMessageSchema.safeParse(raw);
     if (!parsed.success) return;
-    const msg = parsed.data;
     for (const h of handlers) {
       try {
-        h(msg);
+        h(parsed.data);
       } catch {
         /* swallow */
       }
     }
   };
+
+  const listener = (event: MessageEvent) => {
+    if (event.origin !== opts.origin) return;
+    const frame = opts.getIframe()?.contentWindow;
+    if (!frame || event.source !== frame) return;
+    const raw = event.data as { type?: unknown } | null;
+    if (!port && raw?.type === "quackback:ready")
+      port = openPort(frame, opts.origin, dispatch);
+    dispatch(event.data);
+  };
   window.addEventListener("message", listener);
 
   return {
     send(type, data) {
-      const iframe = opts.getIframe();
-      if (!iframe?.contentWindow) return;
-      iframe.contentWindow.postMessage({ type, data }, opts.origin);
+      opts.getIframe()?.contentWindow?.postMessage({ type, data }, opts.origin);
     },
     onMessage(handler) {
       handlers.add(handler);
@@ -64,6 +87,11 @@ export function createBridge(opts: BridgeOptions): Bridge {
     },
     dispose() {
       window.removeEventListener("message", listener);
+      if (port) {
+        port.onmessage = null;
+        port.close();
+        port = null;
+      }
       handlers.clear();
     },
   };

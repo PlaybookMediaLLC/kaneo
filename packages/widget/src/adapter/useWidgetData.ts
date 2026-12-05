@@ -38,7 +38,15 @@ import type {
 } from "../ui/types.js";
 
 export interface HostEvents {
-  event<K extends "post:created" | "vote" | "comment:created">(
+  event<
+    K extends
+      | "post:created"
+      | "vote"
+      | "comment:created"
+      | "conversation:started"
+      | "message:sent"
+      | "agent:handoff",
+  >(
     name: K,
     payload: EventMap[K],
   ): void;
@@ -663,36 +671,50 @@ export function useWidgetData({
     ...(available.messenger && {
       // ponytail: SubmissionOptions.articleId is dropped; the API has no article context field.
       onSendMessage: (body: string, options: SubmissionOptions) =>
-        run(async (signal) =>
-          sent(
+        run(async (signal) => {
+          const result = await send.startConversation(
+            body,
+            options.idempotencyKey,
             signal,
-            await send.startConversation(
-              body,
-              options.idempotencyKey,
-              signal,
-              postMetadata(page.current, navigator.userAgent),
-              await uploadFiles(options, signal),
-            ),
-          ),
-        ),
+            postMetadata(page.current, navigator.userAgent),
+            await uploadFiles(options, signal),
+          );
+          const id = sent(signal, result);
+          if (!result.replayed) {
+            events.current.event("conversation:started", {
+              conversationId: result.conversation.id,
+              messageId: result.message.id,
+            });
+            events.current.event("message:sent", {
+              conversationId: result.conversation.id,
+              messageId: result.message.id,
+            });
+          }
+          return id;
+        }),
       onReplyMessage: (
         conversationId: string,
         body: string,
         options: SubmissionOptions,
       ) =>
-        run(async (signal) =>
-          sent(
+        run(async (signal) => {
+          const result = await send.reply(
+            conversationId,
+            body,
+            options.idempotencyKey,
             signal,
-            await send.reply(
+            postMetadata(page.current, navigator.userAgent),
+            await uploadFiles(options, signal),
+          );
+          const id = sent(signal, result);
+          if (!result.replayed) {
+            events.current.event("message:sent", {
               conversationId,
-              body,
-              options.idempotencyKey,
-              signal,
-              postMetadata(page.current, navigator.userAgent),
-              await uploadFiles(options, signal),
-            ),
-          ),
-        ),
+              messageId: result.message.id,
+            });
+          }
+          return id;
+        }),
       onOpenFile: (conversationId: string, fileId: string) =>
         run((signal) => send.fileUrl(conversationId, fileId, signal)),
       ...(available.feedback &&
@@ -761,6 +783,10 @@ export function useWidgetData({
                 : item,
             ),
           }));
+          events.current.event("agent:handoff", {
+            conversationId,
+            messageId: result.message.id,
+          });
         }),
       onReadConversation: (conversationId: string, throughMessageId: string) =>
         run(async (signal) => {

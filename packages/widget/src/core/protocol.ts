@@ -1,24 +1,24 @@
 // Zero-dependency iframe boundary validators for the host facade (#316).
 
+import {
+  isRec,
+  isStr,
+  WIDGET_TAB_KEYS,
+  WIDGET_VIEWS,
+  type WidgetMode,
+  type WidgetTabKey,
+  type WidgetViewName,
+} from "./options.js";
+
+export { WIDGET_VIEWS, WIDGET_TAB_KEYS };
+export type { WidgetViewName, WidgetTabKey, WidgetMode };
+
 export interface WidgetUser {
   id: string;
   name: string;
   email: string;
   avatarUrl?: string | null;
 }
-
-export const WIDGET_VIEWS = [
-  "home",
-  "new-post",
-  "changelog",
-  "help",
-  "chat",
-  "messages",
-  "tickets",
-  "notifications",
-] as const;
-
-export type WidgetViewName = (typeof WIDGET_VIEWS)[number];
 
 export interface IdentifyWarning {
   code: string;
@@ -59,6 +59,9 @@ export interface EventMap {
     warnings?: IdentifyWarning[];
   };
   "email-submitted": { email: string };
+  "conversation:started": { conversationId: string; messageId: string };
+  "message:sent": { conversationId: string; messageId: string };
+  "agent:handoff": { conversationId: string; messageId: string };
   unread: { count: number };
   presence: { online: boolean; withinOfficeHours: boolean };
   statechange: {
@@ -86,6 +89,9 @@ type EventMessage = {
       | "comment:created"
       | "identify"
       | "email-submitted"
+      | "conversation:started"
+      | "message:sent"
+      | "agent:handoff"
       | "unread"
       | "presence"
   ]: {
@@ -102,6 +108,9 @@ type EventMessage = {
   | "comment:created"
   | "identify"
   | "email-submitted"
+  | "conversation:started"
+  | "message:sent"
+  | "agent:handoff"
   | "unread"
   | "presence"];
 
@@ -128,8 +137,6 @@ export type OutboundMessage =
     }
   | { type: "quackback:capture"; id: string }
   | EventMessage;
-
-import { isRec, isStr } from "./options.js";
 
 const VIEWS = new Set<string>(WIDGET_VIEWS);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -264,6 +271,12 @@ function parseEventPayload(name: string, p: unknown): unknown {
     }
     case "email-submitted":
       return isStr(p.email) ? { email: p.email } : null;
+    case "conversation:started":
+    case "message:sent":
+    case "agent:handoff":
+      return isStr(p.conversationId) && isStr(p.messageId)
+        ? { conversationId: p.conversationId, messageId: p.messageId }
+        : null;
     case "unread":
       return isCount(p.count) ? { count: p.count } : null;
     case "presence":

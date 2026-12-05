@@ -1,8 +1,8 @@
 {
   "name": "@quills/widget",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "license": "MIT",
-  "description": "Official SDK for the Albus feedback widget. Embed Albus in your app.",
+  "description": "Official SDK for the Quills AI support agent & feedback widget. Embed in Next.js, Vite, React, Vue, Svelte, Solid, Astro, Angular, Tauri, Electron, and plain HTML.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -10,26 +10,72 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "development": "./src/index.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
-      "development": "./src/react/index.ts",
       "import": "./dist/react/index.js",
       "require": "./dist/react/index.cjs"
     },
+    "./next": {
+      "types": "./dist/next/index.d.ts",
+      "import": "./dist/next/index.js",
+      "require": "./dist/next/index.cjs"
+    },
+    "./next/server": {
+      "types": "./dist/next/server.d.ts",
+      "import": "./dist/next/server.js",
+      "require": "./dist/next/server.cjs"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite/index.js",
+      "require": "./dist/vite/index.cjs"
+    },
+    "./tauri": {
+      "types": "./dist/tauri/index.d.ts",
+      "import": "./dist/tauri/index.js",
+      "require": "./dist/tauri/index.cjs"
+    },
+    "./electron": {
+      "types": "./dist/electron/index.d.ts",
+      "import": "./dist/electron/index.js",
+      "require": "./dist/electron/index.cjs"
+    },
+    "./element": {
+      "types": "./dist/element/index.d.ts",
+      "import": "./dist/element/index.js",
+      "require": "./dist/element/index.cjs"
+    },
+    "./vue": {
+      "types": "./dist/vue/index.d.ts",
+      "import": "./dist/vue/index.js",
+      "require": "./dist/vue/index.cjs"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "import": "./dist/svelte/index.js",
+      "require": "./dist/svelte/index.cjs"
+    },
+    "./solid": {
+      "types": "./dist/solid/index.d.ts",
+      "import": "./dist/solid/index.js",
+      "require": "./dist/solid/index.cjs"
+    },
     "./version": {
       "types": "./dist/version.d.ts",
-      "development": "./src/version.ts",
       "import": "./dist/version.js",
       "require": "./dist/version.cjs"
     },
     "./browser.js": "./dist/browser.js",
     "./ui": {
       "types": "./dist/ui/index.d.ts",
-      "development": "./src/ui/index.ts",
       "import": "./dist/ui/index.js",
       "require": "./dist/ui/index.cjs"
     },
@@ -37,7 +83,7 @@
   },
   "files": [
     "dist",
-    "src",
+    "src/ui/styles.css",
     "README.md",
     "LICENSE"
   ],
@@ -51,7 +97,7 @@
     "storybook:build": "storybook build"
   },
   "peerDependencies": {
-    "react": "^19"
+    "react": "^18.2.0 || ^19"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -69,7 +115,8 @@
     "react-dom": "^19.3.0",
     "storybook": "10.6.6",
     "tsup": "^9.0.0",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "^4.6.4"
   },
   "repository": {
     "type": "git",
@@ -78,14 +125,22 @@
   },
   "bugs": "https://github.com/PlaybookMediaLLC/kaneo/issues",
   "keywords": [
+    "kaneo",
     "quills",
+    "support-agent",
+    "ai-support",
     "feedback",
     "widget",
-    "customer-feedback",
-    "feature-requests"
+    "nextjs",
+    "vite",
+    "react",
+    "tauri",
+    "vue",
+    "svelte",
+    "solid",
+    "web-components"
   ],
   "dependencies": {
-    "html-to-image": "1.11.13",
-    "zod": "^4.6.4"
+    "html-to-image": "1.11.13"
   }
 }

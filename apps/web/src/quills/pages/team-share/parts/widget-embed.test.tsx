@@ -31,4 +31,36 @@ describe("WidgetEmbed", () => {
     expect(all).toContain('Quills("init"');
     expect(all).toContain("ssoToken");
   });
+
+  it("supports accessible tablist keyboard navigation across platforms", () => {
+    const view = renderComponent(
+      <WidgetEmbed
+        workspaceId="workspace_test_1"
+        slug="acme"
+        apiBase="https://kaneo.test/api"
+        canMintCode={false}
+      />,
+    );
+    const htmlTab = view.getByRole("tab", { name: /HTML/i });
+    const nextTab = view.getByRole("tab", { name: "Next.js" });
+    expect(htmlTab).toHaveAttribute("aria-selected", "true");
+    expect(htmlTab).toHaveAttribute("tabindex", "0");
+    expect(nextTab).toHaveAttribute("aria-selected", "false");
+    expect(nextTab).toHaveAttribute("tabindex", "-1");
+    expect(view.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      "widget-platform-tab-html",
+    );
+
+    fireEvent.keyDown(htmlTab, { key: "ArrowRight" });
+    expect(nextTab).toHaveAttribute("aria-selected", "true");
+    expect(nextTab).toHaveAttribute("tabindex", "0");
+    expect(view.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      "widget-platform-tab-nextjs",
+    );
+    expect(view.getByRole("tabpanel")).toHaveTextContent(
+      "@quills/widget/next/server",
+    );
+  });
 });
