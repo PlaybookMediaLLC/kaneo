@@ -223,7 +223,7 @@
         if url.scheme == "https" || url.scheme == "http" {
           present(SFSafariViewController(url: url), animated: true)
         } else if url.scheme == "mailto" {
-          UIApplication.shared.open(url)
+          _ = await UIApplication.shared.open(url)
         }
         return .cancel
       }
