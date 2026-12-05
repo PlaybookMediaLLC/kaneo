@@ -4,13 +4,13 @@
   import UIKit
   import WebKit
 
-  /// The widget as a sheet: the web widget in a web view, identified as your signed-in user.
+  /// The widget as a sheet or embedded view controller for iOS (UIKit + WebKit).
   ///
   /// ```swift
   /// let widget = QuillsWidgetViewController(
   ///   configuration: configuration,
   ///   identityToken: { try await backend.quillsIdentityToken() })
-  /// widget.open(.changelog())
+  /// widget.open(.chat)
   /// present(widget, animated: true)
   /// ```
   @MainActor
@@ -21,12 +21,17 @@
     private var webView: WKWebView!
     private var ready = false
     private var pending: QuillsDestination?
+    private var pendingMetadata: [String: String] = [:]
     private let handler = ScriptMessageProxy()
 
     /// The unread count changed (replies and new updates).
     public var onUnreadChange: ((Int) -> Void)?
     /// Every widget event, as the web SDK's `on(name, payload)`.
     public var onEvent: ((QuillsWidgetPage.Message) -> Void)?
+    /// Invoked when identity fetching or web view navigation fails.
+    public var onError: ((Error) -> Void)?
+    /// Invoked when the widget requests dismissal (defaults to `dismiss(animated: true)`).
+    public var onClose: (() -> Void)?
 
     public init(
       configuration: QuillsConfiguration,
@@ -36,6 +41,7 @@
       self.configuration = configuration
       self.identityToken = identityToken
       self.theme = theme
+      self.pending = configuration.initialDestination
       super.init(nibName: nil, bundle: nil)
       modalPresentationStyle = .pageSheet
       if let sheet = sheetPresentationController {
@@ -65,9 +71,15 @@
 
     public override func viewDidLoad() {
       super.viewDidLoad()
+      reloadWidget()
+    }
+
+    /// Reloads the widget page (useful after recovering from offline state).
+    public func reloadWidget() {
+      ready = false
       webView.loadHTMLString(
         QuillsWidgetPage.html(configuration: configuration, theme: theme),
-        baseURL: configuration.instanceURL)
+        baseURL: configuration.webViewBaseURL)
     }
 
     /// Opens a view now, or once the widget is ready.
@@ -79,20 +91,62 @@
       webView.evaluateJavaScript(QuillsWidgetPage.openScript(destination), completionHandler: nil)
     }
 
+    /// Updates the widget theme live (`auto`, `light`, or `dark`).
+    public func setTheme(_ theme: String) {
+      guard ready else { return }
+      webView.evaluateJavaScript(QuillsWidgetPage.setThemeScript(theme), completionHandler: nil)
+    }
+
+    /// Updates the widget locale live.
+    public func setLocale(_ locale: String) {
+      guard ready else { return }
+      webView.evaluateJavaScript(QuillsWidgetPage.setLocaleScript(locale), completionHandler: nil)
+    }
+
+    /// Attaches non-PII context metadata to subsequent support messages and posts.
+    public func setMetadata(_ metadata: [String: String]) {
+      pendingMetadata.merge(metadata) { _, new in new }
+      guard ready else { return }
+      webView.evaluateJavaScript(QuillsWidgetPage.metadataScript(metadata), completionHandler: nil)
+    }
+
     /// Call when your app's signed-in user changes while the sheet is open.
     public func refreshIdentity() {
       guard ready else { return }
       identify()
     }
 
+    /// Revokes the active widget session and clears conversation data when requested.
+    public func logout(clearConversationData: Bool = false) {
+      guard ready else { return }
+      webView.evaluateJavaScript(
+        QuillsWidgetPage.logoutScript(clearConversationData: clearConversationData),
+        completionHandler: nil)
+    }
+
     private func identify() {
       guard let identityToken else { return }
       Task { [weak self] in
-        let token = try? await identityToken()
-        guard let self else { return }
-        self.webView.evaluateJavaScript(
-          QuillsWidgetPage.identifyScript(token: token), completionHandler: nil)
+        do {
+          let token = try await identityToken()
+          guard let self else { return }
+          _ = try? await self.webView.evaluateJavaScript(
+            QuillsWidgetPage.identifyScript(token: token))
+        } catch {
+          self?.onError?(error)
+        }
       }
+    }
+
+    private func defaultNativeMetadata() -> [String: String] {
+      var meta = configuration.defaultMetadata
+      meta["platform"] = meta["platform"] ?? "ios"
+      meta["osVersion"] = meta["osVersion"] ?? UIDevice.current.systemVersion
+      if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+        meta["appVersion"] = meta["appVersion"] ?? version
+      }
+      meta.merge(pendingMetadata) { _, new in new }
+      return meta
     }
 
     fileprivate func receive(_ body: Any) {
@@ -100,13 +154,17 @@
       switch message.type {
       case "ready":
         ready = true
+        let meta = defaultNativeMetadata()
+        if !meta.isEmpty {
+          webView.evaluateJavaScript(QuillsWidgetPage.metadataScript(meta), completionHandler: nil)
+        }
         identify()
         if let pending {
           self.pending = nil
           open(pending)
         }
       case "close":
-        dismiss(animated: true)
+        if let onClose { onClose() } else { dismiss(animated: true) }
       case "unread":
         if let count = message.unreadCount { onUnreadChange?(count) }
       default:
@@ -117,6 +175,18 @@
   }
 
   extension QuillsWidgetViewController: WKNavigationDelegate, WKUIDelegate {
+    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+      onError?(error)
+    }
+
+    public func webView(
+      _ webView: WKWebView,
+      didFailProvisionalNavigation navigation: WKNavigation!,
+      withError error: Error
+    ) {
+      onError?(error)
+    }
+
     // Links out of the widget (an article's link, the portal) open in Safari, not in the sheet.
     public func webView(
       _ webView: WKWebView,
@@ -145,12 +215,16 @@
       _ webView: WKWebView,
       decidePolicyFor navigationAction: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
-      // The page itself and the widget frame stay; a top-level link elsewhere goes to Safari.
+      // The page itself and the widget frame stay; a top-level link elsewhere goes to Safari or mail.
       if navigationAction.targetFrame?.isMainFrame == true,
         navigationAction.navigationType == .linkActivated,
         let url = navigationAction.request.url
       {
-        present(SFSafariViewController(url: url), animated: true)
+        if url.scheme == "https" || url.scheme == "http" {
+          present(SFSafariViewController(url: url), animated: true)
+        } else if url.scheme == "mailto" {
+          _ = await UIApplication.shared.open(url)
+        }
         return .cancel
       }
       return .allow

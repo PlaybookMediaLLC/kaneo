@@ -207,6 +207,12 @@ const download = defineQuillsRoute({
     404: "No export run with this ID was started by the caller in this workspace",
     409: "The export is still pending or running, failed, or has expired",
   },
+  auditRead: ({ params }) => ({
+    type: "export.downloaded",
+    entityType: "export_run",
+    entityId: params.runId,
+    payload: {},
+  }),
   handler: async ({ db, actor, params }) => {
     const run = await ownRun(db, actor, params.runId);
     if (run.status !== "completed" || !run.s3Key)

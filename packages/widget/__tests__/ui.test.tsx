@@ -407,4 +407,44 @@ describe("widget view", () => {
     fireEvent.keyDown(screen.getByRole("region"), { key: "Escape" });
     expect(close).toHaveBeenCalledTimes(2);
   });
+
+  it("hides Powered by Quills and removes Quills text everywhere when showPoweredBy is false (#95)", () => {
+    const { container } = render(
+      <WidgetView
+        brandName="Acme"
+        showPoweredBy={false}
+        onClose={vi.fn()}
+        onSendMessage={vi.fn(async () => {})}
+      />,
+    );
+    expect(document.querySelector(".qb-footer")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/Quills|Powered by/i);
+
+    // Open the message composer and verify the fallback Avatar uses brandName, never "Quills".
+    fireEvent.click(screen.getByRole("button", { name: /Write a message/ }));
+    expect(document.querySelector(".qb-footer")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/Quills|Powered by/i);
+    expect(container.querySelector(".qb-avatar")?.getAttribute("title")).toBe(
+      "Acme",
+    );
+  });
+
+  it("defaults brand header, region label, and composer avatar to Support when brandName is omitted (#95)", () => {
+    const { container } = render(
+      <WidgetView
+        showPoweredBy={false}
+        onClose={vi.fn()}
+        onSendMessage={vi.fn(async () => {})}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Support" })).toBeDefined();
+    expect(container.querySelector(".qb-header strong")?.textContent).toBe(
+      "Support",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Write a message/ }));
+    expect(container.querySelector(".qb-avatar")?.getAttribute("title")).toBe(
+      "Support",
+    );
+    expect(container.innerHTML).not.toMatch(/Quills|Powered by/i);
+  });
 });

@@ -4,6 +4,9 @@ export type Viewer = { kind: "anonymous" } | { kind: "user"; id: string };
 
 export interface PortalBranding {
   logoUrl: string | null;
+  faviconUrl?: string | null;
+  headerLogoUrl?: string | null;
+  showPoweredBy?: boolean;
   theme: {
     themeMode: "light" | "dark" | "user";
     light: Record<string, string>;

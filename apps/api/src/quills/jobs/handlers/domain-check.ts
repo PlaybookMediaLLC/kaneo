@@ -1,6 +1,9 @@
 import { Resolver } from "node:dns/promises";
 import { and, eq } from "drizzle-orm";
+import type { TypeId } from "@kaneo/ids";
+import { z } from "zod";
 import { withQuillsSystemWorkspace } from "../../../database/quills/client";
+import { channelAccounts } from "../../../database/quills/schema/channel-accounts";
 import {
   customDomains,
   verificationRecordName,
@@ -10,11 +13,20 @@ import { clearWidgetHostCache } from "../../../utils/widget-host-cache";
 import { recordQuillsChange } from "../../events";
 import { loadEvent } from "../fanout";
 import { eventPayloadSchema, finishQuillsJob } from "../queue";
+import { runSendingDomainCheck } from "./sending-domain-check";
 
 type Outcome = "verified" | "missing" | "unanswered";
 
 /** A missing name or record is an answer. A timeout or server failure says nothing about the domain. */
 const ANSWERED = new Set(["ENOTFOUND", "ENODATA"]);
+const SENDING_DOMAIN_EVENTS = new Set([
+  "sending_domain.created",
+  "sending_domain.checks_restarted",
+  "channel_account.sending_address_saved",
+]);
+const sendingDomainPayloadSchema = z
+  .object({ sendingDomainId: z.string().min(1).max(200) })
+  .strict();
 
 /** Looks up the TXT record that proves control of `domain`, for at most five seconds. */
 export async function checkVerificationRecord(
@@ -37,11 +49,45 @@ export async function checkVerificationRecord(
   }
 }
 
+async function resolveSendingDomainTarget(
+  workspaceId: string,
+  job: JobQueueRow,
+): Promise<TypeId<"sending_domain"> | undefined> {
+  const direct = sendingDomainPayloadSchema.safeParse(job.payload);
+  if (direct.success)
+    return direct.data.sendingDomainId as TypeId<"sending_domain">;
+  const parsed = eventPayloadSchema.safeParse(job.payload);
+  if (!parsed.success) return undefined;
+  return withQuillsSystemWorkspace(workspaceId, async (db) => {
+    const event = await loadEvent(db, parsed.data.eventId);
+    if (!event || !SENDING_DOMAIN_EVENTS.has(event.type)) return undefined;
+    if (event.entityType === "sending_domain") {
+      return event.entityId as TypeId<"sending_domain">;
+    }
+    const [account] = await db
+      .select({ sendingDomainId: channelAccounts.sendingDomainId })
+      .from(channelAccounts)
+      .where(
+        eq(channelAccounts.id, event.entityId as TypeId<"channel_account">),
+      )
+      .limit(1);
+    return account?.sendingDomainId ?? undefined;
+  });
+}
+
 /**
  * Checks the domain that the request named, only while this workspace still stores it.
  * A rerun repeats the same lookup and write, so a retry is safe.
  */
 export async function runDomainCheckJob(workspaceId: string, job: JobQueueRow) {
+  const sendingDomainId = await resolveSendingDomainTarget(workspaceId, job);
+  if (sendingDomainId) {
+    await runSendingDomainCheck(workspaceId, sendingDomainId);
+    await withQuillsSystemWorkspace(workspaceId, (db) =>
+      finishQuillsJob(db, job.id, job.leaseToken!),
+    );
+    return;
+  }
   const { eventId } = eventPayloadSchema.parse(job.payload);
   const target = await withQuillsSystemWorkspace(workspaceId, async (db) => {
     const event = await loadEvent(db, eventId);

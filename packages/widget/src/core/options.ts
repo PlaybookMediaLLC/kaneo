@@ -1,6 +1,33 @@
 // Zero-dependency runtime option validators for the host facade (#316).
 // Keeps sdk.js well under the 15 KB gzipped budget without bundling Zod on the host page.
 
+export const WIDGET_VIEWS = [
+  "home",
+  "new-post",
+  "changelog",
+  "help",
+  "chat",
+  "messages",
+  "tickets",
+  "notifications",
+] as const;
+
+export type WidgetViewName = (typeof WIDGET_VIEWS)[number];
+
+export const WIDGET_TAB_KEYS = [
+  "home",
+  "messages",
+  "help",
+  "feedback",
+  "updates",
+] as const;
+
+export type WidgetTabKey = (typeof WIDGET_TAB_KEYS)[number];
+export type WidgetMode = "full" | "support";
+
+const isDomElement = (v: unknown): v is Element =>
+  typeof Element !== "undefined" && v instanceof Element;
+
 export function isSafeHttpUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
@@ -33,8 +60,11 @@ export interface RuntimeInitOptions {
   defaultBoard?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
-  container?: string;
-  launcher?: boolean | { selector: string };
+  container?: string | Element;
+  launcher?: boolean | { selector: string } | { element: Element };
+  mode?: WidgetMode;
+  initialView?: WidgetViewName;
+  tabs?: Partial<Record<WidgetTabKey, boolean>>;
   theme?: ThemeOption;
   announcements?: "whisper" | "full" | "none";
   pageUrl?: "path" | "origin" | "none";
@@ -49,6 +79,8 @@ export interface RuntimeInitOptions {
   fallbackEmail?: string;
   /** Milliseconds to wait for the widget iframe before triggering fallback/onLoadError (default 3000) (#318). */
   loadTimeoutMs?: number;
+  /** Optional custom raster icon URL for the launcher button before server config loads (#95). */
+  launcherIconUrl?: string;
 }
 
 type SafeResult<T> =
@@ -64,7 +96,7 @@ const isPx = (v: unknown): v is number =>
 const ok = <T>(data: T): SafeResult<T> => ({ success: true, data });
 const err = (msg: string): SafeResult<never> => ({
   success: false,
-  error: new Error(`Albus: ${msg}`),
+  error: new Error(`Quills: ${msg}`),
 });
 const makeSchema = <T>(safeParse: (v: unknown) => SafeResult<T>) => ({
   safeParse,
@@ -111,32 +143,133 @@ function parseIdentity(v: unknown): SafeResult<RuntimeIdentity> {
 
 export const identitySchema = makeSchema(parseIdentity);
 
-function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
-  if (!isRec(v)) return bad("init");
-  const out: RuntimeInitOptions = {};
+const ENUMS: Record<string, readonly string[]> = {
+  placement: ["left", "right"],
+  announcements: ["whisper", "full", "none"],
+  pageUrl: ["path", "origin", "none"],
+  preload: ["interaction", "idle"],
+  mode: ["full", "support"],
+  initialView: WIDGET_VIEWS,
+};
+
+const isSafeBaseUrl = (v: unknown): v is string =>
+  isStr(v) && (isSafeHttpUrl(v) || (v.startsWith("/") && !v.startsWith("//")));
+
+const isValidInstanceUrl = (v: unknown): v is string =>
+  isStr(v) && isSafeHttpUrl(v);
+
+const isValidWorkspace = (v: unknown): v is string =>
+  isStr(v) && isWorkspaceRef(v);
+
+function parseEndpoints(
+  v: Record<string, unknown>,
+  out: RuntimeInitOptions,
+): SafeResult<never> | null {
   if (v.instanceUrl !== undefined) {
-    if (!isStr(v.instanceUrl) || !isSafeHttpUrl(v.instanceUrl))
+    if (!isValidInstanceUrl(v.instanceUrl))
       return err("instanceUrl must be an http(s) URL");
     out.instanceUrl = v.instanceUrl;
   }
   if (v.workspace !== undefined) {
-    if (!isStr(v.workspace) || !isWorkspaceRef(v.workspace))
-      return bad("workspace");
+    if (!isValidWorkspace(v.workspace)) return bad("workspace");
     out.workspace = v.workspace;
   }
   if (v.baseUrl !== undefined) {
-    if (
-      !isStr(v.baseUrl) ||
-      !(
-        isSafeHttpUrl(v.baseUrl) ||
-        (v.baseUrl.startsWith("/") && !v.baseUrl.startsWith("//"))
-      )
-    )
-      return bad("baseUrl");
+    if (!isSafeBaseUrl(v.baseUrl)) return bad("baseUrl");
     out.baseUrl = v.baseUrl;
   }
-  if (!(out.baseUrl || (out.instanceUrl && out.workspace)))
-    return bad(out.instanceUrl ? "workspace" : "instanceUrl");
+  if (out.baseUrl) return null;
+  if (out.instanceUrl && out.workspace) return null;
+  return bad(out.instanceUrl ? "workspace" : "instanceUrl");
+}
+
+function parseStringsAndScopes(
+  v: Record<string, unknown>,
+  out: RuntimeInitOptions,
+): SafeResult<never> | null {
+  for (const key of ["defaultBoard", "locale", "launcherIconUrl"] as const) {
+    if (v[key] === undefined) continue;
+    if (!isStr(v[key])) return bad(key);
+    out[key] = v[key];
+  }
+  for (const key of ["allowedBoards", "changelogCategories"] as const) {
+    if (v[key] === undefined) continue;
+    const r = parseScopeList(v[key], key);
+    if (!r.success) return r;
+    out[key] = r.data;
+  }
+  return null;
+}
+
+function parseEnumOptions(
+  v: Record<string, unknown>,
+  out: RuntimeInitOptions,
+): SafeResult<never> | null {
+  for (const [key, allowed] of Object.entries(ENUMS)) {
+    const val = v[key];
+    if (val === undefined) continue;
+    if (!isStr(val) || !allowed.includes(val)) return bad(key);
+    (out as Record<string, unknown>)[key] = val;
+  }
+  return null;
+}
+
+function parseTabsOption(
+  v: unknown,
+): SafeResult<Partial<Record<WidgetTabKey, boolean>>> {
+  if (!isRec(v)) return bad("tabs");
+  const tabs: Partial<Record<WidgetTabKey, boolean>> = {};
+  for (const key of WIDGET_TAB_KEYS) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "boolean") return bad(`tabs.${key}`);
+    tabs[key] = v[key];
+  }
+  return ok(tabs);
+}
+
+function parseLauncherOption(
+  v: unknown,
+): SafeResult<RuntimeInitOptions["launcher"]> {
+  if (typeof v === "boolean") return ok(v);
+  if (isRec(v) && isNonEmpty(v.selector)) return ok({ selector: v.selector });
+  if (isRec(v) && isDomElement(v.element)) return ok({ element: v.element });
+  return bad("launcher");
+}
+
+function parseDisplayOptions(
+  v: Record<string, unknown>,
+  out: RuntimeInitOptions,
+): SafeResult<never> | null {
+  const errRes = parseStringsAndScopes(v, out) ?? parseEnumOptions(v, out);
+  if (errRes) return errRes;
+  if (v.container !== undefined) {
+    if (!isNonEmpty(v.container) && !isDomElement(v.container))
+      return bad("container");
+    out.container = v.container;
+  }
+  if (v.launcher !== undefined) {
+    const r = parseLauncherOption(v.launcher);
+    if (!r.success) return r;
+    out.launcher = r.data;
+  }
+  if (v.tabs !== undefined) {
+    const r = parseTabsOption(v.tabs);
+    if (!r.success) return r;
+    out.tabs = r.data;
+  }
+  if (v.theme !== undefined) {
+    const r = parseTheme(v.theme);
+    if (!r.success) return r;
+    out.theme = r.data;
+  }
+  return null;
+}
+
+function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
+  if (!isRec(v)) return bad("init");
+  const out: RuntimeInitOptions = {};
+  const errRes = parseEndpoints(v, out) ?? parseDisplayOptions(v, out);
+  if (errRes) return errRes;
   if (v.fallbackEmail !== undefined) {
     if (
       !isStr(v.fallbackEmail) ||
@@ -157,51 +290,6 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
       return bad("loadTimeoutMs");
     out.loadTimeoutMs = v.loadTimeoutMs;
   }
-  if (v.defaultBoard !== undefined) {
-    if (!isStr(v.defaultBoard)) return bad("defaultBoard");
-    out.defaultBoard = v.defaultBoard;
-  }
-  for (const key of ["allowedBoards", "changelogCategories"] as const) {
-    if (v[key] !== undefined) {
-      const r = parseScopeList(v[key], key);
-      if (!r.success) return r;
-      out[key] = r.data;
-    }
-  }
-  if (v.container !== undefined) {
-    if (!isNonEmpty(v.container)) return bad("container");
-    out.container = v.container;
-  }
-  if (v.launcher !== undefined) {
-    if (typeof v.launcher === "boolean") out.launcher = v.launcher;
-    else if (isRec(v.launcher) && isNonEmpty(v.launcher.selector))
-      out.launcher = { selector: v.launcher.selector };
-    else return bad("launcher");
-  }
-  if (v.theme !== undefined) {
-    const r = parseTheme(v.theme);
-    if (!r.success) return r;
-    out.theme = r.data;
-  }
-  const enums = {
-    placement: ["left", "right"],
-    announcements: ["whisper", "full", "none"],
-    pageUrl: ["path", "origin", "none"],
-    preload: ["interaction", "idle"],
-  } as const;
-  for (const key of [
-    "placement",
-    "announcements",
-    "pageUrl",
-    "preload",
-  ] as const) {
-    const val = v[key];
-    if (val !== undefined) {
-      if (!isStr(val) || !(enums[key] as readonly string[]).includes(val))
-        return bad(key);
-      (out as Record<string, unknown>)[key] = val;
-    }
-  }
   if (v.offset !== undefined) {
     if (!isRec(v.offset)) return bad("offset");
     const offset: { bottom?: number; side?: number } = {};
@@ -212,10 +300,6 @@ function parseInitOptions(v: unknown): SafeResult<RuntimeInitOptions> {
       }
     }
     out.offset = offset;
-  }
-  if (v.locale !== undefined) {
-    if (!isStr(v.locale)) return bad("locale");
-    out.locale = v.locale;
   }
   if (v.identity !== undefined) {
     const r = parseIdentity(v.identity);

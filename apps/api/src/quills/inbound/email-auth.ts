@@ -1,18 +1,13 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
 
 // The same shapes as EmailAuth in database/quills/types.ts, which a route helper cannot import.
-type EmailAuthResult = "pass" | "fail" | "none";
-type EmailAuth = {
+export type EmailAuthResult = "pass" | "fail" | "none";
+export type EmailAuth = {
   spf: EmailAuthResult;
   dkim: EmailAuthResult;
   dmarc: EmailAuthResult;
+  arc?: EmailAuthResult;
 };
-
-// The SPF, DKIM and DMARC results of an inbound mail, read from the receiving server's
-// Authentication-Results header (RFC 8601). A sender can write its own Authentication-Results
-// headers, so only a header whose authserv-id is the trusted receiving server counts, and of
-// those only the first (the receiver adds its header on top). Without a trusted ID nothing counts.
-// The caller passes the headers in their order; a map of headers keeps one copy and cannot.
 
 const MAX_COMMENT_PASSES = 10;
 
@@ -25,11 +20,8 @@ const results: Record<string, EmailAuthResult> = {
   permerror: "fail",
 };
 
-/**
- * The header without "quoted strings" and (comments). A quoted value, such as an envelope local
- * part, can hold ";" and "spf=pass", so it must not split or add results. Comments can nest, so
- * each pass removes the innermost ones.
- */
+const LEADING_METHOD_RE = /^\s*(spf|dkim|dmarc|arc)\s*=\s*([a-z]+)/i;
+
 function withoutQuotesAndComments(value: string) {
   let text = value.replace(/"(?:[^"\\]|\\.)*"/g, '""');
   for (let pass = 0; pass < MAX_COMMENT_PASSES && text.includes("("); pass++)
@@ -37,18 +29,25 @@ function withoutQuotesAndComments(value: string) {
   return text;
 }
 
-/** One header value: its authserv-id and the result of each method it names. */
+/**
+ * Parses one Authentication-Results header value (RFC 8601).
+ * Handles Exchange Online's authserv-id-less headers whose first segment starts with `spf=pass` (#301).
+ */
 export function parseAuthenticationResults(value: string) {
-  const [id = "", ...parts] = withoutQuotesAndComments(value).split(";");
+  const segments = withoutQuotesAndComments(value).split(";");
+  const first = segments[0] ?? "";
+  const isAuthservLess = LEADING_METHOD_RE.test(first);
+  const authservId = isAuthservLess
+    ? ""
+    : (first.trim().split(/\s+/)[0]?.toLowerCase() ?? "");
+  const parts = isAuthservLess ? segments : segments.slice(1);
   const found: Record<string, EmailAuthResult[]> = {};
   for (const part of parts) {
-    const match = /^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)/i.exec(part);
+    const match = LEADING_METHOD_RE.exec(part);
     if (!match) continue;
     const method = match[1]!.toLowerCase();
     (found[method] ??= []).push(results[match[2]!.toLowerCase()] ?? "none");
   }
-  // Several DKIM signatures: one valid signature passes. SPF and DMARC have one result; a
-  // repeat never upgrades the first.
   const pick = (method: string): EmailAuthResult => {
     const list = found[method] ?? [];
     if (method !== "dkim") return list[0] ?? "none";
@@ -59,8 +58,13 @@ export function parseAuthenticationResults(value: string) {
         : "none";
   };
   return {
-    authservId: id.trim().split(/\s+/)[0]?.toLowerCase() ?? "",
-    auth: { spf: pick("spf"), dkim: pick("dkim"), dmarc: pick("dmarc") },
+    authservId,
+    auth: {
+      spf: pick("spf"),
+      dkim: pick("dkim"),
+      dmarc: pick("dmarc"),
+      ...(found.arc ? { arc: pick("arc") } : {}),
+    },
   };
 }
 
@@ -76,7 +80,72 @@ export function trustedEmailAuth(
   if (!trusted) return null;
   for (const header of headers) {
     const parsed = parseAuthenticationResults(header);
-    if (parsed.authservId === trusted) return parsed.auth;
+    if (parsed.authservId === trusted) {
+      return {
+        spf: parsed.auth.spf,
+        dkim: parsed.auth.dkim,
+        dmarc: parsed.auth.dmarc,
+      };
+    }
   }
   return null;
+}
+
+function findPrimaryAuth(
+  headers: readonly string[],
+  allowed: ReadonlySet<string>,
+  allowAuthservLess: boolean,
+): EmailAuth | null {
+  for (const header of headers) {
+    const parsed = parseAuthenticationResults(header);
+    const matched = parsed.authservId
+      ? allowed.has(parsed.authservId)
+      : allowAuthservLess;
+    if (matched) return parsed.auth;
+  }
+  return null;
+}
+
+function mergeArcAuth(
+  primary: EmailAuth,
+  arcAuthHeaders: readonly string[],
+): EmailAuth {
+  for (const arcHeader of arcAuthHeaders) {
+    const stripped = arcHeader.replace(/^\s*i\s*=\s*\d+\s*;\s*/i, "");
+    const { auth } = parseAuthenticationResults(stripped);
+    if (auth.dmarc === "pass" || auth.dkim === "pass") {
+      return {
+        spf: primary.spf === "pass" ? "pass" : auth.spf,
+        dkim: primary.dkim === "pass" ? "pass" : auth.dkim,
+        dmarc: primary.dmarc === "pass" ? "pass" : auth.dmarc,
+      };
+    }
+  }
+  return { spf: primary.spf, dkim: primary.dkim, dmarc: primary.dmarc };
+}
+
+/**
+ * Provider-scoped Authentication-Results + ARC evaluator (#301):
+ * - Matches `trustedIds` (or Exchange authserv-id-less top header when `allowAuthservLess` is true).
+ * - Only trusts `ARC-Authentication-Results` when the top provider header reports `arc=pass`.
+ */
+export function evaluateProviderEmailAuth(input: {
+  authHeaders: readonly string[];
+  arcAuthHeaders?: readonly string[];
+  trustedIds: readonly string[];
+  allowAuthservLess?: boolean;
+}): EmailAuth | null {
+  const allowed = new Set(
+    input.trustedIds.map((id) => id.trim().toLowerCase()).filter(Boolean),
+  );
+  const primary = findPrimaryAuth(
+    input.authHeaders,
+    allowed,
+    Boolean(input.allowAuthservLess),
+  );
+  if (!primary) return null;
+  if (primary.dmarc === "pass" || primary.arc !== "pass") {
+    return { spf: primary.spf, dkim: primary.dkim, dmarc: primary.dmarc };
+  }
+  return mergeArcAuth(primary, input.arcAuthHeaders ?? []);
 }

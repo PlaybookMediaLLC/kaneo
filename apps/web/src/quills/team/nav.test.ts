@@ -76,4 +76,29 @@ describe("teamSections", () => {
     );
     expect(requests!.items.map((item) => item.id)).toEqual(["all-requests"]);
   });
+
+  it("hides disabled modules when solo_founder preset flags are active", () => {
+    const sections = teamSections("workspace_1", counts, {
+      feedback: true,
+      roadmap: true,
+      changelog: true,
+      helpCenter: true,
+      supportInbox: true,
+      supportTickets: false,
+      statusPage: false,
+      surveys: false,
+      ai: false,
+    });
+    const ids = sections.flatMap((section) =>
+      section.items.map((item) => item.id),
+    );
+    expect(ids).not.toContain("tickets");
+    expect(ids).not.toContain("my-tickets");
+    expect(ids).not.toContain("surveys");
+    expect(ids).not.toContain("autopilot");
+    expect(ids).toContain("queue");
+    expect(ids).toContain("changelog");
+    expect(ids).toContain("roadmap");
+    expect(ids).toContain("knowledge");
+  });
 });

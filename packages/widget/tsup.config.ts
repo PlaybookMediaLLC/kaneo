@@ -1,17 +1,43 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { defineConfig } from "tsup";
 
 const BANNER =
-  "/*! @quills/widget | Based on @quackback/widget, Copyright (c) 2026 Quackback Ltd | MIT License: https://github.com/QuackbackIO/quackback/blob/main/packages/widget/LICENSE */";
+  "/*! @quills/widget | Based on @quackback/widget (c) 2026 Quackback Ltd & Phosphor Icons (c) 2023 | MIT License */";
+
+const USE_CLIENT_FILES = [
+  "dist/react/index.js",
+  "dist/react/index.cjs",
+  "dist/next/index.js",
+  "dist/next/index.cjs",
+  "dist/ui/index.js",
+  "dist/ui/index.cjs",
+];
+
+function prependUseClient(): void {
+  for (const file of USE_CLIENT_FILES) {
+    const content = readFileSync(file, "utf8");
+    if (!content.startsWith('"use client";')) {
+      writeFileSync(file, `"use client";\n${content}`, "utf8");
+    }
+  }
+}
 
 export default defineConfig([
-  // Library build — ESM + CJS + declarations.
-  // Both module formats share chunks, including the singleton used by React.
+  // Client & framework adapters — ESM + CJS + declarations.
+  // All entries share chunks, including the Quills singleton across React, Next, Vue, Svelte,
+  // Solid, Web Components, Tauri, and Electron.
   {
     entry: {
       index: "src/index.ts",
       "react/index": "src/react/index.ts",
+      "next/index": "src/next/index.tsx",
       "ui/index": "src/ui/index.ts",
+      "element/index": "src/element/index.ts",
+      "vue/index": "src/vue/index.ts",
+      "svelte/index": "src/svelte/index.ts",
+      "solid/index": "src/solid/index.ts",
+      "tauri/index": "src/tauri/index.ts",
+      "electron/index": "src/electron/index.ts",
       version: "src/version.ts",
     },
     format: ["esm", "cjs"],
@@ -24,6 +50,23 @@ export default defineConfig([
     clean: true,
     env: { QUILLS_BROWSER_IIFE: "false" },
     external: ["react", "react/jsx-runtime"],
+    onSuccess: async () => {
+      prependUseClient();
+    },
+  },
+  // Pure server & build-tool entries (no DOM, no React, no "use client").
+  {
+    entry: {
+      "server/index": "src/server/index.ts",
+      "next/server": "src/next/server.ts",
+      "vite/index": "src/vite/index.ts",
+    },
+    format: ["esm", "cjs"],
+    splitting: true,
+    dts: false,
+    sourcemap: true,
+    target: "es2020",
+    clean: false,
   },
   // Browser IIFE facade — served verbatim by /api/quills-public/{workspace}/widget/sdk.js (#316).
   // Zero runtime dependencies bundled: html-to-image loads on demand from capture.js.

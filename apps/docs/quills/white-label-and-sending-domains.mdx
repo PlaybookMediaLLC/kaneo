@@ -1,0 +1,77 @@
+---
+title: "White-label branding & custom sending domains"
+description: "Remove platform attribution across portal, widget, and email, upload a raster widget launcher icon, and verify SPF, DKIM, and ownership DNS records."
+---
+
+Workspaces with branding access (`quills:manage_settings`) can present the customer portal, embedded support widget, and outbound notification emails entirely under their own brand and domain.
+
+## White-label portal, widget & email
+
+Disable **Show "Powered by"** (`showPoweredBy: false`) in **Settings › Branding** (and per-brand email settings where applicable):
+
+- **Customer portal:** Hides the platform attribution footer, renders your uploaded header logo and favicon, and updates the browser document metadata (`application-name`, `apple-mobile-web-app-title`, and `<link rel="icon">`) with automatic cleanup on unmount. Custom brand colors are contrast-clamped automatically to meet WCAG 2.2 AA (≥ 4.5:1).
+- **Embedded widget:** Hides the widget iframe footer (`qb-footer`) and replaces fallback titles and placeholders with your workspace's `headerDisplayName` (or generic localized "Support" copy). All white-label rendering lives inside the iframe host bundle so the lightweight loader script stays under its 15 KB gzipped budget.
+- **Outbound emails & portal magic links:** Removes default platform logos, footers, and links across support replies, feedback updates, digests, verification notices, and portal sign-in links. When `showPoweredBy` is off and no custom logo is uploaded, emails render your workspace wordmark cleanly rather than falling back to default platform artwork.
+
+### Durable public branding asset URLs
+
+Uploaded branding images are served via durable public redirect endpoints that carry a content version query string (`?v=<hash>`) and redirect on demand to fresh signed storage URLs:
+
+- `GET /api/quills-public/{workspace}/branding/logo`
+- `GET /api/quills-public/{workspace}/branding/favicon`
+- `GET /api/quills-public/{workspace}/branding/header-logo`
+- `GET /api/quills-public/{workspace}/widget/launcher-icon`
+
+This prevents logos embedded in archived emails or cached widget configs from breaking after short-lived storage signatures expire.
+
+## Custom raster widget launcher icon
+
+Replace the default floating launcher button icon from **Settings › Conversations › Widget** or via the upload API:
+
+1. Request a settings upload URL via `POST /quills/{workspaceId}/files/settings-uploads` with `{"purpose": "widget_icon", "filename": "launcher.png", "contentType": "image/png", "size": 12345}`.
+2. Upload the file bytes to the returned target.
+3. Persist the key via `PUT /quills/{workspaceId}/settings/widget/icon` (remove with `DELETE /quills/{workspaceId}/settings/widget/icon`).
+
+**Format & security rules:**
+
+- **Raster-only:** Accepts `image/png`, `image/webp`, `image/jpeg`, and `image/gif` up to **512 KB**. `image/svg+xml` is strictly forbidden, and server-side magic-byte verification enforces the actual file type on both local and object storage drivers.
+- **Safe rendering & fallback:** The widget renders the icon with `document.createElement("img")`, validates the URL scheme (`https:`, or `http:` on localhost), sets `referrerPolicy="no-referrer"`, and falls back automatically to the built-in launcher icon if the image fails to load.
+- **Lifecycle tracked:** Stored in `settings.widget_icon_key` so replacing, removing, or deleting the workspace queues storage cleanup automatically.
+
+## Custom email sending domains (ownership TXT + SPF + DKIM)
+
+Send support replies, feedback notifications, and changelog announcements from your own domain instead of the instance's default `EMAIL_FROM` address.
+
+### 1. Add a sending domain
+
+Open **Settings › Conversations › Email › Sending domains** and click **Add domain**, or call `POST /quills/{workspaceId}/support/email-channel/domains`:
+
+```bash
+curl -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/support/email-channel/domains" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "domain": "mail.example.com",
+    "dkimSelector": "s1"
+  }'
+```
+
+- Public webmail domains (`gmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, `proton.me`, etc.) and the instance's own platform default `EMAIL_FROM` domain are rejected.
+- A verified sending domain can belong to **at most one workspace** across the instance.
+- Provide `dkimSelector` (letters, digits, hyphens, underscores; 1–63 characters) when running in DNS-only / self-hosted SMTP mode. When AWS SES identity management is configured on the instance, SES Easy DKIM tokens are provisioned automatically.
+
+### 2. Publish the required DNS records
+
+Every sending domain requires a unique **per-domain ownership proof** before any provider activation or verification:
+
+- **Ownership TXT (always required):** `_quills-mail.<domain>` → `quills-mail-verify=<unique-token>`
+- **AWS SES mode:** Ownership TXT + 3 Easy DKIM `CNAME` records + custom `MAIL FROM` `MX` and SPF `TXT` records.
+- **DNS-only / Self-hosted SMTP mode:** Ownership TXT + domain SPF `TXT` (`v=spf1 ...`) + `<dkimSelector>._domainkey.<domain>` DKIM `TXT` (`v=DKIM1 ...`).
+
+### 3. Automatic verification, diagnostics & safe fallback
+
+- Background DNS verification runs automatically for 72 hours after domain creation (no Redis required) and can be triggered immediately with **Check now** (`POST /quills/{workspaceId}/support/email-channel/domains/{sendingDomainId}/checks`).
+- Each DNS record reports its checked state (`found`, `missing`, `mismatch`) along with remediation hints such as `doubled-name` (when a DNS provider appends the root domain twice) or `proxied`.
+- **Safe fallback until verified:** Outbound support, feedback, and changelog mail continues sending from the platform default sender (`sendsFromPlatform: true`) until the domain reaches `status = "verified"` with `verifiedAt` set.
+- **Continuous re-verification:** Verified domains are re-checked periodically. Transient DNS timeouts preserve `verified` status; persistent answered DNS failures lasting 24 hours automatically demote the domain back to the platform sender so delivery does not silently fail.
+- **Transport & security guardrails:** Custom SMTP overrides reject loopback, link-local, RFC 1918 private, and cloud metadata addresses to prevent SSRF. Mail credentials are never returned in API responses or written to logs. Workspace archive exports redact SMTP credentials and reset imported sending domains to `pending` so ownership must be re-verified on the target workspace.

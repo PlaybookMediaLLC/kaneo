@@ -1,16 +1,15 @@
 ---
 title: "Set up a customer portal"
-description: "Enable feedback, publish customer content, and invite customers to a private portal."
+description: "Enable feedback, publish customer content, invite customers, and configure white-label branding."
 ---
 
-The portal gives customers access to feedback and support without making them workspace members.
-Each workspace has its own portal. A customer signs in with a Kaneo account.
+The portal gives customers access to feedback, roadmap, changelog, help center, status updates, and support without making them workspace members.
+Each workspace has its own portal. A customer signs in with an account on this instance.
 
 ## Enable the portal
 
-Portals start disabled. Use the API with a workspace member who has `quills:manage_settings`.
+Portals start disabled. You can manage portal settings from **Settings › Portal** in your workspace or via the API as a workspace member with `quills:manage_settings`.
 API keys also need the corresponding scope. See [API authentication](/api-reference/authentication).
-The teammate settings pages are planned separately; these instructions use the current API.
 
 1. Read `GET /quills/{workspaceId}/settings/portal`.
 2. Send `PUT /quills/{workspaceId}/settings/portal` with `{"enabled": true}`.
@@ -25,7 +24,7 @@ working, and a published status page stays open: it has its own switch.
 
 ## Choose who can enter
 
-Use `PUT /quills/{workspaceId}/settings/portal/access` to set `visibility` to `public` or `private`.
+Use **Settings › Portal** or `PUT /quills/{workspaceId}/settings/portal/access` to set `visibility` to `public` or `private`.
 The same operation accepts `allowedDomains` and `allowedSegmentIds` for access policies.
 A private portal asks visitors to sign in and checks their access before showing protected content.
 Published status and help-center content have their own visibility rules; do not use the portal
@@ -54,7 +53,7 @@ block the customer. Treat invitation links as private and never paste them into 
 
 ## Ask customers a survey
 
-Open **Feedback > Surveys** in the workspace to create and run in-app surveys. You need
+Open **Feedback › Surveys** in the workspace to create and run in-app surveys. You need
 `quills:create` to create a draft, `quills:update` to activate or close a survey, and
 `quills:delete` to delete a draft. `quills:read` shows the results.
 
@@ -75,23 +74,19 @@ A customer can also add a comment of up to 2,000 characters. The results page sh
 
 To show a survey only to some customers, send `targetSegmentIds` with
 `POST /quills/{workspaceId}/surveys` or `PATCH /quills/{workspaceId}/surveys/{surveyId}`. Only
-members of those segments then see the survey. The Surveys page does not select segments yet.
+members of those segments then see the survey.
 
-## Branding and supported URLs
+## Branding, white-label & custom sending domains
 
-The portal uses the public logo, supported theme colors, and header display name from workspace
-branding. Check text contrast when choosing colors. The portal does not apply `customCss`.
+The portal uses the workspace's uploaded logo, header logo, favicon, theme colors (automatically clamped for WCAG AA contrast), and header display name from **Settings › Branding**. The portal does not apply `customCss`.
 
-Use URLs on the configured web app origin. Custom portal and help-center domains are not supported
-by these pages yet. Portal interface text is currently English. Help-center and changelog pages
-render in the browser; search engines that do not run JavaScript may not index their full content.
-
-Before sharing the portal, follow [deployment checks](/quills/deployment) and test a customer account
-that is not a workspace member.
+- Turn off platform attribution across the portal, embedded widget, and outbound emails — and verify custom email sending domains with ownership TXT, SPF, and DKIM — in [White-label branding & custom sending domains](/quills/white-label-and-sending-domains).
+- Upload a custom raster launcher icon for the embedded widget under **Settings › Conversations › Widget**.
+- Before sharing the portal, follow [deployment checks](/quills/deployment) and test a customer account that is not a workspace member.
 
 ## Review duplicate posts
 
-Open **Feedback > Duplicates** in the workspace (`/dashboard/workspace/{workspaceId}/quills/duplicates`).
+Open **Feedback › Duplicates** in the workspace (`/feedback/{workspaceId}/duplicates`).
 The queue shows pairs of posts that the assistant found similar, strongest match first.
 You need `quills:read` to see the queue and `quills:update` to decide.
 
@@ -106,7 +101,7 @@ In the portal, a signed-in customer who types a title that strongly matches a po
 
 ## Read feedback insights
 
-Open **Feedback > Insights** (`/dashboard/workspace/{workspaceId}/quills/insights`) and select a range
+Open **Feedback › Insights** (`/feedback/{workspaceId}/insights`) and select a range
 of 7, 30, 90 or 180 days. The page shows the most used tags on new posts, the sentiment of new posts,
 new posts and votes for each week, and the posts with the most new votes.
 It counts only the boards that you can see. Sentiment counts only the posts that the assistant analyzed.
@@ -122,7 +117,7 @@ a suggested title and, when the instance has an embedding model, the most simila
 The assistant reads only what the customer wrote: never team notes or replies.
 Without an AI provider, the autopilot does nothing.
 
-Open **Feedback > Autopilot** (`/dashboard/workspace/{workspaceId}/quills/autopilot`).
+Open **Feedback › Autopilot** (`/feedback/{workspaceId}/autopilot`).
 You need `quills:read` to see the queue, `quills:create` to accept and `quills:update` to dismiss or restore.
 
 - **Accept as new post** creates a post on a board that you choose, with the title that you can edit.
@@ -134,3 +129,11 @@ You need `quills:read` to see the queue, `quills:create` to accept and `quills:u
 The queue leaves out signals of deleted tickets and test customers. A matched post shows only when its
 board is visible to you. The API is `GET /quills/{workspaceId}/feedback-signals?status=pending`
 (or `accepted`, `dismissed`), with an optional `source` of `conversation` or `ticket`.
+
+## Related launch guides
+
+- [Founder end-to-end onboarding](/quills/founder-onboarding)
+- [Unmodified Orchestrator setup & intake](/quills/orchestrator-intake)
+- [Verified releases & CI changelog](/quills/verified-releases)
+- [White-label branding & custom sending domains](/quills/white-label-and-sending-domains)
+- [Custom roles, limited collaborators & ownership transfer](/quills/roles-and-ownership)

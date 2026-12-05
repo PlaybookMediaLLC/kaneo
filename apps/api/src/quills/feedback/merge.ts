@@ -25,6 +25,11 @@ import {
   defineQuillsRoute,
   type AnyQuillsRoute,
 } from "../framework/define-route";
+import {
+  reparentLegacyPostLinks,
+  reparentWorkItemLinks,
+  restoreReparentedLinks,
+} from "../links/lifecycle";
 import { page, pageQuery } from "./schemas";
 import { recount, uniqueVoters } from "./thread-counts";
 import {
@@ -202,6 +207,8 @@ export async function mergePosts(
       mergedByPrincipalId: actor.principalId,
     })
     .where(eq(posts.id, postId));
+  await reparentLegacyPostLinks(db, postId, canonicalPostId);
+  await reparentWorkItemLinks(db, "post", postId, canonicalPostId);
   const voteCount = await recount(db, canonicalPostId, true);
   await db.insert(postActivity).values([
     {
@@ -248,6 +255,9 @@ async function unlink(
         pairs.map((pair) => pair.id),
       ),
     );
+  for (const { id, canonicalPostId } of pairs) {
+    await restoreReparentedLinks(db, "post", id, canonicalPostId);
+  }
   await db.insert(postActivity).values(
     pairs.flatMap(({ id, canonicalPostId }) => [
       {

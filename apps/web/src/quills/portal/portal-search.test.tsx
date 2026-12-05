@@ -24,6 +24,9 @@ const runtime = (granted: boolean): PortalRuntimeValue => ({
     nav: getPublicPortalConfigFixture.ok().nav,
     branding: {
       logoUrl: null,
+      faviconUrl: null,
+      headerLogoUrl: null,
+      showPoweredBy: true,
       theme: { themeMode: "user", light: {}, dark: {} },
       headerDisplayMode: "logo_and_name",
       headerDisplayName: null,

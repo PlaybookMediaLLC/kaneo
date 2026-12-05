@@ -8,8 +8,10 @@ import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetTask from "@/hooks/queries/task/use-get-task";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import type { ExternalLink } from "@/types/external-link";
+import { ShareTaskDialog } from "./share-task-dialog";
 import { TaskActivity } from "./task-activity";
 import TaskDescription from "./task-description";
 import TaskRelations from "./task-relations";
@@ -36,6 +38,7 @@ export default function TaskDetailsContent({
 }: TaskDetailsContentProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { canUpdateTasks } = useWorkspacePermission();
   const { data: task } = useGetTask(taskId ?? "");
   const { data: externalLinks = [], isLoading: isLoadingExternalLinks } =
     useExternalLinks(taskId ?? "");
@@ -81,7 +84,17 @@ export default function TaskDetailsContent({
             </span>
           </button>
         )}
-        <TaskTitle taskId={taskId} size={variant === "page" ? "lg" : "md"} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <TaskTitle
+              taskId={taskId}
+              size={variant === "page" ? "lg" : "md"}
+            />
+          </div>
+          {canUpdateTasks?.() ? (
+            <ShareTaskDialog taskId={taskId} workspaceId={workspaceId} />
+          ) : null}
+        </div>
       </div>
 
       {properties}

@@ -445,7 +445,13 @@ export const summarizeConversation: Work = async (workspaceId, event) => {
         visitor: conversations.visitorPrincipalId,
       })
       .from(conversations)
-      .where(eq(conversations.id, event.entityId as never));
+      .where(
+        and(
+          eq(conversations.id, event.entityId as never),
+          eq(conversations.visibility, "shared"),
+          eq(conversations.aiExcluded, false),
+        ),
+      );
     return (
       conversation && {
         conversation,

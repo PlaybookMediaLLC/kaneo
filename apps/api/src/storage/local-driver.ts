@@ -271,6 +271,8 @@ export const localStorageRoutes = new Hono()
         "Content-Type": payload.contentType || obj.contentType,
         "Content-Length": String(obj.size),
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cross-Origin-Resource-Policy": "cross-origin",
         "Cache-Control": "private, max-age=60",
         ...(payload.disposition
           ? { "Content-Disposition": payload.disposition }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database, QuillsActor } from "../database/quills/client";
 import { auditLog } from "../database/quills/schema/audit-log";
 import { events } from "../database/quills/schema/events";
+import { jobQueue } from "../database/quills/schema/job-queue";
 import { enqueueQuillsEvent } from "./jobs/queue";
 
 /**
@@ -287,6 +288,8 @@ export const changeSchema = z.object({
     "channel_account.sending_address_saved",
     "channel_account.smtp_updated",
     "channel_account.deleted",
+    "sending_domain.created",
+    "sending_domain.checked",
     "sending_domain.deleted",
     "sending_domain.checks_restarted",
     "conversation.status_changed",
@@ -334,6 +337,8 @@ export const changeSchema = z.object({
     "portal.invite_accepted",
     "settings.widget_hero_image_updated",
     "settings.widget_hero_image_removed",
+    "settings.widget_icon_updated",
+    "settings.widget_icon_removed",
     "export.requested",
     "export.finished",
     "import.requested",
@@ -473,6 +478,41 @@ export const changeSchema = z.object({
     "release.verified",
     "release.shipped",
     "ticket.post_linked",
+    // #94: Item-level shares for limited_collaborator seats.
+    "item_share.created",
+    "item_share.revoked",
+    // #126: Dedicated visibility event & sensitive-read audit events.
+    "post.visibility_changed",
+    "export.downloaded",
+    "privacy.export_downloaded",
+    "status.subscribers_exported",
+    "conversation.transcript_exported",
+    "settings.widget_secret_viewed",
+    // #12: GitHub agent intake events.
+    "agent_intake.config_updated",
+    "agent_intake.run_recorded",
+    "agent_intake.triggered",
+    "agent_intake.canceled",
+    // #297: Unified work-item link graph, sync ledger, and per-project status map.
+    "link.created",
+    "link.deleted",
+    "link.state_changed",
+    "project_status_map.updated",
+    // #301: Shared & collaborative email mailboxes, two-way sync, shares, drafts, reprocess.
+    "mailbox.connected",
+    "mailbox.updated",
+    "mailbox.disconnected",
+    "mailbox.sync_stalled",
+    "mailbox.no_inbound_alert",
+    "mailbox.auth_error",
+    "conversation.message_synced",
+    "conversation.share_added",
+    "conversation.share_revoked",
+    "conversation.draft_updated",
+    "conversation.draft_deleted",
+    "conversation.message_reprocessed",
+    "conversation.starred",
+    "conversation.moved",
   ]),
   entityType: z.enum([
     "board",
@@ -553,9 +593,29 @@ export const changeSchema = z.object({
     "assistant_draft_reply",
     // #298.
     "verified_release",
+    // #94 & #12.
+    "item_share",
+    "agent_intake_config",
+    "agent_intake_run",
+    // #297.
+    "work_item_link",
+    "project_status_map",
+    // #301.
+    "email_mailbox",
+    "conversation_share",
+    "conversation_draft",
   ]),
   entityId: z.string().min(1).max(200),
   payload: z.record(z.string(), z.string().max(500)).default({}),
+  context: z
+    .object({
+      correlationId: z.string().max(200).optional(),
+      causationId: z.string().max(200).optional(),
+      depth: z.number().int().min(0).max(10).optional(),
+      origin: z.string().max(200).optional(),
+      private: z.boolean().optional(),
+    })
+    .optional(),
   receipt: receiptSchema.optional(),
   /**
    * The audit row ID of a receipt. The caller mints it (`createId("audit_log")`), so the response of
@@ -572,43 +632,147 @@ export type ChangeActor = {
   principalId: QuillsActor["principalId"] | null;
   actorType?: z.infer<typeof actorTypeSchema>;
 };
+export type ChangeRequestContext = {
+  ipAddress?: string | null;
+  userAgent?: string | null;
+};
 /**
  * Writes the audit row, the outbox event and its job in the caller's transaction.
  * `actor` null records a change that a worker made, with no teammate or customer actor.
  * A `receipt` goes only into the audit row's metadata (see receiptSchema).
  */
+function buildEventContext(requestContext?: ChangeRequestContext) {
+  const context: {
+    deliver: true;
+    ipAddress?: string;
+    userAgent?: string;
+  } = { deliver: true };
+  if (requestContext?.ipAddress) context.ipAddress = requestContext.ipAddress;
+  if (requestContext?.userAgent) context.userAgent = requestContext.userAgent;
+  return context;
+}
+
+function buildAuditRow(input: {
+  actor: ChangeActor | null;
+  actorType: "user" | "customer" | "anonymous" | "system";
+  change: Omit<z.output<typeof changeSchema>, "receipt" | "receiptId">;
+  receipt: z.output<typeof receiptSchema> | undefined;
+  receiptId: string | undefined;
+  requestContext?: ChangeRequestContext;
+}) {
+  const { actor, actorType, change, receipt, receiptId, requestContext } =
+    input;
+  return {
+    ...(receiptId && { id: receiptId as AuditLogId }),
+    ...(receipt && { occurredAt: sql`clock_timestamp()` }),
+    actorPrincipalId: actor?.principalId ?? null,
+    actorType,
+    ...(requestContext?.ipAddress && { actorIp: requestContext.ipAddress }),
+    ...(requestContext?.userAgent && {
+      actorUserAgent: requestContext.userAgent,
+    }),
+    eventType: change.type,
+    targetType: change.entityType,
+    targetId: change.entityId,
+    metadata: receipt ? { ...change.payload, receipt } : change.payload,
+    channel: actor ? ("api" as const) : ("system" as const),
+  };
+}
+
 export async function recordQuillsChange(
   db: Database,
   actor: ChangeActor | null,
   input: z.input<typeof changeSchema>,
+  requestContext?: ChangeRequestContext,
 ) {
-  const { receipt, receiptId, ...change } = changeSchema.parse(input);
+  const { receipt, receiptId, context, ...change } = changeSchema.parse(input);
   if (receiptId && !receipt) throw new Error("A receipt ID needs a receipt");
   const actorType = actor
     ? actorTypeSchema.parse(actor.actorType ?? "user")
     : "system";
   const eventId = createId("event");
-  await db.insert(auditLog).values({
-    ...(receiptId && { id: receiptId as AuditLogId }),
-    // A receipt is written under the settings row lock: the insert time follows the lock order, so
-    // settings undo can tell which change came later. now() is the transaction start, which may not.
-    ...(receipt && { occurredAt: sql`clock_timestamp()` }),
-    actorPrincipalId: actor?.principalId ?? null,
-    actorType,
-    eventType: change.type,
-    targetType: change.entityType,
-    targetId: change.entityId,
-    metadata: receipt ? { ...change.payload, receipt } : change.payload,
-    channel: actor ? "api" : "system",
-  });
+  await db.insert(auditLog).values(
+    buildAuditRow({
+      actor,
+      actorType,
+      change,
+      receipt,
+      receiptId,
+      requestContext,
+    }),
+  );
   await db.insert(events).values({
     eventId,
     ...change,
     actorType,
     actorId: actor?.principalId ?? null,
     // Marks events recorded after delivery was enabled, so the worker never replays an older backlog.
-    context: { deliver: true },
+    context: { ...buildEventContext(requestContext), ...context },
   });
   await enqueueQuillsEvent(db, eventId);
   return eventId;
+}
+
+/**
+ * Batched variant of `recordQuillsChange` that inserts all audit rows, outbox events, and
+ * job-queue rows without per-item DB loops (satisfies n-plus-one-db-loop guardrails).
+ */
+export type QuillsChange = z.input<typeof changeSchema>;
+
+export async function recordQuillsChanges(
+  db: Database,
+  actor: ChangeActor | null,
+  inputs: readonly z.input<typeof changeSchema>[],
+): Promise<string[]> {
+  if (!inputs.length) return [];
+  const actorType = actor
+    ? actorTypeSchema.parse(actor.actorType ?? "user")
+    : "system";
+  const parsed = inputs.map((input) => {
+    const { receipt, receiptId, context, ...change } =
+      changeSchema.parse(input);
+    if (receiptId && !receipt) throw new Error("A receipt ID needs a receipt");
+    return {
+      eventId: createId("event"),
+      receipt,
+      receiptId,
+      context,
+      change,
+    };
+  });
+  await db.insert(auditLog).values(
+    parsed.map(({ receipt, receiptId, change }) => ({
+      ...(receiptId && { id: receiptId as AuditLogId }),
+      ...(receipt && { occurredAt: sql`clock_timestamp()` }),
+      actorPrincipalId: actor?.principalId ?? null,
+      actorType,
+      eventType: change.type,
+      targetType: change.entityType,
+      targetId: change.entityId,
+      metadata: receipt ? { ...change.payload, receipt } : change.payload,
+      channel: actor ? "api" : "system",
+    })),
+  );
+  await db.insert(events).values(
+    parsed.map(({ eventId, context, change }) => ({
+      eventId,
+      ...change,
+      actorType,
+      actorId: actor?.principalId ?? null,
+      context: { deliver: true, ...context },
+    })),
+  );
+  await db
+    .insert(jobQueue)
+    .values(
+      parsed.map(({ eventId }) => ({
+        jobId: createId("job"),
+        queue: "quills.event",
+        dedupeKey: eventId,
+        payload: { eventId },
+        maxAttempts: 3,
+      })),
+    )
+    .onConflictDoNothing();
+  return parsed.map((entry) => entry.eventId);
 }

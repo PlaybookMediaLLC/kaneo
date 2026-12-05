@@ -162,6 +162,7 @@ export function SettingsBrandingPage({
                 brandName={
                   branding.data.headerDisplayName ?? config.data?.name ?? ""
                 }
+                hidePoweredBy={!shown}
                 disabled={disabled}
               />
             </>

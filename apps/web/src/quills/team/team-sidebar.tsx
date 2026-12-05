@@ -3,7 +3,7 @@ import { SquarePen, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GetTeamCountsResponse } from "../api/team/get-team-counts";
 import { IconButton } from "../ui/inbox/icon-button";
-import { teamSections } from "./nav";
+import { teamSections, type TeamModules } from "./nav";
 import { useTeamRuntime } from "./runtime";
 import type { ShellSection } from "./shell-section";
 import type { Favorite } from "./favorites";
@@ -15,6 +15,8 @@ export interface TeamSidebarProps {
   /** The rail section whose views the sidebar lists. */
   section: ShellSection;
   counts?: GetTeamCountsResponse;
+  /** Workspace module flags; disabled (`false`) modules are hidden. */
+  modules?: TeamModules;
   /** The starred views, listed above the section's views. */
   favorites?: readonly Favorite[];
   /** Runs after a view is chosen, for example to close the sheet on small screens. */
@@ -29,12 +31,13 @@ export function TeamSidebar({
   workspaceId,
   section,
   counts,
+  modules,
   favorites = [],
   onNavigate,
 }: TeamSidebarProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const current = teamSections(workspaceId, counts).find(
+  const current = teamSections(workspaceId, counts, modules).find(
     (item) => item.id === section,
   )!;
   const views = {

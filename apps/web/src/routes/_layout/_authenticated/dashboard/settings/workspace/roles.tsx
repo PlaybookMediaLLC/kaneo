@@ -55,6 +55,10 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsIconTile } from "@/components/settings/settings-icon-tile";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { SettingsSection } from "@/components/settings/settings-section";
+import {
+  EXTRA_PERMISSION_LABELS,
+  EXTRA_RESOURCE_LABELS,
+} from "@/components/settings/roles/permission-labels";
 
 export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/settings/workspace/roles",
@@ -75,12 +79,14 @@ const RESOURCE_LABELS: Record<string, string> = {
   label: "Labels",
   workspace: "Workspace",
   quills: "Albus",
+  ...EXTRA_RESOURCE_LABELS,
 };
 
 const PERMISSION_LABELS: Record<
   string,
   { label: string; description: string }
 > = {
+  ...EXTRA_PERMISSION_LABELS,
   "quills:read": {
     label: "View Albus content",
     description:
@@ -251,7 +257,11 @@ const PERMISSION_LABELS: Record<
 // stays a static role on the auth side and is hidden from this UI, but its
 // name is still reserved here.
 const DEFAULT_ROLE_NAME_SET = new Set<string>(DEFAULT_ROLE_NAMES);
-const RESERVED_ROLE_NAMES = [...DEFAULT_ROLE_NAMES, "owner"];
+const RESERVED_ROLE_NAMES = [
+  ...DEFAULT_ROLE_NAMES,
+  "owner",
+  "limited_collaborator",
+];
 
 const DEFAULT_ROLE_DESCRIPTIONS: Record<string, string> = {
   viewer: "Read-only access to projects, tasks, and workspace.",
@@ -288,38 +298,60 @@ function permissionCount(permissions: Record<string, string[] | undefined>) {
   );
 }
 
+function resolveRolePageAccess(
+  perm: ReturnType<typeof useWorkspacePermission>,
+) {
+  const fallback = Boolean(perm.isAdmin);
+  return {
+    canRead: perm.canReadRoles ? perm.canReadRoles() : fallback,
+    canCreate: perm.canCreateRoles ? perm.canCreateRoles() : fallback,
+    canUpdate: perm.canUpdateRoles ? perm.canUpdateRoles() : fallback,
+    canDelete: perm.canDeleteRoles ? perm.canDeleteRoles() : fallback,
+  };
+}
+
+function sortWorkspaceRoles(roles: WorkspaceRole[]): WorkspaceRole[] {
+  const defaults: WorkspaceRole[] = [];
+  const custom: WorkspaceRole[] = [];
+  for (const role of roles) {
+    if (isDefaultRole(role.role)) defaults.push(role);
+    else custom.push(role);
+  }
+  defaults.sort(
+    (a, b) =>
+      DEFAULT_ROLE_NAMES.indexOf(a.role as never) -
+      DEFAULT_ROLE_NAMES.indexOf(b.role as never),
+  );
+  return [...defaults, ...custom];
+}
+
+function formatRolesError(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 function RouteComponent() {
   const { t } = useTranslation();
-  const { workspace, isAdmin } = useWorkspacePermission();
+  const perm = useWorkspacePermission();
+  const { workspace } = perm;
+  const { canRead, canCreate, canUpdate, canDelete } =
+    resolveRolePageAccess(perm);
   const workspaceId = workspace?.id ?? "";
   const {
     data: customRoles = [],
     isLoading,
     isError: customRolesError,
     error: customRolesErrorValue,
-  } = useWorkspaceRoles(workspaceId);
+  } = useWorkspaceRoles(canRead ? workspaceId : "");
   const [draftActive, setDraftActive] = useState(false);
   const [roleToDelete, setRoleToDelete] = useState<WorkspaceRole | null>(null);
   const [openCustom, setOpenCustom] = useState<string[]>([]);
 
-  // Defaults (viewer/member/admin) first so they anchor the list, then
-  // user-created roles in their natural order.
-  const sortedRoles = useMemo(() => {
-    const defaults: WorkspaceRole[] = [];
-    const custom: WorkspaceRole[] = [];
-    for (const role of customRoles) {
-      if (isDefaultRole(role.role)) defaults.push(role);
-      else custom.push(role);
-    }
-    defaults.sort(
-      (a, b) =>
-        DEFAULT_ROLE_NAMES.indexOf(a.role as never) -
-        DEFAULT_ROLE_NAMES.indexOf(b.role as never),
-    );
-    return [...defaults, ...custom];
-  }, [customRoles]);
+  const sortedRoles = useMemo(
+    () => sortWorkspaceRoles(customRoles),
+    [customRoles],
+  );
 
-  if (!isAdmin) {
+  if (!canRead) {
     return (
       <>
         <PageTitle title={t("settings:workspaceRoles.pageTitle")} />
@@ -345,21 +377,23 @@ function RouteComponent() {
           title={t("settings:workspaceRoles.sectionTitle")}
           description={t("settings:workspaceRoles.sectionSubtitle")}
           action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDraftActive(true);
-                setOpenCustom((prev) =>
-                  prev.includes("__draft__") ? prev : [...prev, "__draft__"],
-                );
-              }}
-              disabled={draftActive}
-            >
-              <Plus aria-hidden="true" />
-              {t("settings:workspaceRoles.newRole")}
-            </Button>
+            canCreate ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDraftActive(true);
+                  setOpenCustom((prev) =>
+                    prev.includes("__draft__") ? prev : [...prev, "__draft__"],
+                  );
+                }}
+                disabled={draftActive}
+              >
+                <Plus aria-hidden="true" />
+                {t("settings:workspaceRoles.newRole")}
+              </Button>
+            ) : undefined
           }
         >
           <SettingsCard>
@@ -369,11 +403,12 @@ function RouteComponent() {
               </p>
             ) : customRolesError ? (
               <p className="text-xs text-destructive px-4 py-6">
-                {customRolesErrorValue instanceof Error
-                  ? customRolesErrorValue.message
-                  : t("settings:workspaceRoles.loadError")}
+                {formatRolesError(
+                  customRolesErrorValue,
+                  t("settings:workspaceRoles.loadError"),
+                )}
               </p>
-            ) : sortedRoles.length === 0 && !draftActive ? (
+            ) : !draftActive && sortedRoles.length === 0 ? (
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -502,6 +537,8 @@ function RouteComponent() {
                           workspaceId={workspaceId}
                           role={role}
                           isDefault={isDefault}
+                          canUpdate={canUpdate}
+                          canDelete={canDelete}
                           onDelete={() => setRoleToDelete(role)}
                         />
                       </AccordionPanel>
@@ -651,6 +688,19 @@ export function PermissionList({
   );
 }
 
+function togglePermissionInMap(
+  prev: Record<string, Set<string>>,
+  resource: string,
+  action: string,
+): Record<string, Set<string>> {
+  const next = { ...prev };
+  const set = new Set(next[resource] ?? []);
+  if (set.has(action)) set.delete(action);
+  else set.add(action);
+  next[resource] = set;
+  return next;
+}
+
 export function DraftEditor({
   workspaceId,
   existingNames,
@@ -670,14 +720,7 @@ export function DraftEditor({
   const { mutateAsync: createRole, isPending } = useCreateWorkspaceRole();
 
   const togglePermission = (resource: string, action: string) => {
-    setPermissions((prev) => {
-      const next = { ...prev };
-      const set = new Set(next[resource] ?? []);
-      if (set.has(action)) set.delete(action);
-      else set.add(action);
-      next[resource] = set;
-      return next;
-    });
+    setPermissions((prev) => togglePermissionInMap(prev, resource, action));
   };
 
   const handleCreate = async () => {
@@ -726,7 +769,10 @@ export function DraftEditor({
       <div className="border-t border-border">
         <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="space-y-0.5">
-            <Label className="text-sm font-medium">
+            <Label
+              htmlFor="new-custom-role-name"
+              className="text-sm font-medium"
+            >
               {t("settings:workspaceRoles.nameLabel")}
             </Label>
             <p className="text-xs text-muted-foreground">
@@ -734,6 +780,7 @@ export function DraftEditor({
             </p>
           </div>
           <Input
+            id="new-custom-role-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("settings:workspaceRoles.namePlaceholder")}
@@ -775,11 +822,15 @@ export function CustomRoleEditor({
   workspaceId,
   role,
   isDefault,
+  canUpdate = true,
+  canDelete = true,
   onDelete,
 }: {
   workspaceId: string;
   role: WorkspaceRole;
   isDefault?: boolean;
+  canUpdate?: boolean;
+  canDelete?: boolean;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -805,14 +856,7 @@ export function CustomRoleEditor({
   const dirty = !permissionsEqual(currentPermissions, role.permission);
 
   const togglePermission = (resource: string, action: string) => {
-    setPermissions((prev) => {
-      const next = { ...prev };
-      const set = new Set(next[resource] ?? []);
-      if (set.has(action)) set.delete(action);
-      else set.add(action);
-      next[resource] = set;
-      return next;
-    });
+    setPermissions((prev) => togglePermissionInMap(prev, resource, action));
   };
 
   const handleSave = async () => {
@@ -845,7 +889,8 @@ export function CustomRoleEditor({
         <PermissionList
           permissions={role.permission}
           selected={permissions}
-          onToggle={togglePermission}
+          onToggle={canUpdate ? togglePermission : undefined}
+          readOnly={!canUpdate}
           disabled={isPending}
         />
       </div>
@@ -855,7 +900,7 @@ export function CustomRoleEditor({
           <span className="text-xs text-muted-foreground">
             {t("settings:workspaceRoles.defaultRoleHelp")}
           </span>
-        ) : (
+        ) : canDelete ? (
           <Button
             variant="ghost"
             size="sm"
@@ -866,17 +911,25 @@ export function CustomRoleEditor({
             <Trash2 className="w-4 h-4" />
             {t("settings:workspaceRoles.deleteRole")}
           </Button>
+        ) : (
+          <span />
         )}
-        <div className="flex items-center gap-3">
-          <p className="text-xs text-muted-foreground">
-            {dirty
-              ? t("settings:workspaceRoles.unsavedChanges")
-              : t("settings:workspaceRoles.allChangesSaved")}
-          </p>
-          <Button size="sm" onClick={handleSave} disabled={isPending || !dirty}>
-            {t("settings:workspaceRoles.saveChanges")}
-          </Button>
-        </div>
+        {canUpdate ? (
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-muted-foreground">
+              {dirty
+                ? t("settings:workspaceRoles.unsavedChanges")
+                : t("settings:workspaceRoles.allChangesSaved")}
+            </p>
+            <Button
+              size="sm"
+              onClick={handleSave}
+              disabled={isPending || !dirty}
+            >
+              {t("settings:workspaceRoles.saveChanges")}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

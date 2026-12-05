@@ -285,6 +285,7 @@ const fr: Catalog = {
   "Connecting you with the team…": "Mise en relation avec l’équipe…",
   "Could not connect to a person. Please try again.":
     "Impossible de contacter une personne. Veuillez réessayer.",
+  Support: "Support",
 };
 
 export default fr;

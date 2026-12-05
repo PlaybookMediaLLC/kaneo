@@ -1,10 +1,17 @@
 import { brandText } from "@kaneo/branding";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, copyToClipboard } from "../../../ui/upstream";
 import { tellCopy } from "../copy-rich";
+import {
+  platformEmbedSnippets,
+  type EmbedPlatformId,
+} from "../platform-snippets";
 import { widgetSnippets } from "../share-links";
-import { CodeBlock } from "./code-block";
+import { HtmlEmbedDetails } from "./html-embed-details";
 import { InstallCode } from "./install-code";
+import { PlatformStepList } from "./platform-step-list";
+import { PlatformTabList } from "./platform-tab-list";
 
 export interface WidgetEmbedProps {
   workspaceId: string;
@@ -16,7 +23,7 @@ export interface WidgetEmbedProps {
   canMintCode: boolean;
 }
 
-/** The three widget snippets, "Copy all", the install code and the docs link. */
+/** Multi-platform widget & support agent embed snippets, install code and docs link. */
 export function WidgetEmbed({
   workspaceId,
   slug,
@@ -24,54 +31,64 @@ export function WidgetEmbed({
   canMintCode,
 }: WidgetEmbedProps) {
   const { t } = useTranslation("quills");
+  const [platform, setPlatform] = useState<EmbedPlatformId>("html");
   const code = widgetSnippets(apiBase, slug);
-  const steps = [
-    { label: t("team-share.widget.load"), code: code.load },
-    { label: t("team-share.widget.start"), code: code.start },
+  const platforms = platformEmbedSnippets(apiBase, slug);
+  const tabItems: Array<{ id: EmbedPlatformId; label: string }> = [
+    { id: "html", label: t("team-share.widget.platformHtml") },
+    ...platforms.map((item) => ({ id: item.id, label: item.label })),
   ];
+  const selected = platforms.find((item) => item.id === platform);
+
+  const copyPayload = selected
+    ? [
+        ...(selected.install ? [selected.install] : []),
+        ...selected.steps.map((step) => step.code),
+      ].join("\n\n")
+    : [code.load, code.start, code.identify].join("\n");
+
+  const selectedSteps = selected
+    ? [
+        ...(selected.install
+          ? [
+              {
+                label: t("team-share.widget.installCommand"),
+                code: selected.install,
+              },
+            ]
+          : []),
+        ...selected.steps,
+      ]
+    : [];
+
   return (
     <div className="grid gap-4">
-      {steps.map((step) => (
-        <div key={step.label} className="grid gap-2">
-          <h3 className="text-sm font-medium">{step.label}</h3>
-          <CodeBlock label={step.label} code={step.code} />
-        </div>
-      ))}
-      <div className="grid gap-2 border-t border-border pt-4">
-        <h3 className="text-sm font-medium">
-          {t("team-share.widget.identify")}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {t("team-share.widget.identifyText")}
-        </p>
-        <CodeBlock
-          label={t("team-share.widget.identify")}
-          code={code.identify}
-        />
-        <CodeBlock
-          label={t("team-share.widget.serverSign")}
-          code={code.serverSign}
-        />
+      <PlatformTabList
+        items={tabItems}
+        selectedId={platform}
+        ariaLabel={t("team-share.widget.platformsLabel")}
+        onSelect={setPlatform}
+      />
+
+      <div
+        role="tabpanel"
+        id={`widget-platform-panel-${platform}`}
+        aria-labelledby={`widget-platform-tab-${platform}`}
+        tabIndex={0}
+        className="grid gap-4"
+      >
+        {selected ? (
+          <PlatformStepList steps={selectedSteps} />
+        ) : (
+          <HtmlEmbedDetails code={code} />
+        )}
       </div>
-      <div className="grid gap-2 border-t border-border pt-4">
-        <h3 className="text-sm font-medium">{t("team-share.widget.proxy")}</h3>
-        <p className="text-sm text-muted-foreground">
-          {t("team-share.widget.proxyText")}
-        </p>
-        <CodeBlock label={t("team-share.widget.proxy")} code={code.proxy} />
-      </div>
+
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Button
             className="rounded-full"
-            onClick={() =>
-              void tellCopy(
-                copyToClipboard(
-                  [code.load, code.start, code.identify].join("\n"),
-                ),
-                t,
-              )
-            }
+            onClick={() => void tellCopy(copyToClipboard(copyPayload), t)}
           >
             {t("team-share.widget.copyAll")}
           </Button>

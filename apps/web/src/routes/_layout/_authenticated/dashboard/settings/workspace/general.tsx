@@ -4,5 +4,16 @@ import { WorkspaceGeneralPage } from "@/components/settings/workspace-general/wo
 export const Route = createFileRoute(
   "/_layout/_authenticated/dashboard/settings/workspace/general",
 )({
-  component: WorkspaceGeneralPage,
+  validateSearch: (search: Record<string, unknown>) => ({
+    workspaceId:
+      typeof search.workspaceId === "string" && search.workspaceId.trim()
+        ? search.workspaceId.trim()
+        : undefined,
+  }),
+  component: GeneralWorkspaceRoute,
 });
+
+function GeneralWorkspaceRoute() {
+  const { workspaceId } = Route.useSearch();
+  return <WorkspaceGeneralPage requestedWorkspaceId={workspaceId} />;
+}

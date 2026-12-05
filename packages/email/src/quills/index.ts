@@ -1,6 +1,7 @@
 import {
   emailInputSchema,
   rawEmailInputSchema,
+  type BrandedSendOptions,
   type DispatchOptions,
   type TemplateEmailOptions,
   type RawEmailOptions,
@@ -8,11 +9,22 @@ import {
 export {
   emailInputSchema,
   rawEmailInputSchema,
+  type BrandedSendOptions,
   type EmailInput,
   type RawEmailOptions,
 } from "./input";
 export { emailAttachmentSchema } from "./attachment";
 export { directionOf } from "./direction";
+export { safeEmailErrorDetail } from "./error-sanitize";
+import { safeEmailErrorDetail } from "./error-sanitize";
+export {
+  buildRawMimeMessage,
+  openSmtpLookupSocket,
+  sendPerMailboxSmtp,
+  type PerMailboxSmtpConfig,
+  type PerMailboxSmtpSendResult,
+  type RawMimeBuildInput,
+} from "./mailbox-mime";
 /**
  * Email sending module for Quackback
  *
@@ -69,7 +81,6 @@ export type {
 // Senders that may leave the platform's own address declare `from: SendingIdentity`
 // for the same reason: on a shared provider account the From is a claim about
 // which workspace is speaking, and the compiler is what checks it was earned.
-import type { SendingIdentity } from "./sender";
 export type { SendingIdentity } from "./sender";
 import { MagicLinkEmail } from "./templates/magic-link";
 import { SignupNotAllowedEmail } from "./templates/signup-not-allowed";
@@ -120,7 +131,7 @@ import type { IncidentImpact } from "./templates/status-incident-published";
 import { StatusMaintenanceScheduledEmail } from "./templates/status-maintenance-scheduled";
 import { CsatRequestEmail } from "./templates/csat-request";
 import { VerifyAddressEmail } from "./templates/verify-address";
-export { setEmailPoweredByResolver } from "./powered-by";
+export { setEmailPoweredByResolver, resolveEmailPoweredBy } from "./powered-by";
 export { setSesTenantHooks } from "./tenant-hooks";
 export type { SesTenantHooks, SesTenantSendContext } from "./tenant-hooks";
 export { SesTenantPausedError } from "./ses";
@@ -545,7 +556,11 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
         ...entityIds(options),
       });
     } catch (error) {
-      log.error({ err: error, provider: "resend" }, "email send failed");
+      const errorDetail = safeEmailErrorDetail(error);
+      log.error(
+        { error: errorDetail, provider: "resend" },
+        "email send failed",
+      );
       recordOutboundLog({
         direction: "outbound",
         emailType,
@@ -553,7 +568,7 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
         to: options.to,
         subject: options.subject,
         status: "failed",
-        error: error instanceof Error ? error.message : "send failed",
+        error: errorDetail,
         billable,
         ...entityIds(options),
       });
@@ -610,7 +625,8 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
       smtpTransporter = null;
       stale?.close();
     }
-    log.error({ err: error, provider: "smtp" }, "email send failed");
+    const errorDetail = safeEmailErrorDetail(error);
+    log.error({ error: errorDetail, provider: "smtp" }, "email send failed");
     recordOutboundLog({
       direction: "outbound",
       emailType,
@@ -618,7 +634,7 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
       to: options.to,
       subject: options.subject,
       status: "failed",
-      error: error instanceof Error ? error.message : "send failed",
+      error: errorDetail,
       billable,
       ...entityIds(options),
     });
@@ -627,18 +643,31 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
   return { sent: true };
 }
 
+function brandedSendOptions(params: BrandedSendOptions): BrandedSendOptions {
+  return {
+    ...(params.from !== undefined ? { from: params.from } : {}),
+    ...(params.fromDisplayName !== undefined
+      ? { fromDisplayName: params.fromDisplayName }
+      : {}),
+    ...(params.showPoweredBy !== undefined
+      ? { showPoweredBy: params.showPoweredBy }
+      : {}),
+  };
+}
+
 /**
  * Send a branded email (rendered React template) from the workspace identity
  * (`EMAIL_FROM`). The transactional notifier — invites, notifications, alerts.
  */
 async function sendEmail(options: TemplateEmailOptions): Promise<EmailResult> {
-  const showPoweredBy = await resolveEmailPoweredBy();
+  const { showPoweredBy: showPoweredByOption, ...dispatchOptions } = options;
+  const showPoweredBy = showPoweredByOption ?? (await resolveEmailPoweredBy());
   return dispatch({
-    ...options,
+    ...dispatchOptions,
     react: createElement(EmailPoweredByProvider, {
       value: showPoweredBy,
       // oxlint-disable-next-line react/no-children-prop -- createElement supplies the provider children without JSX.
-      children: options.react,
+      children: dispatchOptions.react,
     }),
   });
 }
@@ -662,7 +691,7 @@ export async function sendRawEmail(
 
 export type { InvitationEmailCopy };
 
-interface SendInvitationParams {
+interface SendInvitationParams extends BrandedSendOptions {
   to: SecureRecipient;
   invitedByName: string;
   inviteeName?: string;
@@ -688,6 +717,7 @@ export async function sendInvitationEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject:
       copy?.subject ?? `${invitedByName} invited you to ${workspaceName}`,
     react: InvitationEmail({
@@ -707,7 +737,7 @@ export async function sendInvitationEmail(
 // Portal Invite Email
 // ============================================================================
 
-interface SendPortalInviteParams {
+interface SendPortalInviteParams extends BrandedSendOptions {
   to: SecureRecipient;
   workspaceName: string;
   inviteLink: string;
@@ -722,6 +752,7 @@ export async function sendPortalInviteEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `You've been invited to ${workspaceName}`,
     react: PortalInviteEmail({
       workspaceName,
@@ -738,7 +769,7 @@ export async function sendPortalInviteEmail(
 // Welcome Email
 // ============================================================================
 
-interface SendWelcomeParams {
+interface SendWelcomeParams extends BrandedSendOptions {
   to: string;
   name: string;
   workspaceName: string;
@@ -753,7 +784,8 @@ export async function sendWelcomeEmail(
 
   return sendEmail({
     to,
-    subject: `Welcome to ${workspaceName} on Quackback!`,
+    ...brandedSendOptions(params),
+    subject: `Welcome to ${workspaceName}!`,
     react: WelcomeEmail({ name, workspaceName, dashboardUrl, logoUrl }),
     emailType: "WelcomeEmail",
     preview: { dashboardUrl },
@@ -764,16 +796,19 @@ export async function sendWelcomeEmail(
 // Going live: install instructions and the onboarding welcome / nudge
 // ============================================================================
 
-export async function sendMessengerInstallEmail(params: {
-  to: string;
-  senderName: string;
-  workspaceName: string;
-  snippet: string;
-  logoUrl?: string;
-}): Promise<EmailResult> {
+export async function sendMessengerInstallEmail(
+  params: BrandedSendOptions & {
+    to: string;
+    senderName: string;
+    workspaceName: string;
+    snippet: string;
+    logoUrl?: string;
+  },
+): Promise<EmailResult> {
   const { to, senderName, workspaceName, snippet, logoUrl } = params;
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `Add ${workspaceName} Messenger to the website`,
     react: MessengerInstallEmail({
       senderName,
@@ -788,7 +823,8 @@ export async function sendMessengerInstallEmail(params: {
 
 export type { OnboardingEmailContent };
 
-interface SendOnboardingEmailParams extends OnboardingEmailContent {
+interface SendOnboardingEmailParams
+  extends OnboardingEmailContent, BrandedSendOptions {
   to: string;
   subject: string;
   workspaceName: string;
@@ -800,9 +836,11 @@ function sendOnboardingEmail(
   params: SendOnboardingEmailParams,
   emailType: "OnboardingWelcomeEmail" | "OnboardingNudgeEmail",
 ): Promise<EmailResult> {
-  const { to, subject, ...content } = params;
+  const { to, subject, from, fromDisplayName, showPoweredBy, ...content } =
+    params;
   return sendEmail({
     to,
+    ...brandedSendOptions({ from, fromDisplayName, showPoweredBy }),
     subject,
     react: OnboardingEmail(content),
     extraHeaders: listUnsubscribeHeaders(params.unsubscribeUrl),
@@ -829,18 +867,24 @@ export async function sendOnboardingNudgeEmail(
 // Sign-in Email (magic link + 6-digit code combined)
 // ============================================================================
 
-interface SendMagicLinkParams {
+interface SendMagicLinkParams extends BrandedSendOptions {
   to: SecureRecipient;
   signInUrl: string;
-  code: string;
+  code?: string;
   logoUrl?: string;
   /** The workspace being signed in to, named in the subject beside the code. */
   workspaceName?: string;
 }
 
 /** The code first, so the inbox list alone is enough to sign in. */
-export function magicLinkSubject(code: string, workspaceName?: string): string {
+export function magicLinkSubject(
+  code?: string,
+  workspaceName?: string,
+): string {
   const name = workspaceName?.trim();
+  if (!code) {
+    return name ? `Sign in to ${name}` : "Your sign-in link";
+  }
   return name
     ? `${code} is your code for ${name}`
     : `${code} is your sign-in code`;
@@ -854,10 +898,11 @@ export async function sendMagicLinkEmail(
   log.debug("sending sign-in email");
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: magicLinkSubject(code, workspaceName),
     react: MagicLinkEmail({ signInUrl, code, logoUrl, workspaceName }),
     emailType: "MagicLinkEmail",
-    preview: { signInUrl, code },
+    preview: { signInUrl, ...(code ? { code } : {}) },
   });
 }
 
@@ -865,7 +910,7 @@ export async function sendMagicLinkEmail(
 // Sign-in refused (no account, and the workspace is not accepting new ones)
 // ============================================================================
 
-interface SendSignupNotAllowedParams {
+interface SendSignupNotAllowedParams extends BrandedSendOptions {
   /**
    * `ContactEmail`, not a `SecureRecipient`. The address was typed by whoever
    * filled in the form, so nobody has proven they own it — and this message is
@@ -890,7 +935,10 @@ export async function sendSignupNotAllowedEmail(
   log.debug("sending sign-in refusal email");
   return sendEmail({
     to,
-    subject: "About your Quackback sign-in request",
+    ...brandedSendOptions(params),
+    subject: workspaceName
+      ? `About your ${workspaceName} sign-in request`
+      : "About your sign-in request",
     react: SignupNotAllowedEmail({ workspaceName, logoUrl }),
     emailType: "SignupNotAllowedEmail",
   });
@@ -900,22 +948,26 @@ export async function sendSignupNotAllowedEmail(
 // Password Reset Email
 // ============================================================================
 
-interface SendPasswordResetParams {
+interface SendPasswordResetParams extends BrandedSendOptions {
   to: SecureRecipient;
   resetLink: string;
+  workspaceName?: string;
   logoUrl?: string;
 }
 
 export async function sendPasswordResetEmail(
   params: SendPasswordResetParams,
 ): Promise<EmailResult> {
-  const { to, resetLink, logoUrl } = params;
+  const { to, resetLink, workspaceName, logoUrl } = params;
 
   log.debug("sending password reset email");
   return sendEmail({
     to,
-    subject: "Reset your Quackback password",
-    react: PasswordResetEmail({ resetLink, logoUrl }),
+    ...brandedSendOptions(params),
+    subject: workspaceName
+      ? `Reset your ${workspaceName} password`
+      : "Reset your password",
+    react: PasswordResetEmail({ resetLink, workspaceName, logoUrl }),
     emailType: "PasswordResetEmail",
     preview: { resetLink },
   });
@@ -925,7 +977,7 @@ export async function sendPasswordResetEmail(
 // Recovery code used (security alert)
 // ============================================================================
 
-interface SendRecoveryCodeUsedParams {
+interface SendRecoveryCodeUsedParams extends BrandedSendOptions {
   to: SecureRecipient;
   workspaceName?: string;
   ipAddress?: string | null;
@@ -948,6 +1000,7 @@ export async function sendRecoveryCodeUsedEmail(
   log.debug("sending recovery-code-used alert");
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: "A recovery code on your account was just used",
     react: RecoveryCodeUsedEmail({
       workspaceName,
@@ -965,7 +1018,7 @@ export async function sendRecoveryCodeUsedEmail(
 // New-device sign-in notification
 // ============================================================================
 
-interface SendNewSignInParams {
+interface SendNewSignInParams extends BrandedSendOptions {
   to: SecureRecipient;
   workspaceName?: string;
   occurredAt: string;
@@ -999,6 +1052,7 @@ export async function sendNewSignInEmail(
   log.debug("sending new-sign-in alert");
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: "New sign-in to your account",
     react: NewSignInEmail({
       workspaceName,
@@ -1019,7 +1073,7 @@ export async function sendNewSignInEmail(
 // Sending domain needs attention
 // ============================================================================
 
-interface SendSendingDomainAttentionParams {
+interface SendSendingDomainAttentionParams extends BrandedSendOptions {
   to: SecureRecipient;
   domain: string;
   record?: SendingDomainAttentionProblem | null;
@@ -1039,6 +1093,7 @@ export async function sendSendingDomainAttentionEmail(
   log.debug("sending sending-domain attention alert");
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `Sending from ${domain} needs attention`,
     react: SendingDomainAttentionEmail({
       domain,
@@ -1056,7 +1111,7 @@ export async function sendSendingDomainAttentionEmail(
 // Status Change Email
 // ============================================================================
 
-interface SendStatusChangeParams {
+interface SendStatusChangeParams extends BrandedSendOptions {
   /** "rtl" lays the email out right to left (issue #117). */
   dir?: "ltr" | "rtl";
   to: string;
@@ -1095,6 +1150,7 @@ export async function sendStatusChangeEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: statusChangeHeadline(formattedNewStatus, yours),
     react: StatusChangeEmail({
       dir: params.dir,
@@ -1121,7 +1177,7 @@ export async function sendStatusChangeEmail(
 // Shipped Email
 // ============================================================================
 
-interface SendShippedParams {
+interface SendShippedParams extends BrandedSendOptions {
   /** "rtl" lays the email out right to left (issue #117). */
   dir?: "ltr" | "rtl";
   to: string;
@@ -1141,6 +1197,7 @@ export async function sendShippedEmail(
 ): Promise<EmailResult> {
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject: `Shipped: ${params.requestTitle}`,
     react: ShippedEmail({
       dir: params.dir,
@@ -1164,7 +1221,7 @@ export async function sendShippedEmail(
 // Weekly Digest Email
 // ============================================================================
 
-interface SendWeeklyDigestParams {
+interface SendWeeklyDigestParams extends BrandedSendOptions {
   /** "rtl" lays the email out right to left (issue #117). */
   dir?: "ltr" | "rtl";
   to: string;
@@ -1182,6 +1239,7 @@ export async function sendWeeklyDigestEmail(
 ): Promise<EmailResult> {
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject: `Your feedback at ${params.workspaceName} this week`,
     react: WeeklyDigestEmail({
       dir: params.dir,
@@ -1203,7 +1261,7 @@ export async function sendWeeklyDigestEmail(
 // New Comment Email
 // ============================================================================
 
-interface SendNewCommentParams {
+interface SendNewCommentParams extends BrandedSendOptions {
   /** "rtl" lays the email out right to left (issue #117). */
   dir?: "ltr" | "rtl";
   to: string;
@@ -1239,6 +1297,7 @@ export async function sendNewCommentEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `New comment on "${postTitle}"`,
     react: NewCommentEmail({
       dir: params.dir,
@@ -1261,7 +1320,7 @@ export async function sendNewCommentEmail(
   });
 }
 
-interface SendPostUpdateParams {
+interface SendPostUpdateParams extends BrandedSendOptions {
   to: string;
   postTitle: string;
   postUrl: string;
@@ -1279,6 +1338,7 @@ export async function sendPostUpdateEmail(
 ): Promise<EmailResult> {
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject: `Update on "${params.postTitle}"`,
     react: PostUpdateEmail({
       postTitle: params.postTitle,
@@ -1300,7 +1360,7 @@ export async function sendPostUpdateEmail(
 // Conversation Email
 // ============================================================================
 
-interface SendConversationMessageEmailParams {
+interface SendConversationMessageEmailParams extends BrandedSendOptions {
   to: string;
   /** Phrasing differs per case: an agent reply to the visitor, a new visitor
    *  message to the team, or an agent-started outreach message to the visitor. */
@@ -1326,9 +1386,6 @@ interface SendConversationMessageEmailParams {
   inReplyTo?: string;
   /** RFC 5322 threading: the full References chain (oldest first). */
   references?: string[];
-  /** Send from a per-team sending address (§4.8) instead of the branded
-   *  EMAIL_FROM. Absent = the workspace default. */
-  from?: SendingIdentity;
   /**
    * Active conversation channel. `email` selects the human reply template for
    * agent correspondence; messenger keeps the notification card.
@@ -1342,8 +1399,6 @@ interface SendConversationMessageEmailParams {
   correspondence?: boolean;
   /** Immediately previous message, quoted one level on the human template. */
   quotedPrevious?: { date: Date | string; name: string; text: string };
-  /** Display name for the From header (`Alex (Acme)`). */
-  fromDisplayName?: string;
   conversationId?: string | null;
   /** Optional CC recipients (preserved from forwarded or multi-party email threads). */
   cc?: string[];
@@ -1375,13 +1430,11 @@ export async function sendConversationMessageEmail(
     messageId,
     inReplyTo,
     references,
-    from,
     channel,
     conversationSubject,
     isFirstMessage,
     correspondence,
     quotedPrevious,
-    fromDisplayName,
     conversationId,
     attachments,
   } = params;
@@ -1403,6 +1456,7 @@ export async function sendConversationMessageEmail(
         messagePreview,
         agentName: senderName,
         teamName: workspaceName,
+        logoUrl,
         viewUrl: ctaUrl,
         quotedPrevious,
       })
@@ -1421,6 +1475,7 @@ export async function sendConversationMessageEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     ...(cc && cc.length > 0 ? { cc } : {}),
     ...(extraHeaders ? { extraHeaders } : {}),
     subject: copy.subject,
@@ -1429,8 +1484,6 @@ export async function sendConversationMessageEmail(
     messageId,
     inReplyTo,
     references,
-    from,
-    fromDisplayName,
     conversationId,
     attachments,
     emailType: copy.useHumanTemplate
@@ -1440,38 +1493,39 @@ export async function sendConversationMessageEmail(
   });
 }
 
-export async function sendConversationClosedEmail(params: {
-  to: string;
-  workspaceName: string;
-  variant: "closed" | "auto_closed";
-  conversationSubject?: string | null;
-  viewUrl?: string;
-  csatPrompt?: string;
-  ratingUrls?: readonly [string, string, string, string, string];
-  replyTo?: string;
-  from?: SendingIdentity;
-  fromDisplayName?: string;
-  messageId?: string;
-  inReplyTo?: string;
-  references?: string[];
-  conversationId?: string | null;
-}): Promise<EmailResult> {
+export async function sendConversationClosedEmail(
+  params: BrandedSendOptions & {
+    to: string;
+    workspaceName: string;
+    variant: "closed" | "auto_closed";
+    logoUrl?: string;
+    conversationSubject?: string | null;
+    viewUrl?: string;
+    csatPrompt?: string;
+    ratingUrls?: readonly [string, string, string, string, string];
+    replyTo?: string;
+    messageId?: string;
+    inReplyTo?: string;
+    references?: string[];
+    conversationId?: string | null;
+  },
+): Promise<EmailResult> {
   const subject =
     conversationReplySubject(params.conversationSubject) ??
     `Re: your conversation with ${params.workspaceName}`;
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject,
     react: ConversationClosedEmail({
       workspaceName: params.workspaceName,
       variant: params.variant,
+      logoUrl: params.logoUrl,
       viewUrl: params.viewUrl,
       csatPrompt: params.csatPrompt,
       ratingUrls: params.ratingUrls,
     }),
     replyTo: params.replyTo,
-    from: params.from,
-    fromDisplayName: params.fromDisplayName,
     messageId: params.messageId,
     inReplyTo: params.inReplyTo,
     references: params.references,
@@ -1480,22 +1534,25 @@ export async function sendConversationClosedEmail(params: {
   });
 }
 
-export async function sendConversationAutoAckEmail(params: {
-  to: string;
-  workspaceName: string;
-  conversationSubject?: string | null;
-  replyTo?: string;
-  messageId?: string;
-  inReplyTo?: string;
-  references?: string[];
-  from?: SendingIdentity;
-  conversationId?: string | null;
-}): Promise<EmailResult> {
+export async function sendConversationAutoAckEmail(
+  params: BrandedSendOptions & {
+    to: string;
+    workspaceName: string;
+    logoUrl?: string;
+    conversationSubject?: string | null;
+    replyTo?: string;
+    messageId?: string;
+    inReplyTo?: string;
+    references?: string[];
+    conversationId?: string | null;
+  },
+): Promise<EmailResult> {
   const subject =
     conversationReplySubject(params.conversationSubject) ??
     `Re: your message to ${params.workspaceName}`;
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject,
     react: ConversationReplyEmail({
       bodyHtml: `<p>We received your email and will get back to you shortly.</p>`,
@@ -1503,9 +1560,9 @@ export async function sendConversationAutoAckEmail(params: {
         "We received your email and will get back to you shortly.",
       agentName: params.workspaceName,
       teamName: params.workspaceName,
+      logoUrl: params.logoUrl,
     }),
     replyTo: params.replyTo,
-    from: params.from,
     messageId: params.messageId,
     inReplyTo: params.inReplyTo,
     references: params.references,
@@ -1531,7 +1588,7 @@ export type TicketEmailKind =
   | "sla_warning"
   | "sla_breach";
 
-export interface SendTicketEventEmailParams {
+export interface SendTicketEventEmailParams extends BrandedSendOptions {
   to: string;
   kind: TicketEmailKind;
   /** Formatted ticket reference, e.g. "#142". */
@@ -1555,8 +1612,6 @@ export interface SendTicketEventEmailParams {
   dueLabel?: string;
   preferencesUrl?: string;
   logoUrl?: string;
-  /** Per-team sending address override; absent = branded EMAIL_FROM. */
-  from?: SendingIdentity;
   /** Per-ticket inbound reply address (reply-by-email); absent = no Reply-To. */
   replyTo?: string;
   messageId?: string;
@@ -1672,6 +1727,7 @@ export async function sendTicketEventEmail(
 
   return sendEmail({
     to: params.to,
+    ...brandedSendOptions(params),
     subject: copy.subject,
     react: TicketEventEmail({
       heading: copy.heading,
@@ -1688,7 +1744,6 @@ export async function sendTicketEventEmail(
       preferencesUrl: params.preferencesUrl,
       logoUrl: params.logoUrl,
     }),
-    from: params.from,
     replyTo: params.replyTo,
     messageId: params.messageId,
     inReplyTo: params.inReplyTo,
@@ -1705,7 +1760,7 @@ export async function sendTicketEventEmail(
 // Post Mention Email
 // ============================================================================
 
-export interface SendPostMentionEmailArgs {
+export interface SendPostMentionEmailArgs extends BrandedSendOptions {
   to: string;
   mentionerName: string;
   postTitle: string;
@@ -1738,6 +1793,7 @@ export async function sendPostMentionEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(args),
     subject,
     react: PostMentionEmail({
       mentionerName,
@@ -1759,7 +1815,7 @@ export async function sendPostMentionEmail(
 // Note Mention Email
 // ============================================================================
 
-export interface SendNoteMentionEmailArgs {
+export interface SendNoteMentionEmailArgs extends BrandedSendOptions {
   to: string;
   /** Teammate who wrote the note. */
   authorName: string;
@@ -1799,6 +1855,7 @@ export async function sendNoteMentionEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(args),
     subject: `${displayName} mentioned you in an internal note`,
     react: NoteMentionEmail({
       authorName,
@@ -1820,7 +1877,7 @@ export async function sendNoteMentionEmail(
 // Changelog Published Email
 // ============================================================================
 
-interface SendChangelogPublishedParams {
+interface SendChangelogPublishedParams extends BrandedSendOptions {
   to: string;
   changelogTitle: string;
   changelogUrl: string;
@@ -1833,9 +1890,6 @@ interface SendChangelogPublishedParams {
   unsubscribeUrl: string;
   preferencesUrl?: string;
   logoUrl?: string;
-  /** Send from the changelog module's sending address (§4.8) instead of the
-   *  branded EMAIL_FROM. Absent = the workspace default. */
-  from?: SendingIdentity;
 }
 
 export async function sendChangelogPublishedEmail(
@@ -1851,11 +1905,11 @@ export async function sendChangelogPublishedEmail(
     unsubscribeUrl,
     preferencesUrl,
     logoUrl,
-    from,
   } = params;
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `New update: ${changelogTitle}`,
     react: ChangelogPublishedEmail({
       changelogTitle,
@@ -1867,7 +1921,6 @@ export async function sendChangelogPublishedEmail(
       preferencesUrl,
       logoUrl,
     }),
-    from,
     extraHeaders: listUnsubscribeHeaders(unsubscribeUrl),
     emailType: "ChangelogPublishedEmail",
     preview: { changelogUrl },
@@ -1878,7 +1931,7 @@ export async function sendChangelogPublishedEmail(
 // Feedback Linked Email
 // ============================================================================
 
-interface SendFeedbackLinkedParams {
+interface SendFeedbackLinkedParams extends BrandedSendOptions {
   to: string;
   recipientName?: string;
   postTitle: string;
@@ -1907,6 +1960,7 @@ export async function sendFeedbackLinkedEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `Your feedback has been linked to "${postTitle}"`,
     react: FeedbackLinkedEmail({
       recipientName,
@@ -1928,7 +1982,7 @@ export async function sendFeedbackLinkedEmail(
 // Status Incident Published Email
 // ============================================================================
 
-interface SendStatusIncidentPublishedParams {
+interface SendStatusIncidentPublishedParams extends BrandedSendOptions {
   to: string;
   workspaceName: string;
   incidentTitle: string;
@@ -1963,6 +2017,7 @@ export async function sendStatusIncidentPublishedEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `Incident: ${incidentTitle}`,
     react: StatusIncidentPublishedEmail({
       workspaceName,
@@ -1988,7 +2043,7 @@ export async function sendStatusIncidentPublishedEmail(
 // Status Maintenance Scheduled Email
 // ============================================================================
 
-interface SendStatusMaintenanceScheduledParams {
+interface SendStatusMaintenanceScheduledParams extends BrandedSendOptions {
   to: string;
   workspaceName: string;
   maintenanceTitle: string;
@@ -2025,6 +2080,7 @@ export async function sendStatusMaintenanceScheduledEmail(
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: `Scheduled maintenance: ${maintenanceTitle}`,
     react: StatusMaintenanceScheduledEmail({
       workspaceName,
@@ -2050,7 +2106,7 @@ export async function sendStatusMaintenanceScheduledEmail(
 // CSAT-over-email request (support platform's CSAT-over-email extension)
 // ============================================================================
 
-interface SendCsatRequestEmailParams {
+interface SendCsatRequestEmailParams extends BrandedSendOptions {
   to: string;
   /** The workflow block's own prompt text (plain), or '' when the block body
    *  resolved to nothing. */
@@ -2060,17 +2116,6 @@ interface SendCsatRequestEmailParams {
   ratingUrls: readonly [string, string, string, string, string];
   workspaceName: string;
   logoUrl?: string;
-  /**
-   * The same From the conversation's replies go out as; absent = the workspace
-   * default.
-   *
-   * Carried rather than defaulted because this arrives in the middle of a
-   * thread. A conversation answered from the customer's own support address
-   * whose rating prompt came from the platform address is a thread that changes
-   * identity halfway through, which reads as a different sender to the person
-   * being asked and to their mail client's threading.
-   */
-  from?: SendingIdentity;
   conversationId?: string | null;
 }
 
@@ -2081,21 +2126,14 @@ interface SendCsatRequestEmailParams {
 export async function sendCsatRequestEmail(
   params: SendCsatRequestEmailParams,
 ): Promise<EmailResult> {
-  const {
-    to,
-    promptText,
-    ratingUrls,
-    workspaceName,
-    logoUrl,
-    from,
-    conversationId,
-  } = params;
+  const { to, promptText, ratingUrls, workspaceName, logoUrl, conversationId } =
+    params;
 
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: "How did we do?",
     react: CsatRequestEmail({ promptText, ratingUrls, workspaceName, logoUrl }),
-    from,
     conversationId,
     emailType: "CsatRequestEmail",
   });
@@ -2162,7 +2200,7 @@ export {
 // Address verification (add or change)
 // ============================================================================
 
-export interface SendVerifyAddressEmailParams {
+export interface SendVerifyAddressEmailParams extends BrandedSendOptions {
   to: string;
   code: string;
   workspaceName?: string;
@@ -2181,6 +2219,7 @@ export async function sendVerifyAddressEmail(
   log.debug("sending address verification code");
   return sendEmail({
     to,
+    ...brandedSendOptions(params),
     subject: "Confirm your email address",
     react: VerifyAddressEmail({ code, workspaceName, logoUrl }),
     emailType: "VerifyAddressEmail",

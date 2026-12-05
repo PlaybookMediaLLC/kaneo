@@ -190,6 +190,8 @@ export interface SurveyAnswer {
 /** Data is supplied by the embedding application; this view performs no network requests. */
 export interface WidgetViewProps {
   brandName?: string;
+  /** Set false to hide the "Powered by Quills" footer (white-label). Defaults to true. */
+  showPoweredBy?: boolean;
   /** Text direction of the panel; "rtl" for a right-to-left language. Default "ltr". */
   dir?: "ltr" | "rtl";
   /** The host app identified the visitor (a signed token): the roadmap marks what they voted for. */

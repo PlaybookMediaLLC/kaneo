@@ -35,3 +35,5 @@ export const saveQuillsHeaderLogoKey = save("header_logo");
 export const deleteQuillsHeaderLogo = remove("header_logo");
 export const saveQuillsWidgetHeroImageKey = save("widget_hero");
 export const deleteQuillsWidgetHeroImage = remove("widget_hero");
+export const saveQuillsWidgetIconKey = save("widget_icon");
+export const deleteQuillsWidgetIcon = remove("widget_icon");

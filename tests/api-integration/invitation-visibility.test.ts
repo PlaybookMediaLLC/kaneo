@@ -226,9 +226,8 @@ describe("workspace invitation visibility", () => {
           expect.objectContaining({ id: invitation.id }),
         ]);
       }
-      const ownerResend = await app.request(
-        "/api/auth/organization/invite-member",
-        {
+      const ownerResend = (requestedRole: string) =>
+        app.request("/api/auth/organization/invite-member", {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -237,13 +236,19 @@ describe("workspace invitation visibility", () => {
           body: JSON.stringify({
             organizationId: invitation.workspaceId,
             email: invitation.email,
-            role,
+            role: requestedRole,
             resend: true,
           }),
-        },
-      );
-      expect(ownerResend.status).toBe(200);
-      expect(await ownerResend.json()).toMatchObject({ id: invitation.id });
+        });
+      // Ownership needs the two-step transfer (#121): the owner can neither
+      // request owner nor extend the stored owner invitation.
+      for (const requested of [role, "member"]) {
+        const response = await ownerResend(requested);
+        expect(response.status, requested).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: "OWNERSHIP_TRANSFER_REQUIRED",
+        });
+      }
     },
   );
 

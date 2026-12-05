@@ -9,7 +9,12 @@ export async function isAssignableWorkspaceRole(
   role: string,
 ): Promise<boolean> {
   if (role.includes(",") || role === "owner") return false;
-  if ((DEFAULT_ROLE_NAMES as readonly string[]).includes(role)) return true;
+  if (
+    role === "limited_collaborator" ||
+    (DEFAULT_ROLE_NAMES as readonly string[]).includes(role)
+  ) {
+    return true;
+  }
 
   const [custom] = await database
     .select({ id: schema.workspaceRoleTable.id })

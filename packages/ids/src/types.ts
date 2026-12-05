@@ -419,6 +419,21 @@ export type JobId = EntityIdMap["job"];
 /** Third-party app ID (OAuth app platform) - e.g., app_01h455vb4pex5vsknk084sn02q */
 export type AppId = EntityIdMap["app"];
 
+/** Unified work-item link ID (#297) - e.g., wil_01h455vb4pex5vsknk084sn02q */
+export type WorkItemLinkId = EntityIdMap["work_item_link"];
+
+/** Per-project status map entry ID (#297) - e.g., psmap_01h455vb4pex5vsknk084sn02q */
+export type ProjectStatusMapId = EntityIdMap["project_status_map"];
+
+/** Connected email mailbox ID (#301) - e.g., mbx_01h455vb4pex5vsknk084sn02q */
+export type EmailMailboxId = EntityIdMap["email_mailbox"];
+
+/** Single-conversation share grant ID (#301) - e.g., cshr_01h455vb4pex5vsknk084sn02q */
+export type ConversationShareId = EntityIdMap["conversation_share"];
+
+/** Synced conversation email draft ID (#301) - e.g., cdrf_01h455vb4pex5vsknk084sn02q */
+export type ConversationDraftId = EntityIdMap["conversation_draft"];
+
 // ============================================
 // Type Utilities
 // ============================================

@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const repoRoot = path.resolve(__dirname, "../..");
-export const i18nDir = path.join(repoRoot, "i18n");
+export const i18nDir = process.env.KANEO_I18N_DIR
+  ? path.resolve(process.env.KANEO_I18N_DIR)
+  : path.join(repoRoot, "i18n");
 export const defaultLocale = "en-US";
 export const schemaPath = path.join(i18nDir, "schema.json");
 

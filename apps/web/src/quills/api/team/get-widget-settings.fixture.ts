@@ -18,6 +18,7 @@ export const getWidgetSettingsFixture = {
         position: "value",
         launcherGreeting: "value",
         launcherLabel: "value",
+        launcherIconUrl: null,
         replyTime: null,
         tabs: {
           feedback: false,

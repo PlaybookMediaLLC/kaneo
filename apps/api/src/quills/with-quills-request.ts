@@ -14,6 +14,7 @@ import {
   requireWorkspacePermission,
   workspacePermissionChecker,
 } from "../utils/require-workspace-permission";
+import { isLimitedCollaboratorMemberRole } from "../utils/task-share-access";
 import { validateWorkspaceAccess } from "../utils/validate-workspace-access";
 
 export type QuillsAction = (typeof statement.quills)[number];
@@ -28,6 +29,8 @@ export async function withQuillsRequest<T>(
     action: QuillsAction | readonly QuillsAction[];
     /** Further Quills actions that the caller must also hold (role and API-key scope). */
     also?: readonly QuillsAction[];
+    /** Opt-in shared-item grant for limited_collaborator seats ("read" | "comment"). */
+    allowItemScoped?: "read" | "comment";
     projectId?: string | (() => Promise<string | undefined>);
     /** True on GET routes so withQuillsWorkspace skips FOR SHARE row locks. */
     readOnly?: boolean;
@@ -43,35 +46,59 @@ export async function withQuillsRequest<T>(
   if (!userId) throw new HTTPException(401, { message: "Unauthorized" });
   if (!workspaceId)
     throw new HTTPException(400, { message: "Workspace is required" });
-  if (!access.workspaceAccessChecked)
-    await validateWorkspaceAccess(userId, workspaceId, c.get("apiKey")?.id);
-  const actionOptions = Array.isArray(access.action)
-    ? access.action
-    : [access.action];
-  const also = access.also ?? [];
-  const primaryRequired = {
-    workspace: ["read"] as string[],
-    quills: [actionOptions[0]!, ...also] as string[],
-  };
-  if (access.onActions || actionOptions.length > 1) {
-    const can = await workspacePermissionChecker(c);
-    const allowed = actionOptions.some((one) =>
-      can({ workspace: ["read"], quills: [one, ...also] }),
+  if (!access.workspaceAccessChecked) {
+    const result = await validateWorkspaceAccess(
+      userId,
+      workspaceId,
+      c.get("apiKey")?.id,
     );
-    if (!allowed)
-      // Delegate denial so API_KEY_SCOPE / MISSING_PERMISSION error bodies stay identical.
-      await requireWorkspacePermission(primaryRequired)(c, async () => {});
+    c.set("workspaceMemberRole", result.role);
+  }
+  const isLimited = isLimitedCollaboratorMemberRole(
+    c.get("workspaceMemberRole") as string | null | undefined,
+  );
+  if (isLimited) {
+    if (!access.allowItemScoped) {
+      throw new HTTPException(403, {
+        message:
+          "Limited collaborators can only access explicitly shared items",
+      });
+    }
+    await requireWorkspacePermission({
+      shared_item: [access.allowItemScoped],
+    })(c, async () => {});
     if (access.onActions) {
-      access.onActions(
-        new Set(
-          statement.quills.filter((action) =>
-            can({ workspace: ["read"], quills: [action] }),
-          ),
-        ),
-      );
+      access.onActions(new Set());
     }
   } else {
-    await requireWorkspacePermission(primaryRequired)(c, async () => {});
+    const actionOptions = Array.isArray(access.action)
+      ? access.action
+      : [access.action];
+    const also = access.also ?? [];
+    const primaryRequired = {
+      workspace: ["read"] as string[],
+      quills: [actionOptions[0]!, ...also] as string[],
+    };
+    if (access.onActions || actionOptions.length > 1) {
+      const can = await workspacePermissionChecker(c);
+      const allowed = actionOptions.some((one) =>
+        can({ workspace: ["read"], quills: [one, ...also] }),
+      );
+      if (!allowed)
+        // Delegate denial so API_KEY_SCOPE / MISSING_PERMISSION error bodies stay identical.
+        await requireWorkspacePermission(primaryRequired)(c, async () => {});
+      if (access.onActions) {
+        access.onActions(
+          new Set(
+            statement.quills.filter((action) =>
+              can({ workspace: ["read"], quills: [action] }),
+            ),
+          ),
+        );
+      }
+    } else {
+      await requireWorkspacePermission(primaryRequired)(c, async () => {});
+    }
   }
   const projectId =
     typeof access.projectId === "function"

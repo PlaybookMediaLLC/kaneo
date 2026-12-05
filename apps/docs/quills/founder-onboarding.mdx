@@ -1,0 +1,65 @@
+---
+title: "Founder end-to-end onboarding"
+description: "Configure a lean solo-founder or full workspace preset, link feedback boards to delivery projects, and walk the launch checklist."
+---
+
+The founder onboarding workflow connects customer feedback collection, task delivery, optional local coding-agent handoff, and verified customer releases in one workspace — without requiring Redis or an external control plane.
+
+## Choose a workspace preset
+
+Switch between **Solo founder** (`solo_founder`) and **Full** (`full`) module presets from the team home checklist or via the API (`quills:manage_settings`):
+
+```bash
+curl -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/settings/preset" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{"preset":"solo_founder"}'
+```
+
+| Module | `solo_founder` | `full` |
+| --- | --- | --- |
+| Feedback & Boards | Enabled | Enabled |
+| Roadmap | Enabled | Enabled |
+| Changelog & Verified Releases | Enabled | Enabled |
+| Help Center | Enabled | Enabled |
+| Support Inbox | Enabled | Enabled |
+| Support Tickets | Hidden | Enabled |
+| Status Page | Hidden | Enabled |
+| Surveys | Hidden | Enabled |
+| AI / Autopilot | Hidden | Enabled |
+
+Applying a preset hides disabled modules from the team navigation without ever deleting stored data. You can switch presets or enable individual modules later at any time.
+
+## Follow the launch checklist
+
+The server-persisted launch checklist on your feedback home screen (`GET` / `PATCH /quills/{workspaceId}/settings/setup-state`) tracks five milestones across browsers and teammates. Only members with `quills:manage_settings` can modify presets or checklist state.
+
+1. **Select your workspace mode:** Apply `solo_founder` for a focused feedback-to-release surface, or `full` to expose tickets, status page, surveys, and AI workflows.
+2. **Connect GitHub & link board delivery:** Connect your repository in project GitHub settings, then configure a feedback board's delivery project so approved requests create or link engineering tasks automatically.
+3. **Configure your portal & widget:** Customize branding, optionally disable platform attribution or upload a raster widget launcher icon, and install the widget embed snippet. See [White-label branding & custom sending domains](/quills/white-label-and-sending-domains) and [Embed the support & feedback widget](/quills/widget).
+4. **Configure optional Orchestrator intake:** If you want locally installed coding agents to pick up founder-approved GitHub issues, configure per-project intake labels and assignees. See [Unmodified Orchestrator setup & intake](/quills/orchestrator-intake).
+5. **Verify and approve your first release:** Record a verified release draft (manually or from CI), review the linked feedback and changelog copy, and approve it to publish updates and notify requesters once. See [Verified releases & CI changelog](/quills/verified-releases).
+
+## Link a feedback board to a delivery project
+
+Board delivery routing tells the workspace which engineering project, default column, priority, and optional trigger status should receive tasks created from feedback posts:
+
+```bash
+curl -X PUT "https://your-instance-host/api/quills/WORKSPACE_ID/boards/BOARD_ID/delivery" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "projectId": "PROJECT_ID",
+    "columnId": "COLUMN_ID",
+    "priority": "medium",
+    "triggerStatusId": "STATUS_ID"
+  }'
+```
+
+- **Permission required:** `quills:manage_settings` plus `task:create` on the target project.
+- **Public visibility preserved:** Delivery routing is stored in board delivery settings (`boards.settings.delivery`), separate from private board-to-project visibility links. Linking a public feedback board to an engineering project for delivery never hides that board from teammates or customers.
+- **Automatic task creation:** When `triggerStatusId` is set, moving a post to that status creates a linked task in the configured project as the acting teammate. Remove routing at any time with `DELETE /quills/{workspaceId}/boards/{boardId}/delivery`.
+
+## Self-hosted single-instance readiness
+
+Every onboarding, feedback, task, widget, and release flow runs cleanly on a single instance with PostgreSQL only (`REDIS_URL` unset). Background outbox jobs, email sending-domain checks, and real-time updates operate without requiring external managed queues.

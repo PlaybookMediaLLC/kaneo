@@ -21,6 +21,7 @@ import useGetWorkspaceProjectAccess from "@/hooks/queries/workspace-users/use-ge
 import { useCopyInvitationLink } from "@/hooks/use-copy-invitation-link";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
+import { isOwnerRole } from "@/lib/is-owner-role";
 import { formatDateMedium } from "@/lib/format";
 import { getInitials } from "@/lib/get-initials";
 import { toast } from "@/lib/toast";
@@ -87,7 +88,11 @@ const AVATAR_TONES = [
 // editable workspace_role rows on every workspace creation, and owner is a
 // static built-in. The Select already lists them as built-ins, so we filter
 // them out of the custom-roles tail to avoid duplicate options.
-const RESERVED_ROLE_NAMES = new Set<string>([...DEFAULT_ROLE_NAMES, "owner"]);
+const RESERVED_ROLE_NAMES = new Set<string>([
+  ...DEFAULT_ROLE_NAMES,
+  "owner",
+  "limited_collaborator",
+]);
 
 function toneFor(value: string): string {
   let hash = 0;
@@ -156,10 +161,10 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
   // Owner first, then everyone else (stable on ties so the original
   // listMembers order is preserved within each group).
   const sortedUsers = [...users].sort((a, b) => {
-    if (a.role === b.role) return 0;
-    if (a.role === "owner") return -1;
-    if (b.role === "owner") return 1;
-    return 0;
+    const aOwner = isOwnerRole(a.role);
+    const bOwner = isOwnerRole(b.role);
+    if (aOwner === bOwner) return 0;
+    return aOwner ? -1 : 1;
   });
 
   const pendingInvitations = invitations.filter(
@@ -253,16 +258,15 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
         <TableBody>
           {sortedUsers.map((member) => {
             const isSelf = currentUser?.id === member.userId;
-            const showRoleSelect =
-              canChangeRoles && !isSelf && member.role !== "owner";
-            const access =
-              member.role === "owner"
-                ? ALL_PROJECTS_ACCESS
-                : findMemberProjectAccess(projectAccessEntries, member.userId);
+            const memberIsOwner = isOwnerRole(member.role);
+            const showRoleSelect = canChangeRoles && !isSelf && !memberIsOwner;
+            const access = memberIsOwner
+              ? ALL_PROJECTS_ACCESS
+              : findMemberProjectAccess(projectAccessEntries, member.userId);
             const showAccessEdit =
               canManageProjectAccess &&
               !isSelf &&
-              member.role !== "owner" &&
+              !memberIsOwner &&
               !(managerLimited && access.projectAccess === "all");
             const accessLabel = describeAccess(access);
             const memberName = member.user.name || member.user.email;
@@ -300,7 +304,7 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
                   </div>
                 </TableCell>
                 <TableCell className="py-3">
-                  {member.role === "owner" ? (
+                  {memberIsOwner ? (
                     <Badge variant="outline" className="gap-1">
                       <ShieldIcon className="size-3" />
                       {t("team:roles.owner", { defaultValue: "Owner" })}
@@ -314,7 +318,17 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
                         }
                       }}
                     >
-                      <SelectTrigger size="sm" className="h-8 w-32">
+                      <SelectTrigger
+                        size="sm"
+                        className="h-8 w-44"
+                        aria-label={t("team:membersTable.changeRoleAria", {
+                          name:
+                            member.user?.name ||
+                            member.user?.email ||
+                            member.userId,
+                          defaultValue: "Role for {{name}}",
+                        })}
+                      >
                         <SelectValue>
                           {t(`team:roles.${member.role}`, {
                             defaultValue: capitalize(member.role),
@@ -328,6 +342,11 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
                         <SelectItem value="collaborator">
                           {t("team:roles.collaborator", {
                             defaultValue: "Collaborator",
+                          })}
+                        </SelectItem>
+                        <SelectItem value="limited_collaborator">
+                          {t("team:roles.limited_collaborator", {
+                            defaultValue: "Limited collaborator (free)",
                           })}
                         </SelectItem>
                         <SelectItem value="member">
@@ -389,7 +408,7 @@ function MembersTable({ workspaceId, invitations, users }: Props) {
                   {member.createdAt ? formatDateMedium(member.createdAt) : "–"}
                 </TableCell>
                 <TableCell className="pe-6 py-3 text-right">
-                  {!isSelf && canRemove ? (
+                  {!isSelf && !memberIsOwner && canRemove ? (
                     <Menu>
                       <MenuTrigger
                         render={

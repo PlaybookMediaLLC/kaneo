@@ -1,9 +1,24 @@
+import {
+  QuillsSupportAgent,
+  QuillsWidget,
+  type QuillsWidgetProps,
+} from "./QuillsWidget.js";
 import { useQuillsEvent } from "./use-event.js";
 import { useQuillsInit, type UseQuillsInitOptions } from "./use-init.js";
 import { useQuills } from "./use-quills.js";
+import { useQuillsState } from "./use-state.js";
+import { useQuillsSupport } from "./use-support.js";
 
-export { useQuillsInit, useQuills, useQuillsEvent };
-export type { UseQuillsInitOptions };
+export {
+  QuillsWidget,
+  QuillsSupportAgent,
+  useQuillsInit,
+  useQuills,
+  useQuillsEvent,
+  useQuillsState,
+  useQuillsSupport,
+};
+export type { UseQuillsInitOptions, QuillsWidgetProps };
 
 // The names before the rename to Quills. They stay for existing imports.
 /** @deprecated Use `useQuillsInit`. */
@@ -23,8 +38,12 @@ export type {
   OpenOptions,
   DestroyOptions,
   WidgetUser,
+  WidgetState,
+  WidgetViewName,
+  WidgetTabKey,
+  WidgetMode,
   EventName,
   EventMap,
   EventHandler,
   Unsubscribe,
-} from "../types.js";
+} from "../index.js";

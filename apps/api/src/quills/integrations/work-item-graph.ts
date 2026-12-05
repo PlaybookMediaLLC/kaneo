@@ -15,8 +15,10 @@ import {
   tickets,
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
+import { workItemLinks } from "../../database/quills/schema/work-item-links";
 import { notTest } from "../feedback/visibility";
 import type { Database } from "../framework/define-route";
+import { formatNodeId } from "../links/node-ids";
 import { changeStatus } from "../support/ticket-lifecycle";
 
 export interface ReleasePostNode {
@@ -24,12 +26,16 @@ export interface ReleasePostNode {
   title: string;
   content: string;
   boardName: string;
+  statusId: TypeId<"post_status"> | null;
   authorPrincipalId: TypeId<"principal"> | null;
 }
 
 export interface ReleaseTicketNode {
   id: TypeId<"ticket">;
+  number: number;
   title: string;
+  statusId: TypeId<"ticket_status"> | null;
+  teamId: TypeId<"team"> | null;
   requesterPrincipalId: TypeId<"principal"> | null;
 }
 
@@ -49,6 +55,25 @@ export interface ReleaseScope {
   requesters: ReleaseRequesterDigest[];
 }
 
+/**
+ * Canonical public/customer-facing post filter for verified releases and changelogs (#12).
+ * Keeps the intentional `board_projects` exclusion (internal/project-linked boards must never
+ * leak into public changelogs) and also excludes hidden, unmoderated, segment-restricted,
+ * and team-only posts.
+ */
+export function publicReleasePostFilter() {
+  return and(
+    isNull(posts.deletedAt),
+    isNull(boards.deletedAt),
+    eq(posts.isHidden, false),
+    eq(posts.moderationState, "published"),
+    isNull(boards.visibleSegmentIds),
+    sql`coalesce(${boards.access}->>'view', 'anonymous') in ('anonymous', 'authenticated')`,
+    notTest(posts.principalId),
+    sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
+  );
+}
+
 function excerpt(text: string | null | undefined, max = 180): string | null {
   const clean = (text ?? "").replace(/\s+/g, " ").trim();
   if (!clean) return null;
@@ -56,10 +81,9 @@ function excerpt(text: string | null | undefined, max = 180): string | null {
 }
 
 /**
- * Thin work-item graph seam (#298). Resolves the full customer scope reachable from a set of
- * shipped Kaneo task IDs (plus any explicitly supplied post/ticket IDs) via `quills.post_tasks`
- * and `quills.ticket_posts`. When #297 (`work_item_links`) ships later, only this module needs
- * to extend its edge traversal.
+ * Work-item graph seam (#298, extended in #297). Resolves the full customer scope reachable
+ * from shipped Kaneo task IDs via `quills.work_item_link` (direct `post -> task` and
+ * `ticket -> task` edges) plus legacy `post_tasks` and `ticket_posts`.
  */
 export async function collectReleaseScope(
   db: Database,
@@ -76,9 +100,26 @@ export async function collectReleaseScope(
         .from(postTasks)
         .where(inArray(postTasks.taskId, taskIds))
     : [];
+  const unifiedFromTasks = taskIds.length
+    ? await db
+        .select({
+          sourceType: workItemLinks.sourceType,
+          sourceId: workItemLinks.sourceId,
+        })
+        .from(workItemLinks)
+        .where(
+          and(
+            eq(workItemLinks.targetType, "task"),
+            inArray(workItemLinks.targetId, taskIds),
+          ),
+        )
+    : [];
 
   const postIdSet = new Set<TypeId<"post">>([
     ...linkedFromTasks.map((r) => r.postId),
+    ...unifiedFromTasks
+      .filter((r) => r.sourceType === "post")
+      .map((r) => formatNodeId("post", r.sourceId) as TypeId<"post">),
     ...(input.extraPostIds ?? []),
   ]);
   const postIds = [...postIdSet];
@@ -90,19 +131,12 @@ export async function collectReleaseScope(
           title: posts.title,
           content: posts.content,
           boardName: boards.name,
+          statusId: posts.statusId,
           authorPrincipalId: posts.principalId,
         })
         .from(posts)
         .innerJoin(boards, eq(boards.id, posts.boardId))
-        .where(
-          and(
-            inArray(posts.id, postIds),
-            isNull(posts.deletedAt),
-            isNull(boards.deletedAt),
-            notTest(posts.principalId),
-            sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
-          ),
-        )
+        .where(and(inArray(posts.id, postIds), publicReleasePostFilter()))
     : [];
 
   const ticketLinksFromPosts = postRows.length
@@ -122,6 +156,9 @@ export async function collectReleaseScope(
 
   const ticketIdSet = new Set<TypeId<"ticket">>([
     ...ticketLinksFromPosts.map((r) => r.ticketId),
+    ...unifiedFromTasks
+      .filter((r) => r.sourceType === "ticket")
+      .map((r) => formatNodeId("ticket", r.sourceId) as TypeId<"ticket">),
     ...(input.extraTicketIds ?? []),
   ]);
   const ticketIds = [...ticketIdSet];
@@ -130,7 +167,10 @@ export async function collectReleaseScope(
     ? await db
         .select({
           id: tickets.id,
+          number: tickets.number,
           title: tickets.title,
+          statusId: tickets.statusId,
+          teamId: tickets.assigneeTeamId,
           requesterPrincipalId: tickets.requesterPrincipalId,
         })
         .from(tickets)

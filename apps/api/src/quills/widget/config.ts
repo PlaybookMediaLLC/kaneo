@@ -1,24 +1,13 @@
 import { apiRouter, z } from "../../openapi";
 import { settings } from "../../database/quills/schema/auth";
-import { aiConfig } from "../assistant/provider";
-import {
-  CHALLENGE_MODES,
-  CHALLENGE_PROVIDERS,
-  readWidgetAntiSpam,
-} from "../framework/anti-spam";
+import { CHALLENGE_MODES, CHALLENGE_PROVIDERS } from "../framework/anti-spam";
 import { widgetEnabled } from "../framework/audience";
 import { defineQuillsRoute } from "../framework/define-route";
-import { bool, parseJson, record, str } from "../settings/area";
-import { REPLY_TIMES, replyTimeOf } from "../settings/widget-reply-time";
-import { widgetTabs } from "../settings/widget-tabs";
+import { REPLY_TIMES } from "../settings/widget-reply-time";
+import { buildWidgetConfig } from "./build-config";
 
 // Public boot reads for the widget: its server config, the realtime transport and the locale.
 // They carry no identity, so they never read the widget secret or any customer row.
-
-const hexColor = (value: unknown) => {
-  const color = str(value)?.trim();
-  return color && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null;
-};
 
 const widgetConfig = defineQuillsRoute({
   audience: "public",
@@ -94,6 +83,26 @@ const widgetConfig = defineQuillsRoute({
         launcherLabel: z.string().openapi({
           description: "The launcher button label. Empty: none.",
           example: "Help",
+        }),
+        launcherIconUrl: z.string().nullable().openapi({
+          description:
+            "The uploaded launcher icon URL. Null: the default icon.",
+          example:
+            "/api/quills-public/ws_123/widget/launcher-icon?v=3f2a9c1b7d4e",
+        }),
+        brandName: z.string().openapi({
+          description:
+            "The name the widget shows: the portal header name when set, else the workspace name",
+          example: "Acme",
+        }),
+        logoUrl: z.string().nullable().openapi({
+          description: "The workspace logo URL. Null when no logo is set.",
+          example: "/api/quills-public/ws_123/branding/logo?v=3f2a9c1b7d4e",
+        }),
+        showPoweredBy: z.boolean().openapi({
+          description:
+            "Whether the widget shows the powered-by badge. False only when the workspace turned it off.",
+          example: true,
         }),
         replyTime: z.enum(REPLY_TIMES).nullable().openapi({
           description:
@@ -179,9 +188,14 @@ const widgetConfig = defineQuillsRoute({
       }),
   }),
   responseDescription: "The public widget configuration",
-  handler: async ({ db }) => {
+  handler: async ({ db, workspaceId }) => {
     const [row] = await db
       .select({
+        name: settings.name,
+        headerDisplayName: settings.headerDisplayName,
+        logoKey: settings.logoKey,
+        widgetIconKey: settings.widgetIconKey,
+        showPoweredBy: settings.showPoweredBy,
         widgetConfig: settings.widgetConfig,
         brandingConfig: settings.brandingConfig,
       })
@@ -189,55 +203,7 @@ const widgetConfig = defineQuillsRoute({
       .limit(1);
     if (!widgetEnabled(row?.widgetConfig ?? null))
       return { enabled: false, config: null };
-    const stored = parseJson(row?.widgetConfig ?? null);
-    const branding = parseJson(row?.brandingConfig ?? null);
-    const antiSpam = readWidgetAntiSpam(stored);
-    const mode = branding.themeMode;
-    return {
-      enabled: true,
-      config: {
-        // The same tab defaults as the settings read.
-        tabs: widgetTabs(stored),
-        hmacRequired: true,
-        ai: aiConfig() !== null,
-        visitorAnalytics: bool(stored.visitorAnalytics, true),
-        visitorDeviceTracking: bool(stored.visitorDeviceTracking, true),
-        launcherGreeting: str(stored.launcherGreeting) ?? "",
-        launcherLabel: str(stored.launcherLabel) ?? "",
-        replyTime: replyTimeOf(stored.replyTime),
-        home: {
-          greeting: str(record(stored.home).greeting) ?? null,
-          subtitle: str(record(stored.home).subtitle) ?? null,
-          showTeamAvatars: bool(record(stored.home).showTeamAvatars, true),
-        },
-        position:
-          stored.position === "bottom-left"
-            ? ("left" as const)
-            : ("right" as const),
-        antiSpam: {
-          challengeMode: antiSpam.challengeMode,
-          challengeProvider: antiSpam.challengeProvider,
-          turnstileSiteKey:
-            antiSpam.challengeProvider === "turnstile"
-              ? (process.env.CLOUDFLARE_TURNSTILE_SITE_KEY ?? null)
-              : null,
-        },
-        theme: {
-          themeMode:
-            mode === "light" || mode === "dark"
-              ? (mode as "light" | "dark")
-              : ("user" as const),
-          lightPrimary: hexColor(record(branding.light).primary),
-          lightPrimaryForeground: hexColor(
-            record(branding.light).primaryForeground,
-          ),
-          darkPrimary: hexColor(record(branding.dark).primary),
-          darkPrimaryForeground: hexColor(
-            record(branding.dark).primaryForeground,
-          ),
-        },
-      },
-    };
+    return { enabled: true, config: buildWidgetConfig(workspaceId, row) };
   },
 });
 

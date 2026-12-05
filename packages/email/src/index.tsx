@@ -12,6 +12,7 @@ export {
   sendTestEmail,
   sendTrialReminderEmail,
   sendWorkspaceInvitationEmail,
+  sendWorkspaceOwnershipTransferEmail,
 } from "./send-email";
 export { isSmtpConfigured } from "./smtp-config";
 export { getSmtpErrorDetails } from "./smtp-error-details";
@@ -26,3 +27,7 @@ export type {
 } from "./components/task-card";
 export type { NotificationEmailTask } from "./templates/notification";
 export type { AccountPasswordPurpose } from "./templates/account-password";
+export {
+  WorkspaceOwnershipTransferEmail,
+  type WorkspaceOwnershipTransferEmailProps,
+} from "./templates/workspace-ownership-transfer";

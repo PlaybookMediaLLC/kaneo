@@ -7,6 +7,7 @@ type ListAuditLogInput = {
   actorId?: string;
   targetType?: string;
   targetId?: string;
+  workspaceId?: string;
   page: number;
   limit: number;
 };
@@ -28,6 +29,7 @@ export async function listAuditLog(input: ListAuditLogInput) {
     input.actorId ? eq(log.actorUserId, input.actorId) : undefined,
     input.targetType ? eq(log.targetType, input.targetType) : undefined,
     input.targetId ? eq(log.targetId, input.targetId) : undefined,
+    input.workspaceId ? eq(log.workspaceId, input.workspaceId) : undefined,
   ];
   const where = and(...filters);
 
@@ -55,6 +57,7 @@ export async function listAuditLog(input: ListAuditLogInput) {
       targetType: row.targetType,
       targetId: row.targetId,
       targetLabel: row.targetLabel,
+      workspaceId: row.workspaceId,
       metadata: row.metadata ?? null,
       ipAddress: row.ipAddress,
       userAgent: row.userAgent,

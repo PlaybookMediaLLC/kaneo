@@ -108,7 +108,11 @@ describe.skipIf(!url)("Albus post visibility", () => {
         .select({ type: events.type, payload: events.payload })
         .from(events)
         .where(
-          and(eq(events.entityId, a.postId), eq(events.type, "post.updated")),
+          and(
+            eq(events.entityId, a.postId),
+            // #126: visibility has its own event type.
+            eq(events.type, "post.visibility_changed"),
+          ),
         ),
     );
     expect(outbox).toHaveLength(1);

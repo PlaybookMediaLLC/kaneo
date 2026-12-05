@@ -137,6 +137,8 @@ const review = async (
         and(
           eq(conversations.id, event.entityId as never),
           eq(conversations.status, "closed"),
+          eq(conversations.visibility, "shared"),
+          eq(conversations.aiExcluded, false),
           or(
             isNull(conversations.endReason),
             ne(conversations.endReason, "spam"),

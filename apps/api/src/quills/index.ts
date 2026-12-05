@@ -48,6 +48,17 @@ import postSummary from "./feedback/post-summary";
 import assistantGuardrails from "./assistant/guardrails";
 import privacy from "./privacy/index";
 import releases from "./releases/routes";
+import agentIntake from "./agent-intake/routes";
+import shares from "./shares";
+import { workItemLinksRouter } from "./links/routes";
+import { workItemLinkItemRouter } from "./links/item-routes";
+import { syncLedgerRouter } from "./links/sync-ledger";
+import { projectStatusMapRouter } from "./links/status-map";
+import { mailboxesRouter } from "./mailboxes/routes";
+import { mailboxAdminRouter } from "./mailboxes/admin-routes";
+import { conversationSharesRouter } from "./mailboxes/shares";
+import { conversationDraftsRouter } from "./mailboxes/drafts";
+import { mailboxActionsRouter } from "./mailboxes/message-actions";
 import { brandText } from "@kaneo/branding";
 import { apiRouter, z, type BaseVariables } from "../openapi";
 import { settings } from "../database/quills/schema/auth";
@@ -145,6 +156,17 @@ export type QuillsTeammateRouters = [
   typeof assistantGuardrails,
   typeof privacy,
   typeof releases,
+  typeof agentIntake,
+  typeof shares,
+  typeof workItemLinksRouter,
+  typeof workItemLinkItemRouter,
+  typeof syncLedgerRouter,
+  typeof projectStatusMapRouter,
+  typeof mailboxesRouter,
+  typeof mailboxAdminRouter,
+  typeof conversationSharesRouter,
+  typeof conversationDraftsRouter,
+  typeof mailboxActionsRouter,
   typeof contextRouter,
 ];
 
@@ -205,6 +227,21 @@ quillsRouter.route("/", postSummary);
 quillsRouter.route("/", privacy);
 // #298: Verified release loop (drafts, human approval, deduplicated notifications).
 quillsRouter.route("/", releases);
+// #12: Optional GitHub agent intake queue.
+quillsRouter.route("/", agentIntake);
+// #94: Item-scoped shares for limited collaborators.
+quillsRouter.route("/", shares);
+// #297: Unified work-item links, sync ledger, and per-project status map.
+quillsRouter.route("/", workItemLinksRouter);
+quillsRouter.route("/", workItemLinkItemRouter);
+quillsRouter.route("/", syncLedgerRouter);
+quillsRouter.route("/", projectStatusMapRouter);
+// #301: Shared & collaborative email mailboxes, shares, drafts, and two-way actions.
+quillsRouter.route("/", mailboxesRouter);
+quillsRouter.route("/", mailboxAdminRouter);
+quillsRouter.route("/", conversationSharesRouter);
+quillsRouter.route("/", conversationDraftsRouter);
+quillsRouter.route("/", mailboxActionsRouter);
 quillsRouter.route("/", contextRouter);
 
 export default quillsRouter;

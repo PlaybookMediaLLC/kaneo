@@ -95,6 +95,49 @@ export const messageSchema = z
         description:
           "SPF, DKIM and DMARC results that the receiving mail server reported for an inbound email. Null for messages that didn't arrive by email.",
       }),
+    /** Email headers & rendered body fields for connected-mailbox messages (#301). */
+    emailTo: z.array(z.string()).nullable().optional().openapi({
+      description: "Email `To` recipient addresses for mailbox messages.",
+    }),
+    emailCc: z.array(z.string()).nullable().optional().openapi({
+      description: "Email `Cc` recipient addresses for mailbox messages.",
+    }),
+    emailBcc: z.array(z.string()).nullable().optional().openapi({
+      description: "Email `Bcc` recipient addresses for mailbox messages.",
+    }),
+    htmlBody: z.string().nullable().optional().openapi({
+      description:
+        "Sanitized HTML body for email messages, or null when plain text only.",
+    }),
+    quotedText: z.string().nullable().optional().openapi({
+      description: "Collapsed quoted reply plain text, or null.",
+    }),
+    quotedHtml: z.string().nullable().optional().openapi({
+      description: "Sanitized collapsed quoted reply HTML, or null.",
+    }),
+    unverifiedSender: z.boolean().optional().openapi({
+      description:
+        "True when an inbound email failed sender authentication checks.",
+    }),
+    hasRawEml: z.boolean().optional().openapi({
+      description:
+        "True when the original raw RFC-5322 `.eml` payload is stored for inspection.",
+    }),
+    channelDelivery: z
+      .object({
+        channel: z.string(),
+        status: z.enum(["pending", "sent", "failed"]),
+        errorCode: z.string().nullable(),
+        error: z.string().nullable(),
+        sentAt: z.string().nullable(),
+        failedAt: z.string().nullable(),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Outbound channel delivery status for email replies sent through a connected mailbox.",
+      }),
     /** Host-page context that the widget sent with a visitor's message, such as pageUrl and browser. */
     widgetMetadata: z
       .record(z.string(), z.string())

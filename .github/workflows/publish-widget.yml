@@ -1,0 +1,73 @@
+name: Publish Widget SDK
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-widget.yml
+      - packages/widget/package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-widget
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    if: ${{ (github.repository == 'usekaneo/kaneo' || vars.WIDGET_NPM_PUBLISH == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'widget-v')) }}
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24.22.2
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build, test, typecheck, and enforce 15 KB gzip budget
+        run: |
+          pnpm --filter @quills/widget build
+          pnpm --filter @quills/widget test
+          pnpm --filter @quills/widget typecheck
+          pnpm --filter @quills/widget check:size
+
+      - name: Verify tarball contents
+        working-directory: packages/widget
+        run: npm pack --dry-run
+
+      - name: Publish @quills/widget to npm
+        if: ${{ vars.WIDGET_NPM_PUBLISH == 'true' }}
+        working-directory: packages/widget
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "@quills/widget@${VERSION}" version >/dev/null 2>&1; then
+            echo "@quills/widget@${VERSION} is already published; skipping."
+            exit 0
+          fi
+          npm publish --access public --provenance

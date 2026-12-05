@@ -127,6 +127,9 @@ export const listAdminAuditLogQuery = z.object({
     description: "Number of entries per page, from 1 to 100. Defaults to 25.",
     example: 25,
   }),
+  workspaceId: z.string().max(200).optional().openapi({
+    description: "Only entries scoped to this workspace id.",
+  }),
 });
 
 export const adminUserParam = z.object({

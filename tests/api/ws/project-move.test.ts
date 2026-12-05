@@ -447,9 +447,20 @@ describe("project access revocation", () => {
           }),
         ),
       );
-      expect(tab.send).toHaveBeenCalledOnce();
+      // Every reconnect also asks user sockets to resync shared items.
+      expect(tab.send.mock.calls).toEqual([
+        [JSON.stringify({ type: "SHARED_ITEMS_SYNC_REQUIRED" })],
+        [
+          JSON.stringify({
+            type: "PROJECT_ACCESS_CHANGED",
+            workspaceId: "old",
+          }),
+        ],
+      ]);
       expect(tab.close).not.toHaveBeenCalled();
-      expect(colleagueTab.send).not.toHaveBeenCalled();
+      expect(colleagueTab.send.mock.calls).toEqual([
+        [JSON.stringify({ type: "SHARED_ITEMS_SYNC_REQUIRED" })],
+      ]);
       expect(m.sync).toHaveBeenCalledWith("user", tab);
       expect(m.sync).toHaveBeenCalledWith("colleague", colleagueTab);
     } finally {
@@ -472,7 +483,9 @@ describe("project access revocation", () => {
       await vi.waitFor(() => expect(m.sync).toHaveBeenCalled());
       await Promise.resolve();
       expect(ws.close).not.toHaveBeenCalled();
-      expect(tab.send).not.toHaveBeenCalled();
+      expect(tab.send.mock.calls).toEqual([
+        [JSON.stringify({ type: "SHARED_ITEMS_SYNC_REQUIRED" })],
+      ]);
     } finally {
       removeUserConnection("user", conn);
     }

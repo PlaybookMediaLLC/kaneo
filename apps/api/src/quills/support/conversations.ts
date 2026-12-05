@@ -8,6 +8,7 @@ import {
 import { principal } from "../../database/quills/schema/auth";
 import { conversationMessages } from "../../database/quills/schema/conversation";
 import { defineQuillsRoute } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { listConversations, listFilters } from "./conversation-list";
 import {
   conversationDetail,
@@ -66,6 +67,7 @@ const getRoute = defineQuillsRoute({
   description:
     "Returns one conversation with its tags, custom attribute values, stored AI summary, satisfaction comment and translation state. Test conversations can be read here. Writes nothing. Requires the `read` permission. A caller without the `update` permission who belongs to one or more teams sees only conversations assigned to those teams; any other conversation returns 404.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: conversationParams,
   response: conversationDetail,
@@ -74,15 +76,31 @@ const getRoute = defineQuillsRoute({
     404: "The conversation doesn't exist in this workspace or isn't visible to the caller",
     409: "Not returned by this route",
   },
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const detail = await loadConversation(db, params.conversationId);
-    assertTeamVisible(allowedTeams, detail.assignedTeamId, "Conversation");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(
+        db,
+        actor.userId,
+        "conversation",
+        params.conversationId,
+      );
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, detail.assignedTeamId, "Conversation");
+    }
     return detail;
   },
 });
@@ -121,6 +139,12 @@ const transcriptRoute = defineQuillsRoute({
     404: "The conversation doesn't exist in this workspace or isn't visible to the caller",
     409: "Not returned by this route",
   },
+  auditRead: ({ params }) => ({
+    type: "conversation.transcript_exported",
+    entityType: "conversation",
+    entityId: params.conversationId,
+    payload: { format: "markdown" },
+  }),
   handler: async ({ db, workspaceId, actor, actions, params }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,

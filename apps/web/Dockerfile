@@ -31,7 +31,7 @@ COPY packages/editor/package.json ./packages/editor/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
 
 # Install dependencies
-RUN pnpm install --frozen-lockfile
+RUN VP_GIT_HOOKS=0 HUSKY=0 pnpm install --frozen-lockfile
 
 # Copy only necessary source code
 COPY packages/typescript-config ./packages/typescript-config

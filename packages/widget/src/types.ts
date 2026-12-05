@@ -44,16 +44,28 @@ export interface InitOptions {
   changelogCategories?: string[];
   /**
    * Set `launcher: false` to hide the default floating button and open programmatically, or
-   * `{ selector }` to open the widget from your own element. That element gets a
+   * `{ selector }` / `{ element }` to open the widget from your own element. That element gets a
    * `data-quills-unread` attribute with the unread count.
    */
-  launcher?: boolean | { selector: string };
+  launcher?: boolean | { selector: string } | { element: Element };
   /**
-   * A CSS selector of an element on your page: the widget renders inside it, always open,
+   * A CSS selector or DOM Element on your page: the widget renders inside it, always open,
    * instead of floating. There is no launcher or close button; `open({ view })` still picks the
    * view. Give the element a height (at least 480px works well).
    */
-  container?: string;
+  container?: string | Element;
+  /**
+   * Preset mode: `"support"` narrows visible tabs to support surfaces (`messages` and `help`
+   * when enabled on the workspace) and opens straight to the AI support chat. Default `"full"`.
+   */
+  mode?: WidgetMode;
+  /** Initial view when the panel first opens (e.g. `"chat"`, `"messages"`, `"help"`). */
+  initialView?: WidgetViewName;
+  /**
+   * Client-side tab narrowing: set a tab to `false` to hide it in this host app. Strictly
+   * narrowing — never enables a tab that the workspace turned off on the server.
+   */
+  tabs?: Partial<Record<WidgetTabKey, boolean>>;
   /**
    * How a new, unread update is announced: `whisper` (default) shows its title beside the
    * launcher, `full` opens it once per visit, `none` only fires the `announcement` event.
@@ -98,8 +110,15 @@ export interface InitOptions {
   fallbackEmail?: string;
   /** Milliseconds to wait for the widget iframe before calling onLoadError (default 3000) (#318). */
   loadTimeoutMs?: number;
+  /** Optional custom raster icon URL for the launcher button before server config loads (#95). */
+  launcherIconUrl?: string;
   /** Invoked when the widget fails to load or times out (e.g., blocked by an ad-blocker) (#318). */
   onLoadError?: (error: { code: string; message: string }) => void;
+  /**
+   * Custom handler for external http(s) links opened by the widget (for desktop/mobile shells
+   * such as Tauri `plugin-opener`, Electron `shell.openExternal`, or Capacitor `Browser.open`).
+   */
+  onNavigate?: (url: string) => void;
 }
 
 /**
@@ -162,8 +181,19 @@ export interface DestroyOptions {
 }
 
 /** Payload types are inferred from the iframe boundary schemas. */
-export type { WidgetUser, EventMap } from "./core/protocol.js";
-import type { EventMap } from "./core/protocol.js";
+export type {
+  WidgetUser,
+  EventMap,
+  WidgetViewName,
+  WidgetTabKey,
+  WidgetMode,
+} from "./core/protocol.js";
+import type {
+  EventMap,
+  WidgetMode,
+  WidgetTabKey,
+  WidgetViewName,
+} from "./core/protocol.js";
 
 export type EventName = keyof EventMap;
 export type EventHandler<T extends EventName> = (payload: EventMap[T]) => void;

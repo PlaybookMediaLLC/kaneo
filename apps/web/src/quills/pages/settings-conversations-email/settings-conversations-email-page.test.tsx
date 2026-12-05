@@ -2,6 +2,8 @@ import { fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { getEmailChannelConfigFixture } from "../../api/team/get-email-channel-config.fixture";
 import { getEmailChannelStatusFixture } from "../../api/team/get-email-channel-status.fixture";
+import { listMailboxesFixture } from "../../api/team/list-mailboxes.fixture";
+import { listOffboardingMailboxesFixture } from "../../api/team/list-offboarding-mailboxes.fixture";
 import { listRecentEmailLogFixture } from "../../api/team/list-recent-email-log.fixture";
 import { setInboundForwardingFixture } from "../../api/team/set-inbound-forwarding.fixture";
 import { describePageContract } from "../../test/contracts";
@@ -38,6 +40,11 @@ const config = getEmailChannelConfigFixture.ok({
       verifiedAt: null,
       mailFromLabel: "mail",
       dkimMode: "easy",
+      dkimSelector: null,
+      provider: null,
+      failureReason: null,
+      failingSince: null,
+      sendsFromPlatform: false,
       signingKeyPending: false,
       autoCheckUntil: null,
       lastCheckedAt: null,
@@ -51,6 +58,8 @@ const ready = () => {
   api.reply(getEmailChannelStatusFixture.ok({ inboundConfigured: true }));
   api.reply(config);
   api.reply(listRecentEmailLogFixture.ok());
+  api.reply(listMailboxesFixture.ok());
+  api.reply(listOffboardingMailboxesFixture.ok());
 };
 
 describe("SettingsConversationsEmailPage", () => {
@@ -58,19 +67,20 @@ describe("SettingsConversationsEmailPage", () => {
     loading: {
       prepare: () => {
         const api = mockApi();
-        for (let index = 0; index < 3; index += 1) api.defer(() => undefined);
+        for (let index = 0; index < 5; index += 1) api.defer(() => undefined);
       },
     },
     failed: {
       prepare: () => {
         const api = mockApi();
-        for (let index = 0; index < 3; index += 1) api.fail();
+        for (let index = 0; index < 5; index += 1) api.fail();
       },
     },
     ready: {
       prepare: ready,
       assert: async (view) => {
         expect(await view.findByText("Receiving")).toBeVisible();
+        expect(view.getByText("Connected mailboxes")).toBeVisible();
         expect(
           view.getByRole("group", { name: "Inbox address" }),
         ).toHaveTextContent("inbox@mail.example.test");
@@ -122,5 +132,16 @@ describe("SettingsConversationsEmailPage", () => {
       address: "news@example.test",
       module: "support",
     });
+  });
+
+  it("shows personal mailboxes to non-admins without calling admin-only queries", async () => {
+    api = mockApi();
+    api.reply(listMailboxesFixture.ok());
+    const view = renderPage(SettingsConversationsEmailPage, meta, {
+      permissions: { manageSettings: false, update: true },
+    });
+    expect(await view.findByText("My connected mailboxes")).toBeVisible();
+    expect(api.calls("getQuillsEmailChannelConfig")).toHaveLength(0);
+    expect(api.calls("listQuillsOffboardingMailboxes")).toHaveLength(0);
   });
 });

@@ -1,28 +1,32 @@
 # Delivery milestones
 
-This is a dependency-ordered roadmap for a feedback-to-implementation product for **independent software founders**. No dates or automatic delivery commitments are implied. The GitHub links below are **milestone tracking issues**; they are **not** native GitHub Milestone records.
+This is the dependency-ordered roadmap for the feedback-to-implementation product for **independent software founders**. GitHub links below point to **milestone tracking issues** (parent trackers).
 
 ## Roadmap
 
-| ID | Milestone | Tracker | Dependency | Exit condition |
-| --- | --- | --- | --- | --- |
-| M0 | Repository foundation and upstream boundaries | [#6](https://github.com/PlaybookMediaLLC/kaneo/issues/6) | None | Docs, directory ownership, license/brand rules and upstream policy approved |
-| M1 | Feedback product parity: portal, boards, roadmap, changelog, widget, headless API/MCP, P0 Slack/AI analysis, optional conversations | [#7](https://github.com/PlaybookMediaLLC/kaneo/issues/7) | M0 | Customer can submit feedback, founder can analyze demand, and Slack intake passes security and E2E tests |
-| M2 | Triage, decisions, and Kaneo task linkage | [#8](https://github.com/PlaybookMediaLLC/kaneo/issues/8) | M1 | Founder reviews feedback and links it to canonical Kaneo tasks without losing evidence |
-| M3 | GitHub handoff and unmodified Orchestrator intake | [#9](https://github.com/PlaybookMediaLLC/kaneo/issues/9) | M2 | Founder approval creates one actionable GitHub issue; configured Orchestrator can discover it without source modifications |
-| M4 | Feedback-aware MCP and API integrations | [#10](https://github.com/PlaybookMediaLLC/kaneo/issues/10) | M2 (M3 for end-to-end) | Claude Code and other authorized clients can read context and propose work without credential sharing |
-| M5 | Verified releases and customer close-the-loop | [#11](https://github.com/PlaybookMediaLLC/kaneo/issues/11) | M3 | Deployment/release evidence supports changelog and requester notifications |
-| M6 | Founder onboarding, brand, and launch readiness | [#12](https://github.com/PlaybookMediaLLC/kaneo/issues/12) | M1–M5 | Founder completes full workflow safely with documented setup and passing validation |
-| M7 | Optional direct runner bridge and managed execution | [#13](https://github.com/PlaybookMediaLLC/kaneo/issues/13) | M3–M6 and demand | Only if needed: outbound-only runner, live session controls and/or bounded cloud execution |
+| ID | Milestone | Tracker | Status | Dependency | Exit condition |
+| --- | --- | --- | --- | --- | --- |
+| M0 | Repository foundation and upstream boundaries | [#6](https://github.com/PlaybookMediaLLC/kaneo/issues/6) | Complete | None | Docs, directory ownership, license/brand rules, and upstream policy approved |
+| M1 | Feedback product parity: portal, boards, roadmap, changelog, widget, headless API/MCP, Slack/AI analysis, conversations | [#7](https://github.com/PlaybookMediaLLC/kaneo/issues/7) | Complete | M0 | Customer submits feedback, founder analyzes demand, and Slack/portal/widget flows pass security and E2E checks |
+| M2 | Triage, decisions, and Kaneo task linkage | [#8](https://github.com/PlaybookMediaLLC/kaneo/issues/8) | Complete | M1 | Founder reviews feedback and links it to canonical Kaneo tasks without losing evidence |
+| M3 | GitHub handoff and unmodified Orchestrator intake | [#9](https://github.com/PlaybookMediaLLC/kaneo/issues/9) | Complete (M6 integrated) | M2 | Founder approval reuses or creates one actionable GitHub issue with configured intake label/assignee; unmodified Orchestrator discovers it without source patches |
+| M4 | Feedback-aware MCP and API integrations | [#10](https://github.com/PlaybookMediaLLC/kaneo/issues/10) | Complete | M2 | Authorized MCP/API clients read feedback, releases, and work context without credential sharing |
+| M5 | Verified releases and customer close-the-loop | [#11](https://github.com/PlaybookMediaLLC/kaneo/issues/11) | Complete (M6 UI/privacy hardened) | M3 | Deployment/release evidence drafts a changelog and notifies requesters once after explicit founder approval |
+| M6 | Founder onboarding, brand, and launch readiness | [#12](https://github.com/PlaybookMediaLLC/kaneo/issues/12) | Launch readiness | M1–M5 | Founder completes the full loop with presets, white-label & verified sending domains (#95), hardened custom roles & default-deny limited collaborators (#94), feedback admin audit projection (#126), confirmed ownership transfer (#121), commercial notices, WCAG 2.2 AA conformance, Mintlify docs, and 2-container single-instance E2E verification |
+| M7 | Optional direct runner bridge and managed execution | [#13](https://github.com/PlaybookMediaLLC/kaneo/issues/13) | Deferred (demand-gated) | M3–M6 and demand | Only if needed: outbound-only local companion, live session controls, and/or bounded cloud execution |
 
-## Sequencing
+## M6 scope notes
 
-M0 starts as source-layout documentation and expands into the 11 foundation contracts tracked in #15–#25. M1 is now an expanded, prioritised UserJot functional-parity plan with 30 child issues (#26–#55), documented in [the parity matrix](../userjot-parity.md). It includes P0 core feedback **plus AI feedback analysis and Slack intake** (#46–#48), P1 optional AI auto-tagging, branding/custom domains, imports and email intake, and P2 conversation/knowledge/iOS breadth. Headless REST/MCP (#44–#45) remains P0. M1 and M2 can provide value without coding agents. M3 ships the lowest-maintenance automation path: **Kaneo-approved work -> GitHub issue -> official, locally installed Orchestrator**. M4 adds richer MCP/API access to feedback; it does not require a bespoke coding model. M5 only calls a feature *released* after deployment or explicit founder verification. M6 tests the complete founder journey. M7 is intentionally deferred and is **not** required for launch.
+- **In-scope Milestone 7 (`M6`) issues:** `#12` (parent launch readiness), `#95` (white-label controls, raster widget icon, and custom email sending domains), `#94` (custom roles hardening and static default-deny `limited_collaborator` per-item sharing), `#126` (durable feedback admin audit log projection), and `#121` (two-step agency workspace ownership transfer).
+- **Moved out of M6:** `#93` (`M6-01`) and `#127` (`M6-05`) moved to **Milestone 10 (`M9 — Fernand support-desk parity`)** on 2026-11-17.
+- **Single-instance self-hosted invariant:** Every M1–M6 feature works cleanly with `REDIS_URL` unset and zero external managed control planes.
 
-Keep the original Kaneo project-management engine upstream-owned. Do not begin by rebuilding its backlog, boards, tasks, roles, comments, or existing GitHub sync. Do not patch Orchestrator. Read [architecture](../architecture.md) and [upstream policy](../upstream-policy.md) before starting any milestone.
+## Sequencing principles
 
-## Definition of done for future implementation PRs
+M1 and M2 deliver full product value without coding agents. M3/M6 ship the lowest-maintenance automation path: **founder-approved task -> synced GitHub issue + `[bot]` brief comment -> unmodified, locally installed Orchestrator**. M5/M6 mark a feature *released* only after deployment evidence or explicit founder verification. M7 remains intentionally deferred and is **not** required for launch.
 
-Each feature PR must document its owner boundary and APIs, authorization and tenancy behavior, schema migrations if any, tests (unit/integration/browser as appropriate), migration/rollback considerations, upstream compatibility, and direct evidence for the customer-visible behavior. A passing test suite is necessary but not sufficient to claim a customer-facing release.
+Keep the original Kaneo project-management engine upstream-owned. Do not patch Orchestrator. Read [architecture](../architecture.md), [upstream policy](../upstream-policy.md), and [attribution](../attribution.md) before starting new milestone work.
 
-The parity matrix and child issues are planning artifacts only; they do not establish feature implementation.
+## Definition of done for implementation PRs
+
+Each feature PR must document its data/permission boundary and APIs, authorization and tenancy behavior, expand-only schema migrations (keeping Kaneo `drizzle/` and Quills `drizzle/quills/` separate), automated tests (unit, integration, perf budgets, and browser E2E as appropriate), branding/licensing compliance (`pnpm branding:check && pnpm branding:release`), migration/rollback considerations, upstream compatibility, and direct verification evidence.

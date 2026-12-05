@@ -131,7 +131,7 @@ jobs:
 
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,14 +177,27 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm openapi:check
 
+      # apps/web's typecheck re-infers the whole API router type and now peaks past the runner's
+      # 16 GB (killed at 15.7 GB in a 16 GB Linux container), which stalls the runner. Swap lets
+      # it finish; making apps/web's types lighter is the real fix.
+      - name: Add swap for the typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile
+          sudo fallocate -l 16G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
       - name: Run typecheck
-        timeout-minutes: 15
-        # TypeScript 7 (Go) needs about 13 GB for apps/web and 11 GB for apps/api. Four checks at
-        # once ran the 16 GB runner out of memory ("runner has received a shutdown signal"), so
-        # run them one at a time and keep the Go heap under a soft limit.
+        timeout-minutes: 25
+        # TypeScript 7 (Go): run the checks one at a time. A soft limit below the live heap only
+        # makes the GC churn without bounding memory, so set it above apps/web's peak (RAM + swap).
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
-          GOMEMLIMIT: 12GiB
+          GOMEMLIMIT: 24GiB
         run: pnpm exec vp run -r --concurrency-limit 1 typecheck
 
   unit:
@@ -224,7 +237,7 @@ jobs:
         if: matrix.tests == 'packages'
         run: |
           docker pull nginx:1.30.6-alpine
-          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs scripts/pr-video-evidence/*.test.mjs scripts/guardrails/*.test.mjs
+          node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs scripts/pr-video-evidence/*.test.mjs scripts/guardrails/*.test.mjs scripts/pre-commit/*.test.mjs
 
       - name: Run unit tests
         if: matrix.tests == 'packages'

@@ -1,4 +1,6 @@
 import {
+  createCipheriv,
+  createDecipheriv,
   createHash,
   createHmac,
   randomBytes,
@@ -9,6 +11,7 @@ import { isTypeId, toUuid } from "@kaneo/ids";
 import { APIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { z as zodSchema } from "zod";
 import type { Database, SignedScope } from "../../database/quills/client";
 import {
   integrationPlatformCredentials,
@@ -17,6 +20,7 @@ import {
 import { kvStore } from "../../database/quills/schema/kv";
 import { destinationFetch } from "../../import/destination-fetch";
 import { assertPublicDestination } from "../../utils/assert-public-destination";
+import { resolveFileSecret } from "../../utils/file-secret";
 import {
   openCredentials,
   ProviderCallError,
@@ -917,7 +921,9 @@ export async function downloadResendAttachment(
 /** OAuth state lifetime: the provider redirect must come back within ten minutes. */
 const STATE_TTL_MS = 10 * 60 * 1000;
 function stateKey() {
-  const secret = env("NOTIFICATION_SECRET_ENCRYPTION_KEY");
+  const secret = resolveFileSecret(
+    "NOTIFICATION_SECRET_ENCRYPTION_KEY",
+  )?.trim();
   if (!secret)
     throw new HTTPException(409, {
       message:
@@ -1115,3 +1121,157 @@ export function verifyWidgetResumeToken(
     return null;
   }
 }
+
+const MAILBOX_STATE_DOMAIN = "mailbox-oauth-v2:";
+const MAILBOX_STATE_TTL_MS = 10 * 60_000;
+
+function mailboxStateKey(): Buffer {
+  return createHash("sha256")
+    .update(MAILBOX_STATE_DOMAIN)
+    .update(sign(MAILBOX_STATE_DOMAIN))
+    .digest();
+}
+
+/**
+ * Mints a domain-separated, single-use AES-256-GCM encrypted & authenticated state token
+ * for Gmail/Microsoft 365 mailbox OAuth (#301) so PKCE `codeVerifier` is never exposed in URLs.
+ */
+export function mintMailboxOAuthState(
+  claims: {
+    workspaceId: string;
+    userId: string;
+    provider: "gmail" | "microsoft365";
+    accountKind: "shared" | "private";
+    codeVerifier: string;
+    reconnectMailboxId?: string;
+    tenantId?: string;
+    mailboxPath?: string;
+  },
+  ttlMs = MAILBOX_STATE_TTL_MS,
+): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", mailboxStateKey(), iv);
+  cipher.setAAD(Buffer.from(MAILBOX_STATE_DOMAIN, "utf8"));
+  const plaintext = Buffer.from(
+    JSON.stringify({
+      k: "mbx_oauth",
+      w: claims.workspaceId,
+      u: claims.userId,
+      p: claims.provider,
+      a: claims.accountKind,
+      c: claims.codeVerifier,
+      ...(claims.reconnectMailboxId ? { m: claims.reconnectMailboxId } : {}),
+      ...(claims.tenantId ? { t: claims.tenantId } : {}),
+      ...(claims.mailboxPath ? { mp: claims.mailboxPath } : {}),
+      n: randomBytes(16).toString("base64url"),
+      e: Date.now() + ttlMs,
+    }),
+    "utf8",
+  );
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v2.${iv.toString("base64url")}.${ciphertext.toString("base64url")}.${tag.toString("base64url")}`;
+}
+
+const mailboxStateSchema = zodSchema.object({
+  k: zodSchema.literal("mbx_oauth"),
+  w: zodSchema.string().min(1),
+  u: zodSchema.string().min(1),
+  p: zodSchema.enum(["gmail", "microsoft365"]),
+  a: zodSchema.enum(["shared", "private"]),
+  c: zodSchema.string().min(1),
+  n: zodSchema.string().min(1),
+  e: zodSchema.number(),
+  m: zodSchema.string().optional(),
+  t: zodSchema.string().optional(),
+  mp: zodSchema.string().optional(),
+});
+
+function readMailboxOAuthState(state: string) {
+  const [version, ivB64, ctB64, tagB64, extra] = state.split(".");
+  if (version !== "v2" || !ivB64 || !ctB64 || !tagB64 || extra !== undefined) {
+    return null;
+  }
+  try {
+    const iv = Buffer.from(ivB64, "base64url");
+    const ciphertext = Buffer.from(ctB64, "base64url");
+    const tag = Buffer.from(tagB64, "base64url");
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = createDecipheriv("aes-256-gcm", mailboxStateKey(), iv);
+    decipher.setAAD(Buffer.from(MAILBOX_STATE_DOMAIN, "utf8"));
+    decipher.setAuthTag(tag);
+    const json = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]).toString("utf8");
+    const parsed = mailboxStateSchema.safeParse(JSON.parse(json));
+    if (!parsed.success || Date.now() > parsed.data.e) return null;
+    const d = parsed.data;
+    return {
+      workspaceId: d.w,
+      userId: d.u,
+      provider: d.p,
+      accountKind: d.a,
+      codeVerifier: d.c,
+      reconnectMailboxId: d.m,
+      tenantId: d.t,
+      mailboxPath: d.mp,
+      nonce: d.n,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SignedVerifier for `/signed/mailboxes/{provider}/callback`:
+ * Verifies domain-separated HMAC state, unexpired TTL, Better Auth browser session (no API keys),
+ * and `quills:manage_settings` (shared) or `quills:update` (private).
+ */
+export const mailboxOAuthState: SignedVerifier = {
+  name: "mailbox-oauth-state",
+  locate: async ({ query, params, headers }) => {
+    const state = readMailboxOAuthState(query.state ?? "");
+    if (!state || state.provider !== params.provider) throw unauthorized();
+    const { getUserSession } = await import("../../utils/get-user-session");
+    const session = await getUserSession(headers).catch((error: unknown) => {
+      if (
+        error instanceof APIError &&
+        typeof error.statusCode === "number" &&
+        error.statusCode < 500
+      ) {
+        return null;
+      }
+      throw error;
+    });
+    if (!session?.user?.id || session.user.id !== state.userId) {
+      throw unauthorized();
+    }
+    const requiredAction =
+      state.accountKind === "shared" ? "manage_settings" : "update";
+    if (
+      !(await memberHoldsQuillsAction(
+        state.workspaceId,
+        state.userId,
+        requiredAction,
+      ))
+    ) {
+      throw new HTTPException(403, { message: "Insufficient permission" });
+    }
+    return {
+      scope: { workspace: state.workspaceId },
+      deliveryId: `mailbox-oauth:${state.nonce}`,
+      claims: {
+        userId: state.userId,
+        provider: state.provider,
+        accountKind: state.accountKind,
+        codeVerifier: state.codeVerifier,
+        ...(state.reconnectMailboxId
+          ? { reconnectMailboxId: state.reconnectMailboxId }
+          : {}),
+        ...(state.tenantId ? { tenantId: state.tenantId } : {}),
+        ...(state.mailboxPath ? { mailboxPath: state.mailboxPath } : {}),
+      },
+    };
+  },
+};

@@ -12,6 +12,10 @@ import {
 } from "../openapi";
 import { assertProjectAccess } from "../project-access/assert-project-access";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
+import {
+  isLimitedCollaboratorMemberRole,
+  requireTaskReadOrShared,
+} from "../utils/task-share-access";
 import { validateWorkspaceAccess } from "../utils/validate-workspace-access";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import createTaskRelation from "./controllers/create-task-relation";
@@ -113,8 +117,8 @@ const getTaskRelationsRoute = createRoute({
   description:
     "Lists every relation where the task is the source or the target, each with a summary of both linked tasks. Relations whose other task is outside the workspace or in a project the caller cannot access are left out. Requires access to the task's project and the `task:read` workspace permission.",
   middleware: [
-    workspaceAccess.fromTaskId("taskId"),
-    requireWorkspacePermission({ task: ["read"] }),
+    workspaceAccess.fromSharedTaskId("taskId"),
+    requireTaskReadOrShared(),
   ] as const,
   request: { params: taskIdParam },
   responses: {
@@ -209,7 +213,9 @@ const deleteTaskRelationRoute = createRoute({
   },
 });
 
-const taskRelation = apiRouter<BaseVariables & { workspaceId: string }>()
+const taskRelation = apiRouter<
+  BaseVariables & { workspaceId: string; workspaceMemberRole?: string | null }
+>()
   // Registered before "/{taskId}" so the literal segment is matched first.
   .openapi(getProjectTaskRelationsRoute, async (c) =>
     c.json(await getProjectTaskRelations(c.req.valid("param").projectId), 200),
@@ -220,6 +226,11 @@ const taskRelation = apiRouter<BaseVariables & { workspaceId: string }>()
         c.req.valid("param").taskId,
         c.get("workspaceId"),
         c.get("userId"),
+        {
+          limitedOnly: isLimitedCollaboratorMemberRole(
+            c.get("workspaceMemberRole"),
+          ),
+        },
       ),
       200,
     ),

@@ -143,4 +143,50 @@ describe("getAuditEntryDetail", () => {
       ),
     ).toBe('settings:adminRoles.permissionCount {"count":1}');
   });
+
+  it("formats workspace ownership transfer and feedback audit details", () => {
+    expect(
+      getAuditEntryDetail(
+        {
+          action: "workspace.owner_transferred",
+          metadata: {
+            previousOwner: { id: "u1", name: "Ada" },
+            newOwner: { id: "u2", name: "Grace" },
+          },
+        },
+        t,
+      ),
+    ).toBe('settings:adminAuditLog.details.change {"from":"Ada","to":"Grace"}');
+    expect(
+      getAuditEntryDetail(
+        {
+          action: "feedback.board_updated",
+          metadata: { workspaceId: "ws1", slug: "ideas", fields: "name,slug" },
+        },
+        t,
+      ),
+    ).toBe('settings:adminAuditLog.details.fields {"fields":"name, slug"}');
+    expect(
+      getAuditEntryDetail(
+        {
+          action: "feedback.integration_connected",
+          metadata: {
+            workspaceId: "ws1",
+            integrationType: "slack",
+            channel: "#product",
+          },
+        },
+        t,
+      ),
+    ).toBe("slack · #product");
+    expect(
+      getAuditEntryDetail(
+        {
+          action: "feedback.moderation_settings_updated",
+          metadata: { workspaceId: "ws1", requireApproval: "all" },
+        },
+        t,
+      ),
+    ).toBe('settings:adminAuditLog.details.moderationApproval {"mode":"all"}');
+  });
 });

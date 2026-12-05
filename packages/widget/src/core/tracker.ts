@@ -22,10 +22,9 @@ export function createTracker(
 ): Tracker {
   let active = false;
   let lastHref: string | null = null;
-  let originalPushState: History["pushState"] | null = null;
-  let originalReplaceState: History["replaceState"] | null = null;
-  let installedPushState: History["pushState"] | null = null;
-  let installedReplaceState: History["replaceState"] | null = null;
+  const saved: Array<
+    ["pushState" | "replaceState", History["pushState"], History["pushState"]]
+  > = [];
 
   function send(): void {
     if (!active) return;
@@ -34,21 +33,17 @@ export function createTracker(
       const href = window.location.href;
       if (href === lastHref) return;
       lastHref = href;
+      const url = `${instanceUrl}/api/track`;
       const body = JSON.stringify({
         url: href,
         referrer: document.referrer,
         surface: "widget",
-        ...(deviceId ? { deviceId } : {}),
+        ...(deviceId && { deviceId }),
       });
-      if (
-        !navigator.sendBeacon ||
-        !navigator.sendBeacon(`${instanceUrl}/api/track`, body)
-      ) {
-        void fetch(`${instanceUrl}/api/track`, {
-          method: "POST",
-          body,
-          keepalive: true,
-        }).catch(() => {});
+      if (!navigator.sendBeacon?.(url, body)) {
+        void fetch(url, { method: "POST", body, keepalive: true }).catch(
+          () => {},
+        );
       }
     } catch {
       // Analytics must never break the host page.
@@ -59,31 +54,21 @@ export function createTracker(
     start() {
       if (active || privacyOptedOut()) return;
       active = true;
-
       const h = window.history;
-      const pushState = h.pushState;
-      const replaceState = h.replaceState;
-      originalPushState = pushState;
-      originalReplaceState = replaceState;
-      installedPushState = function (
-        this: History,
-        ...args: Parameters<History["pushState"]>
-      ) {
-        pushState.apply(this, args);
-        send();
-      };
-      installedReplaceState = function (
-        this: History,
-        ...args: Parameters<History["replaceState"]>
-      ) {
-        replaceState.apply(this, args);
-        send();
-      };
-      h.pushState = installedPushState;
-      h.replaceState = installedReplaceState;
+      for (const key of ["pushState", "replaceState"] as const) {
+        const orig = h[key];
+        const wrapped: History["pushState"] = function (
+          this: History,
+          ...args
+        ) {
+          orig.apply(this, args);
+          send();
+        };
+        saved.push([key, orig, wrapped]);
+        h[key] = wrapped;
+      }
       window.addEventListener("popstate", send);
       window.addEventListener("hashchange", send);
-
       send();
     },
 
@@ -91,19 +76,10 @@ export function createTracker(
       if (!active) return;
       active = false;
       const h = window.history;
-      // Restore only if the methods are still ours: if the host site layered
-      // its own patch on top after start(), restoring would silently discard
-      // it. Leaving our wrapper is safe — send() is a no-op once inactive.
-      if (originalPushState && h.pushState === installedPushState) {
-        h.pushState = originalPushState;
+      for (const [key, orig, wrapped] of saved) {
+        if (h[key] === wrapped) h[key] = orig;
       }
-      if (originalReplaceState && h.replaceState === installedReplaceState) {
-        h.replaceState = originalReplaceState;
-      }
-      originalPushState = null;
-      originalReplaceState = null;
-      installedPushState = null;
-      installedReplaceState = null;
+      saved.length = 0;
       window.removeEventListener("popstate", send);
       window.removeEventListener("hashchange", send);
       lastHref = null;

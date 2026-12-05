@@ -111,6 +111,10 @@ export const ID_PREFIXES = {
   verified_release: "verified_release",
   release_notification: "release_notification",
 
+  // Limited collaborator item shares (#94) and GitHub agent intake runs (#12)
+  item_share: "item_share",
+  agent_intake_run: "agent_intake_run",
+
   // Email channel (support platform §4.8)
   channel_account: "channel_account",
   channel_thread: "channel_thread",
@@ -232,6 +236,21 @@ export const ID_PREFIXES = {
   // ============================================
 
   app: "app",
+
+  // ============================================
+  // Unified work-item links & sync (#297)
+  // ============================================
+
+  work_item_link: "wil",
+  project_status_map: "psmap",
+
+  // ============================================
+  // Shared mailbox sync & collaboration (#301)
+  // ============================================
+
+  email_mailbox: "mbx",
+  conversation_share: "cshr",
+  conversation_draft: "cdrf",
 } as const;
 
 /**

@@ -285,6 +285,7 @@ const ar: Catalog = {
   "Connecting you with the team…": "جارٍ توصيلك بالفريق…",
   "Could not connect to a person. Please try again.":
     "تعذّر الاتصال بشخص. يرجى المحاولة مرة أخرى.",
+  Support: "الدعم",
 };
 
 export default ar;

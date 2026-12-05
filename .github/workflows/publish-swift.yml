@@ -1,0 +1,60 @@
+name: Publish SwiftPM Mirror
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Semver tag to publish to the SwiftPM mirror repo (e.g. 0.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-swift
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    if: ${{ vars.SWIFT_MIRROR_REPO != '' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'swift-v')) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Sync packages/quills-swift to dedicated SwiftPM repo
+        env:
+          MIRROR_REPO: ${{ vars.SWIFT_MIRROR_REPO }}
+          MIRROR_TOKEN: ${{ secrets.SWIFT_MIRROR_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${RELEASE_TAG#swift-v}}"
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid semver tag: $TAG" >&2
+            exit 1
+          fi
+          if ! [[ "$MIRROR_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid mirror repository: $MIRROR_REPO" >&2
+            exit 1
+          fi
+          TMP_DIR=$(mktemp -d)
+          cp -R packages/quills-swift/. "$TMP_DIR/"
+          cd "$TMP_DIR"
+          git init -b main
+          git config user.name "kaneo-release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Release Quills Swift SDK ${TAG}"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git remote add mirror "https://github.com/${MIRROR_REPO}.git"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$MIRROR_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push --force mirror main
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push mirror "refs/tags/${TAG}"

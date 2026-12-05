@@ -30,7 +30,7 @@ COPY packages/cli/package.json ./packages/cli/
 COPY plugins/gantt/package.json ./plugins/gantt/
 COPY apps/api/package.json ./apps/api/
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store VP_GIT_HOOKS=0 HUSKY=0 pnpm install --frozen-lockfile
 
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/email ./packages/email
@@ -81,8 +81,8 @@ COPY --from=api-builder /app/packages/plugin-sdk/package.json ./packages/plugin-
 COPY --from=api-builder /app/packages/plugin-loader/package.json ./packages/plugin-loader/
 COPY --from=api-builder /app/plugins/gantt/package.json ./plugins/gantt/
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store sed -i 's/"prepare": "husky"/"prepare": ""/g' package.json && \
-  HUSKY=0 NODE_ENV=production pnpm install --prod --frozen-lockfile --no-optional
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store node -e 'const fs=require("node:fs"),p=JSON.parse(fs.readFileSync("package.json","utf8"));if(p.scripts)delete p.scripts.prepare;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")' && \
+  VP_GIT_HOOKS=0 HUSKY=0 NODE_ENV=production pnpm install --prod --frozen-lockfile --no-optional
 
 COPY --from=api-builder /app/apps/api/dist ./apps/api/dist
 COPY --from=api-builder /app/apps/api/drizzle ./apps/api/drizzle
@@ -121,7 +121,7 @@ COPY packages/permissions/package.json ./packages/permissions/
 COPY packages/editor/package.json ./packages/editor/
 COPY packages/plugin-sdk/package.json ./packages/plugin-sdk/
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store VP_GIT_HOOKS=0 HUSKY=0 pnpm install --frozen-lockfile
 
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/libs ./packages/libs

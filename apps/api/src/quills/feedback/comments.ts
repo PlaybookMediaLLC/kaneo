@@ -34,6 +34,7 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { recordActivity } from "./activity";
 import { lockMergeTarget, recount } from "./thread-counts";
 import {
@@ -273,6 +274,7 @@ const listComments = defineQuillsRoute({
   description:
     "Lists every comment of the post, oldest first, with offset paging: a flat list where `parentId` builds the thread. Includes internal notes (marked `isPrivate`), pending comments and deleted comments, which keep their place without their text. Requires the `quills:read` permission and access to the post's board.",
   action: "read",
+  allowItemScoped: "read",
   params: postParams,
   query: z.object({
     offset: pagingNumber(0, 1000000, 0).openapi({
@@ -300,8 +302,24 @@ const listComments = defineQuillsRoute({
     409: "Not returned by this operation",
   },
   load: loadProjects,
-  handler: async ({ db, actor, params, query, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    params,
+    query,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     return loadComments(db, actor, eq(postComments.postId, post.id), query);
   },
 });
@@ -333,6 +351,7 @@ const createComment = defineQuillsRoute({
   description:
     "Adds a published teammate comment; the caller is the author. A reply to an internal comment is internal too. Customer-visible comments require `quills:create`; internal notes also accept `quills:comment_internal` (collaborators), and a collaborator's public comment is 403. The parent must be a comment of the same post. A public comment counts toward the post's comment count (and the count of the post it was merged into) and sets the post's first team response time if not set yet. Records a `comment.created` event, which notifies the post's subscribers who follow comments and may read this one (in the app and by email, per their preferences).",
   action: ["comment_internal", "create"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: postParams,
   body: z.object({
@@ -358,10 +377,33 @@ const createComment = defineQuillsRoute({
   },
   event: commentEvent("comment.created"),
   load: loadProjects,
-  handler: async ({ db, actor, actions, params, body, loaded: projects }) => {
-    const post = await findPost(db, params.postId, projects);
+  handler: async ({
+    db,
+    actor,
+    actions,
+    params,
+    body,
+    loaded: projects,
+    isLimitedCollaborator,
+  }) => {
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "post", params.postId);
+    }
+    const post = await findPost(
+      db,
+      params.postId,
+      projects,
+      false,
+      Boolean(isLimitedCollaborator),
+    );
     const parent = body.parentId
-      ? await findComment(db, body.parentId, projects, true)
+      ? await findComment(
+          db,
+          body.parentId,
+          projects,
+          true,
+          Boolean(isLimitedCollaborator),
+        )
       : undefined;
     if (parent && parent.postId !== post.id) throw notFound("Parent comment");
     const isPrivate = body.isPrivate || !!parent?.isPrivate;

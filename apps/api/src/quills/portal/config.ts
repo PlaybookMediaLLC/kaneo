@@ -2,7 +2,7 @@ import { aiConfig } from "../assistant/provider";
 import { apiRouter, z } from "../../openapi";
 import { settings } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
-import { imageUrl } from "../framework/files";
+import { durableBrandingImageUrl, imageUrl } from "../framework/files";
 import { bool, parseJson, record, str } from "../settings/area";
 import { requirePortal } from "./feedback/viewer";
 import { navLinks, navTabs } from "./nav";
@@ -210,8 +210,25 @@ const portalConfig = defineQuillsRoute({
       .object({
         logoUrl: z.string().nullable().openapi({
           description:
-            "The workspace logo URL, http or https. Uploaded logos get a signed URL that expires. Null when no logo is set.",
-          example: "https://cdn.example.com/logos/acme.png",
+            "The workspace logo URL: a versioned link to the uploaded logo, absolute when the API's public URL is configured. Null when no logo is set.",
+          example:
+            "https://api.example.com/api/quills-public/ws_123/branding/logo?v=3f2a9c1b7d4e",
+        }),
+        faviconUrl: z.string().nullable().openapi({
+          description:
+            "The portal favicon URL. Null when no favicon is uploaded.",
+          example: "/api/quills-public/ws_123/branding/favicon?v=3f2a9c1b7d4e",
+        }),
+        headerLogoUrl: z.string().nullable().openapi({
+          description:
+            "The custom header logo URL used by the custom_logo header mode. Null when none is uploaded.",
+          example:
+            "/api/quills-public/ws_123/branding/header-logo?v=3f2a9c1b7d4e",
+        }),
+        showPoweredBy: z.boolean().openapi({
+          description:
+            "Whether the portal shows the powered-by badge. False only when the workspace turned it off.",
+          example: true,
         }),
         theme: z
           .object({
@@ -244,12 +261,15 @@ const portalConfig = defineQuillsRoute({
       .openapi({ description: "The portal branding" }),
   }),
   responseDescription: "The public portal configuration",
-  handler: async ({ db }) => {
+  handler: async ({ db, workspaceId }) => {
     const config = await requirePortal(db);
     const [row] = await db
       .select({
         name: settings.name,
         logoKey: settings.logoKey,
+        faviconKey: settings.faviconKey,
+        headerLogoKey: settings.headerLogoKey,
+        showPoweredBy: settings.showPoweredBy,
         brandingConfig: settings.brandingConfig,
         headerDisplayMode: settings.headerDisplayMode,
         headerDisplayName: settings.headerDisplayName,
@@ -277,18 +297,48 @@ const portalConfig = defineQuillsRoute({
         isPrivate: record(config.access).visibility === "private",
       },
       nav: { tabs: navTabs(config), links: navLinks(config) },
-      branding: {
-        logoUrl: await safeLogoUrl(row?.logoKey ?? null),
-        theme: publicBranding(row?.brandingConfig ?? null),
-        headerDisplayMode:
-          row?.headerDisplayMode === "logo_only" ||
-          row?.headerDisplayMode === "custom_logo"
-            ? (row.headerDisplayMode as "logo_only" | "custom_logo")
-            : ("logo_and_name" as const),
-        headerDisplayName: row?.headerDisplayName ?? null,
-      },
+      branding: await buildPortalBranding(workspaceId, row),
     };
   },
 });
+
+async function buildPortalBranding(
+  workspaceId: string,
+  row:
+    | {
+        logoKey: string | null;
+        faviconKey: string | null;
+        headerLogoKey: string | null;
+        showPoweredBy: boolean;
+        brandingConfig: string | null;
+        headerDisplayMode: string | null;
+        headerDisplayName: string | null;
+      }
+    | undefined,
+) {
+  return {
+    logoUrl:
+      durableBrandingImageUrl(workspaceId, "logo", row?.logoKey) ??
+      (await safeLogoUrl(row?.logoKey ?? null)),
+    faviconUrl: durableBrandingImageUrl(
+      workspaceId,
+      "favicon",
+      row?.faviconKey,
+    ),
+    headerLogoUrl: durableBrandingImageUrl(
+      workspaceId,
+      "header_logo",
+      row?.headerLogoKey,
+    ),
+    showPoweredBy: row?.showPoweredBy !== false,
+    theme: publicBranding(row?.brandingConfig ?? null),
+    headerDisplayMode:
+      row?.headerDisplayMode === "logo_only" ||
+      row?.headerDisplayMode === "custom_logo"
+        ? (row.headerDisplayMode as "logo_only" | "custom_logo")
+        : ("logo_and_name" as const),
+    headerDisplayName: row?.headerDisplayName ?? null,
+  };
+}
 
 export default apiRouter().openapi(...portalConfig);

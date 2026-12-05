@@ -33,6 +33,7 @@ import {
   toItems,
   unreadByTeam,
 } from "./conversation-model";
+import { conversationVisibilitySql } from "./visibility";
 
 // The teammate inbox list: filters, five sorts and a keyset cursor re-read from the database.
 
@@ -194,6 +195,7 @@ function conditions(
   const search = filters.search && escapeLike(filters.search);
   return and(
     realConversation,
+    conversationVisibilitySql(actor.principalId),
     // An archived thread leaves every other view, spam too; only the archived view lists it.
     filters.view === "archived"
       ? isNotNull(conversations.archivedAt)
@@ -310,6 +312,7 @@ export async function listConversations(
   actor: QuillsActor,
   filters: ListFilters,
   allowedTeamIds?: readonly NonNullable<ListFilters["teamId"]>[] | null,
+  options?: { aiOnly?: boolean },
 ) {
   if (filters.cursor) {
     const cur = await findConversation(db, filters.cursor);
@@ -325,6 +328,12 @@ export async function listConversations(
     db,
     and(
       conditions(db, actor, filters, allowedTeamIds),
+      options?.aiOnly
+        ? and(
+            eq(conversations.visibility, "shared"),
+            eq(conversations.aiExcluded, false),
+          )
+        : undefined,
       filters.cursor ? afterCursor(filters.sort, filters.cursor) : undefined,
     ),
   )

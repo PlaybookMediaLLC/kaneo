@@ -350,6 +350,18 @@
 			"state": "existing",
 			"lines": "ubuntu-24.04 runner, main-only PR trigger, NODE_ENV=production, and pnpm branding:release gate",
 			"plannedChange": "none. Fork store releases live in .github/workflows/mobile-release.yml; keep this file minimal"
+		},
+		{
+			"file": "apps/api/src/plugins/github/webhooks/pull-request-opened.ts",
+			"state": "existing",
+			"lines": "afterCommit syncAgentIntakeFromPullRequest call transitioning awaiting_runner -> pr_opened (#12)",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/plugins/github/webhooks/pull-request-closed.ts",
+			"state": "existing",
+			"lines": "afterCommit syncAgentIntakeFromPullRequest call transitioning active intake runs -> merged (#12)",
+			"plannedChange": "none"
 		}
 	]
 }

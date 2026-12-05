@@ -8,12 +8,7 @@ import {
   z,
   type BaseVariables,
 } from "../../openapi";
-import {
-  conversationMessages,
-  conversations,
-} from "../../database/quills/schema/conversation";
 import { files } from "../../database/quills/schema/files";
-import { tickets } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
   createDownload,
@@ -23,10 +18,8 @@ import {
   verifyUpload,
   type VerifiedUpload,
 } from "../framework/files";
-import {
-  assertTeamVisible,
-  resolveAllowedTeamIds,
-} from "../support/team-scope";
+import { resolveAllowedTeamIds } from "../support/team-scope";
+import { assertFileVisible, assertSharedFileVisible } from "./file-visibility";
 
 const file = z.object({
   id: z.string().openapi({
@@ -190,54 +183,6 @@ const createFile = defineQuillsRoute({
     }),
 });
 
-async function assertFileVisible(
-  db: Database,
-  row: {
-    messageId: typeof files.$inferSelect.messageId;
-    postId: typeof files.$inferSelect.postId;
-    commentId: typeof files.$inferSelect.commentId;
-    uploadedById: typeof files.$inferSelect.uploadedById;
-  },
-  actorPrincipalId: string,
-  allowedTeams: readonly TypeId<"team">[] | null,
-) {
-  if (allowedTeams === null) return;
-  if (row.messageId) {
-    const [msg] = await db
-      .select({
-        conversationId: conversationMessages.conversationId,
-        ticketId: conversationMessages.ticketId,
-        sendStatus: conversationMessages.sendStatus,
-      })
-      .from(conversationMessages)
-      .where(eq(conversationMessages.id, row.messageId))
-      .limit(1);
-    if (!msg || msg.sendStatus !== "sent") {
-      throw new HTTPException(404, { message: "File not found" });
-    }
-    if (msg.conversationId) {
-      const [conv] = await db
-        .select({ assignedTeamId: conversations.assignedTeamId })
-        .from(conversations)
-        .where(eq(conversations.id, msg.conversationId))
-        .limit(1);
-      assertTeamVisible(allowedTeams, conv?.assignedTeamId ?? null, "File");
-    } else if (msg.ticketId) {
-      const [ticket] = await db
-        .select({ assignedTeamId: tickets.assigneeTeamId })
-        .from(tickets)
-        .where(eq(tickets.id, msg.ticketId))
-        .limit(1);
-      assertTeamVisible(allowedTeams, ticket?.assignedTeamId ?? null, "File");
-    }
-    return;
-  }
-  // Unattached files uploaded by another teammate are not visible to team-scoped collaborators.
-  if (!row.postId && !row.commentId && row.uploadedById !== actorPrincipalId) {
-    throw new HTTPException(404, { message: "File not found" });
-  }
-}
-
 const getFile = defineQuillsRoute({
   method: "get",
   path: "/files/{fileId}",
@@ -246,6 +191,7 @@ const getFile = defineQuillsRoute({
   description:
     "Returns the file's details and a signed download URL. Images open inline; other files download as attachments. A teammate without the `update` permission who belongs to support teams sees message files only from conversations and tickets of those teams, and unattached files only when they uploaded them. Requires the `read` permission.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: fileParams,
   response: file.extend({
@@ -262,13 +208,14 @@ const getFile = defineQuillsRoute({
   }),
   responseDescription: "File",
   errors: notFound,
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const [row] = await db
       .select({
         ...fileFields,
@@ -282,7 +229,17 @@ const getFile = defineQuillsRoute({
       .where(live(params.fileId))
       .limit(1);
     if (!row) throw new HTTPException(404, { message: "File not found" });
-    await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    if (isLimitedCollaborator) {
+      await assertSharedFileVisible(db, row, actor.userId);
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      await assertFileVisible(db, row, actor.principalId, allowedTeams);
+    }
     const {
       storageKey,
       messageId: _m,
@@ -324,20 +281,19 @@ const openFile = defineQuillsRoute({
       actor,
       actions,
     );
-    if (allowedTeams !== null) {
-      const [meta] = await db
-        .select({
-          messageId: files.messageId,
-          postId: files.postId,
-          commentId: files.commentId,
-          uploadedById: files.uploadedById,
-        })
-        .from(files)
-        .where(live(params.fileId))
-        .limit(1);
-      if (!meta) throw new HTTPException(404, { message: "File not found" });
-      await assertFileVisible(db, meta, actor.principalId, allowedTeams);
-    }
+    const [meta] = await db
+      .select({
+        id: files.id,
+        messageId: files.messageId,
+        postId: files.postId,
+        commentId: files.commentId,
+        uploadedById: files.uploadedById,
+      })
+      .from(files)
+      .where(live(params.fileId))
+      .limit(1);
+    if (!meta) throw new HTTPException(404, { message: "File not found" });
+    await assertFileVisible(db, meta, actor.principalId, allowedTeams);
     const [row] = await db
       .update(files)
       .set({ openCount: sql`${files.openCount} + 1` })

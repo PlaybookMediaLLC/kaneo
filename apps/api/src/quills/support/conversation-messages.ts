@@ -9,6 +9,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import type { FileId, PrincipalId, TeamId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -25,7 +26,14 @@ import {
   conversationMessages,
   conversations,
 } from "../../database/quills/schema/conversation";
-import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { conversationDrafts } from "../../database/quills/schema/email-mailboxes";
+import {
+  defineQuillsRoute,
+  type Database,
+  type QuillsActor,
+} from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
+import { queueMailboxDraftDelete } from "../framework/mailbox-bridge";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   conflict,
@@ -42,6 +50,10 @@ import {
 } from "./conversation-model";
 import { insertReply } from "./conversation-ops";
 import { attachmentIds, attachMessageFiles } from "./message-attachments";
+import {
+  assertConversationVisible,
+  conversationVisibilitySql,
+} from "./visibility";
 import {
   findContentMessage,
   findMessage,
@@ -62,6 +74,17 @@ import {
 } from "./scheduled-send-ops";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 
+async function assertMessageConversationVisible(
+  db: Database,
+  conversationId: ConversationId | null | undefined,
+  actor: { principalId: typeof conversations.$inferSelect.visitorPrincipalId },
+  opts?: { requireReply?: boolean },
+) {
+  if (!conversationId) return;
+  const conversation = await findConversation(db, conversationId);
+  await assertConversationVisible(db, conversation, actor, opts);
+}
+
 const listMessages = defineQuillsRoute({
   method: "get",
   path: "/conversations/{conversationId}/messages",
@@ -70,6 +93,7 @@ const listMessages = defineQuillsRoute({
   description:
     "Lists one page of a conversation's messages, newest first (by `createdAt`, then ID). Deleted and recalled messages are left out; replies still held for undo-send or a scheduled send are included with `sendStatus: scheduled`. Internal notes and team-only notices appear only with `includeInternal=true`. To page back, pass the previous page's `nextCursor` as `before`. Requires the `read` permission. A caller without the `update` permission who belongs to teams sees only conversations assigned to one of those teams; any other conversation answers 404.",
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: conversationParams,
   query: z.object({
@@ -111,19 +135,27 @@ const listMessages = defineQuillsRoute({
     404: "Conversation not found or not visible to the caller's teams, or `before` is not a message of this conversation",
     409: "Not returned by this route",
   },
-  handler: async ({ db, workspaceId, actor, actions, params, query }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    query,
+    isLimitedCollaborator,
+  }) => {
+    const conversation = await findConversation(db, params.conversationId);
+    // Private mailbox conversations stay hidden from everyone they aren't shared with (#301).
+    await assertConversationVisible(db, conversation, actor);
+    await assertConversationAccess({
       db,
       workspaceId,
       actor,
       actions,
-    );
-    const conversation = await findConversation(db, params.conversationId);
-    assertTeamVisible(
-      allowedTeams,
-      conversation.assignedTeamId,
-      "Conversation",
-    );
+      conversationId: params.conversationId,
+      assignedTeamId: conversation.assignedTeamId,
+      isLimitedCollaborator,
+    });
     // The cursor may have been deleted since the last page; it must still belong to this conversation.
     if (query.before) {
       const [cursor] = await db
@@ -176,6 +208,18 @@ const delaySecondsSchema = z
     example: 10,
   });
 
+const replyEmailList = z
+  .array(
+    z
+      .string()
+      .trim()
+      .email()
+      .max(254)
+      .transform((v) => v.toLowerCase()),
+  )
+  .max(50)
+  .optional();
+
 const reply = defineQuillsRoute({
   method: "post",
   path: "/conversations/{conversationId}/reply",
@@ -188,6 +232,9 @@ const reply = defineQuillsRoute({
   body: z.object({
     content: messageText,
     attachmentIds,
+    to: replyEmailList,
+    cc: replyEmailList,
+    bcc: replyEmailList,
     scheduledAt: z.iso.datetime().max(64).optional().openapi({
       description:
         "Time to send the reply, as an ISO 8601 date-time in UTC (ending in `Z`). Must be in the future and at most 30 days ahead. Takes precedence over `delaySeconds`. Omit to send now or after the undo-send window.",
@@ -222,10 +269,21 @@ const reply = defineQuillsRoute({
       params.conversationId,
       true,
     );
+    await assertConversationVisible(db, conversation, actor, {
+      requireReply: true,
+    });
     const scheduledSendAt = await resolveScheduledSendAt(db, {
       scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
       delaySeconds: body.delaySeconds,
     });
+    const recipientMeta =
+      body.to || body.cc || body.bcc
+        ? {
+            ...(body.to ? { to: body.to } : {}),
+            ...(body.cc ? { cc: body.cc } : {}),
+            ...(body.bcc ? { bcc: body.bcc } : {}),
+          }
+        : undefined;
     let id: MessageId;
     if (scheduledSendAt) {
       const [scheduled] = await db
@@ -237,6 +295,7 @@ const reply = defineQuillsRoute({
           content: body.content,
           sendStatus: "scheduled",
           scheduledSendAt,
+          ...(recipientMeta ? { metadata: recipientMeta } : {}),
         })
         .returning({ id: conversationMessages.id });
       id = scheduled!.id;
@@ -244,14 +303,109 @@ const reply = defineQuillsRoute({
       await enqueueScheduledSendJob(db, id, scheduledSendAt);
     } else {
       id = await insertReply(db, actor, conversation, body.content);
+      if (recipientMeta) {
+        await db
+          .update(conversationMessages)
+          .set({ metadata: recipientMeta })
+          .where(eq(conversationMessages.id, id));
+      }
       await attachMessageFiles(db, actor.principalId, id, body.attachmentIds);
     }
+    const [deletedDraft] = await db
+      .delete(conversationDrafts)
+      .where(
+        and(
+          eq(conversationDrafts.conversationId, conversation.id),
+          eq(conversationDrafts.authorPrincipalId, actor.principalId),
+        ),
+      )
+      .returning({ providerDraftId: conversationDrafts.providerDraftId });
+    await queueMailboxDraftDelete(
+      db,
+      conversation.mailboxId,
+      deletedDraft?.providerDraftId,
+    );
     return {
       message: await loadMessage(db, actor, id),
       conversation: await loadConversation(db, conversation.id),
     };
   },
 });
+
+async function assertConversationAccess(input: {
+  db: Database;
+  workspaceId: string;
+  actor: QuillsActor;
+  actions: ReadonlySet<string>;
+  conversationId: ConversationId;
+  assignedTeamId: TeamId | null;
+  mentionCount?: number;
+  isLimitedCollaborator?: boolean;
+}) {
+  if (input.isLimitedCollaborator) {
+    await assertQuillsItemShare(
+      input.db,
+      input.actor.userId,
+      "conversation",
+      input.conversationId,
+    );
+    if (input.mentionCount) {
+      throw new HTTPException(403, {
+        message: "Limited collaborators cannot mention workspace teammates",
+      });
+    }
+    return;
+  }
+  const allowedTeams = await resolveAllowedTeamIds(
+    input.db,
+    input.workspaceId,
+    input.actor,
+    input.actions,
+  );
+  assertTeamVisible(allowedTeams, input.assignedTeamId, "Conversation");
+}
+
+async function persistConversationNote(input: {
+  db: Database;
+  actor: QuillsActor;
+  conversationId: ConversationId;
+  content: string;
+  attachmentIds: FileId[];
+  mentioned: Array<{ id: PrincipalId }>;
+}) {
+  const [message] = await input.db
+    .insert(conversationMessages)
+    .values({
+      conversationId: input.conversationId,
+      principalId: input.actor.principalId,
+      senderType: "agent",
+      isInternal: true,
+      content: input.content,
+    })
+    .returning({
+      id: conversationMessages.id,
+      createdAt: conversationMessages.createdAt,
+    });
+  await attachMessageFiles(
+    input.db,
+    input.actor.principalId,
+    message!.id,
+    input.attachmentIds,
+  );
+  if (input.mentioned.length) {
+    await input.db.insert(conversationMessageMentions).values(
+      input.mentioned.map((teammate) => ({
+        conversationMessageId: message!.id,
+        principalId: teammate.id,
+      })),
+    );
+  }
+  await input.db
+    .update(conversations)
+    .set({ updatedAt: message!.createdAt })
+    .where(eq(conversations.id, input.conversationId));
+  return loadMessage(input.db, input.actor, message!.id);
+}
 
 const note = defineQuillsRoute({
   method: "post",
@@ -261,6 +415,7 @@ const note = defineQuillsRoute({
   description:
     "Adds a team-only note from the caller to the conversation. It's never sent to the customer and doesn't change the inbox preview, the read state, the status or the assignment; only the conversation's `updatedAt` moves. Up to 10 of the caller's uploads (registered with `POST /files`) can be attached, and up to 20 teammates mentioned. Requires the `comment_internal` or `update` permission. A caller without `update` who belongs to teams can add notes only to conversations assigned to one of those teams. Records a `message.note_created` event; each mentioned teammate is then notified of the mention, in the app and by email, as their notification preferences allow.",
   action: ["comment_internal", "update"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: conversationParams,
   body: z.object({
@@ -300,62 +455,43 @@ const note = defineQuillsRoute({
     actions,
     params,
     body,
-    loaded: members,
+    loaded,
+    isLimitedCollaborator,
   }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
     const conversation = await findConversation(
       db,
       params.conversationId,
       true,
     );
-    assertTeamVisible(
-      allowedTeams,
-      conversation.assignedTeamId,
-      "Conversation",
-    );
+    await assertConversationVisible(db, conversation, actor);
+    await assertConversationAccess({
+      db,
+      workspaceId,
+      actor,
+      actions,
+      conversationId: params.conversationId,
+      assignedTeamId: conversation.assignedTeamId,
+      mentionCount: body.mentionPrincipalIds.length,
+      isLimitedCollaborator,
+    });
     const mentioned = await currentTeammates(
       db,
-      members,
+      loaded,
       body.mentionPrincipalIds,
     );
-    if (mentioned.length !== body.mentionPrincipalIds.length)
+    if (mentioned.length !== body.mentionPrincipalIds.length) {
       throw notFound("Teammate");
-    const [message] = await db
-      .insert(conversationMessages)
-      .values({
+    }
+    return {
+      message: await persistConversationNote({
+        db,
+        actor,
         conversationId: conversation.id,
-        principalId: actor.principalId,
-        senderType: "agent",
-        isInternal: true,
         content: body.content,
-      })
-      .returning({
-        id: conversationMessages.id,
-        createdAt: conversationMessages.createdAt,
-      });
-    await attachMessageFiles(
-      db,
-      actor.principalId,
-      message!.id,
-      body.attachmentIds,
-    );
-    if (mentioned.length)
-      await db.insert(conversationMessageMentions).values(
-        mentioned.map((teammate) => ({
-          conversationMessageId: message!.id,
-          principalId: teammate.id,
-        })),
-      );
-    await db
-      .update(conversations)
-      .set({ updatedAt: message!.createdAt })
-      .where(eq(conversations.id, conversation.id));
-    return { message: await loadMessage(db, actor, message!.id) };
+        attachmentIds: body.attachmentIds,
+        mentioned,
+      }),
+    };
   },
 });
 
@@ -394,6 +530,7 @@ const editMessage = defineQuillsRoute({
   }),
   handler: async ({ db, actor, params, body }) => {
     const message = await findMessage(db, params.messageId);
+    await assertMessageConversationVisible(db, message.conversationId, actor);
     if (
       message.senderType !== "agent" ||
       message.principalId !== actor.principalId
@@ -480,6 +617,9 @@ const deleteMessage = defineQuillsRoute({
   }),
   handler: async ({ db, actor, params }) => {
     const message = await findContentMessage(db, params.messageId);
+    await assertMessageConversationVisible(db, message.conversationId, actor, {
+      requireReply: true,
+    });
     assertLocal(message);
     // The state in WHERE makes the second of two parallel deletes a 404.
     const [row] = await db
@@ -563,6 +703,7 @@ const reaction = <M extends "put" | "delete">(method: M) =>
       },
     handler: async ({ db, actor, params, query }) => {
       const message = await findContentMessage(db, params.messageId);
+      await assertMessageConversationVisible(db, message.conversationId, actor);
       const changed =
         method === "put"
           ? await db
@@ -637,6 +778,7 @@ const flag = <M extends "put" | "delete">(method: M) =>
     },
     handler: async ({ db, actor, params }) => {
       const message = await findContentMessage(db, params.messageId);
+      await assertMessageConversationVisible(db, message.conversationId, actor);
       const mine = and(
         eq(conversationMessageFlags.conversationMessageId, message.id),
         eq(conversationMessageFlags.principalId, actor.principalId),
@@ -752,6 +894,7 @@ const flagged = defineQuillsRoute({
           isNotNull(conversationMessages.conversationId),
           isNull(conversationMessages.deletedAt),
           eq(conversationMessages.sendStatus, "sent"),
+          conversationVisibilitySql(actor.principalId),
           ...(allowedTeamIds !== null
             ? [inArray(conversations.assignedTeamId, allowedTeamIds)]
             : []),
@@ -784,15 +927,18 @@ const readState = z.object({
     example: true,
   }),
 });
-const readEvent = (
-  { params }: { params: { conversationId: string } },
-  result: z.output<typeof readState>,
-) =>
-  result.changed && {
-    type: "conversation.read" as const,
-    entityType: "conversation" as const,
-    entityId: params.conversationId,
-  };
+const readEvent =
+  (read: boolean) =>
+  (
+    { params }: { params: { conversationId: string } },
+    result: z.output<typeof readState>,
+  ) =>
+    result.changed && {
+      type: "conversation.read" as const,
+      entityType: "conversation" as const,
+      entityId: params.conversationId,
+      payload: { read: read ? "true" : "false" },
+    };
 
 const markRead = defineQuillsRoute({
   method: "post",
@@ -809,13 +955,14 @@ const markRead = defineQuillsRoute({
     404: "Conversation not found",
     409: "Not returned by this route",
   },
-  event: readEvent,
-  handler: async ({ db, params }) => {
+  event: readEvent(true),
+  handler: async ({ db, actor, params }) => {
     const conversation = await findConversation(
       db,
       params.conversationId,
       true,
     );
+    await assertConversationVisible(db, conversation, actor);
     const [row] = await db
       .update(conversations)
       .set({ agentLastReadAt: new Date() })
@@ -833,15 +980,15 @@ const markUnread = defineQuillsRoute({
   method: "post",
   path: "/conversations/{conversationId}/unread",
   operationId: "markQuillsConversationUnreadFromMessage",
-  summary: "Mark a conversation unread from a message",
+  summary: "Mark a conversation unread from a message (or whole thread)",
   description:
-    "Moves the team's read mark to just before the given message, so that message and every later one count as unread for the team. The mark only moves back, never forward: when it's already earlier, or the team never read the conversation, nothing changes and `changed` is false. Requires the `update` permission. Records a `conversation.read` event when the mark moved.",
+    "Moves the team's read mark to just before the given message, or clears it when `messageId` is omitted, so that message and every later one count as unread for the team. The mark only moves back, never forward: when it's already earlier, or the team never read the conversation, nothing changes and `changed` is false. Requires the `update` permission. Records a `conversation.read` event when the mark moved.",
   action: "update",
   params: conversationParams,
   body: z.object({
-    messageId: flexibleToTypeIdSchema("conversation_msg").openapi({
+    messageId: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
       description:
-        "ID of the first message to mark unread. Must be a live message of this conversation. Accepts the TypeID or its UUID.",
+        "Optional ID of the first message to mark unread. Omit to mark the whole thread unread. Accepts the TypeID or its UUID.",
       example: "conversation_msg_01m8rxy505fewvz40t65v0ybzw",
     }),
   }),
@@ -851,13 +998,31 @@ const markUnread = defineQuillsRoute({
     404: "Conversation not found, or the message is not a live message of this conversation",
     409: "Not returned by this route",
   },
-  event: readEvent,
-  handler: async ({ db, params, body }) => {
+  event: readEvent(false),
+  handler: async ({ db, actor, params, body }) => {
     const conversation = await findConversation(
       db,
       params.conversationId,
       true,
     );
+    await assertConversationVisible(db, conversation, actor);
+    if (!body.messageId) {
+      const moved = await db
+        .update(conversations)
+        .set({ agentLastReadAt: null })
+        .where(
+          and(
+            eq(conversations.id, conversation.id),
+            isNotNull(conversations.agentLastReadAt),
+          ),
+        )
+        .returning({ agentLastReadAt: conversations.agentLastReadAt });
+      return {
+        conversationId: conversation.id,
+        agentLastReadAt: null,
+        changed: moved.length > 0,
+      };
+    }
     const message = await findMessage(db, body.messageId);
     if (message.conversationId !== conversation.id) throw notFound("Message");
     const anchor = sql`((select ${conversationMessages.createdAt} from ${conversationMessages} where ${eq(conversationMessages.id, message.id)}) - interval '1 microsecond')`;

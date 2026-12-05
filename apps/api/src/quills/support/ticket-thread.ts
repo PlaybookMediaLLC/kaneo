@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
+import { HTTPException } from "hono/http-exception";
 import {
   apiRouter,
   nullableResponseTimestamp,
@@ -34,6 +35,7 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import { currentTeammates, findConversation } from "./conversation-model";
 import { insertReply as replyToConversation } from "./conversation-ops";
@@ -211,6 +213,7 @@ const listMessages = defineQuillsRoute({
   summary: "List a support ticket's thread",
   description: `Returns the newest page of the ticket's thread, oldest message first within the page. A customer ticket's thread also includes its paired conversation's messages. Deleted and recalled messages are left out, and internal notes only appear with \`includeInternal=true\`. To page back in time, pass \`nextCursor\` as \`before\`. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   query: z.object({
@@ -247,15 +250,27 @@ const listMessages = defineQuillsRoute({
   errors: {
     404: "Ticket not found or hidden from the caller, or the `before` message isn't in the visible thread",
   },
-  handler: async ({ db, workspaceId, actor, actions, params, query }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    query,
+    isLimitedCollaborator,
+  }) => {
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    }
     const thread = await threadOf(db, params.ticketId);
     const visible = and(
       thread,
@@ -472,6 +487,7 @@ const note = defineQuillsRoute({
   summary: "Add an internal note to a support ticket",
   description: `Adds an internal note to the ticket thread. Notes are never shown to the customer. \`shareWithConversation: true\` also copies the note, as an internal note, onto each conversation the ticket was opened from (not a customer ticket's paired conversation). Each mentioned principal must be a teammate who is a current workspace member. ${teamScope} Requires the \`comment_internal\` or \`update\` permission. Records a \`ticket.note_added\` event; teammate watchers and mentioned teammates get an in-app notification.`,
   action: ["comment_internal", "update"],
+  allowItemScoped: "comment",
   callerActions: true,
   params: ticketParams,
   body: z.object({
@@ -523,15 +539,31 @@ const note = defineQuillsRoute({
     params,
     body,
     loaded: members,
+    isLimitedCollaborator,
   }) => {
-    const allowedTeams = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
     const ticket = await findTicket(db, params.ticketId, true);
-    assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+      if (body.shareWithConversation) {
+        throw new HTTPException(403, {
+          message:
+            "Limited collaborators cannot cross-post ticket notes to conversations",
+        });
+      }
+      if (body.mentionPrincipalIds.length > 0) {
+        throw new HTTPException(403, {
+          message: "Limited collaborators cannot mention workspace teammates",
+        });
+      }
+    } else {
+      const allowedTeams = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeams, ticket.assigneeTeamId, "Ticket");
+    }
     const mentioned = await currentTeammates(
       db,
       members,

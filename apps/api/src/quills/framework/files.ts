@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception";
 import mainDb from "../../database";
 import type { Database } from "../../database/quills/client";
 import { jobLeaseTable } from "../../database/schema";
+import { matchesRasterMagicBytes } from "./raster-magic";
 import {
   lockStorageObjects,
   queueStorageCleanup,
@@ -34,6 +35,7 @@ import {
   resolveS3Credentials,
   sanitizePathSegment,
   validateTaskAssetUploadInput,
+  readS3ObjectHeaderBytes,
   verifyTaskAssetUpload,
 } from "../../storage/s3";
 import { z } from "../../openapi";
@@ -59,6 +61,7 @@ export const settingsPurposes = [
   "header_logo",
   "assistant_avatar",
   "widget_hero",
+  "widget_icon",
 ] as const;
 /** Purposes registered in `quills.files`. Settings keys register in their own column. */
 export const filePurposes = [...contentPurposes, "assistant_avatar"] as const;
@@ -227,15 +230,26 @@ function namespace(
   return `${applyKeyPrefix(keyPrefix, segments.join("/"))}/`;
 }
 
+const MAX_WIDGET_ICON_BYTES = 512 * 1024;
+const RESTRICTED_RASTER_LIMITS: Partial<
+  Record<Purpose, { maxBytes: number; message: string }>
+> = {
+  customer_avatar: {
+    maxBytes: MAX_CUSTOMER_AVATAR_BYTES,
+    message: "Upload a PNG, JPEG, WebP or GIF picture of at most 1 MB.",
+  },
+  widget_icon: {
+    maxBytes: MAX_WIDGET_ICON_BYTES,
+    message: "Upload a PNG, JPEG, WebP or GIF icon of at most 512 KB.",
+  },
+};
+
 function checkUpload(purpose: Purpose, type: string, bytes: number) {
-  // An avatar is shown on every surface and served from the bucket: common types, small files.
-  if (
-    purpose === "customer_avatar" &&
-    (!avatarContentTypes.has(type) || bytes > MAX_CUSTOMER_AVATAR_BYTES)
-  )
-    throw new HTTPException(400, {
-      message: "Upload a PNG, JPEG, WebP or GIF picture of at most 1 MB.",
-    });
+  // Avatars and widget icons are served directly on public surfaces: raster-only, small files.
+  const limit = RESTRICTED_RASTER_LIMITS[purpose];
+  if (limit && (!avatarContentTypes.has(type) || bytes > limit.maxBytes)) {
+    throw new HTTPException(400, { message: limit.message });
+  }
   if (
     purpose === "customer_file"
       ? !isImageContentType(type) && !customerFileTypes.has(type)
@@ -553,16 +567,29 @@ export async function verifyUpload(
       if (!meta) {
         throw new HTTPException(404, { message: "Upload not found" });
       }
+      const detectedType = (
+        meta.contentType || input.contentType
+      ).toLowerCase();
       stored = {
-        contentType: meta.contentType || input.contentType,
+        contentType: detectedType,
         size: meta.size,
       };
-      if (options.digest) {
+      if (options.digest || avatarContentTypes.has(detectedType)) {
         const obj = await getLocalObject(input.key);
         if (!obj) {
           throw new HTTPException(404, { message: "Upload not found" });
         }
-        sha256 = createHash("sha256").update(obj.body).digest("hex");
+        if (
+          avatarContentTypes.has(detectedType) &&
+          !matchesRasterMagicBytes(obj.body, detectedType)
+        ) {
+          throw new HTTPException(400, {
+            message: "Uploaded image content does not match declared type.",
+          });
+        }
+        if (options.digest) {
+          sha256 = createHash("sha256").update(obj.body).digest("hex");
+        }
       }
     } else {
       stored = await verifyTaskAssetUpload(input.key, input, config!).catch(
@@ -578,6 +605,23 @@ export async function verifyUpload(
           );
         },
       );
+      const storedType = stored.contentType.toLowerCase();
+      if (avatarContentTypes.has(storedType)) {
+        const header = await readS3ObjectHeaderBytes(
+          input.key,
+          16,
+          config!,
+        ).catch(() => {
+          throw new HTTPException(503, {
+            message: "Unable to verify uploaded object.",
+          });
+        });
+        if (!matchesRasterMagicBytes(header, storedType)) {
+          throw new HTTPException(400, {
+            message: "Uploaded image content does not match declared type.",
+          });
+        }
+      }
       sha256 = options.digest
         ? await digest(config!, input.key, deadline)
         : undefined;
@@ -667,7 +711,56 @@ export async function registerInboundStorageObject(
   await queueStorageCleanup(mainDb, [key]);
 }
 
+export interface StoredRawEml {
+  storageKey: string;
+  sha256: string;
+  size: number;
+}
+
+/**
+ * Stores a raw RFC 5322 `.eml` payload outside any DB transaction and registers
+ * a 5-minute verification lease so rolled-back ingests are automatically reaped.
+ * Returns null if Quills object storage is not configured.
+ */
+export async function storeInboundRawEml(
+  workspaceId: string,
+  rawBytes: Uint8Array,
+): Promise<StoredRawEml | null> {
+  if (!isQuillsStorageConfigured() || rawBytes.byteLength === 0) return null;
+  const storageKey = inboundEmailFileKey(workspaceId, "eml");
+  await putObject(storageKey, rawBytes, "message/rfc822");
+  await registerInboundStorageObject(workspaceId, storageKey);
+  const sha256 = createHash("sha256").update(rawBytes).digest("hex");
+  return { storageKey, sha256, size: rawBytes.byteLength };
+}
+
 /** Queues orphaned Quills object keys for deletion through the platform storage cleanup table. */
 export async function queueQuillsStorageCleanup(keys: string[]) {
   await queueStorageCleanup(mainDb, keys);
+}
+
+const BRANDING_PATHS = {
+  logo: "branding/logo",
+  favicon: "branding/favicon",
+  header_logo: "branding/header-logo",
+  widget_icon: "widget/launcher-icon",
+} as const;
+
+/**
+ * Durable versioned public URL for workspace branding images (never exposes a 300s presigned URL).
+ * Absolute when KANEO_API_URL is set: mails, the widget on customer sites and a separately hosted
+ * web app all load it from elsewhere. Same-origin installs without it get a relative path.
+ */
+export function durableBrandingImageUrl(
+  workspace: string,
+  kind: keyof typeof BRANDING_PATHS,
+  key: string | null | undefined,
+): string | null {
+  if (!key) return null;
+  const version = createHash("sha256").update(key).digest("hex").slice(0, 12);
+  const path = `/quills-public/${encodeURIComponent(workspace)}/${BRANDING_PATHS[kind]}?v=${version}`;
+  // Same normalization as apiBase(): KANEO_API_URL may or may not end in /api.
+  const base = (process.env.KANEO_API_URL || "").replace(/\/+$/, "");
+  if (!base) return `/api${path}`;
+  return `${base.endsWith("/api") ? base : `${base}/api`}${path}`;
 }

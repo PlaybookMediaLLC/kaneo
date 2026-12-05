@@ -4,6 +4,7 @@ packages:
   - apps/**
   - examples/**
   - "!examples/widget-host"
+  - "!examples/widget-nextjs"
   - plugins/**
 overrides:
   "@isaacs/brace-expansion": 5.0.1

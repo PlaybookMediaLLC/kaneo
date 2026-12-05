@@ -10,6 +10,7 @@ export const getTeamCountsFixture = {
         openTickets: 0,
         pendingDuplicates: 0,
         pendingSignals: 0,
+        draftReleases: 0,
         postStatuses: [
           {
             id: "post_status_test_1",

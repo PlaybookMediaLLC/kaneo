@@ -105,6 +105,33 @@ export const conversationItem = z.object({
       "ID of the team the conversation is assigned to. Null when no team is assigned. Independent of `assignedAgentPrincipalId`.",
     example: "team_01m8rxv9wze05sk3nqtd18s18g",
   }),
+  mailboxId: z.string().nullable().optional().openapi({
+    description:
+      "Connected mailbox ID associated with this conversation, or null when not backed by a native mailbox.",
+  }),
+  visibility: z.enum(["shared", "private"]).optional().openapi({
+    description:
+      "Conversation visibility: `shared` for workspace teammates or `private` for personal mailbox threads.",
+  }),
+  ownerPrincipalId: z.string().nullable().optional().openapi({
+    description:
+      "Owning teammate principal ID for private personal-mailbox conversations, or null for shared conversations.",
+  }),
+  aiExcluded: z.boolean().optional().openapi({
+    description:
+      "True when this conversation is excluded from AI search, indexing, and summaries.",
+  }),
+  isStarred: z.boolean().optional().openapi({
+    description: "True when the conversation is starred in its mailbox.",
+  }),
+  mailboxFolderRole: z
+    .enum(["inbox", "sent", "archive", "spam", "drafts"])
+    .nullable()
+    .optional()
+    .openapi({
+      description:
+        "Current normalized mailbox folder role (`inbox`, `sent`, `archive`, `spam`, `drafts`), or null.",
+    }),
   unreadCount: z.number().openapi({
     description:
       "Number of customer messages (not deleted) sent after the team's read mark `agentLastReadAt`, or all of them when the team has never read the conversation.",

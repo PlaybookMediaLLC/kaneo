@@ -277,6 +277,7 @@ const breakdown = defineQuillsRoute({
     const scope = and(
       gte(conversations.createdAt, new Date(query.from)),
       lt(conversations.createdAt, new Date(query.to)),
+      eq(conversations.visibility, "shared"),
       notTestConversation,
     );
     const raw = sql`(${conversations.customAttributes} -> ${query.key})`;

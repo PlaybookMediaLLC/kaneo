@@ -184,6 +184,8 @@ export const answerCustomer: Work = async (workspaceId, event) => {
       !conversation ||
       conversation.status !== "open" ||
       conversation.endReason === "spam" ||
+      conversation.visibility !== "shared" ||
+      conversation.aiExcluded ||
       conversation.assignedAgentPrincipalId
     )
       return null;

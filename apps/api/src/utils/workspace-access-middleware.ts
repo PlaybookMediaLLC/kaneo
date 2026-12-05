@@ -3,6 +3,10 @@ import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 import { assertProjectAccess } from "../project-access/assert-project-access";
+import {
+  assertSharedTaskAccess,
+  isLimitedCollaboratorMemberRole,
+} from "./task-share-access";
 import { validateWorkspaceAccess } from "./validate-workspace-access";
 
 type LookupResource =
@@ -51,9 +55,15 @@ const RESOURCE_NOT_FOUND: Record<LookupResource, string> = {
 
 type WorkspaceAccessMiddlewareConfig = {
   sources: WorkspaceIdSource[];
+  allowSharedTask?: boolean;
+  allowLimitedCollaborator?: boolean;
 };
 
-type ResourceScope = { workspaceId: string; projectId: string | null };
+type ResourceScope = {
+  workspaceId: string;
+  projectId: string | null;
+  taskId?: string | null;
+};
 
 async function readJsonObjectBody(
   c: Context,
@@ -77,6 +87,7 @@ export function workspaceAccessMiddleware(
 
     let workspaceId: string | null = null;
     let projectIds: string[] = [];
+    let taskId: string | null = null;
     let notFoundMessage = WORKSPACE_NOT_FOUND;
 
     for (const source of config.sources) {
@@ -109,6 +120,7 @@ export function workspaceAccessMiddleware(
           }
           workspaceId = scope.workspaceId;
           projectIds = scope.projectId ? [scope.projectId] : [];
+          taskId = scope.taskId ?? null;
         }
       } else if (source.type === "lookupMany") {
         const body = await readJsonObjectBody(c);
@@ -161,10 +173,30 @@ export function workspaceAccessMiddleware(
     const apiKey = c.get("apiKey");
     const apiKeyId = apiKey?.id;
 
-    await validateWorkspaceAccess(userId, workspaceId, apiKeyId, {
-      notFoundMessage,
-    });
-    await assertProjectAccess(userId, projectIds);
+    const access = await validateWorkspaceAccess(
+      userId,
+      workspaceId,
+      apiKeyId,
+      {
+        notFoundMessage,
+      },
+    );
+    c.set("workspaceMemberRole", access.role);
+    if (
+      !access.isInstanceAdmin &&
+      isLimitedCollaboratorMemberRole(access.role)
+    ) {
+      await assertSharedTaskAccess({
+        userId,
+        workspaceId,
+        taskId,
+        notFoundMessage,
+        allowSharedTask: config.allowSharedTask,
+        allowLimitedCollaborator: config.allowLimitedCollaborator,
+      });
+    } else {
+      await assertProjectAccess(userId, projectIds);
+    }
 
     c.set("workspaceId", workspaceId);
 
@@ -194,6 +226,7 @@ async function lookupScope(
         .select({
           workspaceId: schema.projectTable.workspaceId,
           projectId: schema.projectTable.id,
+          taskId: schema.taskTable.id,
         })
         .from(schema.taskTable)
         .innerJoin(
@@ -291,6 +324,7 @@ async function lookupScope(
         .select({
           workspaceId: schema.projectTable.workspaceId,
           projectId: schema.projectTable.id,
+          taskId: schema.taskTable.id,
         })
         .from(schema.activityTable)
         .innerJoin(
@@ -311,6 +345,7 @@ async function lookupScope(
         .select({
           workspaceId: schema.projectTable.workspaceId,
           projectId: schema.projectTable.id,
+          taskId: schema.taskTable.id,
         })
         .from(schema.activityTable)
         .innerJoin(
@@ -487,5 +522,47 @@ export const workspaceAccess = {
         { type: "lookup", resource: "project", idKey },
         { type: "query", key: "workspaceId" },
       ],
+    }),
+
+  fromParamAllowLimited: (key = "workspaceId") =>
+    workspaceAccessMiddleware({
+      sources: [{ type: "param", key }],
+      allowLimitedCollaborator: true,
+    }),
+
+  fromSharedTask: (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource: "task", idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+      allowSharedTask: true,
+    }),
+
+  fromSharedTaskId: (idKey = "taskId") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource: "task", idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+      allowSharedTask: true,
+    }),
+
+  fromSharedActivity: (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource: "activity", idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+      allowSharedTask: true,
+    }),
+
+  fromSharedComment: (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [
+        { type: "lookup", resource: "comment", idKey },
+        { type: "query", key: "workspaceId" },
+      ],
+      allowSharedTask: true,
     }),
 };

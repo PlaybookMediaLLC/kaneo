@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { RouteHandler } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
@@ -11,6 +12,12 @@ import {
 } from "../../database/quills/client";
 import { ApiError } from "../../errors/api-error";
 import { validationError } from "../../errors/validation-error";
+
+const actorStorage = new AsyncLocalStorage<QuillsActor>();
+/** The authenticated teammate/app actor for the active `defineQuillsRoute` call, if any. */
+export function currentQuillsActor(): QuillsActor | undefined {
+  return actorStorage.getStore();
+}
 /** For a handler that finds an invalid input the schema cannot see, such as a CSV row. */
 export { validationError };
 import { boundedRequestBody } from "../../utils/bounded-request-body";
@@ -23,8 +30,13 @@ import {
 } from "../../openapi";
 import type { PermissionMap } from "../../utils/role-permissions";
 import { requireWorkspacePermission } from "../../utils/require-workspace-permission";
+import { isLimitedCollaboratorMemberRole } from "../../utils/task-share-access";
 import { workspaceAccess } from "../../utils/workspace-access-middleware";
-import { recordQuillsChange, type changeSchema } from "../events";
+import {
+  recordQuillsChange,
+  type ChangeRequestContext,
+  type changeSchema,
+} from "../events";
 import { wakeQuillsWorkspace } from "../jobs/wake-hook";
 import { withQuillsRequest, type QuillsAction } from "../with-quills-request";
 import { appKey, boundApp, confineKey, type AppCapability } from "./app";
@@ -64,7 +76,12 @@ export type { Database, QuillsActor };
 export type QuillsChange = z.input<typeof changeSchema>;
 
 type Method = "get" | "post" | "put" | "delete" | "patch";
-type Env = { Variables: BaseVariables & { workspaceId: string } };
+type Env = {
+  Variables: BaseVariables & {
+    workspaceId: string;
+    workspaceMemberRole?: string | null;
+  };
+};
 // Tuples keep `any` (AnyQuillsRoute) on the teammate side instead of a union.
 type RouteEnv<A> = [A] extends ["teammate" | "app"]
   ? Env
@@ -100,6 +117,8 @@ export type QuillsRouteInput<P, Q, B> = {
   workspaceId: string;
   /** Teammate routes: the request's API-key scope; null without a key or for an unscoped key. */
   apiKeyScope?: PermissionMap | null;
+  /** Teammate routes: true when the caller holds the limited_collaborator role. */
+  isLimitedCollaborator?: boolean;
 };
 
 type SignedRedirectInput<P, Q> = {
@@ -250,6 +269,14 @@ export type QuillsRouteDeclaration<
    * and the API-key scope. The contract grants them with `action` and denies each one alone.
    */
   alsoRequires?: readonly QuillsAction[];
+  /** Teammate: opt-in item-scoped limited_collaborator grant ("read" | "comment"). */
+  allowItemScoped?: "read" | "comment";
+  /** Teammate GET only: optional audit event recorded on sensitive reads (e.g. exports, secret reads). */
+  auditRead?: (
+    input: QuillsRouteInput<P, Q, B>,
+    result: z.output<R>,
+    raw: unknown,
+  ) => z.input<typeof changeSchema> | false;
   /** Extra Kaneo permissions, checked by route middleware. */
   native?: PermissionMap;
   /** Path parameters. The helper adds workspaceId. */
@@ -1175,6 +1202,12 @@ export function buildQuillsRoute<
       `${d.operationId}: signIn, ensureCustomer and rateLimit are for non-teammate audiences`,
     );
   const app = audience === "app";
+  const requestAuditContext = (
+    c: Context<any, string, any>,
+  ): ChangeRequestContext => ({
+    ipAddress: readClientIp(c.req.raw.headers),
+    userAgent: c.req.header("user-agent")?.slice(0, 256) ?? null,
+  });
   // Key order matches the routes before the helper, so the OpenAPI document does not change.
   const route = createRoute({
     method: d.method,
@@ -1192,7 +1225,9 @@ export function buildQuillsRoute<
           .join(" ")
       : d.description,
     middleware: [
-      workspaceAccess.fromParam("workspaceId"),
+      d.allowItemScoped
+        ? workspaceAccess.fromParamAllowLimited("workspaceId")
+        : workspaceAccess.fromParam("workspaceId"),
       ...(d.native ? [requireWorkspacePermission(d.native)] : []),
     ],
     request: {
@@ -1226,6 +1261,9 @@ export function buildQuillsRoute<
 
   // Typed from the route, so `router.openapi` infers the exact path, input and output for the client.
   const handler = (async (c: Context<Env, string, any>) => {
+    const isLimitedCollaborator = isLimitedCollaboratorMemberRole(
+      c.get("workspaceMemberRole"),
+    );
     const input = {
       params: c.req.valid("param"),
       query: d.query && c.req.valid("query"),
@@ -1242,6 +1280,7 @@ export function buildQuillsRoute<
       apiKeyScope:
         (c.get("apiKey") as { permissions?: PermissionMap | null } | undefined)
           ?.permissions ?? null,
+      isLimitedCollaborator,
     } as QuillsRouteInput<P, Q, B>;
     const { load, project, callerActions } = d;
     let loaded = undefined as L;
@@ -1249,7 +1288,8 @@ export function buildQuillsRoute<
     const access = {
       action: d.action,
       also: d.alsoRequires,
-      readOnly: d.method === "get",
+      allowItemScoped: d.allowItemScoped,
+      readOnly: d.method === "get" && !d.auditRead,
       workspaceAccessChecked: true,
       onActions: callerActions
         ? (resolved: ReadonlySet<QuillsAction>) => {
@@ -1293,25 +1333,34 @@ export function buildQuillsRoute<
         { ...access, readOnly: false },
         async (db, actor) => {
           await gate(db);
-          return prepare({ ...input, db, actor, loaded, actions });
+          return actorStorage.run(actor, () =>
+            prepare({ ...input, db, actor, loaded, actions }),
+          );
         },
       );
       called = await d.call!(prepared, input);
     }
     let teammateRecordedEvents = false;
+    const reqCtx = requestAuditContext(c);
     const result = await withQuillsRequest(c, access, async (db, actor) => {
       const appId = await gate(db);
-      const raw = await handle({
-        ...input,
-        db,
-        actor,
-        loaded,
-        actions,
-        called,
-      });
+      const raw = await actorStorage.run(actor, () =>
+        handle({
+          ...input,
+          db,
+          actor,
+          loaded,
+          actions,
+          called,
+        }),
+      );
       const result = d.response.parse(raw) as z.output<R>;
       const change =
-        typeof d.event === "function" && d.event(input, result, raw);
+        typeof d.event === "function"
+          ? d.event(input, result, raw)
+          : d.auditRead
+            ? d.auditRead(input, result, raw)
+            : false;
       const changes = [change || []].flat();
       // Every change that an app request records names the app.
       for (const one of changes)
@@ -1319,6 +1368,7 @@ export function buildQuillsRoute<
           db,
           actor,
           appId ? { ...one, payload: { ...one.payload, appId } } : one,
+          reqCtx,
         );
       if (changes.length) teammateRecordedEvents = true;
       return result;

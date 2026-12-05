@@ -30,6 +30,9 @@ import TrialReminderEmail, {
 import WorkspaceInvitationEmail, {
   type WorkspaceInvitationEmailProps,
 } from "./templates/workspace-invitation";
+import WorkspaceOwnershipTransferEmail, {
+  type WorkspaceOwnershipTransferEmailProps,
+} from "./templates/workspace-ownership-transfer";
 
 config();
 
@@ -142,6 +145,36 @@ export const sendWorkspaceInvitationEmail = async (
     return { success: true };
   } catch (error) {
     console.error("Error sending workspace invitation email", error);
+    throw error;
+  }
+};
+
+export const sendWorkspaceOwnershipTransferEmail = async (
+  to: string,
+  subject: EmailSubject,
+  data: WorkspaceOwnershipTransferEmailProps,
+): Promise<EmailResult> => {
+  if (!isSmtpConfigured()) {
+    return { success: false, reason: "SMTP_NOT_CONFIGURED" };
+  }
+
+  try {
+    const email = await render(
+      WorkspaceOwnershipTransferEmail({
+        instance: instanceHost(),
+        ...data,
+        to,
+      }),
+      subject,
+    );
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM,
+      to,
+      ...email,
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error sending workspace ownership transfer email", error);
     throw error;
   }
 };

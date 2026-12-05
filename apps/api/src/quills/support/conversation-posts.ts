@@ -29,6 +29,7 @@ import {
 } from "./conversation-model";
 import { insertReply } from "./conversation-ops";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import { conversationVisibilitySql } from "./visibility";
 
 // Conversation to feedback: track a conversation as a post by its visitor, or as the
 // visitor's vote, and share a post into the thread. Board visibility comes from
@@ -499,7 +500,13 @@ const linkedConversations = defineQuillsRoute({
             status: conversations.status,
           })
           .from(conversations)
-          .where(and(inArray(conversations.id, ids), teamFilter))
+          .where(
+            and(
+              inArray(conversations.id, ids),
+              conversationVisibilitySql(actor.principalId),
+              teamFilter,
+            ),
+          )
           .orderBy(asc(conversations.createdAt))
       : [];
     return { items };

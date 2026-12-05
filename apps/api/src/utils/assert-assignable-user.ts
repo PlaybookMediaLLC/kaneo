@@ -1,3 +1,4 @@
+import { isLimitedCollaboratorRole } from "@kaneo/permissions";
 import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
@@ -18,7 +19,10 @@ export async function filterAssignableUsers(
   }
 
   const memberships = await database
-    .select({ userId: schema.workspaceUserTable.userId })
+    .select({
+      userId: schema.workspaceUserTable.userId,
+      role: schema.workspaceUserTable.role,
+    })
     .from(schema.workspaceUserTable)
     .where(
       and(
@@ -27,7 +31,11 @@ export async function filterAssignableUsers(
       ),
     );
 
-  const assignable = new Set(memberships.map((row) => row.userId));
+  const assignable = new Set(
+    memberships
+      .filter((row) => !isLimitedCollaboratorRole(row.role))
+      .map((row) => row.userId),
+  );
   const remaining = userIds.filter((id) => !assignable.has(id));
 
   if (remaining.length === 0) {

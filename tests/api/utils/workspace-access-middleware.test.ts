@@ -61,6 +61,7 @@ vi.mock("../../../apps/api/src/utils/validate-workspace-access", async () => {
           message: options.notFoundMessage ?? "Workspace not found",
         });
       }
+      return { role: "member", isInstanceAdmin: false };
     },
   };
 });

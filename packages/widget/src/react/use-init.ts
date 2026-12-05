@@ -8,15 +8,19 @@ export interface UseQuillsInitOptions extends Omit<InitOptions, "identity"> {
   shouldInitialize?: boolean;
   /** Defer init by N milliseconds after mount (for perf). */
   initializeDelay?: number;
+  /** Extra non-PII context keys forwarded via `Quills.metadata(...)`. */
+  metadata?: Record<string, string | null>;
+  /** Current SPA pathname forwarded via `Quills.setPageContext(...)`. */
+  pathname?: string;
+  /** Hide the floating launcher & close the panel when true (e.g. on `/embed/*` routes). */
+  hidden?: boolean;
 }
 
 /**
  * Boots the Quills widget when the host component mounts, and tears it
  * down on unmount. Identity changes (by structural equality via JSON key) fire
- * a follow-up `identify` call, and `theme`, `locale`, and `tracking` changes
- * sync live without remounting. Instance URL, workspace, enablement, and delay
- * changes restart initialization. Other options are read when startup runs.
- * Identity removal selects anonymous mode.
+ * a follow-up `identify` call, and `theme`, `locale`, `tracking`, `metadata`,
+ * `pathname`, and `hidden` sync live without remounting.
  */
 export function useQuillsInit(options: UseQuillsInitOptions): void {
   const {
@@ -25,11 +29,19 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     initializeDelay,
     instanceUrl,
     workspace,
+    baseUrl,
+    mode,
+    initialView,
+    tabs,
+    container,
     allowedBoards,
     changelogCategories,
     theme,
     locale,
     tracking,
+    metadata,
+    pathname,
+    hidden,
   } = options;
   const shouldInit = shouldInitialize !== false;
   const allowedBoardsKey =
@@ -38,14 +50,14 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     changelogCategories === undefined
       ? null
       : JSON.stringify(changelogCategories);
+  const tabsKey = tabs === undefined ? null : JSON.stringify(tabs);
+  const metadataKey = metadata === undefined ? null : JSON.stringify(metadata);
   const startedRef = useRef(false);
   const appliedIdentity = useRef<string | null>(null);
   const appliedTheme = useRef(theme);
   const appliedLocale = useRef(locale);
   const appliedTracking = useRef(tracking);
 
-  // Latest options live in a ref so the effect below can read current values
-  // at startup time without adding every field to its dependency array.
   const optsRef = useRef(options);
   optsRef.current = options;
 
@@ -58,7 +70,14 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     const start = () => {
       if (cancelled) return;
       const latest = optsRef.current;
-      const { shouldInitialize: _s, initializeDelay: _d, ...init } = latest;
+      const {
+        shouldInitialize: _s,
+        initializeDelay: _d,
+        metadata: initMeta,
+        pathname: initPath,
+        hidden: initHidden,
+        ...init
+      } = latest;
       Quills.init(init);
       started = true;
       startedRef.current = true;
@@ -67,6 +86,9 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
       appliedTheme.current = latest.theme;
       appliedLocale.current = latest.locale;
       appliedTracking.current = latest.tracking;
+      if (initMeta) Quills.metadata(initMeta);
+      if (initPath) Quills.setPageContext({ pathname: initPath });
+      if (initHidden) Quills.hideLauncher();
     };
 
     if (initializeDelay && initializeDelay > 0) {
@@ -86,14 +108,17 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
   }, [
     instanceUrl,
     workspace,
+    baseUrl,
+    mode,
+    initialView,
+    tabsKey,
+    container,
     allowedBoardsKey,
     changelogCategoriesKey,
     shouldInit,
     initializeDelay,
   ]);
 
-  // Structural key for identity — a stable-shape object won't retrigger even
-  // if the reference changes each render.
   const identityKey = identity === undefined ? null : JSON.stringify(identity);
   const identityRef = useRef(identity);
   identityRef.current = identity;
@@ -133,4 +158,25 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     appliedTracking.current = tracking;
     if (tracking !== undefined) Quills.tracking(tracking);
   }, [tracking, shouldInit]);
+
+  useEffect(() => {
+    if (!shouldInit || !startedRef.current || !metadataKey) return;
+    const latest = optsRef.current.metadata;
+    if (latest) Quills.metadata(latest);
+  }, [metadataKey, shouldInit]);
+
+  useEffect(() => {
+    if (!shouldInit || !startedRef.current || pathname === undefined) return;
+    Quills.setPageContext({ pathname });
+  }, [pathname, shouldInit]);
+
+  useEffect(() => {
+    if (!shouldInit || !startedRef.current || hidden === undefined) return;
+    if (hidden) {
+      Quills.close();
+      Quills.hideLauncher();
+    } else {
+      Quills.showLauncher();
+    }
+  }, [hidden, shouldInit]);
 }

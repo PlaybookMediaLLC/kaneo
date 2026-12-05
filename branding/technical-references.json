@@ -5,6 +5,31 @@
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
 	},
 	{
+		"file": "apps/api/src/database/quills/schema/agent-intake.ts",
+		"value": "kaneo_project_id",
+		"reason": "Internal database column name referencing public.project."
+	},
+	{
+		"file": "apps/api/src/database/quills/schema/agent-intake.ts",
+		"value": "kaneo_task_id",
+		"reason": "Internal database column name referencing public.task."
+	},
+	{
+		"file": "apps/api/src/database/quills/schema/item-shares.ts",
+		"value": "kaneo_user_id",
+		"reason": "Internal database column name referencing public.user."
+	},
+	{
+		"file": "apps/api/src/database/quills/schema/item-shares.ts",
+		"value": "item_shares_kaneo_user_id_fk_idx",
+		"reason": "Internal database index name matching the kaneo_user_id foreign key."
+	},
+	{
+		"file": "apps/api/src/plugins/github/services/agent-intake-github.ts",
+		"value": "kaneo",
+		"reason": "Internal external_link metadata.createdFrom protocol marker matching github/events/task-created.ts."
+	},
+	{
 		"file": "apps/api/src/auth.ts",
 		"value": "kaneo-cli",
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
@@ -91,16 +116,6 @@
 	},
 	{
 		"file": "apps/api/src/plugins/github/utils/sync-echo.ts",
-		"value": "kaneo",
-		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
-	},
-	{
-		"file": "apps/api/src/plugins/github/webhooks/issue-closed.ts",
-		"value": "kaneo",
-		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
-	},
-	{
-		"file": "apps/api/src/plugins/github/webhooks/issue-reopened.ts",
 		"value": "kaneo",
 		"reason": "Existing internal protocol, storage, editor or command identifier; preserve compatibility."
 	},

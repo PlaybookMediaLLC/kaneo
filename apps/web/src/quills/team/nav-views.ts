@@ -8,19 +8,25 @@ import {
   ListChecks,
   Megaphone,
   MessagesSquare,
+  Rocket,
   Settings,
   Sparkles,
   Ticket,
   UserRound,
   Zap,
 } from "lucide-react";
+import type { ListSettingsResponse } from "../api/team/list-settings";
 import type { TeamCountKey, TeamNavItem } from "./nav";
+
+export type TeamNavModule = keyof ListSettingsResponse["modules"];
 
 /** A sidebar view of the teammate app, before the workspace and the counts fill it in. */
 export type TeamView = Omit<TeamNavItem, "to" | "count"> & {
   /** The path after /feedback/{id}. The overview is "". */
   path: string;
   countKey?: TeamCountKey;
+  /** Optional workspace module toggle that hides this view when set to false. */
+  module?: TeamNavModule;
 };
 
 // The views of design section 1. Lanes add their views here.
@@ -32,6 +38,7 @@ export const conversationViews: readonly TeamView[] = [
     icon: Zap,
     countKey: "queueConversations",
     attention: true,
+    module: "supportInbox",
   },
   {
     id: "open",
@@ -39,12 +46,14 @@ export const conversationViews: readonly TeamView[] = [
     labelKey: "team-conversations.views.open",
     icon: Inbox,
     countKey: "openConversations",
+    module: "supportInbox",
   },
   {
     id: "all",
     path: "/conversations/all",
     labelKey: "team-conversations.views.all",
     icon: MessagesSquare,
+    module: "supportInbox",
   },
   {
     id: "tickets",
@@ -52,12 +61,14 @@ export const conversationViews: readonly TeamView[] = [
     labelKey: "team-tickets.title",
     icon: Ticket,
     countKey: "openTickets",
+    module: "supportTickets",
   },
   {
     id: "my-tickets",
     path: "/my-tickets",
     labelKey: "team-tickets.mine",
     icon: UserRound,
+    module: "supportTickets",
   },
 ];
 export const workspaceViews: readonly TeamView[] = [
@@ -73,6 +84,15 @@ export const workspaceViews: readonly TeamView[] = [
     path: "/changelog",
     labelKey: "team-changelog.nav",
     icon: Megaphone,
+    module: "changelog",
+  },
+  {
+    id: "releases",
+    path: "/releases",
+    labelKey: "team-releases.nav",
+    icon: Rocket,
+    countKey: "draftReleases",
+    module: "changelog",
   },
   {
     id: "triage",
@@ -92,6 +112,7 @@ export const workspaceViews: readonly TeamView[] = [
     path: "/knowledge",
     labelKey: "knowledge.nav",
     icon: Lightbulb,
+    module: "helpCenter",
   },
   {
     id: "autopilot",
@@ -99,6 +120,7 @@ export const workspaceViews: readonly TeamView[] = [
     labelKey: "autopilot.nav",
     icon: Sparkles,
     countKey: "pendingSignals",
+    module: "ai",
   },
   {
     id: "insights",
@@ -111,6 +133,7 @@ export const workspaceViews: readonly TeamView[] = [
     path: "/surveys",
     labelKey: "surveys.title",
     icon: ClipboardList,
+    module: "surveys",
   },
   {
     id: "settings",

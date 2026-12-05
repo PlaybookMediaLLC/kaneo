@@ -47,7 +47,7 @@ export function OwnershipSection({
         <TransferOwnershipRow
           workspaceId={workspaceId}
           workspaceName={workspaceName}
-          currentOwnerMemberId={currentOwner?.id}
+          currentUserId={currentUserId}
           candidates={eligibleNewOwners}
         />
       </SettingsCard>

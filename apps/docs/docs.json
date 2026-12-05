@@ -94,10 +94,15 @@
 					{
 						"group": "Customer portal",
 						"pages": [
-							"quills/widget",
-							"quills/widget-self-hosted-proxy",
+							"quills/founder-onboarding",
 							"quills/admin",
 							"quills/customer",
+							"quills/widget",
+							"quills/widget-self-hosted-proxy",
+							"quills/white-label-and-sending-domains",
+							"quills/verified-releases",
+							"quills/orchestrator-intake",
+							"quills/roles-and-ownership",
 							"quills/deployment"
 						]
 					}

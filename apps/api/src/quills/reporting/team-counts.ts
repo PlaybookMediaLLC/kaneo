@@ -14,6 +14,7 @@ import { conversations } from "../../database/quills/schema/conversation";
 import { feedbackSignals } from "../../database/quills/schema/feedback-signals";
 import { mergeSuggestions } from "../../database/quills/schema/merge-suggestions";
 import { posts } from "../../database/quills/schema/posts";
+import { verifiedReleases } from "../../database/quills/schema/releases";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { tickets } from "../../database/quills/schema/tickets";
 import { bothVisible } from "../assistant/suggestions";
@@ -37,7 +38,7 @@ const teamCounts = defineQuillsRoute({
   operationId: "getQuillsTeamCounts",
   summary: "Get the navigation counts of the teammate app",
   description:
-    "Returns the badge counts of the teammate app's navigation. Each count follows the rules of the list it counts, so it never includes a row the caller cannot read in that list. Conversations count only open, unarchived conversations with real customers, spam left out, as the inbox counts them. Post counts match `getQuillsPostFilterCounts` without deleted posts, and the open ticket count matches `listQuillsTickets` with `statusCategory=open`. Requires the `quills:read` permission.",
+    "Returns the badge counts of the teammate app's navigation. Each count follows the rules of the list it counts, so it never includes a row the caller cannot read in that list. Conversations count only open, unarchived conversations with real customers, spam left out, as the inbox counts them. Post counts match `getQuillsPostFilterCounts` without deleted posts, and the open ticket count matches `listQuillsTickets` with `statusCategory=open`. The draft release count covers verified releases waiting for approval. Requires the `quills:read` permission.",
   action: "read",
   load: loadProjects,
   response: z.object({
@@ -70,6 +71,10 @@ const teamCounts = defineQuillsRoute({
     pendingSignals: count.openapi({
       description: "Pending feedback signals that the caller can read",
       example: 11,
+    }),
+    draftReleases: count.openapi({
+      description: "Draft verified releases waiting for approval",
+      example: 2,
     }),
     postStatuses: z
       .array(
@@ -109,7 +114,7 @@ const teamCounts = defineQuillsRoute({
       })
       .from(conversations)
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))
-      .where(openQueue);
+      .where(and(openQueue, eq(conversations.visibility, "shared")));
     const statuses = await db
       .select({
         id: postStatuses.id,
@@ -158,6 +163,10 @@ const teamCounts = defineQuillsRoute({
       pendingSignals: await db.$count(
         feedbackSignals,
         and(eq(feedbackSignals.status, "pending"), readable),
+      ),
+      draftReleases: await db.$count(
+        verifiedReleases,
+        eq(verifiedReleases.status, "draft"),
       ),
       postStatuses: statuses.map((status) => ({
         ...status,

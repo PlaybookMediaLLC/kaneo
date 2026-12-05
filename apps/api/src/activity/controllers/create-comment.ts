@@ -11,6 +11,7 @@ import { publishEvent } from "../../events";
 import createNotification from "../../notification/controllers/create-notification";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import { parseMentionIds } from "../../utils/parse-mentions";
+import { hasActiveTaskShare } from "../../utils/task-share-access";
 
 async function createComment(
   taskId: string,
@@ -41,7 +42,8 @@ async function createComment(
     }
     if (
       workspaceId &&
-      (await findInaccessibleProjectIds(userId, [task.projectId], tx)).length
+      (await findInaccessibleProjectIds(userId, [task.projectId], tx)).length &&
+      !(await hasActiveTaskShare(userId, workspaceId, taskId, tx))
     ) {
       throw new HTTPException(403, {
         message: "You don't have access to this project",

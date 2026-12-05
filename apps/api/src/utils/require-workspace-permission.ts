@@ -179,3 +179,52 @@ export function requireWorkspacePermission(permissions: PermissionMap) {
     return next();
   };
 }
+
+function assertAnyApiKeyScope(c: Context, options: PermissionMap[]) {
+  const scope = apiKeyPermissions(c);
+  if (!scope) return;
+  if (options.some((permissions) => satisfies(scope, permissions))) return;
+  throw new ApiError(403, {
+    message: "Insufficient API key scope",
+    code: "API_KEY_SCOPE",
+    missingPermissions: missingPermissions(scope, options[0] ?? {}),
+  });
+}
+
+export function requireAnyWorkspacePermission(options: PermissionMap[]) {
+  return async (c: Context, next: Next) => {
+    const workspaceId = c.get("workspaceId");
+    if (!workspaceId) {
+      throw new HTTPException(500, {
+        message: "workspaceId not set in context",
+      });
+    }
+
+    assertAnyApiKeyScope(c, options);
+
+    if (await isInstanceAdmin(c)) {
+      return next();
+    }
+
+    if (!c.get("userId")) {
+      throw new HTTPException(401, { message: "Unauthorized" });
+    }
+
+    const { roles, stored } = await memberRoles(c, workspaceId);
+    if (
+      !options.some((permissions) => rolesAllow(roles, stored, permissions))
+    ) {
+      throw new ApiError(403, {
+        message: "Insufficient permissions",
+        code: "MISSING_PERMISSION",
+        missingPermissions: rolesMissingPermissions(
+          roles,
+          stored,
+          options[0] ?? {},
+        ),
+      });
+    }
+
+    return next();
+  };
+}

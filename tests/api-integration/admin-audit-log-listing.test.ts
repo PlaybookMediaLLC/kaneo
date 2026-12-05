@@ -36,6 +36,7 @@ async function seed(actorId: string) {
       action: "workspace.member_added",
       targetType: "workspace",
       targetId: "w1",
+      workspaceId: "w1",
       createdAt: at(2),
     },
     {
@@ -83,7 +84,7 @@ describe("GET /api/admin/audit-log", () => {
     }
   });
 
-  it("pages newest first and filters by category, action, actor, and target", async () => {
+  it("pages newest first and filters by category, action, actor, target, and workspace", async () => {
     const admin = await createInstanceAdmin();
     await seed(admin.id);
     mockAuthenticatedSession(admin);
@@ -106,6 +107,8 @@ describe("GET /api/admin/audit-log", () => {
     expect(ids(await list("?targetType=workspace&targetId=w1"))).toEqual([
       "middle",
     ]);
+    expect(ids(await list("?workspaceId=w1"))).toEqual(["middle"]);
+    expect(ids(await list("?workspaceId=w-none"))).toEqual([]);
   });
 
   it("returns recorded entries with actor snapshots", async () => {
@@ -132,6 +135,7 @@ describe("GET /api/admin/audit-log", () => {
         targetType: "user",
         targetId: "someone",
         targetLabel: "someone@example.com",
+        workspaceId: null,
         metadata: { reason: "Left" },
         ipAddress: "203.0.113.9",
         userAgent: "agent",

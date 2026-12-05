@@ -23,12 +23,12 @@ export function WelcomeEmail({
 }: WelcomeEmailProps) {
   return (
     <EmailLayout
-      preview={`Welcome to ${workspaceName} on Albus`}
+      preview={`Welcome to ${workspaceName}`}
       logoUrl={logoUrl}
       logoAlt={workspaceName}
     >
       {/* Content */}
-      <EmailIntro title="Welcome to Albus!" />
+      <EmailIntro title={`Welcome to ${workspaceName}!`} />
       <Text className="k-text-85" style={typography.text}>
         Hi {name}, your workspace <strong>{workspaceName}</strong> is ready.
         Start collecting and managing customer feedback today.
@@ -69,7 +69,7 @@ export function WelcomeEmail({
       <TransactionalFooter>
         Happy collecting!
         <br />
-        The Albus Team
+        The {workspaceName} Team
       </TransactionalFooter>
     </EmailLayout>
   );

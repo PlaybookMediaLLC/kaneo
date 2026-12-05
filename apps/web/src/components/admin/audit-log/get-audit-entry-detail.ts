@@ -1,4 +1,8 @@
 import { getWorkspaceRoleLabel } from "@/components/admin/workspace-management/get-workspace-role-label";
+import {
+  getExtendedAuditEntryDetail,
+  getOwnerTransferDetail,
+} from "./get-feedback-audit-detail";
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
@@ -121,8 +125,9 @@ export function getAuditEntryDetail(
         to: workspaceRole(metadata.role),
       });
     case "workspace.member_removed":
-    case "workspace.owner_transferred":
       return memberName(metadata);
+    case "workspace.owner_transferred":
+      return getOwnerTransferDetail(metadata, t);
     case "workspace.deleted":
       return typeof metadata.memberCount === "number" &&
         typeof metadata.projectCount === "number"
@@ -169,6 +174,6 @@ export function getAuditEntryDetail(
         : null;
     }
     default:
-      return null;
+      return getExtendedAuditEntryDetail(action, metadata, t);
   }
 }

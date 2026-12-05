@@ -23,8 +23,19 @@ import {
   ac,
   DEFAULT_ROLE_NAMES,
   defaultRolePayloads,
+  limited_collaborator,
   owner,
 } from "@kaneo/permissions";
+import {
+  captureApiKeyDeleteBefore,
+  recordApiKeyAuditAfter,
+} from "./utils/api-key-audit-hooks";
+import {
+  assertMemberRoleUpdateAllowed,
+  assertValidRoleAssignment,
+  guardWorkspaceRoleMutationBefore,
+  revokeAffectedRoleMembersAfter,
+} from "./utils/workspace-role-guards";
 import bcrypt from "bcryptjs";
 import { betterAuth } from "better-auth";
 import {
@@ -76,6 +87,9 @@ import { publishMemberProjects } from "./project-access/publish-member-projects"
 import { handleMemberAdded } from "./workspace-members/handle-member-added";
 import { handleMemberRemoved } from "./workspace-members/handle-member-removed";
 import { handleOwnerPromoted } from "./workspace-members/handle-owner-promoted";
+import { clearMemberItemShares } from "./workspace-members/clear-member-item-shares";
+import { isLimitedCollaboratorMemberRole } from "./utils/task-share-access";
+import { cancelPendingOwnershipTransfersForUser } from "./workspace/ownership-transfer-helpers";
 import { assertInvitationOwnerAllowed } from "./workspace-members/assert-invitation-owner-allowed";
 import { assertStoredOwnerRoleSafe } from "./workspace-members/assert-stored-owner-role-safe";
 import { assertNativeOwnerRoleSafe } from "./workspace-members/assert-native-owner-role-safe";
@@ -449,8 +463,24 @@ export const auth = betterAuth({
         const requestContext = getEmailRequestContext(
           ctx?.request?.headers ?? ctx?.headers,
         );
+        const { getPortalMagicLinkBrand } =
+          await import("./utils/portal-magic-link-brand");
+        const portalBrand = getPortalMagicLinkBrand();
         queueSignInEmail(async () => {
           if (!(await shouldDeliverSignInEmail(email))) {
+            return;
+          }
+          if (portalBrand && portalBrand.showPoweredBy === false) {
+            const { sendMagicLinkEmail: sendQuillsMagicLinkEmail } =
+              await import("@kaneo/email/quills");
+            await sendQuillsMagicLinkEmail({
+              to: email as import("@kaneo/email/quills").AccountEmail,
+              signInUrl: url,
+              workspaceName: portalBrand.workspaceName,
+              logoUrl: portalBrand.logoUrl,
+              from: portalBrand.from,
+              showPoweredBy: false,
+            });
             return;
           }
           const locale = await getUserLocale(email);
@@ -503,13 +533,10 @@ export const auth = betterAuth({
       // `AccessControl` type. Widen via an explicit cast so the plugin
       // accepts our custom statement.
       ac: ac as unknown as AccessControl,
-      // Only `owner` stays static so its permissions can never be edited away
-      // from the workspace creator. `viewer`, `member`, and `admin` are
-      // seeded into `workspace_role` per workspace and resolved via
-      // dynamic access control, so admins can fully override (replace) their
-      // permissions per workspace. See `seedDefaultWorkspaceRoles` + the
-      // afterCreateOrganization hook.
-      roles: { owner },
+      // `owner` and `limited_collaborator` stay static immutable roles so their
+      // permissions can never be edited away or escalated. `viewer`, `collaborator`,
+      // `member`, and `admin` are seeded into `workspace_role` per workspace.
+      roles: { owner, limited_collaborator },
       dynamicAccessControl: {
         enabled: true,
         maximumRolesPerOrganization: 25,
@@ -654,6 +681,7 @@ export const auth = betterAuth({
         beforeCreateInvitation: async ({ invitation }) => {
           const role =
             normalizeInvitationRole(invitation.role) ?? invitation.role;
+          assertValidRoleAssignment(role, { allowOwner: false });
           await assertInvitationOwnerAllowed({ ...invitation, role });
           const access = await resolveInvitationProjectAccess({
             ...invitation,
@@ -676,6 +704,29 @@ export const auth = betterAuth({
         afterUpdateMemberRole: async ({ member }) => {
           if (isOwnerRole(member.role)) {
             await handleOwnerPromoted(member.organizationId, member.userId);
+          }
+          if (
+            member?.organizationId &&
+            !isLimitedCollaboratorMemberRole(member.role)
+          ) {
+            await clearMemberItemShares(
+              member.organizationId,
+              member.userId,
+            ).catch((error) => {
+              console.error("Item share cleanup failed:", error);
+            });
+          }
+          if (member?.organizationId) {
+            await cancelPendingOwnershipTransfersForUser(
+              db,
+              member.organizationId,
+              member.userId,
+            ).catch((error) => {
+              console.error(
+                "Pending ownership transfer cleanup failed:",
+                error,
+              );
+            });
           }
           await revokeWorkspaceRoleChange(member.userId, member.organizationId);
           if (member?.organizationId) {
@@ -989,6 +1040,23 @@ export const auth = betterAuth({
           await prepareAdminUserRemoval(ctx);
         }
 
+        await captureApiKeyDeleteBefore(ctx);
+        const roleWorkspaceId =
+          typeof ctx.body?.organizationId === "string"
+            ? ctx.body.organizationId
+            : typeof organizationViewer?.session.activeOrganizationId ===
+                "string"
+              ? organizationViewer.session.activeOrganizationId
+              : undefined;
+        await guardWorkspaceRoleMutationBefore(ctx, roleWorkspaceId);
+        if (ctx.path === "/organization/update-member-role") {
+          await assertMemberRoleUpdateAllowed(
+            roleWorkspaceId,
+            ctx.body?.memberId,
+            ctx.body?.role,
+          );
+        }
+
         if (
           ctx.path === "/organization/create-role" &&
           typeof ctx.body?.role === "string"
@@ -1037,6 +1105,7 @@ export const auth = betterAuth({
           if (role !== undefined && ctx.body) {
             ctx.body.role = role;
           }
+          assertValidRoleAssignment(ctx.body?.role, { allowOwner: false });
           if (ctx.body?.resend === true && typeof ctx.body.email === "string") {
             const viewer = organizationViewer;
             const workspaceId =
@@ -1316,6 +1385,19 @@ export const auth = betterAuth({
           ).catch((error) => {
             console.error("Project access cleanup failed:", error);
           });
+          await clearMemberItemShares(
+            removed.organizationId,
+            removed.userId,
+          ).catch((error) => {
+            console.error("Item share cleanup failed:", error);
+          });
+          await cancelPendingOwnershipTransfersForUser(
+            db,
+            removed.organizationId,
+            removed.userId,
+          ).catch((error) => {
+            console.error("Pending ownership transfer cleanup failed:", error);
+          });
           await revokeWorkspaceConnections(
             removed.userId,
             removed.organizationId,
@@ -1367,6 +1449,9 @@ export const auth = betterAuth({
           });
         }
       }
+
+      await revokeAffectedRoleMembersAfter(ctx);
+      await recordApiKeyAuditAfter(ctx);
     }),
   },
   advanced: {

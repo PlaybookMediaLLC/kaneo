@@ -29,6 +29,7 @@ import {
   ticketViews,
 } from "./ticket-view";
 import { lockTickets } from "./ticket-lifecycle";
+import { findConversation } from "./conversation-model";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 import {
   changed,
@@ -238,12 +239,16 @@ const linkConversation = defineQuillsRoute({
   }),
   handler: async ({ db, actor, params }) => {
     const ticket = await findTicket(db, params.ticketId, true);
-    const [conversation] = await db
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(eq(conversations.id, params.conversationId))
-      .for("update");
-    if (!conversation) throw notFound("Conversation");
+    const conversation = await findConversation(
+      db,
+      params.conversationId,
+      true,
+    );
+    if (conversation.visibility === "private") {
+      throw new HTTPException(409, {
+        message: "Private mailbox conversations cannot be linked to tickets.",
+      });
+    }
     // A record is test data when a test customer owns it (database/quills/test-data.ts).
     const testOwner = (id: SQLWrapper) =>
       sql<boolean>`exists (select 1 from quills."principal" o where o.id = ${id} and o.test_owner_principal_id is not null)`;

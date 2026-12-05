@@ -48,6 +48,14 @@ export function useReplyConversation(viewer: Viewer) {
             "getTeamCounts",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "getConversationDraft",
+          ),
+        }),
       ]);
     },
   });

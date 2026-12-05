@@ -7,6 +7,7 @@ import type { EmailTemplateEditorProps } from "./parts/email-template-editor";
 export function useEmailTemplateEditor({
   workspaceId,
   brandName,
+  hidePoweredBy,
 }: EmailTemplateEditorProps) {
   const { t } = useTranslation("quills");
   const baseId = useId();
@@ -32,7 +33,10 @@ export function useEmailTemplateEditor({
   const [busy, setBusy] = useState(false);
 
   const buildPayload = () => ({
-    brand: { name: brandName || "Support" },
+    brand: {
+      name: brandName || "Support",
+      ...(hidePoweredBy ? { hidePoweredBy: true } : {}),
+    },
     subject,
     mode,
     blocksJson: [

@@ -6,6 +6,7 @@ import type { ApiEnvironment } from "../api-environment";
 import db, { schema } from "../database";
 import { assertProjectAccess } from "../project-access/assert-project-access";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
+import { isLimitedCollaboratorMemberRole } from "../utils/task-share-access";
 import { validateWorkspaceAccess } from "../utils/validate-workspace-access";
 import {
   addConnection,
@@ -50,38 +51,51 @@ export function registerWebSocketRoutes(
     }),
   );
 
+  async function authorizeProjectWebSocket(
+    c: import("hono").Context<ApiEnvironment>,
+    projectId: string,
+    userId: string,
+  ): Promise<string> {
+    const [project] = await db
+      .select({ workspaceId: schema.projectTable.workspaceId })
+      .from(schema.projectTable)
+      .where(eq(schema.projectTable.id, projectId))
+      .limit(1);
+    if (!project) {
+      throw new HTTPException(404, { message: "Project not found" });
+    }
+    const access = await validateWorkspaceAccess(
+      userId,
+      project.workspaceId,
+      undefined,
+      { notFoundMessage: "Project not found" },
+    );
+    if (
+      !access.isInstanceAdmin &&
+      isLimitedCollaboratorMemberRole(access.role)
+    ) {
+      throw new HTTPException(403, {
+        message: "Limited collaborators cannot subscribe to project streams",
+      });
+    }
+    await assertProjectAccess(userId, projectId);
+    c.set("workspaceId", project.workspaceId);
+    await requireWorkspacePermission(PROJECT_READ_PERMISSIONS)(
+      c,
+      async () => {},
+    );
+    return project.workspaceId;
+  }
+
   api.get(
     "/ws/:projectId",
     upgradeWebSocket(async (c) => {
       assertWebSocketOrigin(c.req.raw.headers);
       const projectId = c.req.param("projectId");
-
       const userId = c.get("userId");
-
-      let workspaceId: string | undefined;
-      if (projectId) {
-        const [project] = await db
-          .select({ workspaceId: schema.projectTable.workspaceId })
-          .from(schema.projectTable)
-          .where(eq(schema.projectTable.id, projectId))
-          .limit(1);
-
-        if (!project) {
-          throw new HTTPException(404, { message: "Project not found" });
-        }
-
-        await validateWorkspaceAccess(userId, project.workspaceId, undefined, {
-          notFoundMessage: "Project not found",
-        });
-        await assertProjectAccess(userId, projectId);
-        workspaceId = project.workspaceId;
-        c.set("workspaceId", workspaceId);
-        await requireWorkspacePermission(PROJECT_READ_PERMISSIONS)(
-          c,
-          async () => {},
-        );
-      }
-
+      const workspaceId = projectId
+        ? await authorizeProjectWebSocket(c, projectId, userId)
+        : undefined;
       const windowId = c.req.query("windowId");
       const initiatorId = windowId ? `${userId}:${windowId}` : userId;
       const sessionId = c.get("session")?.id ?? null;

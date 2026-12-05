@@ -20,6 +20,9 @@ export const OMITTED_TABLES = [
   "push_devices",
   "import_runs",
   "export_runs",
+  "item_shares",
+  "github_agent_intake_configs",
+  "github_agent_intake_runs",
   // Scheduled S3/R2 export targets hold sealed credentials and belong to the source instance (#327).
   "export_schedules",
   "onboarding_emails",
@@ -46,18 +49,37 @@ export const OMITTED_TABLES = [
   "request_access_links",
   // Ephemeral webhook delivery attempt logs (#330).
   "webhook_deliveries",
+  // #297: operational sync ledger, per-workspace event sequence counter, and column-bound status maps.
+  "sync_ledger",
+  "workspace_event_seq",
+  "project_status_map",
+  // #301: instance-bound mailbox credentials, private shares, and transient synced drafts.
+  "email_mailboxes",
+  "conversation_shares",
+  "conversation_drafts",
+  "conversation_draft_files",
 ] as const;
 
 // Secret columns stripped from exported rows so portable archives never leak plaintext or
-// deployment-bound credentials (#302, #327).
+// deployment-bound credentials (#302, #327, #301).
 const REDACTED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   settings: ["widget_secret", "assistant_provider_secrets"],
   webhooks: ["secret"],
   integrations: ["secrets"],
   connectors: ["secrets"],
   email_sending_domains: ["pending_signing_key"],
+  channel_accounts: ["config"],
   oauth_client: ["client_secret"],
   assistant_pending_actions: ["approval_token_hash"],
+  conversations: ["mailbox_id"],
+  conversation_messages: ["mailbox_id"],
+};
+
+// Row-level filters excluding private teammate mailbox data and raw .eml blobs from workspace exports (#301).
+const ARCHIVE_WHERE: Readonly<Record<string, string>> = {
+  conversations: `WHERE t.visibility = 'shared'`,
+  conversation_messages: `WHERE t.conversation_id IS NULL OR NOT EXISTS (SELECT 1 FROM quills.conversations c WHERE c.workspace_id = t.workspace_id AND c.id = t.conversation_id AND c.visibility = 'private')`,
+  files: `WHERE t.kind <> 'raw_eml' AND (t.message_id IS NULL OR NOT EXISTS (SELECT 1 FROM quills.conversation_messages m JOIN quills.conversations c ON c.workspace_id = m.workspace_id AND c.id = m.conversation_id WHERE m.workspace_id = t.workspace_id AND m.id = t.message_id AND c.visibility = 'private'))`,
 };
 
 export const portableTables = Object.values(schema)
@@ -107,12 +129,13 @@ export async function exportWorkspaceArchive(
     const strip = redacted?.length
       ? redacted.map((col) => ` - '${col}'`).join("")
       : "";
+    const whereClause = ARCHIVE_WHERE[config.name] ?? "";
     const result = await db.execute<{
       row: WorkspaceArchive["tables"][string][number] | null;
     }>(
       sql.raw(
         boundedArchiveQuery(
-          `SELECT (to_jsonb(t)${extra}${strip}) AS row FROM ${quote(config.schema!)}.${quote(config.name)} t LIMIT 100001`,
+          `SELECT (to_jsonb(t)${extra}${strip}) AS row FROM ${quote(config.schema!)}.${quote(config.name)} t ${whereClause} LIMIT 100001`,
           MAX_ARCHIVE_BYTES - size,
         ),
       ),
@@ -150,6 +173,7 @@ export const STORAGE_FIELDS: Record<string, string[]> = {
     "header_logo_key",
     "portal_og_image_key",
     "widget_hero_key",
+    "widget_icon_key",
   ],
   customer_identity: ["image_key"],
   principal: ["avatar_key"],

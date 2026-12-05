@@ -15,4 +15,8 @@ export const AUDIT_LOG_CATEGORIES = [
     labelKey: "settings:adminAuditLog.categories.instance",
   },
   { value: "webhook", labelKey: "settings:adminAuditLog.categories.webhook" },
+  {
+    value: "feedback",
+    labelKey: "settings:adminAuditLog.categories.feedback",
+  },
 ] as const;

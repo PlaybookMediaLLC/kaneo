@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import { SettingsRow } from "@/components/settings/settings-row";
+import { OwnershipApiKeysReview } from "@/components/settings/workspace-general/ownership-api-keys-review";
+import { PendingTransferOwnerStatus } from "@/components/settings/workspace-general/pending-transfer-owner-status";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -12,52 +14,129 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import useTransferWorkspaceOwnership from "@/hooks/mutations/workspace/use-transfer-workspace-ownership";
+import useWorkspaceOwnershipTransfer from "@/hooks/queries/workspace/use-workspace-ownership-transfer";
 import { toast } from "@/lib/toast";
 
 type OwnershipCandidate = {
   id: string;
+  userId: string;
   user: { name: string; email: string };
 };
 
 type TransferOwnershipRowProps = {
   workspaceId: string | undefined;
   workspaceName: string;
-  currentOwnerMemberId: string | undefined;
+  currentUserId: string | undefined;
   candidates: OwnershipCandidate[];
 };
+
+function CandidateSelect({
+  candidates,
+  selected,
+  selectedUserId,
+  onSelect,
+}: {
+  candidates: OwnershipCandidate[];
+  selected: OwnershipCandidate | undefined;
+  selectedUserId: string;
+  onSelect: (userId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const selectedName = selected
+    ? selected.user.name || selected.user.email
+    : "";
+  return (
+    <Select
+      value={selectedUserId}
+      onValueChange={(value) => {
+        if (typeof value === "string") onSelect(value);
+      }}
+      disabled={candidates.length === 0}
+    >
+      <SelectTrigger
+        size="sm"
+        className="sm:w-48"
+        aria-label={t(
+          "settings:workspaceGeneral.transferOwnership.pickerLabel",
+        )}
+      >
+        <SelectValue
+          placeholder={t(
+            "settings:workspaceGeneral.transferOwnership.pickerPlaceholder",
+          )}
+        >
+          {selected ? selectedName : null}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {candidates.map((member) => (
+          <SelectItem key={member.userId} value={member.userId}>
+            {member.user.name} ({member.user.email})
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export function TransferOwnershipRow({
   workspaceId,
   workspaceName,
-  currentOwnerMemberId,
+  currentUserId,
   candidates,
 }: TransferOwnershipRowProps) {
   const { t } = useTranslation();
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
   const [open, setOpen] = useState(false);
-  const { mutateAsync: transferOwnership, isPending } =
+  const [revokeTokens, setRevokeTokens] = useState(false);
+  const { data: transferState } = useWorkspaceOwnershipTransfer(
+    workspaceId,
+    currentUserId,
+  );
+  const { mutateAsync: initiateTransfer, isPending } =
     useTransferWorkspaceOwnership();
-  const selected = candidates.find((member) => member.id === selectedId);
+
+  const pendingTransfer =
+    transferState?.transfer?.status === "pending" &&
+    transferState.transfer.fromUserId === currentUserId
+      ? transferState.transfer
+      : null;
+
+  if (pendingTransfer && workspaceId) {
+    return (
+      <PendingTransferOwnerStatus
+        workspaceId={workspaceId}
+        workspaceName={workspaceName}
+        transfer={pendingTransfer}
+        confirmUrl={transferState?.confirmUrl}
+      />
+    );
+  }
+
+  const selected = candidates.find((m) => m.userId === selectedUserId);
   const selectedName = selected
     ? selected.user.name || selected.user.email
     : "";
-  const hasCandidates = candidates.length > 0;
 
   const handleTransfer = async () => {
-    if (!workspaceId || !currentOwnerMemberId || !selected) return;
-
+    if (!workspaceId || !selected) return;
     try {
-      await transferOwnership({
+      const result = await initiateTransfer({
         workspaceId,
-        newOwnerMemberId: selected.id,
-        currentOwnerMemberId,
+        toUserId: selected.userId,
+        revokeOldOwnerTokens: revokeTokens,
       });
       toast.success(
-        t("settings:workspaceGeneral.transferOwnership.toastSuccess"),
+        result.emailSent
+          ? t("settings:workspaceGeneral.transferOwnership.initiatedToast")
+          : t(
+              "settings:workspaceGeneral.transferOwnership.initiatedNoEmailToast",
+            ),
         { icon: CrownIcon },
       );
       setOpen(false);
-      setSelectedId("");
+      setSelectedUserId("");
+      setRevokeTokens(false);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -72,41 +151,17 @@ export function TransferOwnershipRow({
       stack
       title={t("settings:workspaceGeneral.transferOwnership.title")}
       description={
-        hasCandidates
+        candidates.length > 0
           ? t("settings:workspaceGeneral.transferOwnership.pickerHint")
           : t("settings:workspaceGeneral.transferOwnership.noEligibleMembers")
       }
     >
-      <Select
-        value={selectedId}
-        onValueChange={(value) => {
-          if (typeof value === "string") setSelectedId(value);
-        }}
-        disabled={!hasCandidates}
-      >
-        <SelectTrigger
-          size="sm"
-          className="sm:w-48"
-          aria-label={t(
-            "settings:workspaceGeneral.transferOwnership.pickerLabel",
-          )}
-        >
-          <SelectValue
-            placeholder={t(
-              "settings:workspaceGeneral.transferOwnership.pickerPlaceholder",
-            )}
-          >
-            {selected ? selectedName : null}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {candidates.map((member) => (
-            <SelectItem key={member.id} value={member.id}>
-              {member.user.name} ({member.user.email})
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <CandidateSelect
+        candidates={candidates}
+        selected={selected}
+        selectedUserId={selectedUserId}
+        onSelect={setSelectedUserId}
+      />
       <Button
         type="button"
         variant="outline"
@@ -132,7 +187,13 @@ export function TransferOwnershipRow({
         pending={isPending}
         confirmDisabled={!selected}
         onConfirm={handleTransfer}
-      />
+      >
+        <OwnershipApiKeysReview
+          apiKeys={transferState?.activeApiKeys ?? []}
+          revokeOldOwnerTokens={revokeTokens}
+          onRevokeChange={setRevokeTokens}
+        />
+      </ConfirmDialog>
     </SettingsRow>
   );
 }

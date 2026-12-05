@@ -15,6 +15,7 @@ import {
   ticketStatuses,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   attributesInput,
@@ -28,6 +29,7 @@ import {
   lockTickets,
 } from "./ticket-lifecycle";
 import { listTicketPage } from "./ticket-list";
+import { findConversation } from "./conversation-model";
 import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
 import {
   CATEGORIES,
@@ -181,6 +183,7 @@ const getTicket = defineQuillsRoute({
   summary: "Get a support ticket",
   description: `Returns one non-deleted ticket. ${teamScope} Requires the \`read\` permission.`,
   action: "read",
+  allowItemScoped: "read",
   callerActions: true,
   params: ticketParams,
   response: ticketSchema,
@@ -189,15 +192,26 @@ const getTicket = defineQuillsRoute({
     404: "Ticket not found, deleted, or hidden from the caller",
     409: "Not returned by this route",
   },
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
-    const allowedTeamIds = await resolveAllowedTeamIds(
-      db,
-      workspaceId,
-      actor,
-      actions,
-    );
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    isLimitedCollaborator,
+  }) => {
     const ticket = await findTicket(db, params.ticketId);
-    assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    if (isLimitedCollaborator) {
+      await assertQuillsItemShare(db, actor.userId, "ticket", params.ticketId);
+    } else {
+      const allowedTeamIds = await resolveAllowedTeamIds(
+        db,
+        workspaceId,
+        actor,
+        actions,
+      );
+      assertTeamVisible(allowedTeamIds, ticket.assigneeTeamId, "Ticket");
+    }
     return ticketView(db, ticket);
   },
 });
@@ -336,16 +350,22 @@ const createTicket = defineQuillsRoute({
       ? (await findTeammate(db, members, body.assigneePrincipalId)).id
       : null;
     if (body.conversationId) {
-      const [source] = await db
-        .select({ assigned: conversations.assignedAgentPrincipalId })
-        .from(conversations)
-        .where(eq(conversations.id, body.conversationId));
-      if (!source) throw notFound("Conversation");
+      const source = await findConversation(db, body.conversationId, false);
+      if (source.visibility === "private") {
+        throw new HTTPException(409, {
+          message: "Private mailbox conversations cannot be linked to tickets.",
+        });
+      }
       // A default never fails the create: a former teammate leaves the ticket unassigned.
-      if (!assignee && source.assigned)
+      if (!assignee && source.assignedAgentPrincipalId)
         assignee =
-          (await findTeammate(db, members, source.assigned).catch(() => null))
-            ?.id ?? null;
+          (
+            await findTeammate(
+              db,
+              members,
+              source.assignedAgentPrincipalId,
+            ).catch(() => null)
+          )?.id ?? null;
     }
     if (!assignee && members.includes(actor.userId))
       assignee = actor.principalId;

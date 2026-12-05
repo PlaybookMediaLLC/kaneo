@@ -1,76 +1,71 @@
-# Product architecture (proposed, not implemented)
+# Product architecture
 
 ## Product premise
 
-Build a feedback-to-delivery system for **independent software founders**. Combine:
+Quills (built on the Playbook Media fork of **Kaneo**) is a feedback-to-delivery system for **independent software founders**. It combines:
 
-1. **UserJot-like capabilities we build ourselves:** product-specific feedback portals, embeddable widgets, votes, comments, evidence, triage, roadmap, changelog and requester updates.
-2. **Kaneo upstream project management:** workspaces, projects, tasks, statuses, comments, permissions, GitHub synchronization, REST APIs and MCP.
-3. **Unmodified Orchestrator.inc:** optional independent local desktop/daemon application that acts on eligible GitHub issues using the founder's own installed coding agents.
+1. **Customer-facing feedback, portal, widget, and support modules (`quills` schema):** product-specific feedback portals, embeddable support/feedback widgets, votes, comments, triage, roadmaps, verified changelogs, help center, status pages, email channels, white-label branding, and requester updates.
+2. **Upstream Kaneo project management (`public` schema):** authentication, accounts, workspaces, memberships, custom & static roles, projects, tasks, comments, GitHub synchronization, REST/OpenAPI, WebSockets, and MCP.
+3. **Unmodified Orchestrator.inc (optional external runner):** independent local desktop/daemon application installed by the founder that polls eligible GitHub issues and runs the founder's own local coding agents.
 
-There is **one founder-facing web product**, but not one process or one shared database. The web product is the authority for feedback and decisions; Kaneo handles work; GitHub links approved work to code; Orchestrator may perform the work on the founder's computer.
+There is **one founder-facing web application** backed by **one PostgreSQL database** with **two isolated schema lineages** (`public` and `quills`) and zero required external control planes. A single self-hosted instance runs cleanly with `REDIS_URL` unset.
 
 ## Ownership boundaries
 
 | Surface | Owner and policy |
 | --- | --- |
-| `apps/api`, `apps/web`, `packages/libs`, and existing Kaneo packages | Upstream-first; integrate through extension points and the smallest possible changes |
-| `apps/feedback-portal`, `apps/feedback-widget`, `packages/feedback` | Playbook-owned, customer-facing feedback surface and domain |
-| `packages/feedback-mcp` | Playbook-owned additional MCP tools built on the existing Kaneo authentication and authorization model |
-| `integrations/github-agent-intake` | Playbook-owned approval-to-GitHub handoff and idempotency logic |
-| `integrations/orchestrator` | Playbook-owned setup instructions, compatibility checks, and potentially a separate local bridge |
-| `vendor/orchestrator` | Optional upstream source pointer only; never patch Orchestrator in place |
-| `packages/execution-contracts` | Playbook-owned proposed provider-neutral types, only when a direct runner is needed |
-| `branding` | Entirely original customer-facing names, visual assets and copy |
+| `apps/api/src/*` (outside `quills/`), `apps/web/src/*` (outside `quills/`), `packages/libs`, `packages/permissions`, `packages/cli`, `packages/mcp` | Upstream-first Kaneo core; integrate through extension points, narrow hooks, and minimal migrations (`apps/api/drizzle/`) |
+| `apps/api/src/database/quills/`, `apps/api/src/quills/`, `apps/api/drizzle/quills/` | Playbook-owned `quills` schema (185 forced-RLS tenant-scoped tables under `quills_runtime`), domain routes (`defineQuillsRoute`), jobs, verified releases, per-item shares, and GitHub agent intake |
+| `apps/web/src/quills/`, `packages/widget/`, `packages/email/src/quills/` | Playbook-owned customer portal, teammate feedback/support UI, embeddable widget (`browser.js` + iframe `host.js`), and white-label email templates |
+| `integrations/github-agent-intake` | Documentation and contract reference for the Playbook-owned GitHub issue-intake adapter (`apps/api/src/quills/agent-intake/`) |
+| `integrations/orchestrator` | Playbook-owned setup guide, compatibility checklist, and handoff contract for unmodified Orchestrator.inc |
+| `vendor/orchestrator` | Placeholder only — Orchestrator is never patched or vendored in place |
+| `branding/`, `scripts/branding/`, `NOTICE` | Original customer-facing product identity, SHA-256-audited visual assets, automated branding checks, and upstream MIT/Apache-2.0 legal notices |
 
-## First operational path: no custom runner
+## Operational founder loop (no custom runner required)
 
 ```text
-Customer portal / embedded widget
-    -> feedback record and evidence (Playbook)
-    -> triage / approval (founder)
-    -> linked task (Kaneo)
-    -> GitHub issue created or synchronized by Kaneo
-    -> explicit intake signal (approved issue + configured assignee)
-    -> optional Orchestrator installation polls matching issues
-    -> local Claude Code / Codex / OpenCode worker
-    -> branch, tests, GitHub PR, CI and review
-    -> Kaneo task / Playbook feedback view updated from authoritative GitHub evidence
-    -> deployment or founder-verified release
-    -> changelog and customer notification
+Customer portal / embedded widget (white-label capable, raster launcher icon)
+    -> feedback post & evidence (quills.posts)
+    -> founder triage & board delivery routing (boards.settings.delivery)
+    -> canonical Kaneo task (public.task + quills.post_tasks)
+    -> GitHub issue sync (Kaneo GitHub plugin, deduplicated via withSyncLease)
+    -> explicit founder approval for agent intake (quills.github_agent_intake_runs)
+       • reuses existing synced GitHub issue (never creates a duplicate)
+       • applies configured intake label + optional assignee
+       • posts PII-scrubbed implementation brief as a GitHub App [bot] comment
+       • records status = awaiting_runner
+    -> optional unmodified Orchestrator polls matching GitHub issues locally
+    -> local coding agent (Claude Code / Codex / OpenCode) opens PR & runs CI
+    -> GitHub PR evidence transitions intake run (pr_opened -> merged)
+    -> verified release draft recorded manually or from CI (quills.verified_releases)
+    -> founder reviews & approves release in Verified Releases UI
+    -> public changelog published, linked feedback marked shipped, open tickets closed,
+       and each requester receives one deduplicated update via verified sending domain
 ```
 
-The spelling of the base project is Kaneo. New code and documentation should consistently use `Kaneo`.
+**A click in the website is not remote execution.** Founders independently install and configure the official unmodified Orchestrator app, local coding CLI, repository, and GitHub tracker intake filters. Offline runners or unmatched filters remain truthfully displayed as `awaiting_runner`, never `running`.
 
-**A click in the website is not itself remote execution.** In the MVP, the user first installs and configures the unmodified Orchestrator app, the local coding agent, the repository, and GitHub tracker intake. The approved GitHub issue is the handoff. Offline installations or failures to meet intake filters must remain visible as `awaiting runner`, not `running`.
+## Data & tenancy model
 
-Kaneo's existing GitHub integration creates an issue from a task in supported configurations. Additional code is needed to assign or label an **approved** issue for the Orchestrator intake. Avoid creating second issues or triggering execution on every task edit.
+Kaneo's `public` schema owns canonical identity, workspaces, memberships, permissions, projects, tasks, `public.task_share`, `public.admin_audit_log`, and `public.workspace_ownership_transfer`.
 
-## Data model: planned
+The `quills` schema owns 185 workspace-scoped feature tables protected by PostgreSQL forced Row-Level Security (`quills_runtime`) and an independent Drizzle migration history (`apps/api/drizzle/quills/`):
 
-Keep public feedback separate from Kaneo's internal task table. Plan at least:
+- **Feedback & delivery linkage:** `boards` (with `boards.settings.delivery` for delivery routing, separate from `board_projects` private visibility gating), `posts`, `post_votes`, `post_comments`, `post_tasks`, `ticket_posts`, `verified_releases`, `release_notifications`.
+- **White-label & verified mail:** `settings` (including `widget_icon_key` tracked in shared storage cleanup), `brands`, `email_templates`, `email_sending_domains` (ownership TXT + SPF + DKIM via AWS SES Easy DKIM or DNS-only/SMTP), `channel_accounts`, `email_log`.
+- **Access control & collaboration:** static default-deny `limited_collaborator` free seats backed by `public.task_share` and `quills.item_shares` (typed nullable FKs to `posts`, `tickets`, and `conversations`), custom roles in `public.workspace_role` with immediate WebSocket revocation, and two-step confirmed ownership transfer in `public.workspace_ownership_transfer`.
+- **Audit & outbox durability:** `quills.events` + `quills.audit_log` commit atomically inside each scoped transaction; background workers drain the outbox (including durable projection of 7 feedback admin categories into `public.admin_audit_log` with `source_event_id` deduplication) without requiring Redis.
+- **Agent intake:** `quills.github_agent_intake_configs` and `quills.github_agent_intake_runs` store per-project intake settings and idempotent handoff runs without touching upstream Kaneo tables.
 
-- `feedback_product`: belongs to an authorized Kaneo workspace; maps to one or more engineering projects/repositories where appropriate.
-- `feedback_request`, `feedback_comment`, `feedback_vote`, `feedback_customer`: raw evidence, participation and product scope.
-- `feedback_request_task`: many-to-many feedback-to-Kaneo-task linkage.
-- `feedback_subscription`: who should be notified, with consent and preferences.
-- `release`, `release_item`: verified, attributable customer-facing changes.
-- Optional: `execution_run` and `execution_event` only when the local bridge is justified.
+## State, evidence & security invariants
 
-Keep existing Kaneo permissions, tenancy boundaries, and task IDs authoritative. Public feedback APIs need separate customer/guest authorization and strict rate limits; no public feedback endpoint should expose internal task details, private attachments, access tokens or agent instructions. Treat feedback content and screenshots as untrusted, including when passed into a coding agent's implementation brief.
+- **Verified releases:** A merged PR is **not** automatically a customer release. Public release drafts exclude hidden, unmoderated, or private-board posts, and customer notifications fire only after founder approval.
+- **Untrusted customer input:** Feedback posts, attachments, and screenshots are treated as untrusted; PII is scrubbed before posting an approved implementation brief to GitHub, and custom widget launcher icons strictly accept raster images only (no SVG).
+- **Fail-closed tenancy:** Public portal/widget routes use `withQuillsAudience` (read-only, non-disclosing 404). `limited_collaborator` seats have zero broad read statements and never connect to `/ws/:projectId` project broadcasts.
 
-## State and evidence
+## Optional future path: local companion bridge (M7)
 
-Distinguish `requested`, `under_review`, `planned`, `in_progress`, `in_review`, `implemented`, and `released`. A merged PR is **not** automatically a deployed release. Do not notify customers that their request shipped until an authoritative deployment signal is available or an authorized founder manually verifies release.
+If demand justifies live agent logs, follow-up prompts, or remote stop/retry from the web UI, a separate Playbook-owned local companion may open an outbound authenticated connection to the server and speak to Orchestrator's loopback API locally. The unauthenticated local daemon listener must never be exposed to the internet, and coding-CLI subscription credentials must never be collected by the web app.
 
-Each handoff needs an idempotency key and durable mappings: feedback ID(s) -> Kaneo task ID -> GitHub issue/PR -> release. Do not use an in-process emitter as the only source of durable execution jobs.
-
-## Optional second path: local bridge
-
-If customers need live agent logs, send-follow-up, stop, or retry from the web interface, add a **separate Playbook-owned local companion** that makes an outbound authenticated connection to Kaneo and talks to Orchestrator's loopback API locally. Never publish the unauthenticated primary daemon listener to the internet. Never collect Claude Code subscription credentials. The founder signs in using the supported official CLI.
-
-Do not require this bridge, hosted AI, or a paid cloud control plane for the first useful release.
-
-## Source layout
-
-See the directory-level README files and [milestones](milestones/README.md). The current scaffold contains **only documentation**, not new package manifests, API routes, queues, credentials or workflow YAML.
+See [apps/api/src/database/quills/README.md](../apps/api/src/database/quills/README.md), [milestones](milestones/README.md), [upstream policy](upstream-policy.md), and [attribution](attribution.md).

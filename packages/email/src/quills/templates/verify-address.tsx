@@ -17,7 +17,11 @@ export function VerifyAddressEmail({
 }: VerifyAddressEmailProps) {
   const where = workspaceName ? ` for ${workspaceName}` : "";
   return (
-    <EmailLayout preview={`Your verification code${where}`} logoUrl={logoUrl}>
+    <EmailLayout
+      preview={`Your verification code${where}`}
+      logoUrl={logoUrl}
+      logoAlt={workspaceName}
+    >
       <EmailIntro
         title="Confirm your email"
         subtitle={`Enter this code${where} to confirm this address. It expires in 10 minutes.`}

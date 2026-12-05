@@ -5,3 +5,4 @@ export * from "./files.fixture";
 export * from "./settings-keys.fixture";
 export * from "./uploads.fixture";
 export * from "./public-media.fixture";
+export * from "./branding-image.fixture";

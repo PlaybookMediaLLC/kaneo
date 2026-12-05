@@ -77,26 +77,32 @@ describe("legacy invitation ownership", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each(["member", "owner"])(
-    "lets an owner replace an expired ambiguous invitation with %s",
-    async (role) => {
-      const ctx = await invitationSecurityFixture();
-      const expired = await ctx.pending("member, owner");
-      await db
-        .update(schema.invitationTable)
-        .set({ expiresAt: new Date(Date.now() - 60_000) })
-        .where(eq(schema.invitationTable.id, expired.id));
-      const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
-      const response = await ctx.invite(ctx.owner.cookies, role, {
-        resend: true,
-      });
-      expect(response.status).toBe(200);
-      const created = (await response.json()) as { id: string; role: string };
-      expect(created.id).not.toBe(expired.id);
-      expect(created.role).toBe(role);
-      expect(send).toHaveBeenCalledOnce();
-    },
-  );
+  it("lets an owner replace an expired ambiguous invitation, but not with owner", async () => {
+    const ctx = await invitationSecurityFixture();
+    const expired = await ctx.pending("member, owner");
+    await db
+      .update(schema.invitationTable)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.invitationTable.id, expired.id));
+    const send = vi.spyOn(email, "sendWorkspaceInvitationEmail");
+    // Invitations no longer grant ownership; the confirmed transfer does (#121).
+    const asOwner = await ctx.invite(ctx.owner.cookies, "owner", {
+      resend: true,
+    });
+    expect(asOwner.status).toBe(403);
+    expect(await asOwner.json()).toMatchObject({
+      code: "OWNERSHIP_TRANSFER_REQUIRED",
+    });
+    expect(send).not.toHaveBeenCalled();
+    const response = await ctx.invite(ctx.owner.cookies, "member", {
+      resend: true,
+    });
+    expect(response.status).toBe(200);
+    const created = (await response.json()) as { id: string; role: string };
+    expect(created.id).not.toBe(expired.id);
+    expect(created.role).toBe("member");
+    expect(send).toHaveBeenCalledOnce();
+  });
 
   it("rejects owner requests even when a resend would retain an ordinary stored role", async () => {
     const ctx = await invitationSecurityFixture();
@@ -205,7 +211,8 @@ describe("previously accepted ambiguous ownership", () => {
         }),
       ).toBeDefined();
       expect(send).not.toHaveBeenCalled();
-      // Only an explicit decision by a true owner can restore ownership.
+      // Not even a true owner restores ownership with a role update: it moves
+      // only through the confirmed ownership transfer (#121).
       const reviewed = await organizationRequest(
         ctx.app,
         { cookie: ctx.owner.cookies },
@@ -216,14 +223,15 @@ describe("previously accepted ambiguous ownership", () => {
           role: "member,owner",
         },
       );
-      expect(reviewed.status).toBe(200);
+      expect(reviewed.status).toBe(403);
+      expect(await reviewed.json()).toMatchObject({
+        code: "OWNERSHIP_TRANSFER_REQUIRED",
+      });
       expect(
-        (
-          await ctx.invite(ctx.actor.cookies, "owner", {
-            email: "reviewed@example.com",
-          })
-        ).status,
-      ).toBe(200);
+        await db.query.workspaceUserTable.findFirst({
+          where: eq(schema.workspaceUserTable.id, ctx.membership.id),
+        }),
+      ).toEqual(ctx.membership);
     },
   );
 
@@ -251,13 +259,15 @@ describe("previously accepted ambiguous ownership", () => {
     expect(await remove.json()).toMatchObject({
       code: "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER",
     });
+    // Owners are never demoted by a role update; ownership moves only
+    // through the confirmed transfer (#121).
     const demote = await request("update-member-role", {
       memberId: owner!.id,
       role: "member",
     });
-    expect(demote.status).toBe(400);
+    expect(demote.status).toBe(403);
     expect(await demote.json()).toMatchObject({
-      code: "YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER",
+      code: "OWNERSHIP_TRANSFER_REQUIRED",
     });
     expect(
       await db.query.workspaceUserTable.findFirst({

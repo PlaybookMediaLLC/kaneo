@@ -29,6 +29,7 @@ import {
 } from "../framework/anti-spam";
 import { widgetTabs } from "./widget-tabs";
 import { REPLY_TIMES, replyTimeOf } from "./widget-reply-time";
+import { durableBrandingImageUrl } from "../framework/files";
 
 // Widget configuration and its signing secret. The secret is returned only by the
 // secret routes below, never by the configuration read. Messenger settings and
@@ -221,11 +222,11 @@ const originPatternSchema = z
   .max(253)
   .refine(
     (v) => normalizeOriginPattern(v) !== null,
-    "Must be an http(s) origin such as https://app.example.com or https://*.example.com",
+    "Must be an http(s) origin (https://app.example.com, https://*.example.com) or a desktop/mobile app origin (tauri://localhost, capacitor://localhost)",
   )
   .openapi({
     description:
-      "An http(s) origin, or a wildcard origin for every subdomain, with no path",
+      "An http(s) origin, a wildcard http(s) subdomain origin, or an exact desktop/mobile custom app origin (such as tauri://localhost or capacitor://localhost), with no path",
     example: "https://*.example.com",
   });
 
@@ -252,6 +253,11 @@ const config = z.object({
   launcherLabel: z.string().openapi({
     description: "The launcher button's label. Empty when none is set.",
     example: "Feedback",
+  }),
+  launcherIconUrl: z.string().nullable().openapi({
+    description:
+      "The uploaded launcher icon URL. Null when the widget uses the default icon.",
+    example: "/api/quills-public/ws_123/widget/launcher-icon?v=3f2a9c1b7d4e",
   }),
   replyTime: z.enum(REPLY_TIMES).nullable().openapi({
     description:
@@ -369,6 +375,11 @@ export function readConfig(row: SettingsRow) {
     position: str(stored.position) ?? "bottom-right",
     launcherGreeting: str(stored.launcherGreeting) ?? "",
     launcherLabel: str(stored.launcherLabel) ?? "",
+    launcherIconUrl: durableBrandingImageUrl(
+      row.workspaceId,
+      "widget_icon",
+      row.widgetIconKey,
+    ),
     replyTime: replyTimeOf(stored.replyTime),
     tabs: widgetTabs(stored),
     visitorAnalytics: bool(stored.visitorAnalytics, true),
@@ -602,6 +613,12 @@ const getSecret = defineQuillsRoute({
   response: secretResponse,
   responseDescription: "The widget signing secret",
   allowKeys: ["secret"],
+  auditRead: ({ workspaceId }) => ({
+    type: "settings.widget_secret_viewed",
+    entityType: "settings",
+    entityId: workspaceId,
+    payload: {},
+  }),
   handler: async ({ db }) => {
     const [row] = await db
       .select({ secret: settings.widgetSecret })

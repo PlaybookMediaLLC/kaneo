@@ -41,6 +41,15 @@ export const listQuillsVerifiedReleases = fixture({
   valid: () => ({}),
 });
 
+export const getQuillsVerifiedRelease = fixture({
+  seed: async (env) => ({
+    aId: await seedDraftRelease(env, env.a, `v1.5.${++releaseSeq}-a`),
+    bId: await seedDraftRelease(env, env.b, `v1.5.${++releaseSeq}-b`),
+  }),
+  valid: (s) => ({ params: { releaseId: s.aId } }),
+  foreign: (s) => ({ releaseId: s.bId }),
+});
+
 export const createQuillsVerifiedRelease = fixture({
   seed: async (env) => ({
     prefix: env

@@ -12,6 +12,8 @@ export const meta = {
     "createQuillsSettingsUpload",
     "saveQuillsWidgetHeroImageKey",
     "deleteQuillsWidgetHeroImage",
+    "saveQuillsWidgetIconKey",
+    "deleteQuillsWidgetIcon",
   ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

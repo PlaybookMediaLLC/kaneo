@@ -10,6 +10,10 @@ export const meta = {
     "fetchQuillsAdminOverview",
     "listQuillsBoards",
     "getQuillsTeamCounts",
+    "getQuillsSetupState",
+    "updateQuillsSetupState",
+    "applyQuillsWorkspacePreset",
+    "setQuillsBoardDelivery",
   ],
   states: ["loading", "failed", "ready"],
 } satisfies PageMeta;

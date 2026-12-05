@@ -70,5 +70,6 @@ export const companyNav: Nav = {
   links: [
     { label: "Talk to us", href: "/demo" },
     { label: "Press kit", href: "/press" },
+    { label: "Support", href: "/support" },
   ],
 };

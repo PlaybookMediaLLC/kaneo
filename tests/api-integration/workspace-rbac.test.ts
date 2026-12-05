@@ -623,7 +623,8 @@ describe("API integration: workspace RBAC enforcement", () => {
       });
     });
 
-    it("allows a role when any duplicate workspace_role row grants the permission", async () => {
+    // Migration 0080 (#94) made role names unique per workspace, case-insensitively.
+    it("rejects a duplicate workspace_role row so it cannot add a permission", async () => {
       const member = await createWorkspaceMember({ role: "creator" });
       const { project } = await createProjectFixture({
         workspaceId: member.workspace.id,
@@ -632,16 +633,20 @@ describe("API integration: workspace RBAC enforcement", () => {
         task: ["read"],
         project: ["read"],
       });
-      await createWorkspaceRoleRow(member.workspace.id, "creator", {
-        task: ["create", "read"],
-        project: ["read"],
+      await expect(
+        createWorkspaceRoleRow(member.workspace.id, "Creator", {
+          task: ["create", "read"],
+          project: ["read"],
+        }),
+      ).rejects.toMatchObject({
+        cause: { constraint: "workspace_role_workspace_lower_role_unique" },
       });
 
       mockAuthenticatedSession(member.user);
       const { app } = createApp();
 
       const response = await postCreateTask(app, project.id);
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(403);
     });
 
     it("falls back to built-in role when no workspace_role row exists for the name", async () => {

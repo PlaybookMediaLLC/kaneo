@@ -1,6 +1,7 @@
 import { within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { fetchAdminOverviewFixture } from "../../api/team/fetch-admin-overview.fixture";
+import { getSetupStateFixture } from "../../api/team/get-setup-state.fixture";
 import { getTeamCountsFixture } from "../../api/team/get-team-counts.fixture";
 import { listBoardsFixture } from "../../api/team/list-boards.fixture";
 import { describePageContract } from "../../test/contracts";
@@ -50,13 +51,13 @@ describe("TeamHomePage", () => {
     loading: {
       prepare: () => {
         const api = mockApi();
-        for (let i = 0; i < 3; i++) api.defer(() => undefined);
+        for (let i = 0; i < 4; i++) api.defer(() => undefined);
       },
     },
     failed: {
       prepare: () => {
         const api = mockApi();
-        for (let i = 0; i < 3; i++) api.fail();
+        for (let i = 0; i < 4; i++) api.fail();
       },
     },
     ready: {
@@ -65,6 +66,7 @@ describe("TeamHomePage", () => {
         api.reply(fetchAdminOverviewFixture.ok());
         api.reply(listBoardsFixture.ok());
         api.reply(getTeamCountsFixture.ok());
+        api.reply(getSetupStateFixture.ok());
       },
     },
   });
@@ -87,6 +89,7 @@ describe("TeamHomePage", () => {
       );
       api.reply(listBoardsFixture.ok({ items: [board] }));
       api.reply(getTeamCountsFixture.ok({ pendingSignals: 4 }));
+      api.reply(getSetupStateFixture.ok());
       const view = renderPage(TeamHomePage, meta);
       expect(
         await view.findByRole("heading", { name: "12 new ideas to review" }),
@@ -127,7 +130,7 @@ describe("TeamHomePage", () => {
 
     it("starts the sign-in redirect when the session ends", async () => {
       const api = mockApi();
-      for (let i = 0; i < 3; i++) api.reply({ message: "Unauthorized" }, 401);
+      for (let i = 0; i < 4; i++) api.reply({ message: "Unauthorized" }, 401);
       const view = renderPage(TeamHomePage, meta);
       await vi.waitFor(() => expect(handleUnauthorized).toHaveBeenCalled());
       expect(view.queryByRole("heading", { name: /to review/ })).toBeNull();
@@ -138,6 +141,7 @@ describe("TeamHomePage", () => {
       api.reply(fetchAdminOverviewFixture.ok());
       api.reply(listBoardsFixture.ok());
       api.reply(getTeamCountsFixture.problem(403).body, 403);
+      api.reply(getSetupStateFixture.problem(403).body, 403);
       const view = renderPage(TeamHomePage, meta);
       expect(
         await view.findByRole("heading", { name: "0 new ideas to review" }),

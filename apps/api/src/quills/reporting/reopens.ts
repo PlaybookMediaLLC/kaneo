@@ -161,6 +161,7 @@ const getReopenReport = defineQuillsRoute({
     const convScope = and(
       gt(conversations.createdAt, since),
       realConversation,
+      eq(conversations.visibility, "shared"),
       sql`coalesce(${conversations.endReason}, '') <> 'spam'`,
       convTeamFilter,
     );

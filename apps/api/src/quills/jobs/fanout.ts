@@ -48,6 +48,7 @@ import {
 } from "../portal/unsubscribe-token";
 import { crmNoteDue } from "../integrations/crm-notes";
 import { taskRuleDue } from "../integrations/task-rule-job";
+import { quillsToTaskDue } from "../links/quills-to-task-job";
 import { updateMailDue } from "./handlers/update-mail";
 import { taskFailureMessages } from "../integrations/post-task";
 import type { TaskFailure } from "../framework/platform-reads";
@@ -62,11 +63,15 @@ import {
   type QuillsQueue,
 } from "./queue";
 import { postReplyAddress } from "../framework/signed";
+import { resolveWorkspaceMailContext } from "./handlers/mail-sender";
 import { recipientDirection } from "./handlers/recipient-language";
 
 /** Event type → the queue whose handler does the requested work after commit. */
 export const eventQueues: Partial<Record<string, QuillsQueue>> = {
   "custom_domain.verification_requested": "quills.domain_check",
+  "sending_domain.created": "quills.domain_check",
+  "sending_domain.checks_restarted": "quills.domain_check",
+  "channel_account.sending_address_saved": "quills.domain_check",
   "workspace.wipe_requested": "quills.wipe",
   "export.requested": "quills.transfer",
   "import.requested": "quills.transfer",
@@ -271,6 +276,11 @@ const inviteMail =
     const minted = await mintInviteToken(db, event.entityId as InviteId);
     const workspace = minted && (await workspaceOf(db));
     if (!minted || !workspace) return undefined;
+    const mailCtx = await resolveWorkspaceMailContext(
+      db,
+      workspace.id,
+      "feedback",
+    );
     const inviteLink = inviteUrl(workspace.id, event.entityId, minted.token);
     return {
       type: "portal_invite",
@@ -280,7 +290,10 @@ const inviteMail =
         sendPortalInviteEmail({
           // Sealed: the exact address the token was minted for, read from the invite row.
           to: to as SealedEmail,
-          workspaceName: workspace.name,
+          workspaceName: mailCtx.brandName || workspace.name,
+          logoUrl: mailCtx.logoUrl,
+          from: mailCtx.from,
+          showPoweredBy: mailCtx.showPoweredBy,
           inviteLink,
           personalMessage: withMessage
             ? (minted.message ?? undefined)
@@ -325,6 +338,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
         : [];
       const workspace = await workspaceOf(db);
       if (!post || !status || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -347,7 +365,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             // The event records only the new status.
             previousStatus: "",
             newStatus: status.name,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
             // Only the author reads "your feedback"; a follower gets their own copy.
@@ -377,6 +398,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       const post = comment && (await livePost(db, comment.postId));
       const workspace = await workspaceOf(db);
       if (!comment || !post || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -399,7 +425,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             commenterName: comment.author ?? "Someone",
             commentPreview: clip(comment.content, 150),
             isTeamMember: comment.authorKaneoUserId !== null,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
           }),
@@ -440,6 +469,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       const post = update && (await livePost(db, update.postId));
       const workspace = await workspaceOf(db);
       if (!update || !post || !workspace || !principalId) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "feedback",
+      );
       const token = await mintUnsubscribeToken(
         db,
         principalId,
@@ -456,7 +490,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
             postTitle: post.title,
             postUrl: postUrl(workspace.id, post.id),
             body: update.body,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
             unsubscribeUrl: unsubscribePageUrl(workspace.id, token),
             oneClickUnsubscribeUrl: unsubscribeUrl(workspace.id, token),
           }),
@@ -486,6 +523,11 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
       );
       const workspace = request && (await workspaceOf(db));
       if (!request || !workspace) return undefined;
+      const mailCtx = await resolveWorkspaceMailContext(
+        db,
+        workspace.id,
+        "support",
+      );
       return {
         type: "contact_email_code",
         emailType: "VerifyAddressEmail",
@@ -494,7 +536,10 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
           sendVerifyAddressEmail({
             to,
             code: request.code,
-            workspaceName: workspace.name,
+            workspaceName: mailCtx.brandName || workspace.name,
+            logoUrl: mailCtx.logoUrl,
+            from: mailCtx.from,
+            showPoweredBy: mailCtx.showPoweredBy,
           }),
       };
     },
@@ -551,44 +596,58 @@ async function placeOf(db: Database, event: DeliveryEvent) {
  * Enqueues one job per webhook and per recipient. Deduplication keys make a rerun enqueue nothing new.
  * Events recorded before delivery existed carry no `deliver` mark and are never delivered.
  */
+async function resolveFanoutConversationId(
+  db: Database,
+  event: DeliveryEvent,
+): Promise<string | null> {
+  const payload = payloadOf(event);
+  if (event.entityType === "conversation") return event.entityId;
+  if (typeof payload.conversationId === "string" && payload.conversationId) {
+    return payload.conversationId;
+  }
+  if (event.entityType === "conversation_message") {
+    const { conversationMessages } =
+      await import("../../database/quills/schema/conversation");
+    const [msg] = await db
+      .select({ conversationId: conversationMessages.conversationId })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.id, event.entityId as never))
+      .limit(1);
+    return msg?.conversationId ?? null;
+  }
+  return null;
+}
+
 export async function fanOut(workspaceId: string, eventId: string) {
   const plan = await withQuillsSystemWorkspace(workspaceId, async (db) => {
     const event = await loadEvent(db, eventId);
     if (!event || (event.context as { deliver?: unknown }).deliver !== true)
       return undefined;
-    // Anti-spam guard (#320): spam-ended conversations or blocked visitors NEVER consume
-    // AI tokens, trigger teammate notifications, or send outbound email/webhooks.
-    if (
-      event.type === "conversation.created" ||
-      event.type === "message.created" ||
-      event.type === "conversation.email_received"
-    ) {
-      const { conversationMessages, conversations } =
+    const convId = await resolveFanoutConversationId(db, event);
+    const contextPrivate =
+      (event.context as { private?: unknown }).private === true;
+    let isPrivateMailboxEvent =
+      contextPrivate || payloadOf(event).visibility === "private";
+    if (convId) {
+      const { conversations } =
         await import("../../database/quills/schema/conversation");
-      const { isSpamBlocked } = await import("../framework/anti-spam");
-      const payload = (event.payload ?? {}) as Record<string, string>;
-      let convId: string | null =
-        event.entityType === "conversation"
-          ? event.entityId
-          : (payload.conversationId ?? null);
-      if (!convId && event.entityType === "conversation_message") {
-        const [msg] = await db
-          .select({ conversationId: conversationMessages.conversationId })
-          .from(conversationMessages)
-          .where(eq(conversationMessages.id, event.entityId as never))
-          .limit(1);
-        convId = msg?.conversationId ?? null;
-      }
-      if (convId) {
-        const [conv] = await db
-          .select({
-            endReason: conversations.endReason,
-            visitorPrincipalId: conversations.visitorPrincipalId,
-            visitorEmail: conversations.visitorEmail,
-          })
-          .from(conversations)
-          .where(eq(conversations.id, convId as never))
-          .limit(1);
+      const [conv] = await db
+        .select({
+          endReason: conversations.endReason,
+          visibility: conversations.visibility,
+          visitorPrincipalId: conversations.visitorPrincipalId,
+          visitorEmail: conversations.visitorEmail,
+        })
+        .from(conversations)
+        .where(eq(conversations.id, convId as never))
+        .limit(1);
+      if (conv?.visibility === "private") isPrivateMailboxEvent = true;
+      if (
+        !isPrivateMailboxEvent &&
+        (event.type === "conversation.created" ||
+          event.type === "message.created" ||
+          event.type === "conversation.email_received")
+      ) {
         if (conv?.endReason === "spam") return undefined;
         if (conv?.visitorPrincipalId) {
           const [visitor] = await db
@@ -599,6 +658,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
           if (visitor?.blockedAt) return undefined;
         }
         if (conv && (conv.visitorPrincipalId || conv.visitorEmail)) {
+          const { isSpamBlocked } = await import("../framework/anti-spam");
           const blocked = await isSpamBlocked(db, {
             principalId: conv.visitorPrincipalId,
             email: conv.visitorEmail,
@@ -606,6 +666,14 @@ export async function fanOut(workspaceId: string, eventId: string) {
           if (blocked.blocked) return undefined;
         }
       }
+    }
+    if (isPrivateMailboxEvent) {
+      // Private Collab mailbox conversations never fan out to AI, workflows, webhooks, CRM,
+      // or workspace notifications (#301), but agent replies still send directly via quills.mail.
+      if (event.type === "message.created") {
+        await enqueueQuillsJob(db, "quills.mail", { eventId }, eventId, 3);
+      }
+      return undefined;
     }
     const queue = eventQueues[event.type];
     if (queue) await enqueueQuillsJob(db, queue, { eventId }, eventId, 3);
@@ -630,6 +698,8 @@ export async function fanOut(workspaceId: string, eventId: string) {
     await enqueueWorkflowRuns(db, event);
     // RFC 0005: a teammate's status change can create a Kaneo task or comment on the linked tasks.
     await taskRuleDue(db, event);
+    // #297: bidirectional Quills -> Task (quills_to_task/both) and Quills -> External (push/both).
+    await quillsToTaskDue(db, event);
     // #92: an update's mail goes out in pages.
     await updateMailDue(db, event);
     // Private comments stay inside the workspace. A board filter applies only to events about a board.

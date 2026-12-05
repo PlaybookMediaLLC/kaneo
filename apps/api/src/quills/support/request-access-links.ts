@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -165,6 +166,11 @@ const createAccessLink = defineQuillsRoute({
   },
   handler: async ({ db, workspaceId, params, body }) => {
     const conversation = await findConversation(db, params.conversationId);
+    if (conversation.visibility === "private") {
+      throw new HTTPException(409, {
+        message: "Magic links cannot be created for private conversations",
+      });
+    }
     const minted = mintRequestLinkToken({
       workspaceId,
       resourceType: "conversation",

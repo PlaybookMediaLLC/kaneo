@@ -10,6 +10,7 @@ import { Text } from "@react-email/components";
 export interface ConversationClosedEmailProps {
   workspaceName: string;
   variant: "closed" | "auto_closed";
+  logoUrl?: string;
   viewUrl?: string;
   csatPrompt?: string;
   ratingUrls?: readonly [string, string, string, string, string];
@@ -26,6 +27,7 @@ const muted: React.CSSProperties = {
 export function ConversationClosedEmail({
   workspaceName,
   variant,
+  logoUrl,
   viewUrl,
   csatPrompt,
   ratingUrls,
@@ -40,7 +42,7 @@ export function ConversationClosedEmail({
       : "Not sorted? Just reply to this email and the conversation will reopen.";
 
   return (
-    <EmailLayout preview={intro} logoAlt={workspaceName}>
+    <EmailLayout preview={intro} logoUrl={logoUrl} logoAlt={workspaceName}>
       <EmailIntro title="Conversation resolved" />
       <Frame title={workspaceName}>
         <Text
