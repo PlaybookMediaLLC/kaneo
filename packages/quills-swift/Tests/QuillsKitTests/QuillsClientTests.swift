@@ -340,12 +340,16 @@ final class QuillsClientTests: XCTestCase {
 
   func testSolvesProofOfWorkChallengeTransparently() async throws {
     let mock = MockTransport()
-    mock.on(
-      "POST /widget/anonymous-session", status: 403,
-      json: ["code": "CHALLENGE_REQUIRED", "provider": "pow", "message": "Challenge required"])
-    mock.on(
-      "POST /widget/anonymous-session",
-      json: ["sessionToken": "anon-after-pow", "principalId": "p"])
+    mock.on("POST /widget/anonymous-session") { request in
+      if request.value(forHTTPHeaderField: "x-quills-challenge-nonce") != nil {
+        return MockTransport.Reply(
+          status: 200,
+          json: ["sessionToken": "anon-after-pow", "principalId": "p"])
+      }
+      return MockTransport.Reply(
+        status: 403,
+        json: ["code": "CHALLENGE_REQUIRED", "provider": "pow", "message": "Challenge required"])
+    }
     mock.on(
       "POST /widget/challenge",
       json: ["provider": "pow", "token": "ws.ip.4.9999999999.salt.sig", "difficulty": 4])
@@ -356,6 +360,7 @@ final class QuillsClientTests: XCTestCase {
     XCTAssertEqual(count, 2)
     let anonCalls = mock.calls("POST /widget/anonymous-session")
     XCTAssertEqual(anonCalls.count, 2)
+    guard anonCalls.count == 2 else { return }
     XCTAssertEqual(anonCalls[1].value(forHTTPHeaderField: "x-quills-challenge-provider"), "pow")
     XCTAssertEqual(
       anonCalls[1].value(forHTTPHeaderField: "x-quills-challenge-token"),

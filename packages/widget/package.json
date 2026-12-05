@@ -2,7 +2,7 @@
   "name": "@quills/widget",
   "version": "0.2.0",
   "license": "MIT",
-  "description": "Official SDK for Kaneo's Quills AI support agent & feedback widget. Embed in Next.js, Vite, React, Vue, Svelte, Solid, Astro, Angular, Tauri, Electron, and plain HTML.",
+  "description": "Official SDK for the Quills AI support agent & feedback widget. Embed in Next.js, Vite, React, Vue, Svelte, Solid, Astro, Angular, Tauri, Electron, and plain HTML.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

@@ -2,7 +2,7 @@
   "name": "@quills/react-native",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Official React Native & Expo SDK for Kaneo's Quills AI Support Agent and feedback widget.",
+  "description": "Official React Native & Expo SDK for the Quills AI Support Agent and feedback widget.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

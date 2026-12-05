@@ -4,10 +4,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { Hono, type Context } from "hono";
-import {
-  isOriginAllowed,
-  normalizeOriginPattern,
-} from "../framework/anti-spam";
 
 // The widget's iframe page and browser bundles, built by packages/widget into dist/host.js,
 // dist/host.css, dist/browser.js, dist/capture.js and dist/fonts/inter-latin.woff2 (#316).
@@ -23,30 +19,100 @@ const WIDGET_CORS_HEADERS =
   "Authorization, Content-Type, Idempotency-Key, X-Quills-Challenge-Provider, X-Quills-Challenge-Token, X-Quills-Challenge-Nonce";
 const ORIGINS_CACHE_TTL_MS = 30_000;
 const MAX_ORIGINS_CACHE_ENTRIES = 1_000;
+const FORBIDDEN_SCHEME =
+  /^(?:javascript|data|blob|file|about|vbscript|filesystem|wss?|ftp|mailto|tel)$/;
+const WILDCARD_HTTP_ORIGIN =
+  /^(https?):\/\/\*\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d{1,5}))?$/;
+const CUSTOM_SCHEME_ORIGIN =
+  /^([a-z][a-z0-9+.-]{1,31}):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?$/;
+
+function validPort(port: string | undefined): number | null {
+  if (!port) return 0;
+  const n = Number(port);
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
+}
+
+function normalizeWildcardOrigin(trimmed: string): string | null {
+  const wild = WILDCARD_HTTP_ORIGIN.exec(trimmed);
+  if (!wild) return null;
+  const port = validPort(wild[3]);
+  if (port === null) return null;
+  const isDefault =
+    (wild[1] === "https" && port === 443) ||
+    (wild[1] === "http" && port === 80);
+  return `${wild[1]}://*.${wild[2]}${port && !isDefault ? `:${port}` : ""}`;
+}
+
+function normalizeExactHttpOrigin(trimmed: string): string | null {
+  try {
+    const u = new URL(trimmed);
+    return u.pathname === "/" && !u.search && !u.hash
+      ? u.origin.toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeWidgetOrigin(raw: string): string | null {
+  const trimmed = raw.trim().toLowerCase().replace(/\/+$/, "");
+  if (!trimmed || trimmed.length > 253) return null;
+  if (trimmed.includes("://*.")) return normalizeWildcardOrigin(trimmed);
+  if (/^https?:\/\//.test(trimmed)) return normalizeExactHttpOrigin(trimmed);
+  const custom = CUSTOM_SCHEME_ORIGIN.exec(trimmed);
+  if (!custom || FORBIDDEN_SCHEME.test(custom[1]!)) return null;
+  const port = validPort(custom[3]);
+  return port === null
+    ? null
+    : `${custom[1]}://${custom[2]}${port ? `:${port}` : ""}`;
+}
+
+function matchesWildcardOrigin(origin: string, pattern: string): boolean {
+  const wild = WILDCARD_HTTP_ORIGIN.exec(pattern);
+  if (!wild || !origin.startsWith(`${wild[1]}://`)) return false;
+  try {
+    const u = new URL(origin);
+    return u.port === (wild[3] ?? "") && u.hostname.endsWith(`.${wild[2]}`);
+  } catch {
+    return false;
+  }
+}
+
+function matchesWidgetOrigin(
+  origin: string,
+  allowed: readonly string[],
+  selfOrigin: string | null,
+): boolean {
+  if (selfOrigin && origin === selfOrigin.toLowerCase()) return true;
+  return allowed.some((raw) => {
+    const pat = normalizeWidgetOrigin(raw);
+    return Boolean(
+      pat && (pat === origin || matchesWildcardOrigin(origin, pat)),
+    );
+  });
+}
 
 /** Build CSP for the widget iframe page, optionally restricting frame-ancestors (#320). */
 export function buildWidgetPagePolicy(
   allowedOrigins?: readonly string[] | null,
 ): string {
-  let ancestors = DEFAULT_FRAME_ANCESTORS;
-  if (allowedOrigins === null) {
-    ancestors = "'self'";
-  } else if (allowedOrigins && allowedOrigins.length > 0) {
-    const safeOrigins = allowedOrigins
-      .map((entry) => normalizeOriginPattern(entry))
-      .filter((entry): entry is string => entry !== null);
-    ancestors = ["'self'", ...safeOrigins].join(" ");
-  }
+  const ancestors =
+    allowedOrigins === null
+      ? "'self'"
+      : allowedOrigins?.length
+        ? [
+            "'self'",
+            ...allowedOrigins
+              .map(normalizeWidgetOrigin)
+              .filter((e): e is string => e !== null),
+          ].join(" ")
+        : DEFAULT_FRAME_ANCESTORS;
   return [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
-    // External immutable woff2 served from widget/fonts/inter-latin.woff2 (#316).
     "font-src 'self' data:",
-    // blob: shows a screenshot that the visitor is about to attach (RFC 0003 feature 6).
     "img-src 'self' https: http: blob:",
-    // A screenshot goes to the storage provider's presigned URL, whose origin depends on the
-    // deployment. img-src already allows any HTTP(S) origin, so this adds no new way out.
     "connect-src 'self' https: http:",
     `frame-ancestors ${ancestors}`,
     "base-uri 'none'",
@@ -77,40 +143,25 @@ type Asset = {
 
 function resolveCorsOrigin(
   c: Context,
-  allowedOrigins: readonly string[] | null,
+  allowed: readonly string[] | null,
 ): { allowOrigin: string | null; vary: boolean } {
-  if (allowedOrigins === null) return { allowOrigin: null, vary: true };
-  if (!allowedOrigins.length) return { allowOrigin: "*", vary: false };
-  const rawOrigin = c.req.header("origin")?.trim();
-  if (!rawOrigin || rawOrigin.includes("*")) {
-    return { allowOrigin: null, vary: true };
-  }
-  const canonicalOrigin = normalizeOriginPattern(rawOrigin);
-  if (!canonicalOrigin) return { allowOrigin: null, vary: true };
+  if (allowed === null) return { allowOrigin: null, vary: true };
+  if (!allowed.length) return { allowOrigin: "*", vary: false };
+  const raw = c.req.header("origin")?.trim();
+  const origin = raw && !raw.includes("*") ? normalizeWidgetOrigin(raw) : null;
+  if (!origin) return { allowOrigin: null, vary: true };
   let selfOrigin: string | null = null;
   try {
     selfOrigin = new URL(c.req.url).origin;
   } catch {
     selfOrigin = null;
   }
-  return isOriginAllowed(canonicalOrigin, null, allowedOrigins, selfOrigin)
-    ? { allowOrigin: canonicalOrigin, vary: true }
-    : { allowOrigin: null, vary: true };
-}
-
-function pruneOriginCache(
-  entries: Map<string, { origins: string[]; expiresAt: number }>,
-  now: number,
-): void {
-  if (entries.size < MAX_ORIGINS_CACHE_ENTRIES) return;
-  for (const [key, entry] of entries) {
-    if (entry.expiresAt <= now) entries.delete(key);
-  }
-  while (entries.size >= MAX_ORIGINS_CACHE_ENTRIES) {
-    const oldest = entries.keys().next().value;
-    if (oldest === undefined) break;
-    entries.delete(oldest);
-  }
+  return {
+    allowOrigin: matchesWidgetOrigin(origin, allowed, selfOrigin)
+      ? origin
+      : null,
+    vary: true,
+  };
 }
 
 function createOriginCache(
@@ -118,6 +169,15 @@ function createOriginCache(
 ) {
   const entries = new Map<string, { origins: string[]; expiresAt: number }>();
   const ttlMs = process.env.NODE_ENV === "test" ? 0 : ORIGINS_CACHE_TTL_MS;
+  const prune = (now: number) => {
+    if (entries.size < MAX_ORIGINS_CACHE_ENTRIES) return;
+    for (const [k, v] of entries) if (v.expiresAt <= now) entries.delete(k);
+    while (entries.size >= MAX_ORIGINS_CACHE_ENTRIES) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
+  };
   return async (workspace: string | undefined): Promise<string[] | null> => {
     if (!resolveAllowedOrigins || !workspace) return [];
     const now = Date.now();
@@ -126,12 +186,11 @@ function createOriginCache(
     try {
       const origins = await resolveAllowedOrigins(workspace);
       if (ttlMs > 0) {
-        pruneOriginCache(entries, now);
+        prune(now);
         entries.set(workspace, { origins, expiresAt: now + ttlMs });
       }
       return origins;
     } catch {
-      // Never cache transient errors or fail open to wildcard; serve stale allowlist if available.
       return cached ? cached.origins : null;
     }
   };
@@ -147,20 +206,20 @@ export function widgetHost(
   let dist: string | null = null;
   const immutableFs = process.env.NODE_ENV === "production";
   /** A built file with its content hash and cached compressed variants (#316). */
-  const asset = (name: string, compress = true) => {
+  const asset = (name: string, compress = true): Asset | null => {
     const cached = cache.get(name);
     if (immutableFs && cached) return cached;
     dist ??= findDist();
     if (!dist) return null;
-    const file = join(dist, name);
+    const filePath = join(dist, name);
     let mtimeMs: number;
     try {
-      mtimeMs = statSync(file).mtimeMs;
+      mtimeMs = statSync(filePath).mtimeMs;
     } catch {
       return null;
     }
     if (cached?.mtimeMs === mtimeMs) return cached;
-    const body = readFileSync(file);
+    const body = readFileSync(filePath);
     const version = createHash("sha256")
       .update(body)
       .digest("hex")
@@ -168,10 +227,7 @@ export function widgetHost(
     const entry: Asset = {
       body,
       ...(compress
-        ? {
-            gzip: gzipSync(body, { level: 6 }),
-            br: brotliCompressSync(body),
-          }
+        ? { gzip: gzipSync(body, { level: 6 }), br: brotliCompressSync(body) }
         : {}),
       version,
       mtimeMs,
@@ -179,13 +235,10 @@ export function widgetHost(
     cache.set(name, entry);
     return entry;
   };
-  const matchesEtag = (c: Context, etag: string) => {
-    const header = c.req.header("if-none-match");
-    if (!header) return false;
-    return header
+  const matchesEtag = (c: Context, etag: string) =>
+    (c.req.header("if-none-match") ?? "")
       .split(",")
       .some((part) => part.trim().replace(/^W\//, "") === etag);
-  };
   const unbuilt = (c: Context) => {
     c.header("Cross-Origin-Resource-Policy", "cross-origin");
     return c.json(
@@ -203,12 +256,13 @@ export function widgetHost(
       const found = asset(name, compress);
       if (!found) return unbuilt(c);
       const etag = `"${found.version}"`;
-      const cacheControl =
+      c.header("ETag", etag);
+      c.header(
+        "Cache-Control",
         c.req.query("v") === found.version
           ? "public, max-age=31536000, immutable"
-          : "public, max-age=300";
-      c.header("ETag", etag);
-      c.header("Cache-Control", cacheControl);
+          : "public, max-age=300",
+      );
       c.header("X-Content-Type-Options", "nosniff");
       c.header("Cross-Origin-Resource-Policy", "cross-origin");
       if (compress) c.header("Vary", "Accept-Encoding");
@@ -270,52 +324,40 @@ export function widgetHost(
       c.res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
     }
   };
-  return (
-    new Hono()
-      // Cookie-free CORS for all bearer/public widget endpoints and assets (#318, multi-platform).
-      // Mount this router before ./index so preflights and headers stay non-credentialed.
-      .use("/:workspace/widget/*", async (c, next) => {
-        const allowedOrigins = await getAllowedOrigins(
-          c.req.param("workspace"),
-        );
-        if (c.req.method === "OPTIONS") {
-          const { allowOrigin, vary } = resolveCorsOrigin(c, allowedOrigins);
-          const headers: Record<string, string> = {
-            "Access-Control-Allow-Methods": WIDGET_CORS_METHODS,
-            "Access-Control-Allow-Headers": WIDGET_CORS_HEADERS,
-            "Access-Control-Max-Age": "600",
-            "Cross-Origin-Resource-Policy": "cross-origin",
-          };
-          if (allowOrigin) headers["Access-Control-Allow-Origin"] = allowOrigin;
-          if (vary) headers.Vary = "Origin";
-          return c.body(null, 204, headers);
-        }
-        await next();
-        applyCors(c, allowedOrigins);
-      })
-      .get("/:workspace/widget", (c) => renderWidgetPage(c, false))
-      .get("/:workspace/widget/", (c) => renderWidgetPage(c, true))
-      .get(
-        "/:workspace/widget/host.js",
-        file("host.js", "text/javascript; charset=utf-8"),
-      )
-      .get(
-        "/:workspace/widget/host.css",
-        file("host.css", "text/css; charset=utf-8"),
-      )
-      .get(
-        "/:workspace/widget/sdk.js",
-        file("browser.js", "text/javascript; charset=utf-8"),
-      )
-      .get(
-        "/:workspace/widget/capture.js",
-        file("capture.js", "text/javascript; charset=utf-8"),
-      )
-      .get(
-        "/:workspace/widget/fonts/inter-latin.woff2",
-        file("fonts/inter-latin.woff2", "font/woff2", false),
-      )
-  );
+  const routes: Array<[string, string, string, boolean?]> = [
+    ["host.js", "host.js", "text/javascript; charset=utf-8"],
+    ["host.css", "host.css", "text/css; charset=utf-8"],
+    ["sdk.js", "browser.js", "text/javascript; charset=utf-8"],
+    ["capture.js", "capture.js", "text/javascript; charset=utf-8"],
+    ["fonts/inter-latin.woff2", "fonts/inter-latin.woff2", "font/woff2", false],
+  ];
+  const app = new Hono()
+    // Cookie-free CORS for all bearer/public widget endpoints and assets (#318, multi-platform).
+    // Mount this router before ./index so preflights and headers stay non-credentialed.
+    .use("/:workspace/widget/*", async (c, next) => {
+      const allowed = await getAllowedOrigins(c.req.param("workspace"));
+      if (c.req.method === "OPTIONS") {
+        const { allowOrigin, vary } = resolveCorsOrigin(c, allowed);
+        return c.body(null, 204, {
+          "Access-Control-Allow-Methods": WIDGET_CORS_METHODS,
+          "Access-Control-Allow-Headers": WIDGET_CORS_HEADERS,
+          "Access-Control-Max-Age": "600",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+          ...(allowOrigin
+            ? { "Access-Control-Allow-Origin": allowOrigin }
+            : {}),
+          ...(vary ? { Vary: "Origin" } : {}),
+        });
+      }
+      await next();
+      applyCors(c, allowed);
+    })
+    .get("/:workspace/widget", (c) => renderWidgetPage(c, false))
+    .get("/:workspace/widget/", (c) => renderWidgetPage(c, true));
+  for (const [slug, name, mime, compress] of routes) {
+    app.get(`/:workspace/widget/${slug}`, file(name, mime, compress));
+  }
+  return app;
 }
 
 async function loadWorkspaceWidgetAllowedOrigins(

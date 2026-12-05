@@ -124,12 +124,12 @@ export function buildTauriSupportWindowUrl(options: {
  * Kaneo's Quills Support Agent from `kaneoOrigin` while preserving Tauri IPC security.
  */
 export function buildTauriCsp(
-  kaneoOrigin: string,
+  instanceOrigin: string,
   extra?: { connectSrc?: string[]; imgSrc?: string[] },
 ): string {
-  const parsed = new URL(kaneoOrigin);
+  const parsed = new URL(instanceOrigin);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("Quills: kaneoOrigin must be an http(s) URL");
+    throw new Error("Quills: instanceOrigin must be an http(s) URL");
   }
   const origin = parsed.origin;
   const connect = [
