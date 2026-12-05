@@ -26,7 +26,7 @@ enum PowSolver {
         if byte != 0 { return false }
         remaining -= 8
       } else {
-        let mask = UInt8(0xFF << (8 - remaining))
+        let mask = UInt8((0xFF << (8 - remaining)) & 0xFF)
         return (byte & mask) == 0
       }
     }
