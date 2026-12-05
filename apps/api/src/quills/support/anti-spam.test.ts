@@ -66,14 +66,39 @@ describe("anti-spam pure helpers (#320)", () => {
     expect(normalizeOriginPattern("https://*.acme.com")).toBe(
       "https://*.acme.com",
     );
+    expect(normalizeOriginPattern("tauri://localhost")).toBe(
+      "tauri://localhost",
+    );
+    expect(normalizeOriginPattern("CAPACITOR://localhost/")).toBe(
+      "capacitor://localhost",
+    );
+    expect(normalizeOriginPattern("app://localhost")).toBe("app://localhost");
+    expect(normalizeOriginPattern("wails://wails.localhost")).toBe(
+      "wails://wails.localhost",
+    );
     expect(normalizeOriginPattern("javascript:alert(1)")).toBeNull();
+    expect(normalizeOriginPattern("file://localhost")).toBeNull();
+    expect(normalizeOriginPattern("data://text")).toBeNull();
+    expect(normalizeOriginPattern("blob://localhost")).toBeNull();
+    expect(normalizeOriginPattern("tauri://*.localhost")).toBeNull();
     expect(normalizeOriginPattern("https://acme.com/path")).toBeNull();
 
-    const list = ["https://app.acme.com", "https://*.staging.acme.com"];
+    const list = [
+      "https://app.acme.com",
+      "https://*.staging.acme.com",
+      "tauri://localhost",
+      "capacitor://localhost",
+    ];
     expect(isOriginAllowed("https://app.acme.com", null, list)).toBe(true);
     expect(isOriginAllowed("https://pr-42.staging.acme.com", null, list)).toBe(
       true,
     );
+    expect(isOriginAllowed("tauri://localhost", null, list)).toBe(true);
+    expect(isOriginAllowed(null, "tauri://localhost/settings", list)).toBe(
+      true,
+    );
+    expect(isOriginAllowed("capacitor://localhost", null, list)).toBe(true);
+    expect(isOriginAllowed("wails://wails.localhost", null, list)).toBe(false);
     expect(isOriginAllowed("https://staging.acme.com", null, list)).toBe(false);
     expect(isOriginAllowed("https://evil.example", null, list)).toBe(false);
     expect(isOriginAllowed("null", null, list)).toBe(false);

@@ -139,31 +139,35 @@ export function createApp() {
     );
   }
 
-  app.use(
-    "*",
-    cors({
-      credentials: true,
-      exposeHeaders: [
-        "Retry-After",
-        "X-RateLimit-Limit",
-        "X-RateLimit-Remaining",
-        "X-RateLimit-Reset",
-      ],
-      origin: (origin) => {
-        // Reflecting an arbitrary origin alongside credentials lets any site
-        // read authenticated responses, so it stays a development convenience.
-        if (!corsOrigins) {
-          return reflectUnconfiguredOrigins ? origin || "*" : null;
-        }
+  const sessionCors = cors({
+    credentials: true,
+    exposeHeaders: [
+      "Retry-After",
+      "X-RateLimit-Limit",
+      "X-RateLimit-Remaining",
+      "X-RateLimit-Reset",
+    ],
+    origin: (origin) => {
+      // Reflecting an arbitrary origin alongside credentials lets any site
+      // read authenticated responses, so it stays a development convenience.
+      if (!corsOrigins) {
+        return reflectUnconfiguredOrigins ? origin || "*" : null;
+      }
 
-        if (!origin) {
-          return null;
-        }
+      if (!origin) {
+        return null;
+      }
 
-        return corsOrigins.includes(origin) ? origin : null;
-      },
-    }),
-  );
+      return corsOrigins.includes(origin) ? origin : null;
+    },
+  });
+
+  // Widget routes manage their own cookie-free, workspace-scoped CORS in quills/widget/host.ts.
+  const WIDGET_PUBLIC_PATH = /^\/api\/quills-public\/[^/]+\/widget(?:\/|$)/;
+  app.use("*", async (c, next) => {
+    if (WIDGET_PUBLIC_PATH.test(c.req.path)) return next();
+    return sessionCors(c, next);
+  });
 
   // Large boards return multi-MB JSON (board/task list responses embed
   // labels and external links per task); gzip cuts that by 85-95% since

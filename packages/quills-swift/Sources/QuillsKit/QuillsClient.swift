@@ -62,14 +62,17 @@ public actor QuillsClient {
     return try await connect()
   }
 
-  /// Forgets the session and the person. The next call starts a new anonymous session, or asks
-  /// the provider again.
-  public func signOut() {
+  /// Revokes the active server session (best-effort) and forgets the session and person locally.
+  public func signOut() async {
+    let activeToken = session?.token
     establishing?.cancel()
     establishing = nil
     session = nil
     anonymousToken = nil
     user = nil
+    if let activeToken {
+      _ = try? await send("DELETE", "/widget/session", bearer: activeToken, as: Empty.self)
+    }
   }
 
   // MARK: Requests
@@ -180,6 +183,135 @@ public actor QuillsClient {
     try await call("GET", "/widget/unread", as: UnreadResponse.self).unreadCount
   }
 
+  // MARK: Support Agent & Conversations
+
+  /// Lists the visitor's support conversations, newest activity first.
+  public func conversations(cursor: String? = nil, limit: Int = 30) async throws
+    -> SupportConversationPage
+  {
+    var query = [URLQueryItem(name: "limit", value: String(limit))]
+    if let cursor { query.append(.init(name: "cursor", value: cursor)) }
+    return try await call(
+      "GET", "/widget/conversations", query: query, as: SupportConversationPage.self)
+  }
+
+  /// Reads one support conversation belonging to this visitor.
+  public func conversation(id: String) async throws -> SupportConversation {
+    try await call("GET", "/widget/conversations/\(path(id))", as: SupportConversation.self)
+  }
+
+  /// Starts a new support conversation (and triggers the AI support agent when enabled).
+  public func startConversation(
+    content: String,
+    subject: String? = nil,
+    attachmentIds: [String] = [],
+    metadata: [String: String]? = nil,
+    idempotencyKey: String = "msg-\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+  ) async throws -> SentMessageResult {
+    let mergedMetadata = configuration.defaultMetadata.merging(metadata ?? [:]) { _, new in new }
+    let payload = StartConversationBody(
+      content: content,
+      subject: subject,
+      idempotencyKey: idempotencyKey,
+      attachmentIds: attachmentIds,
+      metadata: mergedMetadata.isEmpty ? nil : mergedMetadata
+    )
+    return try await call("POST", "/widget/conversations", body: payload, as: SentMessageResult.self)
+  }
+
+  /// Lists visible messages in one of the visitor's conversations.
+  public func messages(conversationId: String, cursor: String? = nil, limit: Int = 30) async throws
+    -> SupportMessagePage
+  {
+    var query = [URLQueryItem(name: "limit", value: String(limit))]
+    if let cursor { query.append(.init(name: "cursor", value: cursor)) }
+    return try await call(
+      "GET", "/widget/conversations/\(path(conversationId))/messages", query: query,
+      as: SupportMessagePage.self)
+  }
+
+  /// Replies to an existing support conversation.
+  public func sendMessage(
+    conversationId: String,
+    content: String,
+    attachmentIds: [String] = [],
+    metadata: [String: String]? = nil,
+    idempotencyKey: String = "msg-\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+  ) async throws -> SentMessageResult {
+    let mergedMetadata = configuration.defaultMetadata.merging(metadata ?? [:]) { _, new in new }
+    let payload = SendMessageBody(
+      content: content,
+      idempotencyKey: idempotencyKey,
+      attachmentIds: attachmentIds,
+      metadata: mergedMetadata.isEmpty ? nil : mergedMetadata
+    )
+    return try await call(
+      "POST", "/widget/conversations/\(path(conversationId))/messages", body: payload,
+      as: SentMessageResult.self)
+  }
+
+  /// Marks a support conversation read through `throughMessageId`.
+  @discardableResult
+  public func markConversationRead(conversationId: String, throughMessageId: String) async throws
+    -> MarkReadResult
+  {
+    try await call(
+      "PUT", "/widget/conversations/\(path(conversationId))/read",
+      body: ["throughMessageId": throughMessageId], as: MarkReadResult.self)
+  }
+
+  /// Deterministic customer-triggered handoff from the AI support agent to a human teammate.
+  public func handoffConversation(conversationId: String) async throws -> HandoffResult {
+    try await call(
+      "POST", "/widget/conversations/\(path(conversationId))/handoff", as: HandoffResult.self)
+  }
+
+  /// Submits a CSAT satisfaction rating (1..5) for a support conversation.
+  public func submitCsat(conversationId: String, rating: Int, comment: String? = nil) async throws
+    -> CsatResult
+  {
+    try await call(
+      "POST", "/widget/conversations/\(path(conversationId))/csat",
+      body: CsatBody(rating: rating, comment: comment), as: CsatResult.self)
+  }
+
+  /// Asks the workspace help center a question with AI and returns the pending run.
+  public func askHelpCenter(question: String) async throws -> KbAskRun {
+    try await call("POST", "/widget/kb-ask", body: ["question": question], as: KbAskRun.self)
+  }
+
+  /// Reads the status and answer of a help-center AI run.
+  public func helpCenterAnswer(runId: String) async throws -> KbAskRun {
+    try await call("GET", "/widget/kb-ask/\(path(runId))", as: KbAskRun.self)
+  }
+
+  /// Polls a help-center AI run until it finishes (`succeeded` or `failed`) or times out.
+  public func waitForHelpCenterAnswer(
+    runId: String,
+    pollIntervalNanoseconds: UInt64 = 1_000_000_000,
+    maxAttempts: Int = 20
+  ) async throws -> KbAskRun {
+    var latest = try await helpCenterAnswer(runId: runId)
+    var attempt = 1
+    while latest.status == "pending" && attempt < maxAttempts {
+      try await Task.sleep(nanoseconds: pollIntervalNanoseconds)
+      latest = try await helpCenterAnswer(runId: runId)
+      attempt += 1
+    }
+    return latest
+  }
+
+  /// Public support team availability (agents online & office hours).
+  public func teamPresence() async throws -> TeamPresence {
+    try await send("GET", "/widget/presence", bearer: nil, as: TeamPresence.self)
+  }
+
+  /// Refreshes active visitor presence while the support screen is open.
+  public func heartbeatPresence(streamKey: String) async throws -> PresenceHeartbeatResult {
+    try await call(
+      "PUT", "/widget/presence", body: ["streamKey": streamKey], as: PresenceHeartbeatResult.self)
+  }
+
   // MARK: Session handling
 
   /// A call with the session; a 401 (the session ended) starts a new one and retries once.
@@ -253,10 +385,20 @@ public actor QuillsClient {
     query: [URLQueryItem] = [],
     body: (any Encodable)? = nil,
     bearer: String?,
+    extraHeaders: [String: String] = [:],
+    isChallengeRetry: Bool = false,
     as type: T.Type
   ) async throws -> T {
+    let baseString: String
+    if let custom = configuration.baseURL, route.hasPrefix("/widget/") {
+      baseString = custom.absoluteString.replacingOccurrences(
+        of: "/+$", with: "", options: .regularExpression)
+        + String(route.dropFirst("/widget".count))
+    } else {
+      baseString = configuration.apiBase.absoluteString + route
+    }
     // The route's IDs are already percent-encoded (path(_:)).
-    guard var components = URLComponents(string: configuration.apiBase.absoluteString + route)
+    guard var components = URLComponents(string: baseString)
     else { throw QuillsError.invalidConfiguration("The route is not a valid URL") }
     if !query.isEmpty { components.queryItems = query }
     guard let url = components.url else { throw QuillsError.invalidResponse }
@@ -264,14 +406,36 @@ public actor QuillsClient {
     request.httpMethod = method
     request.setValue("application/json", forHTTPHeaderField: "accept")
     if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "authorization") }
+    for (header, value) in extraHeaders {
+      request.setValue(value, forHTTPHeaderField: header)
+    }
     if let body {
       request.setValue("application/json", forHTTPHeaderField: "content-type")
       request.httpBody = try JSONEncoder().encode(body)
     }
     let (data, response) = try await transport.send(request)
     guard (200..<300).contains(response.statusCode) else {
-      let message = (try? JSONDecoder().decode(APIErrorBody.self, from: data))?.message
-      throw QuillsError.http(status: response.statusCode, message: message)
+      let decodedErr = try? JSONDecoder().decode(APIErrorBody.self, from: data)
+      if response.statusCode == 403, !isChallengeRetry, route != "/widget/challenge",
+        decodedErr?.code == "CHALLENGE_REQUIRED", decodedErr?.provider == "pow"
+      {
+        let challenge = try await send(
+          "POST", "/widget/challenge", bearer: nil, isChallengeRetry: true,
+          as: ChallengeResponse.self)
+        if challenge.provider == "pow", let token = challenge.token,
+          let difficulty = challenge.difficulty,
+          let nonce = PowSolver.solve(token: token, difficulty: difficulty)
+        {
+          var retryHeaders = extraHeaders
+          retryHeaders["x-quills-challenge-provider"] = "pow"
+          retryHeaders["x-quills-challenge-token"] = token
+          retryHeaders["x-quills-challenge-nonce"] = nonce
+          return try await send(
+            method, route, query: query, body: body, bearer: bearer,
+            extraHeaders: retryHeaders, isChallengeRetry: true, as: type)
+        }
+      }
+      throw QuillsError.http(status: response.statusCode, message: decodedErr?.message)
     }
     if T.self == Empty.self { return Empty() as! T }
     do {
@@ -289,5 +453,27 @@ public actor QuillsClient {
 private struct Empty: Decodable {}
 
 private struct APIErrorBody: Decodable {
+  let code: String?
+  let provider: String?
   let message: String?
+}
+
+private struct StartConversationBody: Encodable {
+  let content: String
+  let subject: String?
+  let idempotencyKey: String
+  let attachmentIds: [String]
+  let metadata: [String: String]?
+}
+
+private struct SendMessageBody: Encodable {
+  let content: String
+  let idempotencyKey: String
+  let attachmentIds: [String]
+  let metadata: [String: String]?
+}
+
+private struct CsatBody: Encodable {
+  let rating: Int
+  let comment: String?
 }

@@ -1,6 +1,33 @@
 // Zero-dependency runtime option validators for the host facade (#316).
 // Keeps sdk.js well under the 15 KB gzipped budget without bundling Zod on the host page.
 
+export const WIDGET_VIEWS = [
+  "home",
+  "new-post",
+  "changelog",
+  "help",
+  "chat",
+  "messages",
+  "tickets",
+  "notifications",
+] as const;
+
+export type WidgetViewName = (typeof WIDGET_VIEWS)[number];
+
+export const WIDGET_TAB_KEYS = [
+  "home",
+  "messages",
+  "help",
+  "feedback",
+  "updates",
+] as const;
+
+export type WidgetTabKey = (typeof WIDGET_TAB_KEYS)[number];
+export type WidgetMode = "full" | "support";
+
+const isDomElement = (v: unknown): v is Element =>
+  typeof Element !== "undefined" && v instanceof Element;
+
 export function isSafeHttpUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
@@ -33,8 +60,11 @@ export interface RuntimeInitOptions {
   defaultBoard?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
-  container?: string;
-  launcher?: boolean | { selector: string };
+  container?: string | Element;
+  launcher?: boolean | { selector: string } | { element: Element };
+  mode?: WidgetMode;
+  initialView?: WidgetViewName;
+  tabs?: Partial<Record<WidgetTabKey, boolean>>;
   theme?: ThemeOption;
   announcements?: "whisper" | "full" | "none";
   pageUrl?: "path" | "origin" | "none";
@@ -66,7 +96,7 @@ const isPx = (v: unknown): v is number =>
 const ok = <T>(data: T): SafeResult<T> => ({ success: true, data });
 const err = (msg: string): SafeResult<never> => ({
   success: false,
-  error: new Error(`Albus: ${msg}`),
+  error: new Error(`Quills: ${msg}`),
 });
 const makeSchema = <T>(safeParse: (v: unknown) => SafeResult<T>) => ({
   safeParse,
@@ -118,6 +148,8 @@ const ENUMS: Record<string, readonly string[]> = {
   announcements: ["whisper", "full", "none"],
   pageUrl: ["path", "origin", "none"],
   preload: ["interaction", "idle"],
+  mode: ["full", "support"],
+  initialView: WIDGET_VIEWS,
 };
 
 const isSafeBaseUrl = (v: unknown): v is string =>
@@ -182,6 +214,28 @@ function parseEnumOptions(
   return null;
 }
 
+function parseTabsOption(
+  v: unknown,
+): SafeResult<Partial<Record<WidgetTabKey, boolean>>> {
+  if (!isRec(v)) return bad("tabs");
+  const tabs: Partial<Record<WidgetTabKey, boolean>> = {};
+  for (const key of WIDGET_TAB_KEYS) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "boolean") return bad(`tabs.${key}`);
+    tabs[key] = v[key];
+  }
+  return ok(tabs);
+}
+
+function parseLauncherOption(
+  v: unknown,
+): SafeResult<RuntimeInitOptions["launcher"]> {
+  if (typeof v === "boolean") return ok(v);
+  if (isRec(v) && isNonEmpty(v.selector)) return ok({ selector: v.selector });
+  if (isRec(v) && isDomElement(v.element)) return ok({ element: v.element });
+  return bad("launcher");
+}
+
 function parseDisplayOptions(
   v: Record<string, unknown>,
   out: RuntimeInitOptions,
@@ -189,14 +243,19 @@ function parseDisplayOptions(
   const errRes = parseStringsAndScopes(v, out) ?? parseEnumOptions(v, out);
   if (errRes) return errRes;
   if (v.container !== undefined) {
-    if (!isNonEmpty(v.container)) return bad("container");
+    if (!isNonEmpty(v.container) && !isDomElement(v.container))
+      return bad("container");
     out.container = v.container;
   }
   if (v.launcher !== undefined) {
-    if (typeof v.launcher === "boolean") out.launcher = v.launcher;
-    else if (isRec(v.launcher) && isNonEmpty(v.launcher.selector))
-      out.launcher = { selector: v.launcher.selector };
-    else return bad("launcher");
+    const r = parseLauncherOption(v.launcher);
+    if (!r.success) return r;
+    out.launcher = r.data;
+  }
+  if (v.tabs !== undefined) {
+    const r = parseTabsOption(v.tabs);
+    if (!r.success) return r;
+    out.tabs = r.data;
   }
   if (v.theme !== undefined) {
     const r = parseTheme(v.theme);

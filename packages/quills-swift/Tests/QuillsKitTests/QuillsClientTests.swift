@@ -239,6 +239,129 @@ final class QuillsClientTests: XCTestCase {
       configuration.sdkScriptURL.absoluteString,
       "https://projects.example.test/api/quills-public/acme/widget/sdk.js")
   }
+
+  func testSupportAgentConversationsHandoffKbAskPresenceAndSignOutRevocation() async throws {
+    let mock = MockTransport()
+    mock.on("POST /widget/identify", json: ["sessionToken": "sess-1", "principalId": "p", "user": ada])
+    let msgJson: [String: Any] = [
+      "id": "conversation_msg_1",
+      "conversationId": "conversation_1",
+      "fromVisitor": true,
+      "senderType": "visitor",
+      "author": ["name": "Ada", "avatarUrl": NSNull()],
+      "content": "How do I reset SSO?",
+      "embeds": [] as [Any],
+      "attachments": [] as [Any],
+      "createdAt": "2026-12-05T09:00:00Z",
+      "editedAt": NSNull(),
+      "fromAssistant": false,
+      "feedbackCard": NSNull(),
+      "citations": [] as [Any],
+    ]
+    let convJson: [String: Any] = [
+      "id": "conversation_1",
+      "status": "open",
+      "customerStatus": "in_progress",
+      "isReadOnly": false,
+      "subject": "How do I reset SSO?",
+      "preview": "How do I reset SSO?",
+      "lastMessageAt": "2026-12-05T09:00:00Z",
+      "createdAt": "2026-12-05T09:00:00Z",
+      "updatedAt": "2026-12-05T09:00:00Z",
+      "solutionOfferedAt": NSNull(),
+      "unreadCount": 0,
+      "csatRating": NSNull(),
+      "csatSubmittedAt": NSNull(),
+    ]
+    let handoffMsg: [String: Any] = [
+      "id": "conversation_msg_2",
+      "conversationId": "conversation_1",
+      "fromVisitor": false,
+      "senderType": "agent",
+      "author": NSNull(),
+      "content": "I've connected you with our team.",
+      "embeds": [] as [Any],
+      "attachments": [] as [Any],
+      "createdAt": "2026-12-05T09:00:05Z",
+      "editedAt": NSNull(),
+      "fromAssistant": true,
+      "feedbackCard": NSNull(),
+      "citations": [] as [Any],
+    ]
+    mock.on(
+      "POST /widget/conversations",
+      json: ["message": msgJson, "conversation": convJson, "replayed": false])
+    mock.on("GET /widget/conversations", json: ["items": [convJson], "nextCursor": NSNull()])
+    mock.on(
+      "POST /widget/conversations/conversation_1/handoff",
+      json: ["handedOff": true, "message": handoffMsg])
+    mock.on(
+      "POST /widget/kb-ask",
+      json: [
+        "id": "7c1e4b2a-3d5f-4a6b-9c8d-0e1f2a3b4c5d",
+        "kind": "kb_ask",
+        "status": "succeeded",
+        "output": [
+          "text": "Open Settings > SSO.",
+          "citations": [["type": "article", "id": "article_1", "title": "SSO Setup"]],
+        ],
+        "error": NSNull(),
+        "createdAt": "2026-12-05T09:00:00Z",
+        "finishedAt": "2026-12-05T09:00:01Z",
+      ])
+    mock.on("GET /widget/presence", json: ["agentsOnline": true, "withinOfficeHours": true])
+    mock.on("DELETE /widget/session", json: ["revoked": true])
+
+    let client = QuillsClient(
+      configuration: configuration, identityToken: { "signed-jwt" }, transport: mock)
+
+    let started = try await client.startConversation(
+      content: "How do I reset SSO?", metadata: ["screen": "login"])
+    XCTAssertEqual(started.conversation.id, "conversation_1")
+    XCTAssertEqual(started.replayed, false)
+
+    let list = try await client.conversations()
+    XCTAssertEqual(list.items.map(\.id), ["conversation_1"])
+
+    let handed = try await client.handoffConversation(conversationId: "conversation_1")
+    XCTAssertTrue(handed.handedOff)
+    XCTAssertTrue(handed.message.fromAssistant)
+
+    let kb = try await client.askHelpCenter(question: "How do I configure SSO?")
+    XCTAssertEqual(kb.output?.text, "Open Settings > SSO.")
+    XCTAssertEqual(kb.output?.citations.first?.title, "SSO Setup")
+
+    let presence = try await client.teamPresence()
+    XCTAssertTrue(presence.agentsOnline)
+
+    await client.signOut()
+    XCTAssertEqual(mock.calls("DELETE /widget/session").count, 1)
+  }
+
+  func testSolvesProofOfWorkChallengeTransparently() async throws {
+    let mock = MockTransport()
+    mock.on(
+      "POST /widget/anonymous-session", status: 403,
+      json: ["code": "CHALLENGE_REQUIRED", "provider": "pow", "message": "Challenge required"])
+    mock.on(
+      "POST /widget/anonymous-session",
+      json: ["sessionToken": "anon-after-pow", "principalId": "p"])
+    mock.on(
+      "POST /widget/challenge",
+      json: ["provider": "pow", "token": "ws.ip.4.9999999999.salt.sig", "difficulty": 4])
+    mock.on("GET /widget/unread", json: ["unreadCount": 2])
+
+    let client = QuillsClient(configuration: configuration, transport: mock)
+    let count = try await client.unreadCount()
+    XCTAssertEqual(count, 2)
+    let anonCalls = mock.calls("POST /widget/anonymous-session")
+    XCTAssertEqual(anonCalls.count, 2)
+    XCTAssertEqual(anonCalls[1].value(forHTTPHeaderField: "x-quills-challenge-provider"), "pow")
+    XCTAssertEqual(
+      anonCalls[1].value(forHTTPHeaderField: "x-quills-challenge-token"),
+      "ws.ip.4.9999999999.salt.sig")
+    XCTAssertNotNil(anonCalls[1].value(forHTTPHeaderField: "x-quills-challenge-nonce"))
+  }
 }
 
 /// A value shared with a @Sendable closure in tests.

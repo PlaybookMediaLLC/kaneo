@@ -9,6 +9,9 @@ import type {
   OpenOptions,
   DestroyOptions,
   WidgetUser,
+  WidgetViewName,
+  WidgetTabKey,
+  WidgetMode,
   EventName,
   EventMap,
   EventHandler,
@@ -26,6 +29,9 @@ export type {
   OpenOptions,
   DestroyOptions,
   WidgetUser,
+  WidgetViewName,
+  WidgetTabKey,
+  WidgetMode,
   EventName,
   EventMap,
   EventHandler,
@@ -100,6 +106,14 @@ export const Quills = {
   },
   metadata(patch: Record<string, string | null>): void {
     sdk.dispatch("metadata", patch);
+  },
+  /** Update the current SPA route pathname/URL for support context (e.g. Next.js router.push). */
+  setPageContext(context: { pathname?: string; url?: string } | null): void {
+    sdk.dispatch("setPageContext", context);
+  },
+  /** Override external link navigation (for Tauri, Electron, Wails, or Capacitor shells). */
+  setNavigateHandler(handler: ((url: string) => void) | null): void {
+    sdk.dispatch("setNavigateHandler", handler);
   },
   /** Allow or stop host-page visitor analytics; `false` also removes the stored device id. */
   tracking(enabled: boolean): void {

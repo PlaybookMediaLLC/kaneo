@@ -79,7 +79,64 @@ export const DEFAULT_RATE_LIMITS: WidgetRateLimits = {
   workspaceConversationsPer10m: 200,
 };
 
-/** Normalizes an allowed origin pattern (e.g. `https://app.acme.com` or `https://*.acme.com`). */
+const FORBIDDEN_CUSTOM_SCHEMES = new Set([
+  "javascript",
+  "data",
+  "blob",
+  "file",
+  "about",
+  "vbscript",
+  "filesystem",
+  "ws",
+  "wss",
+  "ftp",
+  "mailto",
+  "tel",
+]);
+
+const CUSTOM_ORIGIN_PATTERN =
+  /^([a-z][a-z0-9+.-]{1,31}):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?$/;
+
+function normalizeCustomOrigin(trimmed: string): string | null {
+  const match = CUSTOM_ORIGIN_PATTERN.exec(trimmed);
+  if (!match) return null;
+  const [, proto, host, port] = match;
+  if (!proto || !host || FORBIDDEN_CUSTOM_SCHEMES.has(proto)) return null;
+  if (port) {
+    const portNum = Number(port);
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535)
+      return null;
+    return `${proto}://${host}:${portNum}`;
+  }
+  return `${proto}://${host}`;
+}
+
+function extractRequestOrigin(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.toLowerCase() === "null") return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+        return null;
+      return parsed.origin.toLowerCase();
+    } catch {
+      return null;
+    }
+  }
+  // Custom app scheme (e.g. tauri://localhost/page): extract scheme://host[:port] before path/query/hash.
+  const match =
+    /^([a-z][a-z0-9+.-]{1,31}:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d{1,5})?)(?:[/?#].*)?$/.exec(
+      trimmed.toLowerCase(),
+    );
+  return match?.[1] ? normalizeCustomOrigin(match[1]) : null;
+}
+
+/**
+ * Normalizes an allowed origin pattern: `http(s)` origins (`https://app.acme.com`),
+ * `http(s)` subdomain wildcards (`https://*.acme.com`), or exact desktop/mobile app
+ * scheme origins (`tauri://localhost`, `capacitor://localhost`, `app://localhost`).
+ */
 export function normalizeOriginPattern(raw: string): string | null {
   const trimmed = raw.trim().toLowerCase().replace(/\/+$/, "");
   if (!trimmed || trimmed.length > 253) return null;
@@ -101,15 +158,18 @@ export function normalizeOriginPattern(raw: string): string | null {
     }
     return `${proto}://*.${host}${normalizedPort}`;
   }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+  if (/^https?:\/\//.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+        return null;
+      if (parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
+      return parsed.origin.toLowerCase();
+    } catch {
       return null;
-    if (parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
-    return parsed.origin.toLowerCase();
-  } catch {
-    return null;
+    }
   }
+  return normalizeCustomOrigin(trimmed);
 }
 
 /** Whether a request Origin or Referer matches the workspace's widget allowedOrigins list. */
@@ -123,37 +183,36 @@ export function isOriginAllowed(
   if (originHeader && originHeader.trim().toLowerCase() === "null") {
     return false;
   }
-  let candidate: string | null = null;
-  if (originHeader) {
-    try {
-      candidate = new URL(originHeader).origin.toLowerCase();
-    } catch {
-      return false;
-    }
-  } else if (refererHeader) {
-    try {
-      candidate = new URL(refererHeader).origin.toLowerCase();
-    } catch {
-      return false;
-    }
-  }
+  const candidate = originHeader
+    ? extractRequestOrigin(originHeader)
+    : refererHeader
+      ? extractRequestOrigin(refererHeader)
+      : null;
+  if (originHeader && !candidate) return false;
+  if (!originHeader && refererHeader && !candidate) return false;
   // Same-origin or server-to-server requests without Origin/Referer remain allowed when no origin header is sent.
   if (!candidate) return true;
   // Hosted widget iframe calls come from Kaneo's own origin; framing is restricted by frame-ancestors CSP.
   if (selfOrigin && candidate === selfOrigin.toLowerCase()) return true;
-  let parsed: URL;
-  try {
-    parsed = new URL(candidate);
-  } catch {
-    return false;
+  const isHttp = /^https?:\/\//.test(candidate);
+  let candProto = "";
+  let candHost = "";
+  let candPort = "";
+  if (isHttp) {
+    try {
+      const parsed = new URL(candidate);
+      candProto = parsed.protocol.slice(0, -1);
+      candHost = parsed.hostname.toLowerCase();
+      candPort = parsed.port;
+    } catch {
+      return false;
+    }
   }
-  const candProto = parsed.protocol.slice(0, -1);
-  const candHost = parsed.hostname.toLowerCase();
-  const candPort = parsed.port;
   for (const rawPattern of allowedOrigins) {
     const pattern = normalizeOriginPattern(rawPattern);
     if (!pattern) continue;
     if (pattern === candidate) return true;
+    if (!isHttp) continue;
     const wildcard = /^(https?):\/\/\*\.([a-z0-9.-]+)(?::(\d+))?$/.exec(
       pattern,
     );
@@ -701,6 +760,7 @@ export async function enforceWidgetAntiSpam(
     throwChallengeError("CHALLENGE_INVALID", "turnstile");
   }
   const allowedHostnames = cfg.allowedOrigins
+    .filter((origin) => /^https?:\/\//i.test(origin))
     .map((origin) => {
       try {
         const isWildcard = /^https?:\/\/\*\./i.test(origin);

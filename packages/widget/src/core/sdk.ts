@@ -38,6 +38,8 @@ import {
 import type { EventMap } from "./protocol.js";
 import { launcherCopy } from "./launcher-copy.js";
 
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
+
 export type WidgetState = EventMap["statechange"];
 export type IdentifyResult = {
   success: boolean;
@@ -58,12 +60,17 @@ type Command =
   | "hideLauncher"
   | "destroy"
   | "metadata"
+  | "setPageContext"
+  | "setNavigateHandler"
   | "tracking"
   | "on"
   | "off"
   | "toggle"
   | "setTheme"
   | "setLocale";
+
+const hasDom = () =>
+  typeof window !== "undefined" && typeof document !== "undefined";
 
 export interface SDK {
   dispatch(command: Command, arg1?: unknown, arg2?: unknown): unknown;
@@ -129,6 +136,8 @@ export function createSDK(): SDK {
   let loadTimer: number | null = null;
   let loadErrorCb: ((error: { code: string; message: string }) => void) | null =
     null;
+  let navigateHandler: ((url: string) => void) | null = null;
+  let customPageUrl: string | null = null;
   let fallbackLink: HTMLAnchorElement | null = null;
   let metadata: Record<string, string> | null = null;
   // `pendingIdentify` can be an Identity, `{anonymous: true}`, or `null` (logout).
@@ -231,15 +240,22 @@ export function createSDK(): SDK {
    * the fragment stay out: they can hold tokens.
    */
   function sendContext(): void {
-    if (!ready || !bridge) return;
+    if (!ready || !bridge || !hasDom()) return;
     const { protocol, origin, pathname } = window.location;
     const share = config?.pageUrl ?? "path";
+    const resolvedPageUrl =
+      share === "none"
+        ? undefined
+        : customPageUrl
+          ? customPageUrl
+          : /^https?:$/.test(protocol)
+            ? share === "origin"
+              ? origin
+              : origin + pathname
+            : undefined;
     bridge.send("quackback:metadata", {
       ...metadata,
-      ...(/^https?:$/.test(protocol) &&
-        share !== "none" && {
-          pageUrl: share === "origin" ? origin : origin + pathname,
-        }),
+      ...(resolvedPageUrl && { pageUrl: resolvedPageUrl }),
     });
   }
 
@@ -371,9 +387,13 @@ export function createSDK(): SDK {
       }
       case "quackback:navigate": {
         if (isSafeHttpUrl(msg.url)) {
-          // noopener: prevent tabnabbing via window.opener on the new tab.
-          // noreferrer: avoid leaking the host page URL to third parties.
-          window.open(msg.url, "_blank", "noopener,noreferrer");
+          if (navigateHandler) {
+            navigateHandler(msg.url);
+          } else {
+            // noopener: prevent tabnabbing via window.opener on the new tab.
+            // noreferrer: avoid leaking the host page URL to third parties.
+            window.open(msg.url, "_blank", "noopener,noreferrer");
+          }
         }
         break;
       }
@@ -413,11 +433,16 @@ export function createSDK(): SDK {
     cancelPreload = null;
   }
 
+  function resolveElement(ref: string | Element): Element | null {
+    if (typeof ref !== "string") return ref;
+    return queryEl(ref);
+  }
+
   function ensurePanel(): PanelHandle {
     if (panel) return panel;
     cancelPanelPreload();
     const container = config!.container
-      ? (document.querySelector(config!.container) ?? undefined)
+      ? (resolveElement(config!.container) ?? undefined)
       : undefined;
     const base = baseFor();
     const createdPanel = createPanel({
@@ -426,6 +451,9 @@ export function createSDK(): SDK {
       defaultBoard: config!.defaultBoard,
       allowedBoards: config!.allowedBoards,
       changelogCategories: config!.changelogCategories,
+      mode: config!.mode,
+      initialView: config!.initialView,
+      tabs: config!.tabs,
       container,
       // The open panel covers the launcher; closing belongs inside the iframe. Inline has neither.
       showCloseButton: !container,
@@ -658,6 +686,24 @@ export function createSDK(): SDK {
       });
   }
 
+  function bindCustomLauncher(
+    target: { selector: string } | { element: Element },
+  ): void {
+    const el = "element" in target ? target.element : queryEl(target.selector);
+    if (!el) {
+      fail(
+        "LAUNCHER_NOT_FOUND",
+        `No element matches ${"selector" in target ? target.selector : "element"}`,
+      );
+      return;
+    }
+    const onClick = () => dispatch("toggle");
+    el.addEventListener("click", onClick);
+    if (unreadCount > 0)
+      el.setAttribute("data-quills-unread", String(unreadCount));
+    bound = { el, onClick };
+  }
+
   function createLauncherIfNeeded(): LauncherHandle | null {
     if (
       launcher ||
@@ -669,19 +715,7 @@ export function createSDK(): SDK {
       return launcher;
     if (typeof config.launcher === "object") {
       // The host's own element opens the widget, with the unread count as a data attribute.
-      const el = queryEl(config.launcher.selector);
-      if (!el) {
-        fail(
-          "LAUNCHER_NOT_FOUND",
-          `No element matches ${config.launcher.selector}`,
-        );
-        return null;
-      }
-      const onClick = () => dispatch("toggle");
-      el.addEventListener("click", onClick);
-      if (unreadCount > 0)
-        el.setAttribute("data-quills-unread", String(unreadCount));
-      bound = { el, onClick };
+      bindCustomLauncher(config.launcher);
       return null;
     }
     const gen = initGeneration;
@@ -697,16 +731,40 @@ export function createSDK(): SDK {
     return launcher;
   }
 
+  const SSR_SAFE = new Set<Command>([
+    "on",
+    "off",
+    "metadata",
+    "setPageContext",
+    "setNavigateHandler",
+  ]);
+
   function dispatch(cmd: Command, a?: unknown, b?: unknown): unknown {
+    if (
+      process.env.QUILLS_BROWSER_IIFE !== "true" &&
+      !hasDom() &&
+      !SSR_SAFE.has(cmd)
+    ) {
+      if (cmd === "identify")
+        return Promise.resolve({ success: false, user: null, error: "SSR" });
+      if (
+        cmd === "logout" ||
+        (cmd === "destroy" &&
+          (a as { clearConversationData?: unknown } | undefined)
+            ?.clearConversationData === true)
+      )
+        return Promise.resolve();
+      return;
+    }
     switch (cmd) {
       case "init": {
         const next = initOptionsSchema.parse(a);
-        if (next.container && !queryEl(next.container))
+        if (next.container && !resolveElement(next.container))
           return fail(
             "CONTAINER_NOT_FOUND",
-            `No element matches ${next.container}`,
+            `No element matches ${String(next.container)}`,
           );
-        if (typeof next.launcher === "object") {
+        if (typeof next.launcher === "object" && "selector" in next.launcher) {
           try {
             document.querySelector(next.launcher.selector);
           } catch {
@@ -736,6 +794,14 @@ export function createSDK(): SDK {
                 }
               ).onLoadError
             : null;
+        if (
+          a &&
+          typeof a === "object" &&
+          typeof (a as { onNavigate?: unknown }).onNavigate === "function"
+        ) {
+          navigateHandler = (a as { onNavigate: (url: string) => void })
+            .onNavigate;
+        }
         if (next.theme !== undefined) hostTheme = next.theme;
         announcedOpen = false;
         // Only an explicit option changes the host's choice, so a withdrawal
@@ -903,6 +969,29 @@ export function createSDK(): SDK {
         sendContext();
         return;
       }
+      case "setPageContext": {
+        const ctx = a as { pathname?: string; url?: string } | null | undefined;
+        customPageUrl = !ctx
+          ? null
+          : typeof ctx.url === "string" && isSafeHttpUrl(ctx.url)
+            ? ((u) => u.origin + u.pathname)(new URL(ctx.url))
+            : typeof ctx.pathname === "string" && hasDom()
+              ? ((p) =>
+                  /^https?:$/.test(window.location.protocol)
+                    ? window.location.origin + p
+                    : p)(
+                  (ctx.pathname.startsWith("/") ? "" : "/") +
+                    ctx.pathname.split(/[?#]/)[0],
+                )
+              : customPageUrl;
+        sendContext();
+        return;
+      }
+      case "setNavigateHandler": {
+        navigateHandler =
+          typeof a === "function" ? (a as (url: string) => void) : null;
+        return;
+      }
       case "tracking":
         hostTracking = a === true;
         if (hostTracking) startTracking();
@@ -936,6 +1025,8 @@ export function createSDK(): SDK {
         revealTimer = null;
         clearLoadFallback();
         loadErrorCb = null;
+        navigateHandler = null;
+        customPageUrl = null;
         cancelPanelPreload();
         const oldBridge = bridge;
         const wasReady = ready;

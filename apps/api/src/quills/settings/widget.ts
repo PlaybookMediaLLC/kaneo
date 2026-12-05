@@ -222,11 +222,11 @@ const originPatternSchema = z
   .max(253)
   .refine(
     (v) => normalizeOriginPattern(v) !== null,
-    "Must be an http(s) origin such as https://app.example.com or https://*.example.com",
+    "Must be an http(s) origin (https://app.example.com, https://*.example.com) or a desktop/mobile app origin (tauri://localhost, capacitor://localhost)",
   )
   .openapi({
     description:
-      "An http(s) origin, or a wildcard origin for every subdomain, with no path",
+      "An http(s) origin, a wildcard http(s) subdomain origin, or an exact desktop/mobile custom app origin (such as tauri://localhost or capacitor://localhost), with no path",
     example: "https://*.example.com",
   });
 
