@@ -1,0 +1,391 @@
+{
+	"version": 1,
+	"invariants": [
+		{
+			"id": "INV-01",
+			"title": "Unauthenticated and unauthorized callers cannot access protected resources",
+			"description": "Every authenticated Kaneo and Quills endpoint enforces session/API-key verification and explicit permission checks on the server regardless of UI controls.",
+			"severity": "critical",
+			"enforcementLayers": ["middleware", "domain", "static"],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-02-api-keys-and-oauth",
+				"GP-03-workspace-membership-rbac",
+				"GP-09-instance-admin-audit-webhooks",
+				"GP-13-quills-portal-widget-public"
+			],
+			"positiveTests": [
+				"tests/api-integration/authorization-boundaries.test.ts",
+				"tests/verification/adversarial-security.test.ts"
+			],
+			"negativeTests": [
+				"tests/api-integration/authorization-boundaries.test.ts",
+				"tests/verification/adversarial-security.test.ts"
+			],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"adrs": ["ADR-005"]
+		},
+		{
+			"id": "INV-02",
+			"title": "Strict workspace tenant isolation across reads, writes, search, links, and realtime",
+			"description": "A member of workspace A cannot read, mutate, search, link, probe, or receive WebSocket events for workspace B's projects, tasks, labels, shares, or Quills records.",
+			"severity": "critical",
+			"enforcementLayers": ["middleware", "domain", "database", "static"],
+			"goldenPaths": [
+				"GP-03-workspace-membership-rbac",
+				"GP-04-projects-and-columns",
+				"GP-05-tasks-board-lifecycle",
+				"GP-06-collaboration-comments-labels-relations",
+				"GP-07-search-notifications-realtime",
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links"
+			],
+			"positiveTests": [
+				"tests/api-integration/tenant-resource-boundaries.test.ts",
+				"tests/e2e/workspace-isolation-e2e.test.mjs"
+			],
+			"negativeTests": [
+				"tests/api-integration/tenant-resource-boundaries.test.ts",
+				"tests/verification/incident-regressions.test.ts",
+				"tests/e2e/workspace-isolation-e2e.test.mjs"
+			],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"adrs": ["ADR-002", "ADR-005"]
+		},
+		{
+			"id": "INV-03",
+			"title": "Cross-workspace project move detaches source-workspace grants and task shares",
+			"description": "Moving a project to another workspace removes source workspace project grants, notification project rules, and task shares; shared-task WebSocket fan-out verifies current workspace membership.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-04-projects-and-columns",
+				"GP-05-tasks-board-lifecycle",
+				"GP-07-search-notifications-realtime"
+			],
+			"positiveTests": ["tests/verification/incident-regressions.test.ts"],
+			"negativeTests": ["tests/verification/incident-regressions.test.ts"],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"adrs": ["ADR-003", "ADR-005"]
+		},
+		{
+			"id": "INV-04",
+			"title": "Task numbering uniqueness and pending label deletion integrity",
+			"description": "Task numbers within a project are strictly unique and atomically allocated; a label undergoing pending deletion cannot be re-assigned to tasks until its outbox drains.",
+			"severity": "high",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-05-tasks-board-lifecycle",
+				"GP-06-collaboration-comments-labels-relations"
+			],
+			"positiveTests": [
+				"tests/api-integration/label-deletion-bounds.test.ts",
+				"tests/verification/spec-conformance.test.ts"
+			],
+			"negativeTests": [
+				"tests/api-integration/label-deletion-bounds.test.ts",
+				"tests/verification/spec-conformance.test.ts"
+			],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"adrs": ["ADR-003", "ADR-006"]
+		},
+		{
+			"id": "INV-05",
+			"title": "Billing subscription state integrity, webhook idempotency, and billable seat accuracy",
+			"description": "Stale subscription webhooks never overwrite newer active subscriptions; duplicate webhook event IDs are idempotent; duplicate checkouts are blocked for active/trialing/past_due/scheduled_cancel states; active subscriptions block workspace deletion; seat counts exclude FREE_SEAT_ROLES consistently.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
+			"positiveTests": [
+				"tests/api/billing/subscription-state.test.ts",
+				"tests/api/billing/entitlement.test.ts",
+				"tests/api-integration/billing-webhook.test.ts",
+				"tests/verification/spec-conformance.test.ts"
+			],
+			"negativeTests": [
+				"tests/api-integration/billing-delete-guard.test.ts",
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/billing-subscription.tla"],
+			"adrs": ["ADR-001", "ADR-003", "ADR-006"]
+		},
+		{
+			"id": "INV-06",
+			"title": "At least one active unbanned instance administrator remains after bootstrap",
+			"description": "Demoting, deactivating, or deleting an administrator is serialized via advisory lock and rejected if no other unbanned administrator remains.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-08-billing-subscriptions-entitlements",
+				"GP-09-instance-admin-audit-webhooks"
+			],
+			"positiveTests": [
+				"tests/api-integration/admin-role.test.ts",
+				"tests/verification/spec-conformance.test.ts"
+			],
+			"negativeTests": [
+				"tests/api-integration/admin-user-account-guards.test.ts",
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"adrs": ["ADR-003", "ADR-005", "ADR-006"]
+		},
+		{
+			"id": "INV-07",
+			"title": "Banned or deactivated users lose all HTTP, API-key, and WebSocket access",
+			"description": "Deactivating a user terminates all sessions and revokes all user WebSocket connections (including API-key sockets); banned users cannot authenticate via API keys.",
+			"severity": "critical",
+			"enforcementLayers": ["middleware", "domain"],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-02-api-keys-and-oauth",
+				"GP-09-instance-admin-audit-webhooks"
+			],
+			"positiveTests": ["tests/api-integration/api-key-banned-user.test.ts"],
+			"negativeTests": [
+				"tests/api-integration/api-key-banned-user.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"adrs": ["ADR-005"]
+		},
+		{
+			"id": "INV-08",
+			"title": "Workspace ownership transfer preserves a single eligible active owner",
+			"description": "At most one pending ownership transfer exists per workspace; confirmation re-validates initiator ownership and recipient active non-banned non-limited eligibility inside a locked transaction.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": ["GP-03-workspace-membership-rbac"],
+			"positiveTests": [
+				"tests/e2e/m6-transfer-and-audit.test.mjs",
+				"tests/verification/spec-conformance.test.ts"
+			],
+			"negativeTests": ["tests/verification/spec-conformance.test.ts"],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"adrs": ["ADR-003", "ADR-005", "ADR-006"]
+		},
+		{
+			"id": "INV-09",
+			"title": "Quills schema queries run exclusively under forced PostgreSQL RLS",
+			"description": "All Quills feature queries execute through quills_runtime with transaction-scoped quills.workspace_id; route modules cannot invoke withQuillsSystemWorkspace or privileged SET ROLE/RLS SQL.",
+			"severity": "critical",
+			"enforcementLayers": ["database", "middleware", "static"],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links",
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-13-quills-portal-widget-public",
+				"GP-16-database-migrations-integrity"
+			],
+			"positiveTests": [
+				"apps/api/src/database/quills/integration.test.ts",
+				"apps/api/src/quills/framework/boundaries.test.ts"
+			],
+			"negativeTests": [
+				"apps/api/src/quills/test/query-performance.test.ts",
+				"scripts/guardrails/guardrails.test.mjs",
+				"scripts/verification/arch-and-impact.test.mjs"
+			],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"adrs": ["ADR-002", "ADR-005", "ADR-007"]
+		},
+		{
+			"id": "INV-10",
+			"title": "Quills domain mutations record audit and outbox atomically in one transaction",
+			"description": "recordQuillsChange writes domain changes, append-only audit_log, events, and job_queue in the same scoped transaction so failed writes never emit orphan external effects.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-12-quills-releases-privacy-transfer"
+			],
+			"positiveTests": ["apps/api/src/database/quills/completion.test.ts"],
+			"negativeTests": ["apps/api/src/database/quills/completion.test.ts"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"adrs": ["ADR-006"]
+		},
+		{
+			"id": "INV-11",
+			"title": "Background worker leases and external deliveries are fenced and idempotent",
+			"description": "Expired worker leases cannot complete jobs or double-commit external side effects; storage cleanup respects active verification leases and live references across both S3 and local drivers.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-14-forge-integrations-webhooks-sync",
+				"GP-15-imports-storage-scheduler-plugins"
+			],
+			"positiveTests": [
+				"tests/api-integration/project-storage-cleanup.test.ts",
+				"tests/verification/spec-conformance.test.ts",
+				"tests/verification/concurrency-and-resilience.test.ts"
+			],
+			"negativeTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/verification/concurrency-and-resilience.test.ts"
+			],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"adrs": ["ADR-006"]
+		},
+		{
+			"id": "INV-12",
+			"title": "Canonical input validation rejects calendar rollovers, non-finite numbers, and malformed dates",
+			"description": "All task query filters, task date parsers, and custom field mutations use canonical strict ISO date validation and finite numeric checks so invalid inputs fail with 400 rather than silently rolling over or crashing with 500.",
+			"severity": "high",
+			"enforcementLayers": ["domain", "static"],
+			"goldenPaths": [
+				"GP-05-tasks-board-lifecycle",
+				"GP-06-collaboration-comments-labels-relations",
+				"GP-08-billing-subscriptions-entitlements"
+			],
+			"positiveTests": ["tests/verification/property-and-boundary.test.ts"],
+			"negativeTests": [
+				"tests/verification/property-and-boundary.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/billing-subscription.tla"],
+			"adrs": ["ADR-001", "ADR-003"]
+		},
+		{
+			"id": "INV-13",
+			"title": "Session-only boundaries, invitation validity, and portal-only account isolation",
+			"description": "User avatar mutations require interactive sessions; rejected/non-pending invitations are reported invalid; portal-only token sign-in rejects any multi-role instance admin.",
+			"severity": "high",
+			"enforcementLayers": ["middleware", "domain"],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-02-api-keys-and-oauth",
+				"GP-03-workspace-membership-rbac",
+				"GP-07-search-notifications-realtime",
+				"GP-13-quills-portal-widget-public"
+			],
+			"positiveTests": ["tests/verification/adversarial-security.test.ts"],
+			"negativeTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"adrs": ["ADR-005"]
+		},
+		{
+			"id": "INV-14",
+			"title": "Consistent Quills board visibility and non-starving GDPR retention sweeps",
+			"description": "A Quills board linked to projects is visible iff the caller can open at least one linked project across both legacy postLink and unified work-item links; retention anonymization never starves on already-tombstoned rows.",
+			"severity": "high",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": [
+				"GP-11-quills-feedback-support-links",
+				"GP-12-quills-releases-privacy-transfer"
+			],
+			"positiveTests": [
+				"apps/api/src/quills/links/work-item-links.test.ts",
+				"apps/api/src/quills/privacy/privacy.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"negativeTests": ["tests/verification/incident-regressions.test.ts"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"adrs": ["ADR-001", "ADR-005"]
+		},
+		{
+			"id": "INV-15",
+			"title": "Bounded queries, escaped search patterns, and performance budgets hold on hot paths",
+			"description": "Hot queries have verified PostgreSQL indexes, no unexpected Seq Scans, O(1) query counts, escaped LIKE wildcards, and bounded payload sizes.",
+			"severity": "high",
+			"enforcementLayers": ["domain", "database", "static"],
+			"goldenPaths": [
+				"GP-04-projects-and-columns",
+				"GP-05-tasks-board-lifecycle",
+				"GP-07-search-notifications-realtime",
+				"GP-16-database-migrations-integrity"
+			],
+			"positiveTests": [
+				"tests/api-perf/query-performance.test.ts",
+				"tests/api-perf/api-latency-budget.test.ts",
+				"tests/e2e/frontend-speed.test.mjs"
+			],
+			"negativeTests": [
+				"scripts/guardrails/guardrails.test.mjs",
+				"tests/verification/adversarial-security.test.ts"
+			],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"adrs": ["ADR-003", "ADR-007"]
+		},
+		{
+			"id": "INV-16",
+			"title": "Outbound SSRF defense, redirect credential safety, and strict webhook HMAC verification",
+			"description": "Outbound HTTP requests block private, loopback, link-local, multicast, reserved, and dual-stack private IPv4/IPv6 targets; HTTP->HTTPS redirects strip credentials on non-default ports; webhook HMAC verifiers reject trailing garbage.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "static"],
+			"goldenPaths": [
+				"GP-14-forge-integrations-webhooks-sync",
+				"GP-15-imports-storage-scheduler-plugins"
+			],
+			"positiveTests": [
+				"tests/api/utils/assert-public-destination.test.ts",
+				"apps/api/src/import/destination-lookup.test.ts",
+				"apps/api/src/import/guarded-fetch.test.ts"
+			],
+			"negativeTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/verification/property-and-boundary.test.ts",
+				"tests/verification/incident-regressions.test.ts"
+			],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"adrs": ["ADR-009"]
+		},
+		{
+			"id": "INV-17",
+			"title": "Zero hardcoded fallback secrets and safe local storage boundaries",
+			"description": "Signing and encryption keys resolve exclusively through canonical auth-secret helpers supporting *_FILE secrets and fail closed outside test mode; local storage enforces jail paths and Content-Length limits.",
+			"severity": "critical",
+			"enforcementLayers": ["domain", "static"],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-09-instance-admin-audit-webhooks",
+				"GP-15-imports-storage-scheduler-plugins"
+			],
+			"positiveTests": [
+				"apps/api/src/storage/self-hosting.test.ts",
+				"apps/api/src/utils/unified-identity-rbac.test.ts"
+			],
+			"negativeTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/verification/incident-regressions.test.ts",
+				"scripts/verification/arch-and-impact.test.mjs"
+			],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"adrs": ["ADR-001", "ADR-009"]
+		},
+		{
+			"id": "INV-18",
+			"title": "Migration history immutability, expand-only safety, and verification infrastructure integrity",
+			"description": "Applied Drizzle migrations cannot be modified or deleted; new migrations cannot drop columns/policies or disable RLS; verification scripts, registries, budgets, tests, and AGENTS.md cannot be silently weakened.",
+			"severity": "critical",
+			"enforcementLayers": ["static", "database"],
+			"goldenPaths": [
+				"GP-06-collaboration-comments-labels-relations",
+				"GP-16-database-migrations-integrity"
+			],
+			"positiveTests": [
+				"scripts/guardrails/guardrails.test.mjs",
+				"scripts/verification/integrity-and-mutation.test.mjs"
+			],
+			"negativeTests": [
+				"scripts/guardrails/guardrails.test.mjs",
+				"scripts/verification/integrity-and-mutation.test.mjs"
+			],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"adrs": ["ADR-007", "ADR-008"]
+		}
+	]
+}

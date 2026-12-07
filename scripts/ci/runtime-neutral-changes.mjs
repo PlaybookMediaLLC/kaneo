@@ -12,6 +12,7 @@ export function isRuntimeNeutralPath(path) {
   if (path.split("/").some((segment) => segment.startsWith("."))) return false;
   if (configName.test(path) && path !== "apps/site/constants/sponsors.json")
     return false;
+  if (path.startsWith("docs/adr/")) return false;
   return (
     path === "README.md" || /^(docs|apps\/docs|apps\/site)\/[^/].*$/.test(path)
   );

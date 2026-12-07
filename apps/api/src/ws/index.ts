@@ -1236,6 +1236,13 @@ async function fanoutSharedTaskUpdate(
       workspaceId: taskShareTable.workspaceId,
     })
     .from(taskShareTable)
+    .innerJoin(
+      workspaceUserTable,
+      and(
+        eq(workspaceUserTable.workspaceId, taskShareTable.workspaceId),
+        eq(workspaceUserTable.userId, taskShareTable.userId),
+      ),
+    )
     .where(eq(taskShareTable.taskId, taskId));
   for (const share of shares) {
     broadcastToUser(share.userId, {

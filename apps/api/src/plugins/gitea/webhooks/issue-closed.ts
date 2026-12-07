@@ -28,7 +28,7 @@ import {
 import {
   OUTBOUND_STATE_ECHO_WINDOW_MS,
   parseIssueUpdatedAtMs,
-} from "../utils/outbound-echo";
+} from "../../sync/outbound-echo";
 import { resolveTargetStatus } from "../utils/resolve-column";
 import { baseUrlFromRepositoryHtmlUrl } from "../utils/webhook-repo";
 

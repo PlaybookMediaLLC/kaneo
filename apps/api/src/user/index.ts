@@ -53,6 +53,7 @@ const uploadAvatarRoute = createRoute({
     MAX_AVATAR_BYTES / 1024,
   )}KB) for the current user and returns its public URL. Replaces any existing avatar and issues it a new ID, so the old URL stops working. The user's \`image\` is not changed by this request. Refused when the custom OAuth/OIDC provider manages the profile picture.`,
   middleware: [
+    requireUserSession,
     requireUnmanagedAvatar,
     boundedRequestBody(MAX_AVATAR_REQUEST_BYTES),
   ] as const,
@@ -65,7 +66,7 @@ const uploadAvatarRoute = createRoute({
   responses: {
     200: jsonResponse("Avatar stored", avatarSchema),
     403: errorResponse(
-      "The custom OAuth/OIDC provider manages the profile picture (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
+      "Requires a user session, or the custom OAuth/OIDC provider manages the profile picture (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
     ),
     408: errorResponse("Request body timed out"),
     413: errorResponse("Request body exceeds the upload limit"),
@@ -83,11 +84,11 @@ const deleteAvatarRoute = createRoute({
   summary: "Delete avatar",
   description:
     "Removes the uploaded avatar of the current user, so its URL stops working. Succeeds even when there was nothing to remove. The user's `image` is not changed by this request. When the custom OAuth/OIDC provider manages the profile picture, removal is allowed only while the user's picture is empty or an uploaded avatar.",
-  middleware: [requireRemovableAvatar] as const,
+  middleware: [requireUserSession, requireRemovableAvatar] as const,
   responses: {
     200: jsonResponse("Avatar removed", avatarDeletedSchema),
     403: errorResponse(
-      "The custom OAuth/OIDC provider manages the profile picture and the user's picture comes from the provider (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
+      "Requires a user session, or the custom OAuth/OIDC provider manages the profile picture and the user's picture comes from the provider (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
     ),
   },
 });

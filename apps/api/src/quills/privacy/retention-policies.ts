@@ -1,4 +1,15 @@
-import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
@@ -291,9 +302,17 @@ export async function enforceWorkspaceRetentionPolicies(
         : ch === "messenger"
           ? and(
               eq(conversations.channel, "messenger"),
-              ne(conversations.source, "widget"),
+              or(
+                isNull(conversations.source),
+                ne(conversations.source, "widget"),
+              ),
             )
           : eq(conversations.channel, ch);
+
+    const tombstoneId =
+      effective.action === "anonymize"
+        ? await getOrCreateDeletedPrincipal(tx)
+        : null;
 
     const eligible = await tx
       .select({ id: conversations.id })
@@ -304,8 +323,15 @@ export async function enforceWorkspaceRetentionPolicies(
           eq(conversations.status, "closed"),
           sql`coalesce(${conversations.endReason}, '') <> 'spam'`,
           sql`coalesce(${conversations.resolvedAt}, ${conversations.updatedAt}, ${conversations.createdAt}) < ${cutoff}`,
+          tombstoneId
+            ? or(
+                isNull(conversations.visitorPrincipalId),
+                ne(conversations.visitorPrincipalId, tombstoneId),
+              )
+            : undefined,
         ),
       )
+      .orderBy(asc(conversations.id))
       .limit(CONVERSATION_BATCH);
 
     if (eligible.length === 0) continue;
@@ -331,8 +357,7 @@ export async function enforceWorkspaceRetentionPolicies(
         .where(inArray(conversations.id, ids))
         .returning({ id: conversations.id });
       affected += deleted.length;
-    } else {
-      const tombstoneId = await getOrCreateDeletedPrincipal(tx);
+    } else if (tombstoneId) {
       await scrubCustomerMailboxData(tx, ids, []);
       const msgs = await tx
         .select({ id: conversationMessages.id })

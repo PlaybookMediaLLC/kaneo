@@ -317,6 +317,7 @@ const successfulCiJobs = {
   "peekareq-tests": "success",
   "slop-labeler-tests": "success",
   quality: "success",
+  "golden-path-verification": "success",
   unit: "success",
   build: "success",
   integration: "success",

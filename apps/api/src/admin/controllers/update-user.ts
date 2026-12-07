@@ -52,7 +52,7 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
   return db.transaction(async (tx) => {
     // Taken before the row lock, in the same order as the auth adapter.
     const otherAdminRemains =
-      role === undefined ? true : await hasOtherInstanceAdmin(tx);
+      role === undefined ? true : await hasOtherInstanceAdmin(tx, userId);
     const target = await lockAdminTargetUser(userId, tx);
     const update: Partial<typeof userTable.$inferInsert> = {};
 

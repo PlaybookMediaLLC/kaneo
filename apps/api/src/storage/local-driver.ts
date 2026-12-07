@@ -10,6 +10,7 @@ import {
 import path from "node:path";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { resolveRuntimeSecret } from "../utils/auth-secret";
 
 export type StorageDriver = "s3" | "local";
 
@@ -172,11 +173,7 @@ type LocalTokenPayload = {
 };
 
 function signingSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.BETTER_AUTH_SECRET ||
-    "dev-local-storage-fallback-secret"
-  );
+  return resolveRuntimeSecret();
 }
 
 export function signLocalStorageToken(
@@ -235,6 +232,43 @@ export function buildLocalSignedUrl(
     : `${apiBase}/storage/local/object/${token}`;
 }
 
+async function readBoundedBody(
+  request: Request,
+  maxBytes?: number,
+): Promise<Buffer> {
+  if (!maxBytes || !request.body) {
+    const raw = Buffer.from(await request.arrayBuffer());
+    if (maxBytes && raw.byteLength > maxBytes) {
+      throw new HTTPException(413, { message: "Uploaded file exceeds limit" });
+    }
+    return raw;
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new HTTPException(413, {
+          message: "Uploaded file exceeds limit",
+        });
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
+
 /**
  * Signed-token HTTP endpoints for zero-S3 local filesystem uploads and downloads (#303).
  * Tokens are short-lived and HMAC-SHA256 signed with AUTH_SECRET.
@@ -245,10 +279,19 @@ export const localStorageRoutes = new Hono()
     if (payload.op !== "upload") {
       throw new HTTPException(403, { message: "Wrong token operation" });
     }
-    const raw = Buffer.from(await c.req.arrayBuffer());
-    if (payload.maxBytes && raw.byteLength > payload.maxBytes) {
-      throw new HTTPException(413, { message: "Uploaded file exceeds limit" });
+    const contentLengthHeader = c.req.header("content-length");
+    if (payload.maxBytes && contentLengthHeader) {
+      const declaredLength = Number(contentLengthHeader);
+      if (
+        Number.isFinite(declaredLength) &&
+        declaredLength > payload.maxBytes
+      ) {
+        throw new HTTPException(413, {
+          message: "Uploaded file exceeds limit",
+        });
+      }
     }
+    const raw = await readBoundedBody(c.req.raw, payload.maxBytes);
     const ct =
       payload.contentType ||
       c.req.header("content-type") ||

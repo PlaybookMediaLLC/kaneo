@@ -8,7 +8,7 @@ import {
 } from "../database/quills/schema/platform-links";
 import { posts } from "../database/quills/schema/posts";
 import { defineQuillsRoute } from "./framework/define-route";
-import { findBoard, loadProjects } from "./feedback/visibility";
+import { findBoard, loadProjects, onVisibleBoard } from "./feedback/visibility";
 import { taskProjectId, visibleLinks } from "./framework/platform-reads";
 
 const native = { project: ["read"] };
@@ -88,6 +88,8 @@ const postLink = <M extends "put" | "delete">(method: M) =>
     // The task's stored project, never a project ID from the caller.
     project: ({ params, workspaceId }) =>
       taskProjectId(workspaceId, params.taskId),
+    // The caller must also see the post's live board.
+    load: loadProjects,
     event: ({ params }, result) =>
       result.changed && {
         type: method === "put" ? "post.task_linked" : "post.task_unlinked",
@@ -95,11 +97,17 @@ const postLink = <M extends "put" | "delete">(method: M) =>
         entityId: params.postId,
         payload: { taskId: params.taskId },
       },
-    handler: async ({ db, params }) => {
+    handler: async ({ db, params, loaded: projects }) => {
       const [post] = await db
         .select({ id: posts.id })
         .from(posts)
-        .where(and(eq(posts.id, params.postId), isNull(posts.deletedAt)))
+        .where(
+          and(
+            eq(posts.id, params.postId),
+            isNull(posts.deletedAt),
+            onVisibleBoard(projects),
+          ),
+        )
         .limit(1);
       if (!post) throw new HTTPException(404, { message: "Post not found" });
       const rows =

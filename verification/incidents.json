@@ -1,0 +1,237 @@
+{
+	"version": 1,
+	"incidents": [
+		{
+			"id": "INC-001",
+			"title": "Cross-workspace task_share cascade leak on moveProject and WS fanout",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "moveProject deleted workspaceMemberProjectTable but omitted taskShareTable, letting ON UPDATE CASCADE migrate source-workspace shares into the target workspace while fanoutSharedTaskUpdate delivered WS updates without verifying workspace membership.",
+			"fixFiles": [
+				"apps/api/src/project/controllers/move-project.ts",
+				"apps/api/src/ws/index.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": [
+				"GP-04-projects-and-columns",
+				"GP-07-search-notifications-realtime"
+			],
+			"invariants": ["INV-02", "INV-03"],
+			"systemicPrevention": "ADR-005 + architecture-check rule requiring taskShareTable cleanup on project move and membership join on shared-task WS fan-out."
+		},
+		{
+			"id": "INC-002",
+			"title": "Bulk removeLabel probed foreign workspace label IDs",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "bulk-update-tasks.ts removeLabel queried labelTable by id without eq(labelTable.workspaceId, workspaceId).",
+			"fixFiles": ["apps/api/src/task/controllers/bulk-update-tasks.ts"],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
+			"invariants": ["INV-02"],
+			"systemicPrevention": "ADR-005 + tenant isolation verification on bulk operations."
+		},
+		{
+			"id": "INC-003",
+			"title": "Invalid dueBefore/dueAfter caused HTTP 500 on private and public boards and calendar rollovers bypassed validateAndParseDate",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "listTasksQuery accepted arbitrary strings for dueBefore/dueAfter and validate-dates.ts used plain new Date() without rejecting ISO calendar rollovers like 2025-02-31.",
+			"fixFiles": [
+				"apps/api/src/utils/validate-dates.ts",
+				"apps/api/src/task/schema.ts",
+				"apps/api/src/task/validate-task-fields.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/property-and-boundary.test.ts"
+			],
+			"goldenPaths": [
+				"GP-04-projects-and-columns",
+				"GP-05-tasks-board-lifecycle"
+			],
+			"invariants": ["INV-12"],
+			"systemicPrevention": "ADR-001 canonical strict ISO date validator + property-based rollover fuzzing."
+		},
+		{
+			"id": "INC-004",
+			"title": "Unescaped SQL LIKE wildcards in globalSearch",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "global-search.ts built searchPattern without escapeLikePattern, letting % and _ match every row.",
+			"fixFiles": ["apps/api/src/search/controllers/global-search.ts"],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": ["GP-07-search-notifications-realtime"],
+			"invariants": ["INV-15"],
+			"systemicPrevention": "ADR-001 + adversarial LIKE wildcard tests."
+		},
+		{
+			"id": "INC-005",
+			"title": "Custom field set-custom-field-value duplicated validation and bypassed date and finite-number checks",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "set-custom-field-value.ts duplicated validate-task-fields.ts inline, omitting date validation and accepting Infinity/-Infinity.",
+			"fixFiles": [
+				"apps/api/src/custom-field/controllers/set-custom-field-value.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/property-and-boundary.test.ts",
+				"tests/api-integration/custom-field.test.ts"
+			],
+			"goldenPaths": ["GP-06-collaboration-comments-labels-relations"],
+			"invariants": ["INV-12"],
+			"systemicPrevention": "ADR-001 canonical validation consolidation + mutation testing."
+		},
+		{
+			"id": "INC-006",
+			"title": "Stale billing subscription webhook fallback could overwrite newer active subscription and duplicate checkouts allowed on non-active billable states",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "handle-webhook.ts updated by metadata.workspaceId without checking creemSubscriptionId IS NULL OR equal; create-checkout.ts only blocked status === 'active'.",
+			"fixFiles": [
+				"apps/api/src/billing/subscription-state.ts",
+				"apps/api/src/billing/controllers/handle-webhook.ts",
+				"apps/api/src/billing/controllers/create-checkout.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/spec-conformance.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
+			"invariants": ["INV-05"],
+			"systemicPrevention": "Formal model SPEC-01 + negative model billing-subscription-stale-overwrite-bug + canonical subscription-state.ts."
+		},
+		{
+			"id": "INC-007",
+			"title": "Seat reconciliation miscounted FREE_SEAT_ROLES as billable seats",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "seat-reconciliation.ts counted raw workspace_member rows instead of excluding FREE_SEAT_ROLES like billable-seats.ts.",
+			"fixFiles": ["apps/api/src/scheduler/seat-reconciliation.ts"],
+			"regressionTests": ["tests/verification/incident-regressions.test.ts"],
+			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
+			"invariants": ["INV-05"],
+			"systemicPrevention": "ADR-001 canonical FREE_SEAT_ROLES + SEAT_SYNC_STATUSES usage."
+		},
+		{
+			"id": "INC-008",
+			"title": "Last-admin guard counted banned admins and deactivateUser omitted last-admin check and API-key WebSocket revocation",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "has-other-instance-admin.ts omitted notBannedCondition(); deactivate-user.ts skipped hasOtherInstanceAdmin and only called revokeSessionConnections instead of revokeUserConnections.",
+			"fixFiles": [
+				"apps/api/src/utils/has-other-instance-admin.ts",
+				"apps/api/src/admin/controllers/deactivate-user.ts",
+				"apps/api/src/database/auth-adapter.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/spec-conformance.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": ["GP-09-instance-admin-audit-webhooks"],
+			"invariants": ["INV-06", "INV-07"],
+			"systemicPrevention": "Formal model SPEC-02 + negative model instance-admin-banned-count-bug."
+		},
+		{
+			"id": "INC-009",
+			"title": "Hardcoded fallback secrets in local storage and provider config and broken local storage cleanup dispatch",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "local-driver.ts and provider-config.ts used literal fallback strings instead of canonical resolveRuntimeSecret(); cleanup-queue.ts always called deleteS3Object even when STORAGE_DRIVER=local.",
+			"fixFiles": [
+				"apps/api/src/utils/auth-secret.ts",
+				"apps/api/src/storage/local-driver.ts",
+				"apps/api/src/storage/cleanup-queue.ts",
+				"apps/api/src/admin/providers/provider-config.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": [
+				"GP-09-instance-admin-audit-webhooks",
+				"GP-15-imports-storage-scheduler-plugins"
+			],
+			"invariants": ["INV-11", "INV-17"],
+			"systemicPrevention": "ADR-001 + ADR-009 + architecture-check rule banning hardcoded fallback secrets."
+		},
+		{
+			"id": "INC-010",
+			"title": "Gitea HMAC hex truncation, SSRF multicast/dual-stack bypasses, and HTTP->HTTPS redirect port leak",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "verify-signature.ts accepted trailing non-hex garbage via Buffer.from(hex); assert-public-destination.ts omitted multicast/reserved ranges; destination-lookup.ts did not force family:0; guarded-fetch.ts omitted port check.",
+			"fixFiles": [
+				"apps/api/src/plugins/gitea/utils/verify-signature.ts",
+				"apps/api/src/utils/assert-public-destination.ts",
+				"apps/api/src/import/destination-lookup.ts",
+				"apps/api/src/import/guarded-fetch.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/adversarial-security.test.ts",
+				"tests/verification/property-and-boundary.test.ts"
+			],
+			"goldenPaths": ["GP-14-forge-integrations-webhooks-sync"],
+			"invariants": ["INV-16"],
+			"systemicPrevention": "ADR-009 + adversarial SSRF/HMAC fuzzing + mutation testing."
+		},
+		{
+			"id": "INC-011",
+			"title": "Quills postLink private-board bypass, inverted work-item board visibility, and GDPR retention anonymize starvation",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "quills/links.ts postLink omitted onVisibleBoard(projects); links/service.ts inverted boardDeniedSql quantifier; retention-policies.ts failed to exclude already-tombstoned conversations before LIMIT.",
+			"fixFiles": [
+				"apps/api/src/quills/links.ts",
+				"apps/api/src/quills/links/service.ts",
+				"apps/api/src/quills/privacy/retention-policies.ts"
+			],
+			"regressionTests": ["tests/verification/incident-regressions.test.ts"],
+			"goldenPaths": [
+				"GP-11-quills-feedback-support-links",
+				"GP-12-quills-releases-privacy-transfer"
+			],
+			"invariants": ["INV-14"],
+			"systemicPrevention": "ADR-001 + ADR-005 + regression assertions."
+		},
+		{
+			"id": "INC-012",
+			"title": "Scoped API keys could mutate user avatars, rejected invitations reported valid=true, and portalOnly missed multi-role admins",
+			"discoveredIn": "codebase-audit-2026-12",
+			"severity": "high",
+			"rootCause": "user/index.ts avatar routes omitted requireUserSession; check-registration-allowed.ts omitted status === 'rejected'; quills-portal-session.ts checked user.role === 'admin' instead of hasInstanceAdminRole.",
+			"fixFiles": [
+				"apps/api/src/user/index.ts",
+				"apps/api/src/utils/check-registration-allowed.ts",
+				"apps/api/src/utils/quills-portal-session.ts"
+			],
+			"regressionTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/golden-path-regressions.test.ts"
+			],
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-03-workspace-membership-rbac",
+				"GP-13-quills-portal-widget-public"
+			],
+			"invariants": ["INV-01", "INV-13"],
+			"systemicPrevention": "ADR-001 + ADR-005 + architecture-check rule banning raw user.role === 'admin'."
+		}
+	]
+}

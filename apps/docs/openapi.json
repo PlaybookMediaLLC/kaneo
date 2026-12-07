@@ -229310,7 +229310,7 @@
             }
           },
           "403": {
-            "description": "The custom OAuth/OIDC provider manages the profile picture (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
+            "description": "Requires a user session, or the custom OAuth/OIDC provider manages the profile picture (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -229373,7 +229373,7 @@
             }
           },
           "403": {
-            "description": "The custom OAuth/OIDC provider manages the profile picture and the user's picture comes from the provider (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
+            "description": "Requires a user session, or the custom OAuth/OIDC provider manages the profile picture and the user's picture comes from the provider (code `PROFILE_FIELD_MANAGED_BY_PROVIDER`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -231732,7 +231732,7 @@
             }
           },
           "400": {
-            "description": "You can't deactivate yourself (code YOU_CANNOT_BAN_YOURSELF)",
+            "description": "You can't deactivate yourself (code YOU_CANNOT_BAN_YOURSELF), or the user is the last active administrator (code CANNOT_DEACTIVATE_LAST_ADMIN)",
             "content": {
               "application/json": {
                 "schema": {

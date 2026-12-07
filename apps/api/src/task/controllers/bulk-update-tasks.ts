@@ -420,7 +420,10 @@ async function bulkUpdateTasks({
       }
 
       const label = await db.query.labelTable.findFirst({
-        where: eq(labelTable.id, value),
+        where: and(
+          eq(labelTable.id, value),
+          eq(labelTable.workspaceId, workspaceId),
+        ),
       });
 
       if (!label) {

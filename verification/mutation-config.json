@@ -1,0 +1,113 @@
+{
+	"version": 1,
+	"minOverallScore": 80,
+	"targets": [
+		{
+			"id": "billing-subscription-state",
+			"file": "apps/api/src/billing/subscription-state.ts",
+			"goldenPath": "GP-08-billing-subscriptions-entitlements",
+			"minScore": 85,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/api/billing/subscription-state.test.ts",
+				"../../tests/verification/spec-conformance.test.ts",
+				"../../tests/verification/incident-regressions.test.ts"
+			]
+		},
+		{
+			"id": "strict-date-validation",
+			"file": "apps/api/src/utils/validate-dates.ts",
+			"goldenPath": "GP-05-tasks-board-lifecycle",
+			"minScore": 80,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/verification/property-and-boundary.test.ts",
+				"../../tests/verification/incident-regressions.test.ts"
+			]
+		},
+		{
+			"id": "gitea-hmac-verifier",
+			"file": "apps/api/src/plugins/gitea/utils/verify-signature.ts",
+			"goldenPath": "GP-14-forge-integrations-webhooks-sync",
+			"minScore": 85,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/verification/adversarial-security.test.ts",
+				"../../tests/verification/property-and-boundary.test.ts"
+			]
+		},
+		{
+			"id": "ssrf-destination-guard",
+			"file": "apps/api/src/utils/assert-public-destination.ts",
+			"goldenPath": "GP-14-forge-integrations-webhooks-sync",
+			"minScore": 75,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/api/utils/assert-public-destination.test.ts",
+				"../../tests/verification/adversarial-security.test.ts"
+			]
+		},
+		{
+			"id": "time-entry-duration",
+			"file": "apps/api/src/time-entry/duration.ts",
+			"goldenPath": "GP-06-collaboration-comments-labels-relations",
+			"minScore": 85,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/verification/property-and-boundary.test.ts"
+			]
+		},
+		{
+			"id": "expand-only-migration-linter",
+			"file": "scripts/ci/check-expand-only.mjs",
+			"goldenPath": "GP-16-database-migrations-integrity",
+			"minScore": 75,
+			"testCommand": [
+				"node",
+				"--test",
+				"scripts/guardrails/guardrails.test.mjs",
+				"scripts/verification/integrity-and-mutation.test.mjs"
+			]
+		}
+	]
+}
