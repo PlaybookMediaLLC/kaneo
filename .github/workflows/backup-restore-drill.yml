@@ -10,6 +10,7 @@ on:
       - "apps/api/drizzle/**"
       - "apps/api/src/storage/local-driver.ts"
       - "apps/api/src/database/quills/migrate.ts"
+      - ".github/workflows/backup-restore-drill.yml"
   schedule:
     - cron: "0 4 * * 0"
   workflow_dispatch:
