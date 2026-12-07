@@ -1,0 +1,123 @@
+{
+	"version": 1,
+	"mappings": [
+		{
+			"id": "SPEC-01-billing-subscription",
+			"tlaFile": "verification/formal/billing-subscription.tla",
+			"cfgFile": "verification/formal/billing-subscription.cfg",
+			"executableModel": "verification/formal/billing-subscription.model.mjs",
+			"negativeModelName": "billing-subscription-stale-overwrite-bug",
+			"expectedNegativeViolation": "NoStaleSubscriptionOverwrite",
+			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
+			"invariants": ["INV-05"],
+			"protectedImplementationFiles": [
+				"apps/api/src/billing/subscription-state.ts",
+				"apps/api/src/billing/controllers/handle-webhook.ts",
+				"apps/api/src/billing/controllers/create-checkout.ts",
+				"apps/api/src/billing/controllers/get-workspace-billing.ts",
+				"apps/api/src/scheduler/seat-reconciliation.ts"
+			],
+			"conformanceTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/api/billing/subscription-state.test.ts",
+				"tests/api/billing/entitlement.test.ts"
+			],
+			"bounds": "Bounded to 1 workspace, 2 subscription IDs (sub_1, sub_2), 3 webhook events (including duplicate and stale deliveries).",
+			"assumptions": "PostgreSQL transactional claim on billing_event(id) is atomic; webhook signatures are verified at HTTP boundary prior to applyEvent."
+		},
+		{
+			"id": "SPEC-02-instance-admin-safety",
+			"tlaFile": "verification/formal/instance-admin-safety.tla",
+			"cfgFile": "verification/formal/instance-admin-safety.cfg",
+			"executableModel": "verification/formal/instance-admin-safety.model.mjs",
+			"negativeModelName": "instance-admin-banned-count-bug",
+			"expectedNegativeViolation": "AtLeastOneActiveAdminAfterBootstrap",
+			"goldenPaths": [
+				"GP-01-auth-bootstrap-registration",
+				"GP-09-instance-admin-audit-webhooks"
+			],
+			"invariants": ["INV-06", "INV-07"],
+			"protectedImplementationFiles": [
+				"apps/api/src/utils/has-other-instance-admin.ts",
+				"apps/api/src/admin/controllers/deactivate-user.ts",
+				"apps/api/src/admin/controllers/update-user.ts",
+				"apps/api/src/admin/controllers/delete-user.ts",
+				"apps/api/src/database/auth-adapter.ts"
+			],
+			"conformanceTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/api-integration/admin-role.test.ts",
+				"tests/api-integration/admin-user-account-guards.test.ts"
+			],
+			"bounds": "Bounded to 3 user accounts with states {non_existent, user_active, admin_active, admin_banned, deleted}.",
+			"assumptions": "Advisory lock pg_advisory_xact_lock(2026, 1732) serializes all concurrent admin role and deactivation transactions."
+		},
+		{
+			"id": "SPEC-03-quills-job-worker-lease",
+			"tlaFile": "verification/formal/quills-job-worker-lease.tla",
+			"cfgFile": "verification/formal/quills-job-worker-lease.cfg",
+			"executableModel": "verification/formal/quills-job-worker-lease.model.mjs",
+			"negativeModelName": "quills-job-unfenced-complete-bug",
+			"expectedNegativeViolation": "FencedCompletionOnly",
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-12-quills-releases-privacy-transfer"
+			],
+			"invariants": ["INV-10", "INV-11"],
+			"protectedImplementationFiles": [
+				"apps/api/src/quills/jobs/queue.ts",
+				"apps/api/src/quills/jobs/ledger.ts",
+				"apps/api/src/quills/jobs/worker.ts",
+				"apps/api/src/quills/events.ts"
+			],
+			"conformanceTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/verification/concurrency-and-resilience.test.ts"
+			],
+			"bounds": "Bounded to 1 job, 2 concurrent workers, max 3 retry attempts, monotonic lease tokens 1..3, and 1 external delivery ledger entry.",
+			"assumptions": "FOR UPDATE SKIP LOCKED ensures at most one worker claims a pending job at a time; clock progression triggers lease expiry."
+		},
+		{
+			"id": "SPEC-04-workspace-ownership-transfer",
+			"tlaFile": "verification/formal/workspace-ownership-transfer.tla",
+			"cfgFile": "verification/formal/workspace-ownership-transfer.cfg",
+			"executableModel": "verification/formal/workspace-ownership-transfer.model.mjs",
+			"negativeModelName": "workspace-ownership-unchecked-race-bug",
+			"expectedNegativeViolation": "NoBannedOrLimitedOwner",
+			"goldenPaths": ["GP-03-workspace-membership-rbac"],
+			"invariants": ["INV-08"],
+			"protectedImplementationFiles": [
+				"apps/api/src/workspace/ownership-transfer-confirm.ts",
+				"apps/api/src/workspace/ownership-transfer-service.ts",
+				"apps/api/src/workspace-members/handle-member-removed.ts"
+			],
+			"conformanceTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/e2e/m6-transfer-and-audit.test.mjs"
+			],
+			"bounds": "Bounded to 1 workspace, 3 members (initial owner, candidate member, limited collaborator), and at most 1 pending transfer.",
+			"assumptions": "Workspace row lock serializes transfer confirmation with member removal, banning, and role changes."
+		},
+		{
+			"id": "SPEC-05-label-pending-deletion",
+			"tlaFile": "verification/formal/label-pending-deletion.tla",
+			"cfgFile": "verification/formal/label-pending-deletion.cfg",
+			"executableModel": "verification/formal/label-pending-deletion.model.mjs",
+			"negativeModelName": "label-deletion-reassign-bug",
+			"expectedNegativeViolation": "NoReassignWhilePendingDeletion",
+			"goldenPaths": ["GP-06-collaboration-comments-labels-relations"],
+			"invariants": ["INV-04"],
+			"protectedImplementationFiles": [
+				"apps/api/src/label/controllers/delete-label.ts",
+				"apps/api/src/label/complete-label-deletion.ts",
+				"apps/api/src/label/is-pending-label-deletion-error.ts"
+			],
+			"conformanceTests": [
+				"tests/verification/spec-conformance.test.ts",
+				"tests/api-integration/label-deletion-bounds.test.ts"
+			],
+			"bounds": "Bounded to 1 workspace root label, 2 tasks, and 2 outbox effects (provider, event).",
+			"assumptions": "PostgreSQL trigger from migration 0074 rejects inserting a task copy while a label_deletion row exists for that (task_id, name)."
+		}
+	]
+}

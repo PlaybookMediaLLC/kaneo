@@ -10,6 +10,7 @@ import {
   labelTable,
   projectTable,
   taskRelationTable,
+  taskShareTable,
   taskTable,
   userNotificationWorkspaceProjectTable,
   workspaceMemberProjectTable,
@@ -136,6 +137,15 @@ async function moveProject(
     await tx
       .delete(workspaceMemberProjectTable)
       .where(eq(workspaceMemberProjectTable.projectId, id));
+
+    await tx
+      .delete(taskShareTable)
+      .where(
+        and(
+          eq(taskShareTable.projectId, id),
+          eq(taskShareTable.workspaceId, sourceWorkspaceId),
+        ),
+      );
 
     const [{ maxPosition } = { maxPosition: null }] = await tx
       .select({ maxPosition: max(projectTable.position) })

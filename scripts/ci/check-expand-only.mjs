@@ -11,35 +11,67 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { stripSqlComments } from "../guardrails/sql-strip.mjs";
 
 const DESTRUCTIVE_PATTERNS = [
   { name: "DROP TABLE", regex: /\bDROP\s+TABLE\b/i },
-  { name: "DROP COLUMN", regex: /\bDROP\s+COLUMN\b/i },
+  {
+    name: "DROP COLUMN",
+    regex:
+      /\bALTER\s+TABLE\b[^;]*\bDROP\s+(?:COLUMN\b|(?!CONSTRAINT\b|INDEX\b|POLICY\b|TRIGGER\b|RULE\b|DEFAULT\b|NOT\b|IDENTITY\b|EXPRESSION\b)(?:IF\s+EXISTS\s+)?["a-z_])/i,
+  },
+  { name: "TRUNCATE", regex: /\bTRUNCATE\s+(?:TABLE\s+)?["a-z_]/i },
   { name: "ALTER COLUMN TYPE", regex: /\bALTER\s+COLUMN\b[^;]*\bTYPE\b/i },
+  {
+    name: "ALTER COLUMN SET NOT NULL",
+    regex: /\bALTER\s+COLUMN\b[^;]*\bSET\s+NOT\s+NULL\b/i,
+  },
   { name: "RENAME COLUMN", regex: /\bRENAME\s+COLUMN\b/i },
   { name: "RENAME TO", regex: /\bALTER\s+TABLE\b[^;]*\bRENAME\s+TO\b/i },
 ];
 
-export function checkExpandOnlySql(sql, filePath) {
-  if (sql.includes("-- expand-contract: allow-contract")) {
-    return [];
-  }
-  const stripped = sql
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("--"))
-    .join("\n");
-  const violations = [];
-  for (const { name, regex } of DESTRUCTIVE_PATTERNS) {
-    if (regex.test(stripped)) {
-      violations.push(
-        `${filePath}: destructive SQL (${name}) violates expand-only rollback safety. Add "-- expand-contract: allow-contract" only for a delayed contract release.`,
-      );
+const UNSAFE_NOT_NULL_ADD_RE =
+  /\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?!CONSTRAINT\b|PRIMARY\b|FOREIGN\b|UNIQUE\b|CHECK\b)(?:"[^"]+"|[a-z_][\w$]*)[^;,]*\bNOT\s+NULL\b[^;,]*/gi;
+
+function findUnsafeNotNullAdds(stripped) {
+  const hits = [];
+  for (const stmt of stripped.split(";")) {
+    if (!/\bALTER\s+TABLE\b/i.test(stmt)) continue;
+    for (const match of stmt.matchAll(UNSAFE_NOT_NULL_ADD_RE)) {
+      if (!/\bDEFAULT\b/i.test(match[0])) {
+        hits.push(match[0].trim());
+      }
     }
+  }
+  return hits;
+}
+
+export function checkExpandOnlySql(sql, filePath) {
+  const allowContract = sql.includes("-- expand-contract: allow-contract");
+  const stripped = stripSqlComments(sql);
+  const violations = [];
+  if (!allowContract) {
+    for (const { name, regex } of DESTRUCTIVE_PATTERNS) {
+      if (regex.test(stripped)) {
+        violations.push(
+          `${filePath}: destructive SQL (${name}) violates expand-only rollback safety. Add "-- expand-contract: allow-contract" only for a delayed contract release.`,
+        );
+      }
+    }
+  }
+  for (const clause of findUnsafeNotNullAdds(stripped)) {
+    violations.push(
+      `${filePath}: unsafe ADD COLUMN NOT NULL without DEFAULT ("${clause.slice(0, 80)}") fails against populated tables and breaks rolling deployments.`,
+    );
   }
   return violations;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const files = process.argv.slice(2);
   if (files.length === 0) {
     console.error("Usage: check-expand-only.mjs <migration.sql> [...]");

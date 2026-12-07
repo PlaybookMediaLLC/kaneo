@@ -42,7 +42,16 @@
     "perf:all": "pnpm perf:bundle && pnpm perf:queries && pnpm perf:api",
     "ship-check": "node scripts/guardrails/ship-check.mjs --profile=pr",
     "ship-check:fast": "node scripts/guardrails/ship-check.mjs --profile=fast",
-    "ship-check:full": "node scripts/guardrails/ship-check.mjs --profile=full"
+    "ship-check:full": "node scripts/guardrails/ship-check.mjs --profile=full",
+    "verify:registries": "node scripts/verification/validate-registries.mjs",
+    "verify:formal": "node scripts/verification/run-formal.mjs",
+    "verify:arch": "node scripts/verification/architecture-check.mjs",
+    "verify:integrity": "node scripts/verification/check-integrity.mjs",
+    "verify:impact": "node scripts/verification/change-impact.mjs",
+    "verify:mutation": "node scripts/verification/run-mutation.mjs",
+    "verify:dashboard": "node scripts/verification/quality-dashboard.mjs",
+    "verify:golden-paths": "node scripts/verification/run-all.mjs",
+    "verify:test": "node --test scripts/verification/*.test.mjs"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.9",

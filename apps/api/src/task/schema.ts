@@ -1,4 +1,5 @@
 import { pagingNumber, z } from "../openapi";
+import { isStrictIsoDateString } from "../utils/validate-dates";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 
@@ -117,16 +118,24 @@ export const listTasksQuery = z.object({
     description: "Sort direction. Defaults to `asc`.",
     example: "asc",
   }),
-  dueBefore: z.string().optional().openapi({
-    description:
-      "Only tasks due at or before this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
-    example: "2026-12-31T23:59:59Z",
-  }),
-  dueAfter: z.string().optional().openapi({
-    description:
-      "Only tasks due at or after this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
-    example: "2026-12-01T00:00:00Z",
-  }),
+  dueBefore: z
+    .string()
+    .refine(isStrictIsoDateString, "Invalid ISO 8601 date for dueBefore")
+    .optional()
+    .openapi({
+      description:
+        "Only tasks due at or before this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
+      example: "2026-12-31T23:59:59Z",
+    }),
+  dueAfter: z
+    .string()
+    .refine(isStrictIsoDateString, "Invalid ISO 8601 date for dueAfter")
+    .optional()
+    .openapi({
+      description:
+        "Only tasks due at or after this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
+      example: "2026-12-01T00:00:00Z",
+    }),
 });
 
 export const bulkUpdateBody = z.object({

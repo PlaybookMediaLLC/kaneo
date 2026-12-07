@@ -183,7 +183,8 @@ describe.only("suite", () => {
 
   const badQuillsRoute = `
 export function handler() {
-  return withQuillsSystemWorkspace("ws", async () => null);
+  const q = "SET RO" + "LE postgres";
+  return withQuillsSystemWorkspace("ws", async () => q);
 }
 `;
   const quillsFindings = scanSource(
@@ -194,6 +195,7 @@ export function handler() {
   assert.ok(
     quillsFindings.some((f) => f.rule === "quills-system-workspace-in-route"),
   );
+  assert.ok(quillsFindings.some((f) => f.rule === "quills-privileged-sql"));
 });
 
 test("baseline ratchet permits existing debt, blocks increases, and reports improvements", () => {

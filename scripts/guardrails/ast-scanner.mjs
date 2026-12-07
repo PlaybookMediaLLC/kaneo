@@ -159,6 +159,51 @@ function checkRuntimeHygiene(node, context, line, findings) {
   }
 }
 
+const SKIP_OR_FOCUS_CALLEES = new Set([
+  "xit",
+  "xtest",
+  "xdescribe",
+  "fit",
+  "fdescribe",
+]);
+
+function hasSkipOption(args) {
+  const opt = args?.[1];
+  if (opt?.type !== "ObjectExpression") return false;
+  return opt.properties.some(
+    (prop) =>
+      prop.type === "ObjectProperty" &&
+      (prop.key?.name === "skip" || prop.key?.value === "skip") &&
+      prop.value?.type === "BooleanLiteral" &&
+      prop.value.value === true,
+  );
+}
+
+function isStaticBool(arg, expected) {
+  return arg?.type === "BooleanLiteral" && arg.value === expected;
+}
+
+function checkTestSkipPatterns(node, context, line, findings) {
+  if (!context.isTest) return;
+  const objName = node.callee.object?.name;
+  const propName = node.callee.property?.name;
+  const isTestObj = ["test", "it", "describe"].includes(objName);
+  const directSkip = isTestObj && ["only", "skip", "todo"].includes(propName);
+  const condSkip =
+    isTestObj &&
+    ((propName === "skipIf" && isStaticBool(node.arguments?.[0], true)) ||
+      (propName === "runIf" && isStaticBool(node.arguments?.[0], false)));
+  if (directSkip || condSkip) {
+    findings.push({
+      rule: "no-focused-or-skipped-test",
+      file: context.filePath,
+      line,
+      symbol: `${objName}.${propName}@L${line}`,
+      message: `Remove committed ${objName}.${propName}() from tests.`,
+    });
+  }
+}
+
 function checkMemberCallPatterns(node, context, line, findings) {
   const objName = node.callee.object?.name;
   const propName = node.callee.property?.name;
@@ -178,27 +223,9 @@ function checkMemberCallPatterns(node, context, line, findings) {
     });
   }
   if (
-    context.isTest &&
-    ["test", "it", "describe"].includes(objName) &&
-    ["only", "skip"].includes(propName)
-  ) {
-    findings.push({
-      rule: "no-focused-or-skipped-test",
-      file: context.filePath,
-      line,
-      symbol: `${objName}.${propName}@L${line}`,
-      message: `Remove committed ${objName}.${propName}() from tests.`,
-    });
-  }
-}
-
-function checkCallPatterns(node, context, line, findings) {
-  if (node.type !== "CallExpression") return;
-  if (
     !context.isTest &&
     context.isQuillsRoute &&
-    node.callee?.type === "Identifier" &&
-    node.callee.name === "withQuillsSystemWorkspace"
+    propName === "withQuillsSystemWorkspace"
   ) {
     findings.push({
       rule: "quills-system-workspace-in-route",
@@ -208,6 +235,42 @@ function checkCallPatterns(node, context, line, findings) {
       message:
         "Do not call withQuillsSystemWorkspace from request route handlers.",
     });
+  }
+  checkTestSkipPatterns(node, context, line, findings);
+}
+
+function checkCallPatterns(node, context, line, findings) {
+  if (node.type !== "CallExpression") return;
+  if (node.callee?.type === "Identifier") {
+    const calleeName = node.callee.name;
+    if (
+      !context.isTest &&
+      context.isQuillsRoute &&
+      calleeName === "withQuillsSystemWorkspace"
+    ) {
+      findings.push({
+        rule: "quills-system-workspace-in-route",
+        file: context.filePath,
+        line,
+        symbol: `withQuillsSystemWorkspace@L${line}`,
+        message:
+          "Do not call withQuillsSystemWorkspace from request route handlers.",
+      });
+    }
+    if (
+      context.isTest &&
+      (SKIP_OR_FOCUS_CALLEES.has(calleeName) ||
+        (["test", "it", "describe"].includes(calleeName) &&
+          hasSkipOption(node.arguments)))
+    ) {
+      findings.push({
+        rule: "no-focused-or-skipped-test",
+        file: context.filePath,
+        line,
+        symbol: `${calleeName}@L${line}`,
+        message: `Remove committed focused or skipped test (${calleeName}) from tests.`,
+      });
+    }
   }
   if (node.callee?.type === "MemberExpression") {
     checkMemberCallPatterns(node, context, line, findings);

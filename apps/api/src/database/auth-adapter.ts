@@ -140,27 +140,32 @@ export function authDatabaseAdapter(config: DrizzleAdapterConfig) {
         );
       },
       async update<T>(data: Parameters<DBAdapter["update"]>[0]) {
-        if (
-          data.model !== "user" ||
-          !Object.hasOwn(data.update, "role") ||
-          hasInstanceAdminRole(data.update.role)
-        ) {
+        const demotesAdminRole =
+          Object.hasOwn(data.update, "role") &&
+          !hasInstanceAdminRole(data.update.role);
+        const bansUser = data.update.banned === true;
+        if (data.model !== "user" || (!demotesAdminRole && !bansUser)) {
           return adapter.update<T>(data);
         }
 
         return db.transaction(async (tx) => {
           const transactionAdapter = drizzleAdapter(tx, config)(options);
-          const user = await transactionAdapter.findOne<{ role?: string }>({
+          const user = await transactionAdapter.findOne<{
+            id?: string;
+            role?: string;
+          }>({
             model: data.model,
             where: data.where,
           });
 
           if (
             hasInstanceAdminRole(user?.role) &&
-            !(await hasOtherInstanceAdmin(tx))
+            !(await hasOtherInstanceAdmin(tx, user?.id))
           ) {
             throw new APIError("BAD_REQUEST", {
-              code: "CANNOT_REMOVE_LAST_ADMIN",
+              code: demotesAdminRole
+                ? "CANNOT_REMOVE_LAST_ADMIN"
+                : "CANNOT_DEACTIVATE_LAST_ADMIN",
               message: "The instance must have at least one administrator.",
             });
           }

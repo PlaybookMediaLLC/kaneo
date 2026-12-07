@@ -1,0 +1,93 @@
+name: Production incident / regression
+description: Log a production incident or high-severity security/data-integrity defect for the 9-step regression loop
+title: "[Incident]: "
+type: Bug
+labels: [bug, incident, regression]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for production incidents, security bugs, tenant-isolation escapes, billing/state corruption, or high-severity regressions.
+        Every closed incident must complete the 9-step loop in `docs/verification/incident-regression-workflow.md` and register an `INC-NNN` entry in `verification/incidents.json`.
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Impact classification for triage and SLA prioritization.
+      options:
+        - critical (tenant isolation, auth bypass, secret leak, data loss, billing corruption)
+        - high (broken golden path, DoS/500 on valid boundary, privilege/scope flaw)
+        - medium (scoped behavioral regression with workaround)
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps & evidence
+      description: Exact route, job, migration, request payload, logs, or state sequence that reproduces the defect. Redact all credentials, tokens, and customer PII.
+      placeholder: |
+        1. Call POST /api/... with ...
+        2. Observe HTTP 500 / leaked row / corrupted state
+        3. Expected: HTTP 400 / 403 / atomic rollback
+    validations:
+      required: true
+
+  - type: textarea
+    id: root_cause
+    attributes:
+      label: Root cause & violated boundary
+      description: Identify the exact module(s), missing invariant, and data/permission boundary that failed (per apps/api/AGENTS.md).
+    validations:
+      required: true
+
+  - type: textarea
+    id: affected_paths_invariants
+    attributes:
+      label: Affected golden paths & invariants
+      description: List every affected GP-* ID from verification/golden-paths.json and INV-* ID from verification/invariants.json.
+      placeholder: |
+        - Golden paths: GP-04-projects-and-columns, GP-07-search-notifications-realtime
+        - Invariants: INV-02, INV-03
+    validations:
+      required: true
+
+  - type: textarea
+    id: regression_test
+    attributes:
+      label: Regression test & verification proof
+      description: Specify the failing-before / passing-after test file(s) (and formal model in verification/formal/ if concurrency/state-machine related) that lock this bug out permanently.
+      placeholder: |
+        - Test file: tests/verification/incident-regressions.test.ts
+        - Formal model (if applicable): verification/formal/...
+    validations:
+      required: true
+
+  - type: textarea
+    id: systemic_class
+    attributes:
+      label: Systemic defect class & prevention
+      description: What broader class of defect does this represent? List sibling code paths swept and the mechanical gate (architecture-check rule, guardrail scanner, migration check, or ADR update) preventing recurrence.
+      placeholder: |
+        - Defect class: Missing workspaceId predicate on child lookup in bulk controller
+        - Sibling sweep: Audited all actions in apps/api/src/task/controllers/bulk-update-tasks.ts
+        - Systemic gate: ADR-005 + scripts/verification/architecture-check.mjs rule
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 9-step regression loop checklist
+      options:
+        - label: Failing-before / passing-after regression test added
+          required: false
+        - label: Sibling code paths audited for the same defect class
+          required: false
+        - label: Entry added to verification/incidents.json and cross-referenced to GP-* and INV-*
+          required: false
+        - label: Mechanical prevention gate added or verified (ADR / guardrail / architecture-check / formal model)
+          required: false
+        - label: "`validate-registries`, `architecture-check`, `check-integrity`, and `pnpm ship-check` pass"
+          required: false

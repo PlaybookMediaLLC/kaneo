@@ -72,7 +72,7 @@ const deactivateUserRoute = createRoute({
   responses: {
     200: jsonResponse("The deactivated user", adminUserSchema),
     400: errorResponse(
-      "You can't deactivate yourself (code YOU_CANNOT_BAN_YOURSELF)",
+      "You can't deactivate yourself (code YOU_CANNOT_BAN_YOURSELF), or the user is the last active administrator (code CANNOT_DEACTIVATE_LAST_ADMIN)",
     ),
     403: forbidden,
     404: notFound,

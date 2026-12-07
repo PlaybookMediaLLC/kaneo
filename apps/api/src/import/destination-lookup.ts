@@ -29,7 +29,7 @@ export function createDestinationLookup(
     resolve(
       hostname,
       {
-        family: options.family,
+        family: 0,
         hints: options.hints,
         all: true,
         verbatim: true,
@@ -41,9 +41,12 @@ export function createDestinationLookup(
           addresses.some(({ address }) => isDisallowedAddress(address));
         if (blocked) return callback(blockedDestinationError(), []);
 
-        const [first] = addresses;
+        const matching = options.family
+          ? addresses.filter((entry) => entry.family === options.family)
+          : addresses;
+        const [first] = matching;
         if (!first) return callback(notFound(hostname), []);
-        if (options.all) return callback(null, addresses);
+        if (options.all) return callback(null, matching);
         callback(null, first.address, first.family);
       },
     );

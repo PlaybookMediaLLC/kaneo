@@ -11,6 +11,7 @@ import {
   readGrant,
 } from "../quills/framework/portal-sign-in";
 import { portalPaths } from "../quills/portal/paths";
+import { hasInstanceAdminRole } from "./instance-admin-role";
 import { isPortalBrowser, portalBrowserCookie } from "./quills-portal-browser";
 import { quillsPortalSignInStart } from "./quills-portal-sign-in-start";
 
@@ -29,7 +30,7 @@ async function portalOnly(user: {
   role?: unknown;
   banned?: unknown;
 }) {
-  if (user.role === "admin" || user.banned === true) return false;
+  if (hasInstanceAdminRole(user.role) || user.banned === true) return false;
   const [member] = await db
     .select({ id: workspaceUserTable.id })
     .from(workspaceUserTable)

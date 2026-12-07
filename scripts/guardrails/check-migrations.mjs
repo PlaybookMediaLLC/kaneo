@@ -4,6 +4,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkExpandOnlySql } from "../ci/check-expand-only.mjs";
 import { gitExec, resolveBaseRef } from "./git-utils.mjs";
+import { stripSqlComments } from "./sql-strip.mjs";
+
+export { stripSqlComments };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -33,53 +36,15 @@ const FORBIDDEN_NEW_MIGRATION_PATTERNS = [
     name: "NO FORCE ROW LEVEL SECURITY",
     regex: /\bNO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY\b/i,
   },
+  {
+    name: "DROP POLICY",
+    regex: /\bDROP\s+POLICY\b/i,
+  },
+  {
+    name: "PERMISSIVE RLS POLICY USING (true)",
+    regex: /\b(?:CREATE|ALTER)\s+POLICY\b[^;]*\bUSING\s*\(\s*true\s*\)/i,
+  },
 ];
-
-function skipSingleQuotedLiteral(sql, start) {
-  let out = sql[start];
-  let i = start + 1;
-  while (i < sql.length) {
-    const ch = sql[i];
-    out += ch;
-    if (ch === "'" && sql[i + 1] === "'") {
-      out += "'";
-      i += 2;
-      continue;
-    }
-    i += 1;
-    if (ch === "'") break;
-  }
-  return { out, nextIndex: i };
-}
-
-function skipBlockComment(sql, start) {
-  let i = start + 2;
-  while (i < sql.length && !(sql[i] === "*" && sql[i + 1] === "/")) i += 1;
-  return i + 2;
-}
-
-export function stripSqlComments(sql) {
-  let out = "";
-  let i = 0;
-  while (i < sql.length) {
-    const ch = sql[i];
-    const next = sql[i + 1];
-    if (ch === "'") {
-      const lit = skipSingleQuotedLiteral(sql, i);
-      out += lit.out;
-      i = lit.nextIndex;
-    } else if (ch === "-" && next === "-") {
-      while (i < sql.length && sql[i] !== "\n") i += 1;
-    } else if (ch === "/" && next === "*") {
-      i = skipBlockComment(sql, i);
-      out += " ";
-    } else {
-      out += ch;
-      i += 1;
-    }
-  }
-  return out;
-}
 
 function recordNameStatus(output, sets) {
   for (const rawLine of output.split("\n")) {

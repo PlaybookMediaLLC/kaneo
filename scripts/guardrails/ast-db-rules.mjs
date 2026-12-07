@@ -26,11 +26,32 @@ const BOUNDED_CHAIN_METHODS = new Set([
 const QUILLS_PRIVILEGED_SQL_REGEX =
   /\b(?:SET\s+(?:LOCAL\s+|SESSION\s+)?ROLE|RESET\s+ROLE|(?:DISABLE|NO\s+FORCE)\s+ROW\s+LEVEL\s+SECURITY|SET\s+(?:LOCAL\s+|SESSION\s+)?quills\.workspace_id)\b|set_config\s*\(\s*['"]quills\.workspace_id['"]/i;
 
+function extractStaticText(node) {
+  if (!node) return null;
+  if (node.type === "StringLiteral") return node.value;
+  if (node.type === "TemplateLiteral") {
+    return node.quasis.map((q) => q.value?.raw ?? "").join(" ");
+  }
+  if (node.type === "BinaryExpression" && node.operator === "+") {
+    const left = extractStaticText(node.left);
+    const right = extractStaticText(node.right);
+    if (left != null || right != null) {
+      return `${left ?? ""}${right ?? ""}`;
+    }
+  }
+  return null;
+}
+
 export function checkPrivilegedSqlLiteral(node, context, line, findings) {
   if (context.isTest || !context.isApiSrc || context.isQuillsDbInfra) return;
-  let text = null;
-  if (node.type === "StringLiteral") text = node.value;
-  else if (node.type === "TemplateElement") text = node.value?.raw ?? "";
+  if (
+    node.type !== "StringLiteral" &&
+    node.type !== "TemplateLiteral" &&
+    node.type !== "BinaryExpression"
+  ) {
+    return;
+  }
+  const text = extractStaticText(node);
   if (!text || !QUILLS_PRIVILEGED_SQL_REGEX.test(text)) return;
 
   findings.push({

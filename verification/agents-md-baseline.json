@@ -1,0 +1,34 @@
+{
+	"version": 1,
+	"preservedPrefixByteLength": 11747,
+	"preservedPrefixLineCount": 94,
+	"preservedPrefixSha256": "c5c03779bd757d159ae740de84da8147b90a202d3d676b9283d9ef0ad3fc9cee",
+	"requiredExistingHeadings": [
+		"# Kaneo",
+		"## What matters",
+		"## Where code lives",
+		"## Kaneo and Quills data ownership",
+		"## Follow a change through",
+		"## Working safely",
+		"## Verifying",
+		"### Automated guardrails and performance budgets",
+		"## Mandatory independent review and narrated PR video evidence"
+	],
+	"requiredAppendedSectionHeading": "## Mandatory Golden Path Protection and Regression Verification",
+	"requiredAppendedSubheadings": [
+		"### Mandatory pre-implementation workflow",
+		"### Mandatory implementation requirements",
+		"### Mandatory post-implementation workflow",
+		"### Prohibited agent behavior"
+	],
+	"requiredAppendedReferences": [
+		"verification/golden-paths.json",
+		"verification/invariants.json",
+		"verification/spec-map.json",
+		"verification/incidents.json",
+		"docs/adr/README.md",
+		"pnpm verify:impact",
+		"pnpm verify:golden-paths",
+		"pnpm verify:integrity"
+	]
+}

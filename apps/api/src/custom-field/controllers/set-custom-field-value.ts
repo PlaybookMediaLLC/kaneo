@@ -8,22 +8,22 @@ import {
   taskTable,
 } from "../../database/schema";
 import {
+  isCustomFieldValueEmpty,
+  validateCustomFieldValue,
+} from "../../task/validate-task-fields";
+import {
   findNewHiddenPicks,
   isChoiceType,
   readHiddenOptions,
   readOptions,
 } from "../choice-options";
 
-function isMultiselectEmpty(value: string): boolean {
-  if (!value || value.trim().length === 0) return true;
-
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) && parsed.length === 0;
-  } catch {
-    return false;
-  }
-}
+type CustomFieldType =
+  | "number"
+  | "boolean"
+  | "date"
+  | "dropdown"
+  | "multiselect";
 
 async function setCustomFieldValue(
   taskId: string,
@@ -57,76 +57,23 @@ async function setCustomFieldValue(
   }
 
   const normalizedValue = value.trim();
+  const fieldType = field.type as CustomFieldType;
 
-  if (field.required) {
-    if (field.type === "multiselect") {
-      if (isMultiselectEmpty(normalizedValue)) {
-        throw new HTTPException(400, {
-          message: "This custom field is required",
-        });
-      }
-    } else if (normalizedValue.length === 0) {
+  if (isCustomFieldValueEmpty(normalizedValue, fieldType)) {
+    if (field.required) {
       throw new HTTPException(400, {
         message: "This custom field is required",
       });
     }
-  }
-
-  if (field.type === "dropdown" && normalizedValue.length > 0) {
-    if (
-      Array.isArray(field.options) &&
-      !field.options.includes(normalizedValue)
-    ) {
-      throw new HTTPException(400, {
-        message: "Invalid option for this custom field",
-      });
-    }
-  }
-
-  if (field.type === "number" && normalizedValue.length > 0) {
-    if (Number.isNaN(Number(normalizedValue))) {
-      throw new HTTPException(400, {
-        message: "Value must be a valid number",
-      });
-    }
-  }
-
-  if (field.type === "boolean" && normalizedValue.length > 0) {
-    if (normalizedValue !== "true" && normalizedValue !== "false") {
-      throw new HTTPException(400, {
-        message: "Value must be true or false",
-      });
-    }
-  }
-
-  if (field.type === "multiselect" && normalizedValue.length > 0) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(normalizedValue);
-    } catch {
-      throw new HTTPException(400, {
-        message: "Value must be a valid JSON array",
-      });
-    }
-
-    if (!Array.isArray(parsed)) {
-      throw new HTTPException(400, {
-        message: "Value must be a JSON array",
-      });
-    }
-
-    if (Array.isArray(field.options)) {
-      const options = field.options as string[];
-
-      const invalid = parsed.some(
-        (v) => typeof v !== "string" || !options.includes(v),
-      );
-
-      if (invalid) {
-        throw new HTTPException(400, {
-          message: "Invalid option(s) for this custom field",
-        });
-      }
+  } else {
+    const validationError = validateCustomFieldValue(
+      normalizedValue,
+      fieldType,
+      field.name,
+      field.options,
+    );
+    if (validationError) {
+      throw new HTTPException(400, { message: validationError });
     }
   }
 

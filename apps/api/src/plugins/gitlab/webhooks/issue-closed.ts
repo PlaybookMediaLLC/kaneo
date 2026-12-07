@@ -11,7 +11,7 @@ import { findAllIntegrationsByGitlabProject } from "../services/integration-look
 import {
   OUTBOUND_STATE_ECHO_WINDOW_MS,
   parseIssueUpdatedAtMs,
-} from "../utils/outbound-echo";
+} from "../../sync/outbound-echo";
 import type { GitlabWebhookProject } from "../utils/payload";
 import { resolveTargetStatus } from "../utils/resolve-column";
 import { baseUrlFromProjectWebUrl } from "../utils/webhook-project";
