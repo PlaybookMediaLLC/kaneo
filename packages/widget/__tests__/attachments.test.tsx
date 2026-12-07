@@ -81,14 +81,14 @@ it("retains files through failure and Back, uses the same retry key, and release
   );
   expect(options.attachments).toEqual([file]);
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  expect(revoke).toHaveBeenCalledWith("blob:preview");
+  await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:preview"));
   fireEvent.click(screen.getByRole("button", { name: "Submit a request" }));
   expect(screen.getByRole("button", { name: "Edit image.png" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Post" }));
   await screen.findByText("Feedback submitted.");
   expect(submit).toHaveBeenLastCalledWith("", options);
   expect(create).toHaveBeenCalledTimes(2);
-  expect(revoke).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
 });
 it("limits selections, allows removal, and aborts a pending capture on navigation", async () => {
   let signal: AbortSignal | undefined;
