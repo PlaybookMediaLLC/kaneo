@@ -202,21 +202,22 @@ export function getDatabasePool(): Pool {
     const config = resolveDatabaseConfig();
     const isMigrateMode = process.argv.includes("--migrate");
     const timeouts = resolveDatabasePoolTimeouts();
-    const pgOptions = isMigrateMode
-      ? undefined
-      : [
-          timeouts.statementTimeoutMs > 0
-            ? `-c statement_timeout=${timeouts.statementTimeoutMs}`
-            : "",
-          timeouts.lockTimeoutMs > 0
-            ? `-c lock_timeout=${timeouts.lockTimeoutMs}`
-            : "",
-          timeouts.idleInTransactionSessionTimeoutMs > 0
-            ? `-c idle_in_transaction_session_timeout=${timeouts.idleInTransactionSessionTimeoutMs}`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined;
+    const timeoutConfig = isMigrateMode
+      ? {}
+      : {
+          ...(timeouts.statementTimeoutMs > 0
+            ? { statement_timeout: timeouts.statementTimeoutMs }
+            : {}),
+          ...(timeouts.lockTimeoutMs > 0
+            ? { lock_timeout: timeouts.lockTimeoutMs }
+            : {}),
+          ...(timeouts.idleInTransactionSessionTimeoutMs > 0
+            ? {
+                idle_in_transaction_session_timeout:
+                  timeouts.idleInTransactionSessionTimeoutMs,
+              }
+            : {}),
+        };
 
     pool = new Pool({
       connectionString: config.connectionString,
@@ -225,7 +226,7 @@ export function getDatabasePool(): Pool {
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       max: config.poolMax,
-      ...(pgOptions ? { options: pgOptions } : {}),
+      ...timeoutConfig,
     });
 
     // Prevent unhandled 'error' events on idle pool clients from crashing the process.
