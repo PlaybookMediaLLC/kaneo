@@ -180,12 +180,28 @@ function hasSkipOption(args) {
 }
 
 function isStaticBool(arg, expected) {
-  return arg?.type === "BooleanLiteral" && arg.value === expected;
+  if (arg?.type === "BooleanLiteral") return arg.value === expected;
+  if (
+    arg?.type === "UnaryExpression" &&
+    arg.operator === "!" &&
+    arg.argument?.type === "BooleanLiteral"
+  ) {
+    return !arg.argument.value === expected;
+  }
+  return false;
+}
+
+function getRootTestIdent(node) {
+  if (!node) return null;
+  if (node.type === "Identifier") return node.name;
+  if (node.type === "MemberExpression") return getRootTestIdent(node.object);
+  if (node.type === "CallExpression") return getRootTestIdent(node.callee);
+  return null;
 }
 
 function checkTestSkipPatterns(node, context, line, findings) {
   if (!context.isTest) return;
-  const objName = node.callee.object?.name;
+  const objName = getRootTestIdent(node.callee.object);
   const propName = node.callee.property?.name;
   const isTestObj = ["test", "it", "describe"].includes(objName);
   const directSkip = isTestObj && ["only", "skip", "todo"].includes(propName);

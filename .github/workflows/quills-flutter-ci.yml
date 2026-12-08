@@ -1,0 +1,46 @@
+name: Flutter SDK CI
+
+on:
+  pull_request:
+    paths:
+      - "packages/quills-flutter/**"
+      - ".github/workflows/quills-flutter-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/quills-flutter/**"
+      - ".github/workflows/quills-flutter-ci.yml"
+
+concurrency:
+  group: quills-flutter-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-analyze-test:
+    name: Analyze & test quills_support (Flutter)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/cirruslabs/flutter:stable
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        working-directory: packages/quills-flutter
+        run: flutter pub get
+
+      - name: Check formatting and static analysis
+        working-directory: packages/quills-flutter
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --fatal-warnings --no-fatal-infos
+
+      - name: Run Flutter unit tests
+        working-directory: packages/quills-flutter
+        run: flutter test

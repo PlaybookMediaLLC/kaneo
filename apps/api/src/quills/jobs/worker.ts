@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import type {
@@ -593,6 +594,18 @@ export function disableQuillsAutoWake(): void {
   rewakePending.clear();
 }
 
+function reportWorkerError(
+  scope: string,
+  error: unknown,
+  workspaceId?: string,
+) {
+  console.error(`Quills worker ${scope} error:`, error);
+  Sentry.captureException(error, {
+    tags: { area: "quills-worker", scope },
+    ...(workspaceId ? { extra: { workspaceId } } : {}),
+  });
+}
+
 function startWakeDrain(workspaceId: string): void {
   if (!autoWakeEnabled) return;
   if (
@@ -604,7 +617,9 @@ function startWakeDrain(workspaceId: string): void {
   }
   inFlightWakes.add(workspaceId);
   void drainQuillsWorkspace(workspaceId, deliverQuillsChange, FAST_WAKE_QUEUES)
-    .catch(() => {})
+    .catch((error) => {
+      reportWorkerError("fast-wake", error, workspaceId);
+    })
     .finally(() => {
       inFlightWakes.delete(workspaceId);
       if (!autoWakeEnabled) return;
@@ -673,7 +688,9 @@ function drainBackgroundQueue(
         state.pending.delete(workspaceId);
         await drainQuillsWorkspace(workspaceId, deliverQuillsChange, [
           queue,
-        ]).catch(() => {});
+        ]).catch((error) => {
+          reportWorkerError(queue, error, workspaceId);
+        });
       }
     } finally {
       state.running = false;
@@ -685,7 +702,9 @@ function triggerMailboxBackgroundDrain() {
   if (mailboxDrainRunning) return;
   mailboxDrainRunning = true;
   void runMailboxBackgroundDrain()
-    .catch(() => {})
+    .catch((error) => {
+      reportWorkerError("mailbox-poll", error);
+    })
     .finally(() => {
       mailboxDrainRunning = false;
     });
@@ -732,7 +751,8 @@ async function runPass() {
             DELIVERY,
           )
         ).degraded || degraded;
-    } catch {
+    } catch (error) {
+      reportWorkerError("workspace-pass", error, row.workspaceId);
       degraded = true;
     }
     cursor = row.workspaceId;

@@ -99,6 +99,57 @@ test("model-checker detects liveness traps where goal state is unreachable", () 
   assert.deepEqual(replayTrace(livelockModel, liv.trace), { valid: true });
 });
 
+test("model-checker eventualProgress detects infinite livelock cycles even when goal is reachable", () => {
+  const livelockWithEscape = {
+    name: "livelock-with-escape",
+    initialStates: () => [{ mode: "retry-a" }],
+    actions: [
+      {
+        name: "ToggleB",
+        next: (s) => (s.mode === "retry-a" ? [{ mode: "retry-b" }] : []),
+      },
+      {
+        name: "ToggleA",
+        next: (s) => (s.mode === "retry-b" ? [{ mode: "retry-a" }] : []),
+      },
+      {
+        name: "Finish",
+        next: (s) => (s.mode === "retry-a" ? [{ mode: "done" }] : []),
+      },
+    ],
+    invariants: [{ name: "AlwaysTrue", check: () => true }],
+    livenessProperties: [
+      {
+        name: "MustEventuallyFinish",
+        kind: "eventualProgress",
+        target: (s) => s.mode === "done",
+      },
+    ],
+    allowTerminal: (s) => s.mode === "done",
+  };
+  const bad = checkModel(livelockWithEscape);
+  assert.equal(bad.ok, false);
+  assert.ok(
+    bad.violations.some(
+      (v) => v.kind === "liveness" && v.property === "MustEventuallyFinish",
+    ),
+  );
+
+  const acyclicProgress = {
+    ...livelockWithEscape,
+    name: "acyclic-progress",
+    actions: [
+      livelockWithEscape.actions[0],
+      {
+        name: "FinishFromB",
+        next: (s) => (s.mode === "retry-b" ? [{ mode: "done" }] : []),
+      },
+    ],
+  };
+  const good = checkModel(acyclicProgress);
+  assert.equal(good.ok, true);
+});
+
 test("model-checker supports DFS strategy and canonicalizes key order", () => {
   assert.equal(canonicalize({ b: 1, a: 2 }), canonicalize({ a: 2, b: 1 }));
   const tinyModel = {
@@ -119,9 +170,9 @@ test("model-checker supports DFS strategy and canonicalizes key order", () => {
   assert.equal(res.terminalStates, 1);
 });
 
-test("all 5 positive formal models pass exhaustive verification", async () => {
+test("all 7 positive formal models pass exhaustive verification", async () => {
   const { positive } = await loadFormalModels(ROOT);
-  assert.equal(positive.length, 5);
+  assert.equal(positive.length, 7);
   for (const model of positive) {
     const result = checkModel(model);
     assert.equal(
@@ -137,9 +188,9 @@ test("all 5 positive formal models pass exhaustive verification", async () => {
   }
 });
 
-test("all 5 negative defective models fail with exact expected replayable counterexample", async () => {
+test("all 7 negative defective models fail with exact expected replayable counterexample", async () => {
   const { negative } = await loadFormalModels(ROOT);
-  assert.equal(negative.length, 5);
+  assert.equal(negative.length, 7);
 
   const expectedPairs = new Map([
     [
@@ -150,6 +201,8 @@ test("all 5 negative defective models fail with exact expected replayable counte
     ["quills-job-unfenced-complete-bug", "FencedCompletionOnly"],
     ["workspace-ownership-unchecked-race-bug", "NoBannedOrLimitedOwner"],
     ["label-deletion-reassign-bug", "NoReassignWhilePendingDeletion"],
+    ["ws-revocation-toctou-bug", "NoOpenSocketAfterSettledRevocation"],
+    ["mcp-oauth-code-replay-bug", "SingleUseAuthCode"],
   ]);
 
   for (const model of negative) {
@@ -236,8 +289,8 @@ test("every .tla and .cfg specification exists and matches its executable .model
 test("runFormalSuite executes full suite, supports --model filter, and writes report", async () => {
   const full = await runFormalSuite({ rootDir: ROOT, writeReport: true });
   assert.equal(full.ok, true);
-  assert.equal(full.summary.positivePassed, 5);
-  assert.equal(full.summary.negativePassed, 5);
+  assert.equal(full.summary.positivePassed, 7);
+  assert.equal(full.summary.negativePassed, 7);
   const reportPath = join(ROOT, ".cache/verification/formal-report.json");
   assert.ok(
     existsSync(reportPath),

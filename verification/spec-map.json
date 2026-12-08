@@ -74,7 +74,7 @@
 				"tests/verification/spec-conformance.test.ts",
 				"tests/verification/concurrency-and-resilience.test.ts"
 			],
-			"bounds": "Bounded to 1 job, 2 concurrent workers, max 3 retry attempts, monotonic lease tokens 1..3, and 1 external delivery ledger entry.",
+			"bounds": "Bounded to 1 job, 2 concurrent workers, max 2 retry attempts, monotonic lease tokens 1..2, and 1 external delivery ledger entry.",
 			"assumptions": "FOR UPDATE SKIP LOCKED ensures at most one worker claims a pending job at a time; clock progression triggers lease expiry."
 		},
 		{
@@ -117,7 +117,45 @@
 				"tests/api-integration/label-deletion-bounds.test.ts"
 			],
 			"bounds": "Bounded to 1 workspace root label, 2 tasks, and 2 outbox effects (provider, event).",
-			"assumptions": "PostgreSQL trigger from migration 0074 rejects inserting a task copy while a label_deletion row exists for that (task_id, name)."
+			"assumptions": "PostgreSQL trigger from migration 0078 (0078_durable_label_deletion_effects.sql) rejects inserting a task copy while a label_deletion row exists for that (task_id, name)."
+		},
+		{
+			"id": "SPEC-06-ws-revocation-propagation",
+			"tlaFile": "verification/formal/ws-revocation-propagation.tla",
+			"cfgFile": "verification/formal/ws-revocation-propagation.cfg",
+			"executableModel": "verification/formal/ws-revocation-propagation.model.mjs",
+			"negativeModelName": "ws-revocation-toctou-bug",
+			"expectedNegativeViolation": "NoOpenSocketAfterSettledRevocation",
+			"goldenPaths": ["GP-07-search-notifications-realtime"],
+			"invariants": ["INV-03", "INV-07"],
+			"protectedImplementationFiles": [
+				"apps/api/src/ws/routes.ts",
+				"apps/api/src/ws/index.ts",
+				"apps/api/src/ws/redis-broadcast-adapter.ts"
+			],
+			"conformanceTests": [
+				"tests/api/ws/revocation-delivery.test.ts",
+				"tests/api/ws/security.test.ts"
+			],
+			"bounds": "Bounded to 2 API nodes, 1 WebSocket connection upgrade lifecycle, and 1 async Redis revocation message.",
+			"assumptions": "Revocation pub/sub eventually delivers across nodes and onOpen re-validates membership before socket registration."
+		},
+		{
+			"id": "SPEC-07-mcp-oauth-pkce",
+			"tlaFile": "verification/formal/mcp-oauth-pkce.tla",
+			"cfgFile": "verification/formal/mcp-oauth-pkce.cfg",
+			"executableModel": "verification/formal/mcp-oauth-pkce.model.mjs",
+			"negativeModelName": "mcp-oauth-code-replay-bug",
+			"expectedNegativeViolation": "SingleUseAuthCode",
+			"goldenPaths": ["GP-02-api-keys-and-oauth"],
+			"invariants": ["INV-01", "INV-13"],
+			"protectedImplementationFiles": [
+				"apps/api/src/mcp/oauth-store.ts",
+				"apps/api/src/mcp/index.ts"
+			],
+			"conformanceTests": ["tests/api/mcp-oauth-security.test.ts"],
+			"bounds": "Bounded to 1 OAuth authorization code, PKCE S256 verifier binding, and 1 authorizing user session.",
+			"assumptions": "Authorization code exchange atomically verifies PKCE S256 and marks/deletes the code in one DB transaction."
 		}
 	]
 }

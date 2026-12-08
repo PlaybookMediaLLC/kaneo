@@ -1,14 +1,15 @@
 import { createHmac } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { kvStore } from "../../database/quills/schema/kv";
 import type { Database } from "../../database/quills/client";
+import { kvStore } from "../../database/quills/schema/kv";
+import { resolveRuntimeSecret } from "../../utils/auth-secret";
 
 // IP blocks (gap G-28) are kv_store rows keyed by a keyed hash of the address, so the address
 // itself is never stored. support/ip-blocks.ts writes them; customer writes check them here.
 
 /** A keyed hash of a client address: it matches the same address, and cannot be read back. */
 export const addressHash = (ip: string) =>
-  createHmac("sha256", process.env.AUTH_SECRET || "quills-ip-block")
+  createHmac("sha256", resolveRuntimeSecret())
     .update(ip)
     .digest("hex")
     .slice(0, 40);

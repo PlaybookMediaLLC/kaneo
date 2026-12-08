@@ -79,6 +79,12 @@ export function resolveDatabaseConfig(): ResolvedDatabaseConfig {
     );
   }
 
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "DATABASE_URL (or POSTGRES_* variables) must be configured when NODE_ENV=production",
+    );
+  }
+
   return toResolvedConfig(LOCAL_FALLBACK_CONNECTION_STRING, "LOCAL_FALLBACK");
 }
 

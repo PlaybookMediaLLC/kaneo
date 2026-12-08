@@ -51,7 +51,8 @@
     "verify:mutation": "node scripts/verification/run-mutation.mjs",
     "verify:dashboard": "node scripts/verification/quality-dashboard.mjs",
     "verify:golden-paths": "node scripts/verification/run-all.mjs",
-    "verify:test": "node --test scripts/verification/*.test.mjs"
+    "verify:test": "node --test scripts/verification/*.test.mjs",
+    "check:agent-fast": "node scripts/verification/agent-fast-check.mjs"
   },
   "devDependencies": {
     "@babel/parser": "^7.29.9",

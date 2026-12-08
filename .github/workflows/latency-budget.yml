@@ -2,6 +2,11 @@ name: Latency & Performance Guardrails
 
 on:
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "apps/docs/**"
+      - "docs/**"
+      - "screenshots/**"
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

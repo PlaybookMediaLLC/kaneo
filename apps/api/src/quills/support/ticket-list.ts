@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
 import { principal } from "../../database/quills/schema/auth";
+import { escapeLikePattern } from "../../search/like-pattern";
 import {
   ticketConversations,
   tickets,
@@ -134,7 +135,7 @@ export async function listTicketPage(
         query.companyId && eq(tickets.companyId, query.companyId),
         search
           ? or(
-              ilike(tickets.title, `%${search.replace(/[\\%_]/g, "\\$&")}%`),
+              ilike(tickets.title, `%${escapeLikePattern(search)}%`),
               number ? eq(tickets.number, Number(number)) : undefined,
             )
           : undefined,

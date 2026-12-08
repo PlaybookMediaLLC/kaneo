@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkExpandOnlySql } from "../ci/check-expand-only.mjs";
 import { gitExec, resolveBaseRef } from "./git-utils.mjs";
+import { checkAdditionalMigrationSqlRules } from "./migration-sql-rules.mjs";
 import { stripSqlComments } from "./sql-strip.mjs";
 
 export { stripSqlComments };
@@ -254,11 +255,13 @@ export function validateNewMigrationSql(
   sql,
   { requireManifestCapture = false } = {},
 ) {
-  const allowContract = sql.includes("-- expand-contract: allow-contract");
   const stripped = stripSqlComments(sql);
-  const violations = allowContract
-    ? []
-    : [...checkExpandOnlySql(stripped, filePath)];
+  const violations = [
+    ...checkExpandOnlySql(sql, filePath),
+    ...checkAdditionalMigrationSqlRules(stripped, sql, filePath, {
+      requireManifestCapture,
+    }),
+  ];
 
   for (const { name, regex } of FORBIDDEN_NEW_MIGRATION_PATTERNS) {
     if (regex.test(stripped)) {

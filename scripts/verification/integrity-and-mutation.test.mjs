@@ -149,6 +149,17 @@ test("checkAgentsMdIntegrity passes on intact prefix + mandatory appended sectio
         Buffer.from(buildValidAppendedSection(baseline), "utf8"),
       ]),
     );
+    writeFileRel(
+      dir,
+      "apps/api/AGENTS.md",
+      [
+        "# API",
+        "## Hard rejection rules",
+        "## Required request and query path",
+        "## Evidence required before completion",
+      ].join("\n"),
+    );
+    writeFileRel(dir, "apps/mobile/AGENTS.md", "# Mobile\n## Rules\n");
 
     const res = checkAgentsMdIntegrity(dir);
     assert.equal(
@@ -309,6 +320,26 @@ test("checkTestAndCiIntegrity catches removed CI job, continue-on-error bypass, 
       dir,
       ".github/workflows/latency-budget.yml",
       buildValidLatencyYaml(),
+    );
+    writeFileRel(
+      dir,
+      ".github/workflows/quills-database.yml",
+      "name: QDB\non: [push]\njobs:\n  migration-and-isolation:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm test:quills\n",
+    );
+    writeFileRel(
+      dir,
+      ".github/workflows/quills-web.yml",
+      "name: QWeb\non: [push]\njobs:\n  framework:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm test\n",
+    );
+    writeFileRel(
+      dir,
+      ".github/workflows/security-audit.yml",
+      "name: Sec\non: [push]\njobs:\n  dependency-audit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm audit\n  container-scan:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo scan\n",
+    );
+    writeFileRel(
+      dir,
+      ".github/workflows/helm-validate.yml",
+      "name: Helm\non: [push]\njobs:\n  helm:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo helm\n",
     );
     writeFileRel(dir, ".github/CODEOWNERS", buildValidCodeowners());
     writeFileRel(

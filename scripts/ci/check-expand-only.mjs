@@ -22,12 +22,21 @@ const DESTRUCTIVE_PATTERNS = [
       /\bALTER\s+TABLE\b[^;]*\bDROP\s+(?:COLUMN\b|(?!CONSTRAINT\b|INDEX\b|POLICY\b|TRIGGER\b|RULE\b|DEFAULT\b|NOT\b|IDENTITY\b|EXPRESSION\b)(?:IF\s+EXISTS\s+)?["a-z_])/i,
   },
   { name: "TRUNCATE", regex: /\bTRUNCATE\s+(?:TABLE\s+)?["a-z_]/i },
-  { name: "ALTER COLUMN TYPE", regex: /\bALTER\s+COLUMN\b[^;]*\bTYPE\b/i },
+  {
+    name: "ALTER COLUMN TYPE",
+    regex:
+      /\bALTER\s+TABLE\b[^;]*\bALTER\s+(?:COLUMN\s+)?(?:"[^"]+"|[a-z_][\w$]*)\s+(?:SET\s+DATA\s+)?TYPE\b/i,
+  },
   {
     name: "ALTER COLUMN SET NOT NULL",
-    regex: /\bALTER\s+COLUMN\b[^;]*\bSET\s+NOT\s+NULL\b/i,
+    regex:
+      /\bALTER\s+TABLE\b[^;]*\bALTER\s+(?:COLUMN\s+)?(?:"[^"]+"|[a-z_][\w$]*)\s+SET\s+NOT\s+NULL\b/i,
   },
-  { name: "RENAME COLUMN", regex: /\bRENAME\s+COLUMN\b/i },
+  {
+    name: "RENAME COLUMN",
+    regex:
+      /\bALTER\s+TABLE\b[^;]*\bRENAME\s+(?:COLUMN\s+)?(?:"[^"]+"|[a-z_][\w$]*)\s+TO\b/i,
+  },
   { name: "RENAME TO", regex: /\bALTER\s+TABLE\b[^;]*\bRENAME\s+TO\b/i },
 ];
 

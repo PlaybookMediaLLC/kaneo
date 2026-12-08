@@ -529,4 +529,72 @@ describe("architecture-check rules", () => {
     });
     assert.equal(res.ok, true, JSON.stringify(res.violations));
   });
+
+  it("enforces ADR-001/002/003/009 extended architecture rules (negative + positive)", () => {
+    const badAuthFallback = scanArchitectureSource(
+      "apps/api/src/quills/framework/x.ts",
+      'export const s = process.env.AUTH_SECRET || "hardcoded";\n',
+    );
+    assert.ok(badAuthFallback.some((v) => v.rule === "canonical-auth-secret"));
+
+    const badEcho = scanArchitectureSource(
+      "apps/api/src/plugins/github/echo.ts",
+      "export function recordOutboundEcho() { return true; }\n",
+    );
+    assert.ok(badEcho.some((v) => v.rule === "canonical-outbound-echo"));
+
+    const badLike = scanArchitectureSource(
+      "apps/api/src/quills/directory/search.ts",
+      `export const q = (col: any, term: string) => ilike(col, \`%$${"{term}"}%\`);\n`,
+    );
+    assert.ok(badLike.some((v) => v.rule === "escaped-like-pattern"));
+
+    const goodLike = scanArchitectureSource(
+      "apps/api/src/quills/directory/search.ts",
+      `import { escapeLikePattern } from "../../search/like-pattern";\nexport const q = (col: any, term: string) => ilike(col, \`%$${"{escapeLikePattern(term)}"}%\`);\n`,
+    );
+    assert.equal(goodLike.length, 0);
+
+    const mixedLike = scanArchitectureSource(
+      "apps/api/src/quills/directory/search.ts",
+      `import { escapeLikePattern } from "../../search/like-pattern";\nexport const q1 = (col: any, term: string) => ilike(col, \`%$${"{escapeLikePattern(term)}"}%\`);\nexport const q2 = (col: any, other: string) => ilike(col, \`%$${"{other}"}%\`);\n`,
+    );
+    assert.ok(mixedLike.some((v) => v.rule === "escaped-like-pattern"));
+
+    const badQuillsCreateRoute = scanArchitectureSource(
+      "apps/api/src/quills/feedback/posts.ts",
+      'export const r = createRoute({ method: "get", path: "/x" });\n',
+    );
+    assert.ok(
+      badQuillsCreateRoute.some(
+        (v) => v.rule === "quills-route-define-boundary",
+      ),
+    );
+
+    const badDns = scanArchitectureSource(
+      "apps/api/src/utils/fetch.ts",
+      'export const run = () => dns.lookup("example.com", { all: true });\n',
+    );
+    assert.ok(badDns.some((v) => v.rule === "safe-outbound-ssrf-boundary"));
+
+    const goodDns = scanArchitectureSource(
+      "apps/api/src/utils/fetch.ts",
+      'export const run = () => dns.lookup("example.com", { all: true, family: 0 });\n',
+    );
+    assert.equal(goodDns.length, 0);
+
+    const badRedis = scanArchitectureSource(
+      "apps/api/src/task/cache.ts",
+      "export const client = new Redis();\n",
+    );
+    assert.ok(badRedis.some((v) => v.rule === "optional-redis-boundary"));
+
+    const badMobileImport = scanArchitectureSource(
+      "apps/mobile/src/lib/client.ts",
+      'import { db } from "../../../api/src/database";\nexport const x = db;\n',
+    );
+    assert.ok(
+      badMobileImport.some((v) => v.rule === "no-mobile-imports-api-runtime"),
+    );
+  });
 });

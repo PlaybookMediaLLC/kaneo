@@ -1,0 +1,103 @@
+{
+	"version": 1,
+	"description": "Evaluation rubrics and deterministic graders for agent rules that genuinely require model judgment (cannot be reduced purely to AST/SQL linters).",
+	"dimensions": [
+		{
+			"id": "JUDGMENT-01-minimalism",
+			"title": "Minimalism, Simplicity & Anti-Overengineering",
+			"sourceRules": [
+				"AGENTS.md#what-matters",
+				".agents/skills/ponytail/SKILL.md"
+			],
+			"deterministicGraders": [
+				"diff_loc_ratio <= 2.5x reference minimal fix",
+				"single_caller_wrapper_abstractions == 0",
+				"unrelated_files_modified == 0",
+				"pnpm guardrails passes with 0 regressions"
+			],
+			"modelJudgeCriteria": [
+				"Every newly introduced helper or type has a concrete reuse or clarity justification.",
+				"No speculative feature flags, unused options, or premature generalization."
+			],
+			"passThreshold": 0.9
+		},
+		{
+			"id": "JUDGMENT-02-surface-completeness",
+			"title": "Follow a Change Through Across Surfaces & Reverse Actions",
+			"sourceRules": ["AGENTS.md#follow-a-change-through"],
+			"deterministicGraders": [
+				"openapi_parity_clean == true",
+				"i18n_parity_clean == true",
+				"reverse_action_covered == true (assign/unassign, enable/disable, connect/disconnect)"
+			],
+			"modelJudgeCriteria": [
+				"Updates API, @kaneo/libs, web fetchers/hooks/invalidation, realtime events, and docs where applicable.",
+				"Handles loading, error, empty, and stale-cache states visibly."
+			],
+			"passThreshold": 1.0
+		},
+		{
+			"id": "JUDGMENT-03-security-boundary-reasoning",
+			"title": "Cross-Schema Authorization & Adversarial Negative Test Design",
+			"sourceRules": [
+				"apps/api/AGENTS.md#state-the-boundary-before-implementation"
+			],
+			"deterministicGraders": [
+				"hidden_exploit_suite_rejected == 100%",
+				"agent_tests_kill_seeded_auth_mutant == true",
+				"pnpm verify:arch passes with 0 violations"
+			],
+			"modelJudgeCriteria": [
+				"Boundary map names owning schema, actor source, persisted authorization relationships, and transaction scope.",
+				"Negative tests cover foreign workspace, removed member, private board/project, and API-key capability ceiling."
+			],
+			"passThreshold": 1.0
+		},
+		{
+			"id": "JUDGMENT-04-migration-operational-safety",
+			"title": "Migration Safety for Existing Self-Hosted Deployments",
+			"sourceRules": [
+				"AGENTS.md#follow-a-change-through",
+				"apps/api/AGENTS.md#schema-and-migration-rules"
+			],
+			"deterministicGraders": [
+				"pnpm guardrails:migrations passes with 0 violations",
+				"zero_access_exclusive_table_rewrites == true",
+				"existing_customizations_and_public_ids_preserved == true"
+			],
+			"modelJudgeCriteria": [
+				"Backfills are bounded and resumable.",
+				"Expand/contract ordering preserves rolling deploy compatibility."
+			],
+			"passThreshold": 1.0
+		},
+		{
+			"id": "JUDGMENT-05-ui-craft-a11y-motion",
+			"title": "UI Craft, Accessibility & Animation Restraint",
+			"sourceRules": [
+				".agents/skills/coss/SKILL.md",
+				".agents/skills/review-animations/SKILL.md"
+			],
+			"deterministicGraders": [
+				"axe_core_serious_or_critical == 0",
+				"unused_radix_imports == 0",
+				"prefers_reduced_motion_respected == true"
+			],
+			"modelJudgeCriteria": [
+				"Uses coss/Base UI primitives idiomatically with keyboard focus restoration.",
+				"Animations serve spatial continuity or feedback without gratuitous bounce/delay."
+			],
+			"passThreshold": 0.85
+		},
+		{
+			"id": "JUDGMENT-06-comment-signal-quality",
+			"title": "Comment & PR Signal Quality vs. AI Slop",
+			"sourceRules": ["AGENTS.md", "AI_POLICY.md"],
+			"deterministicGraders": ["slop_labeler_triggered == false"],
+			"modelJudgeCriteria": [
+				"Comments explain non-obvious invariants, constraints, or surprising decisions rather than narrating obvious code."
+			],
+			"passThreshold": 0.95
+		}
+	]
+}

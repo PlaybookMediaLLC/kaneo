@@ -142,6 +142,84 @@ function checkUnboundedHotQuery(node, ancestors, context, line, findings) {
   }
 }
 
+function isInsideCreateRouteMiddleware(ancestors) {
+  let inMiddlewareProp = false;
+  for (let i = ancestors.length - 1; i >= 0; i -= 1) {
+    const anc = ancestors[i];
+    if (
+      anc.type === "ObjectProperty" &&
+      (anc.key?.name === "middleware" || anc.key?.value === "middleware")
+    ) {
+      inMiddlewareProp = true;
+    }
+    if (
+      inMiddlewareProp &&
+      anc.type === "CallExpression" &&
+      anc.callee?.type === "Identifier" &&
+      anc.callee.name === "createRoute"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function checkCreateRouteMiddlewareValid(
+  node,
+  ancestors,
+  context,
+  line,
+  findings,
+) {
+  if (
+    node.type !== "CallExpression" ||
+    node.callee?.type !== "MemberExpression" ||
+    node.callee.property?.name !== "valid" ||
+    node.callee.object?.type !== "MemberExpression" ||
+    node.callee.object.property?.name !== "req"
+  ) {
+    return;
+  }
+  if (!isInsideCreateRouteMiddleware(ancestors)) return;
+  findings.push({
+    rule: "no-req-valid-in-route-middleware",
+    file: context.filePath,
+    line,
+    symbol: `req.valid@L${line}`,
+    message:
+      "Middleware on createRoute() runs before Zod validators and must read the raw request instead of c.req.valid().",
+  });
+}
+
+const DB_MUTATION_RECEIVERS = new Set(["db", "tx"]);
+const WHERE_REQUIRED_METHODS = new Set(["delete", "update"]);
+
+function checkUnscopedDeleteOrUpdate(node, ancestors, context, line, findings) {
+  if (
+    context.filePath.includes("/quills/") ||
+    context.filePath.endsWith(".fixture.ts") ||
+    node.type !== "CallExpression" ||
+    node.callee?.type !== "MemberExpression" ||
+    !WHERE_REQUIRED_METHODS.has(node.callee.property?.name) ||
+    !DB_MUTATION_RECEIVERS.has(node.callee.object?.name)
+  ) {
+    return;
+  }
+  const topCall = findEnclosingCallChain([...ancestors, node]);
+  if (chainHasMethod(topCall, new Set(["where"]))) return;
+  const startLine = topCall?.loc?.start.line ?? line;
+  const prevLine = context.lines[Math.max(0, startLine - 2)] ?? "";
+  if (prevLine.includes("guardrails-allow-unscoped-mutation")) return;
+  const method = node.callee.property.name;
+  findings.push({
+    rule: "drizzle-mutation-requires-where",
+    file: context.filePath,
+    line,
+    symbol: `${method}@L${line}`,
+    message: `Drizzle .${method}() without .where() mutates the entire table. Scope with .where(...) or justify with // guardrails-allow-unscoped-mutation.`,
+  });
+}
+
 export function checkApiQueryPatterns(
   node,
   ancestors,
@@ -150,6 +228,8 @@ export function checkApiQueryPatterns(
   findings,
 ) {
   if (context.isTest || !context.isApiSrc) return;
+  checkCreateRouteMiddlewareValid(node, ancestors, context, line, findings);
+  checkUnscopedDeleteOrUpdate(node, ancestors, context, line, findings);
   if (
     node.type === "AwaitExpression" &&
     isInsideSameFunctionLoop(ancestors) &&

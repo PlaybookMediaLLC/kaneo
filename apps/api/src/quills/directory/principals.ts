@@ -7,6 +7,7 @@ import {
   z,
   type BaseVariables,
 } from "../../openapi";
+import { escapeLikePattern } from "../../search/like-pattern";
 import { principal, user } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
 import { workspaceMembers } from "../framework/platform-reads";
@@ -113,7 +114,10 @@ const listPrincipals = defineQuillsRoute({
         and(
           current(loaded),
           query.search
-            ? ilike(principal.displayName, `%${query.search}%`)
+            ? ilike(
+                principal.displayName,
+                `%${escapeLikePattern(query.search)}%`,
+              )
             : undefined,
         ),
       )

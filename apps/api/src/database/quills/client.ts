@@ -120,6 +120,7 @@ export async function withQuillsWorkspace<T>(
         LEFT JOIN public.workspace_member m
           ON m.workspace_id = w.id AND m.user_id = u.id
         WHERE w.id = ${context.workspaceId} AND w.archived_at IS NULL
+          AND (u.banned IS NOT TRUE OR (u.ban_expires IS NOT NULL AND u.ban_expires < (now() AT TIME ZONE 'utc')))
         LIMIT 1
       `);
       if (res.rows.length !== 1)
@@ -140,7 +141,9 @@ export async function withQuillsWorkspace<T>(
         SELECT w.name, w.slug, w.created_at AS "createdAt", u.name AS "userName", u.image, u.role
         FROM public.workspace w, public."user" u
         WHERE w.id = ${context.workspaceId} AND u.id = ${context.userId}
-        AND w.archived_at IS NULL ${options.exclusiveWorkspace ? sql`FOR UPDATE OF w` : sql`FOR SHARE OF w, u`}
+        AND w.archived_at IS NULL
+        AND (u.banned IS NOT TRUE OR (u.ban_expires IS NOT NULL AND u.ban_expires < (now() AT TIME ZONE 'utc')))
+        ${options.exclusiveWorkspace ? sql`FOR UPDATE OF w` : sql`FOR SHARE OF w, u`}
       `);
       if (workspace.rows.length !== 1)
         throw new Error("Albus workspace access denied");

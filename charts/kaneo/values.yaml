@@ -148,7 +148,7 @@ kaneo:
     periodSeconds: 10
   readinessProbe:
     httpGet:
-      path: /api/health
+      path: /api/ready
       port: kaneo
     initialDelaySeconds: 30
     periodSeconds: 10

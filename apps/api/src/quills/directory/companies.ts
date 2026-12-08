@@ -7,6 +7,7 @@ import {
   z,
   type BaseVariables,
 } from "../../openapi";
+import { escapeLikePattern } from "../../search/like-pattern";
 import { principal, user } from "../../database/quills/schema/auth";
 import { companies } from "../../database/quills/schema/companies";
 import { conversations } from "../../database/quills/schema/conversation";
@@ -295,11 +296,14 @@ const listCompanies = defineQuillsRoute({
   }),
   responseDescription: "One page of companies",
   handler: async ({ db, query, actions }) => {
+    const searchPattern = query.search
+      ? `%${escapeLikePattern(query.search)}%`
+      : null;
     const where = and(
-      query.search
+      searchPattern
         ? or(
-            ilike(companies.name, `%${query.search}%`),
-            ilike(companies.domain, `%${query.search}%`),
+            ilike(companies.name, searchPattern),
+            ilike(companies.domain, searchPattern),
           )
         : undefined,
       query.plan ? eq(companies.plan, query.plan) : undefined,
