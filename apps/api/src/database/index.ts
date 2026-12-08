@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { config } from "dotenv-mono";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 import {
   accountTableRelations,
   activityTableRelations,
@@ -202,32 +202,28 @@ export function getDatabasePool(): Pool {
     const config = resolveDatabaseConfig();
     const isMigrateMode = process.argv.includes("--migrate");
     const timeouts = resolveDatabasePoolTimeouts();
-    const timeoutConfig = isMigrateMode
-      ? {}
-      : {
-          ...(timeouts.statementTimeoutMs > 0
-            ? { statement_timeout: timeouts.statementTimeoutMs }
-            : {}),
-          ...(timeouts.lockTimeoutMs > 0
-            ? { lock_timeout: timeouts.lockTimeoutMs }
-            : {}),
-          ...(timeouts.idleInTransactionSessionTimeoutMs > 0
-            ? {
-                idle_in_transaction_session_timeout:
-                  timeouts.idleInTransactionSessionTimeoutMs,
-              }
-            : {}),
-        };
-
-    pool = new Pool({
+    const poolConfig: PoolConfig = {
       connectionString: config.connectionString,
       // Fail fast when Railway's internal network is slow rather than hanging
       // indefinitely and blocking every API request.
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       max: config.poolMax,
-      ...timeoutConfig,
-    });
+    };
+    if (!isMigrateMode) {
+      if (timeouts.statementTimeoutMs > 0) {
+        poolConfig.statement_timeout = timeouts.statementTimeoutMs;
+      }
+      if (timeouts.lockTimeoutMs > 0) {
+        poolConfig.lock_timeout = timeouts.lockTimeoutMs;
+      }
+      if (timeouts.idleInTransactionSessionTimeoutMs > 0) {
+        poolConfig.idle_in_transaction_session_timeout =
+          timeouts.idleInTransactionSessionTimeoutMs;
+      }
+    }
+
+    pool = new Pool(poolConfig);
 
     // Prevent unhandled 'error' events on idle pool clients from crashing the process.
     pool.on("error", (error) => {
