@@ -52,7 +52,7 @@ verify(postgresql.dig('resources', 'limits', 'memory'), 'postgresql.resources.li
 # Finding 9: the probe override must merge, not replace. Losing httpGet would make
 # the probe always pass.
 readiness = kaneo.fetch('readinessProbe')
-verify(readiness.dig('httpGet', 'path') == '/api/health', 'readinessProbe.httpGet was lost; the values merge changed')
+verify(readiness.dig('httpGet', 'path') == '/api/ready', 'readinessProbe.httpGet was lost; the values merge changed')
 verify(readiness['initialDelaySeconds'].zero?, 'readinessProbe.initialDelaySeconds did not reach the pod')
 
 # Finding 6: the database password must come from a secret, never a literal.

@@ -354,7 +354,7 @@ test("runPreCommit enforces git-index honesty for AST, baseline/budgets ratchet,
     // Forgot-to-stage _journal.json when staging new migration SQL MUST fail.
     writeFileSync(
       join(dir, "apps/api/drizzle/0001_add.sql"),
-      "CREATE INDEX idx_a ON task(id);\n",
+      "CREATE INDEX CONCURRENTLY idx_a ON task(id);\n",
     );
     writeFileSync(
       join(dir, "apps/api/drizzle/meta/_journal.json"),

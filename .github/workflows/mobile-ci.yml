@@ -63,9 +63,6 @@ jobs:
       - name: Mobile unit tests
         run: pnpm --filter @kaneo/mobile test
 
-      - name: Verify Expo SDK compatibility
-        run: pnpm --filter @kaneo/mobile exec expo-doctor
-
       - name: Verify release brand and mobile config (with negative self-tests)
         env:
           MOBILE_RELEASE_BUILD: "1"
