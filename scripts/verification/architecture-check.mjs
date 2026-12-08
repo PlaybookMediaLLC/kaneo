@@ -10,6 +10,14 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  checkCanonicalOutboundEcho,
+  checkDnsLookupDualStack,
+  checkEnvFallbackSecretExpr,
+  checkEscapedLikePattern,
+  checkQuillsCreateRouteBoundary,
+  checkStandaloneRedisInstantiation,
+} from "./architecture-extra-rules.mjs";
+import {
   checkBillingStatusSet,
   checkCustomFieldDuplication,
   checkFallbackSecret,
@@ -28,7 +36,15 @@ const PARSE_PLUGINS = [
   "decorators-legacy",
   "importAttributes",
 ];
-const SCAN_ROOTS = ["apps/api/src", "apps/web/src", "packages"];
+const SCAN_ROOTS = [
+  "apps/api/src",
+  "apps/web/src",
+  "apps/mobile/src",
+  "apps/site",
+  "apps/www",
+  "packages",
+  "plugins",
+];
 const SCANNABLE_EXTS = new Set([".ts", ".tsx", ".js", ".mjs"]);
 const IGNORED_DIRS = new Set([
   "node_modules",
@@ -126,10 +142,16 @@ export function scanArchitectureSource(relPath, source) {
     const line = node.loc?.start.line ?? 1;
     checkLayerBoundaryImport(node, ctx, line);
     checkFallbackSecret(node, ctx, line);
+    checkEnvFallbackSecretExpr(node, ctx, line);
     checkInstanceAdminRole(node, ctx, line);
     checkBillingStatusSet(node, ctx, line);
     checkCustomFieldDuplication(node, ctx, line);
+    checkCanonicalOutboundEcho(node, ctx, line);
+    checkEscapedLikePattern(node, ctx, line);
+    checkQuillsCreateRouteBoundary(node, ctx, line);
     checkQuillsSystemImport(node, ctx, line);
+    checkDnsLookupDualStack(node, ctx, line);
+    checkStandaloneRedisInstantiation(node, ctx, line);
     trackHmacUsage(node, ctx, line);
     trackProjectMoveDelete(node, ctx);
     pushAstChildren(node, stack);

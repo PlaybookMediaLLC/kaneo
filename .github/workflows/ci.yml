@@ -75,6 +75,8 @@ jobs:
           push: false
           load: true
           tags: kaneo-stagehand:test
+          cache-from: type=gha,scope=kaneo-bundle
+          cache-to: type=gha,scope=kaneo-bundle,mode=max
 
       - name: Start disposable test instance
         run: docker compose -f tests/e2e/compose.yml up --no-build --wait --wait-timeout 180
@@ -360,6 +362,8 @@ jobs:
           push: false
           load: true
           tags: kaneo:ci
+          cache-from: type=gha,scope=kaneo-bundle
+          cache-to: type=gha,scope=kaneo-bundle,mode=max
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -510,6 +514,8 @@ jobs:
           file: ./apps/${{ matrix.name }}/Dockerfile
           platforms: linux/amd64
           push: false
+          cache-from: type=gha,scope=split-${{ matrix.name }}
+          cache-to: type=gha,scope=split-${{ matrix.name }},mode=max
 
   secret-scan:
     # Scheduled runs get a dedicated full-history scan in nightly.yml instead,
@@ -627,8 +633,16 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run verification infrastructure tests
         run: pnpm verify:test
+      - name: Install verified TLA+ TLC model checker
+        run: |
+          curl --fail --silent --show-error --location --max-time 60 \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
+            -o "$RUNNER_TEMP/tla2tools.jar"
+          echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
       - name: Run golden path, formal, architecture & integrity verification
         env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
+          REQUIRE_TLC: "1"
           GUARDRAILS_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
         run: pnpm verify:golden-paths
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

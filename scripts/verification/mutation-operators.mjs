@@ -60,17 +60,32 @@ function isStringLike(node) {
   return node?.type === "StringLiteral" || node?.type === "TemplateLiteral";
 }
 
-function collectBinaryOrLogical(node, source, out) {
-  const isBin = node.type === "BinaryExpression";
-  const flipped = (isBin ? BINARY_FLIPS : LOGICAL_FLIPS)[node.operator];
-  if (!flipped) return;
-  if (
-    isBin &&
+function isStringArithmetic(node) {
+  return (
+    node.type === "BinaryExpression" &&
     (node.operator === "+" || node.operator === "-") &&
     (isStringLike(node.left) || isStringLike(node.right))
-  ) {
+  );
+}
+
+function collectNullishCoalescing(node, source, out) {
+  const right = source.slice(node.right.start, node.right.end);
+  out.push({
+    kind: "nullish-coalescing",
+    line: node.loc?.start.line ?? 1,
+    description: "?? -> right fallback",
+    mutatedSource: replaceSpan(source, node.start, node.end, `(${right})`),
+  });
+}
+
+function collectBinaryOrLogical(node, source, out) {
+  const isBin = node.type === "BinaryExpression";
+  if (!isBin && node.operator === "??") {
+    collectNullishCoalescing(node, source, out);
     return;
   }
+  const flipped = (isBin ? BINARY_FLIPS : LOGICAL_FLIPS)[node.operator];
+  if (!flipped || isStringArithmetic(node)) return;
   const opIdx = source.indexOf(node.operator, node.left.end);
   if (opIdx < 0 || opIdx >= node.right.start) return;
   out.push({

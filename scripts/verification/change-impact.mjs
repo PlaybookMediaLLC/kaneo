@@ -13,8 +13,8 @@ const TIER3_EXACT = new Set([
   "package.json",
   "pnpm-workspace.yaml",
   "tsconfig.json",
-  "turbo.json",
   "AGENTS.md",
+  "CLAUDE.md",
   "apps/api/AGENTS.md",
   "apps/mobile/AGENTS.md",
   "apps/api/src/database/schema.ts",
@@ -27,6 +27,7 @@ const TIER3_EXACT = new Set([
 ]);
 const TIER3_PREFIXES = [
   ".github/workflows/",
+  ".agents/skills/",
   "scripts/verification/",
   "scripts/guardrails/",
   "scripts/ci/",
@@ -36,7 +37,7 @@ const TIER3_PREFIXES = [
   "charts/",
 ];
 const TIER3_CONFIG_RE =
-  /^(?:Dockerfile|docker-compose|vite\.config|vitest\.config|biome\.json|oxlint)/;
+  /^(?:Dockerfile|docker-compose|vite\.config|vitest\.config|oxlint)/;
 
 function emptyTests() {
   return { unit: [], property: [], integration: [], contract: [], e2e: [] };

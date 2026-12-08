@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkModel } from "./model-checker.mjs";
+import { resolveTlaJarPath, runTlcOnSpec } from "./tlc-runner.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -12,6 +13,8 @@ export const FORMAL_MODEL_FILES = [
   "verification/formal/quills-job-worker-lease.model.mjs",
   "verification/formal/workspace-ownership-transfer.model.mjs",
   "verification/formal/label-pending-deletion.model.mjs",
+  "verification/formal/ws-revocation-propagation.model.mjs",
+  "verification/formal/mcp-oauth-pkce.model.mjs",
 ];
 
 export async function loadFormalModels(rootDir = ROOT) {
@@ -48,25 +51,31 @@ function parseArgs(argv) {
   return options;
 }
 
-function verifyTlaArtifacts(model, rootDir) {
+function verifyTlaArtifacts(model, rootDir, tlcJarPath) {
   const specExists = Boolean(
     model.tlaSpec && existsSync(join(rootDir, model.tlaSpec)),
   );
   const cfgExists = Boolean(
     model.tlaConfig && existsSync(join(rootDir, model.tlaConfig)),
   );
+  const tlc =
+    tlcJarPath && specExists && cfgExists
+      ? runTlcOnSpec(rootDir, model.tlaSpec, model.tlaConfig, tlcJarPath)
+      : { executed: false, ok: process.env.REQUIRE_TLC !== "1", error: null };
   return {
     tlaSpec: model.tlaSpec,
     tlaConfig: model.tlaConfig,
     specExists,
     cfgExists,
+    tlc,
   };
 }
 
-function evaluatePositive(model, rootDir) {
+function evaluatePositive(model, rootDir, tlcJarPath) {
   const result = checkModel(model);
-  const tla = verifyTlaArtifacts(model, rootDir);
-  const passed = result.ok && tla.specExists && tla.cfgExists;
+  const tla = verifyTlaArtifacts(model, rootDir, tlcJarPath);
+  const tlcOk = tla.tlc.executed ? tla.tlc.ok : process.env.REQUIRE_TLC !== "1";
+  const passed = result.ok && tla.specExists && tla.cfgExists && tlcOk;
   return {
     kind: "positive",
     passed,
@@ -77,7 +86,7 @@ function evaluatePositive(model, rootDir) {
 
 function evaluateNegative(model, rootDir) {
   const result = checkModel(model);
-  const tla = verifyTlaArtifacts(model, rootDir);
+  const tla = verifyTlaArtifacts(model, rootDir, null);
   const matchedViolation = result.violations.find(
     (v) => v.kind === "invariant" && v.property === model.expectedViolation,
   );
@@ -119,7 +128,11 @@ export async function runFormalSuite(options = {}) {
     throw new Error(`No formal model matched filter: ${options.model}`);
   }
 
-  const positiveResults = posList.map((m) => evaluatePositive(m, rootDir));
+  const tlcJarPath =
+    options.runTlc === false ? null : resolveTlaJarPath(rootDir);
+  const positiveResults = posList.map((m) =>
+    evaluatePositive(m, rootDir, tlcJarPath),
+  );
   const negativeResults = negList.map((m) => evaluateNegative(m, rootDir));
   const allResults = [...positiveResults, ...negativeResults];
   const ok = allResults.every((r) => r.passed);
@@ -127,6 +140,7 @@ export async function runFormalSuite(options = {}) {
   const report = {
     generatedAt: new Date().toISOString(),
     ok,
+    tlcExecuted: positiveResults.some((r) => r.tla?.tlc?.executed),
     summary: {
       totalModels: allResults.length,
       positiveTotal: positiveResults.length,
@@ -139,6 +153,10 @@ export async function runFormalSuite(options = {}) {
       ),
       totalTransitionsExplored: allResults.reduce(
         (acc, r) => acc + r.transitionsExplored,
+        0,
+      ),
+      tlcDistinctStates: positiveResults.reduce(
+        (acc, r) => acc + (r.tla?.tlc?.distinctStates ?? 0),
         0,
       ),
     },
@@ -162,35 +180,42 @@ function formatTraceStep(step) {
   return `    [${step.step}] ${step.action}`;
 }
 
+function printPositiveEntry(r) {
+  const tag = r.passed ? "PASS" : "FAIL";
+  const tlc = r.tla?.tlc;
+  const tlcNote = tlc?.executed
+    ? ` | TLC ${tlc.ok ? "PASS" : "FAIL"} (${tlc.distinctStates} distinct)`
+    : "";
+  process.stdout.write(
+    `[POS ${tag}] ${r.name}: ${r.statesExplored} states, ${r.transitionsExplored} transitions (${r.durationMs}ms)${tlcNote}\n`,
+  );
+  if (tlc?.executed && !tlc.ok && tlc.error) {
+    process.stdout.write(`  ! TLC error: ${tlc.error}\n`);
+  }
+  for (const v of r.violations) {
+    process.stdout.write(`  ! Unexpected ${v.kind} violation: ${v.property}\n`);
+  }
+}
+
+function printNegativeEntry(r) {
+  const tag = r.passed ? "PASS" : "FAIL";
+  const status = r.matchedExpectedViolation
+    ? `caught expected ${r.expectedViolation} (trace len ${r.counterexampleLength})`
+    : `MISSED expected ${r.expectedViolation}`;
+  process.stdout.write(
+    `[NEG ${tag}] ${r.name}: ${status} (${r.statesExplored} states, ${r.durationMs}ms)\n`,
+  );
+  const match = r.violations.find((v) => v.property === r.expectedViolation);
+  for (const step of match?.trace ?? []) {
+    process.stdout.write(`${formatTraceStep(step)}\n`);
+  }
+}
+
 function printHumanReport(report) {
   process.stdout.write("Kaneo Formal Verification Report\n");
   process.stdout.write("================================\n");
-  for (const r of report.positive) {
-    const tag = r.passed ? "PASS" : "FAIL";
-    process.stdout.write(
-      `[POS ${tag}] ${r.name}: ${r.statesExplored} states, ${r.transitionsExplored} transitions (${r.durationMs}ms)\n`,
-    );
-    for (const v of r.violations) {
-      process.stdout.write(
-        `  ! Unexpected ${v.kind} violation: ${v.property}\n`,
-      );
-    }
-  }
-  for (const r of report.negative) {
-    const tag = r.passed ? "PASS" : "FAIL";
-    const status = r.matchedExpectedViolation
-      ? `caught expected ${r.expectedViolation} (trace len ${r.counterexampleLength})`
-      : `MISSED expected ${r.expectedViolation}`;
-    process.stdout.write(
-      `[NEG ${tag}] ${r.name}: ${status} (${r.statesExplored} states, ${r.durationMs}ms)\n`,
-    );
-    const match = r.violations.find((v) => v.property === r.expectedViolation);
-    if (match) {
-      for (const step of match.trace) {
-        process.stdout.write(`${formatTraceStep(step)}\n`);
-      }
-    }
-  }
+  for (const r of report.positive) printPositiveEntry(r);
+  for (const r of report.negative) printNegativeEntry(r);
   const s = report.summary;
   process.stdout.write(
     `\nSummary: ${s.positivePassed}/${s.positiveTotal} positive passed, ${s.negativePassed}/${s.negativeTotal} negative counterexamples verified (${s.totalStatesExplored} states, ${s.totalTransitionsExplored} transitions).\n`,

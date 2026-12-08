@@ -108,6 +108,79 @@
 				"scripts/guardrails/guardrails.test.mjs",
 				"scripts/verification/integrity-and-mutation.test.mjs"
 			]
+		},
+		{
+			"id": "instance-admin-role",
+			"file": "apps/api/src/utils/instance-admin-role.ts",
+			"goldenPath": "GP-09-instance-admin-audit-webhooks",
+			"minScore": 80,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/api/utils/instance-admin-role.test.ts"
+			]
+		},
+		{
+			"id": "tangled-hmac-verifier",
+			"file": "apps/api/src/plugins/tangled/utils/verify-signature.ts",
+			"goldenPath": "GP-14-forge-integrations-webhooks-sync",
+			"minScore": 85,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/verification/differential-security.test.ts"
+			]
+		},
+		{
+			"id": "database-url-resolver",
+			"file": "apps/api/src/database/resolve-database-url.ts",
+			"goldenPath": "GP-16-database-migrations-integrity",
+			"minScore": 80,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/api/database/resolve-database-url.test.ts"
+			]
+		},
+		{
+			"id": "rbac-role-permissions",
+			"file": "apps/api/src/utils/role-permissions.ts",
+			"goldenPath": "GP-03-workspace-membership-rbac",
+			"minScore": 80,
+			"testCommand": [
+				"pnpm",
+				"--filter",
+				"@kaneo/api",
+				"exec",
+				"vp",
+				"test",
+				"run",
+				"--config",
+				"vitest.config.ts",
+				"../../tests/verification/rbac-exhaustive-proof.test.ts",
+				"../../tests/api/utils/workspace-permission-grants.test.ts"
+			]
 		}
 	]
 }

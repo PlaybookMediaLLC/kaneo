@@ -137,13 +137,14 @@ function buildBaselineUpdateResult(baselinePath, findings, meta) {
   };
 }
 
-export function runGuardrails({
-  rootDir = ROOT,
-  mode = "changed",
-  base = null,
-  updateBaseline = false,
-  acceptRatchetReset = false,
-} = {}) {
+function resolveGuardrailTargetFiles(rootDir, mode, baseRef, explicitFiles) {
+  if (explicitFiles) return explicitFiles.filter((f) => isScannableFile(f));
+  return mode === "all"
+    ? collectAllFiles(rootDir)
+    : collectChangedFiles(rootDir, baseRef);
+}
+
+function validateBaselineFlags(updateBaseline, acceptRatchetReset, mode) {
   if (updateBaseline && !acceptRatchetReset) {
     throw new Error(
       "Refusing to overwrite baseline without --i-accept-ratchet-reset. Fix violations instead of expanding baseline.",
@@ -152,15 +153,28 @@ export function runGuardrails({
   if (updateBaseline && mode !== "all") {
     throw new Error("Baseline generation requires --all mode.");
   }
+}
 
+export function runGuardrails({
+  rootDir = ROOT,
+  mode = "changed",
+  base = null,
+  files: explicitFiles = null,
+  writeReport = true,
+  updateBaseline = false,
+  acceptRatchetReset = false,
+} = {}) {
+  validateBaselineFlags(updateBaseline, acceptRatchetReset, mode);
   const budgets = JSON.parse(
     readFileSync(join(rootDir, "scripts/guardrails/budgets.json"), "utf8"),
   );
   const baseRef = resolveBaseRef(rootDir, base);
-  const files =
-    mode === "all"
-      ? collectAllFiles(rootDir)
-      : collectChangedFiles(rootDir, baseRef);
+  const files = resolveGuardrailTargetFiles(
+    rootDir,
+    mode,
+    baseRef,
+    explicitFiles,
+  );
   const findings = scanFiles(rootDir, files, budgets.structural);
   const baselinePath = join(rootDir, "scripts/guardrails/baseline.json");
   const migrations = checkMigrations({ rootDir, baseRef });
@@ -194,8 +208,12 @@ export function runGuardrails({
     resolvedEntriesCount: evaluation.resolvedEntries.length,
     migrations,
   };
-  writeStaticReport(rootDir, summary);
-  return { ...summary, resolvedEntries: evaluation.resolvedEntries };
+  if (writeReport) writeStaticReport(rootDir, summary);
+  return {
+    ...summary,
+    scannedFilePaths: files,
+    resolvedEntries: evaluation.resolvedEntries,
+  };
 }
 
 function printReport(result, json) {

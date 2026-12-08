@@ -155,4 +155,44 @@ describe("API integration: billing webhooks", () => {
 
     expect((await readBilling(owner.workspace.id)).canceledAt).toBeNull();
   });
+
+  it("ignores delayed subscription.paid for an already canceled subscription", async () => {
+    const owner = await createWorkspaceMember({ role: "owner" });
+    const subId = `sub-${owner.workspace.id}`;
+    await seedBilling(owner.workspace.id, { status: "canceled" });
+
+    await handleWebhook({
+      id: "evt-delayed-paid",
+      type: "subscription.paid",
+      data: {
+        id: subId,
+        status: "active",
+        metadata: { workspaceId: owner.workspace.id },
+      },
+    });
+
+    const row = await readBilling(owner.workspace.id);
+    expect(row.status).toBe("canceled");
+    expect(row.creemSubscriptionId).toBe(subId);
+  });
+
+  it("allows a new subscription ID to activate a workspace after cancellation", async () => {
+    const owner = await createWorkspaceMember({ role: "owner" });
+    await seedBilling(owner.workspace.id, { status: "canceled" });
+    const newSubId = `sub-new-${owner.workspace.id}`;
+
+    await handleWebhook({
+      id: "evt-new-sub-active",
+      type: "subscription.active",
+      data: {
+        id: newSubId,
+        status: "active",
+        metadata: { workspaceId: owner.workspace.id },
+      },
+    });
+
+    const row = await readBilling(owner.workspace.id);
+    expect(row.status).toBe("active");
+    expect(row.creemSubscriptionId).toBe(newSubId);
+  });
 });

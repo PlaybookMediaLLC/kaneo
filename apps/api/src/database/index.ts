@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { config } from "dotenv-mono";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -34,6 +35,7 @@ import {
   workspaceTableRelations,
   workspaceUserTableRelations,
 } from "./relations";
+import { resolveDatabasePoolTimeouts } from "./pool-config";
 import { resolveDatabaseConfig } from "./resolve-database-url";
 import {
   dataMigrationTable,
@@ -198,6 +200,24 @@ let dbInstance: DatabaseInstance | undefined;
 export function getDatabasePool(): Pool {
   if (!pool) {
     const config = resolveDatabaseConfig();
+    const isMigrateMode = process.argv.includes("--migrate");
+    const timeouts = resolveDatabasePoolTimeouts();
+    const pgOptions = isMigrateMode
+      ? undefined
+      : [
+          timeouts.statementTimeoutMs > 0
+            ? `-c statement_timeout=${timeouts.statementTimeoutMs}`
+            : "",
+          timeouts.lockTimeoutMs > 0
+            ? `-c lock_timeout=${timeouts.lockTimeoutMs}`
+            : "",
+          timeouts.idleInTransactionSessionTimeoutMs > 0
+            ? `-c idle_in_transaction_session_timeout=${timeouts.idleInTransactionSessionTimeoutMs}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined;
+
     pool = new Pool({
       connectionString: config.connectionString,
       // Fail fast when Railway's internal network is slow rather than hanging
@@ -205,6 +225,13 @@ export function getDatabasePool(): Pool {
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       max: config.poolMax,
+      ...(pgOptions ? { options: pgOptions } : {}),
+    });
+
+    // Prevent unhandled 'error' events on idle pool clients from crashing the process.
+    pool.on("error", (error) => {
+      console.error("Unexpected PostgreSQL pool error on idle client:", error);
+      Sentry.captureException(error);
     });
   }
 

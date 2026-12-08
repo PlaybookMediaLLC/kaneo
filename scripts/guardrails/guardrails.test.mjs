@@ -496,3 +496,110 @@ test("ship-check builds profile-specific gate plans", () => {
   const full = buildPlan({ profile: "full", withDb: false, withE2e: false });
   assert.ok(full.some((step) => step.name.includes("Chromium E2E")));
 });
+
+test("migration SQL rules catch allow-contract NOT NULL bypass, permissive RLS, missing FORCE RLS, SECURITY DEFINER, and locking DDL", () => {
+  const notNullWithContract = validateNewMigrationSql(
+    "apps/api/drizzle/0099_notnull.sql",
+    "-- expand-contract: allow-contract\nALTER TABLE task ADD COLUMN foo text NOT NULL;\n",
+  );
+  assert.ok(notNullWithContract.some((v) => v.includes("NOT NULL")));
+
+  const optionalCol = validateNewMigrationSql(
+    "apps/api/drizzle/0099_optcol.sql",
+    "ALTER TABLE task ALTER title TYPE varchar(200);\nALTER TABLE task RENAME old_name TO new_name;\n",
+  );
+  assert.ok(optionalCol.some((v) => v.includes("TYPE")));
+  assert.ok(optionalCol.some((v) => v.includes("RENAME")));
+
+  const rlsAndDefiner = validateNewMigrationSql(
+    "apps/api/drizzle/quills/0099_rls.sql",
+    [
+      "CREATE TABLE quills.new_items (id text primary key);",
+      "CREATE POLICY p1 ON quills.new_items USING (1 = 1) WITH CHECK (true);",
+      "CREATE FUNCTION quills.f() RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1; $$;",
+      "SELECT quills_migrations.capture_schema_manifest();",
+    ].join("\n"),
+    { requireManifestCapture: true },
+  );
+  assert.ok(rlsAndDefiner.some((v) => v.includes("FORCE ROW LEVEL SECURITY")));
+  assert.ok(rlsAndDefiner.some((v) => v.includes("USING (true / 1=1")));
+  assert.ok(rlsAndDefiner.some((v) => v.includes("WITH CHECK (true / 1=1")));
+  assert.ok(rlsAndDefiner.some((v) => v.includes("SET search_path")));
+
+  const lockingDdl = validateNewMigrationSql(
+    "apps/api/drizzle/0099_locks.sql",
+    [
+      "CREATE INDEX idx_task_title ON task (title);",
+      "DROP INDEX idx_old;",
+      "ALTER TABLE task ADD CONSTRAINT fk_proj FOREIGN KEY (project_id) REFERENCES project(id);",
+    ].join("\n"),
+  );
+  assert.ok(lockingDdl.some((v) => v.includes("CREATE INDEX")));
+  assert.ok(lockingDdl.some((v) => v.includes("DROP INDEX")));
+  assert.ok(lockingDdl.some((v) => v.includes("NOT VALID")));
+
+  const safeDdl = validateNewMigrationSql(
+    "apps/api/drizzle/0099_safe.sql",
+    [
+      "CREATE TABLE fresh_table (id text primary key);",
+      "CREATE INDEX idx_fresh ON fresh_table (id);",
+      "CREATE INDEX CONCURRENTLY idx_task_title ON task (title);",
+      "DROP INDEX CONCURRENTLY idx_old;",
+      "ALTER TABLE task ADD CONSTRAINT fk_proj FOREIGN KEY (project_id) REFERENCES project(id) NOT VALID;",
+    ].join("\n"),
+  );
+  assert.deepEqual(safeDdl, []);
+});
+
+test("ast-scanner catches c.req.valid() in createRoute middleware, unguarded Drizzle mutations, and obfuscated skips", () => {
+  const badRouteCode = `
+const r = createRoute({
+  method: "post",
+  path: "/x",
+  middleware: [async (c, next) => { const p = c.req.valid("param"); return next(); }],
+});
+export async function wipe(db: any) {
+  await db.delete(taskTable);
+  await db.update(taskTable).set({ status: "done" });
+}
+`;
+  const findings = scanSource(
+    "apps/api/src/task/bad-route.ts",
+    badRouteCode,
+    RELAXED_STRUCTURAL,
+  );
+  assert.ok(
+    findings.some((f) => f.rule === "no-req-valid-in-route-middleware"),
+  );
+  assert.equal(
+    findings.filter((f) => f.rule === "drizzle-mutation-requires-where").length,
+    2,
+  );
+
+  // Quills singleton RLS table updates are intentionally exempt from drizzle-mutation-requires-where.
+  const quillsSafe = scanSource(
+    "apps/api/src/quills/settings/update.ts",
+    "export async function save(db: any) { await db.update(settings).set({ name: 'a' }); }\n",
+    RELAXED_STRUCTURAL,
+  );
+  assert.equal(
+    quillsSafe.filter((f) => f.rule === "drizzle-mutation-requires-where")
+      .length,
+    0,
+  );
+
+  const obfuscatedSkip = `
+import { test } from "vite-plus/test";
+test.concurrent.skip("hidden skip", () => {});
+test.skipIf(!false)("const skip", () => {});
+`;
+  const skipFindings = scanSource(
+    "tests/api/obfuscated.test.ts",
+    obfuscatedSkip,
+    RELAXED_STRUCTURAL,
+  );
+  assert.equal(
+    skipFindings.filter((f) => f.rule === "no-focused-or-skipped-test").length,
+    2,
+  );
+});

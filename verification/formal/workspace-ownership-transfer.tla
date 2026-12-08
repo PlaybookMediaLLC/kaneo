@@ -4,7 +4,7 @@
 \*            apps/api/src/workspace/ownership-transfer-confirm.ts
 \*            apps/api/src/workspace/ownership-transfer-helpers.ts
 
-EXTENDS FiniteSets, Naturals
+EXTENDS FiniteSets, Naturals, Sequences
 
 CONSTANTS
     Users \* {1, 2, 3}

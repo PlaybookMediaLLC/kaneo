@@ -119,6 +119,13 @@ export function checkWorkflowFiles(rootDir, violations) {
   const targets = [
     [".github/workflows/ci.yml", REQUIRED_CI_JOBS],
     [".github/workflows/latency-budget.yml", ["latency-budget"]],
+    [".github/workflows/quills-database.yml", ["migration-and-isolation"]],
+    [".github/workflows/quills-web.yml", ["framework"]],
+    [
+      ".github/workflows/security-audit.yml",
+      ["dependency-audit", "container-scan"],
+    ],
+    [".github/workflows/helm-validate.yml", []],
   ];
   for (const [relPath, reqJobs] of targets) {
     const absPath = join(rootDir, relPath);
@@ -177,5 +184,35 @@ export function checkCodeowners(rootDir, compareRef, readGitFile, violations) {
   for (const pat of extractCodeownerPatterns(baseRaw)) {
     if (!headPatterns.has(pat))
       violations.push(`.github/CODEOWNERS removed protected path "${pat}".`);
+  }
+}
+
+const SUB_AGENT_CONTRACTS = [
+  [
+    "apps/api/AGENTS.md",
+    [
+      "## Hard rejection rules",
+      "## Required request and query path",
+      "## Evidence required before completion",
+    ],
+  ],
+  ["apps/mobile/AGENTS.md", ["## Rules"]],
+];
+
+export function checkSubAgentContracts(rootDir, violations) {
+  for (const [relPath, reqHeadings] of SUB_AGENT_CONTRACTS) {
+    const subAbs = join(rootDir, relPath);
+    if (!existsSync(subAbs)) {
+      violations.push(`${relPath} is missing.`);
+      continue;
+    }
+    const lines = readFileSync(subAbs, "utf8")
+      .split(/\r?\n/)
+      .map((l) => l.trim());
+    for (const h of reqHeadings) {
+      if (!lines.includes(h)) {
+        violations.push(`${relPath} is missing required heading "${h}".`);
+      }
+    }
   }
 }

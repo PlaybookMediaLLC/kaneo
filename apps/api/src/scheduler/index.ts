@@ -111,6 +111,7 @@ export function initializeScheduler(): void {
   jobs.push(
     new Cron(
       "* * * * *",
+      { protect: true },
       withCheckIn("deferred-issue-edits", replayDeferredIssueEdits),
     ),
   );
@@ -138,23 +139,30 @@ export function initializeScheduler(): void {
   jobs.push(
     new Cron(
       "*/5 * * * *",
+      { protect: true },
       withCheckIn("due-date-reminders", checkDueDateReminders),
     ),
   );
   jobs.push(
     new Cron(
       "*/5 * * * *",
+      { protect: true },
       withCheckIn("project-webhook-reminders", checkProjectWebhookReminders),
     ),
   );
   jobs.push(
     new Cron(
       "17 * * * *",
+      { protect: true },
       withCheckIn("seat-reconciliation", reconcileWorkspaceSeats),
     ),
   );
   jobs.push(
-    new Cron("23 * * * *", withCheckIn("trial-reminders", checkTrialReminders)),
+    new Cron(
+      "23 * * * *",
+      { protect: true },
+      withCheckIn("trial-reminders", checkTrialReminders),
+    ),
   );
   console.log(
     "⏰ Scheduler started (deferred integration edits every minute, reminders every 5 minutes, seat reconciliation and trial reminders hourly)",

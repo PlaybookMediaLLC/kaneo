@@ -232,6 +232,89 @@
 			],
 			"invariants": ["INV-01", "INV-13"],
 			"systemicPrevention": "ADR-001 + ADR-005 + architecture-check rule banning raw user.role === 'admin'."
+		},
+		{
+			"id": "INC-013",
+			"title": "Portal GET token sign-in link was vulnerable to login CSRF",
+			"discoveredIn": "commit-fd95320b",
+			"severity": "critical",
+			"rootCause": "Single-use portal sign-in links authenticated directly on GET without binding to a browser-held HttpOnly __Host- state cookie.",
+			"fixFiles": ["apps/api/src/quills/framework/portal-sign-in.ts"],
+			"regressionTests": ["tests/verification/adversarial-security.test.ts"],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-01", "INV-13"],
+			"systemicPrevention": "Server-bound __Host- state cookie verification on portal token redemption."
+		},
+		{
+			"id": "INC-014",
+			"title": "Desktop SSO copied expired Better Auth sessions because expired rows are not lazily deleted",
+			"discoveredIn": "commit-113546a7",
+			"severity": "high",
+			"rootCause": "desktop/sso-session.ts selected session rows without filtering expiresAt > now.",
+			"fixFiles": ["apps/api/src/desktop/index.ts"],
+			"regressionTests": ["tests/api-integration/user-sessions.test.ts"],
+			"goldenPaths": ["GP-01-auth-bootstrap-registration"],
+			"invariants": ["INV-01", "INV-07"],
+			"systemicPrevention": "Always filter session rows by active expiry and non-banned user status."
+		},
+		{
+			"id": "INC-015",
+			"title": "Swift PowSolver UInt8 bit-shift overflow diverged from server PoW verifier",
+			"discoveredIn": "commit-416f2be6",
+			"severity": "high",
+			"rootCause": "Duplicate PoW solvers across TS, Swift, Kotlin, and Dart had no shared cross-SDK golden bit-boundary vectors.",
+			"fixFiles": [
+				"packages/quills-swift/Sources/QuillsKit/PowSolver.swift",
+				"verification/vectors/pow-vectors.json"
+			],
+			"regressionTests": ["tests/verification/differential-security.test.ts"],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-13"],
+			"systemicPrevention": "Shared cross-SDK verification/vectors/pow-vectors.json + CI workflows for Swift, Kotlin, and Flutter SDKs."
+		},
+		{
+			"id": "INC-016",
+			"title": "Quills ip-block.ts used hardcoded fallback secret literal bypassing resolveRuntimeSecret()",
+			"discoveredIn": "agent-mistake-proofing-audit-2026-12",
+			"severity": "high",
+			"rootCause": "architecture-rules.mjs only matched 3 literal fallback substrings instead of process.env.AUTH_SECRET || <literal>, letting ip-block.ts:11 slip through.",
+			"fixFiles": [
+				"apps/api/src/quills/framework/ip-block.ts",
+				"scripts/verification/architecture-extra-rules.mjs"
+			],
+			"regressionTests": ["scripts/verification/arch-and-impact.test.mjs"],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-17"],
+			"systemicPrevention": "Generalized AST rule canonical-auth-secret banning any process.env.AUTH_SECRET || <string> fallback outside auth-secret.ts."
+		},
+		{
+			"id": "INC-017",
+			"title": "Quills directory search endpoints interpolated unescaped SQL ILIKE wildcards",
+			"discoveredIn": "agent-mistake-proofing-audit-2026-12",
+			"severity": "high",
+			"rootCause": "ADR-003 escaped-like-pattern rule was documented but never implemented in architecture-check.mjs, leaving companies.ts, people.ts, and principals.ts vulnerable.",
+			"fixFiles": [
+				"apps/api/src/quills/directory/companies.ts",
+				"apps/api/src/quills/directory/people.ts",
+				"apps/api/src/quills/directory/principals.ts",
+				"scripts/verification/architecture-extra-rules.mjs"
+			],
+			"regressionTests": ["tests/verification/adversarial-security.test.ts"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-15"],
+			"systemicPrevention": "Implemented ADR-003/escaped-like-pattern AST check in architecture-extra-rules.mjs and consolidated onto canonical escapeLikePattern()."
+		},
+		{
+			"id": "INC-018",
+			"title": "Delayed billing subscription.paid webhook could resurrect a canceled subscription",
+			"discoveredIn": "agent-mistake-proofing-audit-2026-12",
+			"severity": "critical",
+			"rootCause": "handle-webhook.ts updated workspaceBillingTable by creemSubscriptionId without excluding terminal canceled/expired statuses on live activation events.",
+			"fixFiles": ["apps/api/src/billing/controllers/handle-webhook.ts"],
+			"regressionTests": ["tests/verification/spec-conformance.test.ts"],
+			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
+			"invariants": ["INV-05"],
+			"systemicPrevention": "Guarded direct and fallback updates against terminal status resurrection and enforced real TLC model checking in CI."
 		}
 	]
 }

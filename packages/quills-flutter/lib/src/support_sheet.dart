@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
 import 'client.dart';
 import 'configuration.dart';
 import 'widget_page.dart';
@@ -56,7 +59,7 @@ class _QuillsSupportViewState extends State<QuillsSupportView> {
             await _controller.runJavaScript(
               QuillsWidgetPage.identifyScript(token),
             );
-          } else if (type == 'unread' && payload is Map) {
+          } else if (type == 'unread' && payload is Map<Object?, Object?>) {
             final count = (payload['count'] as num?)?.toInt();
             if (count != null) widget.onUnreadChange?.call(count);
           } else if (type == 'close') {
@@ -75,7 +78,7 @@ class _QuillsSupportViewState extends State<QuillsSupportView> {
                 (uri.scheme == 'https' ||
                     uri.scheme == 'http' ||
                     uri.scheme == 'mailto')) {
-              launchUrl(uri, mode: LaunchMode.externalApplication);
+              unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
             }
             return NavigationDecision.prevent;
           },

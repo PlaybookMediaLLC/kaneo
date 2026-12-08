@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+
 import 'configuration.dart';
 
 typedef QuillsIdentityProvider = Future<String?> Function();
@@ -38,7 +40,9 @@ class QuillsClient {
     if (active != null) {
       try {
         await _request('DELETE', '/widget/session', bearer: active);
-      } catch (_) {}
+      } catch (_) {
+        // Best-effort remote session revoke; local tokens are already cleared.
+      }
     }
   }
 
@@ -54,14 +58,18 @@ class QuillsClient {
     String? idempotencyKey,
   }) async {
     final merged = {...configuration.defaultMetadata, ...metadata};
-    return _call('POST', '/widget/conversations', body: {
-      'content': content,
-      if (subject != null) 'subject': subject,
-      'idempotencyKey':
-          idempotencyKey ?? 'msg-${DateTime.now().microsecondsSinceEpoch}',
-      'attachmentIds': const <String>[],
-      if (merged.isNotEmpty) 'metadata': merged,
-    });
+    return _call(
+      'POST',
+      '/widget/conversations',
+      body: {
+        'content': content,
+        if (subject != null) 'subject': subject,
+        'idempotencyKey':
+            idempotencyKey ?? 'msg-${DateTime.now().microsecondsSinceEpoch}',
+        'attachmentIds': const <String>[],
+        if (merged.isNotEmpty) 'metadata': merged,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> sendMessage({
@@ -147,10 +155,9 @@ class QuillsClient {
     Map<String, String> extraHeaders = const {},
     bool isChallengeRetry = false,
   }) async {
-    final urlStr =
-        configuration.baseUrl != null && route.startsWith('/widget/')
-            ? '${configuration.webViewBaseUrl}${route.substring('/widget'.length)}'
-            : '${configuration.apiBase}$route';
+    final urlStr = configuration.baseUrl != null && route.startsWith('/widget/')
+        ? '${configuration.webViewBaseUrl}${route.substring('/widget'.length)}'
+        : '${configuration.apiBase}$route';
     final uri = Uri.parse(urlStr);
     final req = http.Request(method, uri);
     req.headers['accept'] = 'application/json';

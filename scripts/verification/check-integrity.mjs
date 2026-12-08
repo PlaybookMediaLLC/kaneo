@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitExec, resolveBaseRef } from "../guardrails/git-utils.mjs";
-import { checkCodeowners, checkWorkflowFiles } from "./integrity-workflows.mjs";
+import {
+  checkCodeowners,
+  checkSubAgentContracts,
+  checkWorkflowFiles,
+} from "./integrity-workflows.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const PROTECTED_PREFIXES = [
@@ -115,6 +119,7 @@ export function checkAgentsMdIntegrity(rootDir = ROOT) {
   const appended =
     buf.byteLength >= prefixLen ? buf.subarray(prefixLen).toString("utf8") : "";
   checkAppendedSection(fullText, appended, baseline, violations);
+  checkSubAgentContracts(rootDir, violations);
   return { ok: violations.length === 0, violations, warnings: [] };
 }
 

@@ -11,6 +11,10 @@ on:
       - packages/quills-swift/**
       - .github/workflows/swift-ci.yml
 
+concurrency:
+  group: swift-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -18,6 +22,7 @@ jobs:
   macos:
     name: Swift macOS & iOS Build + Tests
     runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +46,7 @@ jobs:
   linux:
     name: Swift Linux Foundation Tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     container:
       image: swift:6.0-noble
     steps:

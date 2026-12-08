@@ -98,3 +98,87 @@ export function forAll<T>(
     }
   }
 }
+
+export function shrinkInt(n: number): number[] {
+  if (n === 0) return [];
+  const candidates = [0];
+  const half = Math.trunc(n / 2);
+  if (half !== 0 && half !== n) candidates.push(half);
+  const step = n > 0 ? n - 1 : n + 1;
+  if (step !== 0 && step !== half) candidates.push(step);
+  return candidates;
+}
+
+export function shrinkString(s: string): string[] {
+  if (s.length === 0) return [];
+  const out = [""];
+  if (s.length > 1) {
+    out.push(s.slice(0, Math.floor(s.length / 2)));
+    out.push(s.slice(Math.floor(s.length / 2)));
+    out.push(s.slice(1));
+    out.push(s.slice(0, -1));
+  }
+  return out;
+}
+
+export function shrinkArray<T>(items: readonly T[]): T[][] {
+  if (items.length === 0) return [];
+  const out: T[][] = [[]];
+  if (items.length > 1) {
+    out.push(items.slice(0, Math.floor(items.length / 2)));
+    out.push(items.slice(Math.floor(items.length / 2)));
+    for (let i = 0; i < Math.min(items.length, 6); i += 1) {
+      out.push([...items.slice(0, i), ...items.slice(i + 1)]);
+    }
+  }
+  return out;
+}
+
+const UNICODE_EDGE_POOL = [
+  "",
+  "\u0000",
+  "\u200b",
+  "%",
+  "_",
+  "\\",
+  "' OR 1=1 --",
+  "../../etc/passwd",
+  "🚀π日本語",
+  "a".repeat(256),
+] as const;
+
+export function unicodeEdgeString(rng: Rng): string {
+  if (rng.next() < 0.35) return rng.pick(UNICODE_EDGE_POOL);
+  return rng.string("abcABC0123%_\\/'\"- \t\nπé", 0, 32);
+}
+
+export type StatefulCommand<Model, Real> = {
+  name: string;
+  check: (model: Model) => boolean;
+  run: (model: Model, real: Real) => void;
+};
+
+export function forAllCommands<Model, Real>(
+  setup: () => { model: Model; real: Real },
+  generateCommands: (rng: Rng) => readonly StatefulCommand<Model, Real>[],
+  assertInvariant: (model: Model, real: Real, step: string) => void,
+  options: { seed?: number; iterations?: number } = {},
+): void {
+  forAll(
+    (rng) => generateCommands(rng),
+    (commands) => {
+      const { model, real } = setup();
+      assertInvariant(model, real, "INIT");
+      for (const cmd of commands) {
+        if (!cmd.check(model)) continue;
+        cmd.run(model, real);
+        assertInvariant(model, real, cmd.name);
+      }
+    },
+    {
+      seed: options.seed ?? 0x57a7ef01,
+      iterations: options.iterations ?? 150,
+      shrink: (cmds) => shrinkArray(cmds),
+    },
+  );
+}

@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { findLivelockCycleWitness } from "./tarjan-scc.mjs";
 
 const DEFAULT_MAX_STATES = 50_000;
 
@@ -106,6 +107,23 @@ function reverseReachable(targetKeys, reverseEdges) {
   return reached;
 }
 
+function checkEventualProgress(prop, ctx, checkFrom, targetSet) {
+  const fromKeys = [];
+  const nonTargetKeys = new Set();
+  for (const [key, node] of ctx.visited.entries()) {
+    if (!targetSet.has(key)) nonTargetKeys.add(key);
+    if (checkFrom(node.state)) fromKeys.push(key);
+  }
+  const witness = findLivelockCycleWitness(
+    fromKeys,
+    nonTargetKeys,
+    ctx.forwardEdges,
+  );
+  if (witness !== null) {
+    recordViolation(ctx, "liveness", prop.name, witness);
+  }
+}
+
 function checkLivenessProperty(prop, ctx, allowTerminal) {
   const targetKeys = [];
   for (const [key, node] of ctx.visited.entries()) {
@@ -125,15 +143,18 @@ function checkLivenessProperty(prop, ctx, allowTerminal) {
       return;
     }
   }
+  if (prop.kind === "eventualProgress") {
+    checkEventualProgress(prop, ctx, checkFrom, new Set(targetKeys));
+  }
 }
 
-function addReverseEdge(reverseEdges, fromKey, toKey) {
-  let preds = reverseEdges.get(toKey);
-  if (!preds) {
-    preds = [];
-    reverseEdges.set(toKey, preds);
+function addEdge(edgeMap, fromKey, toKey) {
+  let list = edgeMap.get(fromKey);
+  if (!list) {
+    list = [];
+    edgeMap.set(fromKey, list);
   }
-  preds.push(fromKey);
+  list.push(toKey);
 }
 
 function seedInitialStates(spec, ctx) {
@@ -156,7 +177,8 @@ function processSuccessors(key, transitions, spec, ctx, maxStates) {
   for (const step of transitions) {
     ctx.transitionsExplored += 1;
     const nextKey = canonicalize(step.state);
-    addReverseEdge(ctx.reverseEdges, key, nextKey);
+    addEdge(ctx.forwardEdges, key, nextKey);
+    addEdge(ctx.reverseEdges, nextKey, key);
     if (ctx.visited.has(nextKey)) continue;
     if (ctx.visited.size >= maxStates) {
       recordViolation(ctx, "state-space-limit", "MaxStatesBound", key);
@@ -205,6 +227,7 @@ export function checkModel(spec, options = {}) {
   };
   const ctx = {
     visited: new Map(),
+    forwardEdges: new Map(),
     reverseEdges: new Map(),
     initialKeys: [],
     frontier: [],

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { resolveDatabasePoolMax } from "../../../apps/api/src/database/pool-config";
+import {
+  resolveDatabasePoolMax,
+  resolveDatabasePoolTimeouts,
+} from "../../../apps/api/src/database/pool-config";
 
 describe("pool-config", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -37,5 +40,30 @@ describe("pool-config", () => {
         "DATABASE_POOL_MAX must be an integer of at least 2",
       );
     }
+  });
+
+  it("resolves default and overridden PG session timeout bounds", () => {
+    vi.stubEnv("DATABASE_STATEMENT_TIMEOUT_MS", undefined);
+    vi.stubEnv("DATABASE_LOCK_TIMEOUT_MS", undefined);
+    vi.stubEnv("DATABASE_IDLE_IN_TX_TIMEOUT_MS", undefined);
+    expect(resolveDatabasePoolTimeouts()).toEqual({
+      statementTimeoutMs: 30_000,
+      lockTimeoutMs: 10_000,
+      idleInTransactionSessionTimeoutMs: 60_000,
+    });
+
+    vi.stubEnv("DATABASE_STATEMENT_TIMEOUT_MS", "5000");
+    vi.stubEnv("DATABASE_LOCK_TIMEOUT_MS", "0");
+    vi.stubEnv("DATABASE_IDLE_IN_TX_TIMEOUT_MS", "15000");
+    expect(resolveDatabasePoolTimeouts()).toEqual({
+      statementTimeoutMs: 5_000,
+      lockTimeoutMs: 0,
+      idleInTransactionSessionTimeoutMs: 15_000,
+    });
+
+    vi.stubEnv("DATABASE_STATEMENT_TIMEOUT_MS", "-1");
+    expect(() => resolveDatabasePoolTimeouts()).toThrow(
+      "DATABASE_STATEMENT_TIMEOUT_MS must be a non-negative integer",
+    );
   });
 });

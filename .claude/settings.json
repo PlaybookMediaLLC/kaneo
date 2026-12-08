@@ -1,4 +1,21 @@
 {
+  "permissions": {
+    "deny": [
+      "Edit(scripts/guardrails/baseline.json)",
+      "Write(scripts/guardrails/baseline.json)",
+      "Edit(scripts/guardrails/budgets.json)",
+      "Write(scripts/guardrails/budgets.json)",
+      "Edit(verification/agents-md-baseline.json)",
+      "Write(verification/agents-md-baseline.json)",
+      "Read(.env)",
+      "Read(.env.local)",
+      "Edit(.env)",
+      "Write(.env)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

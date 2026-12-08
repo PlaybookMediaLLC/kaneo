@@ -57,48 +57,55 @@ function addLawViolation(ctx, spec, line) {
   ctx.violations.push({ file: ctx.relPath, line, ...spec });
 }
 
+function checkClientToApiImport(ctx, info, area, line) {
+  if (area !== "api" || info.typeOnly) return;
+  const isWeb = ctx.relPath.startsWith("apps/web/src/");
+  const isMobile = ctx.relPath.startsWith("apps/mobile/src/");
+  if (!isWeb && !isMobile) return;
+  addLawViolation(
+    ctx,
+    {
+      adr: "ADR-002",
+      rule: isMobile
+        ? "no-mobile-imports-api-runtime"
+        : "no-web-imports-api-runtime",
+      reason: `${isMobile ? "Mobile" : "Web"} module imports runtime code from API via "${info.specifier}".`,
+      remediation: isMobile
+        ? "Talk to the API over HTTP via apps/mobile/src/lib/api/ or use type-only imports."
+        : "Use @kaneo/libs client or type-only imports (`import type`).",
+    },
+    line,
+  );
+}
+
+function checkPackageToAppImport(ctx, info, line) {
+  if (!ctx.relPath.startsWith("packages/") || ctx.isTest) return;
+  const allowedLibsType =
+    ctx.relPath.startsWith("packages/libs/") &&
+    info.typeOnly &&
+    (info.specifier === "@kaneo/api" ||
+      info.specifier.startsWith("@kaneo/api/"));
+  if (allowedLibsType) return;
+  addLawViolation(
+    ctx,
+    {
+      adr: "ADR-002",
+      rule: "no-package-imports-app",
+      reason: `Shared package imports application code from "${info.specifier}".`,
+      remediation:
+        "Keep packages/* independent of apps/api and apps/web runtime modules.",
+    },
+    line,
+  );
+}
+
 export function checkLayerBoundaryImport(node, ctx, line) {
   const info = getModuleImportInfo(node);
   if (!info) return;
   const area = resolveImportArea(ctx.relPath, info.specifier);
   if (!area) return;
-  if (
-    ctx.relPath.startsWith("apps/web/src/") &&
-    area === "api" &&
-    !info.typeOnly
-  ) {
-    addLawViolation(
-      ctx,
-      {
-        adr: "ADR-002",
-        rule: "no-web-imports-api-runtime",
-        reason: `Web module imports runtime code from API via "${info.specifier}".`,
-        remediation:
-          "Use @kaneo/libs client or type-only imports (`import type`).",
-      },
-      line,
-    );
-  }
-  if (ctx.relPath.startsWith("packages/") && !ctx.isTest) {
-    const allowedLibsType =
-      ctx.relPath.startsWith("packages/libs/") &&
-      info.typeOnly &&
-      (info.specifier === "@kaneo/api" ||
-        info.specifier.startsWith("@kaneo/api/"));
-    if (!allowedLibsType) {
-      addLawViolation(
-        ctx,
-        {
-          adr: "ADR-002",
-          rule: "no-package-imports-app",
-          reason: `Shared package imports application code from "${info.specifier}".`,
-          remediation:
-            "Keep packages/* independent of apps/api and apps/web runtime modules.",
-        },
-        line,
-      );
-    }
-  }
+  checkClientToApiImport(ctx, info, area, line);
+  checkPackageToAppImport(ctx, info, line);
 }
 
 export function checkFallbackSecret(node, ctx, line) {

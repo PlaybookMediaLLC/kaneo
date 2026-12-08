@@ -5,6 +5,7 @@ on:
     paths:
       - "charts/kaneo/**"
       - "scripts/security/check-helm-secrets.rb"
+      - "scripts/security/check-helm-production-values.rb"
       - ".github/workflows/helm-chart.yml"
       - ".github/workflows/helm-validate.yml"
   workflow_call:

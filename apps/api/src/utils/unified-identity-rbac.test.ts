@@ -47,6 +47,11 @@ vi.mock("../database/index", () => ({
 }));
 
 const url = process.env.QUILLS_TEST_DATABASE_URL;
+if (process.env.REQUIRE_DB_TESTS === "1" && !url) {
+  throw new Error(
+    "QUILLS_TEST_DATABASE_URL is required when REQUIRE_DB_TESTS=1 (refusing to silently skip PostgreSQL RBAC tests).",
+  );
+}
 
 describe("OIDC group role resolution & encrypted provider sealing (unit)", () => {
   it("extracts OIDC groups from array or delimited string claims", () => {

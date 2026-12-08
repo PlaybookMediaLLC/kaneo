@@ -6,6 +6,7 @@ on:
       - 'apps/web/src/quills/**'
       - 'apps/web/src/routes/portal/**'
       - 'apps/web/src/routes/quills/**'
+      - 'apps/web/src/routes/_layout/_authenticated/feedback/**'
       - 'apps/api/src/quills/portal/paths.ts'
       - 'apps/docs/openapi.json'
       - 'scripts/quills-web/**'
@@ -23,19 +24,25 @@ permissions:
 jobs:
   framework:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # TypeScript 7 (Go) needs about 13 GB for apps/web; a soft Go heap limit keeps the check under
-    # the 16 GB runner.
+    timeout-minutes: 30
     env:
-      GOMEMLIMIT: 12GiB
+      GOMEMLIMIT: 24GiB
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Add swap space for apps/web typecheck
+        run: |
+          sudo fallocate -l 16G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: 12.18.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 24.22.2
+          node-version-file: ".nvmrc"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node --test "scripts/quills-web/**/*.test.mjs"
