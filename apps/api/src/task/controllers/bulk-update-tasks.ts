@@ -1,3 +1,4 @@
+import { dueDateActivity, statusActivity } from "./task-activities";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -12,6 +13,7 @@ import {
   taskReminderSentTable,
   workspaceUserTable,
 } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import {
   validateAndParseDate,
   validateDateRange,
@@ -161,6 +163,12 @@ async function bulkUpdateTasks({
             });
           result.push(...changed);
         }
+        await createActivities(
+          result.flatMap((task) =>
+            statusActivity(beforeById.get(task.id)!, task.status, userId),
+          ),
+          tx,
+        );
         return { updatedTasks: result, beforeById };
       });
       updatedCount = updatedTasks.length;
@@ -224,6 +232,25 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ priority: value })
           .where(inArray(taskTable.id, foundIds));
+        const priorityActivities = locked.flatMap((task) =>
+          task.priority !== value
+            ? [
+                {
+                  taskId: task.id,
+                  type: "priority_changed",
+                  userId,
+                  content: null,
+                  eventData: {
+                    oldPriority: task.priority,
+                    newPriority: value,
+                  },
+                },
+              ]
+            : [],
+        );
+        if (priorityActivities.length > 0) {
+          await createActivities(priorityActivities, tx);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -285,6 +312,33 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ userId: assigneeId })
           .where(inArray(taskTable.id, foundIds));
+        const assigneeActivities = locked.flatMap((task) => {
+          if (task.userId === assigneeId) return [];
+          return [
+            assigneeId
+              ? {
+                  taskId: task.id,
+                  type: "assignee_changed",
+                  userId,
+                  content: null,
+                  eventData: {
+                    newAssigneeId: assigneeId,
+                    newAssignee: assignee?.name ?? undefined,
+                    isSelfAssigned: userId === assigneeId,
+                  },
+                }
+              : {
+                  taskId: task.id,
+                  type: "unassigned",
+                  userId,
+                  content: null,
+                  eventData: {},
+                },
+          ];
+        });
+        if (assigneeActivities.length > 0) {
+          await createActivities(assigneeActivities, tx);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -524,6 +578,12 @@ async function bulkUpdateTasks({
             title: taskTable.title,
             dueDate: taskTable.dueDate,
           });
+        await createActivities(
+          updatedTasks.flatMap((task) =>
+            dueDateActivity(beforeById.get(task.id)!, task.dueDate, userId),
+          ),
+          tx,
+        );
         return { updatedTasks, beforeById };
       });
       updatedCount = updatedTasks.length;

@@ -1,4 +1,5 @@
-import { eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import type { Database } from "../../database/quills/client";
 import { principal } from "../../database/quills/schema/auth";
 import { boards, postTags } from "../../database/quills/schema/boards";
 import {
@@ -11,6 +12,23 @@ import { postStatuses } from "../../database/quills/schema/statuses";
 import type { ContractEnv } from "../framework/contract";
 import { softDeletes } from "./seeds.fixture";
 
+// Earlier contract cases can leave soft-deleted statuses in the same workspace.
+async function liveStatusId(db: Database, isDefault: boolean) {
+  const [status] = await db
+    .select({ id: postStatuses.id })
+    .from(postStatuses)
+    .where(
+      and(
+        eq(postStatuses.isDefault, isDefault),
+        isNull(postStatuses.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (!status)
+    throw new Error("Expected a live feedback status in the fixture workspace");
+  return status.id;
+}
+
 /** Feedback rows in one workspace: two boards, a post with a comment, a tag, a customer and two statuses. */
 export async function side(env: ContractEnv, workspaceId: string) {
   return env.scoped(workspaceId, async (db, actor) => {
@@ -21,14 +39,8 @@ export async function side(env: ContractEnv, workspaceId: string) {
         { name: "Other", slug: env.id("board") },
       ])
       .returning({ id: boards.id });
-    const [status] = await db
-      .select({ id: postStatuses.id })
-      .from(postStatuses)
-      .where(eq(postStatuses.isDefault, true));
-    const [otherStatus] = await db
-      .select({ id: postStatuses.id })
-      .from(postStatuses)
-      .where(ne(postStatuses.isDefault, true));
+    const statusId = await liveStatusId(db, true);
+    const otherStatusId = await liveStatusId(db, false);
     const [tag] = await db
       .insert(postTags)
       .values({ name: env.id("tag") })
@@ -49,7 +61,7 @@ export async function side(env: ContractEnv, workspaceId: string) {
         content: "Contract",
         boardId: board!.id,
         principalId: actor.principalId,
-        statusId: status!.id,
+        statusId,
       })
       .returning({ id: posts.id });
     const [comment] = await db
@@ -64,8 +76,8 @@ export async function side(env: ContractEnv, workspaceId: string) {
     return {
       boardId: board!.id,
       otherBoardId: otherBoard!.id,
-      statusId: status!.id,
-      otherStatusId: otherStatus!.id,
+      statusId,
+      otherStatusId,
       tagId: tag!.id,
       customerId: customer!.id,
       ownerId: actor.principalId,

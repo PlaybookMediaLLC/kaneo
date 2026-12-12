@@ -4,6 +4,7 @@ import {
   addWeeks,
   addYears,
   type Day,
+  differenceInCalendarDays,
   nextDay,
   startOfDay,
 } from "date-fns";
@@ -66,6 +67,17 @@ function parseMonthDay(
   return !year && date < today ? addYears(date, 1) : date;
 }
 
+function parseWeekday(word: string, today: Date, earliest?: Date) {
+  const index = matchPrefix(word, WEEKDAYS, 2);
+  if (index < 0) return null;
+  const date = nextDay(today, index as Day);
+  if (!earliest) return date;
+  const daysToEarliest = differenceInCalendarDays(earliest, date);
+  return daysToEarliest > 0
+    ? addWeeks(date, Math.ceil(daysToEarliest / 7))
+    : date;
+}
+
 export function parseDateQuery(
   query: string,
   now: Date,
@@ -96,11 +108,7 @@ export function parseDateQuery(
 
   const weekday = text.match(/^(?:next |this |on )?([a-z]+)$/);
   if (weekday) {
-    const index = matchPrefix(weekday[1], WEEKDAYS, 2);
-    if (index < 0) return null;
-    let date = nextDay(today, index as Day);
-    while (earliest && date < startOfDay(earliest)) date = addWeeks(date, 1);
-    return date;
+    return parseWeekday(weekday[1], today, earliest);
   }
 
   const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);

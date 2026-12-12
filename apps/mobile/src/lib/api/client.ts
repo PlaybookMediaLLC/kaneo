@@ -1,5 +1,6 @@
 import { brandText } from "@kaneo/branding";
 import { i18n } from "../i18n";
+import { isSecureServerUrl } from "../secure-server-url";
 import { sessionStore, type Session } from "../session";
 
 export const CLOUD_URL = brandText("https://cloud.kaneo.app");
@@ -128,6 +129,9 @@ export async function request<T>(
   const session = sessionStore.get().session;
   const serverUrl = options.serverUrl ?? session?.serverUrl;
   if (!serverUrl) throw new ApiError(i18n.t("mobile:errors.notSignedIn"));
+  if (!isSecureServerUrl(serverUrl)) {
+    throw new ApiError(i18n.t("mobile:errors.httpsRequired"));
+  }
   const creds =
     options.credentials ??
     (session && serverUrl === session.serverUrl ? session : null);
