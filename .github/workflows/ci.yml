@@ -622,7 +622,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 60 \
             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
             -o "$RUNNER_TEMP/tla2tools.jar"
-          echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+          echo "f2f243b0a8207e164e7291ef14d0c1fae7be9c7ff00f3b613a72fc407ac4e22a  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
       - name: Run golden path, formal, architecture & integrity verification
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
