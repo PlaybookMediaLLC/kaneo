@@ -1,7 +1,9 @@
+import { statusActivity } from "./task-activities";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
+import createActivities from "../../activity/controllers/create-activities";
 import { publishEvent } from "../../events";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
@@ -121,6 +123,13 @@ export default async function reorderTasks(
       throw new HTTPException(409, {
         message: "Task changed projects; retry the move",
       });
+    const beforeMap = new Map(before.map((task) => [task.id, task]));
+    await createActivities(
+      after.flatMap((task) =>
+        statusActivity(beforeMap.get(task.id)!, task.status, userId),
+      ),
+      tx,
+    );
     return { before, after, workspaceId: project.workspaceId };
   });
   const beforeById = new Map(before.map((task) => [task.id, task]));

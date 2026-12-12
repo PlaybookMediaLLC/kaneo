@@ -10,6 +10,7 @@ import {
   taskTable,
   userTable,
 } from "../../database/schema";
+import { recordTaskCreation } from "./task-activities";
 import {
   findNewHiddenPicks,
   isChoiceType,
@@ -227,6 +228,8 @@ async function createTask({
         })),
       );
     }
+
+    await recordTaskCreation(tx, task?.id, currentUserId);
 
     return { createdTask: task, workspaceId };
   });

@@ -38,6 +38,7 @@ type Copy = {
 
 const fallback = {
   en: "Button not working? Paste this link into your browser:",
+  da: "Virker knappen ikke? Indsæt dette link i din browser:",
   de: "Schaltfläche funktioniert nicht? Füge diesen Link in deinen Browser ein:",
   vi: "Nút không hoạt động? Dán liên kết này vào trình duyệt:",
   ja: "ボタンが機能しない場合は、このリンクをブラウザに貼り付けてください：",
@@ -46,6 +47,7 @@ const fallback = {
 
 const footer = {
   en: brandText("Kaneo account email"),
+  da: brandText("E-mail om din Kaneo-konto"),
   de: brandText("Kaneo Konto-E-Mail"),
   vi: brandText("Email tài khoản Kaneo"),
   ja: brandText("Kaneo アカウントメール"),
@@ -63,6 +65,17 @@ const setup: Record<keyof typeof fallback, Copy> = {
     cta: "Set password",
     noteTitle: "Not expecting this?",
     note: "You can ignore this email. No password is set until someone opens this link and chooses one.",
+  },
+  da: {
+    preview: brandText(
+      "En administrator har oprettet en Kaneo-konto til dig. Vælg en adgangskode for at logge ind.",
+    ),
+    title: brandText("Opsæt din Kaneo-konto"),
+    subtitle: (name) =>
+      `${name ? `Hej ${name}, en` : "En"}${brandText(" administrator har oprettet en Kaneo-konto til dig. Vælg en adgangskode for at logge ind. Linket virker én gang og udløber om 2 dage.")}`,
+    cta: "Vælg adgangskode",
+    noteTitle: "Havde du ikke ventet denne e-mail?",
+    note: "Du kan ignorere denne e-mail. Der bliver ikke valgt nogen adgangskode, før nogen åbner linket og vælger en.",
   },
   de: {
     preview: brandText(
@@ -118,6 +131,16 @@ const reset: Record<keyof typeof fallback, Copy> = {
     cta: "Choose new password",
     noteTitle: "Don't need a new password?",
     note: "You can ignore this email. Your password stays the same until someone opens this link and sets a new one.",
+  },
+  da: {
+    preview:
+      "En administrator har sendt dig et link til at vælge en ny adgangskode. Det udløber om 1 time.",
+    title: "Vælg en ny adgangskode",
+    subtitle: (name) =>
+      `${name ? `Hej ${name}, en` : "En"}${brandText(" administrator har sendt dig et link til at vælge en ny Kaneo-adgangskode. Linket virker én gang og udløber om 1 time.")}`,
+    cta: "Vælg ny adgangskode",
+    noteTitle: "Har du ikke brug for en ny adgangskode?",
+    note: "Du kan ignorere denne e-mail. Din adgangskode forbliver den samme, indtil nogen åbner linket og vælger en ny.",
   },
   de: {
     preview:

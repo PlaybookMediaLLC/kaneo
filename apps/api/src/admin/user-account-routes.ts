@@ -28,7 +28,7 @@ const updateUserRoute = createRoute({
   path: "/{userId}",
   tags: ["Admin"],
   summary: "Update a user",
-  description: `Changes a user's name, email, or instance role and returns the user. Omitted fields keep their value, and sending the current values changes nothing. A new email address is stored in lowercase and must be verified again. You can't change your own role or remove the role of the last administrator. A role change is recorded in the audit log as \`user.role_changed\`, and name or email changes as \`user.updated\`. Requires the \`users:update\` instance permission; API keys are rejected. ${manageableUser}`,
+  description: `Changes a user's name, email, or instance role and returns the user. Omitted fields keep their value, and sending the current values changes nothing. Only instance administrators can change a login email. A new address is stored in lowercase and must be verified again. You can't change your own role or remove the role of the last administrator. A role change is recorded in the audit log as \`user.role_changed\`, and name or email changes as \`user.updated\`. Requires the \`users:update\` instance permission; API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
     requireInstancePermission("users:update"),

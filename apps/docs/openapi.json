@@ -55354,7 +55354,7 @@
           "Authentication"
         ],
         "summary": "Get OAuth id token",
-        "description": "Returns the stored id_token of the current user's linked custom OAuth/OIDC account, for example to pass as `id_token_hint` to the provider's logout URL when signing out. Returns null when the user has no linked custom OAuth account. Requires a user session; API keys are rejected.",
+        "description": "Returns the stored id_token of the current user's linked custom OAuth/OIDC account, for example to pass as `id_token_hint` to the provider's logout URL when signing out. Returns null when the user has no linked custom OAuth account. Requires a browser cookie session. API keys and bearer tokens are rejected.",
         "responses": {
           "200": {
             "description": "The id_token if available",
@@ -55377,7 +55377,7 @@
             }
           },
           "403": {
-            "description": "Authenticated with an API key instead of a user session (code `SESSION_REQUIRED`)",
+            "description": "A browser cookie session is required. API keys return `SESSION_REQUIRED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -57880,7 +57880,7 @@
           "Tasks"
         ],
         "summary": "Reorder or move cards",
-        "description": "Atomically updates positions, and optionally columns, for cards in one project. Other task fields are preserved. Send `expectedTasks` with the complete previous contents of the affected columns to get 409 instead of overwriting a concurrent change. Publishes `tasks.reordered`, plus `task.status_changed` for each card that changed column. Requires the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
+        "description": "Atomically updates positions, and optionally columns, for cards in one project. Other task fields are preserved. Each array is limited to 10,000 entries. Send `expectedTasks` with the complete previous contents of the affected columns to get 409 instead of overwriting a concurrent change. Publishes `tasks.reordered`, plus `task.status_changed` for each card that changed column. Requires the `task:update` workspace permission. Returns 402 when the workspace's plan has expired.",
         "requestBody": {
           "required": true,
           "content": {
@@ -57925,6 +57925,7 @@
                         "status"
                       ]
                     },
+                    "maxItems": 10000,
                     "description": "Previous complete contents of the affected columns; stale snapshots return 409"
                   },
                   "tasks": {
@@ -57956,6 +57957,7 @@
                       ]
                     },
                     "minItems": 1,
+                    "maxItems": 10000,
                     "description": "New position, and optionally column, for each card. Task IDs must be unique."
                   }
                 },
@@ -58045,6 +58047,16 @@
           },
           "409": {
             "description": "Board changed or task moved; refresh before reordering",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB",
             "content": {
               "application/json": {
                 "schema": {
@@ -62765,7 +62777,7 @@
           "Labels"
         ],
         "summary": "Create label",
-        "description": "Creates a workspace label, or a label on a task when `taskId` is set. The request is idempotent by name: if a label with the same name already exists in the same scope, that label is returned unchanged. A new label on a task publishes a `task.label_created` event and is synced to linked GitHub, Gitea and GitLab issues. Requires the `label:create` workspace permission and, for a task label, access to the task's project.",
+        "description": "Creates a workspace label, or a label on a task when `taskId` is set. The request is idempotent by name: if a label with the same name already exists in the same scope, that label is returned unchanged. A new label on a task publishes a `task.label_created` event and is synced to linked GitHub, Gitea and GitLab issues. Requires the `label:create` workspace permission and, for a task label, `task:update` and access to the task's project.",
         "requestBody": {
           "required": true,
           "content": {
@@ -62835,7 +62847,7 @@
             }
           },
           "403": {
-            "description": "Missing label:create permission",
+            "description": "Missing label:create or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -62943,7 +62955,7 @@
           "Labels"
         ],
         "summary": "Update label",
-        "description": "Renames or recolors a label. Changing a workspace label also updates every task copy with the same name, so tasks keep showing the new name and color. Publishes `project.updated` for each affected project. Requires the `label:update` workspace permission.",
+        "description": "Renames or recolors a label. Changing a workspace label also updates every task copy with the same name, so tasks keep showing the new name and color. Publishes `project.updated` for each affected project. Requires `label:update` and `task:update`. Editing a workspace label also requires access to all projects.",
         "parameters": [
           {
             "schema": {
@@ -63015,7 +63027,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -63055,7 +63067,7 @@
           "Labels"
         ],
         "summary": "Delete label",
-        "description": "Delete a label by ID. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
+        "description": "Delete a label by ID. Requires `label:delete` and `task:update`. Deleting a workspace-wide label also requires access to all projects. Large workspace cascades remove at most 25 task copies per request. Repeat DELETE with the same ID after HTTP 202 until HTTP 200 completes the operation. The persisted start boundary allows safe resumption after a disconnect. HTTP 429 asks the caller to retry later.",
         "parameters": [
           {
             "schema": {
@@ -63101,7 +63113,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:delete permission",
+            "description": "No access to the project, or missing label:delete or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -63140,7 +63152,7 @@
           "Labels"
         ],
         "summary": "Attach label to task",
-        "description": "Attaches a label to a task by creating a task copy with the label's name and color, and returns that copy, which has its own ID. If the label is already on another task, it moves: the copy on the old task is removed. If the task already has a label with the same name, that label is returned and nothing changes. Publishes `task.label_assigned` and syncs the change to linked GitHub, Gitea and GitLab issues. Requires the `label:update` workspace permission and access to the task's project.",
+        "description": "Attaches a label to a task by creating a task copy with the label's name and color, and returns that copy, which has its own ID. If the label is already on another task, it moves: the copy on the old task is removed. If the task already has a label with the same name, that label is returned and nothing changes. Publishes `task.label_assigned` and syncs the change to linked GitHub, Gitea and GitLab issues. Requires `label:update` and `task:update` and access to the task's project.",
         "parameters": [
           {
             "schema": {
@@ -63206,7 +63218,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -63246,7 +63258,7 @@
           "Labels"
         ],
         "summary": "Detach label from task",
-        "description": "Removes a task label by deleting the task copy, and returns the deleted label. The workspace label it was copied from is not affected. Publishes `task.label_unassigned` and removes the label from linked GitHub, Gitea and GitLab issues. Requires the `label:update` workspace permission and access to the task's project.",
+        "description": "Removes a task label by deleting the task copy, and returns the deleted label. The workspace label it was copied from is not affected. Publishes `task.label_unassigned` and removes the label from linked GitHub, Gitea and GitLab issues. Requires `label:update` and `task:update` and access to the task's project.",
         "parameters": [
           {
             "schema": {
@@ -63292,7 +63304,7 @@
             }
           },
           "403": {
-            "description": "No access to the project, or missing label:update permission",
+            "description": "No access to the project, or missing label:update or task:update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -231034,7 +231046,7 @@
           "Admin"
         ],
         "summary": "Email a password reset link",
-        "description": "Emails the user a single-use link to choose a new password, valid for the regular password reset lifetime. The link is never returned to the administrator, and the current password keeps working until it is changed. Records `user.password_reset_sent` in the audit log. Requires the `users:credentials` instance permission; API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
+        "description": "Emails the user a single-use link to choose a new password, valid for the regular password reset lifetime. The link is never returned to the administrator, and the current password keeps working until it is changed. Records `user.password_reset_sent` in the audit log. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
         "parameters": [
           {
             "schema": {
@@ -231133,7 +231145,7 @@
           "Admin"
         ],
         "summary": "Email a verification link",
-        "description": "Emails the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Records `user.verification_sent` in the audit log. Requires the `users:credentials` instance permission; API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
+        "description": "Emails the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Records `user.verification_sent` in the audit log. Requires the `users:credentials` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
         "parameters": [
           {
             "schema": {
@@ -231495,7 +231507,7 @@
           "Admin"
         ],
         "summary": "Update a user",
-        "description": "Changes a user's name, email, or instance role and returns the user. Omitted fields keep their value, and sending the current values changes nothing. A new email address is stored in lowercase and must be verified again. You can't change your own role or remove the role of the last administrator. A role change is recorded in the audit log as `user.role_changed`, and name or email changes as `user.updated`. Requires the `users:update` instance permission; API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
+        "description": "Changes a user's name, email, or instance role and returns the user. Omitted fields keep their value, and sending the current values changes nothing. Only instance administrators can change a login email. A new address is stored in lowercase and must be verified again. You can't change your own role or remove the role of the last administrator. A role change is recorded in the audit log as `user.role_changed`, and name or email changes as `user.updated`. Requires the `users:update` instance permission; API keys are rejected. The caller must hold every instance permission the user holds, unless the caller is a built-in administrator.",
         "parameters": [
           {
             "schema": {
@@ -232720,7 +232732,7 @@
         ],
         "operationId": "listInstanceWebhooks",
         "summary": "List instance webhooks",
-        "description": "Lists the instance webhooks, newest first, without their signing secrets. Instance webhooks receive administrative audit log events. `signingConfigured` says whether webhooks can be created. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Lists the instance webhooks, newest first, without their signing secrets. Instance webhooks receive administrative audit log events. `signingConfigured` says whether webhooks can be created. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "responses": {
           "200": {
             "description": "Instance webhooks",
@@ -232743,7 +232755,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -232773,7 +232785,7 @@
         ],
         "operationId": "createInstanceWebhook",
         "summary": "Create an instance webhook",
-        "description": "Creates a webhook that receives each new audit log entry in the selected categories as a signed JSON POST request, and returns its signing secret, which is shown only once. The URL must resolve to a public address and use HTTPS in production. Failed deliveries are retried up to 3 attempts in total. Recorded in the audit log as `webhook.created`. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Creates a webhook that receives each new audit log entry in the selected categories as a signed JSON POST request, and returns its signing secret, which is shown only once. The URL must resolve to a public address and use HTTPS in production. Failed deliveries are retried up to 3 attempts in total. Recorded in the audit log as `webhook.created`. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "requestBody": {
           "required": true,
           "content": {
@@ -232859,7 +232871,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -232901,7 +232913,7 @@
         ],
         "operationId": "updateInstanceWebhook",
         "summary": "Update an instance webhook",
-        "description": "Replaces a webhook's URL, categories and enabled state. Disabling the webhook, or enabling a disabled one, fails the deliveries still queued from before. The signing secret does not change. Recorded in the audit log as `webhook.updated`. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Replaces a webhook's URL, categories and enabled state. Disabling the webhook, or enabling a disabled one, fails the deliveries still queued from before. The signing secret does not change. Recorded in the audit log as `webhook.updated`. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -233001,7 +233013,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -233031,7 +233043,7 @@
         ],
         "operationId": "deleteInstanceWebhook",
         "summary": "Delete an instance webhook",
-        "description": "Deletes a webhook together with its queued and past deliveries. Recorded in the audit log as `webhook.deleted`. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Deletes a webhook together with its queued and past deliveries. Recorded in the audit log as `webhook.deleted`. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -233068,7 +233080,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -233100,7 +233112,7 @@
         ],
         "operationId": "rotateInstanceWebhookSecret",
         "summary": "Rotate a webhook signing secret",
-        "description": "Replaces a webhook's signing secret and returns the new one, which is shown only once. Every delivery sent after the change, including queued ones, is signed with the new secret. Recorded in the audit log as `webhook.secret_rotated`. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Replaces a webhook's signing secret and returns the new one, which is shown only once. Every delivery sent after the change, including queued ones, is signed with the new secret. Recorded in the audit log as `webhook.secret_rotated`. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -233137,7 +233149,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -233179,7 +233191,7 @@
         ],
         "operationId": "testInstanceWebhook",
         "summary": "Queue a test webhook delivery",
-        "description": "Queues a `webhook.test` event for the webhook, whatever categories it has selected, and returns the delivery ID. Delivery happens in the background; check the delivery list for the result. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Queues a `webhook.test` event for the webhook, whatever categories it has selected, and returns the delivery ID. Delivery happens in the background; check the delivery list for the result. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -233216,7 +233228,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -233258,7 +233270,7 @@
         ],
         "operationId": "listInstanceWebhookDeliveries",
         "summary": "List recent webhook deliveries",
-        "description": "Lists the webhook's 20 most recent deliveries, newest first, without payloads, URLs, secrets or response bodies. Only the newest 20 finished deliveries are kept. Requires the `instance:settings` instance permission and a user session; API keys are rejected.",
+        "description": "Lists the webhook's 20 most recent deliveries, newest first, without payloads, URLs, secrets or response bodies. Only the newest 20 finished deliveries are kept. Requires both `instance:settings` and `audit:read` and a user session. API keys are rejected.",
         "parameters": [
           {
             "schema": {
@@ -233298,7 +233310,7 @@
             }
           },
           "403": {
-            "description": "The caller lacks the `instance:settings` instance permission (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "description": "The caller lacks `instance:settings` or `audit:read` (code INSTANCE_PERMISSION_REQUIRED), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {

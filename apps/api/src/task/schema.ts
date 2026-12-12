@@ -259,6 +259,8 @@ export const finalizeStagedImageUploadBody = finalizeImageUploadBody.extend({
   }),
 });
 
+const MAX_REORDER_TASKS = 10_000;
+
 export const reorderTasksBody = z.object({
   projectId: z.string().openapi({
     description: "ID of the project whose cards are reordered.",
@@ -288,6 +290,7 @@ export const reorderTasksBody = z.object({
         }),
       }),
     )
+    .max(MAX_REORDER_TASKS)
     .optional()
     .describe(
       "Previous complete contents of the affected columns; stale snapshots return 409",
@@ -311,6 +314,7 @@ export const reorderTasksBody = z.object({
       }),
     )
     .min(1)
+    .max(MAX_REORDER_TASKS)
     .openapi({
       description:
         "New position, and optionally column, for each card. Task IDs must be unique.",

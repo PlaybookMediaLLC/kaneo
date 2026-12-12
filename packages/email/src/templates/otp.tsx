@@ -38,6 +38,20 @@ const messages = {
     ),
     footer: brandText("Kaneo security email"),
   },
+  da: {
+    preview: `Indtast den på login-siden for at fortsætte. Den udløber om ${minutes} minutter.`,
+    title: brandText("Log ind på Kaneo"),
+    subtitle:
+      "Indtast denne kode på login-siden for at fuldføre dit login. Den virker én gang.",
+    codeLabel: "Bekræftelseskode",
+    code: brandText("er din Kaneo-bekræftelseskode."),
+    expiry: `Koden udløber om ${minutes} minutter.`,
+    ignoreTitle: "Prøvede du ikke at logge ind?",
+    ignore: brandText(
+      "Du kan ignorere denne e-mail. Ingen kan komme ind på din konto uden denne kode. Kaneo vil aldrig bede dig om at dele den.",
+    ),
+    footer: brandText("Sikkerhedsmail fra Kaneo"),
+  },
   de: {
     preview: `Gib ihn auf der Anmeldeseite ein, um fortzufahren. Er läuft in ${minutes} Minuten ab.`,
     title: brandText("Bei Kaneo anmelden"),
