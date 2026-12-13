@@ -1,0 +1,208 @@
+{
+	"Product": [
+		{
+			"text": "Customer Agent overview → One agent for every role",
+			"href": "https://fin.ai/customer-agent"
+		},
+		{
+			"text": "Fin for Service The #1 AI agent for service",
+			"href": "https://fin.ai/service"
+		},
+		{
+			"text": "Fin for Ecommerce Convert and retain shoppers",
+			"href": "https://fin.ai/ecommerce"
+		},
+		{
+			"text": "Fin for Success Onboard and retain customers",
+			"href": "https://fin.ai/success"
+		},
+		{
+			"text": "Product updates → See our recent product updates",
+			"href": "https://fin.ai/updates"
+		},
+		{
+			"text": "How Fin works → Features and capabilities",
+			"href": "https://fin.ai/capabilities"
+		},
+		{
+			"text": "Train",
+			"href": "https://fin.ai/train"
+		},
+		{
+			"text": "Test",
+			"href": "https://fin.ai/testing"
+		},
+		{
+			"text": "Deploy",
+			"href": "https://fin.ai/channels"
+		},
+		{
+			"text": "Analyze",
+			"href": "https://fin.ai/analyze"
+		},
+		{
+			"text": "Operator Agent for your customer operations",
+			"href": "https://fin.ai/operator"
+		},
+		{
+			"text": "Channels → How your customers reach Fin",
+			"href": "https://fin.ai/channels"
+		},
+		{
+			"text": "Voice",
+			"href": "https://fin.ai/voice"
+		},
+		{
+			"text": "Chat",
+			"href": "https://fin.ai/channels/live-chat"
+		},
+		{
+			"text": "Email",
+			"href": "https://fin.ai/channels/email"
+		},
+		{
+			"text": "Social",
+			"href": "https://fin.ai/channels/social-messaging"
+		},
+		{
+			"text": "Slack",
+			"href": "https://fin.ai/channels/slack"
+		},
+		{
+			"text": "Fin 4 is here A major step toward a fully agentic customer experience →",
+			"href": "https://fin.ai/fin4"
+		}
+	],
+	"AI Technology": [
+		{
+			"text": "AI engine → The technology behind Fin",
+			"href": "https://fin.ai/ai-engine"
+		},
+		{
+			"text": "Apex AI models Purpose-built for customer service",
+			"href": "https://fin.ai/cx-models"
+		},
+		{
+			"text": "API Platform Build on Fin's AI infrastructure",
+			"href": "https://fin.ai/api-platform"
+		},
+		{
+			"text": "Trust & security → Security, compliance, and privacy",
+			"href": "https://fin.ai/trust-reliability"
+		},
+		{
+			"text": "AI research blog → Inside our AI research",
+			"href": "https://fin.ai/research"
+		}
+	],
+	"Integrations": [
+		{
+			"text": "Fin works best on Intercom ↗ Built natively into the Intercom Helpdesk",
+			"href": "https://www.intercom.com/"
+		},
+		{
+			"text": "Fin works on any helpdesk → Add Fin to your existing setup",
+			"href": "https://fin.ai/integrations/helpdesk"
+		},
+		{
+			"text": "Salesforce",
+			"href": "https://fin.ai/integrations/salesforce"
+		},
+		{
+			"text": "Freshdesk",
+			"href": "https://fin.ai/integrations/freshdesk"
+		},
+		{
+			"text": "HubSpot",
+			"href": "https://fin.ai/integrations/hubspot"
+		},
+		{
+			"text": "Zendesk",
+			"href": "https://fin.ai/integrations/zendesk"
+		},
+		{
+			"text": "API, MCP & data integrations → Connect Fin to your tools and data",
+			"href": "https://fin.ai/integrations"
+		}
+	],
+	"Customers": [
+		{
+			"text": "Meet our customers → The world's most AI forward companies run on Fin",
+			"href": "https://fin.ai/customers"
+		},
+		{
+			"text": "Gaming",
+			"href": "https://fin.ai/solutions/gaming"
+		},
+		{
+			"text": "Ecommerce",
+			"href": "https://fin.ai/solutions/ecommerce"
+		},
+		{
+			"text": "Financial Services",
+			"href": "https://fin.ai/solutions/financial-services"
+		},
+		{
+			"text": "Technology",
+			"href": "https://fin.ai/solutions/technology"
+		},
+		{
+			"text": "Enterprise",
+			"href": "https://fin.ai/solutions/enterprise"
+		},
+		{
+			"text": "Startups",
+			"href": "https://fin.ai/startups"
+		}
+	],
+	"Resources": [
+		{
+			"text": "Pioneer ↗ Catch up on our Fin 4 announcement and all the sessions from Pioneer 2026",
+			"href": "https://pioneer.fin.ai/"
+		},
+		{
+			"text": "Blueprint Guide to launching & scaling AI in customer service and sales",
+			"href": "https://fin.ai/blueprint"
+		},
+		{
+			"text": "Fin Academy ↗ Free courses and certifications",
+			"href": "https://academy.intercom.com/"
+		},
+		{
+			"text": "Webinars ↗ Live and on-demand sessions",
+			"href": "https://www.intercom.com/webinars"
+		},
+		{
+			"text": "Fin ideas Perspectives on building with AI",
+			"href": "https://fin.ai/ideas"
+		},
+		{
+			"text": "AI Sentiment Report 2026 How end users feel about AI Agents",
+			"href": "https://fin.ai/ai-sentiment-report"
+		},
+		{
+			"text": "Help center ↗",
+			"href": "https://fin.ai/help/en/"
+		},
+		{
+			"text": "Developer hub ↗",
+			"href": "https://developers.intercom.com/"
+		},
+		{
+			"text": "Deployment services",
+			"href": "https://fin.ai/deployment-services"
+		},
+		{
+			"text": "About us",
+			"href": "https://fin.ai/about"
+		},
+		{
+			"text": "Blog",
+			"href": "https://fin.ai/blog"
+		},
+		{
+			"text": "Careers",
+			"href": "https://fin.ai/careers"
+		}
+	]
+}

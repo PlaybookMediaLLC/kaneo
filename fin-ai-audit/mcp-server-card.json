@@ -1,0 +1,89 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+	"name": "com.intercom/mcp",
+	"title": "Intercom MCP Server",
+	"version": "1.0.0",
+	"description": "Connect AI agents to Intercom conversations, contacts, companies and Help Center articles.",
+	"websiteUrl": "https://developers.intercom.com/docs/guides/mcp",
+	"remotes": [
+		{
+			"type": "streamable-http",
+			"url": "https://mcp.intercom.com/mcp"
+		}
+	],
+	"serverUrl": "https://mcp.intercom.com/mcp",
+	"serverInfo": {
+		"name": "Intercom MCP Server",
+		"version": "1.0.0"
+	},
+	"url": "https://mcp.intercom.com/mcp",
+	"transport": {
+		"type": "streamable-http"
+	},
+	"capabilities": {
+		"tools": true
+	},
+	"authentication": {
+		"type": "oauth2",
+		"scopes": [
+			"Read and list users and companies",
+			"Read conversations",
+			"Read and write articles"
+		]
+	},
+	"tools": [
+		{
+			"name": "search",
+			"description": "Universal search tool for finding conversations and contacts using a query DSL approach."
+		},
+		{
+			"name": "fetch",
+			"description": "Retrieve complete detailed information for specific resources."
+		},
+		{
+			"name": "search_conversations",
+			"description": "Search conversations by specific IDs with advanced filtering options including source type, author details, state, assignment fields."
+		},
+		{
+			"name": "get_conversation",
+			"description": "Retrieve a single conversation by ID with complete details including all conversation parts and metadata."
+		},
+		{
+			"name": "search_contacts",
+			"description": "Search contacts by IDs, name, email, phone, custom attributes, or email domain with flexible matching options."
+		},
+		{
+			"name": "get_contact",
+			"description": "Get complete contact information including custom attributes, location data, and activity timestamps."
+		},
+		{
+			"name": "list_companies",
+			"description": "List companies with optional filters."
+		},
+		{
+			"name": "get_company",
+			"description": "Retrieve complete details for a specific company including all custom attributes, segments, and tags."
+		},
+		{
+			"name": "list_articles",
+			"description": "List all articles in the Intercom Help Center."
+		},
+		{
+			"name": "search_articles",
+			"description": "Search for articles in the Intercom Help Center."
+		},
+		{
+			"name": "get_article",
+			"description": "Retrieve complete details for a specific article including full HTML body, metadata, and parent collection information."
+		},
+		{
+			"name": "create_article",
+			"description": "Create a new article in the Intercom Help Center."
+		},
+		{
+			"name": "update_article",
+			"description": "Update an existing article."
+		}
+	],
+	"documentation": "https://developers.intercom.com/docs/guides/mcp"
+}
