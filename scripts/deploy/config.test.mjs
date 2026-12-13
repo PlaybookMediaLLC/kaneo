@@ -88,6 +88,14 @@ test("public onboarding and provider credentials survive deployment on a custom 
     QUILLS_AI_BASE_URL: "https://openrouter.ai/api/v1",
     QUILLS_AI_API_KEY: "private-ai-key",
     QUILLS_AI_MODEL: "example/cheap-model",
+    AXIOM_API_TOKEN: "xaat-test-ingest-token",
+    AXIOM_OTLP_ENDPOINT: "https://api.axiom.co",
+    AXIOM_TRACES_DATASET: "albus-traces",
+    AXIOM_LOGS_DATASET: "albus-logs",
+    AXIOM_METRICS_DATASET: "albus-metrics",
+    OTEL_TRACES_SAMPLER_ARG: "0.01",
+    OTEL_LOGS_ENABLED: "true",
+    OTEL_SERVICE_NAME: "albus-api",
     UNRELATED_SECRET: "must-not-be-deployed",
   };
   const config = configuration(configured);
@@ -115,6 +123,14 @@ test("public onboarding and provider credentials survive deployment on a custom 
     "QUILLS_AI_BASE_URL",
     "QUILLS_AI_API_KEY",
     "QUILLS_AI_MODEL",
+    "AXIOM_API_TOKEN",
+    "AXIOM_OTLP_ENDPOINT",
+    "AXIOM_TRACES_DATASET",
+    "AXIOM_LOGS_DATASET",
+    "AXIOM_METRICS_DATASET",
+    "OTEL_TRACES_SAMPLER_ARG",
+    "OTEL_LOGS_ENABLED",
+    "OTEL_SERVICE_NAME",
   ]) {
     assert.equal(config.runtime[key], configured[key], key);
   }

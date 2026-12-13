@@ -23,6 +23,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { rolesAllow } from "../../utils/role-permissions";
+import { emitOtelLog, safeErrorType, withSpan } from "../../otel";
 import { splitRoles } from "../../utils/split-roles";
 import { broadcastToUserAndWait, revokeItemShare } from "../../ws";
 import { subscribeToEvent } from "../../events";
@@ -600,6 +601,11 @@ function reportWorkerError(
   workspaceId?: string,
 ) {
   console.error(`Quills worker ${scope} error:`, error);
+  emitOtelLog("error", "quills.worker.error", {
+    scope,
+    workspace_id: workspaceId,
+    error_type: safeErrorType(error),
+  });
   Sentry.captureException(error, {
     tags: { area: "quills-worker", scope },
     ...(workspaceId ? { extra: { workspaceId } } : {}),
@@ -616,7 +622,12 @@ function startWakeDrain(workspaceId: string): void {
     return;
   }
   inFlightWakes.add(workspaceId);
-  void drainQuillsWorkspace(workspaceId, deliverQuillsChange, FAST_WAKE_QUEUES)
+  void withSpan(
+    "quills.worker.wake_drain",
+    { "albus.workspace_id": workspaceId },
+    () =>
+      drainQuillsWorkspace(workspaceId, deliverQuillsChange, FAST_WAKE_QUEUES),
+  )
     .catch((error) => {
       reportWorkerError("fast-wake", error, workspaceId);
     })
