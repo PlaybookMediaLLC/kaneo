@@ -1,6 +1,6 @@
 import { client } from "@kaneo/libs";
 import { useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
@@ -8,8 +8,49 @@ import { useUserPreferencesStore } from "@/store/user-preferences";
 
 type QuillsFn = (method: string, ...args: unknown[]) => unknown;
 type IdentifyEventPayload = { success?: boolean; anonymous?: boolean };
+type UnreadEventPayload = { count?: unknown };
 
 const SUPPORT_FALLBACK_EMAIL = "support@usealbus.app";
+
+let unreadCountSnapshot = 0;
+const unreadListeners = new Set<() => void>();
+
+function setUnreadCount(nextCount: number): void {
+  const normalized =
+    Number.isInteger(nextCount) && nextCount >= 0 ? nextCount : 0;
+  if (normalized === unreadCountSnapshot) return;
+  unreadCountSnapshot = normalized;
+  for (const listener of unreadListeners) {
+    listener();
+  }
+}
+
+function subscribeUnread(listener: () => void): () => void {
+  unreadListeners.add(listener);
+  return () => {
+    unreadListeners.delete(listener);
+  };
+}
+
+export function useSupportWidgetUnreadCount(): number {
+  return useSyncExternalStore(
+    subscribeUnread,
+    () => unreadCountSnapshot,
+    () => 0,
+  );
+}
+
+export function openSupportWidget(options?: {
+  view?:
+    | "messages"
+    | "new-post"
+    | "help"
+    | "changelog"
+    | "notifications"
+    | "tickets";
+}): void {
+  getQuills()?.("open", options);
+}
 
 function getQuills(): QuillsFn | undefined {
   return (window as unknown as { Quills?: QuillsFn }).Quills;
@@ -64,11 +105,16 @@ function syncWidgetContext(
   });
 }
 
-function attachIdentifyRetry(
+function attachWidgetListeners(
   quills: QuillsFn,
   isCancelled: () => boolean,
 ): () => void {
   let retried = false;
+  const onUnread = (payload: UnreadEventPayload) => {
+    if (typeof payload?.count === "number") {
+      setUnreadCount(payload.count);
+    }
+  };
   const onIdentify = (payload: IdentifyEventPayload) => {
     if (retried || payload?.success || payload?.anonymous || isCancelled()) {
       return;
@@ -80,8 +126,12 @@ function attachIdentifyRetry(
       }
     });
   };
-  const unsub = quills("on", "identify", onIdentify);
-  return typeof unsub === "function" ? (unsub as () => void) : () => {};
+  quills("on", "unread", onUnread);
+  quills("on", "identify", onIdentify);
+  return () => {
+    getQuills()?.("off", "unread", onUnread);
+    getQuills()?.("off", "identify", onIdentify);
+  };
 }
 
 function applyWidgetIdentity(params: {
@@ -157,6 +207,7 @@ export function AlbusSupportWidget() {
     if (!user?.id) {
       if (identifiedKeyRef.current) {
         identifiedKeyRef.current = null;
+        setUnreadCount(0);
         void getQuills()?.("logout");
       }
       return;
@@ -167,7 +218,7 @@ export function AlbusSupportWidget() {
     const sdkUrl = `${instanceUrl.replace(/\/$/, "")}/api/quills-public/${encodeURIComponent(workspace)}/widget/sdk.js`;
     let cancelled = false;
     let detachScript: (() => void) | undefined;
-    let unsubIdentify: (() => void) | undefined;
+    let detachListeners: (() => void) | undefined;
 
     void fetchSignedSupportToken().then((ssoToken) => {
       if (cancelled) return;
@@ -184,7 +235,7 @@ export function AlbusSupportWidget() {
           initializedRef,
           identifiedKeyRef,
         });
-        unsubIdentify = attachIdentifyRetry(quills, () => cancelled);
+        detachListeners = attachWidgetListeners(quills, () => cancelled);
         syncWidgetContext(
           pathnameRef.current,
           activeWorkspaceId,
@@ -196,7 +247,7 @@ export function AlbusSupportWidget() {
     return () => {
       cancelled = true;
       detachScript?.();
-      unsubIdentify?.();
+      detachListeners?.();
     };
   }, [
     workspace,
