@@ -59,7 +59,9 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
   const appliedTracking = useRef(tracking);
 
   const optsRef = useRef(options);
-  optsRef.current = options;
+  useEffect(() => {
+    optsRef.current = options;
+  });
 
   useEffect(() => {
     if (!shouldInit) return;
@@ -78,7 +80,14 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
         hidden: initHidden,
         ...init
       } = latest;
-      Quills.init(init);
+      // Signed-in hosts pass short-lived JWTs (e.g. 10-15 min TTL). Default to
+      // idle preload when an identity is supplied so the iframe exchanges the
+      // token for a session before the JWT expires on an idle tab.
+      const resolvedInit =
+        init.preload === undefined && latest.identity !== undefined
+          ? { ...init, preload: "idle" as const }
+          : init;
+      Quills.init(resolvedInit);
       started = true;
       startedRef.current = true;
       appliedIdentity.current =
@@ -120,8 +129,6 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
   ]);
 
   const identityKey = identity === undefined ? null : JSON.stringify(identity);
-  const identityRef = useRef(identity);
-  identityRef.current = identity;
 
   useEffect(() => {
     if (
@@ -130,8 +137,14 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
       identityKey === appliedIdentity.current
     )
       return;
-    Quills.identify(identityRef.current);
+    const prevIdentity = appliedIdentity.current;
     appliedIdentity.current = identityKey;
+    if (identityKey === null && prevIdentity !== null) {
+      // Revoke the server bearer session and scrub iframe state on sign-out.
+      void Quills.logout();
+      return;
+    }
+    void Quills.identify(optsRef.current.identity);
   }, [identityKey, shouldInit]);
 
   useEffect(() => {

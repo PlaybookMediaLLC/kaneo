@@ -1,29 +1,12 @@
-/**
- * IIFE entry for script-tag users.
- *
- * The inline snippet on the host page creates a stub `window.Quills` that
- * pushes every call into a queue. This module replaces that stub with a live
- * dispatcher backed by `createSDK`, then replays anything already queued.
- * Snippets pasted before the rename use `window.Quackback`; that stub is
- * drained and replaced too, so those sites keep working.
- *
- * Kaneo serves this file verbatim at `/api/quills-public/{workspace}/widget/sdk.js`,
- * so the instance URL and workspace come from the script's own URL. A server
- * may instead prepend `window.__QUACKBACK_URL__` (and `window.__QUACKBACK_CONFIG__`,
- * the baked server config that lets the SDK skip the config fetch — see core/sdk.ts).
- * Script-tag installs therefore omit `instanceUrl` and `workspace` from their init
- * options — we fold the baked values into every init that doesn't carry its own. If
- * no init happens at all (a bare `<script src>` with no `Quills("init")`
- * call), we auto-dispatch one so the widget still boots.
- */
 import { createSDK } from "./core/sdk.js";
 import type { ServerConfig } from "./core/config.js";
 import { isWorkspaceRef } from "./core/options.js";
+import { watchHistory } from "./core/tracker.js";
 
 declare global {
   interface Window {
+    Albus?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
     Quills?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
-    /** The global of snippets pasted before the rename to Quills. */
     Quackback?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
     __QUACKBACK_URL__?: string;
     __QUACKBACK_CONFIG__?: ServerConfig;
@@ -32,16 +15,16 @@ declare global {
 
 const sdk = createSDK();
 const w = window;
-let scriptEl = document.currentScript as HTMLScriptElement | null;
-if (!scriptEl) {
+const doc = document;
+let el = doc.currentScript as HTMLScriptElement | null;
+if (!el) {
   for (const s of [
-    "script[data-quills-workspace]",
+    "script[data-albus-workspace],script[data-quills-workspace]",
     'script[src*="/api/quills-public/"][src*="/widget/sdk.js"]',
     'script[data-workspace][src*="sdk.js"]',
-    'script[src*="/widget/sdk.js"]',
+    'script[src*="/widget/sdk.js"],script[src*="/widget/"][src*=".js"]',
   ]) {
-    scriptEl = document.querySelector<HTMLScriptElement>(s);
-    if (scriptEl) break;
+    if ((el = doc.querySelector(s))) break;
   }
 }
 const parseHttp = (raw: string, rel: boolean): URL | null => {
@@ -52,43 +35,106 @@ const parseHttp = (raw: string, rel: boolean): URL | null => {
     return null;
   }
 };
-// Kaneo serves this bundle at {instanceUrl}/api/quills-public/{workspace}/widget/sdk.js, or via
-// a custom widget domain / reverse proxy at {baseUrl}/sdk.js (#318). Hosts behind a custom proxy
-// path or dynamic loader can also pass data-instance-url and data-workspace on the script tag.
+const src = el?.src ?? "";
 const served =
   /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js(?:[?#]|$)/.exec(
-    scriptEl?.src ?? "",
-  );
-const ds = scriptEl?.dataset;
-const rawDataUrl = (ds?.quillsInstanceUrl || ds?.instanceUrl || "").trim();
-const resolvedData = rawDataUrl
-  ? parseHttp(rawDataUrl, rawDataUrl.startsWith("/"))
-  : null;
-const dataUrl = resolvedData
-  ? `${resolvedData.origin}${resolvedData.pathname.replace(/\/+$/, "")}`
+    src,
+  ) ?? /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js(?:[?#]|$)/.exec(src);
+const ds = el?.dataset;
+const rawUrl = (
+  ds?.albusInstanceUrl ||
+  ds?.quillsInstanceUrl ||
+  ds?.instanceUrl ||
+  ""
+).trim();
+const resolved = rawUrl ? parseHttp(rawUrl, rawUrl.startsWith("/")) : null;
+const dataUrl = resolved
+  ? `${resolved.origin}${resolved.pathname.replace(/\/+$/, "")}`
   : undefined;
-const rawWorkspace = (ds?.quillsWorkspace || ds?.workspace || "").trim();
-const dataWorkspace = isWorkspaceRef(rawWorkspace) ? rawWorkspace : undefined;
-const scriptOrigin =
-  !dataUrl && !served && dataWorkspace && scriptEl?.src
-    ? parseHttp(scriptEl.src, true)?.origin
+const rawWs = (
+  ds?.albusWorkspace ||
+  ds?.quillsWorkspace ||
+  ds?.workspace ||
+  ""
+).trim();
+const dataWs = isWorkspaceRef(rawWs) ? rawWs : undefined;
+const bakedUrl =
+  w.__QUACKBACK_URL__ ??
+  dataUrl ??
+  served?.[1] ??
+  (dataWs && src ? parseHttp(src, true)?.origin : undefined);
+const bakedWs = dataWs ?? served?.[2];
+const bakedBase =
+  !served && !rawUrl && !rawWs && !w.__QUACKBACK_URL__
+    ? /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/sdk\.js(?:[?#]|$)/.exec(src)?.[1]
     : undefined;
-const proxied =
-  !served && !rawDataUrl && !rawWorkspace && !w.__QUACKBACK_URL__
-    ? /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/sdk\.js(?:[?#]|$)/.exec(
-        scriptEl?.src ?? "",
-      )
-    : null;
-const bakedUrl = w.__QUACKBACK_URL__ ?? dataUrl ?? served?.[1] ?? scriptOrigin;
-const bakedWorkspace = dataWorkspace ?? served?.[2];
-const bakedBaseUrl = proxied?.[1];
 
-// Suppresses the deferred fallback once the host has taken explicit control:
-// either by initializing (their options take precedence) or by destroying
-// (they don't want a default widget spawning later).
+const tokenUrl = ds?.tokenUrl?.trim() || "";
+const attrTheme = ds?.theme;
+const hostTheme = (): "auto" | "light" | "dark" => {
+  const r = doc.documentElement;
+  const t = r.getAttribute("data-theme");
+  return t === "dark" || r.classList.contains("dark")
+    ? "dark"
+    : t === "light"
+      ? "light"
+      : "auto";
+};
+
+const cleanups: Array<() => void> = [];
+function detach(): void {
+  while (cleanups.length) cleanups.pop()?.();
+}
+function attach(): void {
+  if (cleanups.length) return;
+  if (attrTheme === "auto" && typeof MutationObserver !== "undefined") {
+    let last = hostTheme();
+    const obs = new MutationObserver(() => {
+      const n = hostTheme();
+      if (n !== last) sdk.dispatch("setTheme", (last = n));
+    });
+    obs.observe(doc.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+    cleanups.push(() => obs.disconnect());
+  }
+  if (ds?.trackRoutes !== undefined && ds.trackRoutes !== "false") {
+    const sync = () =>
+      sdk.dispatch("setPageContext", { pathname: w.location.pathname });
+    sync();
+    cleanups.push(watchHistory(sync));
+  }
+  if (tokenUrl) {
+    let retried = false;
+    let active = true;
+    const run = () => {
+      void fetch(tokenUrl, { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.status === 204 || !r.ok ? null : r.json()))
+        .then((d: { token?: unknown; ssoToken?: unknown } | null) => {
+          const t = d?.token ?? d?.ssoToken;
+          if (active && typeof t === "string" && t.trim())
+            sdk.dispatch("identify", { ssoToken: t.trim() });
+        })
+        .catch(() => {});
+    };
+    const off = sdk.dispatch("on", "identify", (r: unknown) => {
+      const m = r as { success?: boolean; anonymous?: boolean } | null;
+      if (m?.success) retried = false;
+      else if (m && !m.anonymous && !retried) {
+        retried = true;
+        run();
+      }
+    }) as (() => void) | undefined;
+    cleanups.push(() => {
+      active = false;
+      off?.();
+    });
+    run();
+  }
+}
+
 let bootSuppressed = false;
-
-/** State reads that the npm entry exposes as methods; the script tag answers them by name too. */
 const queries = {
   isOpen: () => sdk.isOpen(),
   getUser: () => sdk.getUser(),
@@ -96,52 +142,72 @@ const queries = {
   getState: () => sdk.getState(),
 };
 
-function dispatch(command: unknown, a?: unknown, b?: unknown): unknown {
-  if (
-    typeof command === "string" &&
-    Object.prototype.hasOwnProperty.call(queries, command)
-  )
-    return queries[command as keyof typeof queries]();
-  let options = a;
-  if (command === "init" || command === "destroy") bootSuppressed = true;
-  if (command === "init" && (bakedUrl || bakedWorkspace || bakedBaseUrl)) {
-    const opts =
-      a && typeof a === "object" ? (a as Record<string, unknown>) : {};
-    options = {
-      ...opts,
-      ...(!opts.instanceUrl && bakedUrl && { instanceUrl: bakedUrl }),
-      ...(!opts.workspace && bakedWorkspace && { workspace: bakedWorkspace }),
-      ...(!opts.baseUrl && bakedBaseUrl && { baseUrl: bakedBaseUrl }),
-    };
+function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
+  if (typeof cmd === "string" && cmd in queries)
+    return queries[cmd as keyof typeof queries]();
+  if (cmd === "destroy") {
+    bootSuppressed = true;
+    detach();
   }
-  return sdk.dispatch(command as "init", options, b);
+  if (cmd === "init") {
+    bootSuppressed = true;
+    const o = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+    const attrs: Record<string, unknown> = {};
+    if (ds) {
+      for (const k of [
+        "placement",
+        "mode",
+        "initialView",
+        "fallbackEmail",
+        "preload",
+      ] as const) {
+        if (ds[k]) attrs[k] = ds[k];
+      }
+      if (ds.tracking === "true" || ds.tracking === "false")
+        attrs.tracking = ds.tracking === "true";
+      if (attrTheme === "light" || attrTheme === "dark")
+        attrs.theme = attrTheme;
+      else if (attrTheme === "auto") attrs.theme = hostTheme();
+    }
+    const opts =
+      bakedUrl || bakedWs || bakedBase || ds
+        ? {
+            ...attrs,
+            ...o,
+            ...(tokenUrl &&
+              !o.preload &&
+              !attrs.preload && { preload: "idle" }),
+            ...(!o.instanceUrl && bakedUrl && { instanceUrl: bakedUrl }),
+            ...(!o.workspace && bakedWs && { workspace: bakedWs }),
+            ...(!o.baseUrl && bakedBase && { baseUrl: bakedBase }),
+          }
+        : a;
+    const res = sdk.dispatch("init", opts, b);
+    attach();
+    return res;
+  }
+  return sdk.dispatch(cmd as "init", a, b);
 }
 
-// Capture any queued calls from the inline snippet before we overwrite it.
 const legacy = w.Quackback !== undefined;
 const queued: IArguments[] = [
+  ...Array.from(w.Albus?.q ?? []),
   ...Array.from(w.Quills?.q ?? []),
   ...Array.from(w.Quackback?.q ?? []),
 ];
-
-// Replace the queue stub with a live dispatcher. A page with the old snippet
-// keeps `Quackback(...)` working for its later calls.
-const live = function (...args: unknown[]) {
-  return dispatch(args[0], args[1], args[2]);
-};
-Object.assign(live, queries);
-w.Quills = live;
+const live = Object.assign(
+  (...args: unknown[]) => dispatch(args[0], args[1], args[2]),
+  queries,
+);
+w.Albus = w.Quills = live;
 if (legacy) w.Quackback = live;
 
-// Replay any queued commands.
 for (const args of queued) {
   const a = args as unknown as unknown[];
   dispatch(a[0], a[1], a[2]);
 }
 
-// Deferred so an explicit `Quills("init", ...)` from host code can pre-empt
-// the default-options fallback.
-if (bakedBaseUrl || (bakedUrl && (bakedWorkspace || w.__QUACKBACK_URL__))) {
+if (bakedBase || (bakedUrl && (bakedWs || w.__QUACKBACK_URL__))) {
   setTimeout(() => {
     if (!bootSuppressed) dispatch("init", {});
   }, 0);

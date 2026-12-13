@@ -25,6 +25,7 @@ import { contextCommand } from "../commands/context.js";
 import { apiCommand } from "../commands/api.js";
 import { doctorCommand } from "../commands/doctor.js";
 import { plugin } from "../commands/plugin/index.js";
+import { widget } from "../commands/widget/index.js";
 import { globalFlags } from "./global-flags.js";
 
 export const root = Command.make("kaneo", {}, () => runHome()).pipe(
@@ -51,6 +52,7 @@ export const root = Command.make("kaneo", {}, () => runHome()).pipe(
     workflow,
     notification,
     plugin,
+    widget,
     search,
     apiCommand,
     doctorCommand,

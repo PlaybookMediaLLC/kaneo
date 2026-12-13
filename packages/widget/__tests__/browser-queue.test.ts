@@ -13,6 +13,7 @@ import {
 
 declare global {
   interface Window {
+    Albus?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
     Quills?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
     Quackback?: ((...args: unknown[]) => unknown) & { q?: IArguments[] };
     __QUACKBACK_URL__?: string;
@@ -58,9 +59,12 @@ function installQueueStub(name: "Quills" | "Quackback" = "Quills"): void {
 describe("browser-queue", () => {
   beforeEach(() => {
     vi.resetModules();
+    delete (window as Window).Albus;
     delete (window as Window).Quills;
     delete (window as Window).Quackback;
     delete (window as Window).__QUACKBACK_URL__;
+    document.documentElement.className = "";
+    document.documentElement.removeAttribute("data-theme");
     document.body.innerHTML = "";
     document.head.innerHTML = "";
     // Flush the real SDK's idle-time panel preload synchronously so the
@@ -503,5 +507,151 @@ describe("browser-queue", () => {
         configurable: true,
       });
     }
+  });
+
+  it("exposes window.Albus alias and drains queued window.Albus calls", async () => {
+    const dispatched = mockSDK();
+    const q: IArguments[] = [];
+    const queueFn = function (this: void) {
+      // oxlint-disable-next-line prefer-rest-params
+      q.push(arguments);
+    } as ((...args: unknown[]) => unknown) & { q: IArguments[] };
+    queueFn.q = q;
+    window.Albus = queueFn;
+    window.Albus("init", {
+      instanceUrl: "https://app.usealbus.app",
+      workspace: "acme",
+    });
+    window.Albus("open");
+
+    await import("../src/browser-queue");
+
+    expect(window.Albus).toBe(window.Quills);
+    expect(dispatched[0]).toEqual([
+      "init",
+      { instanceUrl: "https://app.usealbus.app", workspace: "acme" },
+      undefined,
+    ]);
+    expect(dispatched[1]).toEqual(["open", undefined, undefined]);
+  });
+
+  it("derives instanceUrl and workspace from short /widget/:workspace.js script URL", async () => {
+    const dispatched = mockSDK();
+    servedFrom("https://app.usealbus.app/widget/acme-co.js");
+
+    await import("../src/browser-queue");
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(dispatched[0]).toEqual([
+      "init",
+      { instanceUrl: "https://app.usealbus.app", workspace: "acme-co" },
+      undefined,
+    ]);
+  });
+
+  it("supports declarative data-token-url, data-theme=auto, data-track-routes, and option attributes", async () => {
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const dispatched: unknown[][] = [];
+    vi.doMock("../src/core/sdk", () => ({
+      createSDK: () => ({
+        dispatch: (cmd: string, a?: unknown, b?: unknown) => {
+          dispatched.push([cmd, a, b]);
+          if (
+            cmd === "on" &&
+            typeof a === "string" &&
+            typeof b === "function"
+          ) {
+            listeners.set(a, b as (payload: unknown) => void);
+            return () => listeners.delete(a);
+          }
+          return undefined;
+        },
+        isOpen: () => false,
+        getUser: () => null,
+        isIdentified: () => false,
+      }),
+    }));
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => ({ token: "jwt-first" }),
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        json: async () => ({ token: "jwt-refreshed" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    document.documentElement.classList.add("dark");
+    const script = document.createElement("script");
+    script.src = "https://app.usealbus.app/widget/acme.js";
+    script.dataset.tokenUrl = "/api/albus-token";
+    script.dataset.theme = "auto";
+    script.dataset.trackRoutes = "true";
+    script.dataset.placement = "left";
+    script.dataset.mode = "support";
+    script.dataset.initialView = "chat";
+    script.dataset.fallbackEmail = "help@acme.test";
+    script.dataset.tracking = "false";
+    Object.defineProperty(document, "currentScript", {
+      configurable: true,
+      get: () => script,
+    });
+
+    await import("../src/browser-queue");
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(dispatched[0]).toEqual([
+      "init",
+      {
+        instanceUrl: "https://app.usealbus.app",
+        workspace: "acme",
+        preload: "idle",
+        theme: "dark",
+        placement: "left",
+        mode: "support",
+        initialView: "chat",
+        fallbackEmail: "help@acme.test",
+        tracking: false,
+      },
+      undefined,
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/albus-token", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    expect(dispatched).toContainEqual([
+      "identify",
+      { ssoToken: "jwt-first" },
+      undefined,
+    ]);
+
+    // Theme MutationObserver picks up dark -> light switch on documentElement.
+    document.documentElement.classList.remove("dark");
+    document.documentElement.setAttribute("data-theme", "light");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(dispatched).toContainEqual(["setTheme", "light", undefined]);
+
+    // Route tracking updates page context on pushState.
+    window.history.pushState({}, "", "/billing");
+    expect(dispatched).toContainEqual([
+      "setPageContext",
+      { pathname: "/billing" },
+      undefined,
+    ]);
+
+    // Failed identify triggers a single automatic token refresh.
+    listeners.get("identify")?.({ success: false, anonymous: false });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(dispatched).toContainEqual([
+      "identify",
+      { ssoToken: "jwt-refreshed" },
+      undefined,
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

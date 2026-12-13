@@ -30,6 +30,7 @@ export const getWidgetSettingsFixture = {
         },
         visitorAnalytics: false,
         visitorDeviceTracking: false,
+        autoRegisterTraits: false,
         home: {
           greeting: null,
           subtitle: null,

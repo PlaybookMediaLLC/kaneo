@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuillsEvent } from "./use-event.js";
 import { useQuillsInit, type UseQuillsInitOptions } from "./use-init.js";
 import type { EventMap, Identity } from "../types.js";
@@ -52,6 +52,12 @@ export function QuillsWidget(props: QuillsWidgetProps) {
   const [fetchedIdentity, setFetchedIdentity] = useState<Identity | undefined>(
     undefined,
   );
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const retriedRef = useRef(false);
+
+  useEffect(() => {
+    retriedRef.current = false;
+  }, [explicitIdentity, getIdentityToken, identityKey]);
 
   useEffect(() => {
     if (explicitIdentity !== undefined || !getIdentityToken) return;
@@ -68,16 +74,38 @@ export function QuillsWidget(props: QuillsWidgetProps) {
     return () => {
       cancelled = true;
     };
-  }, [explicitIdentity, getIdentityToken, identityKey]);
+  }, [explicitIdentity, getIdentityToken, identityKey, refreshNonce]);
+
+  const effectivePreload =
+    rest.preload ??
+    (explicitIdentity !== undefined || getIdentityToken !== undefined
+      ? "idle"
+      : undefined);
 
   useQuillsInit({
     ...rest,
+    preload: effectivePreload,
     identity: explicitIdentity ?? fetchedIdentity,
     container: inline ? (containerEl ?? undefined) : undefined,
     shouldInitialize:
       shouldInitialize !== false && (!inline || containerEl !== null),
   });
 
+  useQuillsEvent("identify", (result) => {
+    if (result.success) {
+      retriedRef.current = false;
+      return;
+    }
+    if (
+      !result.anonymous &&
+      explicitIdentity === undefined &&
+      getIdentityToken &&
+      !retriedRef.current
+    ) {
+      retriedRef.current = true;
+      setRefreshNonce((n) => n + 1);
+    }
+  });
   useQuillsEvent("ready", () => onReady?.());
   useQuillsEvent("unread", ({ count }) => onUnreadChange?.(count));
   useQuillsEvent("conversation:started", (p) => onConversationStarted?.(p));
@@ -101,3 +129,9 @@ export function QuillsWidget(props: QuillsWidgetProps) {
 export function QuillsSupportAgent(props: QuillsWidgetProps) {
   return <QuillsWidget mode="support" initialView="chat" {...props} />;
 }
+
+/** Albus alias for `QuillsWidget`. */
+export const AlbusWidget = QuillsWidget;
+
+/** Albus alias for `QuillsSupportAgent`. */
+export const AlbusSupportAgent = QuillsSupportAgent;

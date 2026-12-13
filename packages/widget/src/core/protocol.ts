@@ -146,22 +146,24 @@ const ok = (data: OutboundMessage) => ({ success: true as const, data });
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isCount = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0;
+const hasStrs = (o: Record<string, unknown>, ...keys: string[]) =>
+  keys.every((k) => isStr(o[k]));
 
 function parseUser(v: unknown): WidgetUser | null {
   if (
     !isRec(v) ||
-    !isStr(v.id) ||
+    !hasStrs(v, "id", "name", "email") ||
     !v.id ||
-    !isStr(v.name) ||
-    !isStr(v.email) ||
     (v.avatarUrl !== undefined && v.avatarUrl !== null && !isStr(v.avatarUrl))
   )
     return null;
   return {
-    id: v.id,
-    name: v.name,
-    email: v.email,
-    ...(v.avatarUrl !== undefined ? { avatarUrl: v.avatarUrl } : {}),
+    id: v.id as string,
+    name: v.name as string,
+    email: v.email as string,
+    ...(v.avatarUrl !== undefined
+      ? { avatarUrl: v.avatarUrl as string | null }
+      : {}),
   };
 }
 
@@ -169,21 +171,10 @@ function parseWarnings(v: unknown): IdentifyWarning[] | null {
   if (!Array.isArray(v)) return null;
   const list: IdentifyWarning[] = [];
   for (const item of v) {
-    if (!isRec(item) || !isStr(item.code) || !isStr(item.field)) return null;
-    list.push({ code: item.code, field: item.field });
+    if (!isRec(item) || !hasStrs(item, "code", "field")) return null;
+    list.push({ code: item.code as string, field: item.field as string });
   }
   return list;
-}
-
-/** The `user` field: `{}` when absent, `{ user }` when null or valid, null when malformed or required. */
-function parseUserField(
-  v: unknown,
-  required: boolean,
-): { user?: WidgetUser | null } | null {
-  if (v === null) return { user: null };
-  if (v === undefined) return required ? null : {};
-  const user = parseUser(v);
-  return user ? { user } : null;
 }
 
 function parseIdentifyFields(
@@ -191,19 +182,34 @@ function parseIdentifyFields(
   requireUser: boolean,
 ) {
   if (!isBool(raw.success)) return null;
-  const user = parseUserField(raw.user, requireUser);
-  if (!user) return null;
-  if (raw.error !== undefined && !isStr(raw.error)) return null;
+  const user =
+    raw.user === null
+      ? { user: null }
+      : raw.user === undefined
+        ? requireUser
+          ? null
+          : {}
+        : ((u) => (u ? { user: u } : null))(parseUser(raw.user));
+  if (!user || (raw.error !== undefined && !isStr(raw.error))) return null;
   const warnings =
     raw.warnings === undefined ? undefined : parseWarnings(raw.warnings);
   if (warnings === null) return null;
   return {
     success: raw.success,
     ...user,
-    ...(raw.error !== undefined ? { error: raw.error } : {}),
-    ...(warnings !== undefined ? { warnings } : {}),
+    ...(raw.error !== undefined && { error: raw.error }),
+    ...(warnings !== undefined && { warnings }),
   };
 }
+
+const pickStrs = (o: Record<string, unknown>, keys: readonly string[]) => {
+  const out: Record<string, string> = {};
+  for (const k of keys) {
+    if (!isStr(o[k])) return null;
+    out[k] = o[k];
+  }
+  return out;
+};
 
 function parseEventPayload(name: string, p: unknown): unknown {
   if (!isRec(p)) return null;
@@ -229,23 +235,15 @@ function parseEventPayload(name: string, p: unknown): unknown {
       }
       return out;
     }
-    case "post:created":
-      if (
-        !isStr(p.id) ||
-        !isStr(p.title) ||
-        !isRec(p.board) ||
-        !isStr(p.board.id) ||
-        !isStr(p.board.name) ||
-        !isStr(p.board.slug) ||
-        (p.statusId !== null && !isStr(p.statusId))
-      )
+    case "post:created": {
+      const top = pickStrs(p, ["id", "title"]);
+      const board = isRec(p.board)
+        ? pickStrs(p.board, ["id", "name", "slug"])
+        : null;
+      if (!top || !board || (p.statusId !== null && !isStr(p.statusId)))
         return null;
-      return {
-        id: p.id,
-        title: p.title,
-        board: { id: p.board.id, name: p.board.name, slug: p.board.slug },
-        statusId: p.statusId,
-      };
+      return { ...top, board, statusId: p.statusId };
+    }
     case "vote":
       return isStr(p.postId) &&
         isBool(p.voted) &&
@@ -256,12 +254,12 @@ function parseEventPayload(name: string, p: unknown): unknown {
             ...(p.voteCount !== undefined && { voteCount: p.voteCount }),
           }
         : null;
-    case "comment:created":
-      return isStr(p.postId) &&
-        isStr(p.commentId) &&
-        (p.parentId === null || isStr(p.parentId))
-        ? { postId: p.postId, commentId: p.commentId, parentId: p.parentId }
+    case "comment:created": {
+      const ids = pickStrs(p, ["postId", "commentId"]);
+      return ids && (p.parentId === null || isStr(p.parentId))
+        ? { ...ids, parentId: p.parentId }
         : null;
+    }
     case "identify": {
       if (!isBool(p.anonymous)) return null;
       const base = parseIdentifyFields(p, true);
@@ -270,13 +268,11 @@ function parseEventPayload(name: string, p: unknown): unknown {
         : null;
     }
     case "email-submitted":
-      return isStr(p.email) ? { email: p.email } : null;
+      return pickStrs(p, ["email"]);
     case "conversation:started":
     case "message:sent":
     case "agent:handoff":
-      return isStr(p.conversationId) && isStr(p.messageId)
-        ? { conversationId: p.conversationId, messageId: p.messageId }
-        : null;
+      return pickStrs(p, ["conversationId", "messageId"]);
     case "unread":
       return isCount(p.count) ? { count: p.count } : null;
     case "presence":

@@ -132,6 +132,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     n.style.cssText = css;
     return n;
   };
+  const attr = (n: Element, k: string, v: string) => n.setAttribute(k, v);
   const side = opts.placement === "left" ? "left" : "right";
   const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
   const flexCenter = "display:flex;align-items:center;justify-content:center";
@@ -147,13 +148,14 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
 
   const syncAriaLabel = () => {
     const base = isOpen ? copy.close : labelText || copy.open;
-    btn.setAttribute(
+    attr(
+      btn,
       "aria-label",
       !isOpen && unreadCount > 0 ? `${base} (${unreadCount} unread)` : base,
     );
   };
   syncAriaLabel();
-  btn.setAttribute("aria-expanded", "false");
+  attr(btn, "aria-expanded", "false");
 
   const wrapper = mk(
     "div",
@@ -173,7 +175,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     "span",
     `position:absolute;top:-2px;right:-2px;${flexCenter};display:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none`,
   );
-  badge.setAttribute("aria-hidden", "true");
+  attr(badge, "aria-hidden", "true");
   btn.appendChild(badge);
 
   const renderBadge = () => {
@@ -189,8 +191,8 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     `${pos};bottom:${bottom + 64}px;${side}:${edge};z-index:2147483646;display:none;align-items:center;gap:8px;max-width:260px;padding:10px 12px;border-radius:14px;background:#fff;color:#111827;font:13px/1.35 ${font};box-shadow:0 12px 32px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.12)`,
   );
   bubble.className = "quackback-greeting quackback-bubble";
-  bubble.setAttribute("role", "status");
-  bubble.setAttribute("aria-live", "polite");
+  attr(bubble, "role", "status");
+  attr(bubble, "aria-live", "polite");
   const bubbleText = mk(
     "button",
     "cursor:pointer;flex:1;border:0;background:transparent;color:inherit;font:inherit;text-align:start;padding:2px 0;min-height:24px",
@@ -213,7 +215,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     `flex-shrink:0;${flexCenter};width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#374151;font-size:16px;line-height:1;cursor:pointer`,
   );
   bubbleClose.type = "button";
-  bubbleClose.setAttribute("aria-label", copy.dismiss);
+  attr(bubbleClose, "aria-label", copy.dismiss);
   bubbleClose.innerHTML = svgIcon(12, X);
   const renderGreeting = () => {
     bubbleText.textContent = announcement?.text ?? greetingText ?? "";
@@ -347,7 +349,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       isOpen = open;
       btn.style.visibility = open ? "hidden" : "visible";
       btn.inert = !revealed || open || isHidden;
-      btn.setAttribute("aria-expanded", String(open));
+      attr(btn, "aria-expanded", String(open));
       syncAriaLabel();
       renderBadge();
       renderGreeting();
@@ -380,10 +382,17 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       const show = labelText.length > 0;
       labelSpan.textContent = labelText;
       labelSpan.style.display = show ? "block" : "none";
-      btn.style.width = show ? "auto" : "40px";
-      btn.style.borderRadius = show ? "20px" : "50%";
-      btn.style.padding = show ? "0 16px 0 10px" : "0";
-      btn.style.gap = show ? "8px" : "0";
+      Object.assign(
+        btn.style,
+        show
+          ? {
+              width: "auto",
+              borderRadius: "20px",
+              padding: "0 16px 0 10px",
+              gap: "8px",
+            }
+          : { width: "40px", borderRadius: "50%", padding: "0", gap: "0" },
+      );
       syncAriaLabel();
     },
     setIcon(url) {
@@ -399,7 +408,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
         "width:22px;height:22px;object-fit:contain;border-radius:4px;display:block",
       );
       img.alt = "";
-      img.setAttribute("aria-hidden", "true");
+      attr(img, "aria-hidden", "true");
       img.referrerPolicy = "no-referrer";
       img.onerror = () => {
         if (wrapper.firstChild === img) restoreDefaultIcon();
@@ -409,7 +418,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     setLocale(locale) {
       copy = launcherCopy(locale ?? navigator.language);
-      bubbleClose.setAttribute("aria-label", copy.dismiss);
+      attr(bubbleClose, "aria-label", copy.dismiss);
       syncAriaLabel();
     },
     setPlacement(s) {

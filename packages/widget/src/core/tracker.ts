@@ -16,15 +16,40 @@ export interface Tracker {
   stop(): void;
 }
 
+/** Hooks History pushState/replaceState + popstate (+ optional hashchange) and returns an unhook fn. */
+export function watchHistory(cb: () => void, hash = false): () => void {
+  const h = window.history;
+  const saved: Array<
+    ["pushState" | "replaceState", History["pushState"], History["pushState"]]
+  > = [];
+  for (const key of ["pushState", "replaceState"] as const) {
+    const orig = h[key];
+    const wrapped: History["pushState"] = function (this: History, ...args) {
+      const res = orig.apply(this, args);
+      cb();
+      return res;
+    };
+    saved.push([key, orig, wrapped]);
+    h[key] = wrapped;
+  }
+  window.addEventListener("popstate", cb);
+  if (hash) window.addEventListener("hashchange", cb);
+  return () => {
+    for (const [key, orig, wrapped] of saved) {
+      if (h[key] === wrapped) h[key] = orig;
+    }
+    window.removeEventListener("popstate", cb);
+    if (hash) window.removeEventListener("hashchange", cb);
+  };
+}
+
 export function createTracker(
   instanceUrl: string,
   deviceId: string | null = null,
 ): Tracker {
   let active = false;
   let lastHref: string | null = null;
-  const saved: Array<
-    ["pushState" | "replaceState", History["pushState"], History["pushState"]]
-  > = [];
+  let unwatch: (() => void) | null = null;
 
   function send(): void {
     if (!active) return;
@@ -54,34 +79,15 @@ export function createTracker(
     start() {
       if (active || privacyOptedOut()) return;
       active = true;
-      const h = window.history;
-      for (const key of ["pushState", "replaceState"] as const) {
-        const orig = h[key];
-        const wrapped: History["pushState"] = function (
-          this: History,
-          ...args
-        ) {
-          orig.apply(this, args);
-          send();
-        };
-        saved.push([key, orig, wrapped]);
-        h[key] = wrapped;
-      }
-      window.addEventListener("popstate", send);
-      window.addEventListener("hashchange", send);
+      unwatch = watchHistory(send, true);
       send();
     },
 
     stop() {
       if (!active) return;
       active = false;
-      const h = window.history;
-      for (const [key, orig, wrapped] of saved) {
-        if (h[key] === wrapped) h[key] = orig;
-      }
-      saved.length = 0;
-      window.removeEventListener("popstate", send);
-      window.removeEventListener("hashchange", send);
+      unwatch?.();
+      unwatch = null;
       lastHref = null;
     },
   };

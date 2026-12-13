@@ -21477,6 +21477,217 @@
         }
       }
     },
+    "/quills-public/{workspace}/widget/submit": {
+      "post": {
+        "operationId": "submitQuillsWidgetItem",
+        "tags": [
+          "Widget (public)"
+        ],
+        "summary": "Submit an identified feedback post or support conversation in one call",
+        "description": "Verifies the host-signed HS256 `ssoToken`, identifies or creates the customer, and creates either a feedback post (`kind: \"post\"`) or a support conversation (`kind: \"conversation\"`) in a single HTTP request. Designed for desktop apps, CLIs, and backend relays that do not want to manage a separate identify + session + board lookup flow. Limited to 60 attempts per client IP and workspace per 15 minutes.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ssoToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8192,
+                    "description": "An HS256 JWT that the host app's backend signed with the widget secret"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "post",
+                      "conversation"
+                    ],
+                    "description": "Whether to create a feedback post or a support conversation",
+                    "example": "post"
+                  },
+                  "boardSlug": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Board slug for `kind: \"post\"`. Defaults to the workspace default board or first active board.",
+                    "example": "bug-reports"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Post title or conversation subject. Defaults to a trimmed excerpt of `content`.",
+                    "example": "Export button freezes on large tables"
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000,
+                    "description": "Feedback post body or initial support message.",
+                    "example": "Clicking Export CSV with >5,000 rows stalls the desktop window."
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "description": "Optional string key-value context attached to the post or conversation (e.g. appVersion, surface).",
+                    "example": {
+                      "surface": "desktop",
+                      "appVersion": "1.4.2"
+                    }
+                  }
+                },
+                "required": [
+                  "ssoToken",
+                  "kind",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created feedback post or support conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "post",
+                        "conversation"
+                      ],
+                      "example": "post"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Created post ID or conversation ID",
+                      "example": "post_01m8rxfrbhfzr9r837k90wcggm"
+                    },
+                    "boardSlug": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Target board slug when `kind` is `post`, else null",
+                      "example": "bug-reports"
+                    },
+                    "messageId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Initial message ID when `kind` is `conversation`, else null",
+                      "example": null
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "description": "Identified customer's principal ID",
+                      "example": "principal_01m8rxfrbhfzr9r84aes8ej5z4"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "ATTRIBUTE_IGNORED",
+                              "SEGMENT_IGNORED",
+                              "COMPANY_IGNORED",
+                              "COMPANY_DOMAIN_IGNORED"
+                            ]
+                          },
+                          "field": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "field"
+                        ]
+                      },
+                      "description": "Non-fatal identity claim warnings, if any"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "boardSlug",
+                    "messageId",
+                    "principalId",
+                    "warnings"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The widget is off, no widget secret is set, the ssoToken is invalid or expired, or the person is blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested board does not exist or no feedback boards are configured; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The email belongs to another customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quills-public/{workspace}/widget/verify-token": {
       "post": {
         "operationId": "verifyQuillsWidgetToken",
@@ -91341,6 +91552,11 @@
                       "description": "Whether the widget records each visitor's browser and device. Default true.",
                       "example": true
                     },
+                    "autoRegisterTraits": {
+                      "type": "boolean",
+                      "description": "Whether verified JWT identity traits with unknown keys automatically register custom user attribute definitions (capped at 50 per workspace). Default false.",
+                      "example": false
+                    },
                     "allowedOrigins": {
                       "type": "array",
                       "items": {
@@ -91557,6 +91773,7 @@
                     "tabs",
                     "visitorAnalytics",
                     "visitorDeviceTracking",
+                    "autoRegisterTraits",
                     "allowedOrigins",
                     "antiSpam",
                     "home"
@@ -91672,6 +91889,11 @@
                   "visitorDeviceTracking": {
                     "type": "boolean",
                     "description": "Whether the widget records each visitor's browser and device",
+                    "example": true
+                  },
+                  "autoRegisterTraits": {
+                    "type": "boolean",
+                    "description": "Automatically register unknown verified JWT trait keys as user attribute definitions (capped at 50 per workspace).",
                     "example": true
                   },
                   "allowedOrigins": {
@@ -92050,6 +92272,11 @@
                       "description": "Whether the widget records each visitor's browser and device. Default true.",
                       "example": true
                     },
+                    "autoRegisterTraits": {
+                      "type": "boolean",
+                      "description": "Whether verified JWT identity traits with unknown keys automatically register custom user attribute definitions (capped at 50 per workspace). Default false.",
+                      "example": false
+                    },
                     "allowedOrigins": {
                       "type": "array",
                       "items": {
@@ -92274,10 +92501,317 @@
                     "tabs",
                     "visitorAnalytics",
                     "visitorDeviceTracking",
+                    "autoRegisterTraits",
                     "allowedOrigins",
                     "antiSpam",
                     "home",
                     "receiptId"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/settings/widget/quick-setup": {
+      "post": {
+        "operationId": "quickSetupQuillsWidget",
+        "tags": [
+          "Settings and domains"
+        ],
+        "summary": "Configure widget, starter boards, and AI support agent in one call",
+        "description": "Turns the widget on with sensible defaults in a single request: ensures a signing secret exists, creates starter feedback boards (`feature-requests`, `bug-reports`) if absent, configures Home cards and reply time, adds the host origin from `websiteUrl`, enables `autoRegisterTraits`, and turns on the customer AI support agent with all knowledge sources enabled. Requires `manage_settings`. Records a `settings.widget_updated` event.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "websiteUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri",
+                    "description": "Your app or marketing site URL; its origin is added to widget allowedOrigins.",
+                    "example": "https://app.example.com"
+                  },
+                  "productDescription": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Short description of your product for the AI support agent.",
+                    "example": "Acme Cloud is a hosted analytics platform for SaaS teams."
+                  },
+                  "assistantName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "Display name for the AI support agent.",
+                    "example": "Acme AI"
+                  },
+                  "allowedOrigins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "maxItems": 50,
+                    "description": "Additional allowed host origins to merge into the widget.",
+                    "example": [
+                      "https://*.example.com"
+                    ]
+                  },
+                  "autoRegisterTraits": {
+                    "type": "boolean",
+                    "description": "Auto-register unknown verified JWT traits as user attribute definitions (default true in quick setup).",
+                    "example": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Summary of the quick-setup configuration applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgetEnabled": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "secretReady": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "boardsCreated": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Starter board slugs created by this call",
+                      "example": [
+                        "feature-requests",
+                        "bug-reports"
+                      ]
+                    },
+                    "defaultBoard": {
+                      "type": "string",
+                      "example": "feature-requests"
+                    },
+                    "allowedOrigins": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": [
+                        "https://app.example.com"
+                      ]
+                    },
+                    "aiAgentEnabled": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "autoRegisterTraits": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "widgetEnabled",
+                    "secretReady",
+                    "boardsCreated",
+                    "defaultBoard",
+                    "allowedOrigins",
+                    "aiAgentEnabled",
+                    "autoRegisterTraits"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/settings/widget/diagnostics": {
+      "get": {
+        "operationId": "getQuillsWidgetDiagnostics",
+        "tags": [
+          "Settings and domains"
+        ],
+        "summary": "Get live widget installation health and readiness checks",
+        "description": "Returns live readiness indicators for embedding the widget: whether it is enabled, whether a signing secret exists, allowed origin count, board count, AI agent state, and indexed knowledge counts. Requires `read` permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Widget readiness counters and health checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "widgetEnabled": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "hasSecret": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "autoRegisterTraits": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "allowedOriginsCount": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "boardsCount": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "aiAgentEnabled": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "publishedArticlesCount": {
+                      "type": "integer",
+                      "example": 4
+                    },
+                    "assistantDocumentsCount": {
+                      "type": "integer",
+                      "example": 10
+                    },
+                    "webSourcesCount": {
+                      "type": "integer",
+                      "example": 3
+                    },
+                    "userAttributesCount": {
+                      "type": "integer",
+                      "example": 3
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "widget_enabled"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pass",
+                              "warn",
+                              "fail"
+                            ],
+                            "example": "pass"
+                          },
+                          "message": {
+                            "type": "string",
+                            "example": "Widget is enabled"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "message"
+                        ]
+                      },
+                      "description": "Actionable install readiness checklist"
+                    }
+                  },
+                  "required": [
+                    "widgetEnabled",
+                    "hasSecret",
+                    "autoRegisterTraits",
+                    "allowedOriginsCount",
+                    "boardsCount",
+                    "aiAgentEnabled",
+                    "publishedArticlesCount",
+                    "assistantDocumentsCount",
+                    "webSourcesCount",
+                    "userAttributesCount",
+                    "checks"
                   ]
                 }
               }

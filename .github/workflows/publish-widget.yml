@@ -20,7 +20,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-26.04
-    if: ${{ (github.repository == 'usekaneo/kaneo' || vars.WIDGET_NPM_PUBLISH == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'widget-v')) }}
+    if: ${{ (github.repository == 'usekaneo/kaneo' || github.repository == 'PlaybookMediaLLC/kaneo' || vars.WIDGET_NPM_PUBLISH == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'widget-v')) }}
     permissions:
       contents: read
       id-token: write
@@ -59,12 +59,16 @@ jobs:
         run: npm pack --dry-run
 
       - name: Publish @quills/widget to npm
-        if: ${{ vars.WIDGET_NPM_PUBLISH == 'true' }}
         working-directory: packages/widget
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          WIDGET_NPM_PUBLISH: ${{ vars.WIDGET_NPM_PUBLISH }}
         run: |
           set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ] && [ "${WIDGET_NPM_PUBLISH:-}" != "true" ]; then
+            echo "Skipping npm publish: neither NPM_TOKEN secret nor WIDGET_NPM_PUBLISH=true is configured."
+            exit 0
+          fi
           VERSION=$(node -p "require('./package.json').version")
           if npm view "@quills/widget@${VERSION}" version >/dev/null 2>&1; then
             echo "@quills/widget@${VERSION} is already published; skipping."

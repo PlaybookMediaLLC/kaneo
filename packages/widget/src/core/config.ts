@@ -48,36 +48,35 @@ function copyChecked(
 const isBool = (v: unknown) => typeof v === "boolean";
 const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
-function parseThemeConfig(
-  raw: unknown,
-): NonNullable<ServerConfig["theme"]> | null {
-  if (!isRec(raw)) return null;
-  const t: NonNullable<ServerConfig["theme"]> = {};
-  if (
-    !copyChecked(
-      raw,
-      t,
-      [
-        "lightPrimary",
-        "lightPrimaryForeground",
-        "darkPrimary",
-        "darkPrimaryForeground",
-      ],
-      isNullStr,
-    )
-  )
-    return null;
-  if (raw.themeMode !== undefined) {
-    if (
-      raw.themeMode !== "light" &&
-      raw.themeMode !== "dark" &&
-      raw.themeMode !== "user"
-    )
-      return null;
-    t.themeMode = raw.themeMode;
-  }
-  return t;
-}
+const THEME_KEYS = [
+  "lightPrimary",
+  "lightPrimaryForeground",
+  "darkPrimary",
+  "darkPrimaryForeground",
+];
+const TAB_KEYS = [
+  "feedback",
+  "changelog",
+  "help",
+  "chat",
+  "messenger",
+  "tickets",
+  "home",
+];
+const BOOL_KEYS = [
+  "imageUploadsInWidget",
+  "hmacRequired",
+  "visitorAnalytics",
+  "visitorDeviceTracking",
+  "showPoweredBy",
+];
+const STR_KEYS = [
+  "launcherGreeting",
+  "launcherLabel",
+  "launcherIconUrl",
+  "brandName",
+  "logoUrl",
+];
 
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
@@ -88,57 +87,27 @@ export const serverConfigSchema = {
     if (!isRec(raw)) return fail;
     const out: ServerConfig = {};
     if (raw.theme !== undefined) {
-      const t = parseThemeConfig(raw.theme);
-      if (!t) return fail;
+      const t: NonNullable<ServerConfig["theme"]> = {};
+      if (
+        !isRec(raw.theme) ||
+        !copyChecked(raw.theme, t, THEME_KEYS, isNullStr) ||
+        (raw.theme.themeMode !== undefined &&
+          !["light", "dark", "user"].includes(raw.theme.themeMode as string))
+      )
+        return fail;
+      if (raw.theme.themeMode !== undefined)
+        t.themeMode = raw.theme.themeMode as "light" | "dark" | "user";
       out.theme = t;
     }
     if (raw.tabs !== undefined) {
-      if (!isRec(raw.tabs)) return fail;
       const tabs: NonNullable<ServerConfig["tabs"]> = {};
-      if (
-        !copyChecked(
-          raw.tabs,
-          tabs,
-          [
-            "feedback",
-            "changelog",
-            "help",
-            "chat",
-            "messenger",
-            "tickets",
-            "home",
-          ],
-          isBool,
-        )
-      )
+      if (!isRec(raw.tabs) || !copyChecked(raw.tabs, tabs, TAB_KEYS, isBool))
         return fail;
       out.tabs = tabs;
     }
     if (
-      !copyChecked(
-        raw,
-        out as Record<string, unknown>,
-        [
-          "imageUploadsInWidget",
-          "hmacRequired",
-          "visitorAnalytics",
-          "visitorDeviceTracking",
-          "showPoweredBy",
-        ],
-        isBool,
-      ) ||
-      !copyChecked(
-        raw,
-        out as Record<string, unknown>,
-        [
-          "launcherGreeting",
-          "launcherLabel",
-          "launcherIconUrl",
-          "brandName",
-          "logoUrl",
-        ],
-        isNullStr,
-      )
+      !copyChecked(raw, out as Record<string, unknown>, BOOL_KEYS, isBool) ||
+      !copyChecked(raw, out as Record<string, unknown>, STR_KEYS, isNullStr)
     )
       return fail;
     if (raw.position !== undefined) {

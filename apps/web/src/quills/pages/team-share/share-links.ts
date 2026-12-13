@@ -92,12 +92,198 @@ function sanitizeInline(value: string): string {
   return value.replace(/[\r\n\t`"'\\]/g, "").trim();
 }
 
+export type ServerSignerLanguage =
+  | "node"
+  | "cloudflare"
+  | "go"
+  | "python"
+  | "ruby";
+
+export type CspTarget = "nextjs" | "cloudflare" | "nginx" | "helmet";
+
+export interface SnippetOption<T extends string> {
+  id: T;
+  label: string;
+  code: string;
+}
+
+const NODE_SIGNER = [
+  'import { createHmac } from "node:crypto";',
+  "",
+  'const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");',
+  "",
+  "export function signAlbusToken(",
+  "  user: { id: string; email: string; name?: string | null; avatarUrl?: string | null },",
+  "  secret: string,",
+  ") {",
+  "  const now = Math.floor(Date.now() / 1000);",
+  '  const header = b64({ alg: "HS256", typ: "JWT" });',
+  "  const payload = b64({",
+  "    sub: user.id,",
+  "    email: user.email,",
+  "    ...(user.name ? { name: user.name } : {}),",
+  "    ...(user.avatarUrl ? { avatarURL: user.avatarUrl } : {}),",
+  "    iat: now,",
+  "    exp: now + 600,",
+  "  });",
+  '  const unsigned = [header, payload].join(".");',
+  '  const sig = createHmac("sha256", secret).update(unsigned).digest("base64url");',
+  '  return [unsigned, sig].join(".");',
+  "}",
+].join("\n");
+
+const EDGE_SIGNER = [
+  "// Works in Cloudflare Workers, TanStack Start, Next.js Edge, Deno, and Bun",
+  'import { createAlbusWebTokenHandler } from "@quills/widget/server";',
+  "",
+  "export const onRequestGet = createAlbusWebTokenHandler({",
+  "  secret: process.env.QUILLS_WIDGET_SECRET,",
+  "  getUser: async (request) => {",
+  "    const session = await getSession(request);",
+  "    if (!session?.user?.email) return null;",
+  "    return { sub: session.user.id, email: session.user.email, name: session.user.name };",
+  "  },",
+  "});",
+].join("\n");
+
+const GO_SIGNER = [
+  "package support",
+  "",
+  "import (",
+  '	"crypto/hmac"',
+  '	"crypto/sha256"',
+  '	"encoding/base64"',
+  '	"encoding/json"',
+  '	"time"',
+  ")",
+  "",
+  "func SignAlbusToken(userID, email, name, secret string) (string, error) {",
+  "	now := time.Now().Unix()",
+  '	hdr, _ := json.Marshal(map[string]string{"alg": "HS256", "typ": "JWT"})',
+  '	claims := map[string]any{"sub": userID, "email": email, "iat": now, "exp": now + 600}',
+  '	if name != "" { claims["name"] = name }',
+  "	body, err := json.Marshal(claims)",
+  '	if err != nil { return "", err }',
+  '	unsigned := base64.RawURLEncoding.EncodeToString(hdr) + "." + base64.RawURLEncoding.EncodeToString(body)',
+  "	mac := hmac.New(sha256.New, []byte(secret))",
+  "	mac.Write([]byte(unsigned))",
+  '	return unsigned + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil',
+  "}",
+].join("\n");
+
+const PYTHON_SIGNER = [
+  "import base64, hashlib, hmac, json, time",
+  "",
+  "def _b64(data: dict) -> str:",
+  '    raw = json.dumps(data, separators=(",", ":")).encode()',
+  '    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()',
+  "",
+  "def sign_albus_token(user_id: str, email: str, secret: str, name: str | None = None) -> str:",
+  "    now = int(time.time())",
+  '    claims = {"sub": user_id, "email": email, "iat": now, "exp": now + 600}',
+  '    if name: claims["name"] = name',
+  '    unsigned = f\'{_b64({"alg": "HS256", "typ": "JWT"})}.{_b64(claims)}\'',
+  "    sig = hmac.new(secret.encode(), unsigned.encode(), hashlib.sha256).digest()",
+  "    return f'{unsigned}.{base64.urlsafe_b64encode(sig).rstrip(b\"=\").decode()}'",
+].join("\n");
+
+const RUBY_SIGNER = [
+  'require "base64"',
+  'require "json"',
+  'require "openssl"',
+  "",
+  "def sign_albus_token(user_id:, email:, secret:, name: nil)",
+  "  now = Time.now.to_i",
+  '  hdr = Base64.urlsafe_encode64({ alg: "HS256", typ: "JWT" }.to_json, padding: false)',
+  "  claims = { sub: user_id, email: email, iat: now, exp: now + 600 }",
+  "  claims[:name] = name if name",
+  "  body = Base64.urlsafe_encode64(claims.to_json, padding: false)",
+  '  unsigned = "#{hdr}.#{body}"',
+  '  sig = Base64.urlsafe_encode64(OpenSSL::HMAC.digest("SHA256", secret, unsigned), padding: false)',
+  '  "#{unsigned}.#{sig}"',
+  "end",
+].join("\n");
+
+/** Multi-language zero-dependency HS256 JWT signers for `/widget/identify`. */
+export function serverSignerSnippets(): SnippetOption<ServerSignerLanguage>[] {
+  return [
+    { id: "node", label: "Node.js", code: NODE_SIGNER },
+    { id: "cloudflare", label: "Edge / Workers", code: EDGE_SIGNER },
+    { id: "go", label: "Go", code: GO_SIGNER },
+    { id: "python", label: "Python", code: PYTHON_SIGNER },
+    { id: "ruby", label: "Ruby", code: RUBY_SIGNER },
+  ];
+}
+
+/** One-click Content-Security-Policy snippets allowing the widget origin cleanly. */
+export function cspSnippets(apiBase: string): SnippetOption<CspTarget>[] {
+  const origin = normalizeApiBase(apiBase).replace(/\/api$/, "");
+  const directives = [
+    `script-src 'self' ${origin}`,
+    `frame-src 'self' ${origin}`,
+    `connect-src 'self' ${origin}`,
+    `img-src 'self' data: blob: ${origin}`,
+    "style-src 'self' 'unsafe-inline'",
+  ];
+  return [
+    {
+      id: "nextjs",
+      label: "Next.js",
+      code: [
+        "// next.config.ts (headers)",
+        "const csp = [",
+        ...directives.map((d) => `  "${d}",`),
+        '].join("; ");',
+      ].join("\n"),
+    },
+    {
+      id: "cloudflare",
+      label: "Cloudflare _headers",
+      code: ["/*", `  Content-Security-Policy: ${directives.join("; ")}`].join(
+        "\n",
+      ),
+    },
+    {
+      id: "nginx",
+      label: "Nginx",
+      code: `add_header Content-Security-Policy "${directives.join("; ")}" always;`,
+    },
+    {
+      id: "helmet",
+      label: "Express / Helmet",
+      code: [
+        "app.use(helmet.contentSecurityPolicy({",
+        "  directives: {",
+        `    scriptSrc: ["'self'", ${JSON.stringify(origin)}],`,
+        `    frameSrc: ["'self'", ${JSON.stringify(origin)}],`,
+        `    connectSrc: ["'self'", ${JSON.stringify(origin)}],`,
+        `    imgSrc: ["'self'", "data:", "blob:", ${JSON.stringify(origin)}],`,
+        `    styleSrc: ["'self'", "'unsafe-inline'"],`,
+        "  },",
+        "}));",
+      ].join("\n"),
+    },
+  ];
+}
+
 /** The script-tag embed of the widget (packages/widget/README.md), in three steps. */
 export function widgetSnippets(apiBase: string, workspace: string) {
   const base = normalizeApiBase(apiBase);
+  const origin = base.replace(/\/api$/, "");
   const encoded = encodeURIComponent(workspace);
   const sdk = `${base}/quills-public/${encoded}/widget/sdk.js`;
+  const shortSdk = `${origin}/widget/${encoded}.js`;
+  const signers = serverSignerSnippets();
   return {
+    oneLine: [
+      `<script`,
+      `  src="${escapeHtmlAttr(shortSdk)}"`,
+      `  data-token-url="/api/support/token"`,
+      `  data-theme="auto"`,
+      `  data-track-routes="true"`,
+      `  async`,
+      `></script>`,
+    ].join("\n"),
     load: [
       "<script>window.Quills=window.Quills||function(){(window.Quills.q=window.Quills.q||[]).push(arguments)};</script>",
       `<script src="${escapeHtmlAttr(sdk)}" defer></script>`,
@@ -112,30 +298,9 @@ export function widgetSnippets(apiBase: string, workspace: string) {
       '  Quills("identify", { ssoToken: "TOKEN_FROM_YOUR_SERVER" });',
       "</script>",
     ].join("\n"),
-    serverSign: [
-      'import { createHmac } from "node:crypto";',
-      "",
-      'const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");',
-      "",
-      "export function signQuillsToken(",
-      "  user: { id: string; email: string; name?: string | null; avatarUrl?: string | null },",
-      "  secret: string,",
-      ") {",
-      "  const now = Math.floor(Date.now() / 1000);",
-      '  const header = b64({ alg: "HS256", typ: "JWT" });',
-      "  const payload = b64({",
-      "    sub: user.id,",
-      "    email: user.email,",
-      "    ...(user.name ? { name: user.name } : {}),",
-      "    ...(user.avatarUrl ? { avatarURL: user.avatarUrl } : {}),",
-      "    iat: now,",
-      "    exp: now + 600,",
-      "  });",
-      '  const unsigned = [header, payload].join(".");',
-      '  const sig = createHmac("sha256", secret).update(unsigned).digest("base64url");',
-      '  return [unsigned, sig].join(".");',
-      "}",
-    ].join("\n"),
+    serverSign: signers[0]!.code,
+    serverSigners: signers,
+    csp: cspSnippets(apiBase),
     proxy: [
       "// next.config.ts (beforeFiles beats catch-all /api routes)",
       "async rewrites() {",
