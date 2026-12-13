@@ -151,7 +151,7 @@ const ENUMS: Record<string, readonly string[]> = {
   initialView: WIDGET_VIEWS,
 };
 
-const ENDPOINT_CHECKS: ReadonlyArray<
+const CHECKS: ReadonlyArray<
   readonly [keyof RuntimeInitOptions, (v: unknown) => boolean, string?]
 > = [
   [
@@ -166,13 +166,27 @@ const ENDPOINT_CHECKS: ReadonlyArray<
       isStr(v) &&
       (isSafeHttpUrl(v) || (v.startsWith("/") && !v.startsWith("//"))),
   ],
+  [
+    "fallbackEmail",
+    (v) =>
+      isStr(v) &&
+      v.length >= 3 &&
+      v.length <= 320 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
+  ],
+  [
+    "loadTimeoutMs",
+    (v) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 250 && v <= 30000,
+  ],
+  ["tracking", (v) => typeof v === "boolean"],
 ];
 
-function parseEndpoints(
+function parseChecks(
   v: Record<string, unknown>,
   out: RuntimeInitOptions,
 ): void {
-  for (const [k, valid, msg] of ENDPOINT_CHECKS) {
+  for (const [k, valid, msg] of CHECKS) {
     if (v[k] === undefined) continue;
     if (!valid(v[k])) {
       if (msg) fail(msg);
@@ -241,28 +255,8 @@ function parseDisplay(
 function parseInitOptions(v: unknown): RuntimeInitOptions {
   if (!isRec(v)) bad("init");
   const out: RuntimeInitOptions = {};
-  parseEndpoints(v, out);
+  parseChecks(v, out);
   parseDisplay(v, out);
-  if (v.fallbackEmail !== undefined) {
-    if (
-      !isStr(v.fallbackEmail) ||
-      v.fallbackEmail.length < 3 ||
-      v.fallbackEmail.length > 320 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.fallbackEmail.trim())
-    )
-      bad("fallbackEmail");
-    out.fallbackEmail = v.fallbackEmail;
-  }
-  if (v.loadTimeoutMs !== undefined) {
-    if (
-      typeof v.loadTimeoutMs !== "number" ||
-      !Number.isFinite(v.loadTimeoutMs) ||
-      v.loadTimeoutMs < 250 ||
-      v.loadTimeoutMs > 30000
-    )
-      bad("loadTimeoutMs");
-    out.loadTimeoutMs = v.loadTimeoutMs;
-  }
   if (v.offset !== undefined) {
     if (!isRec(v.offset)) bad("offset");
     const offset: { bottom?: number; side?: number } = {};
@@ -275,10 +269,6 @@ function parseInitOptions(v: unknown): RuntimeInitOptions {
     out.offset = offset;
   }
   if (v.identity !== undefined) out.identity = parseIdentity(v.identity);
-  if (v.tracking !== undefined) {
-    if (typeof v.tracking !== "boolean") bad("tracking");
-    out.tracking = v.tracking;
-  }
   return out;
 }
 

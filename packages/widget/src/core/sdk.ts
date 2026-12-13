@@ -221,13 +221,25 @@ export function createSDK(): SDK {
     return mode === "user" ? "auto" : mode;
   }
 
-  function send(type: InboundMessage["type"], data?: unknown): void {
-    if (ready && bridge) bridge.send(type, data);
-  }
+  const send = (
+    name:
+      | "init"
+      | "identify"
+      | "logout"
+      | "device"
+      | "metadata"
+      | "open"
+      | "locale"
+      | "theme"
+      | "mobile"
+      | "capture-result",
+    data?: unknown,
+  ): void => {
+    if (ready && bridge)
+      bridge.send(`quackback:${name}` as InboundMessage["type"], data);
+  };
 
-  function sendMobileState(): void {
-    send("quackback:mobile", !!mobileMql?.matches);
-  }
+  const sendMobileState = () => send("mobile", !!mobileMql?.matches);
 
   const baseFor = () =>
     widgetBase(config!.instanceUrl, config!.workspace, config!.baseUrl);
@@ -254,7 +266,7 @@ export function createSDK(): SDK {
               ? origin
               : origin + pathname
             : undefined;
-    bridge.send("quackback:metadata", {
+    send("metadata", {
       ...metadata,
       ...(resolvedPageUrl && { pageUrl: resolvedPageUrl }),
     });
@@ -292,8 +304,8 @@ export function createSDK(): SDK {
         ready = true;
         panel?.markReady();
         flushIdentity();
-        if (config?.locale) send("quackback:locale", config.locale);
-        if (hostTheme) send("quackback:theme", hostTheme);
+        if (config?.locale) send("locale", config.locale);
+        if (hostTheme) send("theme", hostTheme);
         sendContext();
         if (
           process.env.QUILLS_BROWSER_IIFE !== "true" &&
@@ -301,11 +313,11 @@ export function createSDK(): SDK {
           hostTracking &&
           !privacyOptedOut()
         ) {
-          send("quackback:device", pendingDevice);
+          send("device", pendingDevice);
           pendingDevice = null;
         }
         if (pendingOpen) {
-          send("quackback:open", pendingOpen);
+          send("open", pendingOpen);
           pendingOpen = null;
         }
         sendMobileState();
@@ -594,7 +606,11 @@ export function createSDK(): SDK {
     // Host-page pageview tracking is instance-controlled: it starts only when
     // the server config enables visitor analytics, and only if this init is
     // still the live one. The durable device id is a separate opt-in on top.
-    if (serverConfig.visitorAnalytics === true && config.instanceUrl) {
+    if (
+      process.env.QUILLS_BROWSER_IIFE !== "true" &&
+      serverConfig.visitorAnalytics === true &&
+      config.instanceUrl
+    ) {
       analyticsConfig = {
         instanceUrl: config.instanceUrl,
         deviceTracking: serverConfig.visitorDeviceTracking === true,
@@ -631,9 +647,11 @@ export function createSDK(): SDK {
   }
 
   function stopTracking(): void {
-    tracker?.stop();
-    tracker = null;
-    pendingDevice = null;
+    if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+      tracker?.stop();
+      tracker = null;
+      pendingDevice = null;
+    }
   }
 
   let configLoaded = false;
@@ -816,9 +834,10 @@ export function createSDK(): SDK {
         announcedOpen = false;
         // Only an explicit option changes the host's choice, so a withdrawal
         // made before init, or before a re-init, is never silently undone.
-        if (next.tracking !== undefined) hostTracking = next.tracking;
-        if (process.env.QUILLS_BROWSER_IIFE !== "true" && !hostTracking)
-          clearDeviceId();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          if (next.tracking !== undefined) hostTracking = next.tracking;
+          if (!hostTracking) clearDeviceId();
+        }
         placement = next.placement ?? "right";
         createLauncherIfNeeded();
         if (config.identity !== undefined) {
@@ -857,8 +876,10 @@ export function createSDK(): SDK {
         launcher?.setUnread(0);
         launcher?.announce(null);
         bound?.el.removeAttribute("data-quills-unread");
-        stopTracking();
-        if (process.env.QUILLS_BROWSER_IIFE !== "true") clearDeviceId();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          stopTracking();
+          clearDeviceId();
+        }
         clearGreetingDismissed();
         clearLogoutWait();
         if (!ready || !bridge) {
@@ -868,7 +889,7 @@ export function createSDK(): SDK {
           return Promise.resolve();
         }
         loggingOut = true;
-        bridge.send("quackback:device", null);
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") send("device", null);
         const identityPromise = sendIdentity(null);
         changed();
         return new Promise<void>((resolve) => {
@@ -891,7 +912,7 @@ export function createSDK(): SDK {
         loadServerConfig(initGeneration);
         // The page may have changed since the last open in a single-page app.
         sendContext();
-        if (ready && bridge) bridge.send("quackback:open", opts);
+        if (ready && bridge) send("open", opts);
         else pendingOpen = opts;
         // The idle preload may not have fired yet — create the panel now.
         ensurePanel().show();
@@ -924,7 +945,7 @@ export function createSDK(): SDK {
         if (!theme.success) return fail("INVALID_OPTIONS", "Invalid theme");
         hostTheme = theme.data;
         if (serverTheme) applyServerTheme({ theme: serverTheme });
-        send("quackback:theme", theme.data);
+        send("theme", theme.data);
         changed();
         return;
       }
@@ -933,7 +954,7 @@ export function createSDK(): SDK {
           return fail("INVALID_OPTIONS", "Invalid locale");
         pendingLocale = a;
         if (config) config = { ...config, locale: a };
-        send("quackback:locale", a);
+        send("locale", a);
         launcher?.setLocale(a);
         panel?.setLocale(a);
         changed();
@@ -1003,15 +1024,14 @@ export function createSDK(): SDK {
         return;
       }
       case "tracking":
-        hostTracking = a === true;
-        if (hostTracking) startTracking();
-        else {
-          // Withdrawn consent also removes the stored device id.
-          stopTracking();
-          if (process.env.QUILLS_BROWSER_IIFE !== "true") clearDeviceId();
-          // The panel keeps the id it was given for linking sessions to the
-          // device; a null tells it to drop it.
-          send("quackback:device", null);
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          hostTracking = a === true;
+          if (hostTracking) startTracking();
+          else {
+            stopTracking();
+            clearDeviceId();
+            send("device", null);
+          }
         }
         return;
       case "destroy": {
@@ -1042,12 +1062,12 @@ export function createSDK(): SDK {
         const wasReady = ready;
         const teardown = detachFrame(true, clearData);
         launcher?.remove();
-        stopTracking();
-        if (clearData) {
-          if (process.env.QUILLS_BROWSER_IIFE !== "true") clearDeviceId();
-          clearGreetingDismissed();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          stopTracking();
+          if (clearData) clearDeviceId();
+          analyticsConfig = null;
         }
-        analyticsConfig = null;
+        if (clearData) clearGreetingDismissed();
         launcher = null;
         metadata = pendingOpen = currentUser = null;
         panelOpen = false;

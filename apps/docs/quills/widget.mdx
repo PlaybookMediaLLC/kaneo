@@ -28,10 +28,10 @@ Drop a single `<script>` tag into your HTML layout (works in any framework — N
 
 ```sh
 # 1. Mint a 15-minute pairing code in Feedback › Share › Widget embed, then run:
-kaneo widget init --workspace YOUR_WORKSPACE --code qbi_... --write-env
+albus widget init --workspace YOUR_WORKSPACE --code qbi_... --write-env
 
 # 2. Verify live config.json, sdk.js, HS256 signing, and host CSP headers:
-kaneo widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
+albus widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
 ```
 
 Or click **Copy AI setup prompt** under **Feedback › Share › Widget embed** and paste it into Claude Code, Cursor, Codex, or Antigravity. You can also install the portable skill from `skills/quills-support/SKILL.md`.
@@ -320,5 +320,5 @@ curl -fsS -X POST "https://your-kaneo-host/api/quills-public/YOUR_WORKSPACE/widg
   -d '{"ssoToken":"YOUR_SIGNED_JWT"}'
 
 # 3. Full CLI check (config, sdk.js, HS256 secret, and live host CSP headers)
-kaneo widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
+albus widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
 ```

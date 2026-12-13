@@ -1,21 +1,19 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import type {
-  CspTarget,
-  ServerSignerLanguage,
-  SnippetOption,
-} from "../share-links";
+import type { SnippetOption } from "../share-links";
 import { CodeBlock } from "./code-block";
 
-function SnippetPicker<T extends string>({
-  options,
-  ariaLabel,
-  codeLabel,
-}: {
+export interface SnippetPickerProps<T extends string = string> {
   options: readonly SnippetOption<T>[];
   ariaLabel: string;
   codeLabel: (option: SnippetOption<T>) => string;
-}) {
+}
+
+/** Pill switcher for language- or host-specific embed snippets. */
+export function SnippetPicker<T extends string>({
+  options,
+  ariaLabel,
+  codeLabel,
+}: SnippetPickerProps<T>) {
   const [active, setActive] = useState<T>(options[0]!.id);
   const current = options.find((opt) => opt.id === active) ?? options[0]!;
   return (
@@ -46,39 +44,5 @@ function SnippetPicker<T extends string>({
       </div>
       <CodeBlock label={codeLabel(current)} code={current.code} />
     </div>
-  );
-}
-
-export function ServerSignerPicker({
-  signers,
-}: {
-  signers: readonly SnippetOption<ServerSignerLanguage>[];
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <SnippetPicker
-      options={signers}
-      ariaLabel={t("team-share.widget.serverSignersLabel")}
-      codeLabel={(opt) =>
-        t("team-share.widget.serverSignLang", { lang: opt.label })
-      }
-    />
-  );
-}
-
-export function CspSnippetPicker({
-  snippets,
-}: {
-  snippets: readonly SnippetOption<CspTarget>[];
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <SnippetPicker
-      options={snippets}
-      ariaLabel={t("team-share.widget.cspLabel")}
-      codeLabel={(opt) =>
-        t("team-share.widget.cspTarget", { target: opt.label })
-      }
-    />
   );
 }

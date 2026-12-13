@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { widgetSnippets } from "../share-links";
 import { CodeBlock } from "./code-block";
 import { PlatformStepList } from "./platform-step-list";
-import { CspSnippetPicker, ServerSignerPicker } from "./server-signers-and-csp";
+import { SnippetPicker } from "./snippet-picker";
 
 export interface HtmlEmbedDetailsProps {
   code: ReturnType<typeof widgetSnippets>;
@@ -30,14 +30,26 @@ export function HtmlEmbedDetails({ code }: HtmlEmbedDetailsProps) {
           label={t("team-share.widget.identify")}
           code={code.identify}
         />
-        <ServerSignerPicker signers={code.serverSigners} />
+        <SnippetPicker
+          options={code.serverSigners}
+          ariaLabel={t("team-share.widget.serverSignersLabel")}
+          codeLabel={(opt) =>
+            t("team-share.widget.serverSignLang", { lang: opt.label })
+          }
+        />
       </div>
       <div className="grid gap-2 border-t border-border pt-4">
         <h3 className="text-sm font-medium">{t("team-share.widget.csp")}</h3>
         <p className="text-sm text-muted-foreground">
           {t("team-share.widget.cspText")}
         </p>
-        <CspSnippetPicker snippets={code.csp} />
+        <SnippetPicker
+          options={code.csp}
+          ariaLabel={t("team-share.widget.cspLabel")}
+          codeLabel={(opt) =>
+            t("team-share.widget.cspTarget", { target: opt.label })
+          }
+        />
       </div>
       <div className="grid gap-2 border-t border-border pt-4">
         <h3 className="text-sm font-medium">{t("team-share.widget.proxy")}</h3>

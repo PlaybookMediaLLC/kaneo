@@ -101,7 +101,6 @@
 		"quickSetupRunning": "Configuring…",
 		"quickSetupUrlLabel": "App website URL",
 		"quickSetupUrlPlaceholder": "https://app.example.com (optional — added to allowed origins)",
-		"serverSign": "Server-side JWT signing (Node.js)",
 		"serverSignLang": "Server-side JWT signing ({{lang}})",
 		"serverSignersLabel": "Choose server language",
 		"start": "2. Start it",

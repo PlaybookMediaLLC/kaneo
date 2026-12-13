@@ -41,22 +41,14 @@ const served =
     src,
   ) ?? /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js(?:[?#]|$)/.exec(src);
 const ds = el?.dataset;
-const rawUrl = (
-  ds?.albusInstanceUrl ||
-  ds?.quillsInstanceUrl ||
-  ds?.instanceUrl ||
-  ""
-).trim();
+const pick = (...ks: string[]) =>
+  (ks.map((k) => ds?.[k]).find(Boolean) ?? "").trim();
+const rawUrl = pick("albusInstanceUrl", "quillsInstanceUrl", "instanceUrl");
 const resolved = rawUrl ? parseHttp(rawUrl, rawUrl.startsWith("/")) : null;
 const dataUrl = resolved
   ? `${resolved.origin}${resolved.pathname.replace(/\/+$/, "")}`
   : undefined;
-const rawWs = (
-  ds?.albusWorkspace ||
-  ds?.quillsWorkspace ||
-  ds?.workspace ||
-  ""
-).trim();
+const rawWs = pick("albusWorkspace", "quillsWorkspace", "workspace");
 const dataWs = isWorkspaceRef(rawWs) ? rawWs : undefined;
 const bakedUrl =
   w.__QUACKBACK_URL__ ??
@@ -154,13 +146,9 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
     const o = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
     const attrs: Record<string, unknown> = {};
     if (ds) {
-      for (const k of [
-        "placement",
-        "mode",
-        "initialView",
-        "fallbackEmail",
-        "preload",
-      ] as const) {
+      for (const k of "placement mode initialView fallbackEmail preload".split(
+        " ",
+      )) {
         if (ds[k]) attrs[k] = ds[k];
       }
       if (ds.tracking === "true" || ds.tracking === "false")

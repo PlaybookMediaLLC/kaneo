@@ -8,3 +8,13 @@ export const updateQuillsWidgetSettings = fixture({
 export const getQuillsWidgetSecret = empty;
 export const rotateQuillsWidgetSecret = empty;
 export const mintQuillsWidgetInstallCode = empty;
+export const quickSetupQuillsWidget = fixture({
+  seed: async () => ({}),
+  valid: () => ({
+    body: {
+      websiteUrl: "https://app.example.test",
+      productDescription: "Fixture product description",
+    },
+  }),
+});
+export const getQuillsWidgetDiagnostics = empty;

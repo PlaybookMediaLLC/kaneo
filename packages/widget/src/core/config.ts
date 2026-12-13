@@ -1,6 +1,8 @@
 import { SDK_VERSION } from "../version.js";
 import { isRec } from "./options.js";
 
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
+
 export interface ServerConfig {
   theme?: {
     lightPrimary?: string | null;
@@ -48,35 +50,20 @@ function copyChecked(
 const isBool = (v: unknown) => typeof v === "boolean";
 const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
-const THEME_KEYS = [
-  "lightPrimary",
-  "lightPrimaryForeground",
-  "darkPrimary",
-  "darkPrimaryForeground",
-];
-const TAB_KEYS = [
-  "feedback",
-  "changelog",
-  "help",
-  "chat",
-  "messenger",
-  "tickets",
-  "home",
-];
-const BOOL_KEYS = [
-  "imageUploadsInWidget",
-  "hmacRequired",
-  "visitorAnalytics",
-  "visitorDeviceTracking",
-  "showPoweredBy",
-];
-const STR_KEYS = [
-  "launcherGreeting",
-  "launcherLabel",
-  "launcherIconUrl",
-  "brandName",
-  "logoUrl",
-];
+const THEME_KEYS =
+  "lightPrimary lightPrimaryForeground darkPrimary darkPrimaryForeground".split(
+    " ",
+  );
+const TAB_KEYS = "feedback changelog help chat messenger tickets home".split(
+  " ",
+);
+const BOOL_KEYS = (
+  process.env.QUILLS_BROWSER_IIFE === "true"
+    ? "imageUploadsInWidget hmacRequired showPoweredBy"
+    : "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy"
+).split(" ");
+const STR_KEYS =
+  "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl".split(" ");
 
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
@@ -154,6 +141,7 @@ export async function fetchServerConfig(
         : body,
     );
     if (!parsed.success) return {};
+    if (process.env.QUILLS_BROWSER_IIFE === "true") return parsed.data;
     // Kaneo has no pageview ingest route yet: keep host-page analytics and the device ID off.
     const {
       visitorAnalytics: _a,
