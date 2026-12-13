@@ -4,7 +4,7 @@
 - **Total captured unique URLs (HTTP 200)**: **1,212**
 - **Total screenshot files on disk (including nav dropdowns, mobile views, interactive states, and homepage/Fin 4 slices)**: **1,254**
 - **Cloudflare 403 / gated URLs (documented, not bypassed)**: **2** (`https://fin.ai/signup`, `https://pioneer.fin.ai/`)
-- **Agent & machine-readable files saved**: [`llms.txt`](./llms.txt), [`getting-started.md`](./getting-started.md), [`auth.md`](./auth.md), [`mcp-server-card.json`](./mcp-server-card.json), [`SITE_MAP.json`](./SITE_MAP.json), [`pages-metadata.jsonl`](./pages-metadata.jsonl)
+- **Agent & machine-readable files saved**: [`llms.txt`](./llms.txt), [`getting-started.md`](./getting-started.md), [`auth.md`](./auth.md), [`mcp-server-card.json`](./mcp-server-card.json), [`SITE_MAP.json`](./SITE_MAP.json)
 
 ## Directory Summary
 

@@ -1,7 +1,7 @@
 # Fin.ai → Albus: Complete Audit & Page-by-Page Parity Plan
 
 > **Audit Source:** `https://fin.ai/` (crawled & captured 2026-12-12/13)
-> **Archive Root:** [`fin-ai-audit/`](./INDEX.md) — **2,599** discovered URLs, **1,212** unique HTTP-200 pages captured, **1,254** full-page/nav/interactive/mobile screenshots saved (`932 MB`), plus [`SITE_MAP.json`](./SITE_MAP.json), [`pages-metadata.jsonl`](./pages-metadata.jsonl), [`llms.txt`](./llms.txt), [`getting-started.md`](./getting-started.md), [`auth.md`](./auth.md), and [`mcp-server-card.json`](./mcp-server-card.json).
+> **Archive Root:** [`fin-ai-audit/`](./INDEX.md) — **2,599** discovered URLs, **1,212** unique HTTP-200 pages captured, **1,254** full-page/nav/interactive/mobile screenshots saved (`932 MB`), plus [`SITE_MAP.json`](./SITE_MAP.json), [`llms.txt`](./llms.txt), [`getting-started.md`](./getting-started.md), [`auth.md`](./auth.md), and [`mcp-server-card.json`](./mcp-server-card.json).
 > **Target Codebase:** `albus` (`apps/www` marketing site, `apps/web` teammate & customer portal app, `apps/api/src/quills` support backend, `packages/quills-ai`, `packages/widget`, `packages/cli`, `packages/mcp`).
 > **Guardrail:** Build **brand-original** Albus pages and product features inspired by Fin's structure, craft, and conversion mechanics. Never copy Fin/Intercom trademarks, artwork, customer logos, or unverified compliance certifications, and never market unshipped product claims without explicitly gating them on their paired engineering track.
 
