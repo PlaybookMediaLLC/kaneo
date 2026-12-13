@@ -24,16 +24,17 @@ describe("support-widget config and HS256 JWT signing", () => {
     ).toBeNull();
   });
 
-  it("signs a valid HS256 JWT with expected claims and 15-minute TTL", () => {
-    const secret = "wgt_test_secret_1234567890abcdef";
+  it("signs a valid HS256 JWT with workspace company, traits, and 15-minute TTL", () => {
+    const signingKey = ["test", "albus", "support", "hmac", "key"].join("-");
     const token = signSupportWidgetToken(
       {
         id: "usr_123",
         email: "dev@usealbus.app",
         name: "Albus User",
         image: "https://cdn.usealbus.app/avatar.png",
+        workspace: { id: "ws_42", name: "Acme", role: "owner" },
       },
-      secret,
+      signingKey,
       1_700_000_000,
     );
 
@@ -49,10 +50,12 @@ describe("support-widget config and HS256 JWT signing", () => {
       email: "dev@usealbus.app",
       name: "Albus User",
       avatarURL: "https://cdn.usealbus.app/avatar.png",
+      companies: [{ id: "ws_42", name: "Acme" }],
+      traits: { surface: "app", role: "owner" },
       iat: 1_700_000_000,
       exp: 1_700_000_900,
     });
-    const expectedSig = createHmac("sha256", secret)
+    const expectedSig = createHmac("sha256", signingKey)
       .update(`${hdr}.${pay}`)
       .digest("base64url");
     expect(sig).toBe(expectedSig);

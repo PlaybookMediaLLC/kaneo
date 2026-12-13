@@ -12,12 +12,20 @@ declare global {
   }
 }
 
+const SUPPORT_FALLBACK_EMAIL = "support@usealbus.app";
+
 function currentWidgetTheme(): "dark" | "light" {
   return resolveIsDark() ? "dark" : "light";
 }
 
+function syncMarketingPageContext(pathname: string | null): void {
+  if (!pathname) return;
+  window.Quills?.("setPageContext", { pathname });
+  window.Quills?.("metadata", { surface: "www", pagePath: pathname });
+}
+
 // Our own messenger, as chatwoot.com runs theirs. The script reads the instance and workspace
-// from its own URL, so `init` only supplies dynamic theme preferences.
+// from its own URL, so `init` supplies theme, fallback email, and page context.
 export function MessengerWidget() {
   const pathname = usePathname();
 
@@ -31,8 +39,8 @@ export function MessengerWidget() {
   }, []);
 
   useEffect(() => {
-    if (!messengerScriptUrl || !pathname) return;
-    window.Quills?.("metadata", { pagePath: pathname });
+    if (!messengerScriptUrl) return;
+    syncMarketingPageContext(pathname);
   }, [pathname]);
 
   if (!messengerScriptUrl) return null;
@@ -41,8 +49,11 @@ export function MessengerWidget() {
       src={messengerScriptUrl}
       strategy="lazyOnload"
       onLoad={() => {
-        window.Quills?.("init", { theme: currentWidgetTheme() });
-        if (pathname) window.Quills?.("metadata", { pagePath: pathname });
+        window.Quills?.("init", {
+          theme: currentWidgetTheme(),
+          fallbackEmail: SUPPORT_FALLBACK_EMAIL,
+        });
+        syncMarketingPageContext(pathname);
       }}
     />
   );

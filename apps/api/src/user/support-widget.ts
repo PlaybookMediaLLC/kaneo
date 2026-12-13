@@ -1,7 +1,12 @@
 import { createHmac } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { trace } from "@opentelemetry/api";
+import { and, eq } from "drizzle-orm";
 import db from "../database";
-import { userTable } from "../database/schema";
+import {
+  userTable,
+  workspaceTable,
+  workspaceUserTable,
+} from "../database/schema";
 import { resolveFileSecret } from "../utils/file-secret";
 
 const WORKSPACE_RE = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -20,6 +25,18 @@ export type SupportWidgetTokenPayload =
       readonly instanceUrl: string;
       readonly ssoToken: string;
     };
+
+export type SupportWidgetIdentityInput = {
+  readonly id: string;
+  readonly email: string;
+  readonly name?: string | null;
+  readonly image?: string | null;
+  readonly workspace?: {
+    readonly id: string;
+    readonly name: string;
+    readonly role?: string | null;
+  } | null;
+};
 
 function normalizeInstanceUrl(raw: string | undefined): string {
   const trimmed = raw?.trim();
@@ -48,17 +65,10 @@ function base64UrlJson(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-export function signSupportWidgetToken(
-  user: {
-    readonly id: string;
-    readonly email: string;
-    readonly name?: string | null;
-    readonly image?: string | null;
-  },
-  secret: string,
-  nowSeconds = Math.floor(Date.now() / 1000),
-): string {
-  const header = base64UrlJson({ alg: "HS256", typ: "JWT" });
+function buildSupportWidgetClaims(
+  user: SupportWidgetIdentityInput,
+  nowSeconds: number,
+): Record<string, unknown> {
   const claims: Record<string, unknown> = {
     sub: user.id,
     email: user.email,
@@ -71,6 +81,24 @@ export function signSupportWidgetToken(
   if (trimmedAvatar && /^https?:\/\//i.test(trimmedAvatar)) {
     claims.avatarURL = trimmedAvatar;
   }
+  const wsName = user.workspace?.name?.trim();
+  if (user.workspace?.id && wsName) {
+    claims.companies = [{ id: user.workspace.id, name: wsName }];
+  }
+  const traits: Record<string, string> = { surface: "app" };
+  const role = user.workspace?.role?.trim();
+  if (role) traits.role = role;
+  claims.traits = traits;
+  return claims;
+}
+
+export function signSupportWidgetToken(
+  user: SupportWidgetIdentityInput,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): string {
+  const header = base64UrlJson({ alg: "HS256", typ: "JWT" });
+  const claims = buildSupportWidgetClaims(user, nowSeconds);
   const unsigned = `${header}.${base64UrlJson(claims)}`;
   const signature = createHmac("sha256", secret)
     .update(unsigned)
@@ -78,13 +106,48 @@ export function signSupportWidgetToken(
   return `${unsigned}.${signature}`;
 }
 
+async function resolveUserWorkspaceContext(
+  userId: string,
+  activeWorkspaceId: string | null | undefined,
+): Promise<{ id: string; name: string; role: string } | null> {
+  const predicate = activeWorkspaceId
+    ? and(
+        eq(workspaceUserTable.userId, userId),
+        eq(workspaceUserTable.workspaceId, activeWorkspaceId),
+      )
+    : eq(workspaceUserTable.userId, userId);
+
+  const [match] = await db
+    .select({
+      id: workspaceTable.id,
+      name: workspaceTable.name,
+      role: workspaceUserTable.role,
+    })
+    .from(workspaceUserTable)
+    .innerJoin(
+      workspaceTable,
+      eq(workspaceTable.id, workspaceUserTable.workspaceId),
+    )
+    .where(predicate)
+    .limit(1);
+
+  if (match) return match;
+  if (!activeWorkspaceId) return null;
+  return resolveUserWorkspaceContext(userId, null);
+}
+
 export async function issueSupportWidgetToken(
   userId: string,
+  activeWorkspaceId?: string | null,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<SupportWidgetTokenPayload> {
+  const span = trace.getActiveSpan();
   const cfg = resolveSupportWidgetConfig(env);
   const secret = resolveFileSecret("SUPPORT_WIDGET_SECRET")?.trim();
-  if (!cfg || !secret) return { enabled: false };
+  if (!cfg || !secret) {
+    span?.setAttribute("albus.support_widget.enabled", false);
+    return { enabled: false };
+  }
 
   const [row] = await db
     .select({
@@ -97,11 +160,25 @@ export async function issueSupportWidgetToken(
     .where(eq(userTable.id, userId))
     .limit(1);
 
-  if (!row || !row.email) return { enabled: false };
+  if (!row || !row.email) {
+    span?.setAttribute("albus.support_widget.enabled", false);
+    return { enabled: false };
+  }
+
+  const workspace = await resolveUserWorkspaceContext(
+    userId,
+    activeWorkspaceId,
+  );
+  span?.setAttributes({
+    "albus.support_widget.enabled": true,
+    "albus.support_widget.workspace": cfg.workspace,
+    "albus.support_widget.has_company": Boolean(workspace),
+  });
+
   return {
     enabled: true,
     workspace: cfg.workspace,
     instanceUrl: cfg.instanceUrl,
-    ssoToken: signSupportWidgetToken(row, secret),
+    ssoToken: signSupportWidgetToken({ ...row, workspace }, secret),
   };
 }

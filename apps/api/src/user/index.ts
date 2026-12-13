@@ -200,7 +200,13 @@ const user = apiRouter()
   })
   .openapi(supportWidgetTokenRoute, async (c) => {
     c.header("Cache-Control", "private, no-store");
-    return c.json(await issueSupportWidgetToken(c.get("userId")), 200);
+    const activeWorkspaceId =
+      (c.get("session") as { activeOrganizationId?: string | null } | undefined)
+        ?.activeOrganizationId ?? null;
+    return c.json(
+      await issueSupportWidgetToken(c.get("userId"), activeWorkspaceId),
+      200,
+    );
   });
 
 export default user;

@@ -1,10 +1,15 @@
 import { client } from "@kaneo/libs";
+import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
+import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 type QuillsFn = (method: string, ...args: unknown[]) => unknown;
+type IdentifyEventPayload = { success?: boolean; anonymous?: boolean };
+
+const SUPPORT_FALLBACK_EMAIL = "support@usealbus.app";
 
 function getQuills(): QuillsFn | undefined {
   return (window as unknown as { Quills?: QuillsFn }).Quills;
@@ -44,68 +49,162 @@ async function fetchSignedSupportToken(): Promise<string | null> {
   }
 }
 
+function syncWidgetContext(
+  pathname: string,
+  workspaceId: string | null,
+  workspaceSlug: string | null,
+): void {
+  const quills = getQuills();
+  if (!quills) return;
+  if (pathname) quills("setPageContext", { pathname });
+  quills("metadata", {
+    surface: "app",
+    workspaceId: workspaceId ?? null,
+    workspaceSlug: workspaceSlug ?? null,
+  });
+}
+
+function attachIdentifyRetry(
+  quills: QuillsFn,
+  isCancelled: () => boolean,
+): () => void {
+  let retried = false;
+  const onIdentify = (payload: IdentifyEventPayload) => {
+    if (retried || payload?.success || payload?.anonymous || isCancelled()) {
+      return;
+    }
+    retried = true;
+    void fetchSignedSupportToken().then((freshToken) => {
+      if (!isCancelled() && freshToken) {
+        void getQuills()?.("identify", { ssoToken: freshToken });
+      }
+    });
+  };
+  const unsub = quills("on", "identify", onIdentify);
+  return typeof unsub === "function" ? (unsub as () => void) : () => {};
+}
+
+function applyWidgetIdentity(params: {
+  quills: QuillsFn;
+  instanceUrl: string;
+  workspace: string;
+  theme: "light" | "dark" | "system";
+  ssoToken: string | null;
+  identityKey: string;
+  initializedRef: { current: boolean };
+  identifiedKeyRef: { current: string | null };
+}): void {
+  const { quills, ssoToken, identityKey, initializedRef, identifiedKeyRef } =
+    params;
+  if (!initializedRef.current) {
+    quills("init", {
+      instanceUrl: params.instanceUrl,
+      workspace: params.workspace,
+      theme: resolveWidgetTheme(params.theme),
+      placement: "right",
+      preload: "idle",
+      fallbackEmail: SUPPORT_FALLBACK_EMAIL,
+      ...(ssoToken ? { identity: { ssoToken } } : {}),
+      onLoadError: (err: { code: string; message: string }) => {
+        if (import.meta.env.DEV) {
+          console.warn("[albus-support] widget load error", err);
+        }
+      },
+    });
+    initializedRef.current = true;
+    if (ssoToken) identifiedKeyRef.current = identityKey;
+    return;
+  }
+  if (ssoToken && identifiedKeyRef.current !== identityKey) {
+    identifiedKeyRef.current = identityKey;
+    void quills("identify", { ssoToken });
+  }
+}
+
 export function AlbusSupportWidget() {
   const { data: config } = useGetConfig();
   const { user } = useAuth();
+  const { data: activeWorkspace } = useActiveWorkspace();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const theme = useUserPreferencesStore((s) => s.theme);
+
   const themeRef = useRef(theme);
   themeRef.current = theme;
-  const identifiedUserRef = useRef<string | null>(null);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const initializedRef = useRef(false);
+  const identifiedKeyRef = useRef<string | null>(null);
 
-  const supportWidget = config?.supportWidget ?? null;
-  const workspace = supportWidget?.workspace ?? "";
-  const rawInstanceUrl = supportWidget?.instanceUrl ?? "";
-
-  useEffect(() => {
-    if (!workspace) return;
-    const instanceUrl = rawInstanceUrl || window.location.origin;
-    const sdkUrl = `${instanceUrl.replace(/\/$/, "")}/api/quills-public/${encodeURIComponent(workspace)}/widget/sdk.js`;
-    let cancelled = false;
-
-    const detach = ensureWidgetScript(sdkUrl, () => {
-      if (cancelled) return;
-      const quills = getQuills();
-      if (!quills) return;
-      quills("init", {
-        instanceUrl,
-        workspace,
-        theme: resolveWidgetTheme(themeRef.current),
-        placement: "right",
-      });
-      initializedRef.current = true;
-    });
-    return () => {
-      cancelled = true;
-      detach();
-    };
-  }, [workspace, rawInstanceUrl]);
+  const workspace = config?.supportWidget?.workspace ?? "";
+  const rawInstanceUrl = config?.supportWidget?.instanceUrl ?? "";
+  const activeWorkspaceId = activeWorkspace?.id ?? null;
+  const activeWorkspaceSlug = activeWorkspace?.slug ?? null;
 
   useEffect(() => {
-    if (!initializedRef.current) return;
-    getQuills()?.("setTheme", resolveWidgetTheme(theme));
+    if (initializedRef.current) {
+      getQuills()?.("setTheme", resolveWidgetTheme(theme));
+    }
   }, [theme]);
+
+  useEffect(() => {
+    if (initializedRef.current) {
+      syncWidgetContext(pathname, activeWorkspaceId, activeWorkspaceSlug);
+    }
+  }, [pathname, activeWorkspaceId, activeWorkspaceSlug]);
 
   useEffect(() => {
     if (!workspace) return;
     if (!user?.id) {
-      if (identifiedUserRef.current) {
-        identifiedUserRef.current = null;
+      if (identifiedKeyRef.current) {
+        identifiedKeyRef.current = null;
         void getQuills()?.("logout");
       }
       return;
     }
-    if (identifiedUserRef.current === user.id) return;
+
+    const identityKey = `${user.id}:${activeWorkspaceId ?? ""}`;
+    const instanceUrl = rawInstanceUrl || window.location.origin;
+    const sdkUrl = `${instanceUrl.replace(/\/$/, "")}/api/quills-public/${encodeURIComponent(workspace)}/widget/sdk.js`;
     let cancelled = false;
+    let detachScript: (() => void) | undefined;
+    let unsubIdentify: (() => void) | undefined;
+
     void fetchSignedSupportToken().then((ssoToken) => {
-      if (cancelled || !ssoToken) return;
-      identifiedUserRef.current = user.id;
-      void getQuills()?.("identify", { ssoToken });
+      if (cancelled) return;
+      detachScript = ensureWidgetScript(sdkUrl, () => {
+        const quills = getQuills();
+        if (cancelled || !quills) return;
+        applyWidgetIdentity({
+          quills,
+          instanceUrl,
+          workspace,
+          theme: themeRef.current,
+          ssoToken,
+          identityKey,
+          initializedRef,
+          identifiedKeyRef,
+        });
+        unsubIdentify = attachIdentifyRetry(quills, () => cancelled);
+        syncWidgetContext(
+          pathnameRef.current,
+          activeWorkspaceId,
+          activeWorkspaceSlug,
+        );
+      });
     });
+
     return () => {
       cancelled = true;
+      detachScript?.();
+      unsubIdentify?.();
     };
-  }, [workspace, user?.id]);
+  }, [
+    workspace,
+    rawInstanceUrl,
+    user?.id,
+    activeWorkspaceId,
+    activeWorkspaceSlug,
+  ]);
 
   return null;
 }
