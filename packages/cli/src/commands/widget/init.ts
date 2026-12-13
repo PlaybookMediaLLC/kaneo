@@ -158,7 +158,7 @@ const runWidgetInit = Effect.fn("command.widget.init")(function* (args: {
   if (!workspace) {
     return yield* Effect.fail(
       new Error(
-        "Workspace is required. Pass --workspace <slug-or-id> (or run `kaneo workspace use <id>`).",
+        "Workspace is required. Pass --workspace <slug-or-id> or select a default workspace first.",
       ),
     );
   }
