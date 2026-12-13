@@ -62,7 +62,11 @@ export function parseCoreIdentityClaims(raw: Raw) {
 }
 
 /** Finds or creates the customer and principal that `raw` names, and applies its claims. */
-export async function identifyCustomer(db: Database, raw: Raw) {
+export async function identifyCustomer(
+  db: Database,
+  raw: Raw,
+  options?: { autoRegisterTraits?: boolean },
+) {
   const { sub, email, name, avatarUrl } = parseCoreIdentityClaims(raw);
 
   // Two identifies of a new visitor at once would both insert; take sub and email in canonical order.
@@ -156,6 +160,7 @@ export async function identifyCustomer(db: Database, raw: Raw) {
   const { set: attributes, ignored } = await claimedAttributes(
     db,
     attributeClaims(raw),
+    { autoRegister: options?.autoRegisterTraits },
   );
   for (const field of ignored)
     warnings.push({ code: "ATTRIBUTE_IGNORED", field });

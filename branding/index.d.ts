@@ -11,6 +11,7 @@ export const brand: {
   releaseApiUrl: string;
   imageBase: string;
   npmScope: string;
+  widgetNpmPackage?: string;
   mcpRegistryName: string;
   appStoreUrl: string | null;
   mobile: {

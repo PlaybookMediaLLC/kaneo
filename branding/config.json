@@ -393,6 +393,7 @@
 	"mcpRegistryName": "io.github.playbookmediallc/albus",
 	"appStoreUrl": null,
 	"npmScope": "",
+	"widgetNpmPackage": "@playbookmediallc/widget",
 	"mobile": {
 		"displayName": "Albus",
 		"slug": "albus",

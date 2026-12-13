@@ -66,6 +66,22 @@ describe("widgetSnippets", () => {
     expect(code.proxy).toContain(
       'destination: "https://kaneo.test/api/quills-public/:path*"',
     );
+    expect(code.oneLine).toContain('src="https://kaneo.test/widget/acme.js"');
+    expect(code.oneLine).toContain('data-token-url="/api/support/token"');
+    expect(code.serverSigners.map((s) => s.id)).toEqual([
+      "node",
+      "cloudflare",
+      "go",
+      "python",
+      "ruby",
+    ]);
+    expect(code.csp.map((c) => c.id)).toEqual([
+      "nextjs",
+      "cloudflare",
+      "nginx",
+      "helmet",
+    ]);
+    expect(code.csp[0]!.code).toContain("https://kaneo.test");
   });
 
   it("normalizes apiBase without /api and safely escapes prompt/shell characters in aiInstallPrompt", () => {

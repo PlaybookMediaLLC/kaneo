@@ -5,13 +5,40 @@ description: "Add Kaneo's AI support agent, deterministic human handoff, help ce
 
 Kaneo's Quills widget embeds your AI support agent (grounded answers + deterministic human handoff), live messenger, help center, feedback, roadmap, and changelog inside any web, desktop, or native app.
 
-## Fastest path: install with an AI coding assistant
+## Fastest path: 1-tag declarative drop-in
 
-1. Open **Feedback › Share › Widget embed** (or **Settings › Conversations › Widget**).
-2. Click **Create install code** to mint a 15-minute, two-use pairing code (`qbi_…`).
-3. Click **Copy AI setup prompt** and paste it into Claude Code, Cursor, Codex, or Antigravity.
+Drop a single `<script>` tag into your HTML layout (works in any framework — Next.js, TanStack Start, Vite, Astro, Rails, Django, Go, or plain HTML) with zero client glue code:
 
-You can also install the portable skill from `skills/quills-support/SKILL.md`.
+```html
+<script
+  src="https://your-albus-host/widget/YOUR_WORKSPACE.js"
+  data-token-url="/api/support/token"
+  data-theme="auto"
+  data-track-routes="true"
+  async
+></script>
+```
+
+- `data-token-url`: fetches `{ token }` with `credentials: "same-origin"`, treats `204`/`401` as anonymous, preloads on idle so short-lived JWTs exchange before expiring, and retries once automatically if a token expires.
+- `data-theme="auto"`: automatically tracks `html.dark` / `data-theme` changes via `MutationObserver`.
+- `data-track-routes="true"`: automatically reports SPA route transitions (`history.pushState` / `replaceState` / `popstate`).
+- Both `window.Albus` and `window.Quills` globals are available (and npm exports include `Albus`, `AlbusWidget`, `AlbusSupportAgent`, `AlbusNextSupport`, `createAlbusTokenRoute`, and `signAlbusIdentityToken` alongside all `Quills*` exports).
+
+## Install from the terminal or with an AI assistant
+
+```sh
+# 1. Mint a 15-minute pairing code in Feedback › Share › Widget embed, then run:
+albus widget init --workspace YOUR_WORKSPACE --code qbi_... --write-env
+
+# 2. Verify live config.json, sdk.js, HS256 signing, and host CSP headers:
+albus widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
+```
+
+Or click **Copy AI setup prompt** under **Feedback › Share › Widget embed** and paste it into Claude Code, Cursor, Codex, or Antigravity. You can also install the portable skill from `skills/quills-support/SKILL.md`.
+
+### Zero-config workspace setup & auto-registered traits
+
+Call `POST /api/quills/{workspaceId}/settings/widget/quick-setup` (or click **Quick setup** on the Share page) to create starter boards (`feature-requests`, `bug-reports`), enable the widget + Home cards + signing secret, add your app origin to `allowedOrigins`, enable `autoRegisterTraits` (so unknown verified JWT `traits` automatically register custom user attributes up to 50 per workspace), and activate the AI support agent in one step.
 
 ---
 
@@ -260,6 +287,27 @@ def sign_quills_token(sub: str, email: str, secret: str, name: str | None = None
 
 ---
 
+## Single-call server & desktop submission (`/widget/submit`)
+
+Desktop apps, CLIs, and backend relays can submit an identified feedback post or support conversation in **one HTTP request** without managing widget bearer sessions or board ID lookups:
+
+```sh
+curl -fsS -X POST "https://your-albus-host/api/quills-public/YOUR_WORKSPACE/widget/submit" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "ssoToken": "YOUR_SIGNED_HS256_JWT",
+    "kind": "post",
+    "boardSlug": "bug-reports",
+    "title": "Export stalls on large tables",
+    "content": "Exporting >5,000 rows freezes the desktop window.",
+    "metadata": { "surface": "desktop", "appVersion": "1.4.2" }
+  }'
+```
+
+Set `"kind": "conversation"` to open a live support thread instead of a feedback post.
+
+---
+
 ## Verify your integration
 
 ```sh
@@ -270,4 +318,7 @@ curl -fsS "https://your-kaneo-host/api/quills-public/YOUR_WORKSPACE/widget/confi
 curl -fsS -X POST "https://your-kaneo-host/api/quills-public/YOUR_WORKSPACE/widget/verify-token" \
   -H "Content-Type: application/json" \
   -d '{"ssoToken":"YOUR_SIGNED_JWT"}'
+
+# 3. Full CLI check (config, sdk.js, HS256 secret, and live host CSP headers)
+albus widget verify --workspace YOUR_WORKSPACE --site https://your-app.com
 ```

@@ -1,6 +1,6 @@
 # @quills/widget
 
-The official SDK for embedding the Albus feedback widget of [Kaneo](https://github.com/PlaybookMediaLLC/kaneo) in your app. Ships with TypeScript types and a React adapter. Runtime boundary validation uses Zod (the browser bundle uses Zod Mini); this is not a zero-runtime-dependency package. React remains an optional peer dependency and is loaded only by the `/react` and `/ui` entries.
+The official SDK for embedding the Albus feedback widget in your app. Ships with TypeScript types and a React adapter. React remains an optional peer dependency and is loaded only by the `/react` and `/ui` entries.
 
 > Renamed from `@quackback/widget`. The old names still work and are deprecated: the `Quackback` export, `useQuackbackInit`, `useQuackback`, `useQuackbackEvent`, and `window.Quackback` in script-tag snippets. The SDK is based on the MIT-licensed Quackback widget; see `LICENSE`.
 
@@ -17,7 +17,7 @@ npm install @quills/widget
 ```js
 import { Quills } from '@quills/widget'
 
-Quills.init({ instanceUrl: 'https://kaneo.yourcompany.com', workspace: 'acme' })
+Quills.init({ instanceUrl: 'https://albus.yourcompany.com', workspace: 'acme' })
 
 // When you know who the user is: a token your server signed (see "Signed identity" below).
 Quills.identify({ ssoToken: await fetchQuillsToken() })
@@ -35,7 +35,7 @@ function App() {
   const { user } = useAuth()
 
   useQuillsInit({
-    instanceUrl: 'https://kaneo.yourcompany.com',
+    instanceUrl: 'https://albus.yourcompany.com',
     workspace: 'acme',
     // quillsToken: an HS256 JWT that your server signed for this user (see "Signed identity").
     identity: user ? { ssoToken: user.quillsToken } : undefined,
@@ -67,7 +67,7 @@ Vue, Svelte, Angular, Solid: import `Quills` from the main entry and call it dir
 Drop this in your `<head>` and skip the install step entirely:
 
 ```html
-<script src="https://kaneo.yourcompany.com/api/quills-public/acme/widget/sdk.js" defer></script>
+<script src="https://albus.yourcompany.com/api/quills-public/acme/widget/sdk.js" defer></script>
 ```
 
 The script reads the instance URL and the workspace (ID or slug) from its own URL, so `Quills("init")` needs neither. Snippets pasted before the rename call `window.Quackback`; they keep working. The unversioned URL caches for 5 minutes. A URL with `?v=` and the bundle's current content hash caches for one year.
@@ -103,7 +103,7 @@ With the script tag, call any method by name: `Quills('open', { view: 'changelog
 
 ```ts
 Quills.init({
-  instanceUrl: 'https://kaneo.yourcompany.com', // required
+  instanceUrl: 'https://albus.yourcompany.com', // required
   workspace: 'acme', // required: the Kaneo workspace ID or slug
   placement: 'right' | 'left', // default 'right'
   defaultBoard: 'bugs', // filter widget to one board
@@ -452,7 +452,7 @@ To omit floating chrome (toasts, modals, dev overlays) cleanly without painting 
 
 ## Docs
 
-Source: https://github.com/PlaybookMediaLLC/kaneo/tree/main/packages/widget
+Source: https://github.com/usekaneo/kaneo/tree/main/packages/widget
 
 ## License
 

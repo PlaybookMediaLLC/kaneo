@@ -30,6 +30,8 @@ import {
 import { widgetTabs } from "./widget-tabs";
 import { REPLY_TIMES, replyTimeOf } from "./widget-reply-time";
 import { durableBrandingImageUrl } from "../framework/files";
+import widgetDiagnostics from "./widget-diagnostics";
+import widgetSetup from "./widget-setup";
 
 // Widget configuration and its signing secret. The secret is returned only by the
 // secret routes below, never by the configuration read. Messenger settings and
@@ -278,6 +280,11 @@ const config = z.object({
       "Whether the widget records each visitor's browser and device. Default true.",
     example: true,
   }),
+  autoRegisterTraits: z.boolean().openapi({
+    description:
+      "Whether verified JWT identity traits with unknown keys automatically register custom user attribute definitions (capped at 50 per workspace). Default false.",
+    example: false,
+  }),
   allowedOrigins: z.array(z.string()).openapi({
     description:
       "The site origins that may load the widget, lowercase. Empty: any origin.",
@@ -384,6 +391,7 @@ export function readConfig(row: SettingsRow) {
     tabs: widgetTabs(stored),
     visitorAnalytics: bool(stored.visitorAnalytics, true),
     visitorDeviceTracking: bool(stored.visitorDeviceTracking, true),
+    autoRegisterTraits: bool(stored.autoRegisterTraits, false),
     allowedOrigins: antiSpam.allowedOrigins,
     antiSpam: {
       rateLimits: antiSpam.rateLimits,
@@ -434,6 +442,7 @@ export const widgetReceipt = [
   "widgetConfig.replyTime",
   "widgetConfig.visitorAnalytics",
   "widgetConfig.visitorDeviceTracking",
+  "widgetConfig.autoRegisterTraits",
   "widgetConfig.allowedOrigins",
   "widgetConfig.antiSpam",
   "widgetConfig.tabs",
@@ -481,6 +490,11 @@ const area = settingsArea({
     visitorDeviceTracking: z.boolean().optional().openapi({
       description:
         "Whether the widget records each visitor's browser and device",
+      example: true,
+    }),
+    autoRegisterTraits: z.boolean().optional().openapi({
+      description:
+        "Automatically register unknown verified JWT trait keys as user attribute definitions (capped at 50 per workspace).",
       example: true,
     }),
     allowedOrigins: z
@@ -535,6 +549,7 @@ const area = settingsArea({
           replyTime: patch.replyTime,
           visitorAnalytics: patch.visitorAnalytics,
           visitorDeviceTracking: patch.visitorDeviceTracking,
+          autoRegisterTraits: patch.autoRegisterTraits,
           allowedOrigins: normalizedOrigins,
         }),
         ...(patch.antiSpam && {
@@ -708,6 +723,8 @@ const mintInstallCode = defineQuillsRoute({
 
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .route("/", area)
+  .route("/", widgetSetup)
+  .route("/", widgetDiagnostics)
   .openapi(...getSecret)
   .openapi(...rotateSecret)
   .openapi(...mintInstallCode);

@@ -20,7 +20,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-26.04
-    if: ${{ (github.repository == 'usekaneo/kaneo' || vars.WIDGET_NPM_PUBLISH == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'widget-v')) }}
+    if: ${{ (github.repository == 'usekaneo/kaneo' || github.repository == 'PlaybookMediaLLC/kaneo' || vars.WIDGET_NPM_PUBLISH == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'widget-v')) }}
     permissions:
       contents: read
       id-token: write
@@ -54,20 +54,40 @@ jobs:
           pnpm --filter @quills/widget typecheck
           pnpm --filter @quills/widget check:size
 
-      - name: Verify tarball contents
-        working-directory: packages/widget
-        run: npm pack --dry-run
-
-      - name: Publish @quills/widget to npm
-        if: ${{ vars.WIDGET_NPM_PUBLISH == 'true' }}
-        working-directory: packages/widget
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Stage branded widget package
+        id: stage
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "@quills/widget@${VERSION}" version >/dev/null 2>&1; then
-            echo "@quills/widget@${VERSION} is already published; skipping."
+          PKG=$(node -p "const b = require('./branding/config.json'); b.widgetNpmPackage || (b.npmScope ? '@' + b.npmScope + '/widget' : '')")
+          if [ -n "${PKG}" ]; then
+            PUBLISH_DIR=$(node scripts/branding/prepare-package.mjs packages/widget)
+            PACKAGE_NAME="${PKG}"
+          else
+            PUBLISH_DIR="packages/widget"
+            PACKAGE_NAME="@quills/widget"
+          fi
+          echo "dir=${PUBLISH_DIR}" >> "$GITHUB_OUTPUT"
+          echo "name=${PACKAGE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify tarball contents
+        working-directory: ${{ steps.stage.outputs.dir }}
+        run: npm pack --dry-run
+
+      - name: Publish widget SDK to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          WIDGET_NPM_PUBLISH: ${{ vars.WIDGET_NPM_PUBLISH }}
+          PUBLISH_DIR: ${{ steps.stage.outputs.dir }}
+          PACKAGE_NAME: ${{ steps.stage.outputs.name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ] && [ "${WIDGET_NPM_PUBLISH:-}" != "true" ]; then
+            echo "Skipping npm publish: neither NPM_TOKEN secret nor WIDGET_NPM_PUBLISH=true is configured."
             exit 0
           fi
-          npm publish --access public --provenance
+          VERSION=$(node -p "require('./packages/widget/package.json').version")
+          if npm view "${PACKAGE_NAME}@${VERSION}" version >/dev/null 2>&1; then
+            echo "${PACKAGE_NAME}@${VERSION} is already published; skipping."
+            exit 0
+          fi
+          npm publish "${PUBLISH_DIR}" --access public --provenance --ignore-scripts

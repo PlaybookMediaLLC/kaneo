@@ -141,8 +141,9 @@ describe("useQuillsInit", () => {
   });
 });
 
-it("changes user A to B to anonymous before readiness", () => {
+it("changes user A to B and logs out on sign-out before readiness", () => {
   const identify = vi.spyOn(Quills, "identify");
+  const logout = vi.spyOn(Quills, "logout");
   function C({ id }: { id?: string }) {
     useQuillsInit({
       instanceUrl: ORIGIN,
@@ -158,8 +159,39 @@ it("changes user A to B to anonymous before readiness", () => {
     email: "b@test.example",
   });
   rerender(<C />);
-  expect(identify).toHaveBeenLastCalledWith(undefined);
+  expect(logout).toHaveBeenCalledTimes(1);
   unmount();
+});
+
+it("defaults preload to idle when an identity is supplied unless explicitly overridden", () => {
+  const init = vi.spyOn(Quills, "init");
+  function C({
+    id,
+    preload,
+  }: {
+    id?: string;
+    preload?: "interaction" | "idle";
+  }) {
+    useQuillsInit({
+      instanceUrl: ORIGIN,
+      workspace: "acme",
+      preload,
+      identity: id ? { id, email: `${id}@test.example` } : undefined,
+    });
+    return null;
+  }
+  const first = render(<C id="a" />);
+  expect(init).toHaveBeenLastCalledWith(
+    expect.objectContaining({ preload: "idle" }),
+  );
+  first.unmount();
+
+  init.mockClear();
+  const second = render(<C id="a" preload="interaction" />);
+  expect(init).toHaveBeenLastCalledWith(
+    expect.objectContaining({ preload: "interaction" }),
+  );
+  second.unmount();
 });
 
 it("delayed startup uses the latest identity and ignores changes until initialized", () => {
@@ -167,6 +199,7 @@ it("delayed startup uses the latest identity and ignores changes until initializ
   vi.stubGlobal("requestIdleCallback", undefined);
   const init = vi.spyOn(Quills, "init");
   const identify = vi.spyOn(Quills, "identify");
+  const logout = vi.spyOn(Quills, "logout");
   function C({
     id,
     enabled = true,
@@ -190,10 +223,13 @@ it("delayed startup uses the latest identity and ignores changes until initializ
   expect(identify).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(500));
   expect(init).toHaveBeenLastCalledWith(
-    expect.objectContaining({ identity: { id: "b", email: "b@test.example" } }),
+    expect.objectContaining({
+      identity: { id: "b", email: "b@test.example" },
+      preload: "idle",
+    }),
   );
   rerender(<C />);
-  expect(identify).toHaveBeenLastCalledWith(undefined);
+  expect(logout).toHaveBeenCalledTimes(1);
   rerender(<C enabled={false} id="c" />);
   identify.mockClear();
   init.mockClear();
