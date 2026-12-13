@@ -25,8 +25,10 @@ import {
   avatarDeletedSchema,
   avatarSchema,
   currentUserSchema,
+  supportWidgetTokenSchema,
 } from "./response";
 import { uploadAvatarBody, userSessionParam } from "./schema";
+import { issueSupportWidgetToken } from "./support-widget";
 
 const getCurrentUserRoute = createRoute({
   method: "get",
@@ -137,6 +139,27 @@ const revokeSessionRoute = createRoute({
   },
 });
 
+const supportWidgetTokenRoute = createRoute({
+  method: "get",
+  operationId: "getSupportWidgetToken",
+  path: "/support-widget-token",
+  tags: ["User"],
+  summary: "Get signed support widget identity token",
+  description:
+    "Issues a short-lived HS256 JWT identifying the signed-in user for the embedded Albus support widget. Returns `{ enabled: false }` when the support widget secret is not configured. Requires a user session.",
+  middleware: [requireUserSession] as const,
+  responses: {
+    200: jsonResponse(
+      "Support widget identity token",
+      supportWidgetTokenSchema,
+    ),
+    401: errorResponse("Not signed in"),
+    403: errorResponse(
+      "Authenticated with an API key instead of a user session (code `SESSION_REQUIRED`)",
+    ),
+  },
+});
+
 const user = apiRouter()
   .openapi(getCurrentUserRoute, async (c) =>
     c.json(await getCurrentUser(c.get("userId")), 200),
@@ -174,6 +197,10 @@ const user = apiRouter()
       ),
       200,
     );
+  })
+  .openapi(supportWidgetTokenRoute, async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await issueSupportWidgetToken(c.get("userId")), 200);
   });
 
 export default user;
