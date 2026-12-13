@@ -40,7 +40,7 @@ export const createLabelBody = z.object({
     description: "ID of the workspace that owns the label.",
     example: "cfklow33tpuxgpxko9nxqllg",
   }),
-  taskId: z.string().optional().openapi({
+  taskId: z.string().min(1).optional().openapi({
     description:
       "ID of a task in the same workspace to put the label on. When omitted, the label is created as a workspace label that is not on any task.",
     example: "bkh59p9dpz3efjy7e59v55jd",

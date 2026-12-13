@@ -5,6 +5,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import db from "../../../apps/api/src/database";
 import { runQuillsMigrations } from "../../../apps/api/src/database/quills/migrate";
+import { drainEventWork } from "../../../apps/api/src/events/pending";
 import { runAlone } from "./run-alone";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -104,6 +105,9 @@ async function listPublicTableNames(): Promise<string[]> {
 }
 
 export async function resetTestDatabase() {
+  // Notification handlers can still be reading several tables after a request
+  // returns. Let them finish before TRUNCATE takes exclusive locks.
+  await drainEventWork();
   await ensureTestDatabaseMigrated();
 
   const tableNames = await listPublicTableNames();

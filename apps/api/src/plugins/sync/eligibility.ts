@@ -8,7 +8,15 @@ import {
   projectTable,
   taskTable,
 } from "../../database/schema";
+import type { RestoreAttempt } from "../github/services/restore-issue-job";
+import {
+  issueEditScope,
+  parseDeferredIssueEdit,
+} from "../github/utils/deferred-issue-edit";
+import { isRestoreRetry } from "../github/utils/restore-retry";
+import { parseLinkMetadata } from "../github/utils/parse-link-metadata";
 import { updateExternalLink } from "../github/services/link-manager";
+import { activeIntegrationCondition } from "../active-integration-condition";
 import type { IntegrationDatabase } from "../github/services/integration-task-scope";
 import { isSyncPaused, readSyncRules, type LabelRule } from "./rules";
 
@@ -47,14 +55,82 @@ export async function taskMatchesRule(
   return !!matching;
 }
 
+async function pauseUnmatchedLinks(
+  links: Array<{ id: string; metadata: string | null }>,
+  database: IntegrationDatabase,
+) {
+  for (const link of links) {
+    if (!isSyncPaused(link.metadata))
+      await updateExternalLink(
+        link.id,
+        { metadata: { syncFilterPaused: true } },
+        database,
+      );
+  }
+}
+
+function matchesRestoreTarget(
+  link: { id: string; externalId: string },
+  integrationId: string,
+  metadata: Record<string, unknown>,
+  purpose: RestoreAttempt,
+): boolean {
+  return (
+    purpose.link.id === link.id &&
+    purpose.link.externalId === link.externalId &&
+    purpose.binding.id === integrationId &&
+    metadata.syncRestoreRepositoryId === String(purpose.repositoryId)
+  );
+}
+
+function matchesRestoreJob(
+  job: ReturnType<typeof parseDeferredIssueEdit>,
+  integration: { type: string; config: string },
+  purpose: RestoreAttempt,
+): boolean {
+  if (!job || !isRestoreRetry(job)) return false;
+  return job.id === purpose.jobId && job.scope === issueEditScope(integration);
+}
+
+function isLinkSyncBlocked(
+  link: { id: string; externalId: string; metadata: string | null },
+  integration: { id: string; type: string; config: string },
+  purpose?: "restore-reservation" | RestoreAttempt,
+): boolean {
+  if (integration.type !== "github" || purpose === "restore-reservation")
+    return isSyncPaused(link.metadata);
+  const metadata = parseLinkMetadata(link.metadata, {
+    externalLinkId: link.id,
+    source: "issue_eligibility",
+  });
+  if (metadata.syncFilterPaused === true) return true;
+  if (
+    metadata.syncRestored !== true ||
+    metadata.syncInitializationPending !== true
+  )
+    return false;
+  // Verification belongs to the current call only. A crashed worker must
+  // never leave ordinary sync enabled for a still-pending reservation.
+  if (!purpose) return true;
+  const job = parseDeferredIssueEdit(metadata.deferredIssueEdit);
+  return (
+    !matchesRestoreTarget(link, integration.id, metadata, purpose) ||
+    !matchesRestoreJob(job, integration, purpose)
+  );
+}
+
 export async function canSyncTask(
   taskId: string,
   integrationId: string,
   database: IntegrationDatabase = db,
   expectedConfig?: string,
+  purpose?: "restore-reservation" | RestoreAttempt,
 ): Promise<boolean> {
   const integration = await database.query.integrationTable.findFirst({
-    where: eq(integrationTable.id, integrationId),
+    where: and(
+      eq(integrationTable.id, integrationId),
+      activeIntegrationCondition(),
+    ),
   });
   if (
     !integration?.isActive ||
@@ -79,15 +155,8 @@ export async function canSyncTask(
     ),
   });
   if (!matches) {
-    for (const link of links) {
-      if (!isSyncPaused(link.metadata))
-        await updateExternalLink(
-          link.id,
-          { metadata: { syncFilterPaused: true } },
-          database,
-        );
-    }
+    await pauseUnmatchedLinks(links, database);
     return false;
   }
-  return !links.some((link) => isSyncPaused(link.metadata));
+  return !links.some((link) => isLinkSyncBlocked(link, integration, purpose));
 }

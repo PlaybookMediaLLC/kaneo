@@ -1,5 +1,6 @@
 import { dispatchIssueWrite } from "../../sync/dispatch-issue-write";
 import { canSyncTask } from "../../sync/eligibility";
+import { sameConfig } from "../../sync/same-config";
 import { deferTaskSync } from "./defer-issue-edit";
 import { randomUUID } from "node:crypto";
 import db from "../../../database";
@@ -17,7 +18,35 @@ import {
 import { findExternalLinksByTask, updateExternalLink } from "./link-manager";
 import { isTaskInFinalState } from "./task-service";
 import { isStateSyncPaused } from "../../sync/state-sync-paused";
+import type { RestoreAttempt } from "./restore-issue-job";
 import { reconcileIssueState } from "./reconcile-issue-state";
+
+function matchesExpectedIntegration(
+  integration:
+    | {
+        isActive: boolean | null;
+        projectId: string;
+        type: string;
+        config: string;
+      }
+    | null
+    | undefined,
+  projectId: string,
+  identity?: { type?: string; config?: string },
+): boolean {
+  if (!integration) return true;
+  if (integration.isActive === false || integration.projectId !== projectId)
+    return false;
+  if (identity?.type !== undefined && integration.type !== identity.type)
+    return false;
+  if (
+    identity?.config !== undefined &&
+    integration.config !== identity.config &&
+    !sameConfig(integration.config, identity.config)
+  )
+    return false;
+  return true;
+}
 
 // Provider requests may complete out of order across API instances. Every late
 // completion repairs the provider using the current, still-linked task value.
@@ -29,7 +58,12 @@ export async function syncLatestTaskValue(
   initialValue: string,
   write: (value: string) => Promise<string | undefined>,
   readCurrent?: () => Promise<string>,
-  expectedBinding?: { type?: string; config?: string },
+  expectedBinding?: {
+    type?: string;
+    config?: string;
+    requireCurrentState?: boolean;
+    restore?: RestoreAttempt;
+  },
   repair = false,
 ) {
   let value = initialValue;
@@ -45,13 +79,7 @@ export async function syncLatestTaskValue(
     );
     if (
       !binding ||
-      (binding.integration &&
-        (binding.integration.isActive === false ||
-          binding.integration.projectId !== projectId ||
-          (identity?.type !== undefined &&
-            binding.integration.type !== identity.type) ||
-          (identity?.config !== undefined &&
-            binding.integration.config !== identity.config)))
+      !matchesExpectedIntegration(binding.integration, projectId, identity)
     ) {
       // The old request cannot identify deliveries from the retained new binding.
       // Retire only its UUID, preserving newer intents and current field metadata.
@@ -67,6 +95,7 @@ export async function syncLatestTaskValue(
         link.integrationId ?? "",
         undefined,
         identity?.config,
+        identity?.restore,
       ))
     )
       return;
@@ -99,6 +128,7 @@ export async function syncLatestTaskValue(
         binding.integration,
         value,
         identity,
+        identity?.restore,
       );
     }
     identity ??= binding.integration
@@ -130,7 +160,13 @@ export async function syncLatestTaskValue(
         { ...link, taskId },
         identity?.config,
         () => write(value),
-        { issueState: field === "state" },
+        {
+          issueState: field === "state",
+          restore: identity?.restore,
+          ...(field === "state" && identity?.requireCurrentState
+            ? { expectedState: value }
+            : {}),
+        },
       );
       if (!dispatched) {
         await updateExternalLink(link.id, {

@@ -1,3 +1,4 @@
+import { deferRestoredTaskText } from "../services/defer-restored-task-text";
 import { canSyncTask } from "../../sync/eligibility";
 import { syncLatestTaskValue } from "../services/sync-latest-task-value";
 import db from "../../../database";
@@ -10,27 +11,76 @@ import {
   getVerifiedInstallationOctokit,
 } from "../utils/github-app";
 
-export async function handleTaskTitleChanged(
+type ExternalLink = Awaited<ReturnType<typeof findExternalLinksByTask>>[number];
+
+async function resolveTitleSyncConfig(
   event: TaskTitleChangedEvent,
   context: PluginContext,
-): Promise<void> {
+): Promise<GitHubConfig | null> {
   if (
+    event.projectId !== context.projectId ||
     !(await canSyncTask(
       event.taskId,
       context.integrationId,
       undefined,
       JSON.stringify(context.config),
+      "restore-reservation",
     ))
-  )
-    return;
+  ) {
+    return null;
+  }
+  if (!getGithubApp()) {
+    return null;
+  }
+  const config = context.config as GitHubConfig;
+  if (!hasVerifiedGitHubBinding(config)) {
+    return null;
+  }
+  return config;
+}
 
-  const githubApp = getGithubApp();
-  if (!githubApp) {
-    return;
+async function shouldSkipTitleSync(
+  issueLink: ExternalLink,
+  event: TaskTitleChangedEvent,
+  context: PluginContext,
+): Promise<boolean> {
+  const metadata = issueLink.metadata ? JSON.parse(issueLink.metadata) : {};
+
+  // LOOP PREVENTION: Check if this update originated from GitHub
+  const lastTitleSync = metadata.lastSync?.title;
+  if (
+    lastTitleSync?.value === event.newTitle &&
+    lastTitleSync.source === "github"
+  ) {
+    console.log("Skipping title sync - already synced from GitHub");
+    return true;
   }
 
-  const config = context.config as GitHubConfig;
-  if (!hasVerifiedGitHubBinding(config)) return;
+  if (
+    metadata.syncRestored !== true ||
+    metadata.syncInitializationPending !== true
+  ) {
+    return false;
+  }
+  if (event.sourceIntegrationId || event.oldTitle === event.newTitle) {
+    return true;
+  }
+  return (
+    (await deferRestoredTaskText(
+      issueLink,
+      context,
+      "title",
+      event.newTitle,
+    )) !== "ready"
+  );
+}
+
+export async function handleTaskTitleChanged(
+  event: TaskTitleChangedEvent,
+  context: PluginContext,
+): Promise<void> {
+  const config = await resolveTitleSyncConfig(event, context);
+  if (!config) return;
   const { repositoryOwner, repositoryName } = config;
 
   try {
@@ -46,25 +96,8 @@ export async function handleTaskTitleChanged(
         link.integrationId === context.integrationId &&
         link.resourceType === "issue",
     );
-
-    if (!issueLink) {
-      return;
-    }
-
-    const metadata = issueLink.metadata ? JSON.parse(issueLink.metadata) : {};
-
-    // LOOP PREVENTION: Check if this update originated from GitHub
-    const lastTitleSync = metadata.lastSync?.title;
-    if (lastTitleSync) {
-      // Skip if value unchanged and last sync was from GitHub
-      if (
-        lastTitleSync.value === event.newTitle &&
-        lastTitleSync.source === "github"
-      ) {
-        console.log("Skipping title sync - already synced from GitHub");
-        return;
-      }
-    }
+    if (!issueLink) return;
+    if (await shouldSkipTitleSync(issueLink, event, context)) return;
 
     const octokit = await getVerifiedInstallationOctokit(config);
     const issueNumber = Number.parseInt(issueLink.externalId, 10);

@@ -7,7 +7,10 @@ import { runQuillsRetention } from "../quills/jobs/retention";
 import { maintainPageViewPartitions } from "../database/quills/page-view-partitions";
 import { resolveDatabaseConnectionString } from "../database/resolve-database-url";
 import { retryStorageCleanup } from "../storage/cleanup-queue";
+import { trackEventWork } from "../events/pending";
 import { cleanupDraftUploads } from "./draft-upload-cleanup";
+import { replayGithubMoves } from "../plugins/github/services/replay-github-moves";
+import { replayDeferredIssueOpens } from "../plugins/sync/replay-deferred-issue-opens";
 import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-issue-edits";
 import { replayDeferredLabelFields } from "../plugins/sync/replay-deferred-label-fields";
 import * as Sentry from "@sentry/node";
@@ -47,7 +50,7 @@ function withCheckIn<T>(
           });
     try {
       await withSpan("cron.job", { "albus.cron.job": name }, async (span) => {
-        const result = await fn();
+        const result = await trackEventWork(fn());
         const degraded = Boolean(
           (result as JobOutcome | null | undefined)?.degraded,
         );
@@ -112,6 +115,20 @@ export function initializeScheduler(): void {
             resolveDatabaseConnectionString(),
         ),
       ),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("deferred-issue-opens", replayDeferredIssueOpens),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("github-move-recovery", replayGithubMoves),
     ),
   );
   jobs.push(

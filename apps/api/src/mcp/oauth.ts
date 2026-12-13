@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt } from "drizzle-orm";
 import db from "../database";
-import { sessionTable, userTable } from "../database/schema";
+import {
+  mcpOauthStateTable,
+  sessionTable,
+  userTable,
+} from "../database/schema";
 import { notBannedCondition } from "../utils/user-ban";
 import { consumeState, getState, putState } from "./oauth-store";
 
@@ -28,8 +32,8 @@ export type AuthorizationRequest = {
   state?: string;
 };
 
-// Clients re-register on invalid_client, so the TTL only bounds table growth.
-const clientTtlMs = 30 * 24 * 60 * 60 * 1000;
+const accessTokenTtlSeconds = 30 * 24 * 60 * 60;
+const clientTtlMs = accessTokenTtlSeconds * 1000;
 const codeTtlMs = 5 * 60 * 1000;
 const requestTtlMs = 10 * 60 * 1000;
 
@@ -108,6 +112,38 @@ function verifyPkce(codeVerifier: string, codeChallenge: string): boolean {
   return base64url(hash) === codeChallenge;
 }
 
+type OauthTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function hasActiveApprovingSession(
+  tx: OauthTransaction,
+  userId: string,
+  sessionId: string,
+): Promise<boolean> {
+  // Session deletions in the auth adapter lock this user before their
+  // DELETE statement, so revocation cannot miss this transaction's insert.
+  const [user] = await tx
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(and(eq(userTable.id, userId), notBannedCondition()))
+    .limit(1)
+    .for("update");
+  if (!user) return false;
+
+  const [approver] = await tx
+    .select({ id: sessionTable.id, expiresAt: sessionTable.expiresAt })
+    .from(sessionTable)
+    .where(
+      and(
+        eq(sessionTable.id, sessionId),
+        eq(sessionTable.userId, userId),
+        gt(sessionTable.expiresAt, new Date()),
+      ),
+    )
+    .limit(1)
+    .for("update");
+  return Boolean(approver && approver.expiresAt > new Date());
+}
+
 export async function exchangeCode(
   code: string,
   clientId: string,
@@ -125,39 +161,39 @@ export async function exchangeCode(
   // session must also retire its outstanding authorization codes.
   if (!stored.sessionId) return null;
   return db.transaction(async (tx) => {
-    // Session deletions in the auth adapter lock this user before their
-    // DELETE statement, so revocation cannot miss this transaction's insert.
-    const [user] = await tx
-      .select({ id: userTable.id })
-      .from(userTable)
-      .where(and(eq(userTable.id, stored.userId), notBannedCondition()))
-      .limit(1)
-      .for("update");
-    if (!user) return null;
-    const [approver] = await tx
-      .select({ id: sessionTable.id, expiresAt: sessionTable.expiresAt })
-      .from(sessionTable)
+    const approved = await hasActiveApprovingSession(
+      tx,
+      stored.userId,
+      stored.sessionId,
+    );
+    if (!approved) return null;
+
+    // Clients reuse their registration when a token expires. Only successful
+    // exchanges earn another renewal period in the bounded registration store.
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + accessTokenTtlSeconds * 1000);
+    const [client] = await tx
+      .update(mcpOauthStateTable)
+      .set({ expiresAt: new Date(expiresAt.getTime() + clientTtlMs) })
       .where(
         and(
-          eq(sessionTable.id, stored.sessionId),
-          eq(sessionTable.userId, stored.userId),
-          gt(sessionTable.expiresAt, new Date()),
+          eq(mcpOauthStateTable.kind, "client"),
+          eq(mcpOauthStateTable.key, clientId),
+          gt(mcpOauthStateTable.expiresAt, now),
         ),
       )
-      .limit(1)
-      .for("update");
-    if (!approver || approver.expiresAt <= new Date()) return null;
+      .returning({ id: mcpOauthStateTable.id });
+    if (!client) return null;
 
     const sessionToken = randomUUID();
-    const expiresIn = 30 * 24 * 60 * 60;
     await tx.insert(sessionTable).values({
       id: createId(),
       token: sessionToken,
       userId: stored.userId,
-      expiresAt: new Date(Date.now() + expiresIn * 1000),
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      expiresAt,
+      createdAt: now,
+      updatedAt: now,
     });
-    return { accessToken: sessionToken, expiresIn };
+    return { accessToken: sessionToken, expiresIn: accessTokenTtlSeconds };
   });
 }
