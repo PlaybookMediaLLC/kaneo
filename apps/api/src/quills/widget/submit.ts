@@ -180,10 +180,14 @@ const submit = defineQuillsRoute({
     }),
     metadata: z
       .record(z.string().min(1).max(64), z.string().max(500))
+      .refine(
+        (m) => Object.keys(m).length <= 32,
+        "At most 32 metadata entries are allowed",
+      )
       .optional()
       .openapi({
         description:
-          "Optional string key-value context attached to the post or conversation (e.g. appVersion, surface).",
+          "Optional string key-value context attached to the post or conversation (up to 32 entries, e.g. appVersion, surface).",
         example: { surface: "desktop", appVersion: "1.4.2" },
       }),
   }),

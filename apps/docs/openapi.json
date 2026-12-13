@@ -21549,7 +21549,7 @@
                       "type": "string",
                       "maxLength": 500
                     },
-                    "description": "Optional string key-value context attached to the post or conversation (e.g. appVersion, surface).",
+                    "description": "Optional string key-value context attached to the post or conversation (up to 32 entries, e.g. appVersion, surface).",
                     "example": {
                       "surface": "desktop",
                       "appVersion": "1.4.2"
