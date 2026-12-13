@@ -11,6 +11,7 @@ import {
   type IdentifyWarning,
 } from "./identify-claims";
 import { parseCoreIdentityClaims } from "./identify-customer";
+import { bool, parseJson } from "../settings/area";
 
 // Read-only dry-run verification of a host-signed ssoToken. Host developers, CI checks and AI
 // install agents use it to verify their JWT signer and workspace attribute/segment mapping
@@ -154,9 +155,13 @@ const verifyToken = defineQuillsRoute({
 
     const core = parseCoreIdentityClaims(raw);
 
+    const storedWidget = parseJson(config.widgetConfig);
     const warnings: IdentifyWarning[] = [];
     const { set: attributes, ignored: ignoredAttributes } =
-      await claimedAttributes(db, attributeClaims(raw));
+      await claimedAttributes(db, attributeClaims(raw), {
+        autoRegister: bool(storedWidget.autoRegisterTraits, false),
+        dryRun: true,
+      });
     for (const field of ignoredAttributes)
       warnings.push({ code: "ATTRIBUTE_IGNORED", field });
 

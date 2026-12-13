@@ -11,13 +11,19 @@ import {
 
 export {
   signQuillsIdentityToken,
+  signQuillsIdentityToken as signAlbusIdentityToken,
   createQuillsWebTokenHandler as createQuillsTokenRoute,
+  createQuillsWebTokenHandler as createAlbusTokenRoute,
   verifyQuillsTokenDryRun,
+  verifyQuillsTokenDryRun as verifyAlbusTokenDryRun,
 };
 export type {
   QuillsCompanyClaim,
+  QuillsCompanyClaim as AlbusCompanyClaim,
   QuillsIdentityClaims,
+  QuillsIdentityClaims as AlbusIdentityClaims,
   SignQuillsTokenOptions,
+  SignQuillsTokenOptions as SignAlbusTokenOptions,
   VerifyTokenDryRunResult,
   WebTokenHandlerOptions,
 };
@@ -46,3 +52,6 @@ export function createQuillsProxyRewrite(
     destination: `${apiBase}/quills-public/:path*`,
   };
 }
+
+/** Albus alias for `createQuillsProxyRewrite`. */
+export const createAlbusProxyRewrite = createQuillsProxyRewrite;

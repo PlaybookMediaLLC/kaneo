@@ -96,7 +96,7 @@ export default defineConfig([
     minify: true,
     banner: { js: BANNER },
     sourcemap: false,
-    target: "es2020",
+    target: "es2022",
     outExtension: () => ({ js: ".js" }),
   },
   // On-demand screenshot capture chunk — loaded only when the visitor clicks "Capture screenshot" (#316).
@@ -108,7 +108,7 @@ export default defineConfig([
     minify: true,
     banner: { js: BANNER },
     sourcemap: false,
-    target: "es2020",
+    target: "es2022",
     outExtension: () => ({ js: ".js" }),
   },
   // The iframe page — served with host.css by /api/quills-public/{workspace}/widget.

@@ -1,6 +1,8 @@
 import { SDK_VERSION } from "../version.js";
 import { isRec } from "./options.js";
 
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
+
 export interface ServerConfig {
   theme?: {
     lightPrimary?: string | null;
@@ -48,36 +50,20 @@ function copyChecked(
 const isBool = (v: unknown) => typeof v === "boolean";
 const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
-function parseThemeConfig(
-  raw: unknown,
-): NonNullable<ServerConfig["theme"]> | null {
-  if (!isRec(raw)) return null;
-  const t: NonNullable<ServerConfig["theme"]> = {};
-  if (
-    !copyChecked(
-      raw,
-      t,
-      [
-        "lightPrimary",
-        "lightPrimaryForeground",
-        "darkPrimary",
-        "darkPrimaryForeground",
-      ],
-      isNullStr,
-    )
-  )
-    return null;
-  if (raw.themeMode !== undefined) {
-    if (
-      raw.themeMode !== "light" &&
-      raw.themeMode !== "dark" &&
-      raw.themeMode !== "user"
-    )
-      return null;
-    t.themeMode = raw.themeMode;
-  }
-  return t;
-}
+const THEME_KEYS =
+  "lightPrimary lightPrimaryForeground darkPrimary darkPrimaryForeground".split(
+    " ",
+  );
+const TAB_KEYS = "feedback changelog help chat messenger tickets home".split(
+  " ",
+);
+const BOOL_KEYS = (
+  process.env.QUILLS_BROWSER_IIFE === "true"
+    ? "imageUploadsInWidget hmacRequired showPoweredBy"
+    : "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy"
+).split(" ");
+const STR_KEYS =
+  "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl".split(" ");
 
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
@@ -88,57 +74,27 @@ export const serverConfigSchema = {
     if (!isRec(raw)) return fail;
     const out: ServerConfig = {};
     if (raw.theme !== undefined) {
-      const t = parseThemeConfig(raw.theme);
-      if (!t) return fail;
+      const t: NonNullable<ServerConfig["theme"]> = {};
+      if (
+        !isRec(raw.theme) ||
+        !copyChecked(raw.theme, t, THEME_KEYS, isNullStr) ||
+        (raw.theme.themeMode !== undefined &&
+          !["light", "dark", "user"].includes(raw.theme.themeMode as string))
+      )
+        return fail;
+      if (raw.theme.themeMode !== undefined)
+        t.themeMode = raw.theme.themeMode as "light" | "dark" | "user";
       out.theme = t;
     }
     if (raw.tabs !== undefined) {
-      if (!isRec(raw.tabs)) return fail;
       const tabs: NonNullable<ServerConfig["tabs"]> = {};
-      if (
-        !copyChecked(
-          raw.tabs,
-          tabs,
-          [
-            "feedback",
-            "changelog",
-            "help",
-            "chat",
-            "messenger",
-            "tickets",
-            "home",
-          ],
-          isBool,
-        )
-      )
+      if (!isRec(raw.tabs) || !copyChecked(raw.tabs, tabs, TAB_KEYS, isBool))
         return fail;
       out.tabs = tabs;
     }
     if (
-      !copyChecked(
-        raw,
-        out as Record<string, unknown>,
-        [
-          "imageUploadsInWidget",
-          "hmacRequired",
-          "visitorAnalytics",
-          "visitorDeviceTracking",
-          "showPoweredBy",
-        ],
-        isBool,
-      ) ||
-      !copyChecked(
-        raw,
-        out as Record<string, unknown>,
-        [
-          "launcherGreeting",
-          "launcherLabel",
-          "launcherIconUrl",
-          "brandName",
-          "logoUrl",
-        ],
-        isNullStr,
-      )
+      !copyChecked(raw, out as Record<string, unknown>, BOOL_KEYS, isBool) ||
+      !copyChecked(raw, out as Record<string, unknown>, STR_KEYS, isNullStr)
     )
       return fail;
     if (raw.position !== undefined) {
@@ -185,6 +141,7 @@ export async function fetchServerConfig(
         : body,
     );
     if (!parsed.success) return {};
+    if (process.env.QUILLS_BROWSER_IIFE === "true") return parsed.data;
     // Kaneo has no pageview ingest route yet: keep host-page analytics and the device ID off.
     const {
       visitorAnalytics: _a,

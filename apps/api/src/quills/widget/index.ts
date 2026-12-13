@@ -9,6 +9,7 @@ import install from "./install";
 import portalLink from "./portal-link";
 import myRequests from "./my-requests";
 import session from "./session";
+import submit from "./submit";
 import verifyToken from "./verify-token";
 
 // Widget routes under /quills-public/{workspace}. Each module declares its routes with
@@ -18,6 +19,7 @@ export default apiRouter()
   .route("/", challenge)
   .route("/", install)
   .route("/", identify)
+  .route("/", submit)
   .route("/", verifyToken)
   .route("/", portalSignIn)
   .route("/", contactEmail)

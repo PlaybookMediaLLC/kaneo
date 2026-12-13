@@ -15,4 +15,5 @@ export * from "./activity.fixture";
 export * from "./my-requests.fixture";
 export * from "./help/index.fixture";
 export * from "./surveys.fixture";
+export * from "./submit.fixture";
 export * from "./verify-token.fixture";

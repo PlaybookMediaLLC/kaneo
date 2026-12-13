@@ -179,7 +179,8 @@ export function createApp() {
   });
 
   // Widget routes manage their own cookie-free, workspace-scoped CORS in quills/widget/host.ts.
-  const WIDGET_PUBLIC_PATH = /^\/api\/quills-public\/[^/]+\/widget(?:\/|$)/;
+  const WIDGET_PUBLIC_PATH =
+    /^(?:\/api\/quills-public\/[^/]+\/widget(?:\/|$)|\/widget\/[A-Za-z0-9_-]+\.js$)/;
   app.use("*", async (c, next) => {
     if (WIDGET_PUBLIC_PATH.test(c.req.path)) return next();
     return sessionCors(c, next);
@@ -447,6 +448,18 @@ export function createApp() {
   registerWebSocketRoutes(api, upgradeWebSocket);
 
   app.route("/api", api);
+
+  // Short script URL alias: GET /widget/:workspace.js -> /api/quills-public/:workspace/widget/sdk.js
+  app.get("/widget/:workspaceScript", (c) => {
+    const raw = c.req.param("workspaceScript");
+    if (!/^[A-Za-z0-9_-]+\.js$/.test(raw)) return c.notFound();
+    const workspace = raw.slice(0, -3);
+    const url = new URL(c.req.url);
+    url.pathname = `/api/quills-public/${encodeURIComponent(workspace)}/widget/sdk.js`;
+    return app.fetch(
+      new Request(url, { method: "GET", headers: c.req.raw.headers }),
+    );
+  });
 
   return {
     app,

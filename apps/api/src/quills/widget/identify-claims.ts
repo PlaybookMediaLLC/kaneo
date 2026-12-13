@@ -18,6 +18,7 @@ import { userAttributeDefinitions } from "../../database/quills/schema/user-attr
 import { coerce } from "../directory/customer";
 import type { Database } from "../framework/define-route";
 import { readSettingsKey } from "../feedback/settings-json";
+import { autoRegisterMissingAttributes } from "./auto-register-attributes";
 
 // Route-module helper: the optional claims of a signed identify token. The token is signed with
 // the widget secret, so the host app vouches for each claim; each is still bounded and validated,
@@ -68,14 +69,9 @@ export function attributeClaims(claims: Record<string, unknown>) {
   return { ...traits, ...claims };
 }
 
-/**
- * Custom claims that match a user attribute definition, coerced to its type. Others are dropped and
- * reported in `ignored`: a definition is created by a teammate, never by a host token.
- */
-export async function claimedAttributes(
-  db: Database,
+function extractCandidateAttributes(
   claims: Record<string, unknown>,
-) {
+): Map<string, string | number | boolean> {
   const values = new Map<string, string | number | boolean>();
   for (const [key, value] of Object.entries(claims)) {
     if (values.size >= MAX_ATTRIBUTES) break;
@@ -87,6 +83,20 @@ export async function claimedAttributes(
     )
       values.set(key, value);
   }
+  return values;
+}
+
+/**
+ * Custom claims that match a user attribute definition, coerced to its type. When `autoRegister`
+ * is true (workspace opt-in `autoRegisterTraits`), valid unknown keys auto-create definitions up
+ * to the workspace cap instead of being dropped. When `dryRun` is true, nothing is inserted.
+ */
+export async function claimedAttributes(
+  db: Database,
+  claims: Record<string, unknown>,
+  options?: { autoRegister?: boolean; dryRun?: boolean },
+) {
+  const values = extractCandidateAttributes(claims);
   if (!values.size) return { set: {}, ignored: [] as string[] };
   const definitions = await db
     .select({
@@ -99,6 +109,14 @@ export async function claimedAttributes(
   for (const { key, type } of definitions) {
     const coerced = coerce(values.get(key)!, type);
     if (coerced !== undefined) set[key] = coerced;
+  }
+  if (options?.autoRegister) {
+    await autoRegisterMissingAttributes(
+      db,
+      values,
+      set,
+      Boolean(options.dryRun),
+    );
   }
   return {
     set,

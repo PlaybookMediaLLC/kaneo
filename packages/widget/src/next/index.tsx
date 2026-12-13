@@ -5,17 +5,27 @@ import {
 } from "../react/QuillsWidget.js";
 
 export {
+  AlbusWidget,
+  AlbusSupportAgent,
   QuillsWidget,
   QuillsSupportAgent,
+  useAlbusInit,
+  useAlbus,
+  useAlbusEvent,
+  useAlbusState,
+  useAlbusSupport,
   useQuillsInit,
   useQuills,
   useQuillsEvent,
   useQuillsState,
   useQuillsSupport,
+  Albus,
   Quills,
 } from "../react/index.js";
 
 export type {
+  AlbusWidgetProps,
+  UseAlbusInitOptions,
   QuillsWidgetProps,
   UseQuillsInitOptions,
   InitOptions,
@@ -101,3 +111,7 @@ export function QuillsNextSupport({
     />
   );
 }
+
+/** Albus alias for `QuillsNextSupport`. */
+export const AlbusNextSupport = QuillsNextSupport;
+export type AlbusNextSupportProps = QuillsNextSupportProps;

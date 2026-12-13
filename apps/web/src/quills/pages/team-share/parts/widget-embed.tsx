@@ -12,6 +12,7 @@ import { HtmlEmbedDetails } from "./html-embed-details";
 import { InstallCode } from "./install-code";
 import { PlatformStepList } from "./platform-step-list";
 import { PlatformTabList } from "./platform-tab-list";
+import { WidgetHealth } from "./widget-health";
 
 export interface WidgetEmbedProps {
   workspaceId: string;
@@ -63,6 +64,11 @@ export function WidgetEmbed({
 
   return (
     <div className="grid gap-4">
+      <WidgetHealth
+        workspaceId={workspaceId}
+        apiBase={apiBase}
+        canManage={canMintCode}
+      />
       <PlatformTabList
         items={tabItems}
         selectedId={platform}

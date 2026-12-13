@@ -13,7 +13,7 @@ import { identifyCustomer } from "./identify-customer";
 import { portalSignIn } from "../portal/sign-in-settings";
 import { httpUrl } from "../portal/feedback/viewer";
 import { signInLinkAvailable } from "../framework/sign-in-link";
-import { portalOn } from "../settings/area";
+import { bool, parseJson, portalOn } from "../settings/area";
 
 // Verified-only identify: the host app's backend signs an HS256 JWT with the widget secret,
 // and only that token can name a customer. There is no unverified email path.
@@ -180,7 +180,10 @@ const identify = defineQuillsRoute({
     const raw = verifyIdentityToken(body.ssoToken, config.widgetSecret);
     if (!raw)
       throw new HTTPException(403, { message: "Invalid or expired ssoToken" });
-    const { identity, person, warnings } = await identifyCustomer(db, raw);
+    const storedWidget = parseJson(config.widgetConfig);
+    const { identity, person, warnings } = await identifyCustomer(db, raw, {
+      autoRegisterTraits: bool(storedWidget.autoRegisterTraits, false),
+    });
     // The Bearer resolved to the caller's anonymous session; the body names the same session.
     const mergedPrincipalId =
       body.previousToken && caller.principalId

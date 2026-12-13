@@ -43,19 +43,21 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   ensureStyles(opts.placement);
 
   const params = new URLSearchParams();
-  if (opts.defaultBoard) params.set("board", opts.defaultBoard);
+  for (const [k, v] of [
+    ["board", opts.defaultBoard],
+    ["mode", opts.mode === "support" ? "support" : ""],
+    ["view", opts.initialView],
+    ["showClose", opts.showCloseButton ? "1" : ""],
+    ["inline", opts.container ? "1" : ""],
+    ["locale", opts.locale],
+  ] as const) {
+    if (v) params.set(k, v);
+  }
   for (const b of opts.allowedBoards ?? []) params.append("boardScope", b);
   for (const c of opts.changelogCategories ?? []) params.append("category", c);
-  if (opts.mode === "support") params.set("mode", "support");
-  if (opts.initialView) params.set("view", opts.initialView);
-  if (opts.tabs) {
-    for (const [k, v] of Object.entries(opts.tabs)) {
-      if (v === false) params.append("hideTab", k);
-    }
+  for (const [k, v] of Object.entries(opts.tabs ?? {})) {
+    if (v === false) params.append("hideTab", k);
   }
-  if (opts.showCloseButton) params.set("showClose", "1");
-  if (opts.container) params.set("inline", "1");
-  if (opts.locale) params.set("locale", opts.locale);
   const qs = params.toString();
   const url = qs ? `${opts.widgetUrl}?${qs}` : opts.widgetUrl;
 

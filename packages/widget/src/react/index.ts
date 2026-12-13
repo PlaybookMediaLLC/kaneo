@@ -1,4 +1,6 @@
 import {
+  AlbusSupportAgent,
+  AlbusWidget,
   QuillsSupportAgent,
   QuillsWidget,
   type QuillsWidgetProps,
@@ -10,6 +12,8 @@ import { useQuillsState } from "./use-state.js";
 import { useQuillsSupport } from "./use-support.js";
 
 export {
+  AlbusWidget,
+  AlbusSupportAgent,
   QuillsWidget,
   QuillsSupportAgent,
   useQuillsInit,
@@ -20,18 +24,27 @@ export {
 };
 export type { UseQuillsInitOptions, QuillsWidgetProps };
 
+// Albus-branded hook and type aliases.
+export const useAlbusInit = useQuillsInit;
+export const useAlbus = useQuills;
+export const useAlbusEvent = useQuillsEvent;
+export const useAlbusState = useQuillsState;
+export const useAlbusSupport = useQuillsSupport;
+export type UseAlbusInitOptions = UseQuillsInitOptions;
+export type AlbusWidgetProps = QuillsWidgetProps;
+
 // The names before the rename to Quills. They stay for existing imports.
-/** @deprecated Use `useQuillsInit`. */
+/** @deprecated Use `useQuillsInit` or `useAlbusInit`. */
 export const useQuackbackInit = useQuillsInit;
-/** @deprecated Use `UseQuillsInitOptions`. */
+/** @deprecated Use `UseQuillsInitOptions` or `UseAlbusInitOptions`. */
 export type UseQuackbackInitOptions = UseQuillsInitOptions;
-/** @deprecated Use `useQuills`. */
+/** @deprecated Use `useQuills` or `useAlbus`. */
 export const useQuackback = useQuills;
-/** @deprecated Use `useQuillsEvent`. */
+/** @deprecated Use `useQuillsEvent` or `useAlbusEvent`. */
 export const useQuackbackEvent = useQuillsEvent;
 
 // Re-export the singleton + types so users can import everything from one subpath.
-export { default as Quills, Quackback } from "../index.js";
+export { default as Quills, Albus, Quackback } from "../index.js";
 export type {
   InitOptions,
   Identity,

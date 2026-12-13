@@ -222,3 +222,11 @@ export async function verifyQuillsTokenDryRun(input: {
     warnings: Array.isArray(body?.warnings) ? body.warnings : [],
   };
 }
+
+// Albus-branded aliases for server helpers and types.
+export const signAlbusIdentityToken = signQuillsIdentityToken;
+export const createAlbusWebTokenHandler = createQuillsWebTokenHandler;
+export const verifyAlbusTokenDryRun = verifyQuillsTokenDryRun;
+export type AlbusCompanyClaim = QuillsCompanyClaim;
+export type AlbusIdentityClaims = QuillsIdentityClaims;
+export type SignAlbusTokenOptions = SignQuillsTokenOptions;

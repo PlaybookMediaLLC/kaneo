@@ -31,6 +31,7 @@ import { capturePage } from "./capture.js";
 import {
   initOptionsSchema,
   identitySchema,
+  isRec,
   isSafeHttpUrl,
   themeSchema,
   type RuntimeInitOptions,
@@ -210,7 +211,7 @@ export function createSDK(): SDK {
       a.href = `mailto:${config.fallbackEmail}`;
       a.textContent = "Email us instead";
       a.setAttribute("data-quills-fallback", "true");
-      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:999px;background:#111827;color:#fff;font:500 14px/1.2 system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.18)`;
+      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:99px;background:#111827;color:#fff;font:500 14px system-ui;text-decoration:none;box-shadow:0 4px 14px #0003`;
       document.body.appendChild(a);
       fallbackLink = a;
     }
@@ -220,13 +221,25 @@ export function createSDK(): SDK {
     return mode === "user" ? "auto" : mode;
   }
 
-  function send(type: InboundMessage["type"], data?: unknown): void {
-    if (ready && bridge) bridge.send(type, data);
-  }
+  const send = (
+    name:
+      | "init"
+      | "identify"
+      | "logout"
+      | "device"
+      | "metadata"
+      | "open"
+      | "locale"
+      | "theme"
+      | "mobile"
+      | "capture-result",
+    data?: unknown,
+  ): void => {
+    if (ready && bridge)
+      bridge.send(`quackback:${name}` as InboundMessage["type"], data);
+  };
 
-  function sendMobileState(): void {
-    send("quackback:mobile", !!mobileMql?.matches);
-  }
+  const sendMobileState = () => send("mobile", !!mobileMql?.matches);
 
   const baseFor = () =>
     widgetBase(config!.instanceUrl, config!.workspace, config!.baseUrl);
@@ -253,7 +266,7 @@ export function createSDK(): SDK {
               ? origin
               : origin + pathname
             : undefined;
-    bridge.send("quackback:metadata", {
+    send("metadata", {
       ...metadata,
       ...(resolvedPageUrl && { pageUrl: resolvedPageUrl }),
     });
@@ -286,90 +299,111 @@ export function createSDK(): SDK {
   }
 
   function onIframeMessage(msg: OutboundMessage) {
-    switch (msg.type) {
-      case "quackback:ready":
+    switch (msg.type.slice(10)) {
+      case "ready":
         ready = true;
         panel?.markReady();
         flushIdentity();
-        if (config?.locale) send("quackback:locale", config.locale);
-        if (hostTheme) send("quackback:theme", hostTheme);
+        if (config?.locale) send("locale", config.locale);
+        if (hostTheme) send("theme", hostTheme);
         sendContext();
-        if (pendingDevice && hostTracking && !privacyOptedOut()) {
-          send("quackback:device", pendingDevice);
+        if (
+          process.env.QUILLS_BROWSER_IIFE !== "true" &&
+          pendingDevice &&
+          hostTracking &&
+          !privacyOptedOut()
+        ) {
+          send("device", pendingDevice);
           pendingDevice = null;
         }
         if (pendingOpen) {
-          send("quackback:open", pendingOpen);
+          send("open", pendingOpen);
           pendingOpen = null;
         }
         sendMobileState();
         clearLoadFallback();
         emitter.emit("ready", {});
         break;
-      case "quackback:close":
+      case "close":
         dispatch("close");
         break;
-      case "quackback:unread": {
+      case "unread": {
+        const { count } = msg as Extract<
+          OutboundMessage,
+          { type: "quackback:unread" }
+        >;
         if (loggingOut) break;
-        unreadCount = msg.count;
-        launcher?.setUnread(msg.count);
-        bound?.el.setAttribute("data-quills-unread", String(msg.count));
-        emitter.emit("unread", { count: msg.count });
+        unreadCount = count;
+        launcher?.setUnread(count);
+        bound?.el.setAttribute("data-quills-unread", String(count));
+        emitter.emit("unread", { count });
         changed();
         break;
       }
-      case "quackback:expand":
-        panel?.setExpanded(msg.expanded);
+      case "expand":
+        panel?.setExpanded(
+          (msg as Extract<OutboundMessage, { type: "quackback:expand" }>)
+            .expanded,
+        );
         break;
-      case "quackback:identify-result": {
+      case "identify-result": {
+        const m = msg as Extract<
+          OutboundMessage,
+          { type: "quackback:identify-result" }
+        >;
         if (!identifying) break;
         identifying = false;
         const settle = sentResult;
         sentResult = null;
         if (pendingIdentifyPresent) {
-          // A newer identity is waiting: this result is obsolete.
           settle?.({ success: false, user: null, error: "Superseded" });
           flushIdentity();
           break;
         }
         loggingOut = false;
-        currentUser = msg.success ? (msg.user ?? null) : null;
+        currentUser = m.success ? (m.user ?? null) : null;
         const result: IdentifyResult = {
-          success: msg.success,
+          success: m.success,
           user: currentUser,
-          ...(msg.error && { error: msg.error }),
-          ...(msg.warnings?.length && { warnings: msg.warnings }),
+          ...(m.error && { error: m.error }),
+          ...(m.warnings?.length && { warnings: m.warnings }),
         };
         emitter.emit("identify", {
           ...result,
-          anonymous: msg.success && !currentUser,
+          anonymous: m.success && !currentUser,
         });
         settle?.(result);
-        if (!msg.success)
-          fail("IDENTIFY_FAILED", msg.error ?? "Identify failed");
+        if (!m.success) fail("IDENTIFY_FAILED", m.error ?? "Identify failed");
         changed();
         break;
       }
-      case "quackback:auth-change":
-        if (!identifying && !pendingIdentifyPresent) currentUser = msg.user;
+      case "auth-change":
+        if (!identifying && !pendingIdentifyPresent)
+          currentUser = (
+            msg as Extract<OutboundMessage, { type: "quackback:auth-change" }>
+          ).user;
         break;
-      case "quackback:event":
-        emitter.emit(msg.name, msg.payload);
+      case "event": {
+        const m = msg as Extract<OutboundMessage, { type: "quackback:event" }>;
+        emitter.emit(m.name, m.payload);
         break;
-      case "quackback:capture":
-        void capture(msg.id);
+      }
+      case "capture":
+        void capture(
+          (msg as Extract<OutboundMessage, { type: "quackback:capture" }>).id,
+        );
         break;
-      case "quackback:announce": {
+      case "announce": {
+        const m = msg as Extract<
+          OutboundMessage,
+          { type: "quackback:announce" }
+        >;
         if (loggingOut) break;
-        emitter.emit("announcement", {
-          entryId: msg.entryId,
-          title: msg.title,
-        });
+        emitter.emit("announcement", { entryId: m.entryId, title: m.title });
         const mode = config?.announcements ?? "whisper";
-        const target = { view: "changelog" as const, entryId: msg.entryId };
+        const target = { view: "changelog" as const, entryId: m.entryId };
         if (mode === "none" || panelOpen) break;
-        // The workspace may open each new update once (`open`); the host's `full` opens it too.
-        if (msg.open || mode === "full") {
+        if (m.open || mode === "full") {
           if (!announcedOpen && document.visibilityState === "visible") {
             announcedOpen = true;
             dispatch("open", target);
@@ -379,21 +413,20 @@ export function createSDK(): SDK {
         launcher?.announce(
           launcherCopy(config?.locale ?? navigator.language).newUpdate.replace(
             "{title}",
-            msg.title,
+            m.title,
           ),
           () => dispatch("open", target),
         );
         break;
       }
-      case "quackback:navigate": {
-        if (isSafeHttpUrl(msg.url)) {
-          if (navigateHandler) {
-            navigateHandler(msg.url);
-          } else {
-            // noopener: prevent tabnabbing via window.opener on the new tab.
-            // noreferrer: avoid leaking the host page URL to third parties.
-            window.open(msg.url, "_blank", "noopener,noreferrer");
-          }
+      case "navigate": {
+        const { url } = msg as Extract<
+          OutboundMessage,
+          { type: "quackback:navigate" }
+        >;
+        if (isSafeHttpUrl(url)) {
+          if (navigateHandler) navigateHandler(url);
+          else window.open(url, "_blank", "noopener,noreferrer");
         }
         break;
       }
@@ -573,7 +606,11 @@ export function createSDK(): SDK {
     // Host-page pageview tracking is instance-controlled: it starts only when
     // the server config enables visitor analytics, and only if this init is
     // still the live one. The durable device id is a separate opt-in on top.
-    if (serverConfig.visitorAnalytics === true && config.instanceUrl) {
+    if (
+      process.env.QUILLS_BROWSER_IIFE !== "true" &&
+      serverConfig.visitorAnalytics === true &&
+      config.instanceUrl
+    ) {
       analyticsConfig = {
         instanceUrl: config.instanceUrl,
         deviceTracking: serverConfig.visitorDeviceTracking === true,
@@ -583,32 +620,38 @@ export function createSDK(): SDK {
   }
 
   function startTracking(): void {
-    // A running tracker is left alone: restarting it would count the current
-    // page again.
-    if (!hostTracking || !analyticsConfig || tracker || privacyOptedOut())
-      return;
-    const deviceId = analyticsConfig.deviceTracking
-      ? getOrCreateDeviceId()
-      : null;
-    tracker = createTracker(analyticsConfig.instanceUrl, deviceId);
-    try {
-      tracker.start();
-    } catch {
-      stopTracking();
-      return;
-    }
-    // The iframe links the device to the session's principal; queue
-    // until the panel reports ready if it hasn't yet.
-    if (deviceId) {
-      if (ready && bridge) bridge.send("quackback:device", deviceId);
-      else pendingDevice = deviceId;
+    // Host-page pageview tracking is off on Kaneo (config.ts strips visitorAnalytics),
+    // so skip bundling tracker/device/privacy code in the hosted browser IIFE (#316).
+    if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+      // A running tracker is left alone: restarting it would count the current
+      // page again.
+      if (!hostTracking || !analyticsConfig || tracker || privacyOptedOut())
+        return;
+      const deviceId = analyticsConfig.deviceTracking
+        ? getOrCreateDeviceId()
+        : null;
+      tracker = createTracker(analyticsConfig.instanceUrl, deviceId);
+      try {
+        tracker.start();
+      } catch {
+        stopTracking();
+        return;
+      }
+      // The iframe links the device to the session's principal; queue
+      // until the panel reports ready if it hasn't yet.
+      if (deviceId) {
+        if (ready && bridge) bridge.send("quackback:device", deviceId);
+        else pendingDevice = deviceId;
+      }
     }
   }
 
   function stopTracking(): void {
-    tracker?.stop();
-    tracker = null;
-    pendingDevice = null;
+    if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+      tracker?.stop();
+      tracker = null;
+      pendingDevice = null;
+    }
   }
 
   let configLoaded = false;
@@ -731,19 +774,15 @@ export function createSDK(): SDK {
     return launcher;
   }
 
-  const SSR_SAFE = new Set<Command>([
-    "on",
-    "off",
-    "metadata",
-    "setPageContext",
-    "setNavigateHandler",
-  ]);
-
   function dispatch(cmd: Command, a?: unknown, b?: unknown): unknown {
     if (
       process.env.QUILLS_BROWSER_IIFE !== "true" &&
       !hasDom() &&
-      !SSR_SAFE.has(cmd)
+      cmd !== "on" &&
+      cmd !== "off" &&
+      cmd !== "metadata" &&
+      cmd !== "setPageContext" &&
+      cmd !== "setNavigateHandler"
     ) {
       if (cmd === "identify")
         return Promise.resolve({ success: false, user: null, error: "SSR" });
@@ -785,29 +824,20 @@ export function createSDK(): SDK {
         pendingLocale = resolvedLocale ?? null;
         config = resolvedLocale ? { ...next, locale: resolvedLocale } : next;
         loadErrorCb =
-          a &&
-          typeof a === "object" &&
-          typeof (a as { onLoadError?: unknown }).onLoadError === "function"
-            ? (
-                a as {
-                  onLoadError: (e: { code: string; message: string }) => void;
-                }
-              ).onLoadError
+          isRec(a) && typeof a.onLoadError === "function"
+            ? (a.onLoadError as (e: { code: string; message: string }) => void)
             : null;
-        if (
-          a &&
-          typeof a === "object" &&
-          typeof (a as { onNavigate?: unknown }).onNavigate === "function"
-        ) {
-          navigateHandler = (a as { onNavigate: (url: string) => void })
-            .onNavigate;
+        if (isRec(a) && typeof a.onNavigate === "function") {
+          navigateHandler = a.onNavigate as (url: string) => void;
         }
         if (next.theme !== undefined) hostTheme = next.theme;
         announcedOpen = false;
         // Only an explicit option changes the host's choice, so a withdrawal
         // made before init, or before a re-init, is never silently undone.
-        if (next.tracking !== undefined) hostTracking = next.tracking;
-        if (!hostTracking) clearDeviceId();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          if (next.tracking !== undefined) hostTracking = next.tracking;
+          if (!hostTracking) clearDeviceId();
+        }
         placement = next.placement ?? "right";
         createLauncherIfNeeded();
         if (config.identity !== undefined) {
@@ -846,8 +876,10 @@ export function createSDK(): SDK {
         launcher?.setUnread(0);
         launcher?.announce(null);
         bound?.el.removeAttribute("data-quills-unread");
-        stopTracking();
-        clearDeviceId();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          stopTracking();
+          clearDeviceId();
+        }
         clearGreetingDismissed();
         clearLogoutWait();
         if (!ready || !bridge) {
@@ -857,7 +889,7 @@ export function createSDK(): SDK {
           return Promise.resolve();
         }
         loggingOut = true;
-        bridge.send("quackback:device", null);
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") send("device", null);
         const identityPromise = sendIdentity(null);
         changed();
         return new Promise<void>((resolve) => {
@@ -880,7 +912,7 @@ export function createSDK(): SDK {
         loadServerConfig(initGeneration);
         // The page may have changed since the last open in a single-page app.
         sendContext();
-        if (ready && bridge) bridge.send("quackback:open", opts);
+        if (ready && bridge) send("open", opts);
         else pendingOpen = opts;
         // The idle preload may not have fired yet — create the panel now.
         ensurePanel().show();
@@ -913,7 +945,7 @@ export function createSDK(): SDK {
         if (!theme.success) return fail("INVALID_OPTIONS", "Invalid theme");
         hostTheme = theme.data;
         if (serverTheme) applyServerTheme({ theme: serverTheme });
-        send("quackback:theme", theme.data);
+        send("theme", theme.data);
         changed();
         return;
       }
@@ -922,7 +954,7 @@ export function createSDK(): SDK {
           return fail("INVALID_OPTIONS", "Invalid locale");
         pendingLocale = a;
         if (config) config = { ...config, locale: a };
-        send("quackback:locale", a);
+        send("locale", a);
         launcher?.setLocale(a);
         panel?.setLocale(a);
         changed();
@@ -971,19 +1003,18 @@ export function createSDK(): SDK {
       }
       case "setPageContext": {
         const ctx = a as { pathname?: string; url?: string } | null | undefined;
-        customPageUrl = !ctx
-          ? null
-          : typeof ctx.url === "string" && isSafeHttpUrl(ctx.url)
-            ? ((u) => u.origin + u.pathname)(new URL(ctx.url))
-            : typeof ctx.pathname === "string" && hasDom()
-              ? ((p) =>
-                  /^https?:$/.test(window.location.protocol)
-                    ? window.location.origin + p
-                    : p)(
-                  (ctx.pathname.startsWith("/") ? "" : "/") +
-                    ctx.pathname.split(/[?#]/)[0],
-                )
-              : customPageUrl;
+        if (!ctx) customPageUrl = null;
+        else if (typeof ctx.url === "string" && isSafeHttpUrl(ctx.url)) {
+          const u = new URL(ctx.url);
+          customPageUrl = u.origin + u.pathname;
+        } else if (typeof ctx.pathname === "string" && hasDom()) {
+          const p =
+            (ctx.pathname.startsWith("/") ? "" : "/") +
+            ctx.pathname.split(/[?#]/)[0];
+          customPageUrl = /^https?:$/.test(window.location.protocol)
+            ? window.location.origin + p
+            : p;
+        }
         sendContext();
         return;
       }
@@ -993,15 +1024,14 @@ export function createSDK(): SDK {
         return;
       }
       case "tracking":
-        hostTracking = a === true;
-        if (hostTracking) startTracking();
-        else {
-          // Withdrawn consent also removes the stored device id.
-          stopTracking();
-          clearDeviceId();
-          // The panel keeps the id it was given for linking sessions to the
-          // device; a null tells it to drop it.
-          send("quackback:device", null);
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          hostTracking = a === true;
+          if (hostTracking) startTracking();
+          else {
+            stopTracking();
+            clearDeviceId();
+            send("device", null);
+          }
         }
         return;
       case "destroy": {
@@ -1032,12 +1062,12 @@ export function createSDK(): SDK {
         const wasReady = ready;
         const teardown = detachFrame(true, clearData);
         launcher?.remove();
-        stopTracking();
-        if (clearData) {
-          clearDeviceId();
-          clearGreetingDismissed();
+        if (process.env.QUILLS_BROWSER_IIFE !== "true") {
+          stopTracking();
+          if (clearData) clearDeviceId();
+          analyticsConfig = null;
         }
-        analyticsConfig = null;
+        if (clearData) clearGreetingDismissed();
         launcher = null;
         metadata = pendingOpen = currentUser = null;
         panelOpen = false;

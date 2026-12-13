@@ -122,7 +122,10 @@ export const Quills = {
   destroy,
 };
 
-/** @deprecated Use `Quills`. The name of the SDK before the rename; it stays for existing imports. */
+/** Albus alias for `Quills` — identical runtime singleton. */
+export const Albus = Quills;
+
+/** @deprecated Use `Quills` or `Albus`. The name of the SDK before the rename; it stays for existing imports. */
 export const Quackback = Quills;
 
 export default Quills;
