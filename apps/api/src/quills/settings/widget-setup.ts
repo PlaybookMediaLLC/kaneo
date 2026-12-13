@@ -269,6 +269,7 @@ const quickSetup = defineQuillsRoute({
     autoRegisterTraits: z.boolean().openapi({ example: true }),
   }),
   responseDescription: "Summary of the quick-setup configuration applied",
+  allowKeys: ["secretReady"],
   event: ({ workspaceId }) => ({
     type: "settings.widget_updated",
     entityType: "settings",

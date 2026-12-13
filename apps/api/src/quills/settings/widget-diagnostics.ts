@@ -143,6 +143,7 @@ const diagnostics = defineQuillsRoute({
     }),
   }),
   responseDescription: "Widget readiness counters and health checks",
+  allowKeys: ["hasSecret"],
   handler: async ({ db }) => {
     const [row] = await db
       .select({
