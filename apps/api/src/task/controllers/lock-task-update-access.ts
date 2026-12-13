@@ -10,16 +10,35 @@ import {
 import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { rolesAllow } from "../../utils/role-permissions";
 import { splitRoles } from "../../utils/split-roles";
+import { isLimitedCollaboratorMemberRole } from "../../utils/task-share-access";
 import { workspaceArchivedError } from "../../workspace/archive/workspace-archived-error";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type TaskAccessMode = "update" | "comment";
 
-// Route middleware checks API key scope. Hold the member lock used by
-// lockAccessChange before checking project grants or locking tasks.
-export async function lockTaskUpdateAccess(
+function hasTaskAccess(
+  memberRole: string | null | undefined,
+  roles: string[],
+  stored: Array<{ role: string; permission: string }>,
+  mode: TaskAccessMode,
+) {
+  if (mode === "update") {
+    return rolesAllow(roles, stored, { task: ["update"] });
+  }
+  if (isLimitedCollaboratorMemberRole(memberRole)) {
+    return rolesAllow(roles, stored, { shared_item: ["comment"] });
+  }
+  return (
+    rolesAllow(roles, stored, { task: ["update"] }) ||
+    rolesAllow(roles, stored, { task: ["comment"] })
+  );
+}
+
+async function lockTaskAccess(
   tx: Transaction,
   workspaceId: string,
   userId: string,
+  mode: TaskAccessMode,
 ) {
   const [workspace] = await tx
     .select({ archivedAt: workspaceTable.archivedAt })
@@ -63,7 +82,25 @@ export async function lockTaskUpdateAccess(
         )
         .for("share")
     : [];
-  if (!rolesAllow(roles, stored, { task: ["update"] })) {
+  if (!hasTaskAccess(member?.role, roles, stored, mode)) {
     throw new HTTPException(403, { message: "Insufficient permissions" });
   }
+}
+
+// Route middleware checks API key scope. Hold the member lock used by
+// lockAccessChange before checking project grants or locking tasks.
+export async function lockTaskUpdateAccess(
+  tx: Transaction,
+  workspaceId: string,
+  userId: string,
+) {
+  return lockTaskAccess(tx, workspaceId, userId, "update");
+}
+
+export async function lockTaskCommentAccess(
+  tx: Transaction,
+  workspaceId: string,
+  userId: string,
+) {
+  return lockTaskAccess(tx, workspaceId, userId, "comment");
 }

@@ -18,7 +18,10 @@ import {
 } from "./helpers/fixtures";
 
 const storage = vi.hoisted(() => ({ deleteS3Object: vi.fn() }));
-vi.mock("../../apps/api/src/storage/s3", () => storage);
+vi.mock("../../apps/api/src/storage/s3", async (actual) => ({
+  ...(await actual<typeof import("../../apps/api/src/storage/s3")>()),
+  ...storage,
+}));
 vi.mock("../../apps/api/src/events", () => ({ publishEvent: vi.fn() }));
 
 beforeEach(async () => {

@@ -8,8 +8,9 @@ import {
   taskTable,
 } from "../../database/schema";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
-import { lockTaskUpdateAccess } from "../../task/controllers/lock-task-update-access";
 import { scheduleOrphanedAssetCleanup } from "../../storage/cleanup-assets";
+import { lockTaskCommentAccess } from "../../task/controllers/lock-task-update-access";
+import { hasActiveTaskShare } from "../../utils/task-share-access";
 
 type CommentTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -22,11 +23,11 @@ async function lockAuthoredComment(
   },
 ) {
   const { userId, workspaceId, authoredComment } = params;
-  await lockTaskUpdateAccess(tx, workspaceId, userId);
+  await lockTaskCommentAccess(tx, workspaceId, userId);
   // Keep the project in this workspace and reject a task that moved while
   // this transaction was waiting for its lock.
   const [project] = await tx
-    .select({ id: projectTable.id })
+    .select({ id: projectTable.id, taskId: taskTable.id })
     .from(projectTable)
     .innerJoin(taskTable, eq(taskTable.projectId, projectTable.id))
     .innerJoin(activityTable, eq(activityTable.taskId, taskTable.id))
@@ -37,7 +38,10 @@ async function lockAuthoredComment(
       message: "Comment not found or you are not the author",
     });
   }
-  if ((await findInaccessibleProjectIds(userId, [project.id], tx)).length) {
+  if (
+    (await findInaccessibleProjectIds(userId, [project.id], tx)).length &&
+    !(await hasActiveTaskShare(userId, workspaceId, project.taskId, tx))
+  ) {
     throw new HTTPException(403, {
       message: "You don't have access to this project",
     });

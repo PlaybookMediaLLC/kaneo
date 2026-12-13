@@ -87,9 +87,6 @@ it.each(["2.52", "2.53", "main"])(
       await client.query(seed);
       if (source === "2.53") await client.query(alreadyUpgraded);
       if (source !== "main") {
-        await client.query(
-          migration("0080_workspace_role_unique_and_task_shares"),
-        );
         await client.query(migration("0083_reconcile_tangled_maintenance"));
       }
       await client.query(reconcile);

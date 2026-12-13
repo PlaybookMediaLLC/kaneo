@@ -169,19 +169,24 @@ async function ensureTaskGitHubIssue(
     title: formatIssueTitle(safeTitle),
     body: formatIssueBody(safeDescription, input.taskId),
   });
-  await createExternalLink({
-    taskId: input.taskId,
-    integrationId: input.integrationId,
-    resourceType: "issue",
-    externalId: String(created.data.number),
-    url: created.data.html_url,
-    title: created.data.title,
-    metadata: {
-      state: created.data.state,
-      createdFrom: "kaneo",
-      syncFieldLabels: [],
-    },
-  });
+  await db.transaction((tx) =>
+    createExternalLink(
+      {
+        taskId: input.taskId,
+        integrationId: input.integrationId,
+        resourceType: "issue",
+        externalId: String(created.data.number),
+        url: created.data.html_url,
+        title: created.data.title,
+        metadata: {
+          state: created.data.state,
+          createdFrom: "kaneo",
+          syncFieldLabels: [],
+        },
+      },
+      tx,
+    ),
+  );
   return {
     issueNumber: created.data.number,
     issueUrl: created.data.html_url,

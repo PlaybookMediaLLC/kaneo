@@ -127,13 +127,14 @@ export function bulkTaskLabels(
     const [label] = await tx
       .select()
       .from(labelTable)
-      .where(eq(labelTable.id, labelId))
+      .where(
+        and(
+          eq(labelTable.id, labelId),
+          eq(labelTable.workspaceId, workspaceId),
+        ),
+      )
       .for("share");
     if (!label) throw new HTTPException(404, { message: "Label not found" });
-    if (label.workspaceId !== workspaceId)
-      throw new HTTPException(400, {
-        message: "Label and tasks must belong to the same workspace",
-      });
     if (label.taskId)
       await lockLabelTask(tx, label.taskId, userId, workspaceId);
     const workspaceLabelId = label.taskId ? label.workspaceLabelId : label.id;

@@ -42,7 +42,8 @@ describe("Permanent Incident & Audit Defect Regressions (INC-001..INC-012)", () 
     const labelSrc = readRepoFile(
       "apps/api/src/label/controllers/bulk-task-labels.ts",
     );
-    expect(labelSrc).toContain("if (label.workspaceId !== workspaceId)");
+    expect(labelSrc).toContain("eq(labelTable.id, labelId)");
+    expect(labelSrc).toContain("eq(labelTable.workspaceId, workspaceId)");
     const removeBlock = labelSrc.slice(
       labelSrc.indexOf('if (operation === "removeLabel")'),
       labelSrc.indexOf("return { assignments, refreshed: [] };"),

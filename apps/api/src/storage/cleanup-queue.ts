@@ -111,7 +111,8 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
           await deleteLocalObject(item.objectKey);
         } else {
           // A feedback-app key lives in its own bucket when QUILLS_STORAGE_BUCKET is set.
-          await (isQuillsObjectKey(item.objectKey)
+          await (typeof isQuillsObjectKey === "function" &&
+          isQuillsObjectKey(item.objectKey)
             ? deleteS3Object(item.objectKey, quillsStorageConfig())
             : deleteS3Object(item.objectKey));
         }
