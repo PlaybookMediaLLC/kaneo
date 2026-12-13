@@ -54,24 +54,40 @@ jobs:
           pnpm --filter @quills/widget typecheck
           pnpm --filter @quills/widget check:size
 
+      - name: Stage branded widget package
+        id: stage
+        run: |
+          set -euo pipefail
+          PKG=$(node -p "const b = require('./branding/config.json'); b.widgetNpmPackage || (b.npmScope ? '@' + b.npmScope + '/widget' : '')")
+          if [ -n "${PKG}" ]; then
+            PUBLISH_DIR=$(node scripts/branding/prepare-package.mjs packages/widget)
+            PACKAGE_NAME="${PKG}"
+          else
+            PUBLISH_DIR="packages/widget"
+            PACKAGE_NAME="@quills/widget"
+          fi
+          echo "dir=${PUBLISH_DIR}" >> "$GITHUB_OUTPUT"
+          echo "name=${PACKAGE_NAME}" >> "$GITHUB_OUTPUT"
+
       - name: Verify tarball contents
-        working-directory: packages/widget
+        working-directory: ${{ steps.stage.outputs.dir }}
         run: npm pack --dry-run
 
-      - name: Publish @quills/widget to npm
-        working-directory: packages/widget
+      - name: Publish widget SDK to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           WIDGET_NPM_PUBLISH: ${{ vars.WIDGET_NPM_PUBLISH }}
+          PUBLISH_DIR: ${{ steps.stage.outputs.dir }}
+          PACKAGE_NAME: ${{ steps.stage.outputs.name }}
         run: |
           set -euo pipefail
           if [ -z "${NODE_AUTH_TOKEN:-}" ] && [ "${WIDGET_NPM_PUBLISH:-}" != "true" ]; then
             echo "Skipping npm publish: neither NPM_TOKEN secret nor WIDGET_NPM_PUBLISH=true is configured."
             exit 0
           fi
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "@quills/widget@${VERSION}" version >/dev/null 2>&1; then
-            echo "@quills/widget@${VERSION} is already published; skipping."
+          VERSION=$(node -p "require('./packages/widget/package.json').version")
+          if npm view "${PACKAGE_NAME}@${VERSION}" version >/dev/null 2>&1; then
+            echo "${PACKAGE_NAME}@${VERSION} is already published; skipping."
             exit 0
           fi
-          npm publish --access public --provenance
+          npm publish "${PUBLISH_DIR}" --access public --provenance --ignore-scripts

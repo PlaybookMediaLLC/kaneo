@@ -12,10 +12,17 @@ import { root, safePath, filesUnder, safeCacheOutput } from "./assets.mjs";
 
 export function packageMetadata(manifest, workspaceVersions = {}) {
   const result = { ...manifest };
-  if (brand.npmScope)
-    result.name = result.name.replace(/^@kaneo\//, `@${brand.npmScope}/`);
+  if (result.name === "@quills/widget" && brand.widgetNpmPackage)
+    result.name = brand.widgetNpmPackage;
+  else if (brand.npmScope)
+    result.name = result.name.replace(
+      /^@(?:kaneo|quills)\//,
+      `@${brand.npmScope}/`,
+    );
   if (result.description) result.description = brandText(result.description);
   if (result.homepage) result.homepage = brandText(result.homepage);
+  if (typeof result.bugs === "string")
+    result.bugs = `${brand.repositoryUrl.replace(/\/+$/, "")}/issues`;
   // Original authorship remains in the packaged license and attribution notices.
   delete result.author;
   if (result.mcpName) result.mcpName = brand.mcpRegistryName;
@@ -82,7 +89,17 @@ async function resolveWorkspaceVersions(dependencies = {}) {
 }
 
 export async function preparePackage(directory) {
-  assertPackageBrand();
+  const isWidget = directory === "packages/widget";
+  if (isWidget && brand.widgetNpmPackage) {
+    if (
+      !/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(
+        brand.widgetNpmPackage,
+      )
+    )
+      throw new Error(`Invalid widgetNpmPackage: ${brand.widgetNpmPackage}`);
+  } else {
+    assertPackageBrand();
+  }
   const source = safePath(root, directory);
   const output = await safeCacheOutput(
     path.join(root, ".cache/npm", path.basename(source)),
@@ -155,12 +172,18 @@ export async function preparePackage(directory) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (
-    !/^packages\/(cli|mcp|planka-import|plugin-sdk|config)$/.test(
+    !/^packages\/(cli|mcp|planka-import|plugin-sdk|config|widget)$/.test(
       process.argv[2] ?? "",
     )
   )
     throw new Error(
-      "Usage: prepare-package.mjs packages/{cli,mcp,planka-import,plugin-sdk,config}",
+      "Usage: prepare-package.mjs packages/{cli,mcp,planka-import,plugin-sdk,config,widget}",
     );
-  console.log(await preparePackage(process.argv[2]));
+  preparePackage(process.argv[2]).then(
+    (out) => console.log(out),
+    (err) => {
+      console.error(err);
+      process.exitCode = 1;
+    },
+  );
 }
