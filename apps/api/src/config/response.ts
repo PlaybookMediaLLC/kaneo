@@ -113,6 +113,25 @@ export const configSchema = z
         "Whether billing is available. Only possible on the hosted cloud service with a payment provider configured.",
       example: false,
     }),
+    supportWidget: z
+      .object({
+        workspace: z.string().openapi({
+          description:
+            "Workspace ID or slug that hosts the embedded support widget.",
+          example: "albus",
+        }),
+        instanceUrl: z.string().openapi({
+          description:
+            "Base URL of the Albus instance serving the support widget, or empty string for same-origin.",
+          example: "https://app.usealbus.app",
+        }),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          "Public configuration for the built-in Albus support widget, or null when not configured.",
+      }),
   })
   .openapi("Config", {
     description:

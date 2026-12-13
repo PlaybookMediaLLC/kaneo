@@ -121,6 +121,8 @@ export function configuration(env) {
               // OpenTelemetry + Axiom observability (apps/api/src/otel.ts).
               key.startsWith("AXIOM_") ||
               key.startsWith("OTEL_") ||
+              // Built-in Albus support widget dogfooding (apps/api/src/user/support-widget.ts).
+              key.startsWith("SUPPORT_WIDGET_") ||
               [
                 "CUSTOM_AUTH_PKCE",
                 "GITHUB_OAUTH_CLIENT_ID",

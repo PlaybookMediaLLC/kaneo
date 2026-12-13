@@ -8,6 +8,17 @@ import { i18n } from "@/lib/i18n";
 import { authClient } from "@/lib/auth-client";
 import { signOutState } from "@/lib/sign-out-state";
 
+async function revokeSupportWidgetSession(): Promise<void> {
+  const quills = (window as unknown as { Quills?: (method: string) => unknown })
+    .Quills;
+  if (!quills) return;
+  try {
+    await Promise.resolve(quills("logout"));
+  } catch {
+    // Best-effort widget session revocation; never block sign-out.
+  }
+}
+
 function useSignOut(idpLogoutUrl?: string | null) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -44,6 +55,7 @@ function useSignOut(idpLogoutUrl?: string | null) {
           await navigate({ to: "/auth/sign-in", replace: true });
         }
 
+        await revokeSupportWidgetSession();
         const result = await authClient.signOut();
         if (result.error) {
           throw new Error(result.error.message);

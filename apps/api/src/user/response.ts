@@ -68,3 +68,20 @@ export const currentUserSchema = z
   .openapi("CurrentUser", {
     description: "The signed-in user's profile.",
   });
+
+export const supportWidgetTokenSchema = z
+  .union([
+    z.object({
+      enabled: z.literal(false),
+    }),
+    z.object({
+      enabled: z.literal(true),
+      workspace: z.string(),
+      instanceUrl: z.string(),
+      ssoToken: z.string(),
+    }),
+  ])
+  .openapi("SupportWidgetToken", {
+    description:
+      "Short-lived signed HS256 JWT identity payload for the embedded Albus support widget.",
+  });
