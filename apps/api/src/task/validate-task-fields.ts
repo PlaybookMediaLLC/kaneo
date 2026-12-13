@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import { columnTable, customFieldDefinitionTable } from "../database/schema";
+import { isStrictIsoDateString } from "../utils/validate-dates";
 
 export function isCustomFieldValueEmpty(
   value: string,
@@ -36,40 +37,12 @@ export function validateCustomFieldValue(
 
   if (type === "boolean") {
     if (!["true", "false"].includes(value)) {
-      return `Custom field "${fieldName}" expects "true" or "false", got "${value}".`;
+      return `Custom field "${fieldName}" expects true or false, got "${value}".`;
     }
   }
 
-  if (type === "date") {
-    const isoMatch =
-      /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}:\d{2}(\.\d{3})?(Z|[+-]\d{2}:\d{2})?)?$/.exec(
-        value,
-      );
-
-    if (!isoMatch) {
-      return `Custom field "${fieldName}" expects a date in YYYY-MM-DD or ISO 8601 format, got "${value}".`;
-    }
-
-    const timestamp = Date.parse(value);
-    if (Number.isNaN(timestamp)) {
-      return `Custom field "${fieldName}" expects a valid ISO 8601 date, got "${value}".`;
-    }
-
-    const year = Number(isoMatch[1]);
-    const month = Number(isoMatch[2]);
-    const day = Number(isoMatch[3]);
-
-    const calendarDate = new Date(0);
-    calendarDate.setUTCFullYear(year, month - 1, day);
-    calendarDate.setUTCHours(0, 0, 0, 0);
-
-    if (
-      calendarDate.getUTCFullYear() !== year ||
-      calendarDate.getUTCMonth() !== month - 1 ||
-      calendarDate.getUTCDate() !== day
-    ) {
-      return `Custom field "${fieldName}" expects a valid ISO 8601 date, got "${value}".`;
-    }
+  if (type === "date" && !isStrictIsoDateString(value)) {
+    return `Custom field "${fieldName}" expects a valid ISO 8601 date, got "${value}".`;
   }
 
   if (type === "dropdown") {
@@ -115,7 +88,7 @@ export function validateCustomFieldValue(
     );
 
     if (invalidValues.length > 0) {
-      return `Custom field "${fieldName}" expects values from: ${parsedOptions.join(", ")}, got invalid value(s): ${invalidValues.join(", ")}.`;
+      return `Invalid option(s) for this custom field "${fieldName}": ${invalidValues.join(", ")}. Expected values from: ${parsedOptions.join(", ")}.`;
     }
   }
 

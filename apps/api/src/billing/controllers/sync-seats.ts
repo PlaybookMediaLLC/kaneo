@@ -4,6 +4,7 @@ import { workspaceBillingTable } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { isBillingEnabled } from "../config";
 import { updateSubscriptionSeats } from "../creem-client";
+import { isSeatSyncEligible } from "../subscription-state";
 import { countWorkspaceSeats } from "./billable-seats";
 
 export async function syncWorkspaceSeats(
@@ -20,10 +21,9 @@ export async function syncWorkspaceSeats(
     .where(eq(workspaceBillingTable.workspaceId, workspaceId));
 
   if (
+    !isSeatSyncEligible(billing) ||
     !billing?.creemSubscriptionId ||
-    !billing.creemProductId ||
-    billing.plan !== "team" ||
-    (billing.status !== "active" && billing.status !== "trialing")
+    !billing.creemProductId
   ) {
     return;
   }

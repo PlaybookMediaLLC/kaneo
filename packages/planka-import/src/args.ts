@@ -32,7 +32,7 @@ const STRING_FLAGS: Record<string, keyof ParsedArgs> = {
   "--report": "report",
 };
 
-const BOOLEAN_FLAGS: Record<string, keyof ParsedArgs> = {
+const BOOLEAN_FLAGS = {
   "--all": "all",
   "--dry-run": "dryRun",
   "--skip-comments": "skipComments",
@@ -42,7 +42,16 @@ const BOOLEAN_FLAGS: Record<string, keyof ParsedArgs> = {
   "-h": "help",
   "--version": "version",
   "-v": "version",
-};
+} as const;
+
+function isKnownFlag(value: string) {
+  const flag = value.split("=", 1)[0] ?? "";
+  return (
+    flag === "--project" ||
+    Object.hasOwn(BOOLEAN_FLAGS, flag) ||
+    Object.hasOwn(STRING_FLAGS, flag)
+  );
+}
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const parsed: ParsedArgs = {
@@ -61,43 +70,40 @@ export function parseArgs(argv: string[]): ParsedArgs {
     const flag = equals === -1 ? raw : raw.slice(0, equals);
     const inlineValue = equals === -1 ? undefined : raw.slice(equals + 1);
 
-    if (flag in BOOLEAN_FLAGS) {
-      const key = BOOLEAN_FLAGS[flag] as
-        | "all"
-        | "dryRun"
-        | "skipComments"
-        | "yes"
-        | "help"
-        | "version";
+    if (Object.hasOwn(BOOLEAN_FLAGS, flag)) {
+      const key = BOOLEAN_FLAGS[flag as keyof typeof BOOLEAN_FLAGS];
       parsed[key] = true;
       continue;
     }
 
+    if (flag !== "--project" && !Object.hasOwn(STRING_FLAGS, flag)) {
+      throw new Error(`Unknown option: ${flag}`);
+    }
+
+    const value = inlineValue ?? argv[++index];
+    if (
+      value === undefined ||
+      (inlineValue === undefined && isKnownFlag(value))
+    ) {
+      throw new Error(`${flag} requires a value`);
+    }
+
     if (flag === "--project") {
-      const value = inlineValue ?? argv[++index];
-      if (value === undefined) throw new Error("--project requires a value");
       parsed.projects.push(value);
       continue;
     }
 
-    if (flag in STRING_FLAGS) {
-      const value = inlineValue ?? argv[++index];
-      if (value === undefined) throw new Error(`${flag} requires a value`);
-      const key = STRING_FLAGS[flag] as Exclude<
-        keyof ParsedArgs,
-        | "projects"
-        | "all"
-        | "dryRun"
-        | "skipComments"
-        | "yes"
-        | "help"
-        | "version"
-      >;
-      parsed[key] = value;
-      continue;
-    }
-
-    throw new Error(`Unknown option: ${flag}`);
+    const key = STRING_FLAGS[flag] as Exclude<
+      keyof ParsedArgs,
+      | "projects"
+      | "all"
+      | "dryRun"
+      | "skipComments"
+      | "yes"
+      | "help"
+      | "version"
+    >;
+    parsed[key] = value;
   }
 
   return parsed;

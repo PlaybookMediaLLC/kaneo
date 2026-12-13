@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { nodeProfilingIntegration } from "@sentry/profiling-node";
 import { readAppVersion } from "./app-version";
+import { initOtel } from "./otel";
 import { isSensitiveOutboundRequest } from "./utils/sensitive-outbound";
 
 function parseSampleRate(value: string | undefined) {
@@ -14,9 +15,14 @@ const profilesSampleRate = parseSampleRate(
   process.env.SENTRY_PROFILES_SAMPLE_RATE,
 );
 
+// Bootstrap OpenTelemetry (traces, metrics, logs -> Axiom OTLP) before app
+// modules load so auto-instrumentations (http, undici, pg, ioredis) attach.
+initOtel();
+
 if (process.env.SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
+    enableOpenTelemetrySetup: false,
     environment:
       process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV ?? "production",
     release: process.env.SENTRY_RELEASE ?? readAppVersion() ?? undefined,

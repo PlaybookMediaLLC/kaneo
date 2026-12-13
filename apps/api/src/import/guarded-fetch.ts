@@ -51,7 +51,9 @@ function keepsCredentials(from: URL, to: URL) {
     from.origin === to.origin ||
     (from.protocol === "http:" &&
       to.protocol === "https:" &&
-      from.hostname === to.hostname)
+      from.hostname === to.hostname &&
+      from.port === "" &&
+      to.port === "")
   );
 }
 

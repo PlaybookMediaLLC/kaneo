@@ -25,6 +25,11 @@ const FAST_STEPS = [
 ];
 
 const PR_EXTRA_STEPS = [
+  {
+    name: "Golden path & formal verification",
+    cmd: "pnpm",
+    args: ["verify:golden-paths"],
+  },
   { name: "Locale i18n parity", cmd: "pnpm", args: ["i18n:check"] },
   { name: "OpenAPI contract parity", cmd: "pnpm", args: ["openapi:check"] },
   { name: "Branding checks", cmd: "pnpm", args: ["branding:check"] },
@@ -32,8 +37,9 @@ const PR_EXTRA_STEPS = [
     name: "Monorepo typecheck",
     cmd: "pnpm",
     args: ["exec", "vp", "run", "-r", "--concurrency-limit", "1", "typecheck"],
-    env: { GOMEMLIMIT: "12GiB" },
+    env: { GOMEMLIMIT: "24GiB" },
   },
+  { name: "Monorepo unit tests", cmd: "pnpm", args: ["test"] },
   {
     name: "Dependency security regressions",
     cmd: "pnpm",

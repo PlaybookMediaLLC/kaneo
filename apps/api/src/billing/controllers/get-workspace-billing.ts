@@ -9,16 +9,11 @@ import {
   workspaceUserTable,
 } from "../../database/schema";
 import { foundingCutoff, isBillingEnabled, trialDays } from "../config";
+import {
+  ACTIVE_ENTITLEMENT_STATUSES,
+  PAID_THROUGH_PERIOD_STATUSES,
+} from "../subscription-state";
 import { hashTrialEmail } from "../trial-identity";
-
-const ACTIVE_STATUSES = new Set([
-  "active",
-  "trialing",
-  "past_due",
-  "scheduled_cancel",
-]);
-
-const PAID_THROUGH_PERIOD_STATUSES = new Set(["canceled"]);
 
 export async function resolveTrialEndsAt(
   workspaceId: string,
@@ -145,7 +140,7 @@ export function computeEntitlement(
   if (billing.foundingFree) {
     return { active: true, reason: "founding_free" as const };
   }
-  if (billing.status && ACTIVE_STATUSES.has(billing.status)) {
+  if (billing.status && ACTIVE_ENTITLEMENT_STATUSES.has(billing.status)) {
     return { active: true, reason: "subscription" as const };
   }
   if (

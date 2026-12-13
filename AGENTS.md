@@ -92,3 +92,70 @@ Every implementation thread, across every model, MUST automatically execute the 
 - **Feedback loop and enforcement**: When a reviewer submits comments or video frame annotations, inspect every marked frame/comment, convert feedback into concrete acceptance criteria, implement fixes, repeat applicable independent review, tests, and narrated recording against the new commit, and explicitly report which comments are addressed vs. outstanding. Missing, failed, incomplete, or stale evidence blocks readiness for review (`pr-video-evidence` GitHub check). If the pipeline fails, report the exact blocker and leave the pull request as a draft. Never fabricate verification evidence, bypass repository quality gates, or merge without explicit user authorization.
 
 Keep comments for constraints and surprising decisions. Update this guide only when a recurring failure shows that an agent needs a durable rule.
+
+## Mandatory Golden Path Protection and Regression Verification
+
+Work on this repository is not complete until the affected golden paths, business invariants, formal specifications, architectural laws, and verification integrity checks have been executed and passed with concrete evidence.
+
+- **Sources of truth**:
+  - Golden path registry: [`verification/golden-paths.json`](verification/golden-paths.json)
+  - Business invariant registry: [`verification/invariants.json`](verification/invariants.json)
+  - Formal behavioral specs & mapping: [`verification/formal/`](verification/formal/) and [`verification/spec-map.json`](verification/spec-map.json)
+  - Incident regression registry & workflow: [`verification/incidents.json`](verification/incidents.json) and [`docs/verification/incident-regression-workflow.md`](docs/verification/incident-regression-workflow.md)
+  - Core architectural ADRs: [`docs/adr/README.md`](docs/adr/README.md) (`ADR-001`..`ADR-009`)
+  - Quality posture dashboard: [`docs/verification/quality-dashboard.md`](docs/verification/quality-dashboard.md)
+- **Verification commands**:
+  - Determine change impact and verification tier: `pnpm verify:impact`
+  - Run the full golden-path protection gate: `pnpm verify:golden-paths` (runs `verify:registries`, `verify:formal`, `verify:arch`, `verify:integrity`, `verify:impact`, `verify:dashboard`)
+  - Run mutation testing on critical logic: `pnpm verify:mutation`
+  - Run verification infrastructure unit tests: `pnpm verify:test`
+- **Introducing new functionality**: Identify the canonical owner, register new critical paths or mounted route families in `verification/golden-paths.json`, declare dependencies and applicable invariants in `verification/invariants.json`, add positive, negative, boundary, failure, and authorization tests, and confirm `pnpm verify:golden-paths` passes.
+- **Addressing a regression**: Follow the 9-step loop in `docs/verification/incident-regression-workflow.md` — reproduce, add a failing regression test first, fix the root cause and class of defect across sibling modules, register the incident in `verification/incidents.json`, and link it to the affected golden paths and invariants.
+- **Resolving an architectural violation**: Read the cited `ADR-*` in `docs/adr/`, move callers onto the canonical owner or respect the module boundary, and never silence enforcement; intentional architectural changes require an explicit ADR update reviewed via `.github/CODEOWNERS`.
+- **Protected verification files**: `.github/CODEOWNERS`, `.github/workflows/`, `scripts/guardrails/`, `scripts/verification/`, `verification/`, `docs/adr/`, `apps/api/drizzle/`, `AGENTS.md`, `apps/api/AGENTS.md`, and `apps/mobile/AGENTS.md` are integrity-checked against unauthorized weakening by `pnpm verify:integrity`.
+
+### Mandatory pre-implementation workflow
+
+Before modifying application code, every coding agent must:
+
+1. Read this `AGENTS.md` and applicable directory-specific instructions (`apps/api/AGENTS.md`, `apps/mobile/AGENTS.md`).
+2. Consult `verification/golden-paths.json` and run `pnpm verify:impact` to identify directly and transitively affected golden paths.
+3. Read the applicable ADRs in `docs/adr/` for the touched modules.
+4. Identify every business invariant in `verification/invariants.json` that must remain true.
+5. Inspect the associated formal specifications in `verification/spec-map.json` and existing regression tests in `tests/verification/` and `tests/api-integration/`.
+6. Determine the required verification tier and whether the change introduces a new golden path or modifies an existing one.
+
+### Mandatory implementation requirements
+
+During implementation, every coding agent must:
+
+- Preserve all registered business invariants at the strongest appropriate layer (domain, middleware, database constraints, and transactions).
+- Use canonical implementations rather than duplicating business logic, authorization, validation, secret resolution, or SSRF/HMAC checks (`ADR-001`).
+- Maintain module and schema boundaries (`ADR-002`, `ADR-005`).
+- Update formal specifications and conformance tests in `verification/formal/` and `tests/verification/spec-conformance.test.ts` whenever protected state-machine behavior intentionally changes.
+- Add permanent regression tests for discovered defects and positive, negative, boundary, concurrency, and failure-case tests for new behavior.
+- Register newly introduced critical paths and route families in `verification/golden-paths.json`.
+- Investigate and fix the root cause of every verification failure rather than weakening checks.
+
+### Mandatory post-implementation workflow
+
+Before declaring any task complete, every coding agent must:
+
+1. Run `pnpm verify:impact` to determine all affected golden paths, invariants, specs, and tests.
+2. Run `pnpm verify:golden-paths`, `pnpm guardrails`, and all impacted unit, property, integration, contract, and E2E tests.
+3. Verify architectural enforcement (`pnpm verify:arch`) and verification integrity (`pnpm verify:integrity`) pass with zero violations.
+4. Confirm existing protected behavior remains intact and new behavior has meaningful positive and negative assertions.
+5. Inspect the final `git diff` for unintended changes and confirm no verification mechanism, budget, baseline, test, or `AGENTS.md` rule was weakened.
+6. Provide execution evidence (commands run, pass/fail counts, formal states explored, mutation scores when applicable) and explicitly disclose any tests that could not be executed or guarantees that remain unverified.
+
+### Prohibited agent behavior
+
+Agents must not:
+
+- Skip required verification, disable failing tests, commit `.only`/`.skip`/`.todo`/`skipIf(true)`, or remove assertions to make CI pass.
+- Replace meaningful behavioral assertions with superficial smoke checks or blindly update snapshots to suppress regressions.
+- Relax `scripts/guardrails/budgets.json`, expand `scripts/guardrails/baseline.json`, lower `verification/mutation-config.json` thresholds, or remove entries from `verification/*.json`.
+- Disable lint or architectural rules, add bypass flags, modify CI workflows to exclude impacted checks, or alter verification scripts to circumvent failures.
+- Remove, shorten, or alter pre-existing `AGENTS.md` instructions or weaken this verification section.
+- Claim verification succeeded without actual execution evidence.
+

@@ -6,6 +6,8 @@ type Reason = (email: string, instance?: string) => string;
 export const signInReason: Record<EmailLocale, Reason> = {
   en: (email, instance = brandText("Kaneo")) =>
     `Sent to ${email} because someone asked to sign in to ${instance}.`,
+  da: (email, instance = brandText("Kaneo")) =>
+    `Sendt til ${email}, fordi nogen bad om at logge ind på ${instance}.`,
   de: (email, instance = brandText("Kaneo")) =>
     `Gesendet an ${email}, weil jemand eine Anmeldung bei ${instance} angefordert hat.`,
   vi: (email, instance = brandText("Kaneo")) =>
@@ -19,6 +21,8 @@ export const signInReason: Record<EmailLocale, Reason> = {
 export const signUpReason: Record<EmailLocale, Reason> = {
   en: (email, instance = brandText("Kaneo")) =>
     `Sent to ${email} because someone created an account on ${instance} with this address.`,
+  da: (email, instance = brandText("Kaneo")) =>
+    `Sendt til ${email}, fordi nogen oprettede en konto på ${instance} med denne adresse.`,
   de: (email, instance = brandText("Kaneo")) =>
     `Gesendet an ${email}, weil jemand mit dieser Adresse ein Konto bei ${instance} erstellt hat.`,
   vi: (email, instance = brandText("Kaneo")) =>
@@ -32,6 +36,8 @@ export const signUpReason: Record<EmailLocale, Reason> = {
 export const passwordResetReason: Record<EmailLocale, Reason> = {
   en: (email, instance = brandText("Kaneo")) =>
     `Sent to ${email} because someone asked to reset the password on ${instance}.`,
+  da: (email, instance = brandText("Kaneo")) =>
+    `Sendt til ${email}, fordi nogen bad om at nulstille adgangskoden på ${instance}.`,
   de: (email, instance = brandText("Kaneo")) =>
     `Gesendet an ${email}, weil jemand bei ${instance} das Zurücksetzen des Passworts angefordert hat.`,
   vi: (email, instance = brandText("Kaneo")) =>
@@ -45,6 +51,8 @@ export const passwordResetReason: Record<EmailLocale, Reason> = {
 export const administratorReason: Record<EmailLocale, Reason> = {
   en: (email, instance = brandText("Kaneo")) =>
     `Sent to ${email} because an administrator of ${instance}${brandText(" asked Kaneo to send it.")}`,
+  da: (email, instance = brandText("Kaneo")) =>
+    `Sendt til ${email}, fordi en administrator af ${instance}${brandText(" bad Kaneo om at sende den.")}`,
   de: (email, instance = brandText("Kaneo")) =>
     `Gesendet an ${email}, weil eine Administratorin oder ein Administrator von ${instance} diese E-Mail angefordert hat.`,
   vi: (email, instance = brandText("Kaneo")) =>

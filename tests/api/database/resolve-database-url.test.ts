@@ -177,4 +177,20 @@ describe("resolve-database-url", () => {
       "DATABASE_POOL_MAX must be an integer of at least 2",
     );
   });
+
+  it("fails closed in NODE_ENV=production when neither DATABASE_URL nor POSTGRES_* is set", () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      expect(() => resolveDatabaseConfig()).toThrow(
+        "DATABASE_URL (or POSTGRES_* variables) must be configured when NODE_ENV=production",
+      );
+    } finally {
+      if (prevNodeEnv === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = prevNodeEnv;
+      }
+    }
+  });
 });

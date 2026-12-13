@@ -1,10 +1,14 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import db from "../../database";
 import {
   billingEventTable,
   workspaceBillingTable,
 } from "../../database/schema";
 import { planForProductId } from "../config";
+import {
+  CHECKOUT_BLOCKING_STATUSES,
+  SEAT_SYNC_STATUSES,
+} from "../subscription-state";
 
 type WebhookObject = {
   id?: string;
@@ -53,6 +57,9 @@ const SUBSCRIPTION_EVENT_STATUS: Record<string, string> = {
   "subscription.paused": "paused",
 };
 
+const TERMINAL_RESUBSCRIBABLE_STATUSES: string[] = ["canceled", "expired"];
+const BLOCKING_STATUS_LIST = [...CHECKOUT_BLOCKING_STATUSES];
+
 export function buildSubscriptionUpdates(event: BillingWebhookEvent) {
   const object = event.data;
   const productId = object.product?.id;
@@ -92,68 +99,143 @@ export function buildSubscriptionUpdates(event: BillingWebhookEvent) {
   return updates;
 }
 
-async function applyEvent(event: BillingWebhookEvent, tx: DbOrTx) {
+function buildCheckoutOverwriteCondition(subscriptionId: string | null) {
+  const nonBlockingConditions = [
+    isNull(workspaceBillingTable.creemSubscriptionId),
+    isNull(workspaceBillingTable.status),
+    notInArray(workspaceBillingTable.status, BLOCKING_STATUS_LIST),
+  ];
+  return subscriptionId
+    ? or(
+        eq(workspaceBillingTable.creemSubscriptionId, subscriptionId),
+        ...nonBlockingConditions,
+      )
+    : or(...nonBlockingConditions);
+}
+
+async function applyCheckoutCompleted(object: WebhookObject, tx: DbOrTx) {
+  const workspaceId =
+    object.metadata?.workspaceId ?? object.subscription?.metadata?.workspaceId;
+  if (!workspaceId) {
+    console.error("billing: checkout.completed without workspaceId");
+    return { processed: false, duplicate: false };
+  }
+
+  const productId = object.product?.id ?? object.subscription?.product?.id;
+  const mapped = productId ? planForProductId(productId) : null;
+  const subscriptionId = object.subscription?.id ?? null;
+
+  await tx
+    .update(workspaceBillingTable)
+    .set({
+      creemCustomerId:
+        object.customer?.id ?? object.subscription?.customer?.id ?? null,
+      creemSubscriptionId: subscriptionId,
+      creemProductId: productId ?? null,
+      plan: mapped?.plan ?? null,
+      billingInterval: mapped?.interval ?? null,
+      status: object.subscription?.status ?? "active",
+    })
+    .where(
+      and(
+        eq(workspaceBillingTable.workspaceId, workspaceId),
+        buildCheckoutOverwriteCondition(subscriptionId),
+      ),
+    );
+  return { processed: true, duplicate: false };
+}
+
+function buildDirectSubscriptionMatch(
+  subscriptionId: string,
+  canActivateResubscription: boolean,
+) {
+  if (!canActivateResubscription) {
+    return eq(workspaceBillingTable.creemSubscriptionId, subscriptionId);
+  }
+  // A delayed `subscription.paid`/`active` webhook for an already canceled/expired
+  // subscription must not resurrect that terminal subscription back to active.
+  return and(
+    eq(workspaceBillingTable.creemSubscriptionId, subscriptionId),
+    or(
+      isNull(workspaceBillingTable.status),
+      notInArray(
+        workspaceBillingTable.status,
+        TERMINAL_RESUBSCRIBABLE_STATUSES,
+      ),
+    ),
+  );
+}
+
+function buildFallbackSubscriptionMatch(
+  subscriptionId: string,
+  canActivateResubscription: boolean,
+) {
+  if (!canActivateResubscription) {
+    return or(
+      isNull(workspaceBillingTable.creemSubscriptionId),
+      eq(workspaceBillingTable.creemSubscriptionId, subscriptionId),
+    );
+  }
+  return or(
+    isNull(workspaceBillingTable.creemSubscriptionId),
+    and(
+      ne(workspaceBillingTable.creemSubscriptionId, subscriptionId),
+      inArray(workspaceBillingTable.status, TERMINAL_RESUBSCRIBABLE_STATUSES),
+    ),
+  );
+}
+
+async function applySubscriptionEvent(event: BillingWebhookEvent, tx: DbOrTx) {
   const object = event.data;
+  const subscriptionId = object.id;
+  if (!subscriptionId) {
+    return { processed: false, duplicate: false };
+  }
 
-  if (event.type === "checkout.completed") {
-    const workspaceId =
-      object.metadata?.workspaceId ??
-      object.subscription?.metadata?.workspaceId;
-    if (!workspaceId) {
-      console.error("billing: checkout.completed without workspaceId");
-      return { processed: false, duplicate: false };
-    }
+  const updates = buildSubscriptionUpdates(event);
+  const canActivateResubscription = (
+    SEAT_SYNC_STATUSES as readonly string[]
+  ).includes(updates.status ?? "");
 
-    const productId = object.product?.id ?? object.subscription?.product?.id;
-    const mapped = productId ? planForProductId(productId) : null;
+  const updated = await tx
+    .update(workspaceBillingTable)
+    .set(updates)
+    .where(
+      buildDirectSubscriptionMatch(subscriptionId, canActivateResubscription),
+    )
+    .returning({ id: workspaceBillingTable.id });
 
+  if (updated.length === 0 && object.metadata?.workspaceId) {
     await tx
       .update(workspaceBillingTable)
-      .set({
-        creemCustomerId:
-          object.customer?.id ?? object.subscription?.customer?.id ?? null,
-        creemSubscriptionId: object.subscription?.id ?? null,
-        creemProductId: productId ?? null,
-        plan: mapped?.plan ?? null,
-        billingInterval: mapped?.interval ?? null,
-        status: object.subscription?.status ?? "active",
-      })
-      .where(eq(workspaceBillingTable.workspaceId, workspaceId));
-    return { processed: true, duplicate: false };
-  }
-
-  if (event.type.startsWith("subscription.")) {
-    const subscriptionId = object.id;
-    if (!subscriptionId) {
-      return { processed: false, duplicate: false };
-    }
-
-    const updates = buildSubscriptionUpdates(event);
-
-    const updated = await tx
-      .update(workspaceBillingTable)
-      .set(updates)
-      .where(eq(workspaceBillingTable.creemSubscriptionId, subscriptionId))
-      .returning({ id: workspaceBillingTable.id });
-
-    if (updated.length === 0 && object.metadata?.workspaceId) {
-      await tx
-        .update(workspaceBillingTable)
-        .set({ ...updates, creemSubscriptionId: subscriptionId })
-        .where(
+      .set({ ...updates, creemSubscriptionId: subscriptionId })
+      .where(
+        and(
           eq(workspaceBillingTable.workspaceId, object.metadata.workspaceId),
-        );
-    }
-    return { processed: true, duplicate: false };
+          buildFallbackSubscriptionMatch(
+            subscriptionId,
+            canActivateResubscription,
+          ),
+        ),
+      );
   }
+  return { processed: true, duplicate: false };
+}
 
+async function applyEvent(event: BillingWebhookEvent, tx: DbOrTx) {
+  if (event.type === "checkout.completed") {
+    return applyCheckoutCompleted(event.data, tx);
+  }
+  if (event.type.startsWith("subscription.")) {
+    return applySubscriptionEvent(event, tx);
+  }
   return { processed: true, duplicate: false };
 }
 
 async function handleWebhook(event: BillingWebhookEvent) {
   const eventId = event.id;
   if (!eventId) {
-    return applyEvent(event, db);
+    return db.transaction((tx) => applyEvent(event, tx));
   }
 
   // A claim that outlives a failed apply makes the retry look like a duplicate.

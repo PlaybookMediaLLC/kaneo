@@ -76,9 +76,17 @@
 		},
 		{
 			"name": "Cron: missed check-in (any)",
-			"description": "A monitored cron job missed its check-in (or reported an error). Covers all 4 crons created by Sentry.captureCheckIn in apps/api/src/scheduler/index.ts.",
+			"description": "A monitored cron job missed its check-in (or reported an error). Covers all 12 crons created by Sentry.captureCheckIn in apps/api/src/scheduler/index.ts.",
 			"kind": "metric",
 			"detector_slugs": [
+				"quills-jobs",
+				"quills-retention",
+				"quills-page-view-partitions",
+				"tangled-branch-reconciliation",
+				"deferred-issue-edits",
+				"deferred-label-fields",
+				"storage-cleanup",
+				"draft-upload-cleanup",
 				"due-date-reminders",
 				"project-webhook-reminders",
 				"seat-reconciliation",

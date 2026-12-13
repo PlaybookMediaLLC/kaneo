@@ -10,6 +10,7 @@ import { uploadAvatarBody } from "../user/schema";
 import { boundedRequestBody } from "../utils/bounded-request-body";
 import { requireInstancePermission } from "./roles/require-instance-permission";
 import { requireManageableUser } from "./roles/require-manageable-user";
+import { requireTrustedAdminOrigin } from "./roles/require-trusted-admin-origin";
 import { requireUserSession } from "../utils/require-user-session";
 import { adminAuditRequest } from "./audit/admin-audit-request";
 import createUser from "./controllers/create-user";
@@ -83,9 +84,10 @@ const sendPasswordResetRoute = createRoute({
   path: "/{userId}/password-reset-email",
   tags: ["Admin"],
   summary: "Email a password reset link",
-  description: `Emails the user a single-use link to choose a new password, valid for the regular password reset lifetime. The link is never returned to the administrator, and the current password keeps working until it is changed. Records \`user.password_reset_sent\` in the audit log. Requires the \`users:credentials\` instance permission; API keys are rejected. ${manageableUser}`,
+  description: `Emails the user a single-use link to choose a new password, valid for the regular password reset lifetime. The link is never returned to the administrator, and the current password keeps working until it is changed. Records \`user.password_reset_sent\` in the audit log. Requires the \`users:credentials\` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
+    requireTrustedAdminOrigin,
     requireInstancePermission("users:credentials"),
     requireManageableUser,
   ] as const,
@@ -107,9 +109,10 @@ const sendVerificationRoute = createRoute({
   path: "/{userId}/verification-email",
   tags: ["Admin"],
   summary: "Email a verification link",
-  description: `Emails the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Records \`user.verification_sent\` in the audit log. Requires the \`users:credentials\` instance permission; API keys are rejected. ${manageableUser}`,
+  description: `Emails the user a link, valid for 24 hours, that confirms their email address. The link is never returned to the administrator. Records \`user.verification_sent\` in the audit log. Requires the \`users:credentials\` instance permission. Cookie-authenticated requests require a trusted origin. API keys are rejected. ${manageableUser}`,
   middleware: [
     requireUserSession,
+    requireTrustedAdminOrigin,
     requireInstancePermission("users:credentials"),
     requireManageableUser,
   ] as const,

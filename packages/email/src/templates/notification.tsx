@@ -57,6 +57,20 @@ const messages = {
       low: "Low priority",
     },
   },
+  da: {
+    preview: brandText("Du har en ny notifikation fra Kaneo"),
+    subtitle: "En notifikation matchede dine leveringsindstillinger.",
+    footer: brandText("Notifikation fra Kaneo"),
+    actionLabel: brandText("Åbn i Kaneo"),
+    openTask: "Åbn opgave",
+    manage: "Administrér notifikationer",
+    priority: {
+      urgent: "Haster",
+      high: "Høj prioritet",
+      medium: "Mellem prioritet",
+      low: "Lav prioritet",
+    },
+  },
   de: {
     preview: brandText("Du hast eine neue Kaneo-Benachrichtigung"),
     subtitle:

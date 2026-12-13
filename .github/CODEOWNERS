@@ -1,0 +1,37 @@
+# Code Ownership for Verification Integrity, Architecture, Migrations & Agent Contracts
+#
+# Protected surfaces below require explicit review from core maintainers before merge.
+#
+# IMPORTANT LIMITATION (Repository-Host Governance):
+# A `.github/CODEOWNERS` file alone is advisory until GitHub repository branch protection
+# (or Rulesets) for `main` and `staging` is configured with:
+#   1. "Require a pull request before merging" + "Require review from Code Owners"
+#   2. "Require status checks to pass before merging" (CI quality, guardrails, verification, quills-database)
+#   3. "Do not allow bypassing the above settings" (enforced for repository administrators)
+#   4. "Dismiss stale pull request approvals when new commits are pushed"
+# Files inside git cannot stop a repository administrator from disabling branch protection
+# or force-pushing; those controls MUST be enforced and audited in GitHub org/repo settings.
+
+# CI / CD & security workflows
+/.github/workflows/           @PlaybookMediaLLC/maintainers
+/.github/CODEOWNERS           @PlaybookMediaLLC/maintainers
+
+# Static guardrails, budgets, ratchet baseline & migration checkers
+/scripts/guardrails/          @PlaybookMediaLLC/maintainers
+
+# Formal verification engines, architecture checks, integrity & mutation gates
+/scripts/verification/        @PlaybookMediaLLC/maintainers
+
+# Canonical golden-path, invariant, incident, spec-map & formal model registries
+/verification/                @PlaybookMediaLLC/maintainers
+
+# Architectural Decision Records
+/docs/adr/                    @PlaybookMediaLLC/maintainers
+
+# Database migration lineages (Kaneo `public` and Quills `quills`)
+/apps/api/drizzle/            @PlaybookMediaLLC/maintainers
+
+# Agent governance contracts
+/AGENTS.md                    @PlaybookMediaLLC/maintainers
+/apps/api/AGENTS.md           @PlaybookMediaLLC/maintainers
+/apps/mobile/AGENTS.md        @PlaybookMediaLLC/maintainers

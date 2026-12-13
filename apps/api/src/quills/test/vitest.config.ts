@@ -9,7 +9,11 @@ export default defineConfig({
   root: fileURLToPath(new URL("../../..", import.meta.url)),
   test: {
     environment: "node",
-    include: ["src/database/quills/**/*.test.ts", "src/quills/**/*.test.ts"],
+    include: [
+      "src/database/quills/**/*.test.ts",
+      "src/quills/**/*.test.ts",
+      "src/utils/unified-identity-rbac.test.ts",
+    ],
     globalSetup: ["src/quills/test/global-setup.ts"],
     setupFiles: ["src/quills/test/worker-database.ts"],
     sequence: { shuffle: { files: true, tests: false } },

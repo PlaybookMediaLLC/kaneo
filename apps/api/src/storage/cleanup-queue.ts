@@ -9,6 +9,7 @@ import {
   projectTable,
   storageCleanupTable,
 } from "../database/schema";
+import { deleteLocalObject, getStorageDriver } from "./local-driver";
 import { deleteS3Object, isQuillsObjectKey, quillsStorageConfig } from "./s3";
 
 export async function queueStorageCleanup(
@@ -76,10 +77,14 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
         return;
       }
       try {
-        // A feedback-app key lives in its own bucket when QUILLS_STORAGE_BUCKET is set.
-        await (isQuillsObjectKey(item.objectKey)
-          ? deleteS3Object(item.objectKey, quillsStorageConfig())
-          : deleteS3Object(item.objectKey));
+        if (getStorageDriver() === "local") {
+          await deleteLocalObject(item.objectKey);
+        } else {
+          // A feedback-app key lives in its own bucket when QUILLS_STORAGE_BUCKET is set.
+          await (isQuillsObjectKey(item.objectKey)
+            ? deleteS3Object(item.objectKey, quillsStorageConfig())
+            : deleteS3Object(item.objectKey));
+        }
         await tx
           .delete(storageCleanupTable)
           .where(eq(storageCleanupTable.objectKey, item.objectKey));

@@ -41,7 +41,7 @@ async function deleteUser(
   );
   await db.transaction(async (tx) => {
     // The advisory lock serializes role removals before account cleanup.
-    const otherAdminRemains = await hasOtherInstanceAdmin(tx);
+    const otherAdminRemains = await hasOtherInstanceAdmin(tx, userId);
     const [target] = await tx
       .select({
         name: userTable.name,

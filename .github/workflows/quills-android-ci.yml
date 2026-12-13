@@ -1,0 +1,40 @@
+name: Kotlin / Android SDK CI
+
+on:
+  pull_request:
+    paths:
+      - "packages/quills-android/**"
+      - ".github/workflows/quills-android-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/quills-android/**"
+      - ".github/workflows/quills-android-ci.yml"
+
+concurrency:
+  group: quills-android-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin-test:
+    name: Build & test QuillsKit (Kotlin JVM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Run Gradle build and unit tests
+        working-directory: packages/quills-android
+        run: gradle --no-daemon :quills-kit:check

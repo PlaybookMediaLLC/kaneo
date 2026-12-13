@@ -7,6 +7,7 @@ import {
   productIdFor,
 } from "../config";
 import { createCheckoutSession } from "../creem-client";
+import { blocksNewCheckout } from "../subscription-state";
 import { countWorkspaceSeats } from "./billable-seats";
 import { getOrCreateWorkspaceBilling } from "./get-workspace-billing";
 
@@ -31,7 +32,7 @@ async function createCheckout({
   }
 
   const billing = await getOrCreateWorkspaceBilling(workspaceId);
-  if (billing.status === "active") {
+  if (blocksNewCheckout(billing)) {
     throw new HTTPException(400, {
       message: "Workspace already has an active subscription",
     });

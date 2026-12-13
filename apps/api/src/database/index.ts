@@ -1,6 +1,10 @@
+import { metrics } from "@opentelemetry/api";
+import * as Sentry from "@sentry/node";
+import { emitOtelLog } from "../otel";
+import { classifyApiError } from "../otel-errors";
 import { config } from "dotenv-mono";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 import {
   accountTableRelations,
   activityTableRelations,
@@ -34,6 +38,7 @@ import {
   workspaceTableRelations,
   workspaceUserTableRelations,
 } from "./relations";
+import { resolveDatabasePoolTimeouts } from "./pool-config";
 import { resolveDatabaseConfig } from "./resolve-database-url";
 import {
   dataMigrationTable,
@@ -195,17 +200,66 @@ type DatabaseInstance = ReturnType<typeof drizzle<typeof schema>>;
 let pool: Pool | undefined;
 let dbInstance: DatabaseInstance | undefined;
 
+function registerDatabasePoolTelemetry(activePool: Pool): void {
+  const meter = metrics.getMeter("albus-api");
+  meter
+    .createObservableGauge("albus.db.pool.total", {
+      description: "Total clients currently open in the PostgreSQL pool",
+    })
+    .addCallback((obs) => obs.observe(activePool.totalCount));
+  meter
+    .createObservableGauge("albus.db.pool.idle", {
+      description: "Idle clients in the PostgreSQL pool",
+    })
+    .addCallback((obs) => obs.observe(activePool.idleCount));
+  meter
+    .createObservableGauge("albus.db.pool.waiting", {
+      description: "Queued callers waiting for a PostgreSQL pool client",
+    })
+    .addCallback((obs) => obs.observe(activePool.waitingCount));
+
+  // Prevent unhandled 'error' events on idle pool clients from crashing the process.
+  activePool.on("error", (error) => {
+    const classified = classifyApiError(error);
+    emitOtelLog("error", "db.pool.idle_error", {
+      error_type: classified.errorType,
+      error_category: classified.errorCategory,
+      pg_code: classified.pgCode,
+      retryable: classified.retryable,
+    });
+    console.error("Unexpected PostgreSQL pool error on idle client:", error);
+    Sentry.captureException(error);
+  });
+}
+
 export function getDatabasePool(): Pool {
   if (!pool) {
     const config = resolveDatabaseConfig();
-    pool = new Pool({
+    const isMigrateMode = process.argv.includes("--migrate");
+    const timeouts = resolveDatabasePoolTimeouts();
+    const poolConfig: PoolConfig = {
       connectionString: config.connectionString,
       // Fail fast when Railway's internal network is slow rather than hanging
       // indefinitely and blocking every API request.
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
       max: config.poolMax,
-    });
+    };
+    if (!isMigrateMode) {
+      if (timeouts.statementTimeoutMs > 0) {
+        poolConfig.statement_timeout = timeouts.statementTimeoutMs;
+      }
+      if (timeouts.lockTimeoutMs > 0) {
+        poolConfig.lock_timeout = timeouts.lockTimeoutMs;
+      }
+      if (timeouts.idleInTransactionSessionTimeoutMs > 0) {
+        poolConfig.idle_in_transaction_session_timeout =
+          timeouts.idleInTransactionSessionTimeoutMs;
+      }
+    }
+
+    pool = new Pool(poolConfig);
+    registerDatabasePoolTelemetry(pool);
   }
 
   return pool;

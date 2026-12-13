@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { instanceProviderConfigTable } from "../../database/schema";
+import { resolveRuntimeSecret } from "../../utils/auth-secret";
 
 export type SmtpProviderSettings = {
   host: string;
@@ -28,10 +29,7 @@ export type OidcProviderSettings = {
 };
 
 function deriveSealKey(): Buffer {
-  const secret =
-    process.env.AUTH_SECRET ||
-    process.env.BETTER_AUTH_SECRET ||
-    "kaneo-dev-fallback-secret-change-me";
+  const secret = resolveRuntimeSecret();
   return createHash("sha256")
     .update(`kaneo:instance_provider_config:v1:${secret}`)
     .digest();

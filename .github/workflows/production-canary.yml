@@ -1,0 +1,80 @@
+name: Production Synthetic Canary
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Optional override URL (defaults to PRODUCTION_URL or DO_APP_DOMAIN)"
+        required: false
+        type: string
+
+concurrency:
+  group: production-canary
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Synthetic health, TLS & web probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+      - name: Run canary self-tests
+        run: node --test scripts/ci/production-canary.test.mjs
+      - name: Probe live production target
+        id: probe
+        env:
+          INPUT_TARGET: ${{ inputs.target_url }}
+          VAR_PROD_URL: ${{ vars.PRODUCTION_URL }}
+          VAR_DO_DOMAIN: ${{ vars.DO_APP_DOMAIN }}
+        run: |
+          target="${INPUT_TARGET:-${VAR_PROD_URL:-$VAR_DO_DOMAIN}}"
+          if [ -z "$target" ]; then
+            echo "No PRODUCTION_URL or DO_APP_DOMAIN repository variable set; skipping live probe."
+            exit 0
+          fi
+          set +e
+          CANARY_TARGET_URL="$target" node scripts/ci/production-canary.mjs > "$RUNNER_TEMP/canary.json"
+          probe_rc=$?
+          set -e
+          cat "$RUNNER_TEMP/canary.json"
+          exit "$probe_rc"
+      - name: Alert Discord on canary failure
+        if: failure()
+        env:
+          CANARY_WEBHOOK: ${{ secrets.CANARY_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$CANARY_WEBHOOK" ]; then
+            echo "CANARY_WEBHOOK is not configured; skipping alert."
+            exit 0
+          fi
+          summary="Production canary probe failed."
+          if [ -s "$RUNNER_TEMP/canary.json" ]; then
+            parsed="$(jq -r '(.failures // []) | join("; ")' "$RUNNER_TEMP/canary.json" 2>/dev/null || true)"
+            if [ -n "$parsed" ]; then
+              summary="$parsed"
+            fi
+          fi
+          jq -n \
+            --arg content "🚨 **Production canary failed**: $summary — $RUN_URL" \
+            '{content: $content, allowed_mentions: {parse: []}}' \
+            > "$RUNNER_TEMP/alert.json"
+          curl --fail --silent --show-error --max-time 15 \
+            -H "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/alert.json" \
+            "$CANARY_WEBHOOK" \
+            || echo "::warning::Canary alert webhook delivery failed."

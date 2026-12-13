@@ -639,7 +639,10 @@ describe("API integration: workspace RBAC enforcement", () => {
           project: ["read"],
         }),
       ).rejects.toMatchObject({
-        cause: { constraint: "workspace_role_workspace_lower_role_unique" },
+        cause: {
+          code: "23505",
+          constraint: "workspace_role_workspace_lower_role_unique",
+        },
       });
 
       mockAuthenticatedSession(member.user);

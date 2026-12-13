@@ -101,6 +101,8 @@ const allowedImport = (file: string, specifier: string) => {
         "feedback/content-checks",
         // Pure reply-time values of the widget settings.
         "settings/widget-reply-time",
+        // Pure SQL LIKE/ILIKE wildcard escaper (ADR-001/ADR-003); zero IO or database access.
+        "../search/like-pattern",
         // The address hash and block check, on the route's own scoped transaction only.
         "framework/ip-block",
         // Anti-spam checks (origin allow-list, CIDR/domain/visitor blocks, rate limits, PoW/Turnstile).

@@ -1,0 +1,1187 @@
+{
+	"$schema": "./schemas/golden-paths.schema.json",
+	"version": 1,
+	"routeMountSources": [
+		"apps/api/src/authenticated-routes.ts",
+		"apps/api/src/public-routes.ts",
+		"apps/api/src/quills/index.ts",
+		"apps/api/src/quills/public.ts"
+	],
+	"goldenPaths": [
+		{
+			"id": "GP-01-auth-bootstrap-registration",
+			"name": "Authentication, Instance Bootstrap, Registration & Sessions",
+			"description": "Initial instance bootstrap promoting the earliest non-anonymous user to admin, registration policy enforcement, sign-in/sign-out, password reset, and interactive session lifecycle.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/auth",
+			"routePrefixes": ["/instance/status", "/auth", "/user"],
+			"entryPoints": [
+				"GET /api/instance/status",
+				"POST /api/auth/sign-up/email",
+				"POST /api/auth/sign-in/email",
+				"POST /api/auth/sign-out",
+				"GET /api/user/me",
+				"GET /api/user/sessions",
+				"DELETE /api/user/sessions/:sessionId",
+				"PUT /api/user/avatar",
+				"apps/web/src/routes/auth/sign-in.tsx",
+				"apps/web/src/routes/auth/sign-up.tsx"
+			],
+			"canonicalImplementation": "apps/api/src/auth.ts",
+			"protectedFiles": [
+				"apps/api/src/auth.ts",
+				"apps/api/src/utils/instance-bootstrap.ts",
+				"apps/api/src/utils/registration-policy.ts",
+				"apps/api/src/utils/check-registration-allowed.ts",
+				"apps/api/src/utils/authenticated-api-middleware.ts",
+				"apps/api/src/utils/authenticate-api-request.ts",
+				"apps/api/src/utils/require-user-session.ts",
+				"apps/api/src/utils/auth-secret.ts",
+				"apps/api/src/user/index.ts",
+				"apps/api/src/sessions/delete-user-sessions.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/index.ts",
+				"packages/permissions/src/instance.ts",
+				"apps/api/src/database/schema.ts",
+				"apps/api/src/database/auth-adapter.ts"
+			],
+			"databaseModels": [
+				"user",
+				"session",
+				"account",
+				"verification",
+				"user_avatar"
+			],
+			"invariants": ["INV-01", "INV-06", "INV-07", "INV-13", "INV-17"],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"tests": {
+				"unit": [
+					"apps/api/src/utils/unified-identity-rbac.test.ts",
+					"tests/verification/adversarial-security.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/auth-registration-policy.test.ts",
+					"tests/api-integration/authorization-boundaries.test.ts",
+					"tests/api-integration/account-deletion.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": [
+					"tests/e2e/smoke.test.mjs",
+					"tests/e2e/golden-path-protections.test.mjs"
+				]
+			},
+			"securityRequirements": [
+				"Unauthenticated requests to protected API routes return 401",
+				"Disabled registration rejects signups without valid pending invitation",
+				"Scoped API keys cannot mutate session-only routes such as /api/user/avatar",
+				"Runtime signing secrets fail closed outside test mode (no hardcoded fallback secret)"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-001", "ADR-005", "ADR-008"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"smoke",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-02-api-keys-and-oauth",
+			"name": "API Keys, OAuth/OIDC, Backchannel Logout & MCP OAuth",
+			"description": "Row-locked API key verification, quota and rate-limit accounting, scope enforcement, banned-user denial, custom OAuth/OIDC, backchannel logout, and MCP OAuth 2.1 PKCE.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/oauth",
+			"routePrefixes": ["/oauth", "/mcp", "/auth/oauth2"],
+			"entryPoints": [
+				"POST /api/auth/api-key/create",
+				"POST /api/auth/api-key/delete",
+				"GET /api/oauth/id-token",
+				"POST /api/auth/oauth2/backchannel-logout/custom",
+				"POST /api/mcp",
+				"POST /api/mcp/token"
+			],
+			"canonicalImplementation": "apps/api/src/utils/verify-api-key.ts",
+			"protectedFiles": [
+				"apps/api/src/utils/verify-api-key.ts",
+				"apps/api/src/utils/api-key-usage.ts",
+				"apps/api/src/utils/native-auth-api-key.ts",
+				"apps/api/src/oauth/index.ts",
+				"apps/api/src/backchannel-logout/index.ts",
+				"apps/api/src/mcp/index.ts",
+				"apps/api/src/mcp/oauth.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/index.ts",
+				"packages/mcp/src/kaneo/client.ts",
+				"apps/api/src/ws/index.ts"
+			],
+			"databaseModels": [
+				"apikey",
+				"session",
+				"account",
+				"verification",
+				"mcp_oauth_state"
+			],
+			"invariants": ["INV-01", "INV-07", "INV-13"],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"tests": {
+				"unit": [
+					"tests/api/mcp-oauth-security.test.ts",
+					"tests/verification/adversarial-security.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/api-key-accounting.test.ts",
+					"tests/api-integration/api-key-banned-user.test.ts",
+					"tests/api-integration/api-key-rate-limit.test.ts",
+					"tests/api-integration/api-key-socket-revocation.test.ts",
+					"tests/api-integration/backchannel-logout.test.ts",
+					"tests/api-integration/mcp-banned-user.test.ts",
+					"tests/api-integration/mcp-code-revocation.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/golden-path-protections.test.mjs"]
+			},
+			"securityRequirements": [
+				"Banned users cannot authenticate with API keys or retain API-key WebSockets",
+				"API key permissions cannot escalate beyond explicit key scopes",
+				"MCP authorization codes are single-use and reject revoked/banned sessions"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-005", "ADR-006", "ADR-009"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-03-workspace-membership-rbac",
+			"name": "Workspace Membership, Invitations, Roles & Ownership Transfer",
+			"description": "Workspace creation, invitation lifecycle, custom and built-in RBAC role evaluation, project access scoping, limited collaborator containment, archiving, and two-step ownership transfer.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/workspace",
+			"routePrefixes": ["/workspace", "/invitation"],
+			"entryPoints": [
+				"GET /api/workspace",
+				"GET /api/workspace/:workspaceId/members",
+				"GET /api/workspace/:workspaceId/capabilities",
+				"POST /api/workspace/:workspaceId/ownership-transfer",
+				"GET /api/invitation/public/:id",
+				"GET /api/invitation/pending"
+			],
+			"canonicalImplementation": "apps/api/src/utils/validate-workspace-access.ts",
+			"protectedFiles": [
+				"apps/api/src/utils/validate-workspace-access.ts",
+				"apps/api/src/utils/workspace-access-middleware.ts",
+				"apps/api/src/utils/require-workspace-permission.ts",
+				"apps/api/src/utils/role-permissions.ts",
+				"apps/api/src/utils/workspace-role-guards.ts",
+				"apps/api/src/workspace/index.ts",
+				"apps/api/src/workspace/ownership-transfer-confirm.ts",
+				"apps/api/src/workspace/lifecycle/delete-workspace-data.ts",
+				"apps/api/src/workspace-members/handle-member-removed.ts",
+				"apps/api/src/invitation/index.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/index.ts",
+				"packages/permissions/src/capabilities.ts",
+				"apps/api/src/project-access/project-access-condition.ts"
+			],
+			"databaseModels": [
+				"workspace",
+				"workspace_member",
+				"workspace_role",
+				"workspace_member_access",
+				"workspace_member_project",
+				"workspace_ownership_transfer",
+				"invitation"
+			],
+			"invariants": ["INV-01", "INV-02", "INV-08", "INV-13"],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"tests": {
+				"unit": [
+					"packages/permissions/src/index.test.ts",
+					"tests/verification/spec-conformance.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/workspace-rbac.test.ts",
+					"tests/api-integration/workspace-archive-access.test.ts",
+					"tests/api-integration/workspace-role-demotion.test.ts",
+					"tests/api-integration/registration-invitation.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": [
+					"tests/e2e/workspace-isolation-e2e.test.mjs",
+					"tests/e2e/m6-transfer-and-audit.test.mjs",
+					"tests/e2e/m6-whitelabel-and-roles.test.mjs"
+				]
+			},
+			"securityRequirements": [
+				"Cross-workspace outsiders receive 404/403 and never read foreign metadata",
+				"Rejected, canceled, accepted, and expired invitations report valid=false",
+				"Workspace always retains at least one active non-banned owner"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "projectList"
+			},
+			"adrs": ["ADR-002", "ADR-005", "ADR-006"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"smoke",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-04-projects-and-columns",
+			"name": "Projects, Columns, Public Boards & Cross-Workspace Project Move",
+			"description": "Project lifecycle, column management and finality semantics, public project board reads without authentication, and cross-workspace project move detaching source-workspace grants and shares.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/project",
+			"routePrefixes": [
+				"/project",
+				"/public-project",
+				"/column",
+				"/calendar-feed"
+			],
+			"entryPoints": [
+				"GET /api/project",
+				"POST /api/project",
+				"PUT /api/project/:id/move",
+				"GET /api/public-project/:id",
+				"GET /api/column/:projectId",
+				"POST /api/column/:projectId",
+				"apps/web/src/routes/public-project.$projectId.tsx"
+			],
+			"canonicalImplementation": "apps/api/src/project/controllers/move-project.ts",
+			"protectedFiles": [
+				"apps/api/src/project/index.ts",
+				"apps/api/src/project/controllers/move-project.ts",
+				"apps/api/src/project/controllers/get-public-project.ts",
+				"apps/api/src/public-routes.ts",
+				"apps/api/src/column/index.ts",
+				"apps/api/src/calendar-feed/index.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/project-access/project-access-condition.ts",
+				"apps/api/src/task/controllers/get-tasks.ts",
+				"apps/api/src/ws/index.ts"
+			],
+			"databaseModels": [
+				"project",
+				"column",
+				"workspace_member_project",
+				"task_share",
+				"user_notification_workspace_project"
+			],
+			"invariants": ["INV-02", "INV-03", "INV-15"],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"tests": {
+				"unit": [
+					"tests/verification/incident-regressions.test.ts",
+					"tests/verification/adversarial-security.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/project-access.test.ts",
+					"tests/api-integration/tenant-resource-boundaries.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": [
+					"tests/e2e/board-workflows.test.mjs",
+					"tests/e2e/workspace-isolation-e2e.test.mjs"
+				]
+			},
+			"securityRequirements": [
+				"Moving a project between workspaces deletes source-workspace task_share rows",
+				"Public board queries reject malformed date filters with 400 and never expose private projects"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "projectList",
+				"queryCountBudgetKey": "getWorkspaceProjects"
+			},
+			"adrs": ["ADR-003", "ADR-005"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"smoke",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-05-tasks-board-lifecycle",
+			"name": "Tasks, Board Pagination, Reordering, Bulk Mutations & Recurrence",
+			"description": "Task creation with atomic numbering, paginated board reads, drag-and-drop reorder, atomic bulk updates, recurring task generation, description pagination, and item-scoped task shares.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/task",
+			"routePrefixes": ["/task", "/shared"],
+			"entryPoints": [
+				"GET /api/task/tasks/:projectId",
+				"POST /api/task/:projectId",
+				"PUT /api/task/status/:id",
+				"POST /api/task/reorder",
+				"PATCH /api/task/bulk",
+				"GET /api/shared/tasks"
+			],
+			"canonicalImplementation": "apps/api/src/task/controllers/bulk-update-tasks.ts",
+			"protectedFiles": [
+				"apps/api/src/task/index.ts",
+				"apps/api/src/task/schema.ts",
+				"apps/api/src/task/validate-task-fields.ts",
+				"apps/api/src/task/controllers/get-tasks.ts",
+				"apps/api/src/task/controllers/bulk-update-tasks.ts",
+				"apps/api/src/task/controllers/reorder-tasks.ts",
+				"apps/api/src/task/controllers/claim-task-numbers.ts",
+				"apps/api/src/utils/validate-dates.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/database/schema.ts",
+				"apps/api/src/events/index.ts",
+				"apps/api/src/billing/require-entitlement-middleware.ts"
+			],
+			"databaseModels": [
+				"task",
+				"project",
+				"column",
+				"label",
+				"task_share",
+				"activity"
+			],
+			"invariants": ["INV-02", "INV-03", "INV-04", "INV-12", "INV-15"],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"tests": {
+				"unit": [
+					"tests/verification/property-and-boundary.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/task-pagination.test.ts",
+					"tests/api-integration/bulk-task-atomic-status.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": [
+					"tests/e2e/tasks.test.mjs",
+					"tests/e2e/board-workflows.test.mjs",
+					"tests/e2e/frontend-speed.test.mjs"
+				]
+			},
+			"securityRequirements": [
+				"Bulk operations enforce workspace boundaries on both tasks and referenced labels",
+				"Date query and body parameters reject malformed and rollover dates with 400"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "boardTasks",
+				"queryCountBudgetKey": "getProjectTasksPage",
+				"sqlQueryBudgetKey": "board_tasks_page"
+			},
+			"adrs": ["ADR-001", "ADR-003", "ADR-005", "ADR-006"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"smoke",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-06-collaboration-comments-labels-relations",
+			"name": "Comments, Labels Pending Deletion, Relations, Custom Fields, Time Entries & Workflow Rules",
+			"description": "Task comments/activity, workspace and task labels with resumable outbox deletion, task relations, canonical custom field validation, time-entry duration bounds, and workflow rules.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/label",
+			"routePrefixes": [
+				"/comment",
+				"/activity",
+				"/label",
+				"/task-relation",
+				"/custom-field",
+				"/time-entry",
+				"/workflow-rule",
+				"/external-link"
+			],
+			"entryPoints": [
+				"POST /api/comment/:taskId",
+				"DELETE /api/label/:id",
+				"POST /api/task-relation",
+				"PUT /api/custom-field/value",
+				"POST /api/time-entry",
+				"PUT /api/workflow-rule/:projectId"
+			],
+			"canonicalImplementation": "apps/api/src/label/controllers/delete-label.ts",
+			"protectedFiles": [
+				"apps/api/src/comment/index.ts",
+				"apps/api/src/activity/index.ts",
+				"apps/api/src/label/controllers/delete-label.ts",
+				"apps/api/src/label/complete-label-deletion.ts",
+				"apps/api/src/task-relation/index.ts",
+				"apps/api/src/custom-field/controllers/set-custom-field-value.ts",
+				"apps/api/src/time-entry/duration.ts",
+				"apps/api/src/workflow-rule/index.ts",
+				"apps/api/src/external-link/index.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/task/validate-task-fields.ts",
+				"apps/api/src/utils/validate-dates.ts"
+			],
+			"databaseModels": [
+				"activity",
+				"label",
+				"label_deletion",
+				"task_relation",
+				"custom_field_definition",
+				"custom_field_value",
+				"time_entry",
+				"workflow_rule",
+				"external_link"
+			],
+			"invariants": ["INV-02", "INV-04", "INV-12", "INV-18"],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"tests": {
+				"unit": [
+					"tests/verification/spec-conformance.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/comment.test.ts",
+					"tests/api-integration/label-deletion-bounds.test.ts",
+					"tests/api-integration/custom-field.test.ts",
+					"tests/api-integration/custom-field-security.test.ts",
+					"tests/api-integration/time-entry-duration.test.ts",
+					"tests/api-integration/workflow-rule-event-type.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/tasks.test.mjs"]
+			},
+			"securityRequirements": [
+				"Custom field value mutations enforce canonical finite-number and strict ISO date validation",
+				"Pending label deletion triggers reject concurrent re-assignment with 409"
+			],
+			"performanceRequirements": {
+				"sqlQueryBudgetKey": "batch_task_labels"
+			},
+			"adrs": ["ADR-001", "ADR-003", "ADR-006"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-07-search-notifications-realtime",
+			"name": "Global Search, Notifications & Realtime WebSocket Delivery",
+			"description": "Tenant-scoped global search with escaped LIKE patterns, notification feeds and preferences, in-process event bus, optional Redis fan-out, live per-delivery WebSocket re-authorization, and immediate revocation.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/ws",
+			"routePrefixes": [
+				"/search",
+				"/notification",
+				"/notification-preferences",
+				"/ws"
+			],
+			"entryPoints": [
+				"GET /api/search",
+				"GET /api/notification",
+				"GET /api/ws/user",
+				"GET /api/ws/:projectId"
+			],
+			"canonicalImplementation": "apps/api/src/ws/index.ts",
+			"protectedFiles": [
+				"apps/api/src/search/controllers/global-search.ts",
+				"apps/api/src/search/like-pattern.ts",
+				"apps/api/src/notification/index.ts",
+				"apps/api/src/notification-preferences/index.ts",
+				"apps/api/src/events/index.ts",
+				"apps/api/src/ws/index.ts",
+				"apps/api/src/ws/security.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/project-access/project-access-condition.ts",
+				"apps/api/src/database/schema.ts"
+			],
+			"databaseModels": [
+				"notification",
+				"task",
+				"project",
+				"task_share",
+				"workspace_member"
+			],
+			"invariants": ["INV-02", "INV-03", "INV-13", "INV-15"],
+			"specifications": [
+				"verification/formal/workspace-ownership-transfer.tla"
+			],
+			"tests": {
+				"unit": [
+					"tests/verification/adversarial-security.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/search-bounds.test.ts",
+					"tests/api-integration/notification-access.test.ts",
+					"tests/api-integration/websocket-security.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": [
+					"tests/e2e/tasks.test.mjs",
+					"tests/e2e/workspace-isolation-e2e.test.mjs"
+				]
+			},
+			"securityRequirements": [
+				"Search escapes SQL LIKE wildcards (% and _) and enforces project/workspace isolation",
+				"Shared task WebSocket fan-out verifies active workspace membership before delivery"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "globalSearch",
+				"queryCountBudgetKey": "globalSearchTasks",
+				"sqlQueryBudgetKey": "user_notifications_feed"
+			},
+			"adrs": ["ADR-002", "ADR-005"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"smoke",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-08-billing-subscriptions-entitlements",
+			"name": "Billing, Subscriptions, Entitlements, Trials & Seat Reconciliation",
+			"description": "Cloud billing initialization, per-user email-hashed trial grants, Creem checkout and portal sessions, idempotent signed webhooks protected against stale subscription overwrites, billable seat sync/reconciliation, entitlement gating, and active-subscription delete guard.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/billing",
+			"routePrefixes": ["/billing"],
+			"entryPoints": [
+				"GET /api/billing/:workspaceId",
+				"POST /api/billing/:workspaceId/checkout",
+				"POST /api/billing/:workspaceId/portal",
+				"POST /api/billing/webhook"
+			],
+			"canonicalImplementation": "apps/api/src/billing/subscription-state.ts",
+			"protectedFiles": [
+				"apps/api/src/billing/index.ts",
+				"apps/api/src/billing/subscription-state.ts",
+				"apps/api/src/billing/controllers/get-workspace-billing.ts",
+				"apps/api/src/billing/controllers/create-checkout.ts",
+				"apps/api/src/billing/controllers/handle-webhook.ts",
+				"apps/api/src/billing/controllers/billable-seats.ts",
+				"apps/api/src/billing/controllers/sync-seats.ts",
+				"apps/api/src/billing/controllers/require-entitlement.ts",
+				"apps/api/src/billing/require-entitlement-middleware.ts",
+				"apps/api/src/billing/trial-identity.ts",
+				"apps/api/src/scheduler/seat-reconciliation.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/index.ts",
+				"apps/api/src/database/schema.ts"
+			],
+			"databaseModels": [
+				"workspace_billing",
+				"billing_event",
+				"trial_grant",
+				"billing_reminder_sent",
+				"workspace_member"
+			],
+			"invariants": ["INV-05", "INV-06", "INV-12"],
+			"specifications": ["verification/formal/billing-subscription.tla"],
+			"tests": {
+				"unit": [
+					"tests/api/billing/subscription-state.test.ts",
+					"tests/api/billing/entitlement.test.ts",
+					"tests/verification/spec-conformance.test.ts",
+					"tests/verification/concurrency-and-resilience.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/billing-webhook.test.ts",
+					"tests/api-integration/billing-enforcement.test.ts",
+					"tests/api-integration/billing-delete-guard.test.ts",
+					"tests/api-integration/billing-seat-sync.test.ts",
+					"tests/api-integration/billing-seat-reconciliation.test.ts",
+					"tests/api-integration/billing-trial-per-user.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/golden-path-protections.test.mjs"]
+			},
+			"securityRequirements": [
+				"Creem webhook signatures verified before processing",
+				"Stale subscription webhooks cannot overwrite newer active subscription IDs",
+				"Duplicate checkout blocked for active, trialing, past_due, and scheduled_cancel states",
+				"Seat reconciliation excludes FREE_SEAT_ROLES consistently with billable-seats"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-001", "ADR-003", "ADR-004", "ADR-006"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-09-instance-admin-audit-webhooks",
+			"name": "Instance Administration, Active Last-Admin Guard, Audit Log & Admin Webhooks",
+			"description": "Instance admin user lifecycle, custom instance roles without privilege escalation, active last-admin preservation across demotion/deactivation/deletion, append-only audit log, encrypted provider settings, and HMAC-signed admin webhooks.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/admin",
+			"routePrefixes": ["/admin"],
+			"entryPoints": [
+				"GET /api/admin/access",
+				"POST /api/admin/users/:userId/deactivate",
+				"PATCH /api/admin/users/:userId",
+				"DELETE /api/admin/users/:userId",
+				"GET /api/admin/audit-log",
+				"PUT /api/admin/providers/smtp"
+			],
+			"canonicalImplementation": "apps/api/src/utils/has-other-instance-admin.ts",
+			"protectedFiles": [
+				"apps/api/src/admin/index.ts",
+				"apps/api/src/admin/controllers/deactivate-user.ts",
+				"apps/api/src/admin/controllers/update-user.ts",
+				"apps/api/src/admin/controllers/delete-user.ts",
+				"apps/api/src/admin/providers/provider-config.ts",
+				"apps/api/src/admin/audit/record-admin-action.ts",
+				"apps/api/src/utils/has-other-instance-admin.ts",
+				"apps/api/src/utils/instance-admin-role.ts",
+				"apps/api/src/utils/user-ban.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/instance.ts",
+				"apps/api/src/utils/auth-secret.ts",
+				"apps/api/src/ws/index.ts"
+			],
+			"databaseModels": [
+				"user",
+				"instance_role",
+				"instance_settings",
+				"instance_provider_config",
+				"admin_audit_log",
+				"instance_webhook",
+				"instance_webhook_delivery"
+			],
+			"invariants": ["INV-01", "INV-06", "INV-07", "INV-17"],
+			"specifications": ["verification/formal/instance-admin-safety.tla"],
+			"tests": {
+				"unit": [
+					"packages/permissions/src/instance.test.ts",
+					"tests/verification/spec-conformance.test.ts",
+					"tests/verification/concurrency-and-resilience.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/admin-role.test.ts",
+					"tests/api-integration/admin-user-account-guards.test.ts",
+					"tests/api-integration/admin-instance-permissions.test.ts",
+					"tests/api-integration/admin-instance-webhooks.test.ts",
+					"tests/api-integration/admin-workspace-lifecycle.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/m6-transfer-and-audit.test.mjs"]
+			},
+			"securityRequirements": [
+				"Banned admins are never counted as active remaining administrators",
+				"Deactivating a user revokes all WebSocket connections including API-key sockets",
+				"Admin endpoints reject API keys and enforce manageable-user permission subsets"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-001", "ADR-005", "ADR-006", "ADR-009"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-10-quills-rls-and-outbox",
+			"name": "Quills Multi-Tenant RLS, Scoped Request Framework & Transactional Outbox Worker",
+			"description": "Forced PostgreSQL Row-Level Security on the quills schema under quills_runtime, defineQuillsRoute authorization boundary, transactional audit/outbox recording via recordQuillsChange, and fenced leased worker execution.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/database/quills",
+			"routePrefixes": ["/quills/context", "/quills/jobs"],
+			"entryPoints": [
+				"GET /api/quills/:workspaceId/context",
+				"POST /api/quills-public/internal/job-wake"
+			],
+			"canonicalImplementation": "apps/api/src/database/quills/client.ts",
+			"protectedFiles": [
+				"apps/api/src/database/quills/client.ts",
+				"apps/api/src/database/quills/tenancy.ts",
+				"apps/api/src/quills/with-quills-request.ts",
+				"apps/api/src/quills/framework/define-route.ts",
+				"apps/api/src/quills/events.ts",
+				"apps/api/src/quills/jobs/queue.ts",
+				"apps/api/src/quills/jobs/ledger.ts",
+				"apps/api/src/quills/jobs/worker.ts"
+			],
+			"transitiveDependencies": [
+				"packages/permissions/src/index.ts",
+				"apps/api/src/utils/validate-workspace-access.ts"
+			],
+			"databaseModels": [
+				"quills.settings",
+				"quills.principal",
+				"quills.audit_log",
+				"quills.events",
+				"quills.job_queue",
+				"quills.hook_deliveries"
+			],
+			"invariants": ["INV-02", "INV-09", "INV-10", "INV-11"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": [
+					"apps/api/src/quills/framework/boundaries.test.ts",
+					"tests/verification/spec-conformance.test.ts",
+					"tests/verification/concurrency-and-resilience.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"apps/api/src/database/quills/integration.test.ts",
+					"apps/api/src/database/quills/completion.test.ts",
+					"apps/api/src/quills/test/query-performance.test.ts"
+				],
+				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
+				"e2e": ["tests/e2e/founder-loop.test.mjs"]
+			},
+			"securityRequirements": [
+				"All Quills feature queries execute under quills_runtime with forced RLS and scoped quills.workspace_id",
+				"Route modules never invoke withQuillsSystemWorkspace or privileged SET ROLE/RLS SQL",
+				"Worker job completions and external side effects are lease-fenced and deduplicated"
+			],
+			"performanceRequirements": {
+				"sqlQueryBudgetKey": "quills_posts_by_board"
+			},
+			"adrs": ["ADR-002", "ADR-005", "ADR-006", "ADR-007"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"quills-database",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-11-quills-feedback-support-links",
+			"name": "Quills Feedback Boards, Support Inbox, Mailboxes & Cross-Schema Links",
+			"description": "Feedback boards/posts/votes/scoring, support conversations/tickets/mailboxes, team visibility scoping, and canonical cross-schema board-project, post-task, and unified work-item links.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/quills/links",
+			"routePrefixes": ["/quills"],
+			"entryPoints": [
+				"PUT /api/quills/:workspaceId/boards/:boardId/projects/:projectId",
+				"PUT /api/quills/:workspaceId/posts/:postId/tasks/:taskId",
+				"GET /api/quills/:workspaceId/work-item-links",
+				"POST /api/quills/:workspaceId/work-item-links"
+			],
+			"canonicalImplementation": "apps/api/src/quills/feedback/visibility.ts",
+			"protectedFiles": [
+				"apps/api/src/quills/index.ts",
+				"apps/api/src/quills/feedback/visibility.ts",
+				"apps/api/src/quills/links.ts",
+				"apps/api/src/quills/links/service.ts",
+				"apps/api/src/quills/teams.ts",
+				"apps/api/src/quills/shares.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/quills/framework/define-route.ts",
+				"apps/api/src/quills/framework/platform-reads.ts"
+			],
+			"databaseModels": [
+				"quills.boards",
+				"quills.posts",
+				"quills.conversations",
+				"quills.tickets",
+				"quills.board_projects",
+				"quills.post_tasks",
+				"quills.work_item_links"
+			],
+			"invariants": ["INV-02", "INV-09", "INV-14"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": [
+					"apps/api/src/quills/framework/boundaries.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": ["apps/api/src/quills/links/work-item-links.test.ts"],
+				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
+				"e2e": ["tests/e2e/founder-loop.test.mjs"]
+			},
+			"securityRequirements": [
+				"Legacy postLink and unified work-item links both enforce canonical onVisibleBoard/visibleBoard visibility",
+				"Private project boards and deleted boards cannot be linked or leaked"
+			],
+			"performanceRequirements": {
+				"sqlQueryBudgetKey": "quills_posts_by_board"
+			},
+			"adrs": ["ADR-001", "ADR-002", "ADR-005"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"quills-database",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-12-quills-releases-privacy-transfer",
+			"name": "Quills Verified Releases, GDPR Privacy Erasure/Retention & Workspace Transfer",
+			"description": "Verified release draft/approve/ship loop with deduplicated notifications, customer erasure and DSAR exports, bounded non-starving retention sweeps, and workspace archive export/import.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/quills/privacy",
+			"routePrefixes": [
+				"/quills/releases",
+				"/quills/privacy",
+				"/quills/transfer"
+			],
+			"entryPoints": [
+				"POST /api/quills/:workspaceId/releases/verify",
+				"POST /api/quills/:workspaceId/releases/:releaseId/approve",
+				"POST /api/quills/:workspaceId/privacy/erasure",
+				"POST /api/quills/:workspaceId/privacy/access-requests"
+			],
+			"canonicalImplementation": "apps/api/src/quills/privacy/retention-policies.ts",
+			"protectedFiles": [
+				"apps/api/src/quills/privacy/retention-policies.ts",
+				"apps/api/src/quills/privacy/erase-customer.ts",
+				"apps/api/src/quills/privacy/subject-bundle.ts",
+				"apps/api/src/quills/releases/draft-and-ship.ts",
+				"apps/api/src/quills/transfer/archive.ts",
+				"apps/api/src/quills/transfer/import-archive.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/quills/events.ts",
+				"apps/api/src/database/quills/storage.ts"
+			],
+			"databaseModels": [
+				"quills.verified_releases",
+				"quills.release_notifications",
+				"quills.privacy_requests",
+				"quills.retention_policies",
+				"quills.conversations"
+			],
+			"invariants": ["INV-09", "INV-10", "INV-11", "INV-14"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": ["tests/verification/incident-regressions.test.ts"],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"apps/api/src/quills/privacy/privacy.test.ts",
+					"apps/api/src/quills/releases/releases.test.ts",
+					"apps/api/src/quills/transfer/archive.test.ts"
+				],
+				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
+				"e2e": ["tests/e2e/m6-transfer-and-audit.test.mjs"]
+			},
+			"securityRequirements": [
+				"Retention anonymization excludes already-tombstoned rows and processes NULL messenger sources without starving",
+				"Release customer notifications are deduplicated per workspace, release, and principal"
+			],
+			"performanceRequirements": {
+				"sqlQueryBudgetKey": "quills_posts_by_board"
+			},
+			"adrs": ["ADR-003", "ADR-006", "ADR-007"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"quills-database",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-13-quills-portal-widget-public",
+			"name": "Quills Public Portal, Cookie-Free Widget & Signed Machine Endpoints",
+			"description": "Public customer portal access gates, portal-only session isolation, cookie-free widget sessions/identify/CORS, and HMAC-signed inbound email/webhook endpoints.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/quills/portal",
+			"routePrefixes": ["/quills-public"],
+			"entryPoints": [
+				"GET /api/quills-public/:workspace/portal/config",
+				"POST /api/quills-public/:workspace/widget/identify",
+				"GET /api/auth/quills/portal-session"
+			],
+			"canonicalImplementation": "apps/api/src/quills/public.ts",
+			"protectedFiles": [
+				"apps/api/src/quills/public.ts",
+				"apps/api/src/quills/framework/audience.ts",
+				"apps/api/src/quills/framework/signed.ts",
+				"apps/api/src/quills/widget/host.ts",
+				"apps/api/src/utils/quills-portal-session.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/utils/instance-admin-role.ts",
+				"packages/widget/src/index.ts"
+			],
+			"databaseModels": [
+				"quills.settings",
+				"quills.customer_identity",
+				"quills.kv_store",
+				"user"
+			],
+			"invariants": ["INV-01", "INV-09", "INV-13"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": [
+					"apps/api/src/quills/widget/host.test.ts",
+					"tests/verification/adversarial-security.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"apps/api/src/quills/portal/customer.test.ts",
+					"apps/api/src/quills/widget/widget.test.ts"
+				],
+				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
+				"e2e": ["tests/e2e/m6-whitelabel-and-roles.test.mjs"]
+			},
+			"securityRequirements": [
+				"Portal-only token sign-in rejects any multi-role instance admin via canonical hasInstanceAdminRole",
+				"Widget browser bundle remains <= 15 KB gzipped"
+			],
+			"performanceRequirements": {
+				"bundleBudgetKey": "widget"
+			},
+			"adrs": ["ADR-002", "ADR-005", "ADR-009"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"quills-database",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-14-forge-integrations-webhooks-sync",
+			"name": "Forge Integrations, Inbound/Outbound Webhooks, SSRF Protection & Sync Rules",
+			"description": "GitHub, GitLab, Gitea, and Tangled repository sync, chat/generic outbound webhooks, strict HMAC signature verification, canonical SSRF/DNS-rebinding protection, and outbound echo suppression.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/plugins",
+			"routePrefixes": [
+				"/github-integration",
+				"/gitlab-integration",
+				"/gitea-integration",
+				"/tangled-integration",
+				"/integration-sync",
+				"/generic-webhook-integration",
+				"/slack-integration",
+				"/discord-integration",
+				"/mattermost-integration",
+				"/telegram-integration"
+			],
+			"entryPoints": [
+				"POST /api/github-integration/webhook",
+				"POST /api/gitlab-integration/webhook/:integrationId",
+				"POST /api/gitea-integration/webhook/:integrationId",
+				"POST /api/tangled-integration/webhook/:integrationId",
+				"PATCH /api/integration-sync/project/:projectId/:provider"
+			],
+			"canonicalImplementation": "apps/api/src/utils/assert-public-destination.ts",
+			"protectedFiles": [
+				"apps/api/src/utils/assert-public-destination.ts",
+				"apps/api/src/import/destination-lookup.ts",
+				"apps/api/src/import/guarded-fetch.ts",
+				"apps/api/src/plugins/gitea/utils/verify-signature.ts",
+				"apps/api/src/plugins/tangled/utils/verify-signature.ts",
+				"apps/api/src/plugins/sync/outbound-echo.ts",
+				"apps/api/src/integration-sync/index.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/utils/outbound-request.ts",
+				"apps/api/src/events/index.ts"
+			],
+			"databaseModels": [
+				"integration",
+				"external_link",
+				"tangled_integration_state",
+				"github_import"
+			],
+			"invariants": ["INV-11", "INV-16"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": [
+					"tests/api/utils/assert-public-destination.test.ts",
+					"apps/api/src/import/destination-lookup.test.ts",
+					"apps/api/src/import/guarded-fetch.test.ts",
+					"tests/verification/adversarial-security.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/sync-lease.test.ts",
+					"tests/api-integration/tangled-webhooks.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/golden-path-protections.test.mjs"]
+			},
+			"securityRequirements": [
+				"Outbound SSRF checks reject RFC1918, loopback, link-local, multicast, reserved, IPv4-mapped/6to4/NAT64/Teredo, and dual-stack private DNS",
+				"Redirect credential forwarding requires matching default ports on HTTP->HTTPS upgrade",
+				"Gitea and Tangled HMAC verifiers enforce strict 64-hex length and constant-time equality"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-001", "ADR-006", "ADR-009"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-15-imports-storage-scheduler-plugins",
+			"name": "Workspace Importers, Signed Storage Lifecycle, Scheduler & Plugin Host",
+			"description": "Transactional project importers, S3 and local-driver signed upload/download with reference-counted cleanup queue, leased cron scheduler jobs, and sandboxed plugin host routes/storage.",
+			"criticality": "high",
+			"ownerModule": "apps/api/src/storage",
+			"routePrefixes": ["/import", "/storage/local", "/plugins"],
+			"entryPoints": [
+				"POST /api/import/runs",
+				"PUT /api/storage/local/upload/:token",
+				"GET /api/storage/local/object/:token",
+				"GET /api/plugins",
+				"PUT /api/plugins/:pluginId/workspace/:workspaceId"
+			],
+			"canonicalImplementation": "apps/api/src/storage/cleanup-queue.ts",
+			"protectedFiles": [
+				"apps/api/src/storage/cleanup-queue.ts",
+				"apps/api/src/storage/local-driver.ts",
+				"apps/api/src/storage/s3.ts",
+				"apps/api/src/import/index.ts",
+				"apps/api/src/scheduler/index.ts",
+				"apps/api/src/plugin-host/index.ts"
+			],
+			"transitiveDependencies": [
+				"apps/api/src/utils/auth-secret.ts",
+				"packages/importers/src/index.ts"
+			],
+			"databaseModels": [
+				"asset",
+				"storage_cleanup",
+				"job_lease",
+				"import_run",
+				"plugin_storage"
+			],
+			"invariants": ["INV-11", "INV-16", "INV-17"],
+			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
+			"tests": {
+				"unit": [
+					"apps/api/src/storage/self-hosting.test.ts",
+					"tests/verification/adversarial-security.test.ts",
+					"tests/verification/concurrency-and-resilience.test.ts",
+					"tests/verification/incident-regressions.test.ts"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"tests/api-integration/import.test.ts",
+					"tests/api-integration/project-storage-cleanup.test.ts",
+					"tests/api-integration/plugin-host.test.ts"
+				],
+				"contract": ["scripts/openapi/check.mjs"],
+				"e2e": ["tests/e2e/golden-path-protections.test.mjs"]
+			},
+			"securityRequirements": [
+				"Local storage rejects path traversal, null bytes, oversized Content-Length, and unsigned/expired tokens",
+				"Storage cleanup dispatches to local or S3 driver accurately and preserves referenced or verification-leased objects"
+			],
+			"performanceRequirements": {
+				"apiLatencyBudgetKey": "health"
+			},
+			"adrs": ["ADR-001", "ADR-006", "ADR-009"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"integration",
+				"storage",
+				"golden-path-verification"
+			]
+		},
+		{
+			"id": "GP-16-database-migrations-integrity",
+			"name": "Dual-Schema Database Migrations, Expand-Only Safety & Index Integrity",
+			"description": "Independent Kaneo public and Quills Drizzle migration histories, immutable applied SQL, expand-only rolling-deployment safety, RLS policy preservation, schema manifest capture, and hot-query index integrity.",
+			"criticality": "critical",
+			"ownerModule": "apps/api/src/database",
+			"routePrefixes": [],
+			"entryPoints": [
+				"apps/api/drizzle/meta/_journal.json",
+				"apps/api/drizzle/quills/meta/_journal.json",
+				"apps/api/src/database/quills/migrate.ts"
+			],
+			"canonicalImplementation": "scripts/guardrails/check-migrations.mjs",
+			"protectedFiles": [
+				"apps/api/src/database/schema.ts",
+				"apps/api/src/database/quills/migrate.ts",
+				"apps/api/src/database/quills/schema-ops.ts",
+				"scripts/guardrails/check-migrations.mjs",
+				"scripts/guardrails/sql-strip.mjs",
+				"scripts/ci/check-expand-only.mjs"
+			],
+			"transitiveDependencies": ["scripts/guardrails/git-utils.mjs"],
+			"databaseModels": [
+				"__drizzle_migrations",
+				"quills_migrations.schema_manifest"
+			],
+			"invariants": ["INV-09", "INV-15", "INV-18"],
+			"specifications": ["verification/formal/label-pending-deletion.tla"],
+			"tests": {
+				"unit": [
+					"scripts/guardrails/guardrails.test.mjs",
+					"scripts/verification/integrity-and-mutation.test.mjs"
+				],
+				"property": ["tests/verification/property-and-boundary.test.ts"],
+				"integration": [
+					"apps/api/src/database/quills/schema.test.ts",
+					"tests/api-perf/query-performance.test.ts"
+				],
+				"contract": ["scripts/guardrails/check-migrations.mjs"],
+				"e2e": ["tests/e2e/latency-budget.test.mjs"]
+			},
+			"securityRequirements": [
+				"Migrations cannot DROP POLICY, ALTER POLICY USING (true), DISABLE ROW LEVEL SECURITY, or DROP ... CASCADE",
+				"Applied migration SQL and journal history remain immutable"
+			],
+			"performanceRequirements": {
+				"sqlQueryBudgetKey": "board_tasks_page"
+			},
+			"adrs": ["ADR-007", "ADR-008"],
+			"requiredCiChecks": [
+				"quality",
+				"unit",
+				"quills-database",
+				"latency-budget",
+				"golden-path-verification"
+			]
+		}
+	]
+}

@@ -291,14 +291,21 @@ function boardDeniedSql(projects: readonly string[]): SQL {
         AND bp.board_id = b.id
     )`;
   }
-  return sql`EXISTS (
-    SELECT 1 FROM ${boardProjects} bp
-    WHERE bp.workspace_id = ${workItemLinks.workspaceId}
-      AND bp.board_id = b.id
-      AND bp.project_id NOT IN (${sql.join(
-        projects.map((p) => sql`${p}`),
-        sql`, `,
-      )})
+  return sql`(
+    EXISTS (
+      SELECT 1 FROM ${boardProjects} bp
+      WHERE bp.workspace_id = ${workItemLinks.workspaceId}
+        AND bp.board_id = b.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM ${boardProjects} bp
+      WHERE bp.workspace_id = ${workItemLinks.workspaceId}
+        AND bp.board_id = b.id
+        AND bp.project_id IN (${sql.join(
+          projects.map((p) => sql`${p}`),
+          sql`, `,
+        )})
+    )
   )`;
 }
 

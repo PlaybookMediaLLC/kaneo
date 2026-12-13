@@ -29,6 +29,7 @@ import { context, isSpanContextValid, trace } from "@opentelemetry/api";
 import { z } from "zod";
 
 import { getLogContext } from "./context.js";
+import { createForwardingStdoutDestination } from "./forwarder.js";
 
 // -----------------------------------------------------------------------------
 // Constants
@@ -492,6 +493,6 @@ export function createLogger(options: CreateLoggerOptions = {}): AppLogger {
   };
 
   return destination === undefined
-    ? pino(pinoOptions)
+    ? pino(pinoOptions, createForwardingStdoutDestination())
     : pino(pinoOptions, destination);
 }

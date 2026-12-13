@@ -13,6 +13,7 @@ import {
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
+import { escapeLikePattern } from "../../search/like-pattern";
 import { principal, user } from "../../database/quills/schema/auth";
 import { contactIdentities } from "../../database/quills/schema/contact-identities";
 import { conversationMessages } from "../../database/quills/schema/conversation";
@@ -157,22 +158,25 @@ const listUsers = defineQuillsRoute({
       if (!found) throw new HTTPException(404, { message: "Tag not found" });
     }
     const leads = query.lifecycle === "leads";
+    const searchPattern = query.search
+      ? `%${escapeLikePattern(query.search)}%`
+      : null;
     const where = and(
       isCustomer,
       isNull(principal.mergedIntoPrincipalId),
       eq(principal.type, leads ? "anonymous" : "user"),
       leads ? leadEngaged : undefined,
-      query.search
+      searchPattern
         ? or(
-            ilike(user.name, `%${query.search}%`),
-            ilike(user.email, `%${query.search}%`),
-            ilike(principal.contactEmail, `%${query.search}%`),
+            ilike(user.name, searchPattern),
+            ilike(user.email, searchPattern),
+            ilike(principal.contactEmail, searchPattern),
             inArray(
               principal.id,
               db
                 .select({ id: contactIdentities.principalId })
                 .from(contactIdentities)
-                .where(ilike(contactIdentities.value, `%${query.search}%`)),
+                .where(ilike(contactIdentities.value, searchPattern)),
             ),
           )
         : undefined,

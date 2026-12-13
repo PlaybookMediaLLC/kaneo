@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { hostname } from "node:os";
 import { createId } from "@kaneo/ids";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../database/quills/client";
 import { jobQueue } from "../../database/quills/schema/job-queue";
+
+const WORKER_LOCK_ID = `api:${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
 
 export const eventPayloadSchema = z
   .object({ eventId: z.string().min(1).max(200) })
@@ -127,7 +130,7 @@ export const claimFrom =
         attempts: job.attempts + 1,
         leaseToken: token,
         lockedUntil: sql`now()+${LEASE_SECONDS}*interval '1 second'`,
-        lockedBy: `api:${process.pid}`,
+        lockedBy: WORKER_LOCK_ID,
         startedAt: new Date(),
         updatedAt: new Date(),
         finishedAt: null,

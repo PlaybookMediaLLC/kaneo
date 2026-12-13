@@ -39,6 +39,7 @@ import {
 } from "../events";
 import { wakeQuillsWorkspace } from "../jobs/wake-hook";
 import { withQuillsRequest, type QuillsAction } from "../with-quills-request";
+import { resolveWidgetSelfOrigin } from "../widget/self-origin";
 import { appKey, boundApp, confineKey, type AppCapability } from "./app";
 import { prefersBrowserNavigation } from "./browser-navigation";
 import {
@@ -1066,12 +1067,10 @@ export function buildQuillsRoute<
             }
           }
           const antiSpam = readWidgetAntiSpam(stored);
-          let selfOrigin: string | null = null;
-          try {
-            selfOrigin = new URL(c.req.url).origin;
-          } catch {
-            selfOrigin = null;
-          }
+          const selfOrigin = resolveWidgetSelfOrigin(
+            c.req.url,
+            c.req.header("x-forwarded-proto"),
+          );
           if (
             !isOriginAllowed(
               c.req.header("origin"),

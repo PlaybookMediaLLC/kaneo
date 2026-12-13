@@ -5,6 +5,7 @@ export const SCAN_ROOTS = [
   "apps/web/src",
   "packages",
   "scripts/guardrails",
+  "scripts/verification",
   "tests",
 ];
 

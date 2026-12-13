@@ -5945,10 +5945,22 @@
 		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
 	{
+		"file": "i18n/da-DK.json",
+		"value": "settings.adminSettings.instanceUrlMissing: \"Angiv KANEO_CLIENT_URL\"",
+		"term": "KANEO",
+		"reason": "The message names the exact existing KANEO_CLIENT_URL configuration key rather than a product label."
+	},
+	{
 		"file": "i18n/de-DE.json",
 		"value": "settings.adminSettings.instanceUrlMissing: \"Set KANEO_CLIENT_URL\"",
 		"term": "KANEO",
 		"reason": "The message names the exact existing KANEO_CLIENT_URL configuration key rather than a product label."
+	},
+	{
+		"file": "i18n/da-DK.json",
+		"value": "mobile.signIn.invalidClient: \"Denne server tillader ikke login via enhed. Bed administratoren om at tilføje “kaneo-cli” til DEVICE_AUTH_CLIENT_IDS, eller log ind med adgangskode eller API-nøgle.\"",
+		"term": "kaneo",
+		"reason": "The message instructs administrators to allow the existing OAuth device client ID kaneo-cli in DEVICE_AUTH_CLIENT_IDS."
 	},
 	{
 		"file": "i18n/de-DE.json",
@@ -7509,6 +7521,12 @@
 	{
 		"file": "i18n/az-AZ.json",
 		"value": "settings.workspacePlugins.empty.description: \"Plaginlər instans administratoru tərəfindən kaneo.config.ts faylına əlavə edilir. Plagin quraşdırıldıqdan sonra burada görünür və iş sahəsinin inzibatçıları onu aktivləşdirə bilər.\"",
+		"term": "kaneo",
+		"reason": "References the existing kaneo.config.ts plugin configuration filename; preserve operator compatibility."
+	},
+	{
+		"file": "i18n/da-DK.json",
+		"value": "settings.workspacePlugins.empty.description: \"Plugins tilføjes af instansens administrator i kaneo.config.ts. Når et plugin er installeret, vises det her, så administratorer af arbejdsområdet kan slå det til.\"",
 		"term": "kaneo",
 		"reason": "References the existing kaneo.config.ts plugin configuration filename; preserve operator compatibility."
 	},

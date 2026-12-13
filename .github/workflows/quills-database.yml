@@ -41,7 +41,7 @@ jobs:
             shard: 3/3
     services:
       postgres:
-        image: pgvector/pgvector:0.8.7-pg16-bookworm
+        image: pgvector/pgvector:0.8.7-pg18-bookworm
         env:
           POSTGRES_DB: quills_ci
           POSTGRES_USER: postgres
@@ -55,6 +55,7 @@ jobs:
           --health-retries 5
     env:
       QUILLS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/quills_ci
+      REQUIRE_DB_TESTS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115

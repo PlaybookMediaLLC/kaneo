@@ -83,6 +83,20 @@ jobs:
           QUILLS_AI_MODEL_DEEP: ${{ vars.QUILLS_AI_MODEL_DEEP }}
           QUILLS_AI_EMBEDDING_MODEL: ${{ vars.QUILLS_AI_EMBEDDING_MODEL }}
           QUILLS_AI_PRICES: ${{ vars.QUILLS_AI_PRICES }}
+          # Axiom + OpenTelemetry observability: token is its own environment secret;
+          # dataset/sampling config are environment variables (also stored in Infisical /albus).
+          AXIOM_API_TOKEN: ${{ secrets.AXIOM_API_TOKEN }}
+          AXIOM_OTLP_ENDPOINT: ${{ vars.AXIOM_OTLP_ENDPOINT }}
+          AXIOM_TRACES_DATASET: ${{ vars.AXIOM_TRACES_DATASET }}
+          AXIOM_LOGS_DATASET: ${{ vars.AXIOM_LOGS_DATASET }}
+          AXIOM_METRICS_DATASET: ${{ vars.AXIOM_METRICS_DATASET }}
+          OTEL_TRACES_SAMPLER_ARG: ${{ vars.OTEL_TRACES_SAMPLER_ARG }}
+          OTEL_LOGS_ENABLED: ${{ vars.OTEL_LOGS_ENABLED }}
+          OTEL_SERVICE_NAME: ${{ vars.OTEL_SERVICE_NAME }}
+          # Built-in Albus support widget (dogfooding on app.usealbus.app).
+          SUPPORT_WIDGET_WORKSPACE: ${{ vars.SUPPORT_WIDGET_WORKSPACE }}
+          SUPPORT_WIDGET_INSTANCE_URL: ${{ vars.SUPPORT_WIDGET_INSTANCE_URL }}
+          SUPPORT_WIDGET_SECRET: ${{ secrets.SUPPORT_WIDGET_SECRET }}
           # The app's hostnames, as environment variables so a domain change needs no secret edit.
           # When set, they take precedence over the same keys in KANEO_DEPLOY_ENV.
           DO_APP_DOMAIN: ${{ vars.DO_APP_DOMAIN }}
@@ -98,6 +112,15 @@ jobs:
             unset QUILLS_AI_API_KEY QUILLS_AI_BASE_URL QUILLS_AI_MODEL QUILLS_AI_MODEL_FAST \
               QUILLS_AI_MODEL_DEEP QUILLS_AI_EMBEDDING_MODEL QUILLS_AI_PRICES
           fi
+          # Without an Axiom ingest token, keep Axiom vars unset so KANEO_DEPLOY_ENV can still override if set.
+          if [ -z "$AXIOM_API_TOKEN" ]; then
+            unset AXIOM_API_TOKEN AXIOM_OTLP_ENDPOINT AXIOM_TRACES_DATASET \
+              AXIOM_LOGS_DATASET AXIOM_METRICS_DATASET OTEL_TRACES_SAMPLER_ARG \
+              OTEL_LOGS_ENABLED OTEL_SERVICE_NAME
+          fi
+          [ -n "$SUPPORT_WIDGET_WORKSPACE" ] || unset SUPPORT_WIDGET_WORKSPACE
+          [ -n "$SUPPORT_WIDGET_INSTANCE_URL" ] || unset SUPPORT_WIDGET_INSTANCE_URL
+          [ -n "$SUPPORT_WIDGET_SECRET" ] || unset SUPPORT_WIDGET_SECRET
           env_file="$RUNNER_TEMP/kaneo-deploy.env"
           trap 'rm -f "$env_file"' EXIT
           printf '%s' "$DEPLOY_ENV" > "$env_file"

@@ -5,12 +5,8 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { Hono, type Context } from "hono";
 
-// The widget's iframe page and browser bundles, built by packages/widget into dist/host.js,
-// dist/host.css, dist/browser.js, dist/capture.js and dist/fonts/inter-latin.woff2 (#316).
-// These are static files: the routes read no database row and no credential, and the page takes
-// the workspace from its own URL in the browser. That is why they are plain Hono routes and not
-// defineQuillsRoute declarations; the contract's registered check and module boundary test exempt
-// this module by name.
+// Static widget iframe page and browser bundles built from packages/widget (#316).
+// Plain Hono routes (exempt from defineQuillsRoute and module boundary DB rules).
 
 const DEFAULT_FRAME_ANCESTORS =
   "http: https: tauri: capacitor: ionic: app: wails:";
@@ -152,7 +148,13 @@ function resolveCorsOrigin(
   if (!origin) return { allowOrigin: null, vary: true };
   let selfOrigin: string | null = null;
   try {
-    selfOrigin = new URL(c.req.url).origin;
+    const u = new URL(c.req.url);
+    const xf = c.req.header("x-forwarded-proto") ?? "";
+    const envUrl = process.env.KANEO_CLIENT_URL?.trim();
+    const isHttps =
+      xf.startsWith("https") ||
+      (envUrl?.startsWith("https://") && new URL(envUrl).host === u.host);
+    selfOrigin = (isHttps ? `https://${u.host}` : u.origin).toLowerCase();
   } catch {
     selfOrigin = null;
   }

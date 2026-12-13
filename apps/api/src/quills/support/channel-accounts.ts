@@ -11,6 +11,7 @@ import {
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
+import { escapeLikePattern } from "../../search/like-pattern";
 import {
   apiRouter,
   nullableResponseTimestamp,
@@ -892,7 +893,7 @@ const removeAddress = defineQuillsRoute({
             eq(channelAccounts.sendingDomainId, domain.id),
             like(
               channelAccounts.address,
-              `%@${domain.domain.replace(/[\\%_]/g, "\\$&")}`,
+              `%@${escapeLikePattern(domain.domain)}`,
             ),
           ),
         ),

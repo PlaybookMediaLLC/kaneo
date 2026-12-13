@@ -147,7 +147,7 @@ async function globalSearch(params: SearchParams): Promise<{
   }
 
   const results: SearchResult[] = [];
-  const searchPattern = `%${query.toLowerCase()}%`;
+  const searchPattern = `%${escapeLikePattern(query.toLowerCase())}%`;
 
   const workspaceFilter = and(
     workspaceId

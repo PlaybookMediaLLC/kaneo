@@ -47,6 +47,7 @@ export function assessGate({ eventName, skipExpensive, jobs }) {
     "peekareq-tests",
     "slop-labeler-tests",
     "quality",
+    "golden-path-verification",
     "unit",
     "build",
     "integration",

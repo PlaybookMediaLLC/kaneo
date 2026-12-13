@@ -10,17 +10,26 @@ on:
       - "apps/api/drizzle/**"
       - "apps/api/src/storage/local-driver.ts"
       - "apps/api/src/database/quills/migrate.ts"
+      - ".github/workflows/backup-restore-drill.yml"
   schedule:
     - cron: "0 4 * * 0"
   workflow_dispatch:
 
+concurrency:
+  group: backup-restore-drill-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   expand-only-and-self-host:
     name: Expand-Only Migrations & Local Storage / Rollback Checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
-        image: pgvector/pgvector:0.8.7-pg16-bookworm
+        image: pgvector/pgvector:0.8.7-pg18-bookworm
         env:
           POSTGRES_USER: kaneo
           POSTGRES_PASSWORD: kaneo-drill-password
@@ -36,9 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24.22.2
@@ -68,3 +80,26 @@ jobs:
         env:
           QUILLS_TEST_DATABASE_URL: postgres://kaneo:kaneo-drill-password@127.0.0.1:5432/kaneo_drill
         run: pnpm --filter @kaneo/api exec vp test run src/storage/self-hosting.test.ts
+
+      - name: Verify PostgreSQL 18 pg_dump and pg_restore round-trip with Quills RLS
+        env:
+          PGPASSWORD: kaneo-drill-password
+        run: |
+          mkdir -p "$RUNNER_TEMP/pg-drill"
+          docker run --rm -i --network host \
+            -e PGPASSWORD="$PGPASSWORD" \
+            -v "$RUNNER_TEMP/pg-drill:/backup" \
+            pgvector/pgvector:0.8.7-pg18-bookworm \
+            bash -euo pipefail <<'EOF'
+          pg_dump -h 127.0.0.1 -U kaneo -d kaneo_drill --format=custom --file=/backup/kaneo_drill.dump
+          test -s /backup/kaneo_drill.dump
+          psql -h 127.0.0.1 -U kaneo -d postgres -v ON_ERROR_STOP=1 \
+            -c "DROP DATABASE IF EXISTS kaneo_restore_drill;" \
+            -c "CREATE DATABASE kaneo_restore_drill;"
+          pg_restore -h 127.0.0.1 -U kaneo -d kaneo_restore_drill --no-owner --exit-on-error /backup/kaneo_drill.dump
+          tables="$(psql -h 127.0.0.1 -U kaneo -d kaneo_restore_drill -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('public', 'quills')")"
+          rls_tables="$(psql -h 127.0.0.1 -U kaneo -d kaneo_restore_drill -tAc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'quills' AND c.relrowsecurity")"
+          echo "Restored tables (public+quills): $tables; Quills RLS-enabled tables: $rls_tables"
+          test "$tables" -gt 0
+          test "$rls_tables" -gt 0
+          EOF

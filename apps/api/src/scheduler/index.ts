@@ -12,6 +12,8 @@ import { replayDeferredIssueEdits } from "../plugins/github/services/deferred-is
 import { replayDeferredLabelFields } from "../plugins/sync/replay-deferred-label-fields";
 import * as Sentry from "@sentry/node";
 import { Cron } from "croner";
+import { SpanStatusCode } from "@opentelemetry/api";
+import { emitOtelLog, safeErrorType, withSpan } from "../otel";
 import { checkDueDateReminders } from "./due-date-reminders";
 import { checkProjectWebhookReminders } from "./project-webhook-reminders";
 import { reconcileWorkspaceSeats } from "./seat-reconciliation";
@@ -44,26 +46,40 @@ function withCheckIn<T>(
             status: "in_progress",
           });
     try {
-      const result = await fn();
-      const degraded = Boolean(
-        (result as JobOutcome | null | undefined)?.degraded,
-      );
-      if (degraded || minOkIntervalMs <= 0) {
-        Sentry.captureCheckIn({
-          ...(checkInId ? { checkInId } : {}),
-          monitorSlug: name,
-          status: degraded ? "error" : "ok",
-        });
-      } else if (Date.now() - lastOkAt >= minOkIntervalMs) {
-        lastOkAt = Date.now();
-        Sentry.captureCheckIn({ monitorSlug: name, status: "ok" });
-      }
+      await withSpan("cron.job", { "albus.cron.job": name }, async (span) => {
+        const result = await fn();
+        const degraded = Boolean(
+          (result as JobOutcome | null | undefined)?.degraded,
+        );
+        span.setAttribute("albus.cron.degraded", degraded);
+        if (degraded) {
+          span.setStatus({
+            code: SpanStatusCode.ERROR,
+            message: "degraded",
+          });
+          emitOtelLog("warn", "cron.job.degraded", { job: name });
+        }
+        if (degraded || minOkIntervalMs <= 0) {
+          Sentry.captureCheckIn({
+            ...(checkInId ? { checkInId } : {}),
+            monitorSlug: name,
+            status: degraded ? "error" : "ok",
+          });
+        } else if (Date.now() - lastOkAt >= minOkIntervalMs) {
+          lastOkAt = Date.now();
+          Sentry.captureCheckIn({ monitorSlug: name, status: "ok" });
+        }
+      });
     } catch (error) {
       Sentry.captureException(error, { tags: { area: "cron", job: name } });
       Sentry.captureCheckIn({
         ...(checkInId ? { checkInId } : {}),
         monitorSlug: name,
         status: "error",
+      });
+      emitOtelLog("error", "cron.job.failed", {
+        job: name,
+        error_type: safeErrorType(error),
       });
       console.error(`Cron job ${name} failed`, error);
     }
@@ -111,6 +127,7 @@ export function initializeScheduler(): void {
   jobs.push(
     new Cron(
       "* * * * *",
+      { protect: true },
       withCheckIn("deferred-issue-edits", replayDeferredIssueEdits),
     ),
   );
@@ -138,23 +155,30 @@ export function initializeScheduler(): void {
   jobs.push(
     new Cron(
       "*/5 * * * *",
+      { protect: true },
       withCheckIn("due-date-reminders", checkDueDateReminders),
     ),
   );
   jobs.push(
     new Cron(
       "*/5 * * * *",
+      { protect: true },
       withCheckIn("project-webhook-reminders", checkProjectWebhookReminders),
     ),
   );
   jobs.push(
     new Cron(
       "17 * * * *",
+      { protect: true },
       withCheckIn("seat-reconciliation", reconcileWorkspaceSeats),
     ),
   );
   jobs.push(
-    new Cron("23 * * * *", withCheckIn("trial-reminders", checkTrialReminders)),
+    new Cron(
+      "23 * * * *",
+      { protect: true },
+      withCheckIn("trial-reminders", checkTrialReminders),
+    ),
   );
   console.log(
     "⏰ Scheduler started (deferred integration edits every minute, reminders every 5 minutes, seat reconciliation and trial reminders hourly)",

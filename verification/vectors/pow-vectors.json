@@ -1,0 +1,12 @@
+{
+	"version": 1,
+	"description": "Shared cross-SDK SHA-256 Proof-of-Work golden test vectors spanning bit/byte boundaries (1, 7, 8, 9, 12) to prevent language-specific bit-shift bugs like #518.",
+	"vectors": [
+		{ "token": "kaneo-pow-vector-1", "difficulty": 1 },
+		{ "token": "kaneo-pow-vector-7", "difficulty": 7 },
+		{ "token": "kaneo-pow-vector-8", "difficulty": 8 },
+		{ "token": "kaneo-pow-vector-9", "difficulty": 9 },
+		{ "token": "kaneo-pow-vector-12", "difficulty": 12 },
+		{ "token": "unicode-π-🚀-token", "difficulty": 8 }
+	]
+}

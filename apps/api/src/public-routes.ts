@@ -1,4 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { sql } from "drizzle-orm";
 import type { ApiEnvironment } from "./api-environment";
 import {
   handleBackchannelLogoutRoute,
@@ -6,6 +7,7 @@ import {
   noStore,
 } from "./backchannel-logout";
 import { publicCalendarFeed } from "./calendar-feed";
+import db from "./database";
 import { validationHookWithMessage } from "./errors/validation-error";
 import { handleGiteaWebhookRoute } from "./gitea-integration";
 import { handleGithubWebhookRoute } from "./github-integration";
@@ -29,6 +31,27 @@ import { getInvitationDetails } from "./utils/check-registration-allowed";
 export function registerPublicRoutes(api: OpenAPIHono<ApiEnvironment>) {
   api.get("/health", (c) => {
     return c.json({ status: "ok" });
+  });
+
+  api.get("/ready", async (c) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        db.execute(sql`SELECT 1`),
+        new Promise((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("readiness timeout")),
+            2_000,
+          );
+          timer.unref();
+        }),
+      ]);
+      return c.json({ status: "ready" });
+    } catch {
+      return c.json({ status: "not_ready" }, 503);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   });
 
   api.route("/storage/local", localStorageRoutes);

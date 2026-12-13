@@ -166,6 +166,7 @@ export async function getInvitationDetails(
   const expired = row.expiresAt < now;
   const isAccepted = row.status === "accepted";
   const isCanceled = row.status === "canceled";
+  const isRejected = row.status === "rejected";
 
   const baseInvitation: InvitationDetails = {
     id: row.id,
@@ -188,6 +189,20 @@ export async function getInvitationDetails(
     return {
       valid: false,
       error: "This invitation has been canceled",
+    };
+  }
+
+  if (isRejected) {
+    return {
+      valid: false,
+      error: "This invitation has been declined",
+    };
+  }
+
+  if (row.status !== "pending") {
+    return {
+      valid: false,
+      error: "This invitation is no longer valid",
     };
   }
 

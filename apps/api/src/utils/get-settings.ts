@@ -14,6 +14,7 @@ import {
 import { resolveFileSecret } from "./file-secret";
 import { isGithubSsoConfigured } from "./github-sso-env";
 import { isCloud } from "./is-cloud";
+import { resolveSupportWidgetConfig } from "../user/support-widget";
 
 config();
 
@@ -66,6 +67,7 @@ function getSettings(
     customOAuthManagedProfileFields: parseManagedProfileFields(),
     customOAuthAccountUrl: parseCustomOAuthAccountUrl(),
     billingEnabled: isBillingAvailable(),
+    supportWidget: resolveSupportWidgetConfig(),
   };
 }
 

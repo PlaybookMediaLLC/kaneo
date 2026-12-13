@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 import { assertProjectAccess } from "../project-access/assert-project-access";
+import { isProjectAccessRestricted } from "../project-access/is-project-access-restricted";
 import {
   assertSharedTaskAccess,
   isLimitedCollaboratorMemberRole,
@@ -57,6 +58,7 @@ type WorkspaceAccessMiddlewareConfig = {
   sources: WorkspaceIdSource[];
   allowSharedTask?: boolean;
   allowLimitedCollaborator?: boolean;
+  requireFullProjectAccessForWorkspaceLabel?: boolean;
 };
 
 type ResourceScope = {
@@ -196,6 +198,15 @@ export function workspaceAccessMiddleware(
       });
     } else {
       await assertProjectAccess(userId, projectIds);
+    }
+    if (
+      config.requireFullProjectAccessForWorkspaceLabel &&
+      projectIds.length === 0 &&
+      (await isProjectAccessRestricted(workspaceId, userId))
+    ) {
+      throw new HTTPException(403, {
+        message: "Full project access is required to change a workspace label",
+      });
     }
 
     c.set("workspaceId", workspaceId);
@@ -469,6 +480,13 @@ export const workspaceAccess = {
   fromLabelDeletion: (idKey = "id") =>
     workspaceAccessMiddleware({
       sources: [{ type: "lookup", resource: "labelDeletion", idKey }],
+      requireFullProjectAccessForWorkspaceLabel: true,
+    }),
+
+  fromLabelForUpdate: (idKey = "id") =>
+    workspaceAccessMiddleware({
+      sources: [{ type: "lookup", resource: "label", idKey }],
+      requireFullProjectAccessForWorkspaceLabel: true,
     }),
 
   fromTimeEntry: (idKey = "id") =>

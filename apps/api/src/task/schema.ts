@@ -1,4 +1,5 @@
 import { pagingNumber, z } from "../openapi";
+import { isStrictIsoDateString } from "../utils/validate-dates";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 
@@ -117,16 +118,24 @@ export const listTasksQuery = z.object({
     description: "Sort direction. Defaults to `asc`.",
     example: "asc",
   }),
-  dueBefore: z.string().optional().openapi({
-    description:
-      "Only tasks due at or before this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
-    example: "2026-12-31T23:59:59Z",
-  }),
-  dueAfter: z.string().optional().openapi({
-    description:
-      "Only tasks due at or after this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
-    example: "2026-12-01T00:00:00Z",
-  }),
+  dueBefore: z
+    .string()
+    .refine(isStrictIsoDateString, "Invalid ISO 8601 date for dueBefore")
+    .optional()
+    .openapi({
+      description:
+        "Only tasks due at or before this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
+      example: "2026-12-31T23:59:59Z",
+    }),
+  dueAfter: z
+    .string()
+    .refine(isStrictIsoDateString, "Invalid ISO 8601 date for dueAfter")
+    .optional()
+    .openapi({
+      description:
+        "Only tasks due at or after this date, as an ISO 8601 date or date-time. Tasks without a due date are excluded.",
+      example: "2026-12-01T00:00:00Z",
+    }),
 });
 
 export const bulkUpdateBody = z.object({
@@ -250,6 +259,8 @@ export const finalizeStagedImageUploadBody = finalizeImageUploadBody.extend({
   }),
 });
 
+const MAX_REORDER_TASKS = 10_000;
+
 export const reorderTasksBody = z.object({
   projectId: z.string().openapi({
     description: "ID of the project whose cards are reordered.",
@@ -279,6 +290,7 @@ export const reorderTasksBody = z.object({
         }),
       }),
     )
+    .max(MAX_REORDER_TASKS)
     .optional()
     .describe(
       "Previous complete contents of the affected columns; stale snapshots return 409",
@@ -302,6 +314,7 @@ export const reorderTasksBody = z.object({
       }),
     )
     .min(1)
+    .max(MAX_REORDER_TASKS)
     .openapi({
       description:
         "New position, and optionally column, for each card. Task IDs must be unique.",

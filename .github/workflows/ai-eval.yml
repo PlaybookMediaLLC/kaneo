@@ -6,6 +6,7 @@ on:
       - "packages/quills-ai/**"
       - "apps/api/src/quills/assistant/**"
       - "apps/api/src/quills/ai-eval/**"
+      - "evals/**"
       - ".github/workflows/ai-eval.yml"
   push:
     branches: [staging, main]
@@ -13,20 +14,35 @@ on:
       - "packages/quills-ai/**"
       - "apps/api/src/quills/assistant/**"
       - "apps/api/src/quills/ai-eval/**"
+      - "evals/**"
+
+concurrency:
+  group: ai-eval-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   replay-eval:
     name: Grounding, decline-policy & handoff replay eval
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.18.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 24.22.2
+          node-version-file: ".nvmrc"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build API dependencies and test @quills/ai pure guardrails
         run: pnpm --filter "@kaneo/api^..." build && pnpm --filter @quills/ai test
       - name: Run deterministic AI customer agent replay eval
         run: pnpm --filter @kaneo/api exec vp test run src/quills/ai-eval/replay.eval.test.ts
+      - name: Run agent judgment rubric & grader evals
+        run: node --test evals/agent-judgment/eval.test.mjs

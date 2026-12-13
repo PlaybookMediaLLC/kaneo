@@ -1,4 +1,7 @@
+import { dueDateActivity, statusActivity } from "./task-activities";
+import type { DbOrTx } from "../../project-access/db-or-tx";
 import { eq } from "drizzle-orm";
+import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
   activityTable,
@@ -13,7 +16,6 @@ import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
 type Task = typeof taskTable.$inferSelect;
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Changes = Partial<
   Pick<
     Task,
@@ -29,29 +31,85 @@ export type TaskBefore = Pick<
   statusRevision?: number;
 };
 
+async function assigneeActivity(
+  tx: DbOrTx,
+  taskId: string,
+  assigneeId: string | null,
+  userId?: string,
+  assigneeName?: string | null,
+) {
+  const common = { taskId, userId: userId ?? null, content: null };
+  if (!assigneeId) return { ...common, type: "unassigned", eventData: {} };
+  let name = assigneeName;
+  if (name === undefined) {
+    const [assignee] = await tx
+      .select({ name: userTable.name })
+      .from(userTable)
+      .where(eq(userTable.id, assigneeId))
+      .limit(1);
+    name = assignee?.name;
+  }
+  return {
+    ...common,
+    type: "assignee_changed",
+    eventData: {
+      newAssigneeId: assigneeId,
+      newAssignee: name ?? undefined,
+      isSelfAssigned: userId === assigneeId,
+    },
+  };
+}
+
 export async function recordTaskMutation(
-  tx: Transaction,
+  tx: DbOrTx,
   before: TaskBefore,
   changes: Changes,
   userId?: string,
+  options?: { assigneeName?: string | null },
 ) {
+  const activities: Array<typeof activityTable.$inferInsert> = [];
+  const common = { taskId: before.id, userId: userId ?? null, content: null };
   if (changes.title !== undefined && before.title !== changes.title) {
-    await tx.insert(activityTable).values({
-      taskId: before.id,
+    activities.push({
+      ...common,
       type: "title_changed",
-      userId: userId ?? null,
-      content: null,
       eventData: { oldTitle: before.title, newTitle: changes.title },
     });
   }
-  if (
-    changes.dueDate !== undefined &&
-    before.dueDate?.getTime() !== changes.dueDate?.getTime()
-  ) {
-    await tx
-      .delete(taskReminderSentTable)
-      .where(eq(taskReminderSentTable.taskId, before.id));
+  if (changes.status !== undefined) {
+    activities.push(...statusActivity(before, changes.status, userId));
   }
+  if (changes.priority !== undefined && before.priority !== changes.priority) {
+    activities.push({
+      ...common,
+      type: "priority_changed",
+      eventData: {
+        oldPriority: before.priority,
+        newPriority: changes.priority,
+      },
+    });
+  }
+  if (changes.userId !== undefined && before.userId !== changes.userId) {
+    activities.push(
+      await assigneeActivity(
+        tx,
+        before.id,
+        changes.userId,
+        userId,
+        options?.assigneeName,
+      ),
+    );
+  }
+  if (changes.dueDate !== undefined) {
+    const dates = dueDateActivity(before, changes.dueDate, userId);
+    if (dates.length) {
+      activities.push(...dates);
+      await tx
+        .delete(taskReminderSentTable)
+        .where(eq(taskReminderSentTable.taskId, before.id));
+    }
+  }
+  await createActivities(activities, tx);
 }
 
 export async function publishTaskMutation(

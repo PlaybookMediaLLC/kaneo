@@ -26,11 +26,8 @@ function buildBaseRefCandidates() {
       process.env.GITHUB_BASE_REF,
     );
   }
-  if (process.env.GITHUB_EVENT_NAME === "push" && process.env.GITHUB_REF_NAME) {
-    candidates.push(
-      `origin/${process.env.GITHUB_REF_NAME}`,
-      process.env.GITHUB_REF_NAME,
-    );
+  if (process.env.GITHUB_EVENT_NAME === "push") {
+    candidates.push("HEAD~1");
   }
   candidates.push("origin/staging", "staging", "origin/main", "main");
   return candidates;

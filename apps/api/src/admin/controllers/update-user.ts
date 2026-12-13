@@ -35,6 +35,26 @@ async function assertNameNotManaged(userId: string, name: string | undefined) {
     throw new ApiError(403, { ...PROFILE_FIELD_MANAGED_BY_PROVIDER });
 }
 
+async function assertEmailAvailable(
+  tx: Parameters<typeof lockAdminTargetUser>[1],
+  userId: string,
+  email: string,
+) {
+  const [taken] = await tx
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(
+      and(eq(sql`lower(${userTable.email})`, email), ne(userTable.id, userId)),
+    )
+    .limit(1);
+  if (taken) {
+    throw new ApiError(409, {
+      code: "USER_ALREADY_EXISTS",
+      message: "A user with this email address already exists.",
+    });
+  }
+}
+
 /** Change a user's name, email, or instance role. */
 async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
   const { userId, actorId, role } = input;
@@ -52,7 +72,7 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
   return db.transaction(async (tx) => {
     // Taken before the row lock, in the same order as the auth adapter.
     const otherAdminRemains =
-      role === undefined ? true : await hasOtherInstanceAdmin(tx);
+      role === undefined ? true : await hasOtherInstanceAdmin(tx, userId);
     const target = await lockAdminTargetUser(userId, tx);
     const update: Partial<typeof userTable.$inferInsert> = {};
 
@@ -60,27 +80,18 @@ async function updateUser(input: UpdateUserInput, audit: AdminAuditRequest) {
       update.name = input.name;
     }
     const email = input.email?.trim().toLowerCase();
-    if (email !== undefined && email !== target.email) {
-      if (email !== target.email.trim().toLowerCase()) {
-        const [taken] = await tx
-          .select({ id: userTable.id })
-          .from(userTable)
-          .where(
-            and(
-              eq(sql`lower(${userTable.email})`, email),
-              ne(userTable.id, userId),
-            ),
-          )
-          .limit(1);
-        if (taken) {
-          throw new ApiError(409, {
-            code: "USER_ALREADY_EXISTS",
-            message: "A user with this email address already exists.",
-          });
-        }
-        // A new address has to be confirmed again.
-        update.emailVerified = false;
+    if (email !== undefined && email !== target.email.trim().toLowerCase()) {
+      if (!actor.isAdmin) {
+        throw new ApiError(403, {
+          code: "FORBIDDEN",
+          message:
+            "Only instance administrators can change a user's login email.",
+        });
       }
+
+      await assertEmailAvailable(tx, userId, email);
+      // A new address has to be confirmed again.
+      update.emailVerified = false;
       update.email = email;
     }
     if (role !== undefined && role !== target.role) {

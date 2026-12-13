@@ -69,6 +69,8 @@ jobs:
         run: pnpm install --frozen-lockfile --filter "@kaneo/www..."
 
       - name: Build the static site
+        env:
+          NEXT_PUBLIC_MESSENGER_SCRIPT_URL: ${{ vars.NEXT_PUBLIC_MESSENGER_SCRIPT_URL }}
         run: pnpm --filter @kaneo/www build
 
       - name: Check metadata and internal links

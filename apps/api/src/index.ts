@@ -25,7 +25,7 @@ import { auth } from "./auth";
 import { forwardAuthRequest } from "./utils/forward-auth-request";
 import { organizationRoutes } from "./auth-openapi";
 import config from "./config";
-import { getDatabase } from "./database";
+import { getDatabase, getDatabasePool } from "./database";
 import { apiErrorSchema } from "./errors/api-error-schema";
 import { httpExceptionResponse } from "./errors/http-exception-response";
 import { notFoundResponse } from "./errors/not-found-response";
@@ -71,18 +71,22 @@ import type { ApiEnvironment, AppEnvironment } from "./api-environment";
 import { registerAuthenticatedRoutes } from "./authenticated-routes";
 import { registerPublicAssetRoutes } from "./public-asset-routes";
 import { registerPublicRoutes } from "./public-routes";
+import { otelRequestMiddleware } from "./middleware/otel";
+import { shutdownOtel } from "./otel";
+import { recordApiErrorTelemetry } from "./otel-errors";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
 
 export function createApp() {
   const app = new Hono<AppEnvironment>();
   app.use("*", clientIpMiddleware());
+  app.use("*", otelRequestMiddleware());
   app.use(
     "*",
     customWidgetHostMiddleware((req) => app.fetch(req)),
   );
 
-  app.onError((err) => {
+  app.onError((err, c) => {
     if (isPendingLabelDeletionError(err)) {
       return httpExceptionResponse(
         new HTTPException(409, {
@@ -94,11 +98,23 @@ export function createApp() {
     if (err instanceof HTTPException) {
       // expected errors (401/404/...) are not reported; real failures are
       if (err.status >= 500) {
+        recordApiErrorTelemetry(err, {
+          method: c.req.method,
+          path: c.req.path,
+          status: err.status,
+          event: "api.unhandled_http_exception",
+        });
         Sentry.captureException(err);
       }
       return httpExceptionResponse(err);
     }
 
+    recordApiErrorTelemetry(err, {
+      method: c.req.method,
+      path: c.req.path,
+      status: 500,
+      event: "api.unhandled_error",
+    });
     Sentry.captureException(err);
     return httpExceptionResponse(
       new HTTPException(500, { message: "Internal Server Error" }),
@@ -525,12 +541,22 @@ export async function startServer(
   injectWebSocket(server);
   const stopWebhookWorker = startWebhookWorker();
 
-  const gracefulShutdown = async () => {
+  const closeHttpServer = () =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 10_000);
+      timer.unref();
+      server.close(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+
+  const gracefulShutdown = async (exitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
 
     console.log("🛑 Shutting down gracefully...");
-    server.close();
+    const serverClosed = closeHttpServer();
     const requestLeasesStopped = stopActiveRequestLeases();
     shutdownScheduler();
     stopPluginJobs();
@@ -542,6 +568,26 @@ export async function startServer(
       stopActiveImports(),
       requestLeasesStopped,
     ]);
+    await serverClosed;
+    let poolTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        getDatabasePool().end(),
+        new Promise<void>((resolve) => {
+          poolTimer = setTimeout(() => {
+            console.warn(
+              "Timed out waiting for PostgreSQL pool to close during shutdown",
+            );
+            resolve();
+          }, 5_000);
+          poolTimer.unref();
+        }),
+      ]);
+    } catch (err) {
+      console.error("Failed to close PostgreSQL pool cleanly:", err);
+    } finally {
+      if (poolTimer) clearTimeout(poolTimer);
+    }
     if (!signInEmailsDrained) {
       console.warn("Timed out waiting for pending sign-in emails");
     }
@@ -550,15 +596,27 @@ export async function startServer(
         "Request leases could not be released before shutdown; expiry will recover them",
       );
     }
-    process.exit(0);
+    await Promise.allSettled([shutdownOtel(5_000), Sentry.flush(2_000)]);
+    process.exit(exitCode);
   };
 
   process.on("SIGTERM", () => {
-    void gracefulShutdown();
+    void gracefulShutdown(0);
   });
 
   process.on("SIGINT", () => {
-    void gracefulShutdown();
+    void gracefulShutdown(0);
+  });
+
+  process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled promise rejection:", reason);
+    Sentry.captureException(reason);
+  });
+
+  process.on("uncaughtException", (error) => {
+    console.error("Uncaught exception:", error);
+    Sentry.captureException(error);
+    void Sentry.flush(2_000).finally(() => gracefulShutdown(1));
   });
 }
 
