@@ -1,8 +1,13 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { metrics } from "@opentelemetry/api";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { SpanStatusCode, metrics } from "@opentelemetry/api";
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+} from "@opentelemetry/sdk-trace-base";
+import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import { HTTPException } from "hono/http-exception";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   buildOtelConfig,
   emitOtelLog,
@@ -13,6 +18,7 @@ import {
   withSpan,
 } from "./otel";
 import { classifyApiError } from "./otel-errors";
+import { TailSamplingSpanProcessor } from "./otel-tail-sampler";
 import { withoutOutboundTelemetry } from "./utils/sensitive-outbound";
 
 describe("otel configuration and Axiom export", () => {
@@ -202,5 +208,39 @@ describe("otel configuration and Axiom export", () => {
       errorCategory: "validation",
       retryable: false,
     });
+  });
+
+  it("tail-samples fast healthy traces while preserving 100% of error trace waterfalls", async () => {
+    const exporter = new InMemorySpanExporter();
+    const tail = new TailSamplingSpanProcessor(
+      new SimpleSpanProcessor(exporter),
+      0,
+      60_000,
+    );
+    const provider = new NodeTracerProvider({ spanProcessors: [tail] });
+    const tracer = provider.getTracer("test");
+
+    tracer.startActiveSpan("http.ok", (root) => {
+      tracer.startActiveSpan("db.ok", (child) => {
+        child.end();
+      });
+      root.end();
+    });
+
+    tracer.startActiveSpan("http.fail", (root) => {
+      tracer.startActiveSpan("db.fail", (child) => {
+        child.setStatus({ code: SpanStatusCode.ERROR, message: "PG_40P01" });
+        child.end();
+      });
+      root.end();
+    });
+
+    await provider.forceFlush();
+    const exportedNames = exporter.getFinishedSpans().map((s) => s.name);
+    await provider.shutdown();
+    expect(exportedNames).toEqual(
+      expect.arrayContaining(["http.fail", "db.fail"]),
+    );
+    expect(exportedNames).toHaveLength(2);
   });
 });

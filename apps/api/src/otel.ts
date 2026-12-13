@@ -1,3 +1,4 @@
+import { setLogForwarder } from "@kaneo/logger";
 import {
   type Attributes,
   type Span,
@@ -34,7 +35,11 @@ import {
   MeterProvider,
   PeriodicExportingMetricReader,
 } from "@opentelemetry/sdk-metrics";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import {
+  AlwaysOffSampler,
+  AlwaysOnSampler,
+  BatchSpanProcessor,
+} from "@opentelemetry/sdk-trace-base";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import {
   ATTR_SERVICE_NAME,
@@ -42,12 +47,12 @@ import {
 } from "@opentelemetry/semantic-conventions";
 import {
   buildOtelConfig,
-  buildSampler,
   isHealthProbePath,
   parseSampleRatio,
   shouldIgnoreOutgoingUrl,
   type OtelConfig,
 } from "./otel-config";
+import { TailSamplingSpanProcessor } from "./otel-tail-sampler";
 
 export {
   buildOtelConfig,
@@ -90,17 +95,24 @@ function createTracerProvider(
   const propagator = new CompositePropagator({
     propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()],
   });
+  const batchProcessor = new BatchSpanProcessor(exporter, {
+    maxQueueSize: 2048,
+    maxExportBatchSize: 256,
+    scheduledDelayMillis: 5_000,
+    exportTimeoutMillis: EXPORT_TIMEOUT_MS,
+  });
+  const useTailSampling =
+    config.tracesSampleRatio > 0 && config.tracesSampleRatio < 1;
+  const spanProcessor = useTailSampling
+    ? new TailSamplingSpanProcessor(batchProcessor, config.tracesSampleRatio)
+    : batchProcessor;
   const provider = new NodeTracerProvider({
     resource,
-    sampler: buildSampler(config.tracesSampleRatio),
-    spanProcessors: [
-      new BatchSpanProcessor(exporter, {
-        maxQueueSize: 2048,
-        maxExportBatchSize: 256,
-        scheduledDelayMillis: 5_000,
-        exportTimeoutMillis: EXPORT_TIMEOUT_MS,
-      }),
-    ],
+    sampler:
+      config.tracesSampleRatio <= 0
+        ? new AlwaysOffSampler()
+        : new AlwaysOnSampler(),
+    spanProcessors: [spanProcessor],
   });
   provider.register({ propagator });
   propagation.setGlobalPropagator(propagator);
@@ -242,6 +254,16 @@ export function initOtel(
     config.axiomEndpoint,
   );
 
+  if (loggerProvider) {
+    setLogForwarder((record) => {
+      // http_request is emitted directly by otelRequestMiddleware with full route attrs.
+      if (record.msg === "http_request") return;
+      const severity: OtelLogSeverity =
+        record.level === "warn" ? "warn" : "error";
+      emitOtelLog(severity, record.msg, record.fields);
+    });
+  }
+
   activeRuntime = {
     tracerProvider,
     meterProvider,
@@ -255,6 +277,7 @@ export function initOtel(
 export async function shutdownOtel(timeoutMs = 5_000): Promise<void> {
   const runtime = activeRuntime;
   activeRuntime = null;
+  setLogForwarder(null);
   if (!runtime) return;
 
   runtime.unregisterInstrumentations();

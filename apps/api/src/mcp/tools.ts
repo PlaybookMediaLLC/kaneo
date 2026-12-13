@@ -1,6 +1,9 @@
+import { metrics } from "@opentelemetry/api";
 import { registerTools, type ToolRegistrar } from "@kaneo/mcp/tools";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
+import { withSpan } from "../otel";
+import { applyClassifiedErrorToSpan, classifyApiError } from "../otel-errors";
 
 export type McpToolRegistrar = ToolRegistrar;
 
@@ -16,6 +19,26 @@ type ShapeToolServer = {
   ): unknown;
 };
 
+function recordMcpToolMetrics(
+  name: string,
+  outcome: "ok" | "tool_error" | "exception",
+  durationMs: number,
+): void {
+  const meter = metrics.getMeter("albus-api");
+  const attrs = { "mcp.tool.name": name, "mcp.tool.outcome": outcome };
+  meter
+    .createCounter("albus.mcp.tool.calls", {
+      description: "Total MCP tool invocations by tool name and outcome",
+    })
+    .add(1, attrs);
+  meter
+    .createHistogram("albus.mcp.tool.duration", {
+      description: "MCP tool execution duration in milliseconds",
+      unit: "ms",
+    })
+    .record(durationMs, attrs);
+}
+
 export function toMcpToolRegistrar(server: ShapeToolServer): McpToolRegistrar {
   return {
     registerTool: (name, config, callback) =>
@@ -26,7 +49,35 @@ export function toMcpToolRegistrar(server: ShapeToolServer): McpToolRegistrar {
           inputSchema: config.inputSchema.shape,
           ...(config.annotations ? { annotations: config.annotations } : {}),
         },
-        (args) => callback(args),
+        (args) =>
+          withSpan(
+            `mcp.tool ${name}`,
+            {
+              "mcp.tool.name": name,
+              "mcp.tool.read_only": Boolean(config.annotations?.readOnlyHint),
+            },
+            async (span) => {
+              const startedAt = performance.now();
+              let outcome: "ok" | "tool_error" | "exception" = "ok";
+              try {
+                const result = await callback(args);
+                if (result.isError) {
+                  outcome = "tool_error";
+                  span.setAttribute("mcp.tool.is_error", true);
+                }
+                return result;
+              } catch (error) {
+                outcome = "exception";
+                applyClassifiedErrorToSpan(span, classifyApiError(error));
+                throw error;
+              } finally {
+                const durationMs =
+                  Math.round((performance.now() - startedAt) * 100) / 100;
+                span.setAttribute("albus.duration_ms", durationMs);
+                recordMcpToolMetrics(name, outcome, durationMs);
+              }
+            },
+          ),
       ),
   };
 }
