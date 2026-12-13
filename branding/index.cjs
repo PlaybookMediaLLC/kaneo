@@ -14,7 +14,11 @@ const destinations = {
 
 /** Apply only to application-owned copy, never user data or protocol values. */
 function brandText(value) {
-  if (!/kaneo/i.test(value)) return value;
+  const widgetPkg =
+    brand.widgetNpmPackage ||
+    (brand.npmScope ? `@${brand.npmScope}/widget` : "");
+  if (!/kaneo/i.test(value) && !(widgetPkg && /@quills\/widget\b/.test(value)))
+    return value;
   let result = value;
   for (const [source, target] of Object.entries(destinations)) {
     result = result.replace(
@@ -60,17 +64,20 @@ function brandText(value) {
     new URL(brand.repositoryUrl).pathname.replace(/^\/|\/$/g, "") ||
     "OWNER/REPOSITORY";
   result = result.split("usekaneo/kaneo").join(repository);
-  if (brand.npmScope)
+  if (brand.npmScope || widgetPkg)
     result = result
       .split("\n")
-      .map((line) =>
-        /pnpm[^\n]*--filter|workspace:\*/.test(line)
-          ? line
-          : line.replace(
-              /@kaneo\/(mcp|cli|planka-import|plugin-sdk|config)\b/g,
-              (_match, name) => `@${brand.npmScope}/${name}`,
-            ),
-      )
+      .map((line) => {
+        if (/pnpm[^\n]*--filter|workspace:\*/.test(line)) return line;
+        let next = line;
+        if (brand.npmScope)
+          next = next.replace(
+            /@kaneo\/(mcp|cli|planka-import|plugin-sdk|config)\b/g,
+            (_match, name) => `@${brand.npmScope}/${name}`,
+          );
+        if (widgetPkg) next = next.replace(/@quills\/widget\b/g, widgetPkg);
+        return next;
+      })
       .join("\n");
   return result.replace(upstreamName, (_match, prefix) => prefix + brand.name);
 }

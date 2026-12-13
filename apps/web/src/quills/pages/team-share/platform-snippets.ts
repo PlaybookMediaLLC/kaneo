@@ -1,3 +1,5 @@
+import { brandText } from "@kaneo/branding";
+
 export type EmbedPlatformId =
   | "html"
   | "nextjs"
@@ -326,5 +328,12 @@ export function platformEmbedSnippets(
     vueSnippet(ctx),
     svelteSnippet(ctx),
     elementSnippet(ctx),
-  ];
+  ].map((spec) => ({
+    ...spec,
+    ...(spec.install ? { install: brandText(spec.install) } : {}),
+    steps: spec.steps.map((step) => ({
+      ...step,
+      code: brandText(step.code),
+    })),
+  }));
 }

@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { renderComponent } from "../../../test/render";
@@ -60,7 +61,7 @@ describe("WidgetEmbed", () => {
       "widget-platform-tab-nextjs",
     );
     expect(view.getByRole("tabpanel")).toHaveTextContent(
-      "@quills/widget/next/server",
+      brandText("@quills/widget/next/server"),
     );
   });
 });
