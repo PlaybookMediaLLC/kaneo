@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
 import { createNodeWebSocket } from "@hono/node-ws";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { SpanStatusCode, trace } from "@opentelemetry/api";
 import * as Sentry from "@sentry/node";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -73,7 +72,8 @@ import { registerAuthenticatedRoutes } from "./authenticated-routes";
 import { registerPublicAssetRoutes } from "./public-asset-routes";
 import { registerPublicRoutes } from "./public-routes";
 import { otelRequestMiddleware } from "./middleware/otel";
-import { emitOtelLog, safeErrorType, shutdownOtel } from "./otel";
+import { shutdownOtel } from "./otel";
+import { recordApiErrorTelemetry } from "./otel-errors";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
 
@@ -98,34 +98,22 @@ export function createApp() {
     if (err instanceof HTTPException) {
       // expected errors (401/404/...) are not reported; real failures are
       if (err.status >= 500) {
-        const span = trace.getActiveSpan();
-        span?.setAttribute("error.type", safeErrorType(err));
-        span?.setStatus({
-          code: SpanStatusCode.ERROR,
-          message: `HTTP ${err.status}`,
-        });
-        emitOtelLog("error", "api.unhandled_http_exception", {
+        recordApiErrorTelemetry(err, {
           method: c.req.method,
           path: c.req.path,
           status: err.status,
-          error_type: safeErrorType(err),
+          event: "api.unhandled_http_exception",
         });
         Sentry.captureException(err);
       }
       return httpExceptionResponse(err);
     }
 
-    const span = trace.getActiveSpan();
-    span?.setAttribute("error.type", safeErrorType(err));
-    span?.setStatus({
-      code: SpanStatusCode.ERROR,
-      message: safeErrorType(err),
-    });
-    emitOtelLog("error", "api.unhandled_error", {
+    recordApiErrorTelemetry(err, {
       method: c.req.method,
       path: c.req.path,
       status: 500,
-      error_type: safeErrorType(err),
+      event: "api.unhandled_error",
     });
     Sentry.captureException(err);
     return httpExceptionResponse(

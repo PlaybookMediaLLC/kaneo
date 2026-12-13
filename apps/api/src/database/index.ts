@@ -1,4 +1,7 @@
+import { metrics } from "@opentelemetry/api";
 import * as Sentry from "@sentry/node";
+import { emitOtelLog } from "../otel";
+import { classifyApiError } from "../otel-errors";
 import { config } from "dotenv-mono";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, type PoolConfig } from "pg";
@@ -197,6 +200,38 @@ type DatabaseInstance = ReturnType<typeof drizzle<typeof schema>>;
 let pool: Pool | undefined;
 let dbInstance: DatabaseInstance | undefined;
 
+function registerDatabasePoolTelemetry(activePool: Pool): void {
+  const meter = metrics.getMeter("albus-api");
+  meter
+    .createObservableGauge("albus.db.pool.total", {
+      description: "Total clients currently open in the PostgreSQL pool",
+    })
+    .addCallback((obs) => obs.observe(activePool.totalCount));
+  meter
+    .createObservableGauge("albus.db.pool.idle", {
+      description: "Idle clients in the PostgreSQL pool",
+    })
+    .addCallback((obs) => obs.observe(activePool.idleCount));
+  meter
+    .createObservableGauge("albus.db.pool.waiting", {
+      description: "Queued callers waiting for a PostgreSQL pool client",
+    })
+    .addCallback((obs) => obs.observe(activePool.waitingCount));
+
+  // Prevent unhandled 'error' events on idle pool clients from crashing the process.
+  activePool.on("error", (error) => {
+    const classified = classifyApiError(error);
+    emitOtelLog("error", "db.pool.idle_error", {
+      error_type: classified.errorType,
+      error_category: classified.errorCategory,
+      pg_code: classified.pgCode,
+      retryable: classified.retryable,
+    });
+    console.error("Unexpected PostgreSQL pool error on idle client:", error);
+    Sentry.captureException(error);
+  });
+}
+
 export function getDatabasePool(): Pool {
   if (!pool) {
     const config = resolveDatabaseConfig();
@@ -224,12 +259,7 @@ export function getDatabasePool(): Pool {
     }
 
     pool = new Pool(poolConfig);
-
-    // Prevent unhandled 'error' events on idle pool clients from crashing the process.
-    pool.on("error", (error) => {
-      console.error("Unexpected PostgreSQL pool error on idle client:", error);
-      Sentry.captureException(error);
-    });
+    registerDatabasePoolTelemetry(pool);
   }
 
   return pool;

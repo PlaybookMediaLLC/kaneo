@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { metrics } from "@opentelemetry/api";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { HTTPException } from "hono/http-exception";
 import {
   buildOtelConfig,
   emitOtelLog,
@@ -11,6 +12,7 @@ import {
   shutdownOtel,
   withSpan,
 } from "./otel";
+import { classifyApiError } from "./otel-errors";
 import { withoutOutboundTelemetry } from "./utils/sensitive-outbound";
 
 describe("otel configuration and Axiom export", () => {
@@ -146,5 +148,59 @@ describe("otel configuration and Axiom export", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it("classifies HTTP, Postgres SQLSTATE, timeout, and Zod errors with repo-relative frames", () => {
+    expect(classifyApiError(new HTTPException(503))).toMatchObject({
+      errorType: "HTTP_503",
+      errorCategory: "upstream",
+      retryable: true,
+      statusCode: 503,
+    });
+    expect(classifyApiError(new HTTPException(401))).toMatchObject({
+      errorType: "HTTP_401",
+      errorCategory: "auth",
+      retryable: false,
+      statusCode: 401,
+    });
+
+    const uniqueErr = Object.assign(new Error("duplicate key"), {
+      code: "23505",
+    });
+    expect(classifyApiError(uniqueErr)).toMatchObject({
+      errorType: "PG_23505",
+      errorCategory: "database",
+      retryable: false,
+      pgCode: "23505",
+    });
+
+    const deadlockErr = new Error("query failed", {
+      cause: Object.assign(new Error("deadlock detected"), { code: "40P01" }),
+    });
+    expect(classifyApiError(deadlockErr)).toMatchObject({
+      errorType: "PG_40P01",
+      errorCategory: "database",
+      retryable: true,
+      pgCode: "40P01",
+    });
+    expect(classifyApiError(deadlockErr).topFrame).toMatch(
+      /^apps\/api\/src\/otel\.test\.ts:\d+$/,
+    );
+
+    const timeoutErr = new Error("timed out");
+    timeoutErr.name = "TimeoutError";
+    expect(classifyApiError(timeoutErr)).toMatchObject({
+      errorType: "TimeoutError",
+      errorCategory: "timeout",
+      retryable: true,
+    });
+
+    const zodErr = new Error("invalid input");
+    zodErr.name = "ZodError";
+    expect(classifyApiError(zodErr)).toMatchObject({
+      errorType: "ZodError",
+      errorCategory: "validation",
+      retryable: false,
+    });
   });
 });

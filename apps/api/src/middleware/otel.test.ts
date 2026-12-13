@@ -32,4 +32,30 @@ describe("otelRequestMiddleware", () => {
     expect(generated).toBeTruthy();
     expect(generated).not.toBe("bad header with spaces");
   });
+
+  it("handles route entity parameters and error responses without breaking response semantics", async () => {
+    const app = new Hono<AppEnvironment>();
+    app.use("*", otelRequestMiddleware());
+    app.get("/api/workspaces/:workspaceId/projects/:projectId", (c) =>
+      c.json({
+        workspaceId: c.req.param("workspaceId"),
+        projectId: c.req.param("projectId"),
+      }),
+    );
+    app.get("/api/mcp/fail", () => {
+      throw new Error("boom");
+    });
+    app.onError((_err, c) => c.json({ error: "internal" }, 500));
+
+    const okRes = await app.request("/api/workspaces/ws-1/projects/proj-9");
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({
+      workspaceId: "ws-1",
+      projectId: "proj-9",
+    });
+
+    const errRes = await app.request("/api/mcp/fail");
+    expect(errRes.status).toBe(500);
+    expect(errRes.headers.get("X-Request-ID")).toBeTruthy();
+  });
 });
