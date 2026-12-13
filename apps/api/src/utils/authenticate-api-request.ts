@@ -1,3 +1,4 @@
+import { trace } from "@opentelemetry/api";
 import * as Sentry from "@sentry/node";
 import { APIError } from "better-auth/api";
 import type { Context } from "hono";
@@ -87,9 +88,19 @@ function setApiKeyContext(c: Context, { key, rateLimit }: VerifiedApiKey) {
   attachUserToScope(key.userId);
 }
 
+function attachAuthTelemetry(method: string, failureReason?: string): void {
+  const span = trace.getActiveSpan();
+  if (!span) return;
+  span.setAttribute("albus.auth.method", method);
+  if (failureReason) {
+    span.setAttribute("albus.auth.failure_reason", failureReason);
+  }
+}
+
 export async function authenticateApiRequest(c: Context): Promise<void> {
   const { token, malformed } = parseBearerToken(c.req.header("Authorization"));
   if (malformed) {
+    attachAuthTelemetry("bearer", "malformed_bearer");
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
@@ -97,8 +108,10 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
   if (!token && apiKeyHeader) {
     const apiKeyResult = await verifyApiKey(apiKeyHeader);
     if (apiKeyResult?.status !== "valid") {
+      attachAuthTelemetry("api_key_header", apiKeyResult?.status ?? "invalid");
       throw apiKeyRejection(apiKeyResult);
     }
+    attachAuthTelemetry("api_key_header");
     setApiKeyContext(c, apiKeyResult);
     return;
   }
@@ -106,10 +119,12 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
   if (token) {
     const apiKeyResult = await verifyApiKey(token);
     if (apiKeyResult?.status === "valid") {
+      attachAuthTelemetry("api_key_bearer");
       setApiKeyContext(c, apiKeyResult);
       return;
     }
     if (apiKeyResult) {
+      attachAuthTelemetry("api_key_bearer", apiKeyResult.status);
       throw apiKeyRejection(apiKeyResult);
     }
     const sessionResult = await getSessionFromBearerOnlyHeaders(c);
@@ -118,9 +133,11 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
       c.set("session", sessionResult.session);
       c.set("userId", sessionResult.user.id);
       c.set("userEmail", sessionResult.user.email ?? "");
+      attachAuthTelemetry("session_bearer");
       attachUserToScope(sessionResult.user.id);
       return;
     }
+    attachAuthTelemetry("session_bearer", "invalid_session");
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
@@ -131,9 +148,11 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
   c.set("userEmail", sessionResult?.user?.email ?? "");
 
   if (!sessionResult?.user) {
+    attachAuthTelemetry("session_cookie", "missing_session");
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
+  attachAuthTelemetry("session_cookie");
   attachUserToScope(sessionResult.user.id);
 }
 

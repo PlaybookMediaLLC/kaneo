@@ -71,18 +71,22 @@ import type { ApiEnvironment, AppEnvironment } from "./api-environment";
 import { registerAuthenticatedRoutes } from "./authenticated-routes";
 import { registerPublicAssetRoutes } from "./public-asset-routes";
 import { registerPublicRoutes } from "./public-routes";
+import { otelRequestMiddleware } from "./middleware/otel";
+import { shutdownOtel } from "./otel";
+import { recordApiErrorTelemetry } from "./otel-errors";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
 
 export function createApp() {
   const app = new Hono<AppEnvironment>();
   app.use("*", clientIpMiddleware());
+  app.use("*", otelRequestMiddleware());
   app.use(
     "*",
     customWidgetHostMiddleware((req) => app.fetch(req)),
   );
 
-  app.onError((err) => {
+  app.onError((err, c) => {
     if (isPendingLabelDeletionError(err)) {
       return httpExceptionResponse(
         new HTTPException(409, {
@@ -94,11 +98,23 @@ export function createApp() {
     if (err instanceof HTTPException) {
       // expected errors (401/404/...) are not reported; real failures are
       if (err.status >= 500) {
+        recordApiErrorTelemetry(err, {
+          method: c.req.method,
+          path: c.req.path,
+          status: err.status,
+          event: "api.unhandled_http_exception",
+        });
         Sentry.captureException(err);
       }
       return httpExceptionResponse(err);
     }
 
+    recordApiErrorTelemetry(err, {
+      method: c.req.method,
+      path: c.req.path,
+      status: 500,
+      event: "api.unhandled_error",
+    });
     Sentry.captureException(err);
     return httpExceptionResponse(
       new HTTPException(500, { message: "Internal Server Error" }),
@@ -580,6 +596,7 @@ export async function startServer(
         "Request leases could not be released before shutdown; expiry will recover them",
       );
     }
+    await Promise.allSettled([shutdownOtel(5_000), Sentry.flush(2_000)]);
     process.exit(exitCode);
   };
 

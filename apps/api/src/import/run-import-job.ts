@@ -1,6 +1,7 @@
 import { brandText } from "@kaneo/branding";
 import type { ImportedProject } from "@kaneo/importers";
 import { HTTPException } from "hono/http-exception";
+import { withSpan } from "../otel";
 import {
   failUnfinishedProjects,
   type ImportRunProject,
@@ -124,34 +125,55 @@ async function importProject(
 }
 
 export async function runImportJob(job: ImportJob): Promise<void> {
-  const store = createImportRunStore(job.runId);
-  const heartbeat = setInterval(() => {
-    void store.save({});
-  }, HEARTBEAT_MS);
-  heartbeat.unref?.();
+  return withSpan(
+    "import.job",
+    {
+      "albus.workspace_id": job.workspaceId,
+      "albus.import.source": job.opened.sourceId,
+      "albus.import.project_count": job.state.projects.length,
+    },
+    async (span) => {
+      const store = createImportRunStore(job.runId);
+      const heartbeat = setInterval(() => {
+        void store.save({});
+      }, HEARTBEAT_MS);
+      heartbeat.unref?.();
 
-  let error: string | null = null;
-  try {
-    for (let index = 0; index < job.state.projects.length; index++) {
-      if (job.signal.aborted || store.isDetached()) break;
-      await importProject(job, store, index);
-    }
-    if (job.signal.aborted) error = stopReason(job.signal);
-  } catch (unexpected) {
-    logImportError("Import run failed", job.runId, unexpected);
-    error = UNEXPECTED;
-  } finally {
-    clearInterval(heartbeat);
-  }
+      let error: string | null = null;
+      try {
+        for (let index = 0; index < job.state.projects.length; index++) {
+          if (job.signal.aborted || store.isDetached()) break;
+          await withSpan(
+            "import.project",
+            {
+              "albus.workspace_id": job.workspaceId,
+              "albus.import.source": job.opened.sourceId,
+              "albus.import.project_index": index,
+            },
+            () => importProject(job, store, index),
+          );
+        }
+        if (job.signal.aborted) error = stopReason(job.signal);
+      } catch (unexpected) {
+        logImportError("Import run failed", job.runId, unexpected);
+        error = UNEXPECTED;
+      } finally {
+        clearInterval(heartbeat);
+      }
 
-  if (error) {
-    job.state.projects = failUnfinishedProjects(job.state.projects, error);
-  }
-  await store.finish({
-    status: error ? "failed" : "completed",
-    error,
-    message: null,
-    projects: job.state.projects,
-    finishedAt: new Date(),
-  });
+      if (error) {
+        span.setAttribute("albus.import.outcome", "failed");
+        job.state.projects = failUnfinishedProjects(job.state.projects, error);
+      } else {
+        span.setAttribute("albus.import.outcome", "completed");
+      }
+      await store.finish({
+        status: error ? "failed" : "completed",
+        error,
+        message: null,
+        projects: job.state.projects,
+        finishedAt: new Date(),
+      });
+    },
+  );
 }

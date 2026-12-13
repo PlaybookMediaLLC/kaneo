@@ -1,5 +1,7 @@
+import { SpanKind } from "@opentelemetry/api";
 import { destinationFetch } from "../import/destination-fetch";
 import { isBlockedDestinationError } from "../import/blocked-destination-error";
+import { withSpan } from "../otel";
 import { DestinationLookupError } from "./destination-lookup-error";
 import { assertPublicDestination } from "./assert-public-destination";
 import { withoutOutboundTelemetry } from "./sensitive-outbound";
@@ -105,16 +107,39 @@ async function readSmallJson(response: Response): Promise<unknown> {
   }
 }
 
-export async function sendOutboundRequest(
+type OutboundRequestOptions = {
+  readJson?: boolean;
+  readStatus?: boolean;
+  readSnippetBytes?: number;
+  publicDestination?: boolean;
+  timeoutMs?: number;
+};
+
+async function readOutboundResponse(
+  response: Response,
+  options: OutboundRequestOptions,
+): Promise<unknown> {
+  if (options.readSnippetBytes !== undefined) {
+    const snippet = await readBoundedSnippet(
+      response,
+      options.readSnippetBytes,
+    );
+    if (!response.ok)
+      throw new OutboundRequestError("http", response.status, snippet);
+    return { status: response.status, snippet };
+  }
+  if (!response.ok || !options.readJson) {
+    void response.body?.cancel().catch(() => {});
+    if (!response.ok) throw new OutboundRequestError("http", response.status);
+    return options.readStatus ? response.status : undefined;
+  }
+  return readSmallJson(response);
+}
+
+async function executeOutboundRequest(
   url: string,
   init: Pick<RequestInit, "headers" | "body">,
-  options: {
-    readJson?: boolean;
-    readStatus?: boolean;
-    readSnippetBytes?: number;
-    publicDestination?: boolean;
-    timeoutMs?: number;
-  } = {},
+  options: OutboundRequestOptions,
 ): Promise<unknown> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -147,21 +172,7 @@ export async function sendOutboundRequest(
         signal: controller.signal,
       }),
     );
-    if (options.readSnippetBytes !== undefined) {
-      const snippet = await readBoundedSnippet(
-        response,
-        options.readSnippetBytes,
-      );
-      if (!response.ok)
-        throw new OutboundRequestError("http", response.status, snippet);
-      return { status: response.status, snippet };
-    }
-    if (!response.ok || !options.readJson) {
-      void response.body?.cancel().catch(() => {});
-      if (!response.ok) throw new OutboundRequestError("http", response.status);
-      return options.readStatus ? response.status : undefined;
-    }
-    return readSmallJson(response);
+    return readOutboundResponse(response, options);
   };
   try {
     return await Promise.race([request(), deadline]);
@@ -175,4 +186,41 @@ export async function sendOutboundRequest(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function sendOutboundRequest(
+  url: string,
+  init: Pick<RequestInit, "headers" | "body">,
+  options: OutboundRequestOptions = {},
+): Promise<unknown> {
+  // Record only sanitized, non-secret outcome/status/duration attributes;
+  // never attach destination URLs, hosts, paths, headers, or response bodies.
+  return withSpan(
+    "outbound.notification",
+    { "albus.outbound.public_destination": Boolean(options.publicDestination) },
+    async (span) => {
+      const startedAt = performance.now();
+      try {
+        const result = await executeOutboundRequest(url, init, options);
+        span.setAttribute("albus.outbound.outcome", "ok");
+        return result;
+      } catch (error) {
+        if (error instanceof OutboundRequestError) {
+          span.setAttribute("albus.outbound.outcome", error.reason);
+          if (error.status !== undefined) {
+            span.setAttribute("http.response.status_code", error.status);
+          }
+        } else {
+          span.setAttribute("albus.outbound.outcome", "network");
+        }
+        throw error;
+      } finally {
+        span.setAttribute(
+          "albus.duration_ms",
+          Math.round((performance.now() - startedAt) * 100) / 100,
+        );
+      }
+    },
+    SpanKind.CLIENT,
+  );
 }

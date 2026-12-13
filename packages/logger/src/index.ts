@@ -5,6 +5,11 @@ export {
   type AppLogger,
 } from "./logger.js";
 export {
+  setLogForwarder,
+  type ForwardedLogRecord,
+  type LogForwarder,
+} from "./forwarder.js";
+export {
   getLogContext,
   runWithLogContext,
   runWithoutLogContext,

@@ -118,6 +118,9 @@ export function configuration(env) {
               key.startsWith("CUSTOM_OAUTH_") ||
               // The Quills AI provider (assistant/ai/config.ts): URL, key, models and prices.
               key.startsWith("QUILLS_AI_") ||
+              // OpenTelemetry + Axiom observability (apps/api/src/otel.ts).
+              key.startsWith("AXIOM_") ||
+              key.startsWith("OTEL_") ||
               [
                 "CUSTOM_AUTH_PKCE",
                 "GITHUB_OAUTH_CLIENT_ID",

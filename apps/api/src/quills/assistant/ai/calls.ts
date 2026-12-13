@@ -68,6 +68,12 @@ export async function chatJson<S extends z.ZodType>(
       maxOutputTokens: maxTokens,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      experimental_telemetry: {
+        isEnabled: true,
+        functionId: `quills.chat.${role}`,
+        recordInputs: false,
+        recordOutputs: false,
+      },
     });
     const parsed = check(result.output);
     if (!parsed.success) throw new AiError("bad_response");
