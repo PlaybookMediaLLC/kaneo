@@ -100,7 +100,7 @@ async function stop(code) {
 }
 
 async function main() {
-  const { reset } = parseArgs(process.argv.slice(2));
+  const { reset, modules } = parseArgs(process.argv.slice(2));
   lock();
   for (const [name, port] of [
     ["API", PORTS.api],
@@ -188,7 +188,7 @@ async function main() {
       [
         "scripts/quills-web/cli.mjs",
         "seed",
-        "--maximal",
+        ...(modules ? ["--modules", modules] : ["--maximal"]),
         ...(reset ? ["--reset"] : []),
       ],
       env,
@@ -210,7 +210,7 @@ async function main() {
     `  Customer:  portal-customer@example.test  ${secrets.QUILLS_DEMO_PASSWORD}`,
   );
   log(
-    "Re-seed or customize modules anytime: pnpm dev:seed (interactive Clack workspace seeder).",
+    "Manage stack, status, links, or re-seed anytime: pnpm dev:cli (unified Clack CLI).",
   );
   log("Press Ctrl-C to stop.");
 }

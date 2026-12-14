@@ -19,9 +19,21 @@ const secrets = {
 };
 const ports = { db: 1, api: 2, web: 3, smtp: 4, inbox: 5 };
 
-test("parseArgs accepts --reset and refuses other arguments", () => {
-  assert.deepEqual(parseArgs([]), { reset: false });
-  assert.deepEqual(parseArgs(["--", "--reset"]), { reset: true });
+test("parseArgs accepts --reset and --modules and refuses other arguments", () => {
+  assert.deepEqual(parseArgs([]), { reset: false, modules: null });
+  assert.deepEqual(parseArgs(["--", "--reset"]), {
+    reset: true,
+    modules: null,
+  });
+  assert.deepEqual(parseArgs(["--modules=portal,team"]), {
+    reset: false,
+    modules: "portal,team",
+  });
+  assert.deepEqual(parseArgs(["--reset", "--modules=portal,ai-studio"]), {
+    reset: true,
+    modules: "portal,ai-studio",
+  });
+  assert.throws(() => parseArgs(["--modules="]), /Missing value for --modules/);
   assert.throws(() => parseArgs(["--rest"]), /Unknown argument --rest/);
 });
 

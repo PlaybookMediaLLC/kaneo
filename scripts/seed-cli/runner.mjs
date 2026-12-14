@@ -110,6 +110,48 @@ export async function resolveDatabaseConfig(options = {}) {
   );
 }
 
+export function readLocalCredentials(options = {}) {
+  const {
+    env = process.env,
+    root = process.cwd(),
+    readEnvFile = readEnvSafe,
+    demoSecretsFile = defaultDemoSecretsFile,
+  } = options;
+
+  if (env.QUILLS_DEMO_PASSWORD) {
+    return { demoPassword: env.QUILLS_DEMO_PASSWORD, secretsPath: null };
+  }
+  const files = [
+    { file: demoSecretsFile, displayPath: demoSecretsFile },
+    {
+      file: join(root, ".cache/dev-demo/secrets.env"),
+      displayPath: ".cache/dev-demo/secrets.env",
+    },
+    { file: join(root, ".env"), displayPath: ".env" },
+  ];
+  for (const candidate of files) {
+    const saved = readEnvFile(candidate.file);
+    if (saved.QUILLS_DEMO_PASSWORD) {
+      return {
+        demoPassword: saved.QUILLS_DEMO_PASSWORD,
+        secretsPath: candidate.displayPath,
+      };
+    }
+  }
+  return { demoPassword: null, secretsPath: null };
+}
+
+export async function tryResolveDatabaseConfig(options = {}) {
+  try {
+    return await resolveDatabaseConfig(options);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("No DATABASE_URL")) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 export function parseProgressLine(line) {
   if (typeof line !== "string" || !line.startsWith(PROGRESS_PREFIX)) {
     return null;

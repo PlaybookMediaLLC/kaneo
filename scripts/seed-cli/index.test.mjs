@@ -6,8 +6,10 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  VALID_COMMANDS,
   formatHelp,
   parseCliArgs,
+  resolveEffectiveCommand,
   resolveNonInteractiveModules,
   shouldRunInteractive,
 } from "./args.mjs";
@@ -19,16 +21,24 @@ import {
   isMaximalSelection,
   resolveModules,
 } from "./catalog.mjs";
-import { buildSummaryNote, formatProgressMessage } from "./format.mjs";
+import {
+  buildStatusJson,
+  buildStatusNote,
+  buildSummaryNote,
+  formatProgressMessage,
+  formatServiceSummary,
+} from "./format.mjs";
 import {
   PROGRESS_PREFIX,
   buildSeedCommandArgs,
   parseFinalSummary,
   parseProgressLine,
+  readLocalCredentials,
   redactDatabaseUrl,
   resolveDatabaseConfig,
   runSeed,
 } from "./runner.mjs";
+import { buildDevDemoSpec, buildWwwSpec, probeServices } from "./stack.mjs";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const cliPath = resolve(root, "scripts/seed-cli/index.mjs");
@@ -116,6 +126,40 @@ test("parseCliArgs and interactive detection handle flags and conflicts", () => 
     /Cannot combine/,
   );
   assert.throws(() => parseCliArgs(["extra-arg"]), /Unexpected positional/);
+});
+
+test("subcommands (menu, start, seed, www, status) parse and route cleanly", () => {
+  assert.equal(resolveEffectiveCommand(parseCliArgs([]), true), "menu");
+  assert.equal(resolveEffectiveCommand(parseCliArgs([]), false), "seed");
+  assert.equal(resolveEffectiveCommand(parseCliArgs(["menu"]), true), "menu");
+  assert.equal(resolveEffectiveCommand(parseCliArgs(["www"]), false), "www");
+  assert.equal(
+    resolveEffectiveCommand(parseCliArgs(["status", "--json"]), false),
+    "status",
+  );
+  assert.equal(
+    resolveEffectiveCommand(parseCliArgs(["--yes", "--maximal"]), true),
+    "seed",
+  );
+  const start = parseCliArgs(["start", "--reset", "--www", "--preset=ai-ops"]);
+  assert.equal(start.command, "start");
+  assert.equal(start.reset, true);
+  assert.equal(start.www, true);
+  assert.equal(start.preset, "ai-ops");
+
+  const seedWithDash = parseCliArgs(["seed", "--", "--yes", "--reset"]);
+  assert.equal(seedWithDash.command, "seed");
+  assert.equal(seedWithDash.yes, true);
+  assert.equal(seedWithDash.reset, true);
+
+  assert.throws(
+    () => parseCliArgs(["seed", "--www"]),
+    /Cannot use --www with "seed"/,
+  );
+  assert.throws(
+    () => parseCliArgs(["start", "--json"]),
+    /Cannot use --json with "start"/,
+  );
 });
 
 test("redactDatabaseUrl strips credentials and query parameters safely", () => {
@@ -238,6 +282,7 @@ test("progress stream parsing, summary extraction, and runSeed streaming work en
     target: "127.0.0.1:54480/kaneo",
     source: "dev-demo",
     secretsPath: ".cache/dev-demo/secrets.env",
+    demoPassword: "local-demo-password",
     demoStack: true,
   };
   const fakeSpawn = () => {
@@ -276,11 +321,115 @@ test("progress stream parsing, summary extraction, and runSeed streaming work en
     dbConfig,
     modules: ["portal"],
     env: {},
+    wwwRunning: true,
   });
   assert.match(noteText, /Portal & Feedback: posts: 12/);
   assert.match(noteText, /AI Studio:/);
-  assert.match(noteText, /portal-demo@example\.test/);
+  assert.match(noteText, /Operator:/);
+  assert.match(noteText, /QA Monitors:/);
+  assert.match(noteText, /Channels:/);
+  assert.match(noteText, /Help Center:/);
+  assert.match(noteText, /Status Page:/);
+  assert.match(noteText, /Billing:/);
+  assert.match(noteText, /Marketing Site:\s+http:\/\/localhost:3002/);
+  assert.match(
+    noteText,
+    /Teammate: {2}portal-demo@example\.test {2}local-demo-password/,
+  );
+  assert.match(
+    noteText,
+    /Customer: {2}portal-customer@example\.test {2}local-demo-password/,
+  );
   assert.doesNotMatch(noteText, /secret@/);
+});
+
+test("status formatting, port probing, and stack specs expose links & credentials safely", async () => {
+  const services = await probeServices({
+    isPortOpen: async (port, host) =>
+      port === 5190 || port === 1390 || (port === 3002 && host === "::1"),
+  });
+  assert.equal(services.web.running, true);
+  assert.equal(services.api.running, true);
+  assert.equal(services.www.running, true);
+  assert.equal(services.mailpit.running, false);
+  assert.equal(services.db.running, false);
+  assert.match(
+    formatServiceSummary(services),
+    /Web :5190 up \| API :1390 up \| Marketing :3002 up/,
+  );
+
+  const statusInput = {
+    services,
+    dbConfig: {
+      databaseUrl: "postgresql://kaneo:topsecret@127.0.0.1:54480/kaneo",
+      target: "127.0.0.1:54480/kaneo",
+      source: "dev-demo",
+      secretsPath: "/home/.config/kaneo/dev-demo.env",
+      demoPassword: "pw-demo-123",
+      demoStack: true,
+    },
+    demoPassword: "pw-demo-123",
+    secretsPath: "/home/.config/kaneo/dev-demo.env",
+    env: {},
+  };
+  const statusText = buildStatusNote(statusInput);
+  for (const snippet of [
+    "http://127.0.0.1:5190/portal/quills_portal_demo",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/conversations/all",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/operator",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/qa-monitors",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/settings/conversations/channels",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/help-center",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/status-page",
+    "http://127.0.0.1:5190/feedback/quills_portal_demo/settings/billing",
+    "http://127.0.0.1:5190/dashboard/workspace/quills_portal_demo",
+    "http://localhost:3002",
+    "http://127.0.0.1:51391",
+    "http://127.0.0.1:1390/api/health",
+    "portal-demo@example.test  pw-demo-123",
+    "portal-customer@example.test  pw-demo-123",
+  ]) {
+    assert.ok(statusText.includes(snippet), `Missing snippet: ${snippet}`);
+  }
+  assert.doesNotMatch(statusText, /topsecret/);
+
+  const payload = buildStatusJson(statusInput);
+  assert.equal(payload.database.target, "127.0.0.1:54480/kaneo");
+  assert.equal("databaseUrl" in payload.database, false);
+  assert.equal(payload.accounts.teammate.password, "pw-demo-123");
+  assert.equal(payload.urls.marketing, "http://localhost:3002");
+
+  const creds = readLocalCredentials({
+    env: {},
+    root: "/repo",
+    demoSecretsFile: "/cfg/dev-demo.env",
+    readEnvFile: (file) =>
+      file === "/cfg/dev-demo.env" ? { QUILLS_DEMO_PASSWORD: "saved-pw" } : {},
+  });
+  assert.equal(creds.demoPassword, "saved-pw");
+
+  const partialSpec = buildDevDemoSpec({
+    root,
+    reset: true,
+    modules: ["portal", "team"],
+  });
+  assert.ok(partialSpec.args.includes("--reset"));
+  assert.ok(partialSpec.args.includes("--modules=portal,team"));
+  const maximalSpec = buildDevDemoSpec({
+    root,
+    reset: false,
+    modules: VALID_MODULE_NAMES,
+  });
+  assert.equal(
+    maximalSpec.args.some((arg) => arg.startsWith("--modules=")),
+    false,
+  );
+  assert.deepEqual(buildWwwSpec().args, [
+    "pnpm",
+    "--filter",
+    "@kaneo/www",
+    "dev",
+  ]);
 });
 
 test("CLI --help exits 0 with usage text and unknown flags exit 2", () => {
@@ -290,6 +439,14 @@ test("CLI --help exits 0 with usage text and unknown flags exit 2", () => {
   });
   assert.equal(helpResult.status, 0);
   assert.equal(helpResult.stdout.trim(), formatHelp().trim());
+
+  const seedHelpResult = spawnSync(
+    process.execPath,
+    [cliPath, "seed", "--help"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(seedHelpResult.status, 0);
+  assert.equal(seedHelpResult.stdout.trim(), formatHelp().trim());
 
   const badResult = spawnSync(process.execPath, [cliPath, "--unknown-flag"], {
     cwd: root,
@@ -315,4 +472,246 @@ test("CLI --help exits 0 with usage text and unknown flags exit 2", () => {
   assert.equal(badPreset.status, 1);
   assert.match(badPreset.stderr, /Unknown preset/);
   assert.doesNotMatch(badPreset.stderr, /No DATABASE_URL found/);
+});
+
+test("DX subcommands parse positional args, flags, and reject invalid combinations", () => {
+  for (const cmd of [
+    "menu",
+    "start",
+    "seed",
+    "status",
+    "www",
+    "open",
+    "otp",
+    "simulate",
+    "ai",
+    "snapshot",
+    "doctor",
+    "psql",
+    "studio",
+    "sandbox",
+    "checks",
+  ]) {
+    assert.ok(VALID_COMMANDS.includes(cmd), `Missing command: ${cmd}`);
+    const parsed = parseCliArgs([cmd]);
+    assert.equal(resolveEffectiveCommand(parsed, false), cmd);
+    assert.equal(resolveEffectiveCommand(parsed, true), cmd);
+  }
+
+  const openTarget = parseCliArgs(["open", "ai-studio"]);
+  assert.equal(openTarget.command, "open");
+  assert.equal(openTarget.arg1, "ai-studio");
+  assert.equal(openTarget.arg2, null);
+  assert.throws(
+    () => parseCliArgs(["open", "inbox", "extra"]),
+    /Unexpected positional argument: extra/,
+  );
+
+  const otpDefault = parseCliArgs(["otp"]);
+  assert.equal(otpDefault.copy, true);
+  assert.equal(otpDefault.watch, false);
+
+  const otpFlags = parseCliArgs(["otp", "--watch", "--no-copy", "--json"]);
+  assert.equal(otpFlags.watch, true);
+  assert.equal(otpFlags.copy, false);
+  assert.equal(otpFlags.json, true);
+  assert.throws(() => parseCliArgs(["otp", "extra"]), /Unexpected positional/);
+  assert.throws(
+    () => parseCliArgs(["seed", "--no-copy"]),
+    /Cannot use --no-copy with "seed"/,
+  );
+  assert.throws(() => parseCliArgs(["--watch"]), /requires the "otp"/);
+
+  const sim = parseCliArgs([
+    "simulate",
+    "whatsapp",
+    "--message",
+    "hello",
+    "--setup-test-secret",
+    "--json",
+  ]);
+  assert.equal(sim.command, "simulate");
+  assert.equal(sim.arg1, "whatsapp");
+  assert.equal(sim.message, "hello");
+  assert.equal(sim.setupTestSecret, true);
+  assert.equal(sim.json, true);
+  assert.throws(
+    () => parseCliArgs(["simulate", "email", "extra"]),
+    /Unexpected positional/,
+  );
+  assert.throws(
+    () => parseCliArgs(["seed", "--message", "hi"]),
+    /Cannot use --message with "seed"/,
+  );
+  assert.throws(
+    () => parseCliArgs(["seed", "--setup-test-secret"]),
+    /Cannot use --setup-test-secret with "seed"/,
+  );
+
+  const aiJson = parseCliArgs(["ai", "--json"]);
+  assert.equal(aiJson.command, "ai");
+  assert.equal(aiJson.json, true);
+  assert.throws(() => parseCliArgs(["ai", "extra"]), /Unexpected positional/);
+
+  const snapSave = parseCliArgs(["snapshot", "save", "before-demo"]);
+  assert.equal(snapSave.command, "snapshot");
+  assert.equal(snapSave.arg1, "save");
+  assert.equal(snapSave.arg2, "before-demo");
+
+  const snapRestore = parseCliArgs([
+    "snapshot",
+    "restore",
+    "maximal",
+    "--force",
+    "--json",
+  ]);
+  assert.equal(snapRestore.arg1, "restore");
+  assert.equal(snapRestore.arg2, "maximal");
+  assert.equal(snapRestore.force, true);
+  assert.equal(snapRestore.json, true);
+  assert.throws(
+    () => parseCliArgs(["snapshot", "save", "a", "b"]),
+    /Unexpected positional argument: b/,
+  );
+  assert.throws(
+    () => parseCliArgs(["seed", "--force"]),
+    /Cannot use --force with "seed"/,
+  );
+
+  const doc = parseCliArgs(["doctor", "--json"]);
+  assert.equal(doc.command, "doctor");
+  assert.equal(doc.json, true);
+
+  const chk = parseCliArgs(["checks", "guardrails"]);
+  assert.equal(chk.command, "checks");
+  assert.equal(chk.arg1, "guardrails");
+  assert.throws(
+    () => parseCliArgs(["checks", "guardrails", "extra"]),
+    /Unexpected positional/,
+  );
+
+  for (const noPosCmd of [
+    "seed",
+    "status",
+    "start",
+    "www",
+    "psql",
+    "studio",
+    "sandbox",
+  ]) {
+    assert.throws(
+      () => parseCliArgs([noPosCmd, "extra-arg"]),
+      /Unexpected positional argument: extra-arg/,
+    );
+  }
+  for (const noJsonCmd of ["open", "psql", "studio", "sandbox", "checks"]) {
+    assert.throws(
+      () => parseCliArgs([noJsonCmd, "--json"]),
+      new RegExp(`Cannot use --json with "${noJsonCmd}"`),
+    );
+  }
+});
+
+test("CLI DX subcommands execute non-interactively and format help cleanly", () => {
+  const help = formatHelp();
+  for (const token of [
+    "open [target]",
+    "otp",
+    "simulate [event]",
+    "ai",
+    "snapshot [action] [name]",
+    "doctor",
+    "psql",
+    "studio",
+    "sandbox",
+    "checks [checkId]",
+    "--watch",
+    "--no-copy",
+    "--message <text>",
+    "--setup-test-secret",
+    "--force",
+  ]) {
+    assert.ok(help.includes(token), `Help missing: ${token}`);
+  }
+
+  const aiRes = spawnSync(process.execPath, [cliPath, "ai", "--json"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(aiRes.status, 0);
+  const aiJson = JSON.parse(aiRes.stdout);
+  assert.equal(typeof aiJson.enabled, "boolean");
+  assert.equal(typeof aiJson.provider, "string");
+  assert.equal(typeof aiJson.keyPreview, "string");
+
+  const snapList = spawnSync(
+    process.execPath,
+    [cliPath, "snapshot", "list", "--json"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(snapList.status, 0);
+  const snapJson = JSON.parse(snapList.stdout);
+  assert.ok(Array.isArray(snapJson.snapshots));
+
+  const badSnap = spawnSync(process.execPath, [cliPath, "snapshot", "bogus"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(badSnap.status, 1);
+  assert.match(badSnap.stderr, /Unknown snapshot action/);
+
+  const badSnapListArg = spawnSync(
+    process.execPath,
+    [cliPath, "snapshot", "list", "unexpected"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(badSnapListArg.status, 1);
+  assert.match(badSnapListArg.stderr, /does not take a snapshot name/);
+
+  const docRes = spawnSync(process.execPath, [cliPath, "doctor", "--json"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  const docJson = JSON.parse(docRes.stdout);
+  assert.equal(typeof docJson.ok, "boolean");
+  assert.ok(Array.isArray(docJson.checks));
+  assert.equal(docRes.status, docJson.ok ? 0 : 1);
+
+  const badOpen = spawnSync(process.execPath, [cliPath, "open", "bogus"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(badOpen.status, 1);
+  assert.match(badOpen.stderr, /Unknown target/);
+
+  const badSim = spawnSync(
+    process.execPath,
+    [cliPath, "simulate", "bogus", "--json"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(badSim.status, 1);
+  const simJson = JSON.parse(badSim.stdout);
+  assert.equal(simJson.ok, false);
+  assert.match(simJson.summary, /Unknown event/);
+
+  const missingSim = spawnSync(process.execPath, [cliPath, "simulate"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(missingSim.status, 1);
+  assert.match(missingSim.stderr, /Simulation event required/);
+
+  const badCheck = spawnSync(process.execPath, [cliPath, "checks", "bogus"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(badCheck.status, 1);
+  assert.match(badCheck.stderr, /Unknown quick check/);
+
+  const missingCheck = spawnSync(process.execPath, [cliPath, "checks"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(missingCheck.status, 1);
+  assert.match(missingCheck.stderr, /Quick check ID required/);
 });

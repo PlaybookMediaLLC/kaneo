@@ -1,125 +1,34 @@
 #!/usr/bin/env node
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  cancel,
-  confirm,
-  intro,
-  isCancel,
-  log,
-  multiselect,
-  note,
-  outro,
-  select,
-  spinner,
-} from "@clack/prompts";
+import { intro, outro } from "@clack/prompts";
 import {
   formatHelp,
   parseCliArgs,
+  resolveEffectiveCommand,
   resolveNonInteractiveModules,
   shouldRunInteractive,
 } from "./args.mjs";
+import { dispatchDxCommand } from "./commands.mjs";
 import {
-  SEED_MODULES,
-  SEED_PRESETS,
-  addedDependencies,
-  getPreset,
-  isMaximalSelection,
-  resolveModules,
-} from "./catalog.mjs";
-import { buildSummaryNote, formatProgressMessage } from "./format.mjs";
+  buildStatusJson,
+  buildStatusNote,
+  buildSummaryNote,
+  formatProgressMessage,
+  printNote,
+} from "./format.mjs";
+import { runRootMenu, runStandaloneSeedWizard, runStartFlow } from "./menu.mjs";
 import { resolveDatabaseConfig, runSeed } from "./runner.mjs";
+import {
+  collectStackStatus,
+  probeWwwPort,
+  startDemoStack,
+  startWwwServer,
+} from "./stack.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-function abortIfCancelled(value) {
-  if (!isCancel(value)) return value;
-  cancel("Workspace seeding cancelled.");
-  process.exit(0);
-}
-
-async function promptForModules() {
-  const presetChoice = abortIfCancelled(
-    await select({
-      message: "Choose a workspace seed preset",
-      initialValue: "maximal",
-      options: SEED_PRESETS.map((preset) => ({
-        value: preset.value,
-        label: preset.label,
-        hint: preset.hint,
-      })),
-    }),
-  );
-
-  if (presetChoice !== "custom") {
-    return resolveModules(getPreset(presetChoice).modules);
-  }
-
-  const chosen = abortIfCancelled(
-    await multiselect({
-      message: "Select seed modules to run",
-      initialValues: SEED_MODULES.map((mod) => mod.value),
-      required: true,
-      options: SEED_MODULES.map((mod) => ({
-        value: mod.value,
-        label: mod.label,
-        hint: mod.hint,
-      })),
-    }),
-  );
-
-  const resolved = resolveModules(chosen);
-  const autoAdded = addedDependencies(chosen, resolved);
-  if (autoAdded.length > 0) {
-    log.info(`Auto-included required base module(s): ${autoAdded.join(", ")}`);
-  }
-  return resolved;
-}
-
-async function runInteractive(parsed, dbConfig) {
-  intro("Albus Workspace Seeder");
-  log.info(`Database target: ${dbConfig.target} (via ${dbConfig.source})`);
-
-  const modules = await promptForModules();
-  const reset = abortIfCancelled(
-    await confirm({
-      message: "Reset existing demo workspace before seeding?",
-      initialValue: parsed.reset,
-    }),
-  );
-
-  const spin = spinner();
-  spin.start(`Seeding ${modules.length} module(s)...`);
-  try {
-    const result = await runSeed({
-      root,
-      modules,
-      reset,
-      dbConfig,
-      onProgress: (event) => spin.message(formatProgressMessage(event)),
-    });
-    spin.stop("Workspace seeding finished.");
-    note(
-      buildSummaryNote({
-        summary: result.summary,
-        events: result.events,
-        dbConfig,
-        modules,
-      }),
-      "Seed Summary",
-    );
-    outro(
-      isMaximalSelection(modules)
-        ? "Workspace seeded maximally!"
-        : "Workspace seeded successfully!",
-    );
-  } catch (error) {
-    spin.error("Workspace seeding failed.");
-    throw error;
-  }
-}
-
-async function runNonInteractive(parsed, modules, dbConfig) {
+async function runNonInteractiveSeed(parsed, modules, dbConfig) {
   const result = await runSeed({
     root,
     modules,
@@ -145,14 +54,78 @@ async function runNonInteractive(parsed, modules, dbConfig) {
     return;
   }
 
+  const wwwRunning = await probeWwwPort();
   console.log(
     buildSummaryNote({
       summary: result.summary,
       events: result.events,
       dbConfig,
       modules,
+      wwwRunning,
     }),
   );
+}
+
+async function runStatusCommand(parsed, isTTY) {
+  const status = await collectStackStatus({ root });
+  if (parsed.json) {
+    console.log(JSON.stringify(buildStatusJson(status)));
+    return;
+  }
+  const text = buildStatusNote(status);
+  if (isTTY) {
+    intro("Albus Local Dev CLI");
+    printNote(text, "Albus Local Dev Status");
+    outro("Done.");
+    return;
+  }
+  console.log(text);
+}
+
+async function runStartCommand(parsed, isTTY) {
+  const hasExplicitSeedChoice = Boolean(
+    parsed.maximal || parsed.preset || parsed.modules,
+  );
+  const modules = hasExplicitSeedChoice
+    ? resolveNonInteractiveModules(parsed)
+    : null;
+  const status = await collectStackStatus({ root });
+  if (status.services.api.running || status.services.web.running) {
+    console.log("Demo stack is already running (API :1390 / Web :5190).\n");
+    console.log(buildStatusNote(status));
+    return;
+  }
+  const interactiveStart =
+    isTTY &&
+    !parsed.yes &&
+    !parsed.nonInteractive &&
+    !hasExplicitSeedChoice &&
+    !parsed.www &&
+    !parsed.reset;
+  if (interactiveStart) {
+    intro("Albus Local Dev CLI");
+    await runStartFlow({ root });
+    outro("Done.");
+    return;
+  }
+  const includeWww = Boolean(parsed.www && !status.services.www.running);
+  if (parsed.www && status.services.www.running) {
+    console.log("Marketing site is already running at http://localhost:3002");
+  }
+  await startDemoStack({
+    root,
+    reset: parsed.reset,
+    modules,
+    includeWww,
+  });
+}
+
+async function runWwwCommand() {
+  if (await probeWwwPort()) {
+    console.log("Marketing site is already running at http://localhost:3002");
+    return;
+  }
+  await startWwwServer({ root });
 }
 
 async function main() {
@@ -163,14 +136,46 @@ async function main() {
   }
 
   const isTTY = Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const interactive = shouldRunInteractive(parsed, isTTY);
-  const modules = interactive ? null : resolveNonInteractiveModules(parsed);
-  const dbConfig = await resolveDatabaseConfig({ root });
-  if (interactive) {
-    await runInteractive(parsed, dbConfig);
-  } else {
-    await runNonInteractive(parsed, modules, dbConfig);
+  const command = resolveEffectiveCommand(parsed, isTTY);
+
+  if (command === "menu") {
+    if (!isTTY) {
+      throw new Error(
+        "Interactive menu requires a TTY. Use a subcommand such as `pnpm dev:cli status` or `pnpm dev:cli seed --yes`.",
+      );
+    }
+    await runRootMenu({ root });
+    return;
   }
+
+  if (command === "status") {
+    await runStatusCommand(parsed, isTTY);
+    return;
+  }
+
+  if (command === "www") {
+    await runWwwCommand();
+    return;
+  }
+
+  if (command === "start") {
+    await runStartCommand(parsed, isTTY);
+    return;
+  }
+
+  if (await dispatchDxCommand(command, parsed, { root, isTTY })) {
+    return;
+  }
+
+  const interactive = shouldRunInteractive(parsed, isTTY);
+  if (interactive) {
+    await runStandaloneSeedWizard({ root, resetDefault: parsed.reset });
+    return;
+  }
+
+  const modules = resolveNonInteractiveModules(parsed);
+  const dbConfig = await resolveDatabaseConfig({ root });
+  await runNonInteractiveSeed(parsed, modules, dbConfig);
 }
 
 main().catch((error) => {
