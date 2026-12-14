@@ -3,9 +3,9 @@
   "mode": "video",
   "repository": "PlaybookMediaLLC/kaneo",
   "branch": "feat/www-fin-parity",
-  "commitSha": "1065418ade19f8d2dc278ca3315fb32fce82bcce",
+  "commitSha": "8ee45ab1512915ead8e52d10e976abb205ebf27d",
   "pullRequest": 536,
-  "capturedAt": "2026-12-14T18:47:25.550Z",
+  "capturedAt": "2026-12-14T19:25:44.087Z",
   "app": "www+quills",
   "route": "apps/www (/, /pricing, /demo, /api-platform, /integrations) + apps/web /feedback/quills_portal_demo (AI Studio, Staged Releases, QA Monitors, Operator, Voice & Messaging Channels, Workflows, Help Center, Status Page)",
   "environment": "Live isolated pnpm dev:demo stack (PostgreSQL 18 w/ migrations 0085 & 0074 forced RLS + Mailpit + Kaneo/Quills API on 127.0.0.1:1390 + React Web on 127.0.0.1:5190) and Next.js 16 apps/www on localhost:3002",
@@ -32,12 +32,20 @@
     }
   ],
   "assertions": {
-    "passed": 19,
+    "passed": 20,
     "failed": 0,
     "skipped": 0,
     "checks": [
       {
+        "command": "QUILLS_TEST_DATABASE_URL=... contract.test.ts (1053/1053)",
+        "status": "passed"
+      },
+      {
         "command": "node scripts/quills-web/cli.mjs check",
+        "status": "passed"
+      },
+      {
+        "command": "pnpm openapi:check",
         "status": "passed"
       },
       {
@@ -54,10 +62,6 @@
       },
       {
         "command": "pnpm verify:golden-paths",
-        "status": "passed"
-      },
-      {
-        "command": "trufflehog git --fail",
         "status": "passed"
       }
     ],
@@ -117,24 +121,24 @@
     ]
   },
   "video": {
-    "durationSeconds": 93.17,
+    "durationSeconds": 92.07,
     "width": 1920,
     "height": 1080,
     "fps": 30,
     "videoCodec": "h264",
     "audioCodec": "aac",
-    "sha256": "229ba3fae9d33a058902252d4f660254a2c56a286c7c309845a7616a5feec13c",
-    "path": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/evidence.mp4",
+    "sha256": "8f13fed36a4a61ab39cdcc82a2c9ea266e001ecb37e53d94f082fdb32edbeb49",
+    "path": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/evidence.mp4",
     "ttsProvider": "kokoro",
     "ttsVoice": "af_heart",
     "url": "https://github.com/PlaybookMediaLLC/kaneo/raw/pr-assets/www-fin-parity/evidence.mp4"
   },
   "artifacts": {
-    "rawVideo": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/raw/raw-capture.webm",
-    "transcript": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/transcript.txt",
-    "captionsSrt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/captions.srt",
-    "captionsVtt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/captions.vtt",
-    "playwrightTrace": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/trace.zip"
+    "rawVideo": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/raw/raw-capture.webm",
+    "transcript": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/transcript.txt",
+    "captionsSrt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/captions.srt",
+    "captionsVtt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/captions.vtt",
+    "playwrightTrace": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-8ee45ab15/trace.zip"
   },
   "review": {
     "reviewers": [
@@ -142,27 +146,28 @@
       "independent-correctness-cli-reviewer",
       "independent-web-ui-a11y-reviewer",
       "independent-claims-branding-reviewer",
-      "ci-fix-reviewer"
+      "ci-fix-reviewer",
+      "contract-fix-reviewer"
     ],
     "soleAuthorReview": false,
     "blockingOpen": 0,
-    "summary": "Independent read-only engineering reviewers audited apps/www Fin parity (Waves 0-6), Tracks A-C (API, Quills AI, CLI, Web UI, Creem AI billing migration 0085, Quills migration 0074 forced RLS), dev:cli/seeder, CI/CD hardening, and commit 1065418ad CI conformance fixes (quills-web conformance, API contract fixtures, MacroPickerButton lazy query, and seed-cli secret-scan test exclusions). All blocking findings were remediated and independently re-verified with APPROVED verdicts and 0 open blocking defects."
+    "summary": "Independent read-only engineering reviewers audited apps/www Fin parity (Waves 0-6), Tracks A-C (API, Quills AI, CLI, Web UI, Creem AI billing migration 0085, Quills migration 0074 forced RLS), dev:cli/seeder, CI/CD hardening, commit 1065418ad quills-web conformance fixes, and commit 8ee45ab15 API route contract fixes (closed operator schemas, channel webhook event/formBody handling, and OpenAPI sync; 1053/1053 contract tests passed). All blocking findings were remediated and independently re-verified with APPROVED verdicts and 0 open blocking defects."
   },
   "addressedFeedback": [
     {
-      "comment": "CI quills-web conformance (678 -> 0 violations across 15 pages, 97 generated per-operation API/hooks, PortalForm, static i18n maps, colocated tests)",
+      "comment": "CI Quills database contract shards 1-3/3 (closed operator response schemas, channel webhook event/formBody contract fixes, OpenAPI sync — 1053/1053 contract tests pass)",
       "status": "addressed"
     },
     {
-      "comment": "CI Quills database contract shards 1-3/3 (wired 5 existing fixture files into contract.test.ts)",
+      "comment": "CI quills-web conformance (678 -> 0 violations)",
       "status": "addressed"
     },
     {
-      "comment": "CI unit web 2/3 & 3/3 composer tests (lazy MacroPickerButton query when closed)",
+      "comment": "CI unit web 2/3 & 3/3 composer tests (lazy MacroPickerButton query)",
       "status": "addressed"
     },
     {
-      "comment": "CI secret-scan (added 2 placeholder non-local URL seed-cli safety test files to .trufflehog-exclude)",
+      "comment": "CI secret-scan (2 seed-cli safety test exclusions)",
       "status": "addressed"
     },
     {
