@@ -3,6 +3,7 @@ export const upsertMessagingChannelFixture = {
   ok: (overrides: Partial<UpsertMessagingChannelResponse> = {}) =>
     ({
       ...{
+        accountId: null,
         channel: "whatsapp",
         configured: false,
         enabled: false,

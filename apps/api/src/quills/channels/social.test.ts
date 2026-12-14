@@ -67,6 +67,7 @@ describe("social & messaging channel normalizers", () => {
       undefined,
     );
     expect(disabled).toEqual({
+      accountId: null,
       channel: "whatsapp",
       configured: false,
       enabled: false,
@@ -357,7 +358,11 @@ describe.skipIf(!dbUrl)("social & messaging channel routes", () => {
       body: metaPayload,
     });
     expect(meta1.status).toBe(200);
-    expect(await meta1.json()).toEqual({ received: true, ingested: 1 });
+    expect(await meta1.json()).toEqual({
+      received: true,
+      ingested: 1,
+      messageIds: [expect.stringMatching(/^conversation_msg_/)],
+    });
 
     // Replay returns 200 with 0 newly ingested messages.
     const metaReplay = await app.request(metaUrl, {
@@ -369,7 +374,11 @@ describe.skipIf(!dbUrl)("social & messaging channel routes", () => {
       body: metaPayload,
     });
     expect(metaReplay.status).toBe(200);
-    expect(await metaReplay.json()).toEqual({ received: true, ingested: 0 });
+    expect(await metaReplay.json()).toEqual({
+      received: true,
+      ingested: 0,
+      messageIds: [],
+    });
 
     // Twilio SMS webhook
     const smsUrl = `http://localhost/quills-public/signed/channels/twilio-sms/${smsIntId}/webhook`;
@@ -388,7 +397,11 @@ describe.skipIf(!dbUrl)("social & messaging channel routes", () => {
       body: smsRaw,
     });
     expect(smsRes.status).toBe(200);
-    expect(await smsRes.json()).toEqual({ received: true, ingested: 1 });
+    expect(await smsRes.json()).toEqual({
+      received: true,
+      ingested: 1,
+      messageIds: [expect.stringMatching(/^conversation_msg_/)],
+    });
 
     // Discord PING (type 1 -> { type: 1 })
     const discordUrl = `http://localhost/quills-public/signed/channels/discord/${discordIntId}/interactions`;

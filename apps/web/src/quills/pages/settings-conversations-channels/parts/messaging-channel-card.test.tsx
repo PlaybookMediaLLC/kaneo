@@ -5,6 +5,7 @@ import type { MessagingChannelItem } from "../channel-types";
 import { MessagingChannelCard } from "./messaging-channel-card";
 
 const configuredChannel: MessagingChannelItem = {
+  accountId: "channel_account_1",
   channel: "sms",
   configured: true,
   enabled: true,

@@ -12,6 +12,9 @@ export const messagingChannelParamSchema = z.object({
 });
 
 export const messagingChannelItemSchema = z.object({
+  accountId: z.string().nullable().openapi({
+    description: "Channel account ID for this messaging connection, or null.",
+  }),
   channel: z.enum(MESSAGING_CHANNELS).openapi({
     description: "Messaging channel identifier.",
     example: "whatsapp",
@@ -144,6 +147,9 @@ export const deleteMessagingChannelResponseSchema = z.object({
   deleted: z
     .boolean()
     .openapi({ description: "Whether an existing connection was disabled." }),
+  accountId: z.string().nullable().openapi({
+    description: "Disabled channel account or integration ID, or null.",
+  }),
 });
 
 export const socialIntegrationParamsSchema = z.object({
@@ -156,6 +162,7 @@ export const socialIntegrationParamsSchema = z.object({
 export const socialWebhookAckSchema = z.object({
   received: z.boolean(),
   ingested: z.number().int().min(0),
+  messageIds: z.array(z.string()),
 });
 
 const metaMediaObj = z
@@ -335,4 +342,5 @@ export const discordInteractionBodySchema = z.object({
 export const discordInteractionResponseSchema = z.object({
   type: z.number().int(),
   data: z.object({ content: z.string() }).optional(),
+  messageId: z.string().optional(),
 });

@@ -16572,11 +16572,18 @@
                     "ingested": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "messageIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
                     "received",
-                    "ingested"
+                    "ingested",
+                    "messageIds"
                   ]
                 }
               }
@@ -16663,11 +16670,18 @@
                     "ingested": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "messageIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
                     "received",
-                    "ingested"
+                    "ingested",
+                    "messageIds"
                   ]
                 }
               }
@@ -16761,6 +16775,9 @@
                       "required": [
                         "content"
                       ]
+                    },
+                    "messageId": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -233667,7 +233684,35 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "qa_evaluation",
+                                    "feedback_signal",
+                                    "knowledge_suggestion",
+                                    "spike",
+                                    "conversation",
+                                    "kb_article",
+                                    "agent_skill",
+                                    "assistant_guidance"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "label"
+                              ]
                             }
                           },
                           "authorPrincipalId": {
@@ -233724,7 +233769,78 @@
                         },
                         "diffAfter": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "content": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "slug": {
+                              "type": "string"
+                            },
+                            "categoryId": {
+                              "type": "string"
+                            },
+                            "published": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "whenToUse": {
+                              "type": "string"
+                            },
+                            "instructions": {
+                              "type": "string"
+                            },
+                            "assignments": {
+                              "type": "object",
+                              "properties": {
+                                "agent": {
+                                  "type": "boolean"
+                                },
+                                "copilot": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "agent",
+                                "copilot"
+                              ]
+                            },
+                            "allowedTools": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "appliesWhen": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "instruction": {
+                              "type": "string"
+                            },
+                            "agent": {
+                              "type": "string",
+                              "enum": [
+                                "agent",
+                                "copilot"
+                              ]
+                            }
+                          }
                         },
                         "evidenceRefs": {
                           "type": "array",
@@ -233745,18 +233861,13 @@
                                 ]
                               },
                               "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 120
+                                "type": "string"
                               },
                               "label": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 240
+                                "type": "string"
                               },
                               "detail": {
-                                "type": "string",
-                                "maxLength": 500
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -233936,7 +234047,35 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "qa_evaluation",
+                                    "feedback_signal",
+                                    "knowledge_suggestion",
+                                    "spike",
+                                    "conversation",
+                                    "kb_article",
+                                    "agent_skill",
+                                    "assistant_guidance"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "label"
+                              ]
                             }
                           },
                           "authorPrincipalId": {
@@ -234007,14 +234146,156 @@
                           },
                           "diffAfter": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "categoryId": {
+                                "type": "string"
+                              },
+                              "published": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "whenToUse": {
+                                "type": "string"
+                              },
+                              "instructions": {
+                                "type": "string"
+                              },
+                              "assignments": {
+                                "type": "object",
+                                "properties": {
+                                  "agent": {
+                                    "type": "boolean"
+                                  },
+                                  "copilot": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              },
+                              "allowedTools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "appliesWhen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "instruction": {
+                                "type": "string"
+                              },
+                              "agent": {
+                                "type": "string",
+                                "enum": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              }
+                            }
                           },
                           "diffBefore": {
                             "type": [
                               "object",
                               "null"
                             ],
-                            "additionalProperties": {}
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "categoryId": {
+                                "type": "string"
+                              },
+                              "published": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "whenToUse": {
+                                "type": "string"
+                              },
+                              "instructions": {
+                                "type": "string"
+                              },
+                              "assignments": {
+                                "type": "object",
+                                "properties": {
+                                  "agent": {
+                                    "type": "boolean"
+                                  },
+                                  "copilot": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              },
+                              "allowedTools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "appliesWhen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "instruction": {
+                                "type": "string"
+                              },
+                              "agent": {
+                                "type": "string",
+                                "enum": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              }
+                            }
                           },
                           "diff": {
                             "type": "object",
@@ -234060,7 +234341,35 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "qa_evaluation",
+                                    "feedback_signal",
+                                    "knowledge_suggestion",
+                                    "spike",
+                                    "conversation",
+                                    "kb_article",
+                                    "agent_skill",
+                                    "assistant_guidance"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "label"
+                              ]
                             }
                           },
                           "status": {
@@ -234263,7 +234572,35 @@
                           "type": "array",
                           "items": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "qa_evaluation",
+                                  "feedback_signal",
+                                  "knowledge_suggestion",
+                                  "spike",
+                                  "conversation",
+                                  "kb_article",
+                                  "agent_skill",
+                                  "assistant_guidance"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "label"
+                            ]
                           }
                         },
                         "authorPrincipalId": {
@@ -234312,7 +234649,35 @@
                           "type": "array",
                           "items": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "qa_evaluation",
+                                  "feedback_signal",
+                                  "knowledge_suggestion",
+                                  "spike",
+                                  "conversation",
+                                  "kb_article",
+                                  "agent_skill",
+                                  "assistant_guidance"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "label"
+                            ]
                           }
                         },
                         "authorPrincipalId": {
@@ -234368,7 +234733,78 @@
                         },
                         "diffAfter": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "content": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "slug": {
+                              "type": "string"
+                            },
+                            "categoryId": {
+                              "type": "string"
+                            },
+                            "published": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "whenToUse": {
+                              "type": "string"
+                            },
+                            "instructions": {
+                              "type": "string"
+                            },
+                            "assignments": {
+                              "type": "object",
+                              "properties": {
+                                "agent": {
+                                  "type": "boolean"
+                                },
+                                "copilot": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "agent",
+                                "copilot"
+                              ]
+                            },
+                            "allowedTools": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "appliesWhen": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "instruction": {
+                              "type": "string"
+                            },
+                            "agent": {
+                              "type": "string",
+                              "enum": [
+                                "agent",
+                                "copilot"
+                              ]
+                            }
+                          }
                         },
                         "evidenceRefs": {
                           "type": "array",
@@ -234389,18 +234825,13 @@
                                 ]
                               },
                               "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 120
+                                "type": "string"
                               },
                               "label": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 240
+                                "type": "string"
                               },
                               "detail": {
-                                "type": "string",
-                                "maxLength": 500
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -234578,14 +235009,156 @@
                           },
                           "diffAfter": {
                             "type": "object",
-                            "additionalProperties": {}
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "categoryId": {
+                                "type": "string"
+                              },
+                              "published": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "whenToUse": {
+                                "type": "string"
+                              },
+                              "instructions": {
+                                "type": "string"
+                              },
+                              "assignments": {
+                                "type": "object",
+                                "properties": {
+                                  "agent": {
+                                    "type": "boolean"
+                                  },
+                                  "copilot": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              },
+                              "allowedTools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "appliesWhen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "instruction": {
+                                "type": "string"
+                              },
+                              "agent": {
+                                "type": "string",
+                                "enum": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              }
+                            }
                           },
                           "diffBefore": {
                             "type": [
                               "object",
                               "null"
                             ],
-                            "additionalProperties": {}
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "categoryId": {
+                                "type": "string"
+                              },
+                              "published": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "whenToUse": {
+                                "type": "string"
+                              },
+                              "instructions": {
+                                "type": "string"
+                              },
+                              "assignments": {
+                                "type": "object",
+                                "properties": {
+                                  "agent": {
+                                    "type": "boolean"
+                                  },
+                                  "copilot": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              },
+                              "allowedTools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "appliesWhen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "instruction": {
+                                "type": "string"
+                              },
+                              "agent": {
+                                "type": "string",
+                                "enum": [
+                                  "agent",
+                                  "copilot"
+                                ]
+                              }
+                            }
                           },
                           "diff": {
                             "type": "object",
@@ -234631,7 +235204,35 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "qa_evaluation",
+                                    "feedback_signal",
+                                    "knowledge_suggestion",
+                                    "spike",
+                                    "conversation",
+                                    "kb_article",
+                                    "agent_skill",
+                                    "assistant_guidance"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "label"
+                              ]
                             }
                           },
                           "status": {
@@ -234948,14 +235549,156 @@
                     },
                     "diffAfter": {
                       "type": "object",
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diffBefore": {
                       "type": [
                         "object",
                         "null"
                       ],
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diff": {
                       "type": "object",
@@ -235001,7 +235744,35 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "qa_evaluation",
+                              "feedback_signal",
+                              "knowledge_suggestion",
+                              "spike",
+                              "conversation",
+                              "kb_article",
+                              "agent_skill",
+                              "assistant_guidance"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ]
                       }
                     },
                     "status": {
@@ -235218,14 +235989,156 @@
                     },
                     "diffAfter": {
                       "type": "object",
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diffBefore": {
                       "type": [
                         "object",
                         "null"
                       ],
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diff": {
                       "type": "object",
@@ -235271,7 +236184,35 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "qa_evaluation",
+                              "feedback_signal",
+                              "knowledge_suggestion",
+                              "spike",
+                              "conversation",
+                              "kb_article",
+                              "agent_skill",
+                              "assistant_guidance"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ]
                       }
                     },
                     "status": {
@@ -235498,14 +236439,156 @@
                     },
                     "diffAfter": {
                       "type": "object",
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diffBefore": {
                       "type": [
                         "object",
                         "null"
                       ],
-                      "additionalProperties": {}
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "content": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "categoryId": {
+                          "type": "string"
+                        },
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "whenToUse": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "assignments": {
+                          "type": "object",
+                          "properties": {
+                            "agent": {
+                              "type": "boolean"
+                            },
+                            "copilot": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "agent",
+                            "copilot"
+                          ]
+                        },
+                        "allowedTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "appliesWhen": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instruction": {
+                          "type": "string"
+                        },
+                        "agent": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "copilot"
+                          ]
+                        }
+                      }
                     },
                     "diff": {
                       "type": "object",
@@ -235551,7 +236634,35 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "qa_evaluation",
+                              "feedback_signal",
+                              "knowledge_suggestion",
+                              "spike",
+                              "conversation",
+                              "kb_article",
+                              "agent_skill",
+                              "assistant_guidance"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label"
+                        ]
                       }
                     },
                     "status": {
@@ -235703,6 +236814,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "provider": {
                       "type": "string",
                       "enum": [
@@ -235755,6 +236872,7 @@
                     }
                   },
                   "required": [
+                    "accountId",
                     "provider",
                     "enabled",
                     "phoneNumber",
@@ -235893,6 +237011,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "provider": {
                       "type": "string",
                       "enum": [
@@ -235945,6 +237069,7 @@
                     }
                   },
                   "required": [
+                    "accountId",
                     "provider",
                     "enabled",
                     "phoneNumber",
@@ -236782,6 +237907,13 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "accountId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Channel account ID for this messaging connection, or null."
+                          },
                           "channel": {
                             "type": "string",
                             "enum": [
@@ -236860,6 +237992,7 @@
                           }
                         },
                         "required": [
+                          "accountId",
                           "channel",
                           "configured",
                           "enabled",
@@ -237038,6 +238171,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Channel account ID for this messaging connection, or null."
+                    },
                     "channel": {
                       "type": "string",
                       "enum": [
@@ -237116,6 +238256,7 @@
                     }
                   },
                   "required": [
+                    "accountId",
                     "channel",
                     "configured",
                     "enabled",
@@ -237227,11 +238368,19 @@
                     "deleted": {
                       "type": "boolean",
                       "description": "Whether an existing connection was disabled."
+                    },
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Disabled channel account or integration ID, or null."
                     }
                   },
                   "required": [
                     "channel",
-                    "deleted"
+                    "deleted",
+                    "accountId"
                   ]
                 }
               }

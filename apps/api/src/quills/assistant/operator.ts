@@ -1,5 +1,4 @@
 import type { TypeId } from "@kaneo/ids";
-import { buildProposalDiff } from "@quills/ai/operator";
 import * as d from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -21,19 +20,13 @@ export const { applyProposalTargetChange } = tools;
 const { workspaceId: _tw, ...tCols } = d.getTableColumns(tTbl);
 const { workspaceId: _mw, ...mCols } = d.getTableColumns(mTbl);
 const { workspaceId: _pw, ...pCols } = d.getTableColumns(pTbl);
-type PropRow = Omit<typeof pTbl.$inferSelect, "workspaceId">;
-type AppliedRaw = ReturnType<typeof fmtProp> & {
-  _ev: tools.AppliedTargetOutcome;
-};
 type PropEvent =
   | "operator_proposal.created"
   | "operator_proposal.applied"
   | "operator_proposal.rejected";
 
-const fmtProp = (r: PropRow) => ({
-  ...r,
-  diff: buildProposalDiff(r.diffBefore, r.diffAfter),
-});
+const fmtMsg = s.formatOperatorMessage;
+const fmtProp = s.formatOperatorProposal;
 const notFound = (name: string) =>
   new HTTPException(404, { message: `${name} not found` });
 const propEv = (
@@ -95,8 +88,8 @@ async function appendExchange(
     ])
     .returning(mCols);
   return {
-    userMessage: u!,
-    operatorMessage: o!,
+    userMessage: fmtMsg(u!),
+    operatorMessage: fmtMsg(o!),
     suggestedProposal: ans.suggestedProposal,
   };
 }
@@ -228,7 +221,11 @@ const getThread = defineQuillsRoute({
         .orderBy(d.desc(pTbl.createdAt))
         .limit(s.MAX_OPERATOR_LIST_LIMIT),
     ]);
-    return { thread, messages, proposals: proposals.map(fmtProp) };
+    return {
+      thread,
+      messages: messages.map(fmtMsg),
+      proposals: proposals.map(fmtProp),
+    };
   },
 });
 const postMessage = defineQuillsRoute({
@@ -343,7 +340,7 @@ const applyProposal = defineQuillsRoute({
     409: "Conflict or not pending",
   },
   event: (_i, res, raw) => {
-    const t = (raw as AppliedRaw)._ev;
+    const t = s.appliedTargetEvent(res, raw);
     return [
       propEv("operator_proposal.applied", res, t.targetId),
       { type: t.eventType, entityType: t.entityType, entityId: t.targetId },

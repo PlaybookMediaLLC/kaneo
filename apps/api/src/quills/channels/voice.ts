@@ -73,23 +73,16 @@ const updateVoiceConfig = defineQuillsRoute({
   response: voiceConfigResponseSchema,
   responseDescription: "Updated voice channel configuration",
   errors: { 409: "Encryption key is not configured" },
-  event: (_input, _result, raw) => {
-    const meta = raw as {
-      accountId: string;
-      provider: string;
-      enabled: boolean;
-    };
-    return {
-      type: "channel_account.updated",
-      entityType: "channel_account",
-      entityId: meta.accountId,
-      payload: {
-        channel: "voice",
-        provider: meta.provider,
-        enabled: String(meta.enabled),
-      },
-    };
-  },
+  event: (_input, result) => ({
+    type: "channel_account.updated",
+    entityType: "channel_account",
+    entityId: result.accountId!,
+    payload: {
+      channel: "voice",
+      provider: result.provider,
+      enabled: String(result.enabled),
+    },
+  }),
   handler: async ({ db, actor, body }) => {
     const existing = await readVoiceConfig(db);
     const { integrationId, nextConfig, now } = await saveVoiceIntegration(

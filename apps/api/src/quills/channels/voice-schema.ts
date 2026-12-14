@@ -190,6 +190,9 @@ export function buildNextVoiceConfig(
   };
 }
 
+const orNull = <T>(val: T | null | undefined): T | null =>
+  val === undefined ? null : val;
+
 export function formatVoiceConfigView(
   row:
     | {
@@ -202,24 +205,26 @@ export function formatVoiceConfigView(
   account: { id: string } | undefined,
   creds: Record<string, string> | undefined,
 ) {
-  const cfg = (row?.config ?? {}) as StoredVoiceConfig;
+  const cfg = (row ? row.config : {}) as StoredVoiceConfig;
   return {
+    accountId: orNull(account?.id),
     provider: cfg.provider ?? ("twilio" as const),
     enabled: Boolean(cfg.enabled && row?.status === "active" && account),
-    phoneNumber: cfg.phoneNumber ?? null,
-    sipDomain: cfg.sipDomain ?? null,
+    phoneNumber: orNull(cfg.phoneNumber),
+    sipDomain: orNull(cfg.sipDomain),
     greetingText: cfg.greetingText?.trim() || DEFAULT_VOICE_GREETING,
-    handoffNumber: cfg.handoffNumber ?? null,
+    handoffNumber: orNull(cfg.handoffNumber),
     webhookUrl: row
       ? `/quills-public/signed/channels/voice/${row.id}/twilio`
       : null,
     hasCredentials: Object.keys(creds ?? {}).length > 0,
-    updatedAt: row?.updatedAt ?? null,
+    updatedAt: orNull(row?.updatedAt),
   };
 }
 
 export const voiceConfigResponseSchema = z
   .object({
+    accountId: z.string().nullable(),
     provider: z.enum(VOICE_PROVIDERS),
     enabled: z.boolean(),
     phoneNumber: z.string().nullable(),

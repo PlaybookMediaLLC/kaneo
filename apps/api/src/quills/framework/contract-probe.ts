@@ -267,7 +267,11 @@ export async function outboxIssues(
         query: d.query?.parse(input.query ?? {}),
         // A signed route's body is the raw bytes it was sent.
         body: d.body?.parse(
-          input.raw === undefined ? input.body : JSON.parse(input.raw),
+          input.raw === undefined
+            ? input.body
+            : d.formBody
+              ? Object.fromEntries(new URLSearchParams(input.raw).entries())
+              : JSON.parse(input.raw),
         ),
         workspaceId: env.a,
       },

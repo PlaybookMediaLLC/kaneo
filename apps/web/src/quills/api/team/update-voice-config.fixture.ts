@@ -3,6 +3,7 @@ export const updateVoiceConfigFixture = {
   ok: (overrides: Partial<UpdateVoiceConfigResponse> = {}) =>
     ({
       ...{
+        accountId: null,
         provider: "twilio",
         enabled: false,
         phoneNumber: null,

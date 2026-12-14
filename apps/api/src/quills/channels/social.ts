@@ -99,10 +99,10 @@ const upsertMessagingChannel = defineQuillsRoute({
   response: messagingChannelItemSchema,
   responseDescription: "Updated messaging channel configuration",
   errors: { 409: "Encryption key is not configured" },
-  event: ({ params }, result, raw) => ({
+  event: ({ params }, result) => ({
     type: "channel_account.updated",
     entityType: "channel_account",
-    entityId: (raw as { accountId: string }).accountId,
+    entityId: result.accountId!,
     payload: { channel: params.channel, enabled: String(result.enabled) },
   }),
   handler: async ({ db, actor, params, body }) => {
@@ -139,12 +139,12 @@ const deleteMessagingChannel = defineQuillsRoute({
   params: messagingChannelParamSchema,
   response: deleteMessagingChannelResponseSchema,
   responseDescription: "Channel disconnect status",
-  event: ({ params }, result, raw) =>
-    result.deleted
+  event: ({ params }, result) =>
+    result.deleted && result.accountId
       ? {
           type: "channel_account.updated",
           entityType: "channel_account",
-          entityId: (raw as { entityId: string }).entityId,
+          entityId: result.accountId,
           payload: { channel: params.channel, enabled: "false" },
         }
       : false,
@@ -190,10 +190,20 @@ const deleteMessagingChannel = defineQuillsRoute({
     return {
       channel: params.channel,
       deleted: Boolean(wasConfigured || disabledAcct),
-      entityId: disabledAcct?.id ?? existingInt?.id ?? params.channel,
+      accountId: disabledAcct?.id ?? existingInt?.id ?? null,
     };
   },
 });
+
+function ingestedWebhookEvents(messageIds: readonly string[], raw: unknown) {
+  const results = (raw as { results?: SocialIngestResult[] } | null)?.results;
+  if (results) return toIngestedEvents(results);
+  return messageIds.map((entityId) => ({
+    type: "message.created" as const,
+    entityType: "conversation_message" as const,
+    entityId,
+  }));
+}
 
 const receiveMetaWebhook = defineQuillsRoute({
   method: "post",
@@ -202,14 +212,13 @@ const receiveMetaWebhook = defineQuillsRoute({
   summary: "Receive a signed Meta messaging webhook",
   audience: "signed",
   verifier: metaWebhook,
-  replay: { received: true, ingested: 0 },
+  replay: { received: true, ingested: 0, messageIds: [] },
   action: "update",
   params: socialIntegrationParamsSchema,
   body: metaWebhookBodySchema,
   response: socialWebhookAckSchema,
   responseDescription: "Meta webhook ingestion summary",
-  event: (_input, _result, raw) =>
-    toIngestedEvents((raw as { results: SocialIngestResult[] }).results),
+  event: (_input, result, raw) => ingestedWebhookEvents(result.messageIds, raw),
   handler: async ({ db, credential, body }) => {
     const provider = resolveMetaProvider(credential.type, body.object);
     const normalized = normalizeMetaWebhookPayload(provider, body).slice(0, 25);
@@ -224,7 +233,12 @@ const receiveMetaWebhook = defineQuillsRoute({
     const results = settled.filter(
       (item): item is SocialIngestResult => item !== null,
     );
-    return { received: true, ingested: results.length, results };
+    return {
+      received: true,
+      ingested: results.length,
+      messageIds: results.map((r) => r.messageId),
+      results,
+    };
   },
 });
 
@@ -236,14 +250,13 @@ const receiveTwilioSmsWebhook = defineQuillsRoute({
   audience: "signed",
   verifier: twilioSmsWebhook,
   formBody: true,
-  replay: { received: true, ingested: 0 },
+  replay: { received: true, ingested: 0, messageIds: [] },
   action: "update",
   params: socialIntegrationParamsSchema,
   body: twilioSmsWebhookBodySchema,
   response: socialWebhookAckSchema,
   responseDescription: "Twilio SMS webhook ingestion summary",
-  event: (_input, _result, raw) =>
-    toIngestedEvents((raw as { results: SocialIngestResult[] }).results),
+  event: (_input, result, raw) => ingestedWebhookEvents(result.messageIds, raw),
   handler: async ({ db, credential, body }) => {
     const form = Object.fromEntries(
       Object.entries(body).filter(
@@ -254,13 +267,19 @@ const receiveTwilioSmsWebhook = defineQuillsRoute({
       form,
       new Date().toISOString(),
     );
-    if (!normalized) return { received: true, ingested: 0, results: [] };
+    if (!normalized)
+      return { received: true, ingested: 0, messageIds: [], results: [] };
     const result = await ingestSocialMessage(db, {
       integrationId: credential.integrationId,
       message: normalized,
     });
     const results = result ? [result] : [];
-    return { received: true, ingested: results.length, results };
+    return {
+      received: true,
+      ingested: results.length,
+      messageIds: results.map((r) => r.messageId),
+      results,
+    };
   },
 });
 
@@ -277,8 +296,8 @@ const receiveDiscordWebhook = defineQuillsRoute({
   body: discordInteractionBodySchema,
   response: discordInteractionResponseSchema,
   responseDescription: "Discord interaction acknowledgement",
-  event: (_input, _result, raw) =>
-    toIngestedEvents((raw as { results?: SocialIngestResult[] }).results ?? []),
+  event: (_input, result, raw) =>
+    ingestedWebhookEvents(result.messageId ? [result.messageId] : [], raw),
   handler: async ({ db, credential, body }) => {
     const normalized = normalizeDiscordInteractionPayload(body);
     if (normalized.kind === "ping") return { type: 1, results: [] };
@@ -305,6 +324,7 @@ const receiveDiscordWebhook = defineQuillsRoute({
     return {
       type: 4,
       data: { content: "Thanks! Your message has been received by support." },
+      ...(result ? { messageId: result.messageId } : {}),
       results: result ? [result] : [],
     };
   },

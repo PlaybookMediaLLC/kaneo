@@ -94,6 +94,7 @@ export function buildChannelView(
 ) {
   if (!row || row.status === "disabled") {
     return {
+      accountId: null,
       channel,
       configured: false,
       enabled: false,
@@ -109,6 +110,7 @@ export function buildChannelView(
   const cfg = row.config as StoredChannelConfig;
   const creds = openCredentials(row.secrets);
   return {
+    accountId: account?.id ?? null,
     channel,
     configured: true,
     enabled: isChannelLinkedActive(row, account),

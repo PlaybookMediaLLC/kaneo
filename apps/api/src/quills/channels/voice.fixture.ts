@@ -185,14 +185,17 @@ function twilioDelivery(
   target: VoiceSeed,
   secret = target.authToken,
   integrationId = target.integrationId,
+  rawOverride?: string,
 ) {
   const callSid = `CA${randomUUID().replace(/-/g, "").slice(0, 24)}`;
-  const raw = new URLSearchParams({
-    CallSid: callSid,
-    From: "+14155550123",
-    To: "+14155550199",
-    CallStatus: "ringing",
-  }).toString();
+  const raw =
+    rawOverride ??
+    new URLSearchParams({
+      CallSid: callSid,
+      From: "+14155550123",
+      To: "+14155550199",
+      CallStatus: "ringing",
+    }).toString();
   const url = `http://localhost/quills-public/signed/channels/voice/${integrationId}/twilio`;
   return {
     params: { integrationId },
@@ -226,5 +229,22 @@ export const receiveQuillsTwilioVoiceWebhook = fixture({
     ];
   },
   crossed: ({ a, b }) => [twilioDelivery(a, b.authToken), twilioDelivery(b)],
+  invalid: ({ a }) => [
+    twilioDelivery(
+      a,
+      a.authToken,
+      a.integrationId,
+      new URLSearchParams({
+        From: "+14155550123",
+        CallStatus: "ringing",
+      }).toString(),
+    ),
+    twilioDelivery(
+      a,
+      a.authToken,
+      a.integrationId,
+      new URLSearchParams({ CallSid: "C".repeat(121) }).toString(),
+    ),
+  ],
   hidden: ({ a, b }) => [a.authToken, b.authToken],
 });

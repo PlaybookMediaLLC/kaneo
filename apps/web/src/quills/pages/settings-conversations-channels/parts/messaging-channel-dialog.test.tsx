@@ -21,6 +21,7 @@ const teamValue = {
 };
 
 const discordItem: MessagingChannelItem = {
+  accountId: null,
   channel: "discord",
   configured: false,
   enabled: false,

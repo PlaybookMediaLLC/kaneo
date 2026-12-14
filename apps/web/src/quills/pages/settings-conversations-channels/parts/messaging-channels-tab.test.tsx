@@ -25,6 +25,7 @@ describe("MessagingChannelsTab", () => {
       listMessagingChannelsFixture.ok({
         items: [
           {
+            accountId: "channel_account_1",
             channel: "whatsapp",
             configured: true,
             enabled: true,

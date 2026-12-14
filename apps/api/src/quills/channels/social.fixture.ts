@@ -172,7 +172,6 @@ export const upsertQuillsMessagingChannel = fixture({
   seed: seedBoth,
   valid: () => ({
     params: { channel: "whatsapp" as const },
-    sharedParams: ["channel"],
     body: {
       enabled: true,
       externalAccountId: "1029384756",
@@ -181,7 +180,7 @@ export const upsertQuillsMessagingChannel = fixture({
       appSecret: "contract-rotated-meta-secret",
     },
   }),
-  sharedParams: ["channel"],
+  sharedParams: ["channel", "externalAccountId"],
   hidden: () => ["contract-rotated-meta-token", "contract-rotated-meta-secret"],
 });
 
@@ -195,32 +194,35 @@ function metaDelivery(
   target: SocialSeed,
   secret = target.appSecret,
   integrationId = target.whatsappId,
+  rawOverride?: string,
 ) {
-  const raw = JSON.stringify({
-    object: "whatsapp_business_account",
-    entry: [
-      {
-        id: "waba_1",
-        changes: [
-          {
-            field: "messages",
-            value: {
-              contacts: [{ wa_id: "14155550123", profile: { name: "Alex" } }],
-              messages: [
-                {
-                  id: `wamid.${randomUUID()}`,
-                  from: "14155550123",
-                  timestamp: String(Math.floor(Date.now() / 1000)),
-                  type: "text",
-                  text: { body: "Hello via WhatsApp" },
-                },
-              ],
+  const raw =
+    rawOverride ??
+    JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "waba_1",
+          changes: [
+            {
+              field: "messages",
+              value: {
+                contacts: [{ wa_id: "14155550123", profile: { name: "Alex" } }],
+                messages: [
+                  {
+                    id: `wamid.${randomUUID()}`,
+                    from: "14155550123",
+                    timestamp: String(Math.floor(Date.now() / 1000)),
+                    type: "text",
+                    text: { body: "Hello via WhatsApp" },
+                  },
+                ],
+              },
             },
-          },
-        ],
-      },
-    ],
-  });
+          ],
+        },
+      ],
+    });
   return {
     params: { integrationId },
     raw,
@@ -250,6 +252,10 @@ export const receiveQuillsMetaWebhook = fixture({
     ];
   },
   crossed: ({ a, b }) => [metaDelivery(a, b.appSecret), metaDelivery(b)],
+  invalid: ({ a }) =>
+    ["not json", JSON.stringify({ object: 42, entry: "bad" })].map((raw) =>
+      metaDelivery(a, a.appSecret, a.whatsappId, raw),
+    ),
   hidden: ({ a, b }) => [
     a.appSecret,
     b.appSecret,
@@ -262,13 +268,16 @@ function twilioSmsDelivery(
   target: SocialSeed,
   secret = target.authToken,
   integrationId = target.smsId,
+  rawOverride?: string,
 ) {
-  const raw = new URLSearchParams({
-    MessageSid: `SM${randomUUID().replace(/-/g, "").slice(0, 24)}`,
-    From: "+14155550124",
-    To: "+14155550198",
-    Body: "Hello via SMS",
-  }).toString();
+  const raw =
+    rawOverride ??
+    new URLSearchParams({
+      MessageSid: `SM${randomUUID().replace(/-/g, "").slice(0, 24)}`,
+      From: "+14155550124",
+      To: "+14155550198",
+      Body: "Hello via SMS",
+    }).toString();
   const url = `http://localhost/quills-public/signed/channels/twilio-sms/${integrationId}/webhook`;
   return {
     params: { integrationId },
@@ -305,6 +314,11 @@ export const receiveQuillsTwilioSmsWebhook = fixture({
     twilioSmsDelivery(a, b.authToken),
     twilioSmsDelivery(b),
   ],
+  invalid: ({ a }) =>
+    [
+      new URLSearchParams({ MessageSid: "S".repeat(121) }).toString(),
+      new URLSearchParams({ NumMedia: "1".repeat(20) }).toString(),
+    ].map((raw) => twilioSmsDelivery(a, a.authToken, a.smsId, raw)),
   hidden: ({ a, b }) => [a.authToken, b.authToken],
 });
 
@@ -312,17 +326,20 @@ function discordDelivery(
   target: SocialSeed,
   privateKey = target.discordKeys.privateKey,
   integrationId = target.discordId,
+  rawOverride?: string,
 ) {
-  const raw = JSON.stringify({
-    type: 2,
-    id: `999${Math.floor(Math.random() * 1_000_000_000)}`,
-    channel_id: "888888888888888888",
-    member: { user: { id: "777777777777777777", username: "discord_user" } },
-    data: {
-      name: "support",
-      options: [{ name: "message", value: "Need help" }],
-    },
-  });
+  const raw =
+    rawOverride ??
+    JSON.stringify({
+      type: 2,
+      id: `999${Math.floor(Math.random() * 1_000_000_000)}`,
+      channel_id: "888888888888888888",
+      member: { user: { id: "777777777777777777", username: "discord_user" } },
+      data: {
+        name: "support",
+        options: [{ name: "message", value: "Need help" }],
+      },
+    });
   const { timestamp, sig } = signDiscord(raw, privateKey);
   return {
     params: { integrationId },
@@ -357,5 +374,9 @@ export const receiveQuillsDiscordWebhook = fixture({
     discordDelivery(a, b.discordKeys.privateKey),
     discordDelivery(b),
   ],
+  invalid: ({ a }) =>
+    ["not json", JSON.stringify({ type: "bad" })].map((raw) =>
+      discordDelivery(a, a.discordKeys.privateKey, a.discordId, raw),
+    ),
   hidden: ({ a, b }) => [a.botToken, b.botToken],
 });
