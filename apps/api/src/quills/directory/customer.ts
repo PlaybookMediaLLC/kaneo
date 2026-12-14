@@ -17,15 +17,19 @@ import { httpUrl } from "../portal/feedback/viewer";
 
 export type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
-/** Rows that are customers of this workspace. Use with `customerFrom`. */
-export const isCustomer = and(
+const isCustomerPrincipal = and(
   isNull(principal.kaneoUserId),
   isNull(principal.testOwnerPrincipalId),
+  eq(principal.role, "user"),
+  inArray(principal.type, ["user", "anonymous"]),
+)!;
+
+/** Rows that are customers of this workspace. Use with `customerFrom`. */
+export const isCustomer = and(
+  isCustomerPrincipal,
   // A portal profile links a Kaneo account with no membership (decision D1) and is a customer.
   // A profile whose account has a teammate principal here (a member, now or before) is not.
   sql`not exists (select 1 from ${principal} m where m.kaneo_user_id = ${user.kaneoUserId})`,
-  eq(principal.role, "user"),
-  inArray(principal.type, ["user", "anonymous"]),
 )!;
 
 const notTestAuthor = (author: SQL) =>
@@ -226,13 +230,27 @@ export const toPerson = (row: PersonRow): z.input<typeof person> => ({
 
 /** One customer of this workspace, or 404. `lock` holds the principal row. */
 export async function loadCustomer(db: Db, principalId: string, lock = false) {
-  const query = db
+  if (lock) {
+    // Lock `principal` directly before the `leftJoin`: PostgreSQL forbids bare
+    // `FOR UPDATE` on the nullable side of an outer join, and Drizzle qualifies
+    // `for("update", { of: principal })` with the schema (`"quills"."principal"`),
+    // which PostgreSQL rejects ("FOR UPDATE must specify unqualified relation names").
+    const [locked] = await db
+      .select({ id: principal.id })
+      .from(principal)
+      .where(
+        and(eq(principal.id, principalId as PrincipalId), isCustomerPrincipal),
+      )
+      .limit(1)
+      .for("update");
+    if (!locked) throw new HTTPException(404, { message: "Person not found" });
+  }
+  const [row] = await db
     .select(personColumns)
     .from(principal)
     .leftJoin(user, eq(user.id, principal.userId))
     .where(and(eq(principal.id, principalId as PrincipalId), isCustomer))
     .limit(1);
-  const [row] = await (lock ? query.for("update", { of: principal }) : query);
   if (!row) throw new HTTPException(404, { message: "Person not found" });
   return row;
 }

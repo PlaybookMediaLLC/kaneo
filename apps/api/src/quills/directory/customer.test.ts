@@ -4,31 +4,47 @@ import { loadCustomer, person, toPerson, type Db } from "./customer";
 
 function makeCustomerDb(rows: unknown[]) {
   const calls = {
+    selects: 0,
     leftJoin: 0,
     innerJoin: 0,
-    forCalls: [] as Array<{ mode: string; opts?: unknown }>,
+    forCalls: [] as Array<{
+      mode: string;
+      opts?: unknown;
+      hadLeftJoin: boolean;
+    }>,
   };
-  const terminal = () =>
-    Object.assign(Promise.resolve(rows), {
-      for: vi.fn((mode: string, opts?: unknown) => {
-        calls.forCalls.push({ mode, opts });
-        return Promise.resolve(rows);
-      }),
-    });
-  const chain = {
-    from: vi.fn(() => chain),
-    leftJoin: vi.fn(() => {
-      calls.leftJoin += 1;
+  const db = {
+    select: vi.fn(() => {
+      calls.selects += 1;
+      let queryHadLeftJoin = false;
+      const terminal = () =>
+        Object.assign(Promise.resolve(rows), {
+          for: vi.fn((mode: string, opts?: unknown) => {
+            calls.forCalls.push({
+              mode,
+              opts,
+              hadLeftJoin: queryHadLeftJoin,
+            });
+            return Promise.resolve(rows);
+          }),
+        });
+      const chain = {
+        from: vi.fn(() => chain),
+        leftJoin: vi.fn(() => {
+          calls.leftJoin += 1;
+          queryHadLeftJoin = true;
+          return chain;
+        }),
+        innerJoin: vi.fn(() => {
+          calls.innerJoin += 1;
+          return chain;
+        }),
+        where: vi.fn(() => chain),
+        limit: vi.fn(() => terminal()),
+      };
       return chain;
     }),
-    innerJoin: vi.fn(() => {
-      calls.innerJoin += 1;
-      return chain;
-    }),
-    where: vi.fn(() => chain),
-    limit: vi.fn(() => terminal()),
-  };
-  const db = { select: vi.fn(() => chain) } as unknown as Db;
+  } as unknown as Db;
   return { db, calls };
 }
 
@@ -90,7 +106,7 @@ describe("loadCustomer & toPerson for userless voice/channel principals", () => 
     expect(person.safeParse(dto).success).toBe(true);
   });
 
-  it("locks only the principal table (FOR UPDATE OF principal) when lock=true on a leftJoin", async () => {
+  it("locks the principal row without outer join or schema-qualified OF clause when lock=true", async () => {
     const { db, calls } = makeCustomerDb([
       {
         principalId: "principal_01m9v3hexje05sqxsqhwhwgat1",
@@ -121,20 +137,28 @@ describe("loadCustomer & toPerson for userless voice/channel principals", () => 
       "principal_01m9v3hexje05sqxsqhwhwgat1",
       true,
     );
+    expect(calls.selects).toBe(2);
+    expect(calls.leftJoin).toBe(1);
     expect(calls.forCalls).toHaveLength(1);
-    expect(calls.forCalls[0]?.mode).toBe("update");
-    expect(calls.forCalls[0]?.opts).toBeDefined();
+    expect(calls.forCalls[0]).toEqual({
+      mode: "update",
+      opts: undefined,
+      hadLeftJoin: false,
+    });
     expect(toPerson(loaded).name).toBe("Visitor");
     expect(toPerson(loaded).contactEmail).toBe("caller@example.com");
   });
 
-  it("throws 404 when no customer principal matches", async () => {
+  it("throws 404 when no customer principal matches (with or without lock)", async () => {
     const { db } = makeCustomerDb([]);
     await expect(
       loadCustomer(db, "principal_01m9v3hexje05sqxsqhwhwg999"),
     ).rejects.toThrowError(HTTPException);
     await expect(
       loadCustomer(db, "principal_01m9v3hexje05sqxsqhwhwg999"),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      loadCustomer(db, "principal_01m9v3hexje05sqxsqhwhwg999", true),
     ).rejects.toMatchObject({ status: 404 });
   });
 });
