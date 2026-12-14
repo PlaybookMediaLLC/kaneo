@@ -10,9 +10,11 @@ on:
       - 'compose*.yml'
       - 'charts/kaneo/**'
       - 'scripts/guardrails/budgets.json'
+      - 'scripts/seed-cli/**'
+      - 'scripts/ci/snapshot-rls-drill*'
       - '.github/workflows/quills-database.yml'
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
 
 concurrency:
@@ -73,3 +75,54 @@ jobs:
         env:
           QUILLS_CONTRACT_SHARD: ${{ matrix.shard }}
         run: pnpm --filter @kaneo/api exec vp test run --config vitest.config.ts src/quills/framework/contract.test.ts
+
+  snapshot-rls-drill:
+    name: Maximal seed and snapshot RLS drill
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg16-bookworm
+        env:
+          POSTGRES_DB: quills_drill
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d quills_drill"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/quills_drill
+      QUILLS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/quills_drill
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+      - name: Ensure PostgreSQL 16 client tools are installed
+        run: |
+          if ! command -v pg_dump >/dev/null || ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client-16
+          fi
+          pg_dump --version
+          psql --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build API workspace dependencies
+        run: pnpm --filter "@kaneo/api^..." build
+      - name: Apply Kaneo and Quills database migrations
+        run: |
+          pnpm --filter @kaneo/api db:migrate
+          pnpm --filter @kaneo/api db:migrate:quills
+      - name: Run seed CLI and snapshot drill unit tests
+        run: node --test scripts/seed-cli/*.test.mjs scripts/ci/snapshot-rls-drill.test.mjs
+      - name: Run maximal seed and snapshot RLS restore drill
+        run: node scripts/ci/snapshot-rls-drill.mjs

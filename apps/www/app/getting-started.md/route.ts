@@ -5,6 +5,7 @@ export const dynamic = "force-static";
 const SITE = brand.publicUrl.replace(/\/$/, "");
 const APP = brand.clientUrl.replace(/\/$/, "");
 const NAME = brand.name;
+const ARTICLE = /^[aeiou]/i.test(NAME) ? "an" : "a";
 const CLI = NAME.toLowerCase();
 const ENV_PREFIX = NAME.toUpperCase();
 const MCP_NAME = brand.mcpRegistryName;
@@ -17,7 +18,7 @@ supported_surfaces: [cli, mcp, api, widget]
 title: Onboard your AI coding agent to ${NAME}
 description: >-
   Step-by-step playbook for AI coding agents (Claude Code, Codex, Cursor) to
-  connect a ${NAME} workspace via the shipped CLI, MCP server, and OpenAPI REST
+  connect ${ARTICLE} ${NAME} workspace via the shipped CLI, MCP server, and OpenAPI REST
   API, embed the @quills/widget SDK, and configure grounded AI support.
 url: ${SITE}/getting-started.md
 ---

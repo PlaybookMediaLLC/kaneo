@@ -125,6 +125,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     uses: ./.github/workflows/build-images.yml # zizmor: ignore[self-repository] $/-syntax not parsed by pinned actionlint v1.7.12; revisit when supported
     secrets:

@@ -107,7 +107,7 @@ jobs:
         if: ${{ steps.version_check.outputs.already_published == 'false' }}
         run: |
           node scripts/branding/prepare-package.mjs packages/mcp
-          npm publish .cache/npm/mcp --access public --provenance
+          npm publish .cache/npm/mcp --access public --provenance --ignore-scripts
 
       - name: Create MCP release
         if: ${{ github.event_name == 'push' }}

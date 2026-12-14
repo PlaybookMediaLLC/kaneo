@@ -320,6 +320,7 @@ const successfulCiJobs = {
   "golden-path-verification": "success",
   unit: "success",
   build: "success",
+  www: "success",
   integration: "success",
   "docker-build": "success",
   workflows: "success",
@@ -469,4 +470,59 @@ test("result gate requires successful quality checks on every CI event", () => {
       );
     }
   }
+});
+
+test("www parity gate triggers on apps/www and shared changes, and skips only on unrelated PRs", () => {
+  for (const path of [
+    "apps/www/app/pricing/page.tsx",
+    "packages/branding/src/index.ts",
+    "apps/docs/content/intro.mdx",
+    "package.json",
+    ".github/workflows/ci.yml",
+  ]) {
+    assert.equal(
+      classifyChanges({
+        eventName: "pull_request",
+        files: [{ filename: path, status: "modified" }],
+        complete: true,
+      }).runWww,
+      true,
+      path,
+    );
+  }
+  assert.equal(
+    classifyChanges({
+      eventName: "pull_request",
+      files: [{ filename: "apps/api/src/index.ts", status: "modified" }],
+      complete: true,
+    }).runWww,
+    false,
+  );
+  assert.equal(
+    assessGate({
+      eventName: "pull_request",
+      skipExpensive: false,
+      runWww: false,
+      jobs: { ...successfulCiJobs, www: "skipped" },
+    }),
+    "success",
+  );
+  assert.equal(
+    assessGate({
+      eventName: "pull_request",
+      skipExpensive: false,
+      runWww: true,
+      jobs: { ...successfulCiJobs, www: "skipped" },
+    }),
+    "failure",
+  );
+  assert.equal(
+    assessGate({
+      eventName: "push",
+      skipExpensive: false,
+      runWww: false,
+      jobs: { ...successfulCiJobs, smoke: "skipped", www: "skipped" },
+    }),
+    "failure",
+  );
 });
