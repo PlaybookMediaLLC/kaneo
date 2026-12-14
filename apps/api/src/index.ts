@@ -639,7 +639,7 @@ if (isMainModule && process.argv.includes("--migrate")) {
     },
   );
 } else if (isMainModule) {
-  void startServer(createdApp);
+  void startServer(createdApp, Number(process.env.KANEO_API_PORT) || 1337);
 }
 
 type ClientRoutes = Omit<
