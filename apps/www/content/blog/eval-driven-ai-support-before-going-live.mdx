@@ -1,0 +1,50 @@
+---
+title: "Eval-Driven AI Support: Why We Gate Auto Mode Behind Deterministic Checks"
+description: "Why prompt tweaking in production breaks customer trust, and how Albus uses retrieval gates, citation checks, decline policies, and pre-launch evals before enabling auto replies."
+excerpt: "Turning on an AI support agent without pre-launch evaluations turns your customers into your QA team. Here is how deterministic guardrails and replay evals prevent silent regressions."
+date: 2026-12-06
+author: team
+category: research
+featured: false
+---
+
+Most teams evaluate a new AI support agent the same way: they open a preview widget, type five questions they already know the answer to, read five plausible paragraphs, and flip the switch to auto-reply across live chat and email.
+
+Within forty-eight hours, edge cases appear. The agent quotes an outdated pricing limit from an archived page, improvises a refund promise on a topic it should have escalated, or answers a vague billing dispute with high confidence and zero citations. Nobody noticed because nothing tested the failure modes before deployment.
+
+In Albus, we treat AI support configuration the same way we treat production code: **no channel goes into `auto` mode until it passes a deterministic evaluation run.**
+
+## The four failure modes that matter most in live support
+
+Generic LLM benchmarks measure reasoning puzzles, not customer support reliability. In real support queues, four failure classes cause nearly all customer trust damage:
+
+1. **Ungrounded fabrication.** When retrieval returns weak or unrelated snippets, an unconstrained model still tries to be helpful and invents UI buttons, API flags, or SLAs that do not exist.
+2. **Policy violations on sensitive topics.** Legal threats, security disclosures, billing disputes, and account deletion requests should never be improvised by an automated responder.
+3. **Audience leakage.** Internal runbooks, private notes, or draft articles meant only for teammates accidentally bleed into public customer answers.
+4. **Infinite or runaway reply loops.** Auto-responders emailing other auto-responders, or a frustrated customer asking for a human three times while the bot keeps rephrasing the same article.
+
+## Enforcing safety outside the prompt
+
+Prompt instructions alone are soft suggestions. A clever user message or ambiguous retrieved paragraph can override a polite system prompt. Reliable support agents enforce critical invariants in deterministic code around the model:
+
+- **Explicit human-request short-circuit.** When a customer explicitly asks to speak with a human, the pipeline escalates immediately with zero LLM call.
+- **Audience-scoped hybrid retrieval.** Lexical and vector search filter sources strictly by `public` versus `team` visibility before any chunk enters the context window.
+- **Hard retrieval gate.** If zero qualifying sources clear the relevance threshold, generation is blocked outright and the thread hands off cleanly with an internal note.
+- **Post-LLM citation and confidence guards.** Before a reply leaves the system, the verifier checks that claims map to retrieved citations (including strict `quote_only` mode where configured) and meet the workspace confidence threshold (`0.5` to `0.99`).
+- **Decline policies and runaway caps.** Topics marked `always_handoff` bypass generation completely, and a hard cap of five automated replies per customer per hour stops loops before they spiral.
+
+## Why Draft Mode and Eval Gates belong together
+
+Even with strong runtime guardrails, changing a guidance rule, editing a procedure, or importing fifty new documentation pages changes system behavior. That is why rollout follows three explicit states per channel: `off`, `draft`, and `auto`.
+
+In `draft` mode, the agent runs the full retrieval, tool-policy, and citation pipeline on live incoming tickets, but writes its suggested reply to an isolated draft review queue rather than sending it to the customer. Teammates inspect real answers side-by-side against customer threads, edit or approve them, and spot missing articles immediately.
+
+Before a workspace administrator can promote a channel from `draft` to `auto`, `POST /api/quills/{workspaceId}/assistant/eval-runs` executes **6 deterministic pre-auto guardrail checks** against your active decline topics without calling an external LLM: zero-source retrieval blocking, fabricated-citation rejection, low-confidence escalation, explicit human-request escalation, `quote_only` paraphrase blocking, and `quote_only` verbatim-citation allowance. Separately, the repository maintains **14 live evaluation suites** that test real model behavior across grounding, prompt-injection resistance, citations, handoffs, copilot drafts, summaries, and classification. If the deterministic workspace eval gate fails, `auto` mode stays locked until the configuration is fixed.
+
+## Measuring quality beyond deflection rate
+
+A high deflection rate is easy to game—just hide the handoff button and let the bot say something vague to every message. Real support teams track **resolution rate** alongside **escalation reasons**, **reopen rate**, **citation coverage**, and **knowledge gaps** surfaced from closed conversations.
+
+By combining deterministic guardrails with repeatable eval runs, teams can update help articles, adjust skills, or swap models with confidence instead of crossing their fingers in production.
+
+Explore related concepts in our [AI & Support Glossary](/glossary/eval-driven-delivery) or review our full [security and AI guardrail controls](/security).

@@ -1,9 +1,16 @@
+import { brand } from "@kaneo/branding";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Footer } from "@/components/landing/footer";
+import {
+  EditorialCta,
+  MetricDotCard,
+  PageFaqSection,
+  SectionEyebrow,
+} from "@/components/editorial";
 import { AnnotatedScreen } from "@/components/landing/annotated-screen";
-import { ClosingCta } from "@/components/landing/home/closing-cta";
+import { Footer } from "@/components/landing/footer";
+import { breadcrumbJsonLd, JsonLd } from "@/components/landing/json-ld";
 import { Navbar } from "@/components/landing/navbar";
 import { Emphasis } from "@/components/landing/product-picture";
 import {
@@ -21,12 +28,17 @@ import { screenshots } from "@/lib/screenshots";
 import { solutionsNav } from "@/lib/section-navs";
 import { solutionPath, solutions } from "@/lib/solutions";
 
+const name = brand.name;
+
 // Who each page speaks to, written out so names like SaaS keep their capitals.
 const audience: Record<string, string> = {
   saas: "SaaS support teams",
   product: "product teams",
   agencies: "agencies",
   "developer-tools": "teams building developer tools",
+  enterprise: "enterprise organizations",
+  ecommerce: "ecommerce teams",
+  fintech: "fintech and regulated teams",
 };
 
 type Params = { slug: string };
@@ -79,14 +91,23 @@ export default async function SolutionPage({
 
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name, path: "/" },
+          { name: "Solutions", path: solutionPath(solutions[0].id) },
+          { name: solution.label, path: solutionPath(solution.id) },
+        ])}
+      />
       <Navbar />
       <SectionNav {...solutionsNav} current={solutionPath(solution.id)} />
       <main className="min-h-screen bg-background text-foreground">
         <section className="container-site pt-12 pb-14 md:pt-16 md:pb-16">
-          <p className="text-[15px] text-muted-foreground">
-            For {audience[solution.id] ?? solution.label}
-          </p>
-          <h1 className="mt-4 max-w-4xl text-balance text-display-md md:text-display-xl">
+          <SectionEyebrow
+            left={`SOLUTIONS · ${solution.label.toUpperCase()}`}
+            right={`FOR ${(audience[solution.id] ?? solution.label).toUpperCase()}`}
+            accent
+          />
+          <h1 className="mt-6 max-w-4xl text-balance text-display-md md:text-display-xl">
             {solution.heading}
           </h1>
           {lead && (
@@ -112,11 +133,29 @@ export default async function SolutionPage({
         </section>
 
         <div className="container-site">
+          {solution.metrics.length > 0 && (
+            <section
+              aria-label="Key platform guarantees"
+              className="mb-14 grid gap-4 md:mb-20 md:grid-cols-3"
+            >
+              {solution.metrics.map((metric) => (
+                <MetricDotCard
+                  key={metric.label}
+                  value={metric.value}
+                  label={metric.label}
+                  detail={metric.detail}
+                  fillRatio={metric.fillRatio}
+                />
+              ))}
+            </section>
+          )}
+
           {solution.tour && (
             <section aria-labelledby="tour-title">
+              <SectionEyebrow left="IN THE PRODUCT" right="INTERACTIVE TOUR" />
               <h2
                 id="tour-title"
-                className="mb-8 text-[19px] tracking-[-0.01em] text-muted-foreground"
+                className="mt-4 mb-8 text-[19px] tracking-[-0.01em] text-muted-foreground"
               >
                 {solution.tour.title}
               </h2>
@@ -132,12 +171,15 @@ export default async function SolutionPage({
             aria-labelledby="changes-title"
             className="mt-20 grid gap-8 border-t py-20 md:mt-28 md:py-28 lg:grid-cols-[1fr_2fr] lg:gap-16"
           >
-            <h2
-              id="changes-title"
-              className="text-display-sm md:text-display-md"
-            >
-              What changes
-            </h2>
+            <div>
+              <SectionEyebrow left="WORKFLOW" right="WHAT CHANGES" />
+              <h2
+                id="changes-title"
+                className="mt-5 text-display-sm md:text-display-md"
+              >
+                What changes
+              </h2>
+            </div>
             <div>
               {rest.map((paragraph) => (
                 <p
@@ -165,7 +207,7 @@ export default async function SolutionPage({
             className="grid gap-10 border-t py-16 text-[15px] md:grid-cols-3 md:py-20"
           >
             <div>
-              <h2 className="text-[13px] text-muted-foreground">Built with</h2>
+              <h2 className="eyebrow-mono">Built with</h2>
               <ul className="mt-4 space-y-2.5">
                 {used.map((page) => (
                   <li key={page.slug}>
@@ -178,9 +220,7 @@ export default async function SolutionPage({
             </div>
             {guide && (
               <div>
-                <h2 className="text-[13px] text-muted-foreground">
-                  Read the guide
-                </h2>
+                <h2 className="eyebrow-mono">Read the guide</h2>
                 <a
                   href={guidePath(guide.slug)}
                   className="group mt-4 inline-flex max-w-xs items-start gap-1.5 leading-relaxed"
@@ -194,7 +234,7 @@ export default async function SolutionPage({
               </div>
             )}
             <div>
-              <h2 className="text-[13px] text-muted-foreground">Other teams</h2>
+              <h2 className="eyebrow-mono">Other teams</h2>
               <ul className="mt-4 space-y-2.5">
                 {others.map((item) => (
                   <li key={item.id}>
@@ -207,7 +247,21 @@ export default async function SolutionPage({
             </div>
           </nav>
         </div>
-        <ClosingCta />
+
+        <PageFaqSection
+          id="solution-faq"
+          title={`${solution.label} FAQs`}
+          description={`Common questions from ${audience[solution.id] ?? solution.label} evaluating ${name}.`}
+          items={solution.faq}
+        />
+
+        <EditorialCta
+          eyebrow={`GET ${name.toUpperCase()} FOR ${solution.label.toUpperCase()}`}
+          title="Answer customers. Then ship what they asked for."
+          description={home.hero.note}
+          primaryCta={{ href: links.signUp, label: home.hero.primaryCta }}
+          secondaryCta={{ href: "/demo", label: home.hero.secondaryCta }}
+        />
       </main>
       <Footer />
     </>

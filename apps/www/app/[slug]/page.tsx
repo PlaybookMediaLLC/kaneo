@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ComparisonPage } from "@/components/landing/comparison-page";
@@ -13,6 +15,12 @@ import {
 import { retiredComparisons } from "@/lib/redirects";
 
 type Params = { slug: string };
+
+function socialImageFor(slug: string): string {
+  const candidate = `/images/og/alternatives/${slug}.png`;
+  const full = path.join(process.cwd(), "public", candidate);
+  return existsSync(full) ? candidate : "/images/og/site.png";
+}
 
 export function generateStaticParams(): Params[] {
   return [
@@ -35,6 +43,7 @@ export async function generateMetadata({
   if (moved) return redirectMetadata(moved);
   const data = lookup(slug);
   if (!data) return {};
+  const ogImage = socialImageFor(data.slug);
 
   return {
     title: data.title,
@@ -43,7 +52,7 @@ export async function generateMetadata({
     openGraph: {
       type: "article",
       siteName: "Kaneo",
-      images: [`/images/og/alternatives/${data.slug}.png`],
+      images: [ogImage],
       title: `${data.title} | Kaneo`,
       description: data.description,
       url: `https://kaneo.app${alternativePath(data.slug)}`,
@@ -52,7 +61,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: `${data.title} | Kaneo`,
       description: data.description,
-      images: [`/images/og/alternatives/${data.slug}.png`],
+      images: [ogImage],
     },
   };
 }

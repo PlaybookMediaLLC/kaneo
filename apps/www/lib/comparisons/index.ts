@@ -2,6 +2,7 @@ import { canny } from "./canny";
 import { chatwoot } from "./chatwoot";
 import { crisp } from "./crisp";
 import { featurebase } from "./featurebase";
+import { fin } from "./fin";
 import { freshdesk } from "./freshdesk";
 import { front } from "./front";
 import { gorgias } from "./gorgias";
@@ -16,6 +17,7 @@ export { alternativePath } from "./types";
 // Support and feedback tools. The project-management comparisons that used to be listed
 // here are retired; their files remain unlisted and lib/redirects.ts moves their URLs on.
 const all: Comparison[] = [
+  fin,
   intercom,
   zendesk,
   helpScout,

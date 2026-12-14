@@ -1,18 +1,25 @@
+import { brand } from "@kaneo/branding";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
-import { FaqList } from "@/components/landing/faq-list";
+import {
+  EditorialCta,
+  PageFaqSection,
+  SectionEyebrow,
+  SectionSplitHeading,
+} from "@/components/editorial";
 import { Footer } from "@/components/landing/footer";
-import { ClosingCta } from "@/components/landing/home/closing-cta";
-import { faqJsonLd, JsonLd } from "@/components/landing/json-ld";
 import { Navbar } from "@/components/landing/navbar";
 import { PageIntro } from "@/components/landing/page-intro";
 import { PricingCompare } from "@/components/landing/pricing-compare";
 import { PricingPlans } from "@/components/landing/pricing-plans";
+import { SectionNav } from "@/components/landing/section-nav";
 import { Headline } from "@/components/landing/stage";
+import { CostEstimator } from "@/components/pricing/cost-estimator";
 import { withSocialMetadata } from "@/lib/metadata";
 import { addOns, faq, tiers, trial, usd } from "@/lib/pricing";
-import { SectionNav } from "@/components/landing/section-nav";
 import { pricingNav } from "@/lib/section-navs";
+
+const name = brand.name;
 
 export const metadata: Metadata = withSocialMetadata({
   title: "Pricing",
@@ -22,8 +29,6 @@ export const metadata: Metadata = withSocialMetadata({
     canonical: "/pricing",
   },
 });
-
-const supportEmail = "support@kaneo.app";
 
 // The numbers that decide a plan, one row each.
 const glance: { label: string; values: string[] }[] = [
@@ -57,9 +62,9 @@ const glance: { label: string; values: string[] }[] = [
   {
     label: "Hosting",
     values: [
-      "albus Cloud",
-      "albus Cloud",
-      "albus Cloud",
+      `${name} Cloud`,
+      `${name} Cloud`,
+      `${name} Cloud`,
       "Dedicated instance in the EU",
     ],
   },
@@ -75,7 +80,6 @@ const glance: { label: string; values: string[] }[] = [
 export default function PricingPage() {
   return (
     <>
-      <JsonLd data={faqJsonLd(faq)} />
       <Navbar />
       <SectionNav {...pricingNav} />
       <main className="min-h-screen overflow-x-clip bg-background text-foreground">
@@ -100,6 +104,30 @@ export default function PricingPage() {
             status page, feedback boards, a public roadmap, a changelog and
             project boards.
           </p>
+        </section>
+
+        <section
+          id="estimator"
+          aria-labelledby="estimator-title"
+          className="border-t border-border py-20 md:py-28"
+        >
+          <div className="container-site">
+            <SectionEyebrow
+              left="COST ESTIMATOR"
+              right="LIVE VOLUME &amp; BYOK MODEL"
+              accent
+            />
+            <SectionSplitHeading
+              id="estimator-title"
+              lead="Estimate your exact monthly cost"
+              accent="and compare against $0.99/outcome stacks"
+              description="Slide your conversation volume, resolution rate, and team size. Toggle your own model key (BYOK) to see unlimited uncounted AI replies in action."
+              className="mt-6"
+            />
+            <div className="mt-10">
+              <CostEstimator />
+            </div>
+          </div>
         </section>
 
         <div className="container-site">
@@ -215,30 +243,21 @@ export default function PricingPage() {
               <PricingCompare />
             </div>
           </section>
-
-          <section
-            aria-labelledby="pricing-faq"
-            className="grid gap-8 border-t py-20 md:grid-cols-[1fr_2fr] md:py-28"
-          >
-            <h2 id="pricing-faq" className="text-display-sm md:text-display-md">
-              Questions
-            </h2>
-            <div>
-              <FaqList faq={faq} />
-              <p className="mt-6 text-[15px] text-muted-foreground">
-                We answer billing and pricing questions at{" "}
-                <a
-                  className="text-foreground link-quiet"
-                  href={`mailto:${supportEmail}`}
-                >
-                  {supportEmail}
-                </a>
-                .
-              </p>
-            </div>
-          </section>
         </div>
-        <ClosingCta />
+
+        <PageFaqSection
+          id="pricing-faq"
+          title="Pricing FAQs"
+          description={`Have a billing or Enterprise question? Email ${brand.supportEmail} or run a 3-year model in the ROI calculator.`}
+          items={faq}
+        />
+
+        <EditorialCta
+          eyebrow="NO SEAT TAX FROM GROWTH UP"
+          title={`Start with ${name} free for 14 days`}
+          description="Bring your inbox, grounded AI customer agent, help center, status page, feedback boards, roadmap, and projects into one workspace."
+          secondaryCta={{ href: "/contact-sales", label: "Contact sales" }}
+        />
       </main>
       <Footer />
     </>

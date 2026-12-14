@@ -1,0 +1,43 @@
+---
+title: "Multi-Brand Customer Portals Without Workspace Leakage"
+description: "How agencies and multi-product companies run isolated help centers, custom domains, DKIM email, and widget identities from one team workspace—enforced by PostgreSQL RLS."
+excerpt: "Running three products or client brands from one support desk shouldn't risk cross-brand email footers, leaked help articles, or sloppy application-layer filters. Here is how database-level isolation works."
+date: 2026-11-14
+author: team
+category: engineering
+featured: false
+---
+
+Companies rarely stay single-brand forever. A SaaS studio launches a second product, an acquisition brings a sister domain under the same support team, or an agency runs customer portals for multiple client properties.
+
+The operational temptation is obvious: keep one team workspace so support specialists do not juggle five browser profiles, while presenting completely distinct customer-facing portals, help centers, feedback boards, status pages, and email domains for each brand.
+
+The engineering risk is equally obvious: a single missing `WHERE brand_id = ...` or `WHERE workspace_id = ...` clause in a search query, AI retrieval call, or outbound email worker can leak Brand A's private docs or customer details into Brand B's widget.
+
+## Defense in depth starts in PostgreSQL, not middleware
+
+Application-layer route checks are necessary, but relying on developers to remember a tenant filter in every SQL query across hundreds of endpoints eventually produces a leak.
+
+Albus enforces hard tenant isolation directly inside PostgreSQL using **Row-Level Security (RLS)**. Every workspace-scoped request establishes an explicit transaction-scoped database context before querying or mutating records. Even if an application query omits a manual filter predicate, the database engine refuses to return rows belonging to another workspace.
+
+Inside a multi-brand workspace, brand boundaries layer cleanly on top of workspace RLS:
+
+- **Custom domains per brand.** Each brand binds its own portal host (`help.brand-a.com`, `feedback.brand-b.com`), logo, theme tokens, and navigation without sharing cookies or visual chrome.
+- **Brand-scoped DKIM sending domains.** Outbound replies, ticket updates, and changelog digests sign with each brand's verified DKIM records and `From:` address so Brand B customers never see Brand A in email headers.
+- **Scoped knowledge retrieval.** When the AI customer agent answers inside Brand A's widget or inbox, hybrid retrieval filters to Brand A's public articles, snippets, changelog, and status components—never pulling Brand B's pricing or product instructions.
+
+## Preventing impersonation in embedded widgets
+
+Multi-brand setups often embed the support messenger across marketing sites, web apps, and native mobile apps (Swift, Android/Kotlin, Flutter, and React Native). Accepting a plain `email` field from browser JavaScript lets anyone impersonate another user and view their ticket history.
+
+To eliminate spoofing, Albus supports **HS256 JWT Verified Identity** on the widget and portal. Your backend signs a short-lived token asserting the authenticated customer's ID and email using a workspace secret stored server-side. The API validates the signature before exposing conversation history, linking account metadata, or allowing authenticated tool lookups.
+
+On public unauthenticated surfaces—like a help center contact form or open feedback submission—proof-of-work anti-spam checks and IP blocklists stop automated abuse without forcing legitimate users through jarring CAPTCHA grids.
+
+## Keeping teammate ergonomics fast across brands
+
+Strict customer isolation does not require clunky teammate workflows. Inside the shared inbox, every conversation carries an unmistakable brand badge, replies automatically default to that brand's connected mailbox and DKIM domain, and macros can scope to a single brand or stay shared across the workspace.
+
+When an engineer or support lead searches the inbox, they get one fast keyboard-driven workspace. When a customer visits the help center, opens the widget, or receives an email, they experience a clean, completely isolated brand surface with zero cross-contamination.
+
+Review our complete architecture on the [security page](/security) or read glossary entries on [Row-Level Security (RLS)](/glossary/row-level-security-rls), [Multi-Brand Support](/glossary/multi-brand-support), and [Verified Identity (JWT)](/glossary/verified-identity-jwt).
