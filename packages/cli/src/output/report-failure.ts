@@ -3,6 +3,7 @@ import { Cause, Effect } from "effect";
 import { CliError } from "effect/cli";
 import { describeError, type Failure } from "../errors/describe.js";
 import { isAppError } from "../errors/is-app-error.js";
+import { redactSecrets } from "../render/redact.js";
 import type { Ui } from "../render/ui.js";
 import type { OutputShape } from "./output.js";
 
@@ -74,13 +75,15 @@ export const reportOutcome = (output: OutputShape, outcome: Outcome) =>
       });
       return;
     }
+    const safeFailure: Failure = {
+      message: redactSecrets(outcome.failure.message),
+      hint: outcome.failure.hint ? redactSecrets(outcome.failure.hint) : null,
+    };
     if (output.mode === "json") {
-      yield* output.out(
-        `${JSON.stringify({ error: outcome.failure.message })}\n`,
-      );
+      yield* output.out(`${JSON.stringify({ error: safeFailure.message })}\n`);
     } else {
       yield* output.err(
-        `${renderFailure(output.errUi, outcome.failure).join("\n")}\n`,
+        `${renderFailure(output.errUi, safeFailure).join("\n")}\n`,
       );
     }
     yield* Effect.sync(() => {
