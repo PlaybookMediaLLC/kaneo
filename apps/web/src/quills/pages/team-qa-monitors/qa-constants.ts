@@ -11,6 +11,7 @@ export const QA_CHANNELS = [
   "facebook_messenger",
   "discord",
   "sms",
+  "github",
 ] as const;
 
 export type QaChannel = (typeof QA_CHANNELS)[number];
@@ -25,6 +26,7 @@ export const QA_CHANNEL_KEY: Record<QaChannel, string> = {
   facebook_messenger: "qa-releases.channels.facebook_messenger",
   discord: "qa-releases.channels.discord",
   sms: "qa-releases.channels.sms",
+  github: "ai-studio.qa.channels.github",
 };
 
 export const QA_REVIEW_STATUS_FILTERS = [

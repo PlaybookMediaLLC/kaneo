@@ -46,17 +46,17 @@ export default function ProductTestingPage() {
             {
               step: "STAGE 01 · DRAFT",
               title: "Snapshot & Config Diff",
-              body: "Package active skills, guidance rules, and decline topics into an immutable release and inspect diffs via GET /assistant/releases/{id}/diff.",
+              body: "Package active skills, guidance rules, and decline topics into an immutable release and inspect diffs via GET /assistant/releases/{releaseId}/diff.",
             },
             {
               step: "STAGE 02 · CANARY 10% / 50%",
               title: "Digest-Bound Eval + Live QA",
-              body: "Pass POST /assistant/releases/{id}/eval against the exact config digest, expose 10% then 50% of traffic, and watch weighted QA Scorecards.",
+              body: "Pass POST /assistant/releases/{releaseId}/eval against the exact config digest, expose 10% then 50% of traffic, and watch weighted QA Scorecards.",
             },
             {
               step: "STAGE 03 · LIVE 100% / ROLLBACK",
               title: "Full Promotion or Instant Rollback",
-              body: "Promote to 100% live when QA metrics hold, or click once (POST /assistant/releases/{id}/rollback) to restore the prior release immediately.",
+              body: "Promote to 100% live when QA metrics hold, or click once (POST /assistant/releases/{releaseId}/rollback) to restore the prior release immediately.",
             },
           ].map((stage) => (
             <FrameMarked key={stage.step} tone="surface" className="p-5">
@@ -64,44 +64,46 @@ export default function ProductTestingPage() {
               <h3 className="mt-2.5 text-base font-medium text-foreground">
                 {stage.title}
               </h3>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">
                 {stage.body}
               </p>
             </FrameMarked>
           ))}
         </div>
 
-        <FrameMarked tone="surface" className="mt-10 overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border bg-background font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-5 py-3.5 font-medium">AI Capability</th>
-                <th className="px-5 py-3.5 font-medium">Eval Suite</th>
-                <th className="px-5 py-3.5 font-medium">Pass Bar</th>
-                <th className="px-5 py-3.5 font-medium">
-                  Verified Behavior &amp; Safety Invariants
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {EVAL_SUITES.map((entry) => (
-                <tr key={entry.suite} className="align-top">
-                  <td className="px-5 py-3.5 font-medium text-foreground">
-                    {entry.feature}
-                  </td>
-                  <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">
-                    {entry.suite}
-                  </td>
-                  <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-foreground">
-                    {entry.bar}
-                  </td>
-                  <td className="px-5 py-3.5 text-[13px] leading-relaxed text-muted-foreground">
-                    {entry.checks}
-                  </td>
+        <FrameMarked tone="surface" className="mt-10">
+          <div className="max-w-full overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border bg-background font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-5 py-3.5 font-medium">AI Capability</th>
+                  <th className="px-5 py-3.5 font-medium">Eval Suite</th>
+                  <th className="px-5 py-3.5 font-medium">Pass Bar</th>
+                  <th className="px-5 py-3.5 font-medium">
+                    Verified Behavior &amp; Safety Invariants
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {EVAL_SUITES.map((entry) => (
+                  <tr key={entry.suite} className="align-top">
+                    <td className="px-5 py-3.5 font-medium text-foreground">
+                      {entry.feature}
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">
+                      {entry.suite}
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-foreground">
+                      {entry.bar}
+                    </td>
+                    <td className="px-5 py-3.5 text-[13px] leading-relaxed text-muted-foreground">
+                      {entry.checks}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </FrameMarked>
       </div>
     </section>

@@ -8,6 +8,7 @@ import { useListSlaPolicies } from "../../hooks/team/use-list-sla-policies";
 import { useRestoreSlaPolicy } from "../../hooks/team/use-restore-sla-policy";
 import { useUpdateSlaPolicy } from "../../hooks/team/use-update-sla-policy";
 import { useTeamRuntime } from "../../team/runtime";
+import { teamHref } from "../../team/team-href";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
 import {
@@ -56,17 +57,14 @@ function useSlaActions(workspaceId: string) {
     archiving: archivePolicy.isPending,
     restoring: restorePolicy.isPending,
     save: (editing: SlaPolicy | null, json: SlaPolicyPayload) =>
-      editing
-        ? runSlaToast(
-            () => updatePolicy.mutateAsync({ param: byId(editing.id), json }),
-            t("support-ops.slas.updated"),
-            t("support-ops.slas.saveFailed"),
-          )
-        : runSlaToast(
-            () => createPolicy.mutateAsync({ param: { workspaceId }, json }),
-            t("support-ops.slas.created"),
-            t("support-ops.slas.saveFailed"),
-          ),
+      runSlaToast(
+        () =>
+          editing
+            ? updatePolicy.mutateAsync({ param: byId(editing.id), json })
+            : createPolicy.mutateAsync({ param: { workspaceId }, json }),
+        t(editing ? "support-ops.slas.updated" : "support-ops.slas.created"),
+        t("support-ops.slas.saveFailed"),
+      ),
     archive: (policy: SlaPolicy) =>
       runSlaToast(
         () => archivePolicy.mutateAsync({ param: byId(policy.id) }),
@@ -134,9 +132,19 @@ export function SettingsConversationsSlasPage({
           problem={policiesQuery.error ?? officeHoursQuery.error}
         >
           <SettingsNote>
-            {officeHoursEnabled
-              ? t("support-ops.slas.officeHoursEnabled")
-              : t("support-ops.slas.officeHoursDisabled")}
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                {officeHoursEnabled
+                  ? t("support-ops.slas.officeHoursEnabled")
+                  : t("support-ops.slas.officeHoursDisabled")}
+              </span>
+              <a
+                href={teamHref(workspaceId, "/settings/conversations/general")}
+                className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              >
+                {t("support-ops.slas.configureOfficeHours")}
+              </a>
+            </span>
           </SettingsNote>
           <SlaPolicyTabs
             activePolicies={activePolicies}

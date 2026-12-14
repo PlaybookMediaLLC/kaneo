@@ -18,7 +18,8 @@ export async function createConnector(
 ): Promise<CreateConnectorResponse> {
   try {
     const response = await endpoint(input);
-    if (!response.ok) throw await toPortalProblem(response, "teammate", false);
+    if (!response.ok)
+      throw await toPortalProblem(response, "teammate", false, true);
     return response.json();
   } catch (error) {
     if (typeof error === "object" && error !== null && "kind" in error)

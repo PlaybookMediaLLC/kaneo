@@ -92,7 +92,7 @@ const faqs = [
   },
   {
     question: "How does pricing differ if we consolidate onto one helpdesk?",
-    answer: `Instead of paying per support seat plus $0.99 per AI resolution and separate subscriptions for feedback, status pages, and roadmaps, ${name} starts at $10/mo (Starter) and $40/mo (Growth, unlimited members, 5,000 AI replies included) with $0 unlimited BYOK replies on your own OpenAI or Anthropic key.`,
+    answer: `Instead of paying per support seat plus $0.99 per AI resolution and separate subscriptions for feedback, status pages, and roadmaps, ${name} starts at $10/mo (Starter) and $40/mo (Growth, unlimited members, 5,000 AI replies included) with $0 unlimited BYOK replies on your own OpenAI, Anthropic, or OpenRouter key.`,
   },
   {
     question: "Can we test AI replies safely before customers ever see them?",
@@ -107,7 +107,7 @@ const faqs = [
     question:
       "What channels are supported when running as our primary helpdesk?",
     answer:
-      "Web messenger widget (10+ frameworks + 4 native mobile SDKs), two-way email (Gmail, Microsoft 365, IMAP/SMTP, inbound MIME + DKIM), customer portal, GitHub issues inbox, and Slack Q&A agent. Phone/voice, SMS, WhatsApp, and social DMs are not currently supported.",
+      "Web messenger widget (10+ frameworks + 4 native mobile SDKs), two-way email (Gmail, Microsoft 365, IMAP/SMTP, inbound MIME + DKIM), customer portal, Voice AI (Twilio, SIP, WebRTC), WhatsApp Business, Instagram DM, Facebook Messenger, Discord, Twilio SMS, GitHub issues inbox, and Slack Q&A & Operator. X/Twitter DMs, Telegram, and LINE are not currently supported.",
   },
 ];
 
@@ -181,7 +181,7 @@ export default function HelpdeskIntegrationsPage() {
                 </p>
                 <ul className="mt-6 space-y-3 border-t border-border pt-6 text-sm text-foreground">
                   {[
-                    "Shared inbox for web widget, email (Gmail/M365/IMAP + DKIM), portal, and GitHub issues",
+                    "Shared inbox for web widget, email (Gmail/M365/IMAP + DKIM), portal, Voice AI, WhatsApp/IG/Messenger/Discord/SMS, Slack, and GitHub issues",
                     "Grounded AI Customer Agent with hard retrieval gates, citations, Skills, and eval gates",
                     "Built-in Help Center, Status Page, Feedback Boards, Public Roadmap, Changelog, and Projects",
                     "Flat pricing ($10 / $40 / $120) with unlimited members from Growth up and $0 unlimited BYOK AI",

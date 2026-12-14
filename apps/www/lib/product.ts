@@ -29,7 +29,7 @@ const answers = [
   {
     question: "Which AI model does the assistant use?",
     answer:
-      "Plans include AI replies we provide. You can also add your own OpenAI or Anthropic key through the API, and replies on it are unlimited and not counted.",
+      "Plans include AI replies we provide. You can also connect your own OpenAI, Anthropic, or OpenRouter key in the Admin UI or through the REST API, and replies on it are unlimited and not counted.",
     href: "/product/ai",
   },
   {

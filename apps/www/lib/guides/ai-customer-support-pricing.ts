@@ -57,7 +57,7 @@ export const aiCustomerSupportPricing: Guide = {
           [
             "Bring your own key",
             "Usage billed by the AI provider directly",
-            "Kaneo, on every plan, with OpenAI or Anthropic",
+            "Kaneo, on every plan, with OpenAI, Anthropic, or OpenRouter",
             "Depends on the provider's prices and your volume",
           ],
         ],
@@ -68,7 +68,7 @@ export const aiCustomerSupportPricing: Guide = {
       body: [
         "The units are not the same, so the prices cannot be compared directly. A resolution or outcome is a whole conversation the AI finished without a person. A conversation or interaction may count whether or not the AI resolved it. A reply is a single message, so one conversation can use several.",
         "Read each vendor's definition before you compare. Questions worth asking: does a conversation count as resolved if the customer simply stops replying? Does a conversation the AI hands to a person still count? Is there a minimum, a commitment, or a different rate if you pay as you go? Zendesk, for example, lists $1.50 per automated resolution committed and $2.00 pay as you go.",
-        "In Kaneo, each answer the assistant sends in the messenger widget uses one reply, and so does each copilot draft or summary it writes for your team. Replies made on your own OpenAI or Anthropic key are not counted.",
+        "In Kaneo, each answer the assistant sends in the messenger widget uses one reply, and so does each copilot draft or summary it writes for your team. Replies made on your own OpenAI, Anthropic, or OpenRouter key are not counted.",
       ],
     },
     {
@@ -183,7 +183,7 @@ export const aiCustomerSupportPricing: Guide = {
     {
       heading: "How to keep it under control",
       body: [
-        "Set a cap. Help Scout lists an optional monthly spending cap for Envoy, and Kaneo Business has AI budgets set through the REST API. Know what happens when you reach the limit: whether the AI stops, keeps going and bills you, or passes conversations to your team.",
+        "Set a cap. Help Scout lists an optional monthly spending cap for Envoy, and Kaneo Business has daily and monthly AI budgets configured in the Admin UI or through the REST API (with automatic draft-mode or handoff fallback). Know what happens when you reach the limit: whether the AI stops, keeps going and bills you, or passes conversations to your team.",
         "Measure quality next to cost. A cheap resolution that leaves the customer to write in again tomorrow is not cheap. Track how often AI conversations reopen or end in a handoff.",
         "Consider your own key. If a tool supports bringing your own model key, your AI costs follow the provider's token prices instead of the vendor's markup. That suits teams with high volume or a negotiated rate with a provider.",
       ],
@@ -192,7 +192,7 @@ export const aiCustomerSupportPricing: Guide = {
       heading: "Where Kaneo fits",
       body: [
         "Every Kaneo plan includes AI replies: 1,000 a month on Starter ($10, or $8 billed yearly), 5,000 on Growth ($40, or $32 billed yearly) and 20,000 on Business ($120, or $96 billed yearly). Extra replies are $10 per 1,000 and do not expire. Included replies renew each billing month and do not roll over. There is no per-resolution fee and, from Growth up, no seat fee.",
-        "Replies on your own OpenAI or Anthropic key are unlimited and not counted. When included replies run out, the assistant passes new conversations to your team until you buy more or connect a key, so no customer is left without an answer. Business adds AI budgets and AI analytics.",
+        "Replies on your own OpenAI, Anthropic, or OpenRouter key are unlimited and not counted. When included replies run out, the assistant passes new conversations to your team until you buy more or connect a key, so no customer is left without an answer. Business adds AI budgets and AI analytics.",
       ],
     },
   ],
@@ -210,7 +210,7 @@ export const aiCustomerSupportPricing: Guide = {
     {
       question: "Should we bring our own model key?",
       answer:
-        "If your volume is high or you already have an account with OpenAI or Anthropic, it is worth pricing. You then pay the provider for usage and manage that bill yourself. In Kaneo, replies on your own key are unlimited and not counted against the plan.",
+        "If your volume is high or you already have an account with OpenAI, Anthropic, or OpenRouter, it is worth pricing. You then pay the provider for usage and manage that bill yourself. In Kaneo, replies on your own key are unlimited and not counted against the plan.",
     },
     {
       question: "What happens in Kaneo when included replies run out?",

@@ -113,7 +113,7 @@ export default function VoiceChannelPage() {
           ]}
           visual={
             <FrameMarked tone="surface" className="p-6 md:p-7">
-              <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <span className="eyebrow-mono text-foreground">
                   VOICE TURN PIPELINE
                 </span>
@@ -123,9 +123,9 @@ export default function VoiceChannelPage() {
                 {voicePipelineSteps.map((item) => (
                   <li
                     key={item.step}
-                    className="border border-border bg-background p-3.5"
+                    className="min-w-0 border border-border bg-background p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono text-xs text-foreground">
                         {item.step} · {item.title}
                       </span>
@@ -133,7 +133,7 @@ export default function VoiceChannelPage() {
                         {item.label}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1.5 break-words text-xs leading-relaxed text-muted-foreground">
                       {item.detail}
                     </p>
                   </li>
@@ -207,7 +207,7 @@ export default function VoiceChannelPage() {
                   <h3 className="mt-3 text-lg font-medium text-foreground">
                     {item.title}
                   </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2.5 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-muted-foreground">
                     {item.body}
                   </p>
                 </FrameMarked>
@@ -236,19 +236,19 @@ export default function VoiceChannelPage() {
                 },
                 {
                   eyebrow: "HANDOFF & TRANSCRIPTS",
-                  endpoint: "POST /channels/voice/sessions/{id}/handoff",
+                  endpoint: "POST /channels/voice/sessions/{sessionId}/handoff",
                   body: "Trigger 1-click human handoff mid-call while every transcript turn stays attached to the unified Customer Directory thread.",
                 },
               ].map((card) => (
                 <div
                   key={card.endpoint}
-                  className="border border-border bg-background p-6"
+                  className="min-w-0 border border-border bg-background p-6"
                 >
                   <p className="eyebrow-mono">{card.eyebrow}</p>
-                  <p className="mt-2.5 font-mono text-xs font-medium text-foreground">
+                  <p className="mt-2.5 break-all font-mono text-xs font-medium text-foreground">
                     {card.endpoint}
                   </p>
-                  <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2.5 break-words text-sm leading-relaxed text-muted-foreground">
                     {card.body}
                   </p>
                 </div>

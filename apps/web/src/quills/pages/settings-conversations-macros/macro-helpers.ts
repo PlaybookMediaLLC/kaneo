@@ -242,3 +242,30 @@ export function insertVariableText(
   const nextBody = `${body.slice(0, start)}${token}${body.slice(end)}`;
   return { nextBody, nextCursor: start + token.length };
 }
+
+/** Replaces empty `{email}` interpolation with a readable fallback so "sent to ." never occurs. */
+export function resolveEmptyEmailVariable(
+  template: string,
+  rendered: string,
+  fallback: string,
+  visitorEmail?: string | null,
+): string {
+  if (!template.includes("{email}")) return rendered;
+  const email = visitorEmail?.trim();
+  if (email) return rendered.replaceAll("{email}", email);
+  if (rendered.includes("{email}")) {
+    return rendered.replaceAll("{email}", fallback);
+  }
+  let output = rendered;
+  const parts = template.split("{email}");
+  for (let idx = 0; idx < parts.length - 1; idx += 1) {
+    const before = parts[idx]?.split(/\{[a-zA-Z]+\}/).pop() ?? "";
+    const after = parts[idx + 1]?.split(/\{[a-zA-Z]+\}/)[0] ?? "";
+    const gap = `${before}${after}`;
+    if (!gap && !output.trim()) return fallback;
+    if (gap && output.includes(gap)) {
+      output = output.replace(gap, `${before}${fallback}${after}`);
+    }
+  }
+  return output;
+}

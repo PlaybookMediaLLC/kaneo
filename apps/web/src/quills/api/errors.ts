@@ -52,32 +52,37 @@ function mapHttpError(
   return { kind: "failed" };
 }
 
+function structuredTeammateDetail(error: HttpError): string {
+  return (error.status === 400 && error.code === "BAD_REQUEST") ||
+    (error.status === 409 && error.code === "CONFLICT") ||
+    (error.status === 502 && error.code === "BAD_GATEWAY")
+    ? error.message.trim()
+    : "";
+}
+
 // A portal 403 on a record hides the record. A teammate 403 is a denied action.
 export async function toPortalProblem(
   response: Response,
   target: "record" | "collection" | "teammate" = "record",
   token = false,
+  includeDetail = false,
 ): Promise<PortalProblem> {
   const error = await HttpError.fromResponse(response);
-  return mapHttpError(error, response, target, token);
+  const problem = mapHttpError(error, response, target, token);
+  if (!includeDetail || target !== "teammate") return problem;
+  const detail = structuredTeammateDetail(error);
+  return detail ? { ...problem, detail } : problem;
 }
 
 /**
  * Like `toPortalProblem(response, "teammate", false)`, plus the API's structured message on
- * 400 BAD_REQUEST and 409 CONFLICT responses (such as SSRF blocks or missing encryption key).
- * Never surfaces 5xx or unstructured server text.
+ * 400 BAD_REQUEST, 409 CONFLICT, and 502 BAD_GATEWAY responses (such as SSRF blocks, missing
+ * encryption key, or unreachable remote MCP servers). Never surfaces 500 or unstructured text.
  */
 export async function toDetailedTeammateProblem(
   response: Response,
 ): Promise<PortalProblem> {
-  const error = await HttpError.fromResponse(response);
-  const problem = mapHttpError(error, response, "teammate", false);
-  const detail =
-    (error.status === 400 && error.code === "BAD_REQUEST") ||
-    (error.status === 409 && error.code === "CONFLICT")
-      ? error.message.trim()
-      : "";
-  return detail ? { ...problem, detail } : problem;
+  return toPortalProblem(response, "teammate", false, true);
 }
 
 export function networkPortalProblem(): PortalProblem {

@@ -11,6 +11,7 @@ describe("ReleaseDiffViewer", () => {
         added: ["refunds"],
         changed: ["billing"],
         removed: ["legacy"],
+        labels: {},
       },
     });
     const view = renderComponent(
@@ -51,5 +52,50 @@ describe("ReleaseDiffViewer", () => {
         "No configuration differences compared to the baseline release.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("does not flash the initial-snapshot baseline text while loading", () => {
+    const view = renderComponent(
+      <ReleaseDiffViewer
+        diff={undefined}
+        baseVersionLabel={null}
+        loading={true}
+        problem={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(
+      view.queryByText("Initial snapshot (no baseline live release)"),
+    ).toBeNull();
+  });
+
+  it("renders human-readable labels when present on diff sections", () => {
+    const diff = diffAssistantReleaseFixture.ok({
+      hasChanges: true,
+      skills: {
+        added: ["skill_01abc"],
+        changed: ["skill_01def"],
+        removed: [],
+        labels: {
+          skill_01abc: "Billing Refund Policy",
+          skill_01def: "SSO Troubleshooting",
+        },
+      },
+    });
+    const view = renderComponent(
+      <ReleaseDiffViewer
+        diff={diff}
+        baseVersionLabel="v1 (Baseline)"
+        loading={false}
+        problem={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const addedBadge = view.getByText("Added: Billing Refund Policy");
+    expect(addedBadge).toBeInTheDocument();
+    expect(addedBadge).toHaveAttribute("title", "skill_01abc");
+    expect(view.getByText("Changed: SSO Troubleshooting")).toBeInTheDocument();
   });
 });

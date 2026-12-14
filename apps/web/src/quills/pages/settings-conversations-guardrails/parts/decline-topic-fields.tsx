@@ -27,6 +27,7 @@ export function DeclineTopicFields({
   const id = useId();
   const slugError = form.formState.errors.slug?.message;
   const labelError = form.formState.errors.label?.message;
+  const examplesInvalid = Boolean(form.formState.errors.examplesText);
   const policyOptions = [
     {
       value: "quote_only" as const,
@@ -99,19 +100,25 @@ export function DeclineTopicFields({
         label={t("ai-studio.guardrails.decline.policy")}
         options={policyOptions}
       />
-      <Field>
+      <Field invalid={examplesInvalid}>
         <FieldLabel htmlFor={`${id}-examples`}>
           {t("ai-studio.guardrails.decline.examples")}
         </FieldLabel>
         <Textarea
           id={`${id}-examples`}
           rows={4}
+          aria-invalid={examplesInvalid}
           placeholder={t("ai-studio.guardrails.decline.examplesPlaceholder")}
           {...form.register("examplesText")}
         />
         <FieldDescription>
           {t("ai-studio.guardrails.decline.examplesHelp")}
         </FieldDescription>
+        {examplesInvalid ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t("ai-studio.guardrails.decline.examplesMinLengthError")}
+          </p>
+        ) : null}
       </Field>
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
         <Label htmlFor={`${id}-enabled`}>{t("ai-studio.common.enabled")}</Label>

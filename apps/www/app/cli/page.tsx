@@ -239,7 +239,7 @@ export default function CliPage() {
                   {cli} · cli + agent session
                 </span>
               </div>
-              <pre className="overflow-x-auto bg-ink-950 p-5 font-mono text-[12.5px] leading-relaxed text-paper-100">
+              <pre className="max-w-full overflow-x-auto bg-ink-950 p-5 font-mono text-[12.5px] leading-relaxed text-paper-100">
                 <code>{`$ ${cli} auth doctor --json
 {"ok":true,"apiUrl":"${appUrl}","workspaceId":"ws_acme","checks":[
   {"name":"server","ok":true,"detail":"responded in 42 ms"},
@@ -311,17 +311,14 @@ $ ${cli} ai evals run --channel widget
                   tone="surface"
                   className="flex flex-col justify-between p-6"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="eyebrow-mono">{group.eyebrow}</p>
                     <h3 className="mt-3 text-lg font-medium text-foreground">
                       {group.title}
                     </h3>
-                    <div className="mt-4 space-y-1.5 border border-border bg-ink-950 p-3.5 font-mono text-[11.5px] leading-relaxed text-paper-100">
+                    <div className="mt-4 max-w-full space-y-1.5 overflow-x-auto border border-border bg-ink-950 p-3.5 font-mono text-[11.5px] leading-relaxed text-paper-100">
                       {group.commands.map((cmd) => (
-                        <div
-                          key={cmd}
-                          className="overflow-x-auto whitespace-nowrap"
-                        >
+                        <div key={cmd} className="whitespace-nowrap">
                           <span className="mr-1.5 select-none text-signal">
                             $
                           </span>
@@ -360,7 +357,7 @@ $ ${cli} ai evals run --channel widget
                   tone="surface"
                   className="flex flex-col justify-between p-6 md:p-8"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="eyebrow-mono">{card.eyebrow}</p>
                     <h3 className="mt-3 text-xl font-medium text-foreground">
                       {card.title}
@@ -435,10 +432,10 @@ $ ${cli} ai evals run --channel widget
                 <a
                   key={spec.href}
                   href={spec.href}
-                  className="group border border-border bg-background p-5 transition-colors hover:border-foreground/40"
+                  className="group min-w-0 border border-border bg-background p-5 transition-colors hover:border-foreground/40"
                 >
                   <p className="eyebrow-mono">{spec.tag}</p>
-                  <p className="mt-2 font-mono text-xs font-medium text-foreground group-hover:underline">
+                  <p className="mt-2 break-all font-mono text-xs font-medium text-foreground group-hover:underline">
                     {spec.title}
                   </p>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">

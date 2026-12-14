@@ -70,4 +70,29 @@ describe("DeclineTopicForm", () => {
     fireEvent.click(view.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it("blocks submission when any trigger phrase is shorter than 3 characters", async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    const view = renderComponent(
+      <DeclineTopicForm topic={null} onCancel={vi.fn()} onSubmit={onSubmit} />,
+    );
+
+    fireEvent.change(view.getByLabelText("Topic slug"), {
+      target: { value: "legal_terms" },
+    });
+    fireEvent.change(view.getByLabelText("Display name"), {
+      target: { value: "Legal terms" },
+    });
+    fireEvent.change(view.getByLabelText("Example trigger phrases"), {
+      target: { value: "contract\nla" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        view.getByText("Each trigger phrase must be at least 3 characters."),
+      ).toBeInTheDocument(),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

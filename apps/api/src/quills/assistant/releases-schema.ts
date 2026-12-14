@@ -120,6 +120,10 @@ const sectionDiffSchema = z.object({
   added: z.array(z.string()),
   removed: z.array(z.string()),
   changed: z.array(z.string()),
+  labels: z.record(z.string(), z.string()).openapi({
+    description:
+      "Human-readable display names for each key listed in `added`, `removed`, or `changed`.",
+  }),
 });
 
 export const releaseDiffResponse = z.object({

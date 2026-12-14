@@ -78021,8 +78021,11 @@
                             "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                           },
                           "userId": {
-                            "type": "string",
-                            "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                             "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                           },
                           "name": {
@@ -78312,8 +78315,11 @@
                       "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                     },
                     "userId": {
-                      "type": "string",
-                      "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                       "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                     },
                     "name": {
@@ -78568,8 +78574,11 @@
                           "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                         },
                         "userId": {
-                          "type": "string",
-                          "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                           "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                         },
                         "name": {
@@ -78741,8 +78750,11 @@
                             "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                           },
                           "userId": {
-                            "type": "string",
-                            "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                             "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                           },
                           "name": {
@@ -78989,8 +79001,11 @@
                       "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                     },
                     "userId": {
-                      "type": "string",
-                      "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                       "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                     },
                     "name": {
@@ -79299,8 +79314,11 @@
                       "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                     },
                     "userId": {
-                      "type": "string",
-                      "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                       "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                     },
                     "name": {
@@ -79553,8 +79571,11 @@
                       "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                     },
                     "userId": {
-                      "type": "string",
-                      "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                       "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                     },
                     "name": {
@@ -79944,8 +79965,11 @@
                       "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                     },
                     "userId": {
-                      "type": "string",
-                      "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                       "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                     },
                     "name": {
@@ -80306,8 +80330,11 @@
                             "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                           },
                           "userId": {
-                            "type": "string",
-                            "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                             "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                           },
                           "name": {
@@ -83200,8 +83227,11 @@
                             "example": "principal_01m8rz9gc9fztr3vaz4e3hnkwt"
                           },
                           "userId": {
-                            "type": "string",
-                            "description": "ID of the person's customer profile, which holds their name, email and attributes.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
                             "example": "user_01m8rz9gcafztr3vbvz8yn3197"
                           },
                           "name": {
@@ -194809,6 +194839,14 @@
                                 "description": "Conversation that the AI calls served",
                                 "example": "conversation_01m8rxfrbhfzr9r83gw2ecw92z"
                               },
+                              "subject": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Human-readable subject of the conversation (or its latest message preview when no subject is set), or null if unavailable",
+                                "example": "Billing refund request for annual seats"
+                              },
                               "calls": {
                                 "type": "number",
                                 "description": "Calls made this month for the conversation",
@@ -194827,6 +194865,7 @@
                             },
                             "required": [
                               "conversationId",
+                              "subject",
                               "calls",
                               "totalTokens",
                               "spendUsd"
@@ -210223,7 +210262,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "minLength": 2,
+                      "minLength": 3,
                       "maxLength": 120
                     },
                     "maxItems": 25,
@@ -210427,7 +210466,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "minLength": 2,
+                      "minLength": 3,
                       "maxLength": 120
                     },
                     "maxItems": 25,
@@ -210696,7 +210735,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Channel named when the run started: `all`, `messenger`, `email` or `widget`",
+                            "description": "Channel named when the run started: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
                             "example": "all"
                           },
                           "model": {
@@ -210877,7 +210916,7 @@
                       "discord",
                       "sms"
                     ],
-                    "description": "Channel to record with the run. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
+                    "description": "Channel to record with the run: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
                     "example": "all"
                   }
                 },
@@ -210903,7 +210942,7 @@
                     },
                     "channel": {
                       "type": "string",
-                      "description": "Channel named when the run started: `all`, `messenger`, `email` or `widget`",
+                      "description": "Channel named when the run started: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
                       "example": "all"
                     },
                     "model": {
@@ -211043,7 +211082,7 @@
           "AI assistant"
         ],
         "summary": "Get the customer agent's channel modes and confidence thresholds",
-        "description": "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, and `widget`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
+        "description": "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord`, and `sms`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -232037,12 +232076,20 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "labels": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Human-readable display names for each key listed in `added`, `removed`, or `changed`."
                         }
                       },
                       "required": [
                         "added",
                         "removed",
-                        "changed"
+                        "changed",
+                        "labels"
                       ]
                     },
                     "guidanceRules": {
@@ -232065,12 +232112,20 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "labels": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Human-readable display names for each key listed in `added`, `removed`, or `changed`."
                         }
                       },
                       "required": [
                         "added",
                         "removed",
-                        "changed"
+                        "changed",
+                        "labels"
                       ]
                     },
                     "declineTopics": {
@@ -232093,12 +232148,20 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "labels": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Human-readable display names for each key listed in `added`, `removed`, or `changed`."
                         }
                       },
                       "required": [
                         "added",
                         "removed",
-                        "changed"
+                        "changed",
+                        "labels"
                       ]
                     },
                     "channelConfigs": {
@@ -232121,12 +232184,20 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "labels": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Human-readable display names for each key listed in `added`, `removed`, or `changed`."
                         }
                       },
                       "required": [
                         "added",
                         "removed",
-                        "changed"
+                        "changed",
+                        "labels"
                       ]
                     },
                     "assistantSettings": {
@@ -232149,12 +232220,20 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "labels": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Human-readable display names for each key listed in `added`, `removed`, or `changed`."
                         }
                       },
                       "required": [
                         "added",
                         "removed",
-                        "changed"
+                        "changed",
+                        "labels"
                       ]
                     },
                     "hasChanges": {

@@ -18,6 +18,7 @@ import {
   SettingsSection,
   toast,
 } from "../../ui/upstream";
+import { EVAL_CHANNEL_KEY, EVAL_CHANNELS } from "./eval-channels";
 import type { EvalChannel } from "./eval-run.type";
 import { EvalCasesTable } from "./parts/eval-cases-table";
 import { EvalHistoryList } from "./parts/eval-history-list";
@@ -29,20 +30,6 @@ export interface SettingsConversationsEvalsPageProps {
   params: Record<string, string>;
   search: Record<string, unknown>;
 }
-
-const CHANNEL_KEY: Record<EvalChannel, string> = {
-  all: "ai-studio.evals.channels.all",
-  messenger: "ai-studio.evals.channels.messenger",
-  email: "ai-studio.evals.channels.email",
-  widget: "ai-studio.evals.channels.widget",
-};
-
-const CHANNELS: readonly EvalChannel[] = [
-  "all",
-  "messenger",
-  "email",
-  "widget",
-];
 
 export function SettingsConversationsEvalsPage({
   workspaceId,
@@ -64,9 +51,9 @@ export function SettingsConversationsEvalsPage({
   const activeRun =
     runs.find((item) => item.id === selectedRunId) ?? latest ?? null;
 
-  const channelOptions = CHANNELS.map((value) => ({
+  const channelOptions = EVAL_CHANNELS.map((value) => ({
     value,
-    label: t(CHANNEL_KEY[value]),
+    label: t(EVAL_CHANNEL_KEY[value]),
   }));
 
   const handleRun = async () => {
@@ -99,7 +86,7 @@ export function SettingsConversationsEvalsPage({
             >
               <SelectTrigger
                 size="sm"
-                className="w-36"
+                className="w-44"
                 aria-label={t("ai-studio.evals.channelLabel")}
               >
                 <SelectValue />

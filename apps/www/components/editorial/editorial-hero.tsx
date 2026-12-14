@@ -54,7 +54,7 @@ export function EditorialHero({
               : "max-w-3xl",
           )}
         >
-          <div>
+          <div className="min-w-0">
             <p className="eyebrow-mono inline-flex items-center gap-2">
               <span
                 aria-hidden="true"

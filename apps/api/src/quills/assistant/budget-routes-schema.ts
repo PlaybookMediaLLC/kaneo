@@ -118,6 +118,11 @@ export const budgetResponse = z.object({
               description: "Conversation that the AI calls served",
               example: "conversation_01m8rxfrbhfzr9r83gw2ecw92z",
             }),
+            subject: z.string().nullable().openapi({
+              description:
+                "Human-readable subject of the conversation (or its latest message preview when no subject is set), or null if unavailable",
+              example: "Billing refund request for annual seats",
+            }),
             calls: z.number().openapi({
               description: "Calls made this month for the conversation",
               example: 14,

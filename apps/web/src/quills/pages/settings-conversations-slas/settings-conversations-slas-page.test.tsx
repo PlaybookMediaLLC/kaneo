@@ -56,6 +56,12 @@ describe("SettingsConversationsSlasPage", () => {
         expect(
           view.getByText("Workspace office hours are enabled."),
         ).toBeVisible();
+        expect(
+          view.getByRole("link", { name: "Configure office hours" }),
+        ).toHaveAttribute(
+          "href",
+          "/feedback/workspace_test_1/settings/conversations/general",
+        );
       },
     },
     done: {

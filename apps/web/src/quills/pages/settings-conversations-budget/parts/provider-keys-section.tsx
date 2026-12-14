@@ -55,7 +55,7 @@ export function ProviderKeysSection({
         <SettingsRow
           icon={<KeyRound aria-hidden="true" />}
           title={
-            provider.providerName ?? t("ai-studio.budget.byokManagedBadge")
+            provider.providerName ?? t("ai-studio.budget.byokManagedTitle")
           }
           description={provider.hasCustomKey && metadata ? metadata : undefined}
           badge={

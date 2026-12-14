@@ -223,7 +223,7 @@ export const home = {
     points: [
       {
         title: "Grounded in your content",
-        body: "Help center articles, feedback posts, changelog entries, your status page and documents uploaded through the API.",
+        body: "Help center articles, feedback posts, changelog entries, your status page, snippets, and uploaded documents (Admin UI or REST API).",
         visual: "assistant-sources",
       },
       {
@@ -262,16 +262,16 @@ export const home = {
       {
         label: "Bring your own model",
         title: "Your model, your keys",
-        body: "Use the AI replies in your plan, or add your own OpenAI or Anthropic key through the API for unlimited replies.",
+        body: "Use the AI replies in your plan, or connect your own OpenAI, Anthropic, or OpenRouter key in the Admin UI or through the REST API for unlimited replies.",
       },
     ] satisfies Card[],
   },
   inbox: {
     eyebrow: "Inbox",
     title: "One queue for every channel",
-    subtitle: "chat, email, the portal and GitHub issues",
+    subtitle: "chat, email, voice, social, SMS, portal and GitHub",
     description:
-      "Website chat, email, the customer portal and GitHub issues land in one shared queue.",
+      "Website chat, email, Voice AI, WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, the customer portal and GitHub issues land in one shared queue.",
     points: [
       {
         title: "A messenger that looks like yours",
@@ -362,7 +362,7 @@ export const home = {
       },
     ] satisfies Card[],
     apiNote:
-      "Macros, automation workflows and SLA policies are available through the REST API.",
+      "Macros, visual DAG automation workflows, and SLA policies are built into the Admin UI and also scriptable through the REST API.",
   },
   helpCenter: {
     eyebrow: "Help center",
@@ -393,10 +393,10 @@ export const home = {
       },
     ] satisfies Point[],
     apiNote:
-      "Articles and collections are written and managed through the REST API.",
+      "Articles and collections can be authored in the Help Center Admin UI or managed programmatically through the REST API.",
     status: {
       title: "Plus a status page",
-      body: "A public page with current status, incident history and upcoming maintenance, in the same workspace. Incidents are posted through the API.",
+      body: "A public page with current status, incident history and upcoming maintenance, in the same workspace — managed in the Status Page Admin UI or automated through the REST API.",
     },
   },
   useCases: {

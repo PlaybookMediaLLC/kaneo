@@ -26,6 +26,8 @@ export interface ConversationRowProps {
   assignee?: InboxPerson | null;
   /** A status badge at the end of the preview line, such as "Resolved". */
   badge?: InboxBadge | null;
+  /** Concise omni-channel source/channel pill label, such as "Voice" or "WhatsApp". */
+  channelLabel?: string | null;
   unread?: boolean;
   isPrivate?: boolean;
   starred?: boolean;
@@ -57,6 +59,11 @@ export function ConversationRow(props: ConversationRowProps) {
           >
             {props.person.name}
           </span>
+          {props.channelLabel ? (
+            <span className="inline-flex shrink-0 items-center rounded border border-border bg-muted/70 px-1.5 py-0.5 text-xs font-medium leading-none text-muted-foreground">
+              {props.channelLabel}
+            </span>
+          ) : null}
           {props.isPrivate ? (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-border bg-muted px-1 py-0.5 text-xs font-medium text-muted-foreground">
               <Lock className="size-2.5" aria-hidden="true" />

@@ -203,31 +203,52 @@ describe("@quills/ai/releases", () => {
       added: ["skill_refund"],
       removed: ["skill_legacy"],
       changed: ["skill_order"],
+      labels: {
+        skill_refund: "Refund Status",
+        skill_legacy: "Legacy Tool",
+        skill_order: "Order Lookup",
+      },
     });
     expect(diff.guidanceRules).toEqual({
       added: ["rule_2"],
       removed: [],
       changed: [],
+      labels: {
+        rule_2: "Cite docs",
+      },
     });
     expect(diff.declineTopics).toEqual({
       added: [],
       removed: [],
       changed: ["refunds"],
+      labels: {
+        refunds: "Refunds",
+      },
     });
     expect(diff.channelConfigs).toEqual({
       added: ["sms"],
       removed: ["email"],
       changed: ["whatsapp"],
+      labels: {
+        sms: "SMS",
+        email: "Email",
+        whatsapp: "WhatsApp",
+      },
     });
     expect(diff.assistantSettings).toEqual({
       added: ["locale"],
       removed: [],
       changed: ["confidenceThreshold"],
+      labels: {
+        locale: "Locale",
+        confidenceThreshold: "Confidence threshold",
+      },
     });
 
     const noDiff = diffReleaseSnapshots(snapshotV1, snapshotV1);
     expect(noDiff.hasChanges).toBe(false);
     expect(noDiff.beforeDigest).toBe(noDiff.afterDigest);
+    expect(noDiff.skills.labels).toEqual({});
   });
 
   it("enforces mandatory eval-gate invariant on canary and live promotion", () => {

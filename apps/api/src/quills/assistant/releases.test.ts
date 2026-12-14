@@ -120,6 +120,10 @@ describe("Staged Releases & Gradual Rollout (C2)", () => {
     expect(diff.hasChanges).toBe(true);
     expect(diff.declineTopics.added).toEqual(["legal"]);
     expect(diff.declineTopics.changed).toEqual(["refunds"]);
+    expect(diff.declineTopics.labels).toEqual({
+      legal: "Legal",
+      refunds: "Refunds",
+    });
     expect(diff.beforeDigest).not.toBe(diff.afterDigest);
   });
 

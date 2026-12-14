@@ -1,4 +1,4 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import { links } from "@/lib/home";
 import { withSocialMetadata } from "@/lib/metadata";
 
 const name = brand.name;
+const widgetPkg = brandText("@quills/widget");
 
 export const metadata: Metadata = withSocialMetadata({
   title: "Live Chat & Embeddable Widget",
@@ -69,7 +70,7 @@ export default function LiveChatChannelPage() {
                 <span className="eyebrow-mono text-foreground">
                   MESSENGER SURFACES
                 </span>
-                <span className="eyebrow-mono">@{name}/widget</span>
+                <span className="eyebrow-mono">{widgetPkg}</span>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2.5 text-sm">
                 {widgetSurfaces.map((surface, index) => (

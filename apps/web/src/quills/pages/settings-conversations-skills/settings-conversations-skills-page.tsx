@@ -28,8 +28,8 @@ export function SettingsConversationsSkillsPage({
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const canManage = team.permissions.manageSettings;
-  const tools = useAvailableTools(workspaceId, team.viewer);
   const page = useSkillsPage(workspaceId, team.viewer);
+  const tools = useAvailableTools(workspaceId, team.viewer, page.dialogOpen);
   const items = page.skillsQuery.data?.items ?? [];
 
   return (

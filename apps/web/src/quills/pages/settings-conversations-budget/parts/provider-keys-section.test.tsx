@@ -20,7 +20,8 @@ describe("ProviderKeysSection", () => {
         onRemoveKey={vi.fn(async () => undefined)}
       />,
     );
-    expect(view.getAllByText("Managed AI").length).toBeGreaterThan(0);
+    expect(view.getByText("Provider key")).toBeInTheDocument();
+    expect(view.getAllByText("Managed AI")).toHaveLength(1);
     expect(view.getByLabelText("Provider name")).toBeInTheDocument();
   });
 

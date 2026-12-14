@@ -3,6 +3,7 @@ import { createAssistantDeclineTopicFixture } from "../../api/team/create-assist
 import { createGuidanceRuleFixture } from "../../api/team/create-guidance-rule.fixture";
 import {
   DECLINE_POLICY_LABEL_KEYS,
+  hasShortDeclineExamples,
   initialDeclineTopicDraft,
   initialGuidanceRuleDraft,
   parseDeclineExamples,
@@ -17,10 +18,14 @@ describe("guardrails-helpers", () => {
     });
   });
 
-  it("parses newline and comma separated examples with length and count limits", () => {
+  it("parses newline and comma separated examples with 3-char minimum and count limits", () => {
     expect(
-      parseDeclineExamples("refund, a\n  money back  \n\ncancel order"),
+      parseDeclineExamples("refund, a, ab\n  money back  \n\ncancel order"),
     ).toEqual(["refund", "money back", "cancel order"]);
+
+    expect(hasShortDeclineExamples("refund\nab")).toBe(true);
+    expect(hasShortDeclineExamples("refund\nabc")).toBe(false);
+    expect(hasShortDeclineExamples("")).toBe(false);
 
     const thirty = Array.from({ length: 30 }, (_, i) => `phrase ${i}`).join(
       "\n",

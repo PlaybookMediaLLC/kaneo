@@ -217,8 +217,8 @@ export const howManySupportToolsDoYouNeed: Guide = {
     {
       heading: "Where Kaneo fits",
       body: [
-        "Kaneo is one product for the whole list: an inbox for the messenger widget, email, a customer portal and GitHub issues, an AI assistant, a help center, a status page, feedback boards, a roadmap, a changelog and project boards. Requests stay linked to the conversations they came from and to the tasks that deliver them, and the changelog notifies the customers who asked.",
-        "Starter is $10 a month ($8 billed yearly) for two members with 1,000 AI replies. Growth is $40 a month ($32 billed yearly) for unlimited members with 5,000 AI replies, and adds Autopilot, copilot drafts and every integration. Business is $120 a month ($96 billed yearly) with 20,000 replies. There are no phone, SMS, WhatsApp or social channels.",
+        "Kaneo is one product for the whole list: an inbox for the messenger widget (web and 4 native mobile SDKs), email, Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, Twilio SMS, Slack, a customer portal and GitHub issues, plus an AI assistant, a help center, a status page, feedback boards, a roadmap, a changelog and project boards. Requests stay linked to the conversations they came from and to the tasks that deliver them, and the changelog notifies the customers who asked.",
+        "Starter is $10 a month ($8 billed yearly) for two members with 1,000 AI replies. Growth is $40 a month ($32 billed yearly) for unlimited members with 5,000 AI replies, and adds Autopilot, copilot drafts and every integration. Business is $120 a month ($96 billed yearly) with 20,000 replies, and you can connect your own OpenAI, Anthropic, or OpenRouter key in the Admin UI or REST API for unlimited replies. X/Twitter DMs, Telegram, and LINE are not currently supported.",
       ],
     },
   ],
@@ -246,7 +246,7 @@ export const howManySupportToolsDoYouNeed: Guide = {
     {
       question: "What do all-in-one tools usually lack?",
       answer:
-        "Channels and depth. Kaneo, for example, has no phone, SMS, WhatsApp or social channels, and its macros, SLA policies and automation workflows are set up through the REST API rather than in the app.",
+        "Niche channels and vertical depth. Kaneo ships web chat, email, Voice AI, WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, Slack, portal, and GitHub alongside Admin UIs and REST APIs for macros, SLA policies, visual DAG workflows, guardrails, action approvals, BYOK budgets, Help Center authoring, and status incidents — but does not currently support X/Twitter DMs, Telegram, LINE, or ecommerce-specific order editing like Gorgias.",
     },
   ],
   related: [

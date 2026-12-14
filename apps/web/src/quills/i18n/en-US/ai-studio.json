@@ -151,7 +151,8 @@
 			},
 			"examples": "Example trigger phrases",
 			"examplesPlaceholder": "One phrase per line, e.g.\ndelete my account\nerase my data",
-			"examplesHelp": "Enter up to 25 phrases (one per line or comma-separated, at least 2 characters each).",
+			"examplesHelp": "Enter up to 25 phrases (one per line or comma-separated, at least 3 characters each).",
+			"examplesMinLengthError": "Each trigger phrase must be at least 3 characters.",
 			"defaultBadge": "Default",
 			"created": "Decline topic created.",
 			"updated": "Decline topic updated.",
@@ -169,7 +170,13 @@
 			"all": "All channels",
 			"messenger": "Messenger",
 			"email": "Email",
-			"widget": "Widget"
+			"widget": "Widget",
+			"voice": "Voice AI",
+			"whatsapp": "WhatsApp Business",
+			"instagram": "Instagram DM",
+			"facebook_messenger": "Facebook Messenger",
+			"discord": "Discord",
+			"sms": "SMS (Twilio)"
 		},
 		"runButton": "Run guardrail eval",
 		"running": "Running eval…",
@@ -299,6 +306,7 @@
 		"byokTitle": "BYOK provider keys",
 		"byokDescription": "Bring your own OpenAI-compatible API key. Keys are encrypted at rest and never shown again.",
 		"byokActiveBadge": "Custom key active — unlimited uncounted AI replies",
+		"byokManagedTitle": "Provider key",
 		"byokManagedBadge": "Managed AI",
 		"providerName": "Provider name",
 		"providerNamePlaceholder": "e.g. OpenAI",
@@ -326,7 +334,20 @@
 		"colCalls": "Calls",
 		"colTokens": "Tokens",
 		"colSpend": "Spend",
-		"noUsageYet": "No AI usage recorded this month."
+		"noUsageYet": "No AI usage recorded this month.",
+		"chartTitle": "Spend & call distribution by feature",
+		"chartSummary": "{{spend}} · {{calls}} calls",
+		"chartLegendSpend": "Spend (USD)",
+		"chartLegendCalls": "Call volume",
+		"chartCallsCount": "{{count}} call",
+		"chartCallsCount_other": "{{count}} calls",
+		"chartBarAriaLabel": "{{step}}: {{spend}} ({{share}}% of spend), {{calls}} calls"
+	},
+	"qa": {
+		"channels": {
+			"github": "GitHub"
+		},
+		"criterionNameRequiredSummary": "Enter a name for every rubric criterion before saving."
 	},
 	"pendingActions": {
 		"title": "Pending approvals",

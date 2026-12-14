@@ -18,6 +18,7 @@ import {
   conversations,
 } from "../../database/quills/schema/conversation";
 import { selectCustomerMessages, toMessages } from "../support/customer/model";
+import { registry } from "../framework/registry";
 import { runDeterministicPolicyEval } from "./guardrails";
 
 let pool: Pool;
@@ -240,3 +241,71 @@ describe.skipIf(!url)(
     });
   },
 );
+
+describe("guardrails route schema validation", () => {
+  it("enforces min(3) on decline topic trigger phrases and supports all 10 eval channels", () => {
+    const routes = [...registry.keys()];
+    const createTopic = routes.find(
+      (r) => r.operationId === "createQuillsAssistantDeclineTopic",
+    );
+    const updateTopic = routes.find(
+      (r) => r.operationId === "updateQuillsAssistantDeclineTopic",
+    );
+    const runEvalRoute = routes.find(
+      (r) => r.operationId === "runQuillsAssistantEval",
+    );
+
+    expect(createTopic?.body).toBeDefined();
+    expect(updateTopic?.body).toBeDefined();
+    expect(runEvalRoute?.body).toBeDefined();
+
+    // 2-char trigger phrases are rejected (runtime ignores < 3 chars)
+    expect(
+      createTopic!.body!.safeParse({
+        slug: "short_test",
+        label: "Short Test",
+        policy: "quote_only",
+        examples: ["hi"],
+      }).success,
+    ).toBe(false);
+    expect(
+      updateTopic!.body!.safeParse({
+        examples: ["ab"],
+      }).success,
+    ).toBe(false);
+
+    // 3-char trigger phrases are accepted
+    expect(
+      createTopic!.body!.safeParse({
+        slug: "short_test",
+        label: "Short Test",
+        policy: "quote_only",
+        examples: ["sla"],
+      }).success,
+    ).toBe(true);
+    expect(
+      updateTopic!.body!.safeParse({
+        examples: ["sla"],
+      }).success,
+    ).toBe(true);
+
+    // All 10 eval channels are accepted
+    for (const channel of [
+      "all",
+      "messenger",
+      "email",
+      "widget",
+      "voice",
+      "whatsapp",
+      "instagram",
+      "facebook_messenger",
+      "discord",
+      "sms",
+    ]) {
+      expect(runEvalRoute!.body!.safeParse({ channel }).success).toBe(true);
+    }
+    expect(
+      runEvalRoute!.body!.safeParse({ channel: "carrier_pigeon" }).success,
+    ).toBe(false);
+  });
+});

@@ -50,7 +50,39 @@ describe("QaScorecardDialog", () => {
     );
 
     fireEvent.click(view.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(view.getByRole("alert")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(view.getAllByRole("alert").length).toBeGreaterThan(0),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("displays inline criterion error when scorecard name is filled but criterion name is blank", async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    const view = renderComponent(
+      <QaScorecardDialog
+        open
+        scorecard={null}
+        onOpenChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.change(view.getByLabelText("Name"), {
+      target: { value: "Support Quality" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        view.getByText(
+          "Enter a name for every rubric criterion before saving.",
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(view.getByLabelText("Criterion name")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

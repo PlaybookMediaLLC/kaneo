@@ -17,6 +17,7 @@ import {
   ProviderKeysSection,
   type ProviderKeysInput,
 } from "./parts/provider-keys-section";
+import { SpendBarChart } from "./parts/spend-bar-chart";
 import { SpendBreakdownTables } from "./parts/spend-breakdown-tables";
 
 export interface SettingsConversationsBudgetPageProps {
@@ -100,7 +101,8 @@ export function SettingsConversationsBudgetPage({
         >
           {data ? (
             <>
-              <BudgetSummaryCards usage={data.usage} />
+              <BudgetSummaryCards usage={data.usage} config={data.config} />
+              <SpendBarChart byStep={data.usage.byStep} />
               <BudgetCapsForm
                 config={data.config}
                 canManage={canManage}

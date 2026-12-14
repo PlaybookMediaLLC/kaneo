@@ -49,6 +49,7 @@ export function TeamRoute() {
           value={{
             workspaceId,
             viewer,
+            permissionsLoading: permission.isCheckingPermissions,
             permissions: {
               read: permission.canReadQuills(),
               create: permission.canCreateQuills(),

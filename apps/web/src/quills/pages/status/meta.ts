@@ -10,6 +10,9 @@ export const meta = {
     "getQuillsPublicStatusPage",
     "listQuillsPublicStatusHistory",
     "getQuillsPublicStatusUptime",
+    "getQuillsMyStatusSubscription",
+    "subscribeQuillsStatus",
+    "unsubscribeQuillsStatus",
   ],
   states: ["loading", "failed", "ready"],
 } satisfies PageMeta;

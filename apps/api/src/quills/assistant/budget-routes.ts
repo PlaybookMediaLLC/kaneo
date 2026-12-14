@@ -1,9 +1,10 @@
-import { isNotNull, sql, sum } from "drizzle-orm";
+import { inArray, isNotNull, sql, sum } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { aiUsageLog } from "../../database/quills/schema/ai-usage-log";
 import { settings } from "../../database/quills/schema/auth";
-import { defineQuillsRoute } from "../framework/define-route";
+import { conversations } from "../../database/quills/schema/conversation";
+import { defineQuillsRoute, type Database } from "../framework/define-route";
 import {
   sealCredentials,
   validateWebhookUrl,
@@ -49,6 +50,63 @@ function readProviderView(raw: unknown): z.infer<typeof providerViewSchema> {
     embeddingModel:
       typeof rec.embeddingModel === "string" ? rec.embeddingModel : null,
   };
+}
+
+export async function loadTopConversations(db: Database, monthStart: Date) {
+  const rows = await db
+    .select({
+      conversationId: aiUsageLog.conversationId,
+      calls: sql<number>`count(*)::int`,
+      totalTokens: sql<number>`coalesce(${sum(aiUsageLog.totalTokens)}, 0)::double precision`,
+      spendUsd: sql<string>`coalesce(sum(coalesce(${aiUsageLog.costUsd}, ${aiUsageLog.estimatedCostUsd}, 0)), 0)`,
+    })
+    .from(aiUsageLog)
+    .where(
+      sql`${aiUsageLog.createdAt} >= ${monthStart} and ${aiUsageLog.status} <> 'reserved' and ${isNotNull(aiUsageLog.conversationId)}`,
+    )
+    .groupBy(aiUsageLog.conversationId)
+    .orderBy(
+      sql`coalesce(sum(coalesce(${aiUsageLog.costUsd}, ${aiUsageLog.estimatedCostUsd}, 0)), 0) desc`,
+    )
+    .limit(20);
+
+  const valid = rows.filter(
+    (item): item is typeof item & { conversationId: string } =>
+      Boolean(item.conversationId),
+  );
+  const subjectById = new Map<string, string | null>();
+  if (valid.length > 0) {
+    const convRows = await db
+      .select({
+        id: conversations.id,
+        subject: conversations.subject,
+        lastMessagePreview: conversations.lastMessagePreview,
+      })
+      .from(conversations)
+      .where(
+        inArray(
+          conversations.id,
+          valid.map(
+            (item) =>
+              item.conversationId as typeof conversations.$inferSelect.id,
+          ),
+        ),
+      );
+    for (const conv of convRows) {
+      subjectById.set(
+        conv.id,
+        conv.subject?.trim() || conv.lastMessagePreview?.trim() || null,
+      );
+    }
+  }
+
+  return valid.map((item) => ({
+    conversationId: item.conversationId,
+    subject: subjectById.get(item.conversationId) ?? null,
+    calls: item.calls,
+    totalTokens: item.totalTokens,
+    spendUsd: Number(item.spendUsd),
+  }));
 }
 
 const getBudget = defineQuillsRoute({
@@ -105,22 +163,7 @@ const getBudget = defineQuillsRoute({
       )
       .limit(50);
 
-    const topConversations = await db
-      .select({
-        conversationId: aiUsageLog.conversationId,
-        calls: sql<number>`count(*)::int`,
-        totalTokens: sql<number>`coalesce(${sum(aiUsageLog.totalTokens)}, 0)::double precision`,
-        spendUsd: sql<string>`coalesce(sum(coalesce(${aiUsageLog.costUsd}, ${aiUsageLog.estimatedCostUsd}, 0)), 0)`,
-      })
-      .from(aiUsageLog)
-      .where(
-        sql`${aiUsageLog.createdAt} >= ${monthStart} and ${aiUsageLog.status} <> 'reserved' and ${isNotNull(aiUsageLog.conversationId)}`,
-      )
-      .groupBy(aiUsageLog.conversationId)
-      .orderBy(
-        sql`coalesce(sum(coalesce(${aiUsageLog.costUsd}, ${aiUsageLog.estimatedCostUsd}, 0)), 0) desc`,
-      )
-      .limit(20);
+    const topConversations = await loadTopConversations(db, monthStart);
 
     return {
       config,
@@ -139,16 +182,7 @@ const getBudget = defineQuillsRoute({
           totalTokens: item.totalTokens,
           spendUsd: Number(item.spendUsd),
         })),
-        topConversations: topConversations
-          .filter((item): item is typeof item & { conversationId: string } =>
-            Boolean(item.conversationId),
-          )
-          .map((item) => ({
-            conversationId: item.conversationId,
-            calls: item.calls,
-            totalTokens: item.totalTokens,
-            spendUsd: Number(item.spendUsd),
-          })),
+        topConversations,
       },
       provider: readProviderView(row?.providerSecrets),
     };

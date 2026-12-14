@@ -125,7 +125,7 @@ export const sharedInboxForSmallTeams: Guide = {
         {
           name: "Kaneo",
           href: "/product/inbox",
-          body: "A hosted support suite whose inbox has views for mine, unassigned, open, and queue, plus assignment, teams, tags, private notes, collision warnings, and office hours. Email goes out from your own sending domain, and the same inbox takes the messenger widget and the customer portal. Macros are configured through the REST API. No phone, SMS, WhatsApp, or social channels. Plans start at $10 a month for two members, with AI replies included, and come with a 14-day free trial and no credit card.",
+          body: "A hosted support suite whose inbox has views for mine, unassigned, open, and queue, plus assignment, teams, tags, private notes, collision warnings, office hours, macros, SLA policies, and visual DAG automation workflows (available in both the Admin UI and REST API). Email goes out from your own sending domain, and the same inbox unifies the messenger widget, customer portal, Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, Twilio SMS, Slack, and GitHub issues. Plans start at $10 a month for two members, with AI replies included (or unlimited BYOK on OpenAI, Anthropic, or OpenRouter), and come with a 14-day free trial and no credit card.",
         },
       ],
     },
@@ -174,7 +174,7 @@ export const sharedInboxForSmallTeams: Guide = {
     {
       question: "Can a shared inbox handle chat as well as email?",
       answer:
-        "Many can. Help Scout Standard includes live chat. Chatwoot is built around chat. Kaneo's inbox takes the messenger widget, email, the customer portal, GitHub issues, and a Slack agent in one place.",
+        "Many can. Help Scout Standard includes live chat. Chatwoot is built around chat. Kaneo's inbox unifies the messenger widget, email, Voice AI, WhatsApp, Instagram DM, Facebook Messenger, Discord, Twilio SMS, the customer portal, GitHub issues, and a Slack agent in one place.",
     },
   ],
   related: [

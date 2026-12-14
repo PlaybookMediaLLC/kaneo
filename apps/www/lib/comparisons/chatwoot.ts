@@ -11,9 +11,9 @@ export const chatwoot: Comparison = {
     "Kaneo adds feedback, roadmap and a status page to the inbox, hosted for you.",
   heading: "A Chatwoot alternative that reaches past the inbox",
   subheading:
-    "Chatwoot is an open-source inbox with many messaging channels. Kaneo is a hosted product with fewer channels, and adds feedback boards, a public roadmap, a changelog, a status page and project boards.",
+    "Chatwoot is an open-source inbox with many messaging channels. Kaneo is a hosted omnichannel product covering chat, email, Voice AI, WhatsApp, Instagram DM, Messenger, Discord, and SMS — and adds feedback boards, a public roadmap, a changelog, a status page and project boards.",
   verdict:
-    "Kaneo is a good Chatwoot alternative if your support runs on chat and email and you also want feedback, roadmap, changelog and status in the same app. The AI assistant is on every Kaneo plan with 1,000 to 20,000 replies a month included, and SSO with your identity provider comes with Enterprise. Chatwoot puts SSO and audit logs in its $99 per agent Enterprise Edition. If you need WhatsApp, Instagram, Telegram or voice, or want to run it on your own servers, Chatwoot is the better choice.",
+    "Kaneo is a good Chatwoot alternative if you want a managed omnichannel inbox (web chat, email, Voice AI, WhatsApp, Instagram DM, Messenger, Discord, SMS) plus feedback, roadmap, changelog, status page, Live QA Monitors, and Staged Releases in one app. The AI assistant is on every Kaneo plan with 1,000 to 20,000 replies a month included, and SSO with your identity provider comes with Enterprise. Chatwoot puts SSO and audit logs in its $99 per agent Enterprise Edition. If you want an MIT-licensed open-source codebase to self-host on your own servers, or need Telegram and Line channels, Chatwoot is the better choice.",
   facts: {
     hosting:
       "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Chatwoot offers a cloud service and a self-hosted edition",
@@ -34,9 +34,10 @@ export const chatwoot: Comparison = {
       them: "Credits per plan, $20 per 1,000 extra",
     },
     {
-      feature: "Messaging channels",
-      kaneo: "Widget, email, portal, GitHub, Slack",
-      them: "Adds WhatsApp, Instagram, Telegram, SMS",
+      feature: "Messaging & voice channels",
+      kaneo:
+        "Widget, email, portal, GitHub, Slack, Voice AI, WhatsApp, IG, Messenger, Discord & SMS",
+      them: "Widget, email, WhatsApp, IG, Messenger, Telegram, Line, SMS & voice",
     },
     {
       feature: "Feedback boards, roadmap, changelog",
@@ -57,7 +58,7 @@ export const chatwoot: Comparison = {
     },
     {
       title: "AI replies included",
-      body: "Captain is not in Chatwoot's Community Edition, and cloud plans meter it in credits. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI or Anthropic key are unlimited and not counted.",
+      body: "Captain is not in Chatwoot's Community Edition, and cloud plans meter it in credits. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited and not counted.",
     },
     {
       title: "The loop after the conversation",
@@ -65,7 +66,7 @@ export const chatwoot: Comparison = {
     },
   ],
   honestNote:
-    "Chatwoot's Community Edition is open source under the MIT license, and you can self-host it. Kaneo is not open source and cannot be self-hosted. It runs on Kaneo Cloud or as a dedicated Enterprise instance that we operate. If you need either, pick Chatwoot. Chatwoot also has more channels: WhatsApp, Facebook, Instagram, Twitter, Telegram, Line and SMS, with voice on paid plans, and a larger community of contributors and self-hosters.",
+    "Chatwoot's Community Edition is open source under the MIT license, and you can self-host it. Kaneo is not open source and cannot be self-hosted; it runs on Kaneo Cloud or as a dedicated Enterprise instance that we operate. Chatwoot also supports Telegram, Line, and X alongside its large self-hosting contributor community. Kaneo covers Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, and SMS, plus eval-gated AI, Live QA Monitors, Staged Releases, visual DAG workflows, feedback boards, roadmap, changelog, and status page. If self-hosting or MIT open source is a hard requirement, pick Chatwoot.",
   faq: [
     {
       question: "Is Kaneo open source like Chatwoot?",
@@ -73,9 +74,9 @@ export const chatwoot: Comparison = {
         "No. Chatwoot's Community Edition is MIT licensed and can be self-hosted, and Chatwoot also sells a self-hosted Premium Support plan at $19 per agent a month and an Enterprise Edition at $99, which adds SSO, SLA policies and audit logs. Kaneo is a hosted product. It runs on Kaneo Cloud or as a dedicated Enterprise instance in the EU.",
     },
     {
-      question: "Which is better for WhatsApp and social channels?",
+      question: "Which is better for WhatsApp, Voice AI, and social channels?",
       answer:
-        "Chatwoot. Its README lists WhatsApp, Facebook, Instagram, Twitter, Telegram, Line and SMS. Kaneo does not support those channels. It covers the website widget, email, a customer portal, GitHub issues and a Slack agent.",
+        "Both support WhatsApp, Instagram DM, Facebook Messenger, SMS, and voice. Kaneo pairs Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Messenger, Discord, and Twilio SMS with deterministic eval gates, Live QA Monitors, Staged Releases, and a unified product-feedback loop. Chatwoot additionally supports Telegram, Line, and X.",
     },
     {
       question: "Does Chatwoot have a help center?",
@@ -89,7 +90,7 @@ export const chatwoot: Comparison = {
     },
   ],
   related: ["intercom", "crisp", "zendesk", "help-scout"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     { label: "Chatwoot pricing", href: "https://www.chatwoot.com/pricing" },
     {

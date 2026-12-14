@@ -77,6 +77,7 @@ export function StatusPage(props: StatusPageProps) {
             {page.data ? (
               <StatusContent
                 workspaceId={props.workspaceId}
+                viewer={viewer}
                 page={page.data}
                 uptime={uptime.data}
                 incidents={incidents}

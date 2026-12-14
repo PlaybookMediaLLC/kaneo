@@ -14,6 +14,7 @@ import {
 
 export interface BudgetSummaryCardsProps {
   usage: GetAssistantBudgetResponse["usage"];
+  config?: GetAssistantBudgetResponse["config"];
 }
 
 const DEGRADE_MODE_KEY: Record<string, string> = {
@@ -65,11 +66,36 @@ function progressWidthClass(percent: number) {
   return PROGRESS_WIDTH_STEPS[Math.round(clamped / 5)] ?? "w-0";
 }
 
-export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
+function hasAnyConfiguredCap(
+  config: GetAssistantBudgetResponse["config"] | undefined,
+  usagePercent: number,
+) {
+  if (!config) return usagePercent > 0;
+  return (
+    config.dailyCapUsd !== null ||
+    config.monthlyCapUsd !== null ||
+    config.monthlyTokenCap !== null
+  );
+}
+
+function progressToneClass(degraded: boolean, alertTriggered: boolean) {
+  if (degraded) return "bg-destructive";
+  return alertTriggered ? "bg-warning" : "bg-primary";
+}
+
+export function BudgetSummaryCards({ usage, config }: BudgetSummaryCardsProps) {
   const { t } = useTranslation("quills");
   const degraded = usage.degradedMode !== "normal";
+  const hasConfiguredCap = hasAnyConfiguredCap(config, usage.usagePercent);
+  const formattedPercent =
+    usage.usagePercent > 0 ? usage.usagePercent.toFixed(1) : "0";
   const modeKey = DEGRADE_MODE_KEY[usage.degradedMode];
   const reasonKey = usage.reason ? DEGRADED_REASON_KEY[usage.reason] : null;
+  const alertTitle = degraded
+    ? t("ai-studio.budget.degradedBannerTitle", {
+        mode: modeKey ? t(modeKey) : usage.degradedMode,
+      })
+    : t("ai-studio.budget.alertBannerTitle");
   const metrics = [
     {
       key: "daily",
@@ -98,13 +124,7 @@ export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
       {degraded || usage.alertTriggered ? (
         <Alert variant={degraded ? "error" : "warning"}>
           <AlertTriangle aria-hidden="true" className="size-4" />
-          <AlertTitle>
-            {degraded
-              ? t("ai-studio.budget.degradedBannerTitle", {
-                  mode: modeKey ? t(modeKey) : usage.degradedMode,
-                })
-              : t("ai-studio.budget.alertBannerTitle")}
-          </AlertTitle>
+          <AlertTitle>{alertTitle}</AlertTitle>
           {usage.reason ? (
             <AlertDescription>
               {reasonKey ? t(reasonKey) : usage.reason}
@@ -137,9 +157,9 @@ export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
               {t("ai-studio.budget.capUsage")}
             </span>
             <span className="tabular-nums text-muted-foreground">
-              {usage.usagePercent > 0
+              {hasConfiguredCap
                 ? t("ai-studio.budget.capUsagePercent", {
-                    percent: usage.usagePercent.toFixed(1),
+                    percent: formattedPercent,
                   })
                 : t("ai-studio.budget.noCapSet")}
             </span>
@@ -156,11 +176,7 @@ export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
               className={cn(
                 "h-full transition-all",
                 progressWidthClass(usage.usagePercent),
-                degraded
-                  ? "bg-destructive"
-                  : usage.alertTriggered
-                    ? "bg-warning"
-                    : "bg-primary",
+                progressToneClass(degraded, usage.alertTriggered),
               )}
             />
           </div>

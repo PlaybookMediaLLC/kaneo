@@ -5,6 +5,8 @@ import {
   resolveWorkspaceAiConfig,
   tokenCeiling,
 } from "./budget";
+import { loadTopConversations } from "./budget-routes";
+import { budgetResponse } from "./budget-routes-schema";
 
 describe("tokenCeiling", () => {
   it("counts text bytes and a fixed bound per image", () => {
@@ -86,5 +88,96 @@ describe("resolveWorkspaceAiConfig BYOK flag", () => {
     expect(resolved?.apiKey).toBe("sk-workspace-byok");
     expect(resolved?.model).toBe("gpt-4o");
     expect(hasActiveByokProviderSecrets(rawSecrets)).toBe(true);
+  });
+});
+
+describe("loadTopConversations", () => {
+  it("attaches conversation subjects (with lastMessagePreview fallback) to top spend rows", async () => {
+    let selectCount = 0;
+    const fakeDb = {
+      select: () => {
+        selectCount += 1;
+        if (selectCount === 1) {
+          return {
+            from: () => ({
+              where: () => ({
+                groupBy: () => ({
+                  orderBy: () => ({
+                    limit: async () => [
+                      {
+                        conversationId: "conversation_01a",
+                        calls: 5,
+                        totalTokens: 12_000,
+                        spendUsd: "0.085000",
+                      },
+                      {
+                        conversationId: "conversation_01b",
+                        calls: 3,
+                        totalTokens: 6_500,
+                        spendUsd: "0.042000",
+                      },
+                      {
+                        conversationId: "conversation_01c",
+                        calls: 1,
+                        totalTokens: 1_200,
+                        spendUsd: "0.009000",
+                      },
+                    ],
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          from: () => ({
+            where: async () => [
+              {
+                id: "conversation_01a",
+                subject: "Billing refund request",
+                lastMessagePreview: "Can we get a refund?",
+              },
+              {
+                id: "conversation_01b",
+                subject: null,
+                lastMessagePreview: "How do I configure SAML SSO?",
+              },
+            ],
+          }),
+        };
+      },
+    } as never;
+
+    const top = await loadTopConversations(
+      fakeDb,
+      new Date("2026-12-01T00:00:00.000Z"),
+    );
+
+    expect(top).toEqual([
+      {
+        conversationId: "conversation_01a",
+        subject: "Billing refund request",
+        calls: 5,
+        totalTokens: 12_000,
+        spendUsd: 0.085,
+      },
+      {
+        conversationId: "conversation_01b",
+        subject: "How do I configure SAML SSO?",
+        calls: 3,
+        totalTokens: 6_500,
+        spendUsd: 0.042,
+      },
+      {
+        conversationId: "conversation_01c",
+        subject: null,
+        calls: 1,
+        totalTokens: 1_200,
+        spendUsd: 0.009,
+      },
+    ]);
+    expect(
+      budgetResponse.shape.usage.shape.topConversations.safeParse(top).success,
+    ).toBe(true);
   });
 });

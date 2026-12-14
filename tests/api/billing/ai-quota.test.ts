@@ -463,3 +463,226 @@ describe("idempotent Creem AI replies pack webhook crediting", () => {
     vi.doUnmock("../../../apps/api/src/database");
   });
 });
+
+describe("getWorkspaceBilling aiReplies.used and aiCreditLedger", () => {
+  it("returns monthly non-BYOK aiReplies.used and up to 10 newest aiCreditLedger rows", async () => {
+    const ledgerRows = Array.from({ length: 12 }, (_, idx) => ({
+      id: `led_${idx + 1}`,
+      delta: 1_000,
+      reason: "creem_ai_replies_1000",
+      referenceId: idx === 0 ? null : `evt_${idx + 1}`,
+      createdAt: new Date(Date.UTC(2026, 11, 14 - idx, 12, 0, 0)),
+    }));
+    const billingRow = {
+      id: "wb_meter",
+      workspaceId: "ws_meter",
+      foundingFree: false,
+      trialEndsAt: null,
+      creemCustomerId: "cus_meter",
+      creemSubscriptionId: "sub_meter",
+      creemProductId: "prod_growth",
+      plan: "growth",
+      billingInterval: "monthly",
+      status: "active",
+      seats: 4,
+      aiReplyCredits: 1_500,
+      currentPeriodEnd: new Date("2026-12-31T23:59:59.000Z"),
+      canceledAt: null,
+    };
+    let capturedLedgerLimit: number | undefined;
+    const mockDb = {
+      select: () => ({
+        from: (table: unknown) => {
+          const name = getTableName(table as never);
+          if (name === "workspace_billing") {
+            return { where: async () => [billingRow] };
+          }
+          if (name === "billing_ai_credit_ledger") {
+            return {
+              where: () => ({
+                orderBy: () => ({
+                  limit: async (n: number) => {
+                    capturedLedgerLimit = n;
+                    return ledgerRows.slice(0, n);
+                  },
+                }),
+              }),
+            };
+          }
+          return { where: async () => [] };
+        },
+      }),
+    };
+
+    vi.resetModules();
+    vi.doMock("../../../apps/api/src/database", () => ({ default: mockDb }));
+    vi.doMock("../../../apps/api/src/database/quills/client", () => ({
+      QuillsWorkspaceUnavailable: class extends Error {},
+      withQuillsWorkspace: async (
+        _ctx: unknown,
+        fn: (quillsDb: unknown) => Promise<unknown>,
+      ) =>
+        fn({
+          select: () => ({
+            from: () => ({
+              limit: async () => [{ providerSecrets: null }],
+              where: async () => [{ n: 347 }],
+            }),
+          }),
+        }),
+    }));
+
+    const [{ default: getWorkspaceBilling }, { workspaceBillingSchema }] =
+      await Promise.all([
+        import("../../../apps/api/src/billing/controllers/get-workspace-billing"),
+        import("../../../apps/api/src/billing/response"),
+      ]);
+
+    const result = await getWorkspaceBilling("ws_meter", "user_owner");
+    expect(capturedLedgerLimit).toBe(10);
+    expect(result.aiReplies).toEqual({
+      included: 5_000,
+      used: 347,
+      overageRemaining: 1_500,
+      byokExempt: false,
+    });
+    expect(result.aiCreditLedger).toHaveLength(10);
+    expect(result.aiCreditLedger[0]).toEqual({
+      id: "led_1",
+      delta: 1_000,
+      reason: "creem_ai_replies_1000",
+      referenceId: null,
+      createdAt: ledgerRows[0]!.createdAt,
+    });
+    expect(result.aiCreditLedger[1]?.referenceId).toBe("evt_2");
+    expect(workspaceBillingSchema.safeParse(result).success).toBe(true);
+
+    vi.doUnmock("../../../apps/api/src/database");
+    vi.doUnmock("../../../apps/api/src/database/quills/client");
+  });
+
+  it("resolves plan display allowance in demo preview when billing is disabled while keeping quota enforcement unlimited", async () => {
+    delete process.env.KANEO_CLOUD;
+    delete process.env.CREEM_API_KEY;
+    delete process.env.CREEM_WEBHOOK_SECRET;
+
+    const makeMockDb = (plan: string | null) => ({
+      select: () => ({
+        from: (table: unknown) => {
+          const name = getTableName(table as never);
+          if (name === "workspace_billing") {
+            return {
+              where: async () => [
+                {
+                  id: "wb_demo",
+                  workspaceId: "ws_demo",
+                  foundingFree: false,
+                  trialEndsAt: null,
+                  creemCustomerId: null,
+                  creemSubscriptionId: null,
+                  creemProductId: null,
+                  plan,
+                  billingInterval: plan ? "monthly" : null,
+                  status: plan ? "active" : null,
+                  seats: 8,
+                  aiReplyCredits: 1_500,
+                  currentPeriodEnd: null,
+                  canceledAt: null,
+                },
+              ],
+            };
+          }
+          if (name === "billing_ai_credit_ledger") {
+            return {
+              where: () => ({
+                orderBy: () => ({
+                  limit: async () => [],
+                }),
+              }),
+            };
+          }
+          return { where: async () => [] };
+        },
+      }),
+    });
+
+    vi.resetModules();
+    vi.doMock("../../../apps/api/src/database", () => ({
+      default: makeMockDb("growth"),
+    }));
+    vi.doMock("../../../apps/api/src/database/quills/client", () => ({
+      QuillsWorkspaceUnavailable: class extends Error {},
+      withQuillsWorkspace: async (
+        _ctx: unknown,
+        fn: (quillsDb: unknown) => Promise<unknown>,
+      ) =>
+        fn({
+          select: () => ({
+            from: () => ({
+              limit: async () => [{ providerSecrets: null }],
+              where: async () => [{ n: 17 }],
+            }),
+          }),
+        }),
+    }));
+
+    const [{ default: getWorkspaceBilling }, { workspaceBillingSchema }] =
+      await Promise.all([
+        import("../../../apps/api/src/billing/controllers/get-workspace-billing"),
+        import("../../../apps/api/src/billing/response"),
+      ]);
+
+    const demoGrowth = await getWorkspaceBilling("ws_demo", "user_owner");
+    expect(demoGrowth.billingEnabled).toBe(false);
+    expect(demoGrowth.aiReplies).toEqual({
+      included: 5_000,
+      used: 17,
+      overageRemaining: 1_500,
+      byokExempt: false,
+    });
+    expect(workspaceBillingSchema.safeParse(demoGrowth).success).toBe(true);
+
+    // Enforcement stays unlimited when billing is disabled even with high usage
+    const quota = await checkAiReplyQuota({
+      workspaceId: "ws_demo",
+      usedThisMonth: 999_999,
+      isByok: false,
+      consume: true,
+    });
+    expect(quota).toEqual({
+      allowed: true,
+      byokExempt: false,
+      source: "unlimited",
+      remaining: null,
+    });
+
+    // Without a populated plan and with billing disabled, included remains null
+    vi.resetModules();
+    vi.doMock("../../../apps/api/src/database", () => ({
+      default: makeMockDb(null),
+    }));
+    vi.doMock("../../../apps/api/src/database/quills/client", () => ({
+      QuillsWorkspaceUnavailable: class extends Error {},
+      withQuillsWorkspace: async (
+        _ctx: unknown,
+        fn: (quillsDb: unknown) => Promise<unknown>,
+      ) =>
+        fn({
+          select: () => ({
+            from: () => ({
+              limit: async () => [{ providerSecrets: null }],
+              where: async () => [{ n: 0 }],
+            }),
+          }),
+        }),
+    }));
+    const { default: getWorkspaceBillingNoPlan } =
+      await import("../../../apps/api/src/billing/controllers/get-workspace-billing");
+    const noPlan = await getWorkspaceBillingNoPlan("ws_demo", "user_owner");
+    expect(noPlan.billingEnabled).toBe(false);
+    expect(noPlan.aiReplies.included).toBeNull();
+
+    vi.doUnmock("../../../apps/api/src/database");
+    vi.doUnmock("../../../apps/api/src/database/quills/client");
+  });
+});

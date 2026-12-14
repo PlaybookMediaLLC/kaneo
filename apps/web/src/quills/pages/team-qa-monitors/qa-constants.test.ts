@@ -23,6 +23,7 @@ describe("qa-constants", () => {
 
   it("resolves known channel and status translation keys and formats timestamps", () => {
     expect(qaChannelLabelKey("email")).toBe(QA_CHANNEL_KEY.email);
+    expect(qaChannelLabelKey("github")).toBe(QA_CHANNEL_KEY.github);
     expect(qaChannelLabelKey("unknown_ch")).toBeNull();
     expect(QA_REVIEW_STATUS_KEY.added_to_eval).toBe(
       "qa-releases.qa.filters.statuses.added_to_eval",

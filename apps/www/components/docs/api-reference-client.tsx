@@ -1,9 +1,10 @@
 "use client";
 
+import { brand } from "@kaneo/branding";
 import "@scalar/api-reference-react/style.css";
 import type { AnyApiReferenceConfiguration } from "@scalar/api-reference-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Footer } from "@/components/landing/footer";
 import { Navbar } from "@/components/landing/navbar";
 import {
@@ -21,6 +22,7 @@ const ScalarApiReference = dynamic(
     ssr: false,
     loading: () => (
       <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">
+        <h1 className="sr-only">{brand.name} API Reference</h1>
         Loading interactive API reference...
       </div>
     ),
@@ -76,8 +78,55 @@ const SCALAR_CUSTOM_CSS = `
   }
 `;
 
+function useOpenApiSpec() {
+  const [specContent, setSpecContent] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadError(null);
+
+    void fetch("/openapi.json", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.text();
+      })
+      .then((text) => {
+        if (!controller.signal.aborted) {
+          setSpecContent(text);
+        }
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load OpenAPI spec",
+        );
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [retryCount]);
+
+  const retry = useCallback(() => {
+    setSpecContent(null);
+    setRetryCount((count) => count + 1);
+  }, []);
+
+  return { specContent, loadError, retry };
+}
+
 export function ApiReferenceClient() {
   const [isDark, setIsDark] = useState(false);
+  const { specContent, loadError, retry } = useOpenApiSpec();
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -101,7 +150,7 @@ export function ApiReferenceClient() {
 
   const configuration = useMemo<AnyApiReferenceConfiguration>(
     () => ({
-      url: "/openapi.json",
+      content: specContent ?? undefined,
       telemetry: false,
       showDeveloperTools: "never",
       withDefaultFonts: false,
@@ -120,7 +169,7 @@ export function ApiReferenceClient() {
       },
       customCss: SCALAR_CUSTOM_CSS,
     }),
-    [isDark],
+    [isDark, specContent],
   );
 
   return (
@@ -128,7 +177,36 @@ export function ApiReferenceClient() {
       <Navbar />
       {/* On large screens the reference sits in the site column, under the logo. */}
       <main className="min-h-[calc(100dvh-72px)] border-t lg:container-site">
-        <ScalarApiReference configuration={configuration} />
+        {loadError ? (
+          <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
+            <h1 className="sr-only">{brand.name} API Reference</h1>
+            <p className="text-sm text-muted-foreground">
+              Failed to load interactive API reference ({loadError}).
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-10 cursor-pointer border border-border bg-foreground px-4 text-xs font-medium text-background transition-opacity hover:opacity-90"
+              >
+                Retry loading spec
+              </button>
+              <a
+                href="/openapi.json"
+                className="inline-flex min-h-10 items-center border border-border bg-background px-4 text-xs font-medium text-foreground hover:bg-accent"
+              >
+                Open raw /openapi.json
+              </a>
+            </div>
+          </div>
+        ) : specContent ? (
+          <ScalarApiReference configuration={configuration} />
+        ) : (
+          <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">
+            <h1 className="sr-only">{brand.name} API Reference</h1>
+            Loading interactive API reference...
+          </div>
+        )}
       </main>
       <Footer />
     </div>

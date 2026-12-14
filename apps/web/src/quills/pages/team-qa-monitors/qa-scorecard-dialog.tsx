@@ -113,12 +113,29 @@ export function QaScorecardDialog({
               {(form) => {
                 const draft = form.watch();
                 const nameError = form.formState.errors.name?.message;
+                const rawCriteriaErrors = form.formState.errors.criteria;
+                const criterionNameErrors = Array.isArray(rawCriteriaErrors)
+                  ? draft.criteria.map((_, index) => {
+                      const msg = rawCriteriaErrors[index]?.name?.message;
+                      return msg ? String(msg) : undefined;
+                    })
+                  : [];
+                const criteriaRootMessage =
+                  !Array.isArray(rawCriteriaErrors) &&
+                  rawCriteriaErrors?.message
+                    ? String(rawCriteriaErrors.message)
+                    : criterionNameErrors.some(Boolean)
+                      ? t("ai-studio.qa.criterionNameRequiredSummary")
+                      : undefined;
                 const patchDraft = (patch: Partial<ScorecardFormDraft>) => {
                   for (const [key, value] of Object.entries(patch)) {
                     form.setValue(
                       key as keyof ScorecardFormDraft,
                       value as never,
-                      { shouldDirty: true },
+                      {
+                        shouldDirty: true,
+                        shouldValidate: form.formState.isSubmitted,
+                      },
                     );
                   }
                 };
@@ -132,6 +149,8 @@ export function QaScorecardDialog({
                     />
                     <QaCriteriaBuilder
                       criteria={draft.criteria}
+                      criterionNameErrors={criterionNameErrors}
+                      criteriaError={criteriaRootMessage}
                       onChange={(criteria) => patchDraft({ criteria })}
                     />
                   </div>

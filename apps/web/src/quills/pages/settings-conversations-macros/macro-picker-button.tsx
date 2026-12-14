@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApplyMacro } from "../../hooks/team/use-apply-macro";
 import { useListMacros } from "../../hooks/team/use-list-macros";
+import { resolveEmptyEmailVariable } from "./macro-helpers";
 import type { Macro } from "./macro-types";
 import { useTeamRuntime } from "../../team/runtime";
 import {
@@ -20,6 +21,7 @@ import {
 export interface MacroPickerButtonProps {
   workspaceId: string;
   conversationId: string;
+  visitorEmail?: string | null;
   onInsertBody: (body: string, applied: string[]) => void;
   surface?: "support" | "feedback";
   disabled?: boolean;
@@ -84,6 +86,7 @@ function MacroPickerList({
 export function MacroPickerButton({
   workspaceId,
   conversationId,
+  visitorEmail,
   onInsertBody,
   surface = "support",
   disabled = false,
@@ -115,7 +118,13 @@ export function MacroPickerButton({
         param: { workspaceId, macroId: macro.id },
         json: { conversationId },
       });
-      onInsertBody(result.body, result.applied);
+      const resolvedBody = resolveEmptyEmailVariable(
+        macro.body,
+        result.body,
+        t("support-ops.macros.picker.emailFallback"),
+        visitorEmail,
+      );
+      onInsertBody(resolvedBody, result.applied);
       setOpen(false);
       setSearch("");
       toast.success(

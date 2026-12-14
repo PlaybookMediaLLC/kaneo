@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
 import { Button } from "../../ui/upstream";
+import { channelBadgeLabel } from "./channel-options";
 import {
   conversationHref,
   peopleById,
@@ -43,6 +44,7 @@ export function ConversationRows(props: ConversationRowsProps) {
               selected={item.id === props.activeId}
               isPrivate={item.visibility === "private"}
               starred={item.isStarred}
+              channelLabel={channelBadgeLabel(item.channel, item.source, t)}
               {...rowData(item, people, labels)}
             />
           </li>

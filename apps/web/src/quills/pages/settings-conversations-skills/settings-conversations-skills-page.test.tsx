@@ -29,8 +29,6 @@ let api: ReturnType<typeof mockApi>;
 
 function replyInitial(items: SkillItem[]) {
   api = mockApi();
-  api.reply(listAssistantToolsFixture.ok({ items: [] }));
-  api.reply(listConnectorsFixture.ok({ items: [] }));
   api.reply(listSkillsFixture.ok({ items }));
 }
 
@@ -40,15 +38,11 @@ describe("SettingsConversationsSkillsPage", () => {
       prepare: () => {
         api = mockApi();
         api.defer(() => undefined);
-        api.defer(() => undefined);
-        api.defer(() => undefined);
       },
     },
     failed: {
       prepare: () => {
         api = mockApi();
-        api.fail();
-        api.fail();
         api.fail();
       },
     },
@@ -88,6 +82,8 @@ describe("SettingsConversationsSkillsPage", () => {
 
   it("creates a skill from the dialog and deletes a skill after confirmation", async () => {
     replyInitial([refundSkill]);
+    api.reply(listAssistantToolsFixture.ok({ items: [] }));
+    api.reply(listConnectorsFixture.ok({ items: [] }));
     api.reply(createSkillFixture.ok({ id: "skill_2", name: "Escalations" }));
     api.reply(listSkillsFixture.ok({ items: [refundSkill] }));
     api.reply(deleteSkillFixture.ok({ id: "skill_1" }));

@@ -34,7 +34,8 @@ export const gorgias: Comparison = {
     { feature: "Shopify order actions", kaneo: false, them: true },
     {
       feature: "SMS, voice, WhatsApp, social",
-      kaneo: false,
+      kaneo:
+        "Included (Twilio/SIP/WebRTC Voice, WhatsApp, IG, Messenger, Discord & SMS)",
       them: "Yes, SMS and voice as add-ons",
     },
     {
@@ -69,7 +70,7 @@ export const gorgias: Comparison = {
     },
   ],
   honestNote:
-    "Gorgias is built for ecommerce. Its two-way Shopify sync lets agents and its AI Agent refund, cancel and edit orders from the conversation, and it also supports BigCommerce, Magento and WooCommerce. It covers SMS, voice, WhatsApp, Instagram and Facebook Messenger too. Kaneo has none of that. If you run an online store, Gorgias is the better tool.",
+    "Gorgias is built for ecommerce. Its two-way Shopify sync lets agents and its AI Agent refund, cancel and edit orders from the conversation, and it also supports BigCommerce, Magento and WooCommerce. Kaneo ships Voice AI, WhatsApp, Instagram DM, Facebook Messenger, Discord, and SMS, but has no native Shopify order management. If you run an online store, Gorgias is the better tool.",
   faq: [
     {
       question: "Is Kaneo a good fit for a Shopify store?",
@@ -84,7 +85,7 @@ export const gorgias: Comparison = {
     {
       question: "Does Kaneo charge for AI resolutions?",
       answer:
-        "No. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI or Anthropic key are unlimited and not counted.",
+        "No. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited and not counted.",
     },
     {
       question: "Can Kaneo run in the EU?",
@@ -93,7 +94,7 @@ export const gorgias: Comparison = {
     },
   ],
   related: ["zendesk", "intercom", "freshdesk", "help-scout"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     { label: "Gorgias pricing", href: "https://www.gorgias.com/pricing" },
     {

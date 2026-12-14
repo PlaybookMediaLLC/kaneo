@@ -48,11 +48,16 @@ export const featurebase: Comparison = {
     },
     { feature: "Status page", kaneo: true, them: false },
     { feature: "Project boards and timelines", kaneo: true, them: false },
+    {
+      feature: "Voice AI, WhatsApp & social DMs",
+      kaneo: "Included (Voice AI, WhatsApp, IG, Messenger, Discord & SMS)",
+      them: "WhatsApp listed as coming soon",
+    },
   ],
   reasons: [
     {
       title: "No per-resolution AI fee",
-      body: "Fibi costs $0.49 per resolution on top of seats. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI or Anthropic key are unlimited and not counted.",
+      body: "Fibi costs $0.49 per resolution on top of seats. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited and not counted.",
     },
     {
       title: "Status page and projects included",
@@ -82,13 +87,13 @@ export const featurebase: Comparison = {
         "Yes, for one seat, with one board, one roadmap, a public changelog and a help center of up to 50 articles. Kaneo has no free plan, but Starter, Growth and Business have a 14-day free trial with no credit card.",
     },
     {
-      question: "Do Kaneo or Featurebase support WhatsApp?",
+      question: "Do Kaneo or Featurebase support WhatsApp and Voice AI?",
       answer:
-        "Neither does today. Featurebase lists WhatsApp as coming soon on Professional and Enterprise. Kaneo does not support WhatsApp. Both handle live chat and email.",
+        "Kaneo ships WhatsApp Business, Instagram DM, Facebook Messenger, Discord, Twilio SMS, and grounded Voice AI (Twilio, SIP, WebRTC) alongside web chat, 4 native mobile SDKs, two-way email, customer portal, GitHub issues, and Slack. Featurebase lists WhatsApp as coming soon on Professional and Enterprise.",
     },
   ],
   related: ["canny", "intercom", "crisp", "help-scout"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     {
       label: "Featurebase pricing",

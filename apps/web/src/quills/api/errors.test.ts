@@ -110,7 +110,7 @@ describe("toPortalProblem", () => {
 });
 
 describe("toDetailedTeammateProblem", () => {
-  it("surfaces structured API detail on 400 BAD_REQUEST and 409 CONFLICT responses", async () => {
+  it("surfaces structured API detail on 400 BAD_REQUEST, 409 CONFLICT, and 502 BAD_GATEWAY responses", async () => {
     await expect(
       toDetailedTeammateProblem(
         new Response(
@@ -142,12 +142,35 @@ describe("toDetailedTeammateProblem", () => {
       detail:
         "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store encrypted credentials.",
     });
+
+    await expect(
+      toDetailedTeammateProblem(
+        new Response(
+          JSON.stringify({
+            code: "BAD_GATEWAY",
+            message:
+              "The MCP server could not be reached, or it did not answer as an MCP server.",
+          }),
+          { status: 502 },
+        ),
+      ),
+    ).resolves.toEqual({
+      kind: "failed",
+      detail:
+        "The MCP server could not be reached, or it did not answer as an MCP server.",
+    });
   });
 
-  it("never surfaces server text on 5xx or unstructured responses", async () => {
+  it("never surfaces server text on 500 or unstructured responses", async () => {
     await expect(
       toDetailedTeammateProblem(
         new Response("internal db stack trace", { status: 500 }),
+      ),
+    ).resolves.toEqual({ kind: "failed" });
+
+    await expect(
+      toDetailedTeammateProblem(
+        new Response("raw gateway error", { status: 502 }),
       ),
     ).resolves.toEqual({ kind: "failed" });
 
