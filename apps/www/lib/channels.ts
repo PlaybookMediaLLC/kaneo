@@ -1,8 +1,9 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import type { PageFaqItem } from "@/components/editorial";
 
 const name = brand.name;
 const appUrl = brand.clientUrl.replace(/\/$/, "");
+const widgetPkg = brandText("@quills/widget");
 
 export type ChannelOverview = {
   id: string;
@@ -155,9 +156,9 @@ export const widgetFrameworks: WidgetFrameworkSnippet[] = [
     id: "react",
     label: "React",
     kind: "web",
-    install: "npm install @quills/widget",
+    install: `npm install ${widgetPkg}`,
     filename: "App.tsx",
-    code: `import { QuillsWidget } from "@quills/widget/react";
+    code: `import { QuillsWidget } from "${widgetPkg}/react";
 
 export function App({ ssoToken }: { ssoToken?: string }) {
   return (
@@ -174,10 +175,10 @@ export function App({ ssoToken }: { ssoToken?: string }) {
     id: "nextjs",
     label: "Next.js",
     kind: "web",
-    install: "npm install @quills/widget",
+    install: `npm install ${widgetPkg}`,
     filename: "app/api/support/token/route.ts + components/support-agent.tsx",
     code: `// app/api/support/token/route.ts
-import { createQuillsTokenRoute } from "@quills/widget/next/server";
+import { createQuillsTokenRoute } from "${widgetPkg}/next/server";
 
 export const GET = createQuillsTokenRoute({
   secret: process.env.QUILLS_WIDGET_SECRET,
@@ -190,7 +191,7 @@ export const GET = createQuillsTokenRoute({
 
 // components/support-agent.tsx ("use client")
 import { usePathname } from "next/navigation";
-import { QuillsNextSupport } from "@quills/widget/next";
+import { QuillsNextSupport } from "${widgetPkg}/next";
 
 export function SupportAgent({ userId }: { userId?: string | null }) {
   const pathname = usePathname();
@@ -208,10 +209,10 @@ export function SupportAgent({ userId }: { userId?: string | null }) {
     id: "vue",
     label: "Vue",
     kind: "web",
-    install: "npm install @quills/widget",
+    install: `npm install ${widgetPkg}`,
     filename: "main.ts",
     code: `import { createApp } from "vue";
-import { QuillsVuePlugin } from "@quills/widget/vue";
+import { QuillsVuePlugin } from "${widgetPkg}/vue";
 import App from "./App.vue";
 
 const app = createApp(App);
@@ -227,10 +228,10 @@ app.mount("#app");`,
     id: "svelte",
     label: "Svelte",
     kind: "web",
-    install: "npm install @quills/widget",
+    install: `npm install ${widgetPkg}`,
     filename: "SupportMessenger.svelte",
     code: `<script lang="ts">
-  import { quillsSupport } from "@quills/widget/svelte";
+  import { quillsSupport } from "${widgetPkg}/svelte";
 
   export let ssoToken: string | undefined;
 </script>
@@ -248,10 +249,10 @@ app.mount("#app");`,
     id: "solid",
     label: "Solid",
     kind: "web",
-    install: "npm install @quills/widget",
+    install: `npm install ${widgetPkg}`,
     filename: "SupportMessenger.tsx",
     code: `import { onCleanup, onMount } from "solid-js";
-import { mountQuillsSupport } from "@quills/widget/solid";
+import { mountQuillsSupport } from "${widgetPkg}/solid";
 
 export function SupportMessenger(props: { ssoToken?: string }) {
   onMount(() => {

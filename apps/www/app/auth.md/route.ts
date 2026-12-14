@@ -1,4 +1,4 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 
 export const dynamic = "force-static";
 
@@ -6,6 +6,7 @@ const SITE = brand.publicUrl.replace(/\/$/, "");
 const APP = brand.clientUrl.replace(/\/$/, "");
 const NAME = brand.name;
 const ARTICLE = /^[aeiou]/i.test(NAME) ? "an" : "a";
+const WIDGET_PKG = brandText("@quills/widget");
 
 export function GET() {
   const body = `# ${NAME} auth.md
@@ -38,15 +39,15 @@ Agents do not self-register. A workspace administrator provisions access via:
 | Workspace API key | Bearer token | \`Authorization: Bearer <token>\` on \`${APP}/api\` |
 | External App key | Confined Bearer token | \`Authorization: Bearer <token>\` on \`/api/quills/{workspaceId}/apps/*\` |
 | OAuth 2.0 (MCP) | Access token | Streamable HTTP MCP endpoint (\`${APP}/api/mcp\`) |
-| Widget Verified Identity | HS256 JWT | Passed via \`QuillsWidget\` \`identity={{ ssoToken }}\` or \`getIdentityToken\` (\`@quills/widget\`) |
+| Widget Verified Identity | HS256 JWT | Passed via \`QuillsWidget\` \`identity={{ ssoToken }}\` or \`getIdentityToken\` (\`${WIDGET_PKG}\`) |
 
 ## Signing widget identity tokens (HS256 JWT)
 
-Sign short-lived HS256 JWTs strictly on your server using \`@quills/widget/next/server\` (\`createQuillsTokenRoute\` or \`signQuillsIdentityToken\`; also exported from \`@quills/widget/server\` for non-Next.js runtimes):
+Sign short-lived HS256 JWTs strictly on your server using \`${WIDGET_PKG}/next/server\` (\`createQuillsTokenRoute\` or \`signQuillsIdentityToken\`; also exported from \`${WIDGET_PKG}/server\` for non-Next.js runtimes):
 
 \`\`\`ts
 // app/api/support/token/route.ts
-import { createQuillsTokenRoute } from "@quills/widget/next/server";
+import { createQuillsTokenRoute } from "${WIDGET_PKG}/next/server";
 
 export const GET = createQuillsTokenRoute({
   secret: process.env.QUILLS_WIDGET_SECRET,
@@ -65,7 +66,7 @@ export const GET = createQuillsTokenRoute({
 Or sign directly with \`signQuillsIdentityToken(claims, secret)\` and pass the token to \`QuillsWidget\` via \`identity={{ ssoToken }}\` or \`getIdentityToken\`:
 
 \`\`\`tsx
-import { QuillsWidget } from "@quills/widget/react";
+import { QuillsWidget } from "${WIDGET_PKG}/react";
 
 export function AppSupportAgent({
   ssoToken,

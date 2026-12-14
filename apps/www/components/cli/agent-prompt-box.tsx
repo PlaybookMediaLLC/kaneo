@@ -1,6 +1,6 @@
 "use client";
 
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import { Check, Copy, Terminal } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { FrameMarked } from "@/components/editorial/frame-marked";
@@ -11,6 +11,7 @@ const cli = name.toLowerCase();
 const siteUrl = brand.publicUrl.replace(/\/$/, "");
 const appUrl = brand.clientUrl.replace(/\/$/, "");
 const mcpRegistryName = brand.mcpRegistryName;
+const widgetPkg = brandText("@quills/widget");
 
 type AgentOption = {
   id: "claude-code" | "codex" | "cursor";
@@ -24,7 +25,7 @@ const agentOptions: AgentOption[] = [
     id: "claude-code",
     label: "Claude Code",
     hint: "Paste into your Claude Code session in the target repository.",
-    prompt: `Set up ${name} in this repository. Fetch ${siteUrl}/getting-started.md and ${siteUrl}/auth.md, verify my CLI session with \`${cli} auth doctor --json\` (or tell me to run \`${cli} auth login --token\` in my shell — never ask for secrets in chat), preview workspace setup with \`${cli} setup --workspace <name> --articles-from ./docs --plan\`, generate the widget embed via \`${cli} widget snippet --format script|react|npm\` (or mount @quills/widget / ${appUrl}/api/quills-public/{workspace}/widget/sdk.js), sync docs with \`${cli} docs import ./docs --publish\` (or \`--target knowledge\`), inspect rules with \`${cli} ai skills list\`, \`${cli} ai guidance list\`, and \`${cli} ai connectors list\`, and run \`${cli} ai evals run\`. Also wire the ${mcpRegistryName} MCP server from ${siteUrl}/.well-known/mcp/server-card.json if helpful.`,
+    prompt: `Set up ${name} in this repository. Fetch ${siteUrl}/getting-started.md and ${siteUrl}/auth.md, verify my CLI session with \`${cli} auth doctor --json\` (or tell me to run \`${cli} auth login --token\` in my shell — never ask for secrets in chat), preview workspace setup with \`${cli} setup --workspace <name> --articles-from ./docs --plan\`, generate the widget embed via \`${cli} widget snippet --format script|react|npm\` (or mount ${widgetPkg} / ${appUrl}/api/quills-public/{workspace}/widget/sdk.js), sync docs with \`${cli} docs import ./docs --publish\` (or \`--target knowledge\`), inspect rules with \`${cli} ai skills list\`, \`${cli} ai guidance list\`, and \`${cli} ai connectors list\`, and run \`${cli} ai evals run\`. Also wire the ${mcpRegistryName} MCP server from ${siteUrl}/.well-known/mcp/server-card.json if helpful.`,
   },
   {
     id: "codex",
@@ -36,7 +37,7 @@ const agentOptions: AgentOption[] = [
     id: "cursor",
     label: "Cursor",
     hint: "Paste into Cursor Agent or Composer with web fetch enabled.",
-    prompt: `Onboard this app to ${name} using ${siteUrl}/getting-started.md and ${siteUrl}/auth.md. Configure the ${mcpRegistryName} MCP server from ${siteUrl}/.well-known/mcp/server-card.json and drive the shipped CLI: verify auth with \`${cli} auth doctor --json\`, preview with \`${cli} setup --workspace <name> --articles-from ./docs --plan\`, emit widget code with \`${cli} widget snippet --format script|react|npm\` (or @quills/widget adapters), push docs with \`${cli} docs import ./docs --publish\`, upload skills via \`${cli} ai skills upload\`, and run \`${cli} ai evals run\` in draft mode first.`,
+    prompt: `Onboard this app to ${name} using ${siteUrl}/getting-started.md and ${siteUrl}/auth.md. Configure the ${mcpRegistryName} MCP server from ${siteUrl}/.well-known/mcp/server-card.json and drive the shipped CLI: verify auth with \`${cli} auth doctor --json\`, preview with \`${cli} setup --workspace <name> --articles-from ./docs --plan\`, emit widget code with \`${cli} widget snippet --format script|react|npm\` (or ${widgetPkg} adapters), push docs with \`${cli} docs import ./docs --publish\`, upload skills via \`${cli} ai skills upload\`, and run \`${cli} ai evals run\` in draft mode first.`,
   },
 ];
 

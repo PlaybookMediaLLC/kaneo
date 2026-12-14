@@ -1,4 +1,4 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { AgentPromptBox } from "@/components/cli/agent-prompt-box";
@@ -20,6 +20,7 @@ const name = brand.name;
 const cli = name.toLowerCase();
 const appUrl = brand.clientUrl.replace(/\/$/, "");
 const envPrefix = name.toUpperCase();
+const widgetPkg = brandText("@quills/widget");
 
 export const metadata: Metadata = withSocialMetadata({
   title: "CLI & Agent Onboarding",
@@ -111,10 +112,10 @@ const featureCards = [
   },
   {
     eyebrow: "WIDGET + KNOWLEDGE IMPORT",
-    title: "Embed @quills/widget & import docs without leaving your editor",
-    description: `Run ${cli} widget snippet --format script|react|npm and ${cli} docs import ./docs --publish (or --target knowledge) to wire @quills/widget across React, Next.js, Vue, Svelte, Solid, HTML, Tauri, or Electron and index your documentation in one session.`,
+    title: `Embed ${widgetPkg} & import docs without leaving your editor`,
+    description: `Run ${cli} widget snippet --format script|react|npm and ${cli} docs import ./docs --publish (or --target knowledge) to wire ${widgetPkg} across React, Next.js, Vue, Svelte, Solid, HTML, Tauri, or Electron and index your documentation in one session.`,
     bullets: [
-      "First-class @quills/widget adapters for React, Next.js, Vue, Svelte, Solid, Web Components, Tauri, Electron, and plain HTML",
+      `First-class ${widgetPkg} adapters for React, Next.js, Vue, Svelte, Solid, Web Components, Tauri, Electron, and plain HTML`,
       "Native mobile SDKs: quills-swift, quills-kit / quills-widget (Android), quills_support (Flutter), and @quills/react-native",
       "Start the AI agent in draft mode and inspect QA scorecards & canary releases before promoting to 100% live",
     ],
@@ -254,7 +255,7 @@ $ ${cli} docs import ./docs --publish
 [docs]   18 articles imported & published
 
 $ ${cli} widget snippet --format react
-import { QuillsWidget } from "@quills/widget/react";
+import { QuillsWidget } from "${widgetPkg}/react";
 
 $ ${cli} ai evals run --channel widget
 [eval]   6/6 deterministic guardrail checks PASS (grounding 1.0 · decline 1.0)`}</code>

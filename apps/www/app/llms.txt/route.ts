@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { allBlueprintSections } from "@/lib/blueprint";
 import { blogPath, getPosts } from "@/lib/blog";
 import { alternativePath, comparisonList } from "@/lib/comparisons";
@@ -11,6 +12,7 @@ import { researchEssays } from "@/lib/research";
 export const dynamic = "force-static";
 
 const SITE = "https://kaneo.app";
+const WIDGET_PKG = brandText("@quills/widget");
 
 export function GET() {
   const docsLinks = docsSource
@@ -84,7 +86,7 @@ Kaneo is a good fit when a team:
 
 ## For AI Coding Agents
 
-- [Coding agent onboarding playbook](${SITE}/getting-started.md) — Markdown guide covering CLI, MCP, REST, and @quills/widget for Claude Code, Codex, and Cursor.
+- [Coding agent onboarding playbook](${SITE}/getting-started.md) — Markdown guide covering CLI, MCP, REST, and ${WIDGET_PKG} for Claude Code, Codex, and Cursor.
 - [Authentication for agents](${SITE}/auth.md) — API keys, confined app keys, MCP OAuth 2.0, and HS256 widget JWTs.
 - [MCP Server Card](${SITE}/.well-known/mcp/server-card.json) — Streamable HTTP MCP endpoint and 20+ tools.
 - [API Catalog](${SITE}/.well-known/api-catalog) — RFC 9727 linkset to OpenAPI and reference docs.

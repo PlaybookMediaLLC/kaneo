@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, Option, Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
@@ -103,7 +104,7 @@ describe("widget snippet", () => {
     expect(parsed.format).toBe("react");
     expect(parsed.placement).toBe("right");
     expect(parsed.snippet).toContain(
-      'import { QuillsWidget } from "@quills/widget/react"',
+      brandText('import { QuillsWidget } from "@quills/widget/react"'),
     );
     expect(parsed.snippet).toContain('workspace="acme-co"');
     expect(parsed.snippet).toContain('instanceUrl="https://api.example.test"');
@@ -132,6 +133,9 @@ describe("widget snippet", () => {
     const parsed = JSON.parse(output.stdout.join(""));
     expect(parsed.format).toBe("npm");
     expect(parsed.placement).toBe("right");
+    expect(parsed.snippet).toContain(
+      brandText('import { Quills } from "@quills/widget"'),
+    );
     expect(parsed.snippet).toContain("Quills.init({");
     expect(parsed.snippet).toContain('workspace: "acme-co"');
     expect(parsed.snippet).toContain('instanceUrl: "https://api.example.test"');

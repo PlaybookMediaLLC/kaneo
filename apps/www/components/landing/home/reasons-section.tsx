@@ -1,8 +1,9 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import { ArrowUpRight } from "lucide-react";
 import { SectionEyebrow, SectionSplitHeading } from "@/components/editorial";
 
 const name = brand.name;
+const widgetPkg = brandText("@quills/widget");
 
 type ReasonItem = {
   number: string;
@@ -80,7 +81,7 @@ const reasons: ReasonItem[] = [
     number: "10",
     tag: "AGENTIC DX",
     title: "Shipped CLI, 22-tool MCP server & 960+ OpenAPI endpoints",
-    body: "Run setup --plan, docs import, widget snippet, ai evals run, and conversations search from your terminal or coding agent alongside MCP and @quills/widget.",
+    body: `Run setup --plan, docs import, widget snippet, ai evals run, and conversations search from your terminal or coding agent alongside MCP and ${widgetPkg}.`,
     href: "/cli",
   },
   {

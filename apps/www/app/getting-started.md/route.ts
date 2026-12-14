@@ -1,4 +1,4 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 
 export const dynamic = "force-static";
 
@@ -9,6 +9,7 @@ const ARTICLE = /^[aeiou]/i.test(NAME) ? "an" : "a";
 const CLI = NAME.toLowerCase();
 const ENV_PREFIX = NAME.toUpperCase();
 const MCP_NAME = brand.mcpRegistryName;
+const WIDGET_PKG = brandText("@quills/widget");
 
 export function GET() {
   const body = `---
@@ -19,7 +20,7 @@ title: Onboard your AI coding agent to ${NAME}
 description: >-
   Step-by-step playbook for AI coding agents (Claude Code, Codex, Cursor) to
   connect ${ARTICLE} ${NAME} workspace via the shipped CLI, MCP server, and OpenAPI REST
-  API, embed the @quills/widget SDK, and configure grounded AI support.
+  API, embed the ${WIDGET_PKG} SDK, and configure grounded AI support.
 url: ${SITE}/getting-started.md
 ---
 
@@ -115,13 +116,13 @@ Generate snippets via \`${CLI} widget snippet --format script|react|npm\` or
 install the widget package directly in the user's frontend repository:
 
 \`\`\`bash
-npm install @quills/widget
+npm install ${WIDGET_PKG}
 \`\`\`
 
 ### React
 
 \`\`\`tsx
-import { QuillsWidget } from "@quills/widget/react";
+import { QuillsWidget } from "${WIDGET_PKG}/react";
 
 export function AppSupportWidget({ ssoToken }: { ssoToken?: string }) {
   return (
@@ -138,7 +139,7 @@ export function AppSupportWidget({ ssoToken }: { ssoToken?: string }) {
 
 \`\`\`ts
 // app/api/support/token/route.ts
-import { createQuillsTokenRoute } from "@quills/widget/next/server";
+import { createQuillsTokenRoute } from "${WIDGET_PKG}/next/server";
 
 export const GET = createQuillsTokenRoute({
   secret: process.env.QUILLS_WIDGET_SECRET,
@@ -154,7 +155,7 @@ export const GET = createQuillsTokenRoute({
 // components/support-agent.tsx
 "use client";
 import { usePathname } from "next/navigation";
-import { QuillsNextSupport } from "@quills/widget/next";
+import { QuillsNextSupport } from "${WIDGET_PKG}/next";
 
 export function SupportAgent({ userId }: { userId?: string | null }) {
   const pathname = usePathname();
@@ -180,7 +181,7 @@ export function SupportAgent({ userId }: { userId?: string | null }) {
 ></script>
 \`\`\`
 
-Framework adapters are included in \`@quills/widget\` for vanilla JS, React,
+Framework adapters are included in \`${WIDGET_PKG}\` for vanilla JS, React,
 Next.js, Vue (\`QuillsVuePlugin\`), Svelte (\`quillsSupport\`), Solid
 (\`mountQuillsSupport\`), Web Components (\`<quills-support>\`), Tauri, and
 Electron, plus native mobile SDKs: \`quills-swift\` (iOS/macOS),

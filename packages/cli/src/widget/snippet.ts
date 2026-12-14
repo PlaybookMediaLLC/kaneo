@@ -1,3 +1,5 @@
+import { brandText } from "@kaneo/branding";
+
 export const WIDGET_FORMATS = ["script", "react", "npm"] as const;
 export type WidgetFormat = (typeof WIDGET_FORMATS)[number];
 
@@ -44,7 +46,7 @@ export function buildWidgetSnippet(options: {
       break;
     case "react":
       snippet = [
-        'import { QuillsWidget } from "@quills/widget/react";',
+        `import { QuillsWidget } from "${brandText("@quills/widget")}/react";`,
         "",
         "export function SupportWidget() {",
         "  return (",
@@ -59,7 +61,7 @@ export function buildWidgetSnippet(options: {
       break;
     case "npm":
       snippet = [
-        'import { Quills } from "@quills/widget";',
+        `import { Quills } from "${brandText("@quills/widget")}";`,
         "",
         "Quills.init({",
         `  workspace: "${options.workspaceSlug}",`,

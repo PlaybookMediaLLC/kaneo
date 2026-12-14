@@ -1,4 +1,4 @@
-import { brand } from "@kaneo/branding";
+import { brand, brandText } from "@kaneo/branding";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import {
@@ -22,6 +22,7 @@ const name = brand.name;
 const siteUrl = brand.publicUrl.replace(/\/$/, "");
 const appUrl = brand.clientUrl.replace(/\/$/, "");
 const envPrefix = name.toUpperCase();
+const widgetPkg = brandText("@quills/widget");
 
 export const metadata: Metadata = withSocialMetadata({
   title: "API & MCP Platform",
@@ -101,7 +102,7 @@ const platformPillars = [
     description:
       "Ship live chat, grounded AI Ask, Help Center, Feedback, Roadmap, Changelog, Surveys, and Screenshot Annotation inside web, desktop, and native mobile apps from one unified customer identity.",
     highlights: [
-      "Web & desktop (@quills/widget): QuillsWidget, QuillsNextSupport, QuillsVuePlugin, quillsSupport, mountQuillsSupport, Web Components, Tauri, Electron, and sdk.js",
+      `Web & desktop (${widgetPkg}): QuillsWidget, QuillsNextSupport, QuillsVuePlugin, quillsSupport, mountQuillsSupport, Web Components, Tauri, Electron, and sdk.js`,
       "Native mobile: quills-swift (QuillsKit, QuillsWidget, QuillsConfiguration, QuillsSupportView / .quillsSupportSheet), Android quills-kit / quills-widget (QuillsClient, QuillsSupportView), Flutter quills_support (QuillsClient, QuillsSupportView / showQuillsSupportSheet), and @quills/react-native (QuillsNativeClient, buildReactNativeWidgetHtml, rnBridgeScripts, parseBridgeMessage)",
       "HS256 JWT verified customer identity, 13 locales (incl. RTL Arabic), SHA-256 PoW anti-spam",
     ],
@@ -160,7 +161,7 @@ curl -X POST "${appUrl}/api/quills/\${WORKSPACE_ID}/assistant/eval-runs" \\
     label: "Widget (React)",
     filename: "support-widget.tsx",
     language: "tsx",
-    code: `import { QuillsWidget } from "@quills/widget/react";
+    code: `import { QuillsWidget } from "${widgetPkg}/react";
 
 export function AppMessenger({ ssoToken }: { ssoToken?: string }) {
   return (
@@ -181,7 +182,7 @@ export function AppMessenger({ ssoToken }: { ssoToken?: string }) {
     code: `import {
   createQuillsTokenRoute,
   signQuillsIdentityToken,
-} from "@quills/widget/next/server";
+} from "${widgetPkg}/next/server";
 
 // Next.js route handler returning { token } (or 204 when signed out)
 export const GET = createQuillsTokenRoute({
@@ -261,8 +262,7 @@ const faqs: PageFaqItem[] = [
   },
   {
     question: "Do I need separate SDKs for React, Vue, Svelte, or Tauri?",
-    answer:
-      "No. One embeddable @quills/widget package ships first-class subpath adapters for vanilla HTML/JS (sdk.js), React (QuillsWidget), Next.js (QuillsNextSupport), Vue (QuillsVuePlugin), Svelte (quillsSupport), Solid (mountQuillsSupport), Web Components, Tauri, and Electron, alongside four dedicated native mobile SDKs: quills-swift, Android quills-kit / quills-widget, Flutter quills_support, and @quills/react-native.",
+    answer: `No. One embeddable ${widgetPkg} package ships first-class subpath adapters for vanilla HTML/JS (sdk.js), React (QuillsWidget), Next.js (QuillsNextSupport), Vue (QuillsVuePlugin), Svelte (quillsSupport), Solid (mountQuillsSupport), Web Components, Tauri, and Electron, alongside four dedicated native mobile SDKs: quills-swift, Android quills-kit / quills-widget, Flutter quills_support, and @quills/react-native.`,
   },
   {
     question:
