@@ -32,6 +32,14 @@ export function useDeleteHelpCenterCategory(viewer: Viewer) {
             "listHelpCenterArticles",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "listHelpCenterRedirectRules",
+          ),
+        }),
       ]);
     },
   });

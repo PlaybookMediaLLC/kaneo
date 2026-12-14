@@ -30,6 +30,12 @@ describe("useDeleteHelpCenterArticle", () => {
         "team",
         "listHelpCenterCategories",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listHelpCenterRedirectRules",
+      ),
     ],
   });
 });

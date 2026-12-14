@@ -1,0 +1,27 @@
+import type { PageMeta } from "../../core/types";
+export const meta = {
+  id: "team-help-center-article",
+  feature: "team-help-center",
+  route: "/feedback/$workspaceId/help-center/$articleId",
+  audience: "teammate",
+  mailLinked: false,
+  token: "none",
+  operations: [
+    "getQuillsHelpCenterArticle",
+    "listQuillsHelpCenterCategories",
+    "listQuillsHelpCenterArticles",
+    "listQuillsHelpCenterArticleTranslations",
+    "listQuillsHelpCenterArticleFeedbackReasons",
+    "getQuillsHelpCenterSettings",
+    "listQuillsCustomDomains",
+    "getQuillsAssistantSettings",
+    "createQuillsHelpCenterArticle",
+    "updateQuillsHelpCenterArticle",
+    "deleteQuillsHelpCenterArticle",
+    "saveQuillsHelpCenterArticleTranslation",
+    "setQuillsHelpCenterArticleTranslationStatus",
+    "deleteQuillsHelpCenterArticleTranslation",
+    "requestQuillsArticleTranslation",
+  ],
+  states: ["loading", "failed", "ready", "done"],
+} satisfies PageMeta;

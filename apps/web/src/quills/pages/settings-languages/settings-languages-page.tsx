@@ -20,7 +20,7 @@ import {
   isHelpCenterLocale,
   languageName,
   type HelpCenterLocale,
-} from "./locales";
+} from "../../core/help-center-locales";
 import { LanguageDialog } from "./parts/language-dialog";
 import { LanguageRow } from "./parts/language-row";
 

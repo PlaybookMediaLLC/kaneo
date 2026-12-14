@@ -1,8 +1,7 @@
 import type { PageMeta } from "../../core/types";
-
 export const meta = {
   id: "team-help-center",
-  feature: "content-admin",
+  feature: "team-help-center",
   route: "/feedback/$workspaceId/help-center",
   audience: "teammate",
   mailLinked: false,
@@ -10,6 +9,24 @@ export const meta = {
   operations: [
     "listQuillsHelpCenterCategories",
     "listQuillsHelpCenterArticles",
+    "listQuillsHelpCenterRedirectRules",
+    "getQuillsHelpCenterSettings",
+    "listQuillsCustomDomains",
+    "getQuillsHelpCenterArticle",
+    "createQuillsHelpCenterCategory",
+    "updateQuillsHelpCenterCategory",
+    "deleteQuillsHelpCenterCategory",
+    "restoreQuillsHelpCenterCategory",
+    "reorderQuillsHelpCenterCategories",
+    "updateQuillsHelpCenterArticle",
+    "deleteQuillsHelpCenterArticle",
+    "restoreQuillsHelpCenterArticle",
+    "reorderQuillsHelpCenterArticles",
+    "createQuillsHelpCenterRedirectRule",
+    "deleteQuillsHelpCenterRedirectRule",
+    "listQuillsHelpCenterCategoryTranslations",
+    "saveQuillsHelpCenterCategoryTranslation",
+    "deleteQuillsHelpCenterCategoryTranslation",
   ],
-  states: ["loading", "failed", "ready"],
+  states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

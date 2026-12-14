@@ -9,7 +9,10 @@ import {
   DialogTitle,
   toast,
 } from "../../../ui/upstream";
-import { languageName, type HelpCenterLocale } from "../locales";
+import {
+  languageName,
+  type HelpCenterLocale,
+} from "../../../core/help-center-locales";
 import { LanguageForm } from "./language-form";
 
 export interface LanguageDialogProps {

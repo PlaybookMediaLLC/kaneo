@@ -8,6 +8,6 @@ export type ShellMode = "app" | "settings" | "focus";
 export function shellMode(pathname: string): ShellMode {
   const path = pathname.replace(/^\/feedback\/[^/]+/i, "");
   if (/^\/settings(?:\/|$)/i.test(path)) return "settings";
-  if (/^\/changelog\/[^/]+\/?$/i.test(path)) return "focus";
+  if (/^\/(?:changelog|help-center)\/[^/]+\/?$/i.test(path)) return "focus";
   return "app";
 }

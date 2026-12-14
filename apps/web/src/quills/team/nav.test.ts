@@ -134,7 +134,18 @@ describe("teamSections", () => {
     expect(ids).toContain("queue");
     expect(ids).toContain("changelog");
     expect(ids).toContain("roadmap");
+    expect(ids).toContain("help-center");
     expect(ids).toContain("knowledge");
     expect(ids).toContain("help-center");
+  });
+
+  it("hides help-center when the helpCenter module is off", () => {
+    const sections = teamSections("workspace_1", counts, {
+      helpCenter: false,
+    });
+    const ids = sections.flatMap((section) =>
+      section.items.map((item) => item.id),
+    );
+    expect(ids).not.toContain("help-center");
   });
 });

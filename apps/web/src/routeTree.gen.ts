@@ -133,6 +133,7 @@ import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsMineIndexRo
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/open/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/queue/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/members/$principalId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/posts/$postId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/account/index'
@@ -926,6 +927,14 @@ const LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute =
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport.update(
+    {
+      id: '/help-center/$articleId/',
+      path: '/help-center/$articleId/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRouteImport.update(
     {
@@ -1378,6 +1387,7 @@ export interface FileRoutesByFullPath {
   '/feedback/$workspaceId/conversations/open/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/feedback/$workspaceId/conversations/queue/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/feedback/$workspaceId/conversations/unassigned/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/feedback/$workspaceId/help-center/$articleId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/feedback/$workspaceId/members/$principalId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/feedback/$workspaceId/posts/$postId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/feedback/$workspaceId/settings/account/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
@@ -1539,6 +1549,7 @@ export interface FileRoutesByTo {
   '/feedback/$workspaceId/conversations/open': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/feedback/$workspaceId/conversations/queue': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/feedback/$workspaceId/conversations/unassigned': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/feedback/$workspaceId/help-center/$articleId': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/feedback/$workspaceId/members/$principalId': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/feedback/$workspaceId/posts/$postId': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/feedback/$workspaceId/settings/account': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
@@ -1709,6 +1720,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/feedback/$workspaceId/conversations/open/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/conversations/queue/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/posts/$postId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/account/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
@@ -1878,6 +1890,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/conversations/open/'
     | '/feedback/$workspaceId/conversations/queue/'
     | '/feedback/$workspaceId/conversations/unassigned/'
+    | '/feedback/$workspaceId/help-center/$articleId/'
     | '/feedback/$workspaceId/members/$principalId/'
     | '/feedback/$workspaceId/posts/$postId/'
     | '/feedback/$workspaceId/settings/account/'
@@ -2039,6 +2052,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/conversations/open'
     | '/feedback/$workspaceId/conversations/queue'
     | '/feedback/$workspaceId/conversations/unassigned'
+    | '/feedback/$workspaceId/help-center/$articleId'
     | '/feedback/$workspaceId/members/$principalId'
     | '/feedback/$workspaceId/posts/$postId'
     | '/feedback/$workspaceId/settings/account'
@@ -2208,6 +2222,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/open/'
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/queue/'
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/'
+    | '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/'
     | '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/'
     | '/_layout/_authenticated/feedback/$workspaceId/posts/$postId/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/account/'
@@ -3138,6 +3153,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/'
+      path: '/help-center/$articleId'
+      fullPath: '/feedback/$workspaceId/help-center/$articleId/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/'
       path: '/members/$principalId'
@@ -3709,6 +3731,7 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
@@ -3806,6 +3829,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute:
