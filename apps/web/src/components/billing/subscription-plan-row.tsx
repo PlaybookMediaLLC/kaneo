@@ -1,14 +1,14 @@
 import { User, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { SettingsRow } from "@/components/settings/settings-row";
 import { getBillingStatusTone } from "@/components/billing/get-billing-status-tone";
+import { SettingsRow } from "@/components/settings/settings-row";
 import { StatusBadge } from "@/components/settings/status-badge";
 import type { GetBillingResponse } from "@/fetchers/billing/get-billing";
+import { formatBillingDate } from "@/lib/billing";
 import {
-  formatBillingDate,
-  getPlanPrice,
-  isBillingPlanKey,
-} from "@/lib/billing";
+  getBillingPlanDisplayPrice,
+  isKnownBillingPlanKey,
+} from "./billing-plan-utils";
 
 type SubscriptionPlanRowProps = {
   billing: GetBillingResponse;
@@ -16,14 +16,19 @@ type SubscriptionPlanRowProps = {
 
 export function SubscriptionPlanRow({ billing }: SubscriptionPlanRowProps) {
   const { t } = useTranslation();
-  const plan = isBillingPlanKey(billing.plan) ? billing.plan : null;
+  const plan = isKnownBillingPlanKey(billing.plan) ? billing.plan : null;
   const interval = billing.billingInterval === "annual" ? "annual" : "monthly";
-  const pricing = plan ? getPlanPrice(plan, interval) : null;
+  const pricing = plan ? getBillingPlanDisplayPrice(plan, interval) : null;
   const renews = formatBillingDate(billing.currentPeriodEnd);
   const seats =
     billing.seats > 1
       ? ` · ${t("settings:billing.seats", { count: billing.seats })}`
       : "";
+  const description = pricing
+    ? pricing.custom
+      ? t(pricing.suffixKey)
+      : `${pricing.price} ${t(pricing.suffixKey)}${seats}`
+    : null;
 
   return (
     <SettingsRow
@@ -36,9 +41,7 @@ export function SubscriptionPlanRow({ billing }: SubscriptionPlanRowProps) {
           </StatusBadge>
         ) : null
       }
-      description={
-        pricing ? `${pricing.price} ${t(pricing.suffixKey)}${seats}` : null
-      }
+      description={description}
     >
       {renews ? (
         <div className="sm:text-right">

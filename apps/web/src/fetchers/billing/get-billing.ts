@@ -2,12 +2,26 @@ import { client } from "@kaneo/libs";
 import type { InferResponseType } from "hono/client";
 import { HttpError } from "@/lib/http-error";
 
-export type GetBillingResponse = InferResponseType<
+export type BillingAiReplies = {
+  included: number | null;
+  used?: number;
+  overageRemaining: number;
+  byokExempt: boolean;
+};
+
+type BaseGetBillingResponse = InferResponseType<
   (typeof client)["billing"][":workspaceId"]["$get"],
   200
 >;
 
-export async function getBilling(workspaceId: string) {
+export type GetBillingResponse = BaseGetBillingResponse & {
+  memberLimit?: number | null;
+  aiReplies?: BillingAiReplies;
+};
+
+export async function getBilling(
+  workspaceId: string,
+): Promise<GetBillingResponse> {
   const response = await client.billing[":workspaceId"].$get({
     param: { workspaceId },
   });
@@ -16,5 +30,5 @@ export async function getBilling(workspaceId: string) {
     throw await HttpError.fromResponse(response);
   }
 
-  return response.json();
+  return (await response.json()) as GetBillingResponse;
 }

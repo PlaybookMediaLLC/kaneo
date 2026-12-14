@@ -1,0 +1,183 @@
+{
+	"title": "Operator",
+	"description": "Monitor support spikes, investigate operational health with Operator, and review PR-style configuration proposals before anything changes.",
+	"tabs": {
+		"chat": "Operator Chat",
+		"proposals": "Proposals"
+	},
+	"window": {
+		"label": "Analytics window",
+		"7d": "7d",
+		"14d": "14d",
+		"30d": "30d"
+	},
+	"metrics": {
+		"conversations": "Conversations",
+		"aiInvolvements": "AI Involvements",
+		"escalationRate": "Escalation Rate",
+		"averageQaScore": "Avg QA Score",
+		"flaggedQaCount": "Flagged QA",
+		"pendingKnowledgeSuggestions": "Knowledge Gaps",
+		"pendingFeedbackSignals": "Feedback Signals",
+		"pendingProposals": "Pending Proposals",
+		"noScore": "—"
+	},
+	"spikes": {
+		"title": "Active Spikes",
+		"empty": "No abnormal spikes detected in this window.",
+		"baseline": "Baseline {{mean}} (current {{current}})",
+		"severity": {
+			"critical": "Critical",
+			"warning": "Warning",
+			"info": "Info"
+		},
+		"metric": {
+			"volume": "Volume",
+			"escalation_rate": "Escalation rate",
+			"qa_score_drop": "QA score drop"
+		}
+	},
+	"priorities": {
+		"title": "Operational Priorities",
+		"empty": "No urgent operational priorities right now.",
+		"evidenceCount": "{{count}} signals",
+		"draftProposal": "Draft proposal",
+		"category": {
+			"spike": "Spike",
+			"failed_qa": "Failed QA",
+			"knowledge_gap": "Knowledge gap",
+			"pending_signal": "Pending signal"
+		}
+	},
+	"chat": {
+		"newThread": "New Thread",
+		"threadsTitle": "Threads",
+		"threadsEmpty": "No Operator threads yet.",
+		"starterTitle": "Quick prompts",
+		"starters": {
+			"spikes": "Check volume & escalation spikes",
+			"qa": "Summarize flagged QA evaluations",
+			"knowledge": "What knowledge gaps need articles?"
+		},
+		"sources": {
+			"web": "Web",
+			"slack": "Slack"
+		},
+		"roles": {
+			"user": "You",
+			"operator": "Operator"
+		},
+		"emptyTitle": "Ask Operator about your support operations",
+		"emptyDescription": "Investigate volume spikes, flagged QA evaluations, or knowledge gaps—or draft reviewable changes to articles, skills, and guidance.",
+		"composerLabel": "Ask Operator",
+		"composerPlaceholder": "Ask about spikes, flagged QA, knowledge gaps, or draft a skill, guidance, or help article…",
+		"send": "Send",
+		"sending": "Thinking…",
+		"suggestedTitle": "Suggested reviewable proposal",
+		"createProposalCta": "Create Reviewable Proposal",
+		"threadProposals": "Proposals from this thread",
+		"sendFailed": "Operator could not complete your request. Try again."
+	},
+	"evidence": {
+		"title": "Evidence",
+		"kind": {
+			"qa_evaluation": "QA",
+			"feedback_signal": "Signal",
+			"knowledge_suggestion": "Gap",
+			"spike": "Spike",
+			"conversation": "Conversation",
+			"kb_article": "Article",
+			"agent_skill": "Skill",
+			"assistant_guidance": "Guidance"
+		}
+	},
+	"proposals": {
+		"newProposal": "New Proposal",
+		"filterStatus": "Status",
+		"filterTarget": "Target",
+		"emptyTitle": "No proposals match these filters",
+		"emptyDescription": "Ask Operator to draft an improvement or create a manual proposal for teammates to review.",
+		"statuses": {
+			"all": "All statuses",
+			"pending": "Pending",
+			"applied": "Applied",
+			"rejected": "Rejected",
+			"superseded": "Superseded"
+		},
+		"targets": {
+			"all": "All targets",
+			"kb_article": "KB Article",
+			"agent_skill": "Agent Skill",
+			"assistant_guidance": "Assistant Guidance"
+		},
+		"actions": {
+			"create": "Create",
+			"update": "Update",
+			"disable": "Disable"
+		},
+		"diff": {
+			"title": "Proposed field changes ({{count}} changed)",
+			"fieldHeader": "Field",
+			"beforeHeader": "Before",
+			"afterHeader": "After",
+			"emptyValue": "—",
+			"unchanged": "unchanged"
+		},
+		"targetIdLabel": "Target ID: {{id}}",
+		"reviewNoteLabel": "Review note",
+		"reviewNotePlaceholder": "Optional context for the audit log…",
+		"reviewedNote": "Review note: {{note}}",
+		"approveAndApply": "Approve & Apply",
+		"applying": "Applying…",
+		"reject": "Reject",
+		"rejecting": "Rejecting…",
+		"confirmApplyTitle": "Approve and apply proposal?",
+		"confirmApplyDescription": "This will immediately apply the proposed {{action}} change to {{target}} in this workspace.",
+		"confirmRejectTitle": "Reject proposal?",
+		"confirmRejectDescription": "This proposal will be marked rejected and no workspace configuration will change.",
+		"manageSettingsNotice": "Applying skill or guidance proposals requires the manage_settings permission.",
+		"appliedToast": "Proposal approved and applied.",
+		"rejectedToast": "Proposal rejected.",
+		"createdToast": "Reviewable proposal created.",
+		"errors": {
+			"noAccessSettings": "Permission denied (403): Applying skill or guidance proposals requires the manage_settings permission.",
+			"noAccessKb": "Permission denied (403): You do not have permission to apply this KB article change.",
+			"conflict": "This proposal was already reviewed by another teammate.",
+			"notFound": "The proposal or target record could not be found.",
+			"invalid": "Some proposal fields are invalid. Check the required inputs and try again.",
+			"generic": "Action failed. Please try again."
+		}
+	},
+	"dialog": {
+		"title": "Create reviewable proposal",
+		"description": "Draft a structured change to a KB article, agent skill, or assistant guidance. Nothing changes until a teammate approves and applies it.",
+		"targetLabel": "Target type",
+		"actionLabel": "Change action",
+		"targetIdLabel": "Target record ID",
+		"targetIdHelp": "Required for update and disable proposals.",
+		"titleLabel": "Proposal title",
+		"titlePlaceholder": "Short summary of the change",
+		"rationaleLabel": "Rationale",
+		"rationalePlaceholder": "Why this change improves support quality or resolves a spike…",
+		"fieldsHeading": "Proposed changes",
+		"disableNote": "This proposal will set the target record to disabled/unpublished when approved.",
+		"kbTitle": "Article title",
+		"kbDescription": "Short description (optional)",
+		"kbContent": "Article markdown content",
+		"kbPublished": "Publish immediately on apply",
+		"skillName": "Skill name",
+		"skillWhenToUse": "When to use",
+		"skillInstructions": "Skill instructions",
+		"skillEnabled": "Enabled on apply",
+		"guidanceName": "Guidance name",
+		"guidanceAppliesWhen": "Applies when (optional)",
+		"guidanceInstruction": "Guidance instruction",
+		"guidanceAgent": "Applies to",
+		"guidanceAgentOptionAgent": "Autonomous Agent",
+		"guidanceAgentOptionCopilot": "Teammate Copilot",
+		"guidanceEnabled": "Enabled on apply",
+		"cancel": "Cancel",
+		"submit": "Create proposal",
+		"submitting": "Creating…"
+	}
+}

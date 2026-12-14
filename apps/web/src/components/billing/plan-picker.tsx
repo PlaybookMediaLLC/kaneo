@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  BILLING_PLANS,
+  ACTIVE_BILLING_PLANS,
   type BillingIntervalKey,
   type BillingPlanKey,
+  type CheckoutBillingPlanKey,
 } from "@/constants/billing";
 import { useCreateCheckout } from "@/hooks/mutations/billing/use-billing-actions";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,7 @@ type PlanPickerProps = {
 export function PlanPicker({
   workspaceId,
   canManage,
-  highlighted = "team",
+  highlighted = "growth",
   highlightLabel,
   compact = false,
 }: PlanPickerProps) {
@@ -35,11 +36,11 @@ export function PlanPicker({
 
       <div
         className={cn(
-          "grid grid-cols-1 gap-2 @lg:grid-cols-2",
+          "grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-4",
           !compact && "rounded-2xl border border-border/70 bg-card/70 p-2",
         )}
       >
-        {BILLING_PLANS.map((plan) => (
+        {ACTIVE_BILLING_PLANS.map((plan) => (
           <PlanCard
             key={plan.plan}
             plan={plan}
@@ -49,7 +50,13 @@ export function PlanPicker({
             compact={compact}
             disabled={!canManage || !workspaceId || checkout.isPending}
             isStarting={checkout.isPending}
-            onChoose={() => checkout.mutate({ plan: plan.plan, interval })}
+            onChoose={() => {
+              if (plan.customPricing) return;
+              checkout.mutate({
+                plan: plan.plan as CheckoutBillingPlanKey,
+                interval,
+              });
+            }}
           />
         ))}
       </div>

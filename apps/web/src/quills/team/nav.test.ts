@@ -96,9 +96,14 @@ describe("teamSections", () => {
     expect(ids).not.toContain("my-tickets");
     expect(ids).not.toContain("surveys");
     expect(ids).not.toContain("autopilot");
+    expect(ids).not.toContain("pending-actions");
+    expect(ids).not.toContain("qa-monitors");
+    expect(ids).not.toContain("operator");
+    expect(ids).not.toContain("status-page");
     expect(ids).toContain("queue");
     expect(ids).toContain("changelog");
     expect(ids).toContain("roadmap");
     expect(ids).toContain("knowledge");
+    expect(ids).toContain("help-center");
   });
 });

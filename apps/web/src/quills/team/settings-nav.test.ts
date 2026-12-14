@@ -25,7 +25,7 @@ describe("settingsSections", () => {
       "connections",
     ]);
     const items = sections.flatMap((section) => section.items);
-    expect(items).toHaveLength(20);
+    expect(items).toHaveLength(30);
     expect(new Set(ids(sections)).size).toBe(items.length);
     for (const key of [
       ...sections.map((section) => section.labelKey),
@@ -59,8 +59,20 @@ describe("settingsSections", () => {
     const items = ids(
       settingsSections("workspace_1", { supportInbox: true, ai: false }, false),
     );
-    expect(items).toContain("general");
-    expect(items).not.toContain("ai");
+    for (const id of ["general", "channels", "macros", "slas", "workflows"]) {
+      expect(items).toContain(id);
+    }
+    for (const id of [
+      "ai",
+      "skills",
+      "guardrails",
+      "evals",
+      "releases",
+      "connectors",
+      "budget",
+    ]) {
+      expect(items).not.toContain(id);
+    }
   });
 
   it("hides Billing when the instance does not bill workspaces", () => {

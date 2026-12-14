@@ -11,6 +11,7 @@ import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 
 import type { Teammate } from "../../team-conversations/conversation-list";
+import { MacroPickerButton } from "../../settings-conversations-macros/macro-picker-button";
 import { ActionProblem } from "./action-problem";
 import { RecipientChipInput } from "./recipient-chip-input";
 
@@ -177,6 +178,14 @@ export function ConversationComposer(props: ConversationComposerProps) {
               />
             ) : null}
             <EmojiMenu disabled={!modes.length} onPick={insert} />
+            {team.permissions.update ? (
+              <MacroPickerButton
+                workspaceId={props.workspaceId}
+                conversationId={props.conversationId}
+                disabled={uploading || sending.isPending || !modes.length}
+                onInsertBody={insert}
+              />
+            ) : null}
             {emailDraft.hasMailbox &&
             effectiveMode === "reply" &&
             text.trim() ? (

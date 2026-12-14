@@ -6,6 +6,7 @@ import { DetailLayout } from "../../ui/inbox/detail-layout";
 import { PageFrame } from "../../ui/page-frame";
 
 import { ConversationListPane } from "../team-conversations/conversation-list-pane";
+import { ConversationAiPendingPanel } from "../team-pending-actions/conversation-ai-pending-panel";
 
 import { ConversationComposer } from "./parts/conversation-composer";
 import { ConversationHeader } from "./parts/conversation-header";
@@ -144,26 +145,32 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           </TeamStateView>
         </div>
         {data ? (
-          <ConversationComposer
-            key={conversationId}
-            workspaceId={workspaceId}
-            conversationId={conversationId}
-            customerName={customer}
-            isEmailChannel={data.channel === "email"}
-            mailboxId={data.mailboxId}
-            defaultTo={composerDefaultTo(data.visitorEmail)}
-            people={people}
-            viewers={viewers}
-            onReplyingChange={(isReplying) =>
-              setReplyingThreadId(isReplying ? conversationId : null)
-            }
-            restoredDraft={
-              restoredDraft?.conversationId === conversationId
-                ? restoredDraft
-                : null
-            }
-            onRestoredDraftConsumed={() => setRestoredDraft(null)}
-          />
+          <>
+            <ConversationAiPendingPanel
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+            />
+            <ConversationComposer
+              key={conversationId}
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+              customerName={customer}
+              isEmailChannel={data.channel === "email"}
+              mailboxId={data.mailboxId}
+              defaultTo={composerDefaultTo(data.visitorEmail)}
+              people={people}
+              viewers={viewers}
+              onReplyingChange={(isReplying) =>
+                setReplyingThreadId(isReplying ? conversationId : null)
+              }
+              restoredDraft={
+                restoredDraft?.conversationId === conversationId
+                  ? restoredDraft
+                  : null
+              }
+              onRestoredDraftConsumed={() => setRestoredDraft(null)}
+            />
+          </>
         ) : null}
       </DetailLayout>
       <SaveCurrentView
