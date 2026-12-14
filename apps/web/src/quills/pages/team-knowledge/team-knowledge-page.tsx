@@ -22,6 +22,7 @@ import { KnowledgeEmpty } from "./parts/knowledge-empty";
 import { KnowledgeList, type KnowledgeFilter } from "./parts/knowledge-list";
 import { KnowledgeRow } from "./parts/knowledge-row";
 import { KnowledgeView } from "./parts/knowledge-view";
+import { PublishArticleDialog } from "./parts/publish-article-dialog";
 
 export interface TeamKnowledgePageProps {
   workspaceId: string;
@@ -29,10 +30,14 @@ export interface TeamKnowledgePageProps {
   search: Record<string, unknown>;
 }
 
-/** "Teach the AI" (issue #275): answer, edit and approve or dismiss what the AI learned. */
-export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
+/** "Teach the AI" (issue #275) plus quick Help Center article publishing from setup. */
+export function TeamKnowledgePage({
+  workspaceId,
+  search,
+}: TeamKnowledgePageProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
+  const fromSetup = search.from === "setup";
   const [status, setStatus] = useState<KnowledgeFilter>("open");
   const [openId, setOpenId] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -44,10 +49,8 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
     { param: { workspaceId }, query: { status } },
     team.viewer,
   );
-  const detail = useGetKnowledgeSuggestion(
-    { param: { workspaceId, suggestionId: openId ?? "" } },
-    team.viewer,
-  );
+  const param = { workspaceId, suggestionId: openId ?? "" };
+  const detail = useGetKnowledgeSuggestion({ param }, team.viewer);
   const answer = useAnswerKnowledgeSuggestion(team.viewer);
   const update = useUpdateKnowledgeSuggestion(team.viewer);
   const approve = useApproveKnowledgeSuggestion(team.viewer);
@@ -60,7 +63,6 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
   const ordered = groups.flatMap((group) => group.items);
   const ids = ordered.map((item) => item.id);
   const open = items.find((item) => item.id === openId);
-  /** Opens a suggestion with a clean slate: the team audience, no old problem and no edits. */
   const select = (id: string | null, done = "") => {
     setOpenId(id);
     setMessage(done);
@@ -76,16 +78,14 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
     enabled: !open,
   });
   const busy = [answer, update, approve, dismiss].some((m) => m.isPending);
-  const param = { workspaceId, suggestionId: openId ?? "" };
-  /** Runs a change; `leave` opens the next suggestion because the decided one leaves this list. */
   const run = (work: () => Promise<unknown>, done: string, leave: boolean) => {
     const index = openId ? ids.indexOf(openId) : -1;
     setProblem(null);
     work().then(
-      () =>
-        leave
-          ? select(ids[index + 1] ?? ids[index - 1] ?? null, done)
-          : setMessage(done),
+      () => {
+        if (leave) select(ids[index + 1] ?? ids[index - 1] ?? null, done);
+        else setMessage(done);
+      },
       (error: PortalProblem) => setProblem(error),
     );
   };
@@ -117,7 +117,6 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
             busy,
             onAudienceChange: setAudience,
             onDraftChange: setEdits,
-            // The form shows its own problem.
             onAnswer: (text) =>
               answer
                 .mutateAsync({ param, json: { stepIndex, answer: text } })
@@ -141,12 +140,8 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
             busy,
             onApprove: () =>
               run(
-                // The text on screen, saved or not.
                 () =>
-                  approve.mutateAsync({
-                    param,
-                    json: { audience, ...edits },
-                  }),
+                  approve.mutateAsync({ param, json: { audience, ...edits } }),
                 t("knowledge.approvedMessage", {
                   title: edits?.title || title,
                 }),
@@ -168,6 +163,12 @@ export function TeamKnowledgePage({ workspaceId }: TeamKnowledgePageProps) {
             setCursor(null);
           }}
           message={message}
+          actions={
+            <PublishArticleDialog
+              workspaceId={workspaceId}
+              fromSetup={fromSetup}
+            />
+          }
         >
           <TeamStateView
             loading={list.isLoading}

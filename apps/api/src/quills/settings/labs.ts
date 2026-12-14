@@ -2,16 +2,16 @@ import { z } from "../../openapi";
 import { bool, defined, parseJson, settingsArea } from "./area";
 
 // Routes come from settingsArea, which declares them with ../framework/define-route.
-// Product modules (#307). Feedback is the portal home page, so it is always on.
-// Surveys and AI default to off so a solo founder starts with a lean workspace.
+// Product modules (#307, #198). Feedback is the portal home page, so it is always on.
+// Support modules default to on for new workspaces; surveys and AI remain off by default.
 
 const defaults = {
   roadmap: true,
   changelog: true,
-  helpCenter: false,
-  supportInbox: false,
-  supportTickets: false,
-  statusPage: false,
+  helpCenter: true,
+  supportInbox: true,
+  supportTickets: true,
+  statusPage: true,
   surveys: false,
   ai: false,
 };
@@ -25,21 +25,21 @@ const flags = z.object({
     example: true,
   }),
   helpCenter: z.boolean().openapi({
-    description: "Whether the help center is on. Default false.",
-    example: false,
+    description: "Whether the help center is on. Default true.",
+    example: true,
   }),
   supportInbox: z.boolean().openapi({
     description:
-      "Whether the support inbox (customer conversations) is on. Default false.",
-    example: false,
+      "Whether the support inbox (customer conversations) is on. Default true.",
+    example: true,
   }),
   supportTickets: z.boolean().openapi({
-    description: "Whether support tickets are on. Default false.",
-    example: false,
+    description: "Whether support tickets are on. Default true.",
+    example: true,
   }),
   statusPage: z.boolean().openapi({
-    description: "Whether the status page is on. Default false.",
-    example: false,
+    description: "Whether the status page is on. Default true.",
+    example: true,
   }),
   surveys: z.boolean().openapi({
     description: "Whether surveys are on. Default false.",

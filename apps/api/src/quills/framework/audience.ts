@@ -265,6 +265,31 @@ export function widgetEnabled(stored: string | null) {
   }
 }
 
+/**
+ * Stamps `settings.widgetInstalledFirstSeenAt` / `widgetInstalledLastSeenAt` once on first widget
+ * traffic. The `IS NULL` predicate makes concurrent initial requests zero-row no-ops after lock
+ * acquisition so the single workspace settings row sees no write amplification.
+ */
+export async function markWidgetFirstSeen(
+  db: Database,
+  settingsId: typeof settings.$inferSelect.id,
+  firstSeenAt: Date | null,
+) {
+  if (firstSeenAt) return;
+  await db
+    .update(settings)
+    .set({
+      widgetInstalledFirstSeenAt: sql`coalesce(${settings.widgetInstalledFirstSeenAt}, now())`,
+      widgetInstalledLastSeenAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(settings.id, settingsId),
+        isNull(settings.widgetInstalledFirstSeenAt),
+      ),
+    );
+}
+
 async function signInMode(db: Database) {
   const [row] = await db
     .select({ portalConfig: settings.portalConfig })

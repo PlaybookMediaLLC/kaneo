@@ -3302,7 +3302,12 @@
 				"open": "Відкрити",
 				"close": "Закрити"
 			},
-			"plugins": "Плагіни"
+			"plugins": "Плагіни",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Проєкти",

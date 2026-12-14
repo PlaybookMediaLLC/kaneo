@@ -32,6 +32,14 @@ export function useCreateSendingDomain(viewer: Viewer) {
             "listSendingDomains",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "getSetupState",
+          ),
+        }),
       ]);
     },
   });

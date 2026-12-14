@@ -223,3 +223,5 @@ export {
   createPrivacyAccessRequest,
   eraseCustomerData,
 } from "@/fetchers/quills/privacy";
+export { useCommandPaletteStore } from "@/store/command-palette-store";
+export { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";

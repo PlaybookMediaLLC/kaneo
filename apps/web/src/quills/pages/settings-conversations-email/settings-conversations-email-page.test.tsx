@@ -144,4 +144,52 @@ describe("SettingsConversationsEmailPage", () => {
     expect(api.calls("getQuillsEmailChannelConfig")).toHaveLength(0);
     expect(api.calls("listQuillsOffboardingMailboxes")).toHaveLength(0);
   });
+
+  it("enables inbound email on a fresh workspace from setup and scrolls to #inbound/#domains", async () => {
+    api = mockApi();
+    api.reply(getEmailChannelStatusFixture.ok({ inboundConfigured: false }));
+    api.reply(
+      getEmailChannelConfigFixture.ok({
+        inboundRoute: null,
+        sendingAddresses: [],
+        domains: [],
+      }),
+    );
+    api.reply(listRecentEmailLogFixture.ok());
+    api.reply(listMailboxesFixture.ok());
+    api.reply(listOffboardingMailboxesFixture.ok());
+    api.reply(
+      setInboundForwardingFixture.ok({ address: "support@inbox.test" }),
+    );
+    api.reply(
+      getEmailChannelConfigFixture.ok({
+        inboundRoute: setInboundForwardingFixture.ok({
+          address: "support@inbox.test",
+        }),
+        sendingAddresses: [],
+        domains: [],
+      }),
+    );
+
+    window.location.hash = "#inbound";
+    try {
+      const view = renderPage(SettingsConversationsEmailPage, meta, {
+        search: { from: "setup" },
+      });
+      const enableBtn = await view.findByRole("button", {
+        name: "Enable inbound email",
+      });
+      fireEvent.click(enableBtn);
+      await waitFor(() =>
+        expect(api.calls("setQuillsInboundTrust")).toHaveLength(1),
+      );
+      expect(await api.calls("setQuillsInboundTrust")[0]!.json()).toEqual({
+        inboundTrust: "strict",
+      });
+      expect(document.getElementById("inbound")).not.toBeNull();
+      expect(document.getElementById("domains")).not.toBeNull();
+    } finally {
+      window.location.hash = "";
+    }
+  });
 });

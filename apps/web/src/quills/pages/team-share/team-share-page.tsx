@@ -1,4 +1,5 @@
 import { resolveApiBaseUrl } from "@kaneo/libs";
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetPortalSettings } from "../../hooks/team/use-get-portal-settings";
@@ -36,10 +37,12 @@ const label = (text: string): ReactNode => (
  * Ways to share the portal (settings spec A5). The custom domain and the portal navigation
  * need manage_settings; without it the page uses the portal path and every enabled module.
  */
-export function TeamSharePage({ workspaceId }: TeamSharePageProps) {
+export function TeamSharePage({ workspaceId, search }: TeamSharePageProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
+  const routerHash = useLocation({ select: (l) => l.hash });
   const manage = team.permissions.manageSettings;
+  const fromSetup = search.from === "setup";
   const settings = useListSettings({ param: { workspaceId } }, team.viewer);
   // An empty workspace ID keeps a read off that the caller may not make.
   const managed = { param: { workspaceId: manage ? workspaceId : "" } };
@@ -54,18 +57,18 @@ export function TeamSharePage({ workspaceId }: TeamSharePageProps) {
   const hasData = Boolean(data);
   const name = data?.name ?? "";
   const scrolledRef = useRef<string | null>(null);
+  const hashTarget = (routerHash || window.location.hash).replace(/^#/, "");
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash !== "#widget-embed") {
+    if (hashTarget !== "widget-embed") {
       scrolledRef.current = null;
       return;
     }
     if (!hasData) return;
-    const key = `${workspaceId}:${hash}`;
+    const key = `${workspaceId}:${hashTarget}`;
     if (scrolledRef.current === key) return;
     scrolledRef.current = key;
     document.getElementById("widget-embed")?.scrollIntoView?.();
-  }, [hasData, workspaceId]);
+  }, [hasData, workspaceId, hashTarget]);
   return (
     <PageFrame titleKey="team-share.title" variant="app" landmark={false}>
       <SettingsPage
@@ -130,7 +133,7 @@ export function TeamSharePage({ workspaceId }: TeamSharePageProps) {
               >
                 <ReadyMessages workspace={name} url={url} />
               </SettingsSection>
-              <div id="widget-embed">
+              <div id="widget-embed" className="scroll-mt-4">
                 <SettingsSection
                   title={label(t("team-share.widget.title"))}
                   description={t("team-share.widget.text")}
@@ -140,6 +143,7 @@ export function TeamSharePage({ workspaceId }: TeamSharePageProps) {
                     slug={data.slug || workspaceId}
                     apiBase={new URL(api, origin).href.replace(/\/+$/, "")}
                     canMintCode={manage}
+                    fromSetup={fromSetup}
                   />
                 </SettingsSection>
               </div>

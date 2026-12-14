@@ -65,7 +65,8 @@
 		"members": "Members",
 		"roadmap": "Roadmap",
 		"settings": "Settings",
-		"share": "Share"
+		"share": "Share",
+		"status": "Status"
 	},
 	"navigation": "Teammate app",
 	"newRequest": "New request",
@@ -105,6 +106,43 @@
 		"conversations": "Conversations",
 		"requests": "Requests",
 		"workspace": "Workspace"
+	},
+	"setup": {
+		"actions": "Checklist actions",
+		"article": {
+			"articleTitle": "Title",
+			"content": "Content",
+			"contentPlaceholder": "Write a short guide your customers can search in the Help Center...",
+			"description": "Create and publish a customer-facing article in your Help Center.",
+			"publish": "Publish article",
+			"title": "Publish your first help article",
+			"titlePlaceholder": "Getting started",
+			"trigger": "Write help article"
+		},
+		"dismiss": "Dismiss",
+		"inbound": {
+			"enable": "Enable inbound email",
+			"enableFailed": "Could not enable inbound email.",
+			"enabling": "Enabling..."
+		},
+		"progress": "{{done}}/{{total}}",
+		"stepDone": "Done",
+		"stepPending": "Not done",
+		"steps": {
+			"commandMenu": "Press ⌘K to open the command menu",
+			"firstArticle": "Publish your first help article",
+			"inboundEmail": "Connect inbound email",
+			"sendingDomain": "Verify a sending domain",
+			"widget": "Install the widget"
+		},
+		"title": "Set up your support desk",
+		"toasts": {
+			"articlePublished": "Help article published",
+			"domainAdded": "Sending domain added — verification in progress",
+			"domainCheckQueued": "Verification check queued",
+			"emailConnected": "Email connected",
+			"widgetConfigured": "Widget configured — waiting for first visitor"
+		}
 	},
 	"support": "Support",
 	"switcher": "Workspaces",

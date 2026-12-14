@@ -3195,7 +3195,12 @@
 				"open": "打开",
 				"close": "关闭"
 			},
-			"plugins": "插件"
+			"plugins": "插件",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "项目",

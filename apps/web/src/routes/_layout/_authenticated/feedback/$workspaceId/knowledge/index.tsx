@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { TeamKnowledgePage } from "@/quills/pages/team-knowledge/team-knowledge-page";
-const searchSchema = z.object({});
+const searchSchema = z.object({ from: z.enum(["setup"]).optional() });
 export const Route = createFileRoute(
   "/_layout/_authenticated/feedback/$workspaceId/knowledge/",
 )({ validateSearch: searchSchema, component: RouteComponent });

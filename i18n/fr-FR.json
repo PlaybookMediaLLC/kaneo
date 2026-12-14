@@ -3250,7 +3250,12 @@
 				"open": "Ouvrir",
 				"close": "Fermer"
 			},
-			"plugins": "Extensions"
+			"plugins": "Extensions",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Projets",

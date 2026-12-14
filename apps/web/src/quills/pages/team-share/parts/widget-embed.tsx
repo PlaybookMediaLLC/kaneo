@@ -22,6 +22,7 @@ export interface WidgetEmbedProps {
   apiBase: string;
   /** The install code needs manage_settings. */
   canMintCode: boolean;
+  fromSetup?: boolean;
 }
 
 /** Multi-platform widget & support agent embed snippets, install code and docs link. */
@@ -30,6 +31,7 @@ export function WidgetEmbed({
   slug,
   apiBase,
   canMintCode,
+  fromSetup = false,
 }: WidgetEmbedProps) {
   const { t } = useTranslation("quills");
   const [platform, setPlatform] = useState<EmbedPlatformId>("html");
@@ -68,6 +70,7 @@ export function WidgetEmbed({
         workspaceId={workspaceId}
         apiBase={apiBase}
         canManage={canMintCode}
+        fromSetup={fromSetup}
       />
       <PlatformTabList
         items={tabItems}

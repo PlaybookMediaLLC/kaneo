@@ -87991,22 +87991,22 @@
                         "helpCenter": {
                           "type": "boolean",
                           "description": "Whether the help center is on",
-                          "example": false
+                          "example": true
                         },
                         "supportInbox": {
                           "type": "boolean",
                           "description": "Whether the support inbox (conversations) is on",
-                          "example": false
+                          "example": true
                         },
                         "supportTickets": {
                           "type": "boolean",
                           "description": "Whether support tickets are on",
-                          "example": false
+                          "example": true
                         },
                         "statusPage": {
                           "type": "boolean",
                           "description": "Whether the status page is on",
-                          "example": false
+                          "example": true
                         },
                         "surveys": {
                           "type": "boolean",
@@ -93900,23 +93900,23 @@
                     },
                     "helpCenter": {
                       "type": "boolean",
-                      "description": "Whether the help center is on. Default false.",
-                      "example": false
+                      "description": "Whether the help center is on. Default true.",
+                      "example": true
                     },
                     "supportInbox": {
                       "type": "boolean",
-                      "description": "Whether the support inbox (customer conversations) is on. Default false.",
-                      "example": false
+                      "description": "Whether the support inbox (customer conversations) is on. Default true.",
+                      "example": true
                     },
                     "supportTickets": {
                       "type": "boolean",
-                      "description": "Whether support tickets are on. Default false.",
-                      "example": false
+                      "description": "Whether support tickets are on. Default true.",
+                      "example": true
                     },
                     "statusPage": {
                       "type": "boolean",
-                      "description": "Whether the status page is on. Default false.",
-                      "example": false
+                      "description": "Whether the status page is on. Default true.",
+                      "example": true
                     },
                     "surveys": {
                       "type": "boolean",
@@ -94014,23 +94014,23 @@
                   },
                   "helpCenter": {
                     "type": "boolean",
-                    "description": "Whether the help center is on. Default false.",
-                    "example": false
+                    "description": "Whether the help center is on. Default true.",
+                    "example": true
                   },
                   "supportInbox": {
                     "type": "boolean",
-                    "description": "Whether the support inbox (customer conversations) is on. Default false.",
-                    "example": false
+                    "description": "Whether the support inbox (customer conversations) is on. Default true.",
+                    "example": true
                   },
                   "supportTickets": {
                     "type": "boolean",
-                    "description": "Whether support tickets are on. Default false.",
-                    "example": false
+                    "description": "Whether support tickets are on. Default true.",
+                    "example": true
                   },
                   "statusPage": {
                     "type": "boolean",
-                    "description": "Whether the status page is on. Default false.",
-                    "example": false
+                    "description": "Whether the status page is on. Default true.",
+                    "example": true
                   },
                   "surveys": {
                     "type": "boolean",
@@ -94067,23 +94067,23 @@
                     },
                     "helpCenter": {
                       "type": "boolean",
-                      "description": "Whether the help center is on. Default false.",
-                      "example": false
+                      "description": "Whether the help center is on. Default true.",
+                      "example": true
                     },
                     "supportInbox": {
                       "type": "boolean",
-                      "description": "Whether the support inbox (customer conversations) is on. Default false.",
-                      "example": false
+                      "description": "Whether the support inbox (customer conversations) is on. Default true.",
+                      "example": true
                     },
                     "supportTickets": {
                       "type": "boolean",
-                      "description": "Whether support tickets are on. Default false.",
-                      "example": false
+                      "description": "Whether support tickets are on. Default true.",
+                      "example": true
                     },
                     "statusPage": {
                       "type": "boolean",
-                      "description": "Whether the status page is on. Default false.",
-                      "example": false
+                      "description": "Whether the status page is on. Default true.",
+                      "example": true
                     },
                     "surveys": {
                       "type": "boolean",
@@ -94245,12 +94245,12 @@
                         "supportTickets": {
                           "type": "boolean",
                           "description": "Whether support tickets are on",
-                          "example": false
+                          "example": true
                         },
                         "statusPage": {
                           "type": "boolean",
                           "description": "Whether the status page is on",
-                          "example": false
+                          "example": true
                         },
                         "surveys": {
                           "type": "boolean",
@@ -94317,8 +94317,8 @@
         "tags": [
           "Settings and domains"
         ],
-        "summary": "Get the onboarding checklist state and active preset",
-        "description": "Returns the onboarding checklist progress, the last applied preset and the module switches. Requires the `read` permission.",
+        "summary": "Get the onboarding checklist state, readiness flags and active preset",
+        "description": "Returns the onboarding checklist progress, the last applied preset, the module switches, and live derived support-desk readiness booleans. Requires the `read` permission.",
         "parameters": [
           {
             "schema": {
@@ -94336,7 +94336,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Workspace setup state and active module flags",
+            "description": "Workspace setup state, active module flags, and derived support-desk readiness",
             "content": {
               "application/json": {
                 "schema": {
@@ -94405,12 +94405,12 @@
                         "supportTickets": {
                           "type": "boolean",
                           "description": "Whether support tickets are on",
-                          "example": false
+                          "example": true
                         },
                         "statusPage": {
                           "type": "boolean",
                           "description": "Whether the status page is on",
-                          "example": false
+                          "example": true
                         },
                         "surveys": {
                           "type": "boolean",
@@ -94435,13 +94435,46 @@
                         "ai"
                       ],
                       "description": "The product modules and whether each is on"
+                    },
+                    "readiness": {
+                      "type": "object",
+                      "properties": {
+                        "inboundEmailConnected": {
+                          "type": "boolean",
+                          "description": "Whether the workspace's default team has an active inbound email route.",
+                          "example": false
+                        },
+                        "sendingDomainVerified": {
+                          "type": "boolean",
+                          "description": "Whether the workspace has at least one verified custom email sending domain.",
+                          "example": false
+                        },
+                        "widgetInstalled": {
+                          "type": "boolean",
+                          "description": "Whether the widget has recorded a first visitor identify, session, or page view.",
+                          "example": false
+                        },
+                        "firstArticlePublished": {
+                          "type": "boolean",
+                          "description": "Whether the workspace has at least one live published help-center article.",
+                          "example": false
+                        }
+                      },
+                      "required": [
+                        "inboundEmailConnected",
+                        "sendingDomainVerified",
+                        "widgetInstalled",
+                        "firstArticlePublished"
+                      ],
+                      "description": "Derived support-desk setup readiness flags from live workspace configuration."
                     }
                   },
                   "required": [
                     "preset",
                     "completedSteps",
                     "dismissed",
-                    "modules"
+                    "modules",
+                    "readiness"
                   ]
                 }
               }
