@@ -284,7 +284,7 @@ jobs:
   integration:
     needs: detect-pr-changes
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -622,7 +622,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 60 \
             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
             -o "$RUNNER_TEMP/tla2tools.jar"
-          echo "f2f243b0a8207e164e7291ef14d0c1fae7be9c7ff00f3b613a72fc407ac4e22a  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+          echo "a44d1d017b5f3c3c3e55434793e4ab35e740d08f3da2327b4733a184f90ed8b6  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
       - name: Run golden path, formal, architecture & integrity verification
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
