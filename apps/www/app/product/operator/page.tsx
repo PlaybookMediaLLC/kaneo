@@ -48,19 +48,22 @@ export default function ProductOperatorPage() {
                 kind: "kb_article",
                 title: "Help Center & Knowledge Diffs",
                 body: "Propose targeted additions or clarifications to Help Center articles when recurring questions or zero-result searches spike.",
-                endpoint: "POST /assistant/operator/proposals/{id}/apply",
+                endpoint:
+                  "POST /assistant/operator/proposals/{proposalId}/apply",
               },
               {
                 kind: "agent_skill",
                 title: "Procedure / Skill Updates",
                 body: "Refine `whenToUse` triggers, procedural steps, or scoped `allowedTools` when handoff clusters reveal missing runbook branches.",
-                endpoint: "POST /assistant/operator/proposals/{id}/apply",
+                endpoint:
+                  "POST /assistant/operator/proposals/{proposalId}/apply",
               },
               {
                 kind: "assistant_guidance",
                 title: "Guidance Rule Adjustments",
                 body: "Propose ordered tone, policy, or escalation wording updates — never modifying live production behavior until a teammate approves.",
-                endpoint: "POST /assistant/operator/proposals/{id}/reject",
+                endpoint:
+                  "POST /assistant/operator/proposals/{proposalId}/reject",
               },
             ].map((item) => (
               <FrameMarked key={item.kind} tone="surface" className="p-6">
@@ -73,7 +76,7 @@ export default function ProductOperatorPage() {
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {item.body}
                 </p>
-                <p className="mt-4 border-t border-border pt-3 font-mono text-[11px] text-muted-foreground">
+                <p className="mt-4 break-all border-t border-border pt-3 font-mono text-[11px] text-muted-foreground">
                   {item.endpoint}
                 </p>
               </FrameMarked>

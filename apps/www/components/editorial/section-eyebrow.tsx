@@ -14,7 +14,7 @@ export function SectionEyebrow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 border-t border-border pt-4",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-4",
         className,
       )}
     >

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { FinCostSlider } from "@/components/comparisons/fin-cost-slider";
 import { ComparisonPage } from "@/components/landing/comparison-page";
 import {
   RedirectPage,
@@ -73,5 +74,10 @@ export default async function Page({ params }: { params: Promise<Params> }) {
   const data = lookup(slug);
   if (!data) notFound();
 
-  return <ComparisonPage data={data} />;
+  return (
+    <ComparisonPage
+      data={data}
+      afterTable={data.slug === "fin" ? <FinCostSlider /> : undefined}
+    />
+  );
 }

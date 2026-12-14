@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type FrameTone = "default" | "surface" | "signal";
@@ -19,14 +19,17 @@ export function FrameMarked({
   children,
   tone = "default",
   className,
-}: {
+  ...props
+}: ComponentPropsWithoutRef<"div"> & {
   children: ReactNode;
   tone?: FrameTone;
-  className?: string;
 }) {
   const tick = cn("pointer-events-none absolute size-1.5", tickClasses[tone]);
   return (
-    <div className={cn("relative border", toneClasses[tone], className)}>
+    <div
+      {...props}
+      className={cn("relative min-w-0 border", toneClasses[tone], className)}
+    >
       <span aria-hidden="true" className={cn(tick, "-top-[3px] -left-[3px]")} />
       <span
         aria-hidden="true"

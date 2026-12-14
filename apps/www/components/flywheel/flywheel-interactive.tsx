@@ -106,7 +106,7 @@ export function FlywheelStageExplorer({ stages }: { stages: FlywheelStage[] }) {
           aria-labelledby={`flywheel-tab-${current.id}`}
           className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start"
         >
-          <div>
+          <div className="min-w-0">
             <p className="eyebrow-mono inline-flex items-center gap-2 text-foreground">
               <span
                 aria-hidden="true"
@@ -144,7 +144,7 @@ export function FlywheelStageExplorer({ stages }: { stages: FlywheelStage[] }) {
             </div>
           </div>
 
-          <div className="border border-border bg-background p-5">
+          <div className="min-w-0 border border-border bg-background p-5">
             <p className="eyebrow-mono text-foreground">SHIPPED GUARANTEES</p>
             <ul className="mt-4 space-y-3">
               {current.highlights.map((item) => (
@@ -230,7 +230,7 @@ export function ProcedureUseCaseTabs({
           aria-labelledby={`procedure-tab-${current.id}`}
           className="grid gap-8 lg:grid-cols-2"
         >
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <div>
               <p className="eyebrow-mono text-foreground">
                 {current.label.toUpperCase()} PROCEDURE
@@ -256,7 +256,7 @@ export function ProcedureUseCaseTabs({
               <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                 instructions (first 2,000 chars injected)
               </p>
-              <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-foreground">
+              <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground">
                 {current.instructions}
               </pre>
             </div>
@@ -281,14 +281,14 @@ export function ProcedureUseCaseTabs({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between border border-border bg-background">
-            <div>
-              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <span className="eyebrow-mono inline-flex items-center gap-1.5 text-foreground">
+          <div className="flex min-w-0 flex-col justify-between border border-border bg-background">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+                <span className="eyebrow-mono inline-flex shrink-0 items-center gap-1.5 text-foreground">
                   <Terminal className="size-3.5" aria-hidden="true" />
                   EXECUTION TRACE
                 </span>
-                <span className="truncate font-mono text-[11px] text-muted-foreground">
+                <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
                   {current.mcpExample}
                 </span>
               </div>
@@ -298,7 +298,7 @@ export function ProcedureUseCaseTabs({
                     <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                       {step.actor}
                     </span>
-                    <p className="mt-1 text-sm leading-relaxed text-foreground">
+                    <p className="mt-1 break-words text-sm leading-relaxed text-foreground">
                       {step.line}
                     </p>
                   </div>

@@ -13,7 +13,7 @@ export const helpScout: Comparison = {
   subheading:
     "Help Scout is a shared inbox with Docs sites and an AI agent, Envoy, billed per resolution. Kaneo gives you a shared inbox, help center and AI assistant with no per-resolution fee, plus feedback boards, a changelog and a status page.",
   verdict:
-    "Kaneo is a good Help Scout alternative for teams that want an email-first inbox plus feedback, roadmap and status in one place. Every Kaneo plan has the inbox, help center, AI assistant, feedback tools and status page, from $10 a month ($8 billed yearly). Help Scout has a free plan for up to 5 users and messaging channels Kaneo does not have.",
+    "Kaneo is a good Help Scout alternative for teams that want an omnichannel inbox (email, chat, Voice AI, WhatsApp, Instagram DM, Messenger, Discord, SMS) plus feedback, roadmap, Help Center authoring, and status page incident management in one place. Every Kaneo plan has the inbox, help center, AI assistant, feedback tools and status page, from $10 a month ($8 billed yearly), with visual DAG workflows, macros, and SLA policies in the Admin UI and REST API. Help Scout has a free plan for up to 5 users if you only need a lightweight shared inbox.",
   facts: {
     hosting:
       "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Help Scout is cloud only",
@@ -47,9 +47,9 @@ export const helpScout: Comparison = {
       them: "1 to 5 Docs sites by plan",
     },
     {
-      feature: "WhatsApp, Instagram, Messenger",
-      kaneo: false,
-      them: "Standard and up",
+      feature: "WhatsApp, Instagram, Messenger & Voice AI",
+      kaneo: "Included (plus Discord, SMS & Voice AI)",
+      them: "Standard and up (social only)",
     },
     {
       feature: "Feedback boards, roadmap, changelog",
@@ -61,7 +61,7 @@ export const helpScout: Comparison = {
   reasons: [
     {
       title: "No per-resolution AI bill",
-      body: "Envoy costs $0.75 per resolution once the free period for new accounts ends. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI or Anthropic key are unlimited.",
+      body: "Envoy costs $0.75 per resolution once the free period for new accounts ends. Kaneo charges no per-resolution fee. Every plan includes 1,000 to 20,000 AI replies a month, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited.",
     },
     {
       title: "A flat price, not per user",
@@ -73,7 +73,7 @@ export const helpScout: Comparison = {
     },
   ],
   honestNote:
-    "Help Scout's inbox is polished, it has a free plan for up to 5 users, and it supports WhatsApp, Instagram and Messenger from the Standard plan. Kaneo has none of those messaging channels, and its macros, SLA policies and automations are configured through the REST API. If you only need a shared inbox and docs, Help Scout is a good choice.",
+    "Help Scout's inbox has over a decade of email-first polish and includes a free plan for up to 5 users and 1 Docs site. Kaneo ships WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, Voice AI, visual DAG workflows, macros, SLA policies, Live QA Monitors, Staged Releases, and Conversational Operator across both the Admin UI and REST API, plus feedback boards, roadmap, changelog, and status page. If you specifically want a free tier for a small email-only inbox, Help Scout is a good choice.",
   faq: [
     {
       question: "What does Kaneo add on top of a shared inbox?",
@@ -83,7 +83,7 @@ export const helpScout: Comparison = {
     {
       question: "How does Help Scout's AI pricing work?",
       answer:
-        "Envoy, Help Scout's AI agent, is an add-on at $0.75 per resolution, with three months of free resolutions for new accounts and an optional monthly spending cap. Kaneo's assistant has no per-resolution fee. Plans include 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI or Anthropic key are not counted.",
+        "Envoy, Help Scout's AI agent, is an add-on at $0.75 per resolution, with three months of free resolutions for new accounts and an optional monthly spending cap. Kaneo's assistant has no per-resolution fee. Plans include 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI, Anthropic or OpenRouter key are not counted.",
     },
     {
       question: "Does Kaneo have a free plan like Help Scout?",
@@ -97,7 +97,7 @@ export const helpScout: Comparison = {
     },
   ],
   related: ["front", "zendesk", "crisp", "intercom"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     { label: "Help Scout pricing", href: "https://www.helpscout.com/pricing/" },
     { label: "Kaneo pricing", href: "/pricing" },

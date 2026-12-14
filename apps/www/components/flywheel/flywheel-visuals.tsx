@@ -29,7 +29,7 @@ function VisualHeader({
   accent?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-5 py-3">
       <span className="eyebrow-mono inline-flex items-center gap-2 text-foreground">
         <span
           aria-hidden="true"
@@ -184,7 +184,7 @@ export function TestingVisual() {
     },
     {
       id: "staged_release_digest_eval",
-      category: "POST /assistant/releases/{id}/eval",
+      category: "POST /assistant/releases/{releaseId}/eval",
       status: "VERIFIED",
     },
     {
@@ -194,7 +194,7 @@ export function TestingVisual() {
     },
     {
       id: "instant_rollback_ready",
-      category: "POST /assistant/releases/{id}/rollback",
+      category: "POST /assistant/releases/{releaseId}/rollback",
       status: "1-CLICK",
     },
   ];
@@ -213,7 +213,7 @@ export function TestingVisual() {
           >
             <div className="min-w-0">
               <p className="truncate text-foreground">{item.id}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 break-all text-[11px] text-muted-foreground">
                 {item.category}
               </p>
             </div>
@@ -364,7 +364,7 @@ export function ProceduresVisual() {
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <KeyRound className="size-3.5 text-foreground" aria-hidden="true" />
             Policy: ask (single-use approval token)
@@ -474,10 +474,10 @@ export function ServiceVisual() {
             return (
               <div
                 key={item.kind}
-                className="border border-border bg-background p-2.5"
+                className="min-w-0 border border-border bg-background p-2.5"
               >
                 <Icon className="size-3.5 text-foreground" aria-hidden="true" />
-                <p className="mt-1.5 font-medium text-foreground">
+                <p className="mt-1.5 break-words font-medium text-foreground">
                   {item.kind}
                 </p>
                 <p className="mt-0.5 font-sans text-[11px] text-muted-foreground">

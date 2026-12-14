@@ -145,8 +145,8 @@ export const comparison: Group[] = [
         values: ["$10 per 1,000", "$10 per 1,000", "$10 per 1,000", "Custom"],
       },
       {
-        feature: "Bring your own OpenAI or Anthropic key",
-        note: "Replies on your key are unlimited and not counted",
+        feature: "Bring your own OpenAI, Anthropic, or OpenRouter key",
+        note: "Configure in Admin UI or REST API — replies on your key are unlimited and not counted",
         values: all,
       },
       {
@@ -184,17 +184,17 @@ export const comparison: Group[] = [
       { feature: "Spam and IP blocking", values: all },
       {
         feature: "Macros",
-        note: "Set up through the REST API",
+        note: "Admin UI and REST API",
         values: businessUp,
       },
       {
         feature: "SLA policies",
-        note: "Set up through the REST API",
+        note: "Admin UI and REST API",
         values: businessUp,
       },
       {
         feature: "Automation workflows",
-        note: "Set up through the REST API",
+        note: "Visual DAG builder in Admin UI and REST API",
         values: businessUp,
       },
     ],
@@ -385,7 +385,7 @@ export const addOns = [
     name: "Your own model key",
     price: "$0",
     unit: "on every plan",
-    body: "Connect your OpenAI or Anthropic key and replies on it are unlimited and uncounted.",
+    body: "Connect your OpenAI, Anthropic, or OpenRouter key in the Admin UI or API and replies on it are unlimited and uncounted.",
   },
 ];
 
@@ -398,7 +398,7 @@ export const faq = [
   {
     question: "What counts as an AI reply?",
     answer:
-      "Each answer the assistant sends in the messenger widget, and each copilot draft or summary it writes for your team, uses one AI reply. Replies made with your own OpenAI or Anthropic key are not counted.",
+      "Each answer the assistant sends in customer channels, and each copilot draft or summary it writes for your team, uses one AI reply. Replies made with your own OpenAI, Anthropic, or OpenRouter key are not counted.",
   },
   {
     question: "What happens when I use all my AI replies?",

@@ -1,7 +1,7 @@
 export type SiteTheme = "light" | "dark" | "system";
 export type ResolvedSiteTheme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "kaneo-site-theme";
+export const THEME_STORAGE_KEY = "albus-site-theme";
 export const THEME_CHANGE_EVENT = "site-theme-change";
 
 export function getStoredTheme(): SiteTheme {

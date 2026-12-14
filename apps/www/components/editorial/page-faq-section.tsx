@@ -44,7 +44,7 @@ export function PageFaqSection({
       {includeJsonLd && <JsonLd data={faqLd} />}
       <div className="container-site">
         <div className="grid gap-10 md:grid-cols-[0.42fr_1fr] md:gap-16">
-          <div className="md:sticky md:top-24 md:self-start">
+          <div className="min-w-0 md:sticky md:top-24 md:self-start">
             <h2 id={id} className="text-display-sm md:text-display-md">
               {title}
             </h2>
@@ -54,7 +54,7 @@ export function PageFaqSection({
               </p>
             )}
           </div>
-          <div className="divide-y divide-border border-y border-border">
+          <div className="min-w-0 divide-y divide-border border-y border-border">
             {items.map((item, idx) => (
               <details
                 key={item.question}
@@ -70,7 +70,7 @@ export function PageFaqSection({
                     +
                   </span>
                 </summary>
-                <p className="mt-3.5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+                <p className="mt-3.5 max-w-2xl break-words text-[15px] leading-relaxed text-muted-foreground">
                   {item.answer}
                 </p>
               </details>

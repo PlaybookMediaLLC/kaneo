@@ -72,7 +72,7 @@ export default function FeaturesPage() {
                 </ul>
               </section>
             ))}
-            {/* Endpoints without a screen yet, listed once instead of under every group. */}
+            {/* Programmatic and API-first endpoints, listed once instead of under every group. */}
             <section
               id="developers"
               className="py-10"
@@ -91,8 +91,11 @@ export default function FeaturesPage() {
                 </a>
               </div>
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-                The REST API, webhooks and the MCP server reach everything in
-                the app, plus these, which you set up through the API today.
+                Every shipped Admin UI workflow — including macros, SLA
+                policies, DAG workflows, guardrails, action approvals, BYOK
+                budgets, Help Center authoring, and status incidents — is also
+                accessible through the REST API, webhooks, and MCP server,
+                alongside these programmatic endpoints.
               </p>
               <ul className="mt-6 flex flex-wrap gap-2">
                 {[

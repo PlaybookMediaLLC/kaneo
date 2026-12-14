@@ -177,7 +177,7 @@ export function AgentPromptBox({ className }: { className?: string }) {
       >
         <p className="mt-4 text-xs text-muted-foreground">{selected.hint}</p>
 
-        <div className="mt-3 border border-border bg-ink-950 p-4 font-mono text-[13px] leading-relaxed text-paper-100 md:p-5">
+        <div className="mt-3 max-w-full overflow-x-auto border border-border bg-ink-950 p-4 font-mono text-[13px] leading-relaxed break-words [overflow-wrap:anywhere] text-paper-100 md:p-5">
           <span className="mr-2 select-none text-signal" aria-hidden="true">
             &gt;
           </span>

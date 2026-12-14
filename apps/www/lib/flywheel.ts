@@ -577,8 +577,8 @@ export const CUSTOMER_AGENT_PAGE = {
           title:
             "Deterministic routing with 10 triggers, 14 operators, 7 actions",
           description:
-            "Build branching automation graphs on conversation, message, and link events to assign teams, tag threads, adjust priority, snooze, close, or reopen automatically.",
-          surface: "REST API",
+            "Build branching automation graphs on conversation, message, and link events in the Admin UI or REST API to assign teams, tag threads, adjust priority, snooze, close, or reopen automatically.",
+          surface: "UI + REST API",
           details: [
             "Nested all/any condition groups across conversation & link fields",
             "Supports custom conversation attributes (conversation.attr.*)",
@@ -590,8 +590,8 @@ export const CUSTOMER_AGENT_PAGE = {
           eyebrow: "MULTI-MODEL & BYOK ENGINE",
           title: "Role-based model routing, BYOK keys, and hard spend caps",
           description:
-            "Route lightweight triage to fast models and complex procedures to deep models. Use included plan replies or add your own OpenAI, Anthropic, or OpenRouter key for unlimited uncounted replies.",
-          surface: "REST API",
+            "Route lightweight triage to fast models and complex procedures to deep models. Use included plan replies or add your own OpenAI, Anthropic, or OpenRouter key via the Admin UI or REST API for unlimited uncounted replies.",
+          surface: "UI + REST API",
           details: [
             "Encrypted provider key storage via PUT /assistant/provider-keys",
             "Daily/monthly USD caps + monthly token caps with advisory locks",
@@ -619,13 +619,13 @@ export const CUSTOMER_AGENT_PAGE = {
     {
       question: "How does pricing work if we bring our own AI provider key?",
       answer:
-        "Every paid plan includes managed AI replies (1,000 on Starter, 5,000 on Growth, 20,000 on Business, custom on Enterprise) with extra packs at $10 per 1,000. If you configure your own OpenAI, Anthropic, or OpenRouter API key via PUT /assistant/provider-keys, replies on your key are unlimited and uncounted, and you can still enforce workspace daily/monthly USD spend caps.",
+        "Every paid plan includes managed AI replies (1,000 on Starter, 5,000 on Growth, 20,000 on Business, custom on Enterprise) with extra packs at $10 per 1,000. If you configure your own OpenAI, Anthropic, or OpenRouter API key in the Teammate Admin UI or via PUT /assistant/provider-keys, replies on your key are unlimited and uncounted, and you can still enforce workspace daily/monthly USD spend caps.",
     },
     {
       question:
-        "Which AI capabilities have web UI screens today vs. REST API configuration?",
+        "Which AI capabilities have web UI screens vs. REST API configuration?",
       answer:
-        "The shared inbox, tickets, triage queue, Team Knowledge snippets & Teach review queue, Autopilot feedback signals, feedback boards, roadmap, changelog, and core AI settings live in the web UI. Advanced AI controls — including Skills/Procedures, Guidance Rules, Decline Topics, Eval Runs, Remote MCP Connectors, Pending Action Approvals, DAG Workflows, BYOK keys, and Spend Budgets — are live and tested through the documented REST API today.",
+        "Every core and advanced AI workflow ships across both the Teammate Admin UI and documented REST API — including Skills/Procedures, Guidance Rules, Decline Topics, Eval Runs, Live QA Monitors, Staged Releases, Conversational Operator, Remote MCP Connectors, Pending Action Approvals, DAG Workflows, BYOK keys, and Spend Budgets, alongside the shared inbox, tickets, Team Knowledge, Autopilot, feedback boards, roadmap, Help Center authoring, Status Page incidents, and changelog.",
     },
   ] satisfies PageFaqItem[],
 };
@@ -759,7 +759,7 @@ export const CAPABILITIES_PAGE = {
           surface: "UI + REST API",
           details: [
             "Custom weighted criteria + hard critical-fail override rules",
-            "1-click POST /assistant/qa/evaluations/{id}/add-to-eval promotion",
+            "1-click POST /assistant/qa/evaluations/{evaluationId}/add-to-eval promotion",
           ],
           href: "/product/testing",
           linkLabel: "Explore QA Scorecards",
@@ -772,9 +772,9 @@ export const CAPABILITIES_PAGE = {
           surface: "UI + REST API",
           details: [
             "Gradual canary exposure at 10% and 50% before 100% live",
-            "Instant 1-click rollback via POST /assistant/releases/{id}/rollback",
+            "Instant 1-click rollback via POST /assistant/releases/{releaseId}/rollback",
           ],
-          endpoint: "POST /assistant/releases/{id}/promote",
+          endpoint: "POST /assistant/releases/{releaseId}/promote",
         },
       ],
     },
@@ -862,7 +862,7 @@ export const CAPABILITIES_PAGE = {
             "Explicit human-in-the-loop apply and reject endpoints & UI",
             "Pairs cleanly with Staged Releases for canary verification",
           ],
-          endpoint: "POST /assistant/operator/proposals/{id}/apply",
+          endpoint: "POST /assistant/operator/proposals/{proposalId}/apply",
         },
         {
           eyebrow: "ANALYTICS, TEACH & BUDGETS",
@@ -971,7 +971,7 @@ export const TRAIN_PAGE = {
             "Native workspace content stays synced automatically so the agent cites live articles, roadmap posts, verified releases, and active status incidents.",
           surface: "UI + REST API",
           details: [
-            "Multi-locale Help Center articles (authored via REST API)",
+            "Multi-locale Help Center articles (authored in Admin UI & REST API)",
             "Feedback boards, roadmap, changelog, and status page included",
             "Private categories never enter customer-facing retrieval",
           ],
@@ -1021,7 +1021,7 @@ export const TRAIN_PAGE = {
           title: "Up to 100 named skills with scoped tools",
           description:
             "Attach plain-language whenToUse triggers and up to 2,000-character procedures to the customer agent, teammate copilot, or both — and whitelist exact write tools.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Up to 100 uniquely named skills per workspace",
             "Up to 50 allowedTools per skill; unlisted write tools auto-disable",
@@ -1035,7 +1035,7 @@ export const TRAIN_PAGE = {
           title: "Up to 100 prioritized guidance rules",
           description:
             "Add ordered instructions targeted to `agent` or `copilot` with optional plain-language `appliesWhen` conditions to govern tone, links, and escalation wording.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Explicit priority ordering with reorder support",
             "Toggle rules on or off without deleting them",
@@ -1048,7 +1048,7 @@ export const TRAIN_PAGE = {
           title: "Quote-only & always-handoff restricted topics",
           description:
             "Four seeded topics — pricing, refunds, security/privacy policies, and contract terms — plus custom workspace topics with up to 25 matching phrases each.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "`quote_only`: requires a verbatim excerpt from a cited source (>=12 chars)",
             "`always_handoff`: bypasses AI answer and hands straight to a teammate",
@@ -1072,7 +1072,7 @@ export const TRAIN_PAGE = {
           title: "OAuth or sealed credentials, never returned",
           description:
             "Connector secrets are encrypted with the instance key and never sent back in API responses. Tool schemas and payloads are size-capped and sanitized.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Up to 100 remote MCP servers per workspace",
             "Up to 100 tools discovered per connector (32 offered per turn)",
@@ -1085,7 +1085,7 @@ export const TRAIN_PAGE = {
           title: "lookup, ask, auto_write, or disabled per tool",
           description:
             "Control every built-in and MCP tool individually: read tools run freely under `lookup`, while write tools default to `ask` (teammate approval required) unless explicitly opted into `auto_write`.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Write actions produce a summary + previewDiff before running",
             "Approved connector actions execute asynchronously via worker",
@@ -1112,7 +1112,7 @@ export const TRAIN_PAGE = {
       question:
         "Which Train features are available in the web UI vs. the REST API?",
       answer:
-        "Team Knowledge snippets, Teach suggestions, Feedback boards, Roadmap, Changelog, Status, and core AI voice/length settings are available in the web UI. Skills/Procedures, Guidance Rules, Decline Topics, PDF uploads, Web Sources, Help Center article authoring, and Remote MCP Connectors are configured via the REST API today.",
+        "Team Knowledge snippets, Teach suggestions, Skills/Procedures, Guidance Rules, Decline Topics, Remote MCP Connectors, Help Center article authoring, Feedback boards, Roadmap, Changelog, Status Page, and core AI voice/length settings all ship in both the Teammate Admin UI and the documented REST API. Bulk PDF uploads and automated web-source crawls are also available via the REST API and CLI.",
     },
     {
       question:
@@ -1240,7 +1240,7 @@ export const TESTING_PAGE = {
           surface: "UI + REST API",
           details: [
             "Trigger per-thread scoring via POST /assistant/qa/evaluations",
-            "Teammate audit trail via POST /assistant/qa/evaluations/{id}/review",
+            "Teammate audit trail via POST /assistant/qa/evaluations/{evaluationId}/review",
           ],
           endpoint: "GET /assistant/qa/evaluations",
         },
@@ -1254,7 +1254,7 @@ export const TESTING_PAGE = {
             "Captures thread context and failing rubric expectation cleanly",
             "Feeds directly into pre-release verification gates",
           ],
-          endpoint: "POST /assistant/qa/evaluations/{id}/add-to-eval",
+          endpoint: "POST /assistant/qa/evaluations/{evaluationId}/add-to-eval",
         },
       ],
     },
@@ -1275,9 +1275,9 @@ export const TESTING_PAGE = {
           surface: "UI + REST API",
           details: [
             "Create snapshots via POST /assistant/releases",
-            "Compare candidate vs. live via GET /assistant/releases/{id}/diff",
+            "Compare candidate vs. live via GET /assistant/releases/{releaseId}/diff",
           ],
-          endpoint: "GET /assistant/releases/{id}/diff",
+          endpoint: "GET /assistant/releases/{releaseId}/diff",
         },
         {
           eyebrow: "DIGEST-BOUND EVAL GATE",
@@ -1286,10 +1286,10 @@ export const TESTING_PAGE = {
             "Before a draft release can promote to canary or live, it must pass an evaluation bound directly to that release's cryptographic configuration digest — eliminating stale green checks.",
           surface: "UI + REST API",
           details: [
-            "Run release-scoped evals via POST /assistant/releases/{id}/eval",
+            "Run release-scoped evals via POST /assistant/releases/{releaseId}/eval",
             "Promotion rejects unverified or mismatched digests cleanly",
           ],
-          endpoint: "POST /assistant/releases/{id}/eval",
+          endpoint: "POST /assistant/releases/{releaseId}/eval",
         },
         {
           eyebrow: "CANARY ROLLOUT & ROLLBACK",
@@ -1299,9 +1299,9 @@ export const TESTING_PAGE = {
           surface: "UI + REST API",
           details: [
             "Deterministic cohort assignment keeps active sessions consistent",
-            "Instant recovery via POST /assistant/releases/{id}/rollback",
+            "Instant recovery via POST /assistant/releases/{releaseId}/rollback",
           ],
-          endpoint: "POST /assistant/releases/{id}/rollback",
+          endpoint: "POST /assistant/releases/{releaseId}/rollback",
         },
       ],
     },
@@ -1367,12 +1367,12 @@ export const TESTING_PAGE = {
       question:
         "How do Live QA Monitors, critical-fail overrides, and Add to Eval Suite work?",
       answer:
-        "Workspace admins define custom weighted scorecards (/assistant/qa/scorecards) and mark non-negotiable policy checks as critical-fail. Closed threads are auto-graded against active scorecards; if any critical-fail criterion trips, the evaluation fails regardless of weighted score. From any flagged evaluation, teammates can click once (POST /assistant/qa/evaluations/{id}/add-to-eval) to turn that real thread into a permanent regression case.",
+        "Workspace admins define custom weighted scorecards (/assistant/qa/scorecards) and mark non-negotiable policy checks as critical-fail. Closed threads are auto-graded against active scorecards; if any critical-fail criterion trips, the evaluation fails regardless of weighted score. From any flagged evaluation, teammates can click once (POST /assistant/qa/evaluations/{evaluationId}/add-to-eval) to turn that real thread into a permanent regression case.",
     },
     {
       question: "How do Staged Releases enforce safety during gradual rollout?",
       answer:
-        "Every release snapshots your active AI configuration with a content digest. Promoting from `draft` to `canary` (10% or 50%) or `live` (100%) requires a passing eval bound to that exact digest (`POST /assistant/releases/{id}/eval`). If QA metrics or handoff rates dip during canary, 1-click rollback (`POST /assistant/releases/{id}/rollback`) immediately restores the previous live release.",
+        "Every release snapshots your active AI configuration with a content digest. Promoting from `draft` to `canary` (10% or 50%) or `live` (100%) requires a passing eval bound to that exact digest (`POST /assistant/releases/{releaseId}/eval`). If QA metrics or handoff rates dip during canary, 1-click rollback (`POST /assistant/releases/{releaseId}/rollback`) immediately restores the previous live release.",
     },
     {
       question:
@@ -1488,7 +1488,8 @@ export const ANALYZE_PAGE = {
             "Choose `public` or `team` audience when approving into snippets",
             "Optional `createDraftArticle` creates an unpublished Help Center draft",
           ],
-          endpoint: "POST /assistant/knowledge-suggestions/{id}/approve",
+          endpoint:
+            "POST /assistant/knowledge-suggestions/{suggestionId}/approve",
         },
         {
           eyebrow: "HELP CENTER SEARCH INSIGHTS",
@@ -1518,8 +1519,8 @@ export const ANALYZE_PAGE = {
           eyebrow: "CAPS & ALERTS",
           title: "Daily USD, monthly USD & monthly token ceilings",
           description:
-            "Configure `dailyCapUsd`, `monthlyCapUsd`, and `monthlyTokenCap` with an `alertThresholdPercent` (10–100%, default 80%) and real-time spend visibility.",
-          surface: "REST API",
+            "Configure `dailyCapUsd`, `monthlyCapUsd`, and `monthlyTokenCap` with an `alertThresholdPercent` (10–100%, default 80%) and real-time spend visibility in the Admin UI or REST API.",
+          surface: "UI + REST API",
           details: [
             "Workspace advisory locks prevent concurrent calls racing past the cap",
             "Estimates call cost from model pricing tables with conservative fallback",
@@ -1531,7 +1532,7 @@ export const ANALYZE_PAGE = {
           title: "Choose draft_mode, cheaper_model, or pause",
           description:
             "Decide ahead of time what happens if a budget cap is reached: switch customer replies to `draft_mode` (default), downgrade to `cheaper_model`, or `pause` and hand off cleanly.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Zero broken conversations when a cap triggers",
             "Custom `cheaperModel` override or provider fast-model default",
@@ -1560,9 +1561,10 @@ export const ANALYZE_PAGE = {
         "Nothing breaks silently. Depending on your configured `degradeBehavior`, the workspace automatically drops customer agent replies into isolated `draft_mode` for human review, switches to your designated `cheaper_model`, or pauses AI replies and hands new threads straight to teammates.",
     },
     {
-      question: "Can we see analytics in the web app or only via API?",
+      question:
+        "Can we see analytics and budgets in the web app or only via API?",
       answer:
-        "Core workspace insights, Team Knowledge suggestions, and the Teach review workflow live in the web UI. Detailed AI performance breakdowns, tool telemetry, copilot metrics, Help Center search insights, and budget configuration are available through the documented REST API today.",
+        "Core workspace insights, AI budget & BYOK configuration, Live QA Monitor scorecards, Conversational Operator overviews, Team Knowledge suggestions, and the Teach review workflow all ship in the Teammate Admin UI alongside full programmatic access via the documented REST API (including detailed AI performance breakdowns, tool telemetry, copilot metrics, and Help Center search insights).",
     },
   ] satisfies PageFaqItem[],
 };
@@ -1619,7 +1621,7 @@ export const PROCEDURES_PAGE = {
     {
       id: "anatomy-of-a-procedure",
       eyebrowLeft: "SKILL CONTRACT",
-      eyebrowRight: "REST API · /assistant/skills",
+      eyebrowRight: "UI + REST API · /assistant/skills",
       lead: "Plain-language instructions,",
       accent: "enforced by code-level tool boundaries",
       description:
@@ -1630,7 +1632,7 @@ export const PROCEDURES_PAGE = {
           title: "Explicit `whenToUse` & 2,000-char procedure body",
           description:
             "Describe in plain language when a procedure applies and the exact steps the agent should follow, then assign it to `agent`, `copilot`, or both.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Case-insensitive unique skill names per workspace",
             "Independent enable flags for customer agent and teammate copilot",
@@ -1642,7 +1644,7 @@ export const PROCEDURES_PAGE = {
           title: "Scoped `allowedTools` lock down write access",
           description:
             "List up to 50 write tools permitted while a procedure is active. The moment any active skill specifies `allowedTools`, every unlisted write tool is disabled for that turn.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Prevents unrelated tools from firing during sensitive flows",
             "Combine built-in inbox tools and Remote MCP connector tools",
@@ -1654,7 +1656,7 @@ export const PROCEDURES_PAGE = {
           title: "Remote MCP execution with approval tokens",
           description:
             "Let procedures read live state freely via `lookup` tools while gating every write behind `ask` — generating a `previewDiff` and single-use approval token for a teammate to confirm.",
-          surface: "REST API",
+          surface: "UI + REST API",
           details: [
             "Works across up to 100 Remote MCP connectors",
             "Approvals execute under the teammate's permission and audit trail",
@@ -1666,10 +1668,9 @@ export const PROCEDURES_PAGE = {
   ] satisfies CapabilityBand[],
   faqs: [
     {
-      question:
-        "Are Procedures managed in the web UI or through the REST API today?",
+      question: "Are Procedures managed in the web UI or through the REST API?",
       answer:
-        "Skills/Procedures (`/assistant/skills`), Remote MCP connectors (`/assistant/connectors`), and pending action approvals (`/assistant/pending-actions`) are shipped and tested via the REST API today, so teams and coding agents can version-control procedures as code. Dedicated teammate admin UIs are on our near-term UI track.",
+        "Both. Skills/Procedures (`/assistant/skills`), Remote MCP connectors (`/assistant/connectors`), and pending action approvals (`/assistant/pending-actions`) all ship in the Teammate Admin UI as well as the REST API and CLI — so support leads can edit playbooks visually while engineering teams and coding agents can version-control procedures as code.",
     },
     {
       question:
@@ -1787,7 +1788,7 @@ export const OPERATOR_PAGE = {
             "Strict human-in-the-loop `apply` and `reject` endpoints & UI controls",
             "Pairs directly with Staged Releases for canary rollout after apply",
           ],
-          endpoint: "POST /assistant/operator/proposals/{id}/apply",
+          endpoint: "POST /assistant/operator/proposals/{proposalId}/apply",
         },
       ],
     },
@@ -1884,7 +1885,7 @@ export const OPERATOR_PAGE = {
       question:
         "Can the Conversational Operator silently rewrite my workspace config without permission?",
       answer:
-        "Never. Operator drafts PR-style config diff proposals (`kb_article`, `agent_skill`, or `assistant_guidance`) and queues them in `/assistant/operator/proposals`. Every proposal requires an authorized teammate to inspect the diff and explicitly click Apply (`POST /assistant/operator/proposals/{id}/apply`) or Reject (`POST /assistant/operator/proposals/{id}/reject`).",
+        "Never. Operator drafts PR-style config diff proposals (`kb_article`, `agent_skill`, or `assistant_guidance`) and queues them in `/assistant/operator/proposals`. Every proposal requires an authorized teammate to inspect the diff and explicitly click Apply (`POST /assistant/operator/proposals/{proposalId}/apply`) or Reject (`POST /assistant/operator/proposals/{proposalId}/reject`).",
     },
     {
       question:
@@ -1998,7 +1999,7 @@ export const SERVICE_PAGE = {
           surface: "UI + REST API",
           details: [
             "Custom domain, branding & languages in workspace settings UI",
-            "Help Center article authoring & status incidents via REST API",
+            "Help Center article authoring & status incidents in Admin UI + REST API",
           ],
           href: "/product/help-center",
           linkLabel: "Explore Help Center",
@@ -2054,8 +2055,8 @@ export const SERVICE_PAGE = {
           eyebrow: "MACROS & SLA POLICIES",
           title: "Reusable multi-step macros & office-hours SLAs",
           description:
-            "Apply consistent reply + status + tag bundles with one macro call, and enforce workspace SLA policies anchored to your team's business hours.",
-          surface: "REST API",
+            "Apply consistent reply + status + tag bundles with one macro call, and enforce workspace SLA policies anchored to your team's business hours in the Admin UI or REST API.",
+          surface: "UI + REST API",
           details: [
             "Default & per-policy SLA targets with office-hours schedules",
             "Pairs with DAG Automation Workflows for automatic escalation",
@@ -2082,7 +2083,7 @@ export const SERVICE_PAGE = {
       question:
         "Which Support & Service features are in the web UI vs. configured via REST API?",
       answer:
-        "The shared inbox, tickets, triage queue, live presence & collision warnings, multi-brand portal/domain settings, feedback boards, roadmap, and changelog live in the web UI. Macros, SLA policies, office hours, DAG workflows, Help Center article authoring, status incidents, scheduled/undo send controls, and reversible merge APIs are exposed through the REST API.",
+        "The shared inbox, tickets, triage queue, live presence & collision warnings, multi-brand portal/domain settings, macros, SLA policies, visual DAG workflows, Help Center article authoring, status page incident management, feedback boards, roadmap, and changelog all ship in both the web Admin UI and the documented REST API. Scheduled/undo send controls and reversible merge endpoints are also available through the REST API.",
     },
     {
       question:

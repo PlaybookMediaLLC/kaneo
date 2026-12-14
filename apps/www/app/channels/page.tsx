@@ -69,7 +69,7 @@ export default function ChannelsHubPage() {
           ]}
           visual={
             <FrameMarked tone="signal" className="p-6 md:p-7">
-              <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <span className="eyebrow-mono text-foreground">
                   NINE+ SHIPPED CHANNELS
                 </span>
@@ -77,12 +77,12 @@ export default function ChannelsHubPage() {
               </div>
               <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                 {supportedChannels.map((channel, index) => (
-                  <li key={channel.id}>
+                  <li key={channel.id} className="min-w-0">
                     <a
                       href={channel.href}
-                      className="flex items-center justify-between gap-2 border border-border bg-background px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40"
+                      className="flex min-w-0 items-center justify-between gap-2 border border-border bg-background px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-foreground/40"
                     >
-                      <span className="flex items-center gap-2.5 truncate">
+                      <span className="flex min-w-0 items-center gap-2.5 truncate">
                         <span className="font-mono text-[11px] text-muted-foreground">
                           0{index + 1}
                         </span>
@@ -163,7 +163,7 @@ export default function ChannelsHubPage() {
                   tone="default"
                   className="flex flex-col justify-between p-6 md:p-7"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="eyebrow-mono">{channel.eyebrow}</p>
                     <h3 className="mt-3 text-xl font-medium text-foreground">
                       {channel.title}
@@ -242,7 +242,7 @@ export default function ChannelsHubPage() {
 
             <FrameMarked tone="default" className="mt-10 p-6 md:p-8">
               <div className="grid gap-6 md:grid-cols-[1.2fr_0.8fr] md:items-center">
-                <div>
+                <div className="min-w-0">
                   <p className="eyebrow-mono text-foreground">
                     {unsupportedChannelsNotice.eyebrow}
                   </p>

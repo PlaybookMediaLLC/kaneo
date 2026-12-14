@@ -13,7 +13,7 @@ export const freshdesk: Comparison = {
   subheading:
     "Freshdesk splits into Freshdesk and Freshdesk Omni, each with Growth, Pro and Enterprise tiers, plus Freddy AI sessions and add-ons. Kaneo is one product with four plans, AI replies included and no seat fees from Growth up.",
   verdict:
-    "Kaneo is a good Freshdesk alternative for teams that want tickets, a help center and an AI assistant without choosing between editions and AI add-ons. Every Kaneo plan has tickets, the help center, the AI assistant and the status page, from $10 a month ($8 billed yearly). Freshdesk is the better fit if you need phone, WhatsApp and social channels or a large app marketplace.",
+    "Kaneo is a good Freshdesk alternative for teams that want tickets, omnichannel support (chat, email, Voice AI, WhatsApp, Instagram DM, Messenger, Discord, SMS), a help center, and an AI assistant without choosing between editions and AI add-ons. Every Kaneo plan has tickets, Help Center authoring, the AI assistant, and status page incident management, from $10 a month ($8 billed yearly), with visual DAG workflows, macros, and SLA policies in the Admin UI and REST API. Freshdesk is the better fit if you need traditional IVR call-center queues or a large Freshworks marketplace.",
   facts: {
     hosting:
       "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Freshdesk is cloud only",
@@ -42,7 +42,11 @@ export const freshdesk: Comparison = {
       them: "$29/agent/mo add-on",
     },
     { feature: "Help center", kaneo: true, them: true },
-    { feature: "Voice", kaneo: false, them: "Paid add-on on Omni" },
+    {
+      feature: "Voice AI, WhatsApp & social DMs",
+      kaneo: "Twilio/SIP/WebRTC Voice, WhatsApp, IG, Messenger, Discord & SMS",
+      them: "Omni tier + paid voice add-on",
+    },
     {
       feature: "Feedback boards, roadmap, changelog",
       kaneo: true,
@@ -69,7 +73,7 @@ export const freshdesk: Comparison = {
     },
   ],
   honestNote:
-    "Freshdesk is the more complete helpdesk for teams that need phone support, WhatsApp, Facebook and Instagram, mature automation and a large marketplace of apps. SLA policies and automation rules live in its admin UI, while in Kaneo they are configured through the REST API. If you run a multi-channel contact center, Freshdesk is the better choice.",
+    "Freshdesk is the more established choice for large contact centers that rely on traditional IVR phone trees, field-service modules, or the broader Freshworks app marketplace. Kaneo ships Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, visual DAG workflows, macros, and SLA policies in both the Admin UI and REST API without splitting editions. If you run an enterprise call center built around Freshworks CRM and marketplace plugins, Freshdesk is the better choice.",
   faq: [
     {
       question: "Is Kaneo cheaper than Freshdesk?",
@@ -79,21 +83,21 @@ export const freshdesk: Comparison = {
     {
       question: "What is the difference between Freshdesk and Freshdesk Omni?",
       answer:
-        "Freshdesk is the ticketing product, from $19 per agent a month billed annually. Freshdesk Omni adds chat and messaging channels such as WhatsApp, Facebook Messenger and Instagram, from $29 per agent a month billed annually, with voice as a paid add-on. Kaneo is one product, with no voice or messaging-app channels.",
+        "Freshdesk is the ticketing product, from $19 per agent a month billed annually. Freshdesk Omni adds chat and messaging channels such as WhatsApp, Facebook Messenger and Instagram, from $29 per agent a month billed annually, with voice as a paid add-on. Kaneo is one product that brings web chat, email, portal, GitHub, Slack, Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, and SMS into the same unified inbox.",
     },
     {
       question: "How does Freddy AI pricing compare?",
       answer:
-        "Freshdesk plans include the first 500 Freddy AI Agent sessions once per account, then $49 per 100 sessions. Freddy AI Copilot is $29 per agent a month on Pro and Enterprise. Kaneo includes 1,000 to 20,000 AI replies a month by plan, with extra replies at $10 per 1,000, and copilot drafts and summaries from Growth.",
+        "Freshdesk plans include the first 500 Freddy AI Agent sessions once per account, then $49 per 100 sessions. Freddy AI Copilot is $29 per agent a month on Pro and Enterprise. Kaneo includes 1,000 to 20,000 AI replies a month by plan, with extra replies at $10 per 1,000, unlimited BYOK replies (OpenAI, Anthropic, OpenRouter), and copilot drafts and summaries from Growth.",
     },
     {
-      question: "Does Kaneo have SLA policies like Freshdesk?",
+      question: "Does Kaneo have SLA policies and workflows like Freshdesk?",
       answer:
-        "Yes, on Business and Enterprise, configured through the REST API along with macros and automation workflows. There is no visual builder for them in the Kaneo UI.",
+        "Yes, on Business and Enterprise — managed in the Teammate Admin UI as well as the REST API, including visual DAG automation workflows, reusable macros, and office-hours SLA policies.",
     },
   ],
   related: ["zendesk", "help-scout", "front", "intercom"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     {
       label: "Freshdesk pricing",

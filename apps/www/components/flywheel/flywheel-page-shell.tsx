@@ -36,7 +36,7 @@ function CapabilityCardView({ card }: { card: CapabilityCard }) {
       tone="surface"
       className="flex h-full flex-col justify-between p-6"
     >
-      <div>
+      <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="eyebrow-mono">{card.eyebrow}</span>
           <span
@@ -64,16 +64,19 @@ function CapabilityCardView({ card }: { card: CapabilityCard }) {
                 className="mt-0.5 size-3.5 shrink-0 text-foreground"
                 aria-hidden="true"
               />
-              <span>{detail}</span>
+              <span className="min-w-0 break-words">{detail}</span>
             </li>
           ))}
         </ul>
       </div>
 
       {(card.endpoint || card.href) && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           {card.endpoint ? (
-            <code className="truncate font-mono text-[11px] text-muted-foreground">
+            <code
+              title={card.endpoint}
+              className="max-w-full truncate font-mono text-[11px] text-muted-foreground"
+            >
               {card.endpoint}
             </code>
           ) : (
