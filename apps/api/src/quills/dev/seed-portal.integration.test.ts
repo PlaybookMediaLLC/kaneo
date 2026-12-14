@@ -137,8 +137,8 @@ describe.skipIf(!url)("portal demo seed integration", () => {
       .mockResolvedValue();
     let identity: Awaited<ReturnType<typeof seedPortal>>;
     try {
-      identity = await seedPortal();
-      await seedPortal();
+      identity = await seedPortal({ modules: ["portal"] });
+      await seedPortal({ modules: ["portal"] });
     } finally {
       skipShowcase.mockRestore();
     }
@@ -175,9 +175,14 @@ describe.skipIf(!url)("portal demo seed integration", () => {
         { count: 1 },
       ]);
     });
+    const selective = { modules: ["portal", "team"] as const };
     await Promise.all([
-      withQuillsWorkspace(identity, seedPortalShowcase),
-      withQuillsWorkspace(identity, seedPortalShowcase),
+      withQuillsWorkspace(identity, (db, actor) =>
+        seedPortalShowcase(db, actor, selective),
+      ),
+      withQuillsWorkspace(identity, (db, actor) =>
+        seedPortalShowcase(db, actor, selective),
+      ),
     ]);
     let featuredId = "";
     await withQuillsWorkspace(identity, async (db) => {
@@ -228,7 +233,7 @@ describe.skipIf(!url)("portal demo seed integration", () => {
         .set({ content: "An edit made while exploring the demo." })
         .where(eq(posts.id, featured!.id));
     });
-    await Promise.all([seedPortal(), seedPortal()]);
+    await Promise.all([seedPortal(selective), seedPortal(selective)]);
     const first = await app.request(
       `/quills-public/${identity.workspaceId}/portal/posts/${featuredId}/comments?limit=100&offset=0`,
     );
@@ -347,11 +352,162 @@ describe.skipIf(!url)("portal demo seed integration", () => {
         .set({ content: edited })
         .where(eq(posts.title, "Linear integration")),
     );
-    await seedPortal();
+    const selective = { modules: ["portal", "team"] as const };
+    await seedPortal(selective);
     expect(await featured()).toBe(edited);
-    await seedPortal(true);
+    await seedPortal({ reset: true, ...selective });
     expect(await summary()).toEqual(seeded);
     expect(await featured()).not.toBe(edited);
+  }, 120000);
+
+  it("seeds all 6 maximal modules idempotently and preserves settings JSON on reseed", async () => {
+    const identity = {
+      workspaceId: "quills_portal_demo",
+      userId: "quills_portal_demo_user",
+    };
+    const first = await seedPortal(true);
+    expect(first.modules).toEqual([
+      "portal",
+      "team",
+      "kaneo",
+      "ai-studio",
+      "support-ops",
+      "track-c",
+    ]);
+
+    const snapshot = async () => {
+      const db = drizzle(pool, { schema });
+      const quillsSummary = await withQuillsWorkspace(identity, async (qdb) => {
+        const result = await qdb.execute(sql`select
+          (select count(*)::int from quills.kv_store) as receipts,
+          (select count(*)::int from quills.events where type = 'workspace.imported') as import_events,
+          (select count(*)::int from quills.audit_log where event_type = 'workspace.imported') as import_audits,
+          (select count(*)::int from quills.agent_skills) as skills,
+          (select count(*)::int from quills.assistant_guidance_rules) as guidance_rules,
+          (select count(*)::int from quills.agent_decline_topics) as decline_topics,
+          (select count(*)::int from quills.ai_eval_runs) as eval_runs,
+          (select count(*)::int from quills.assistant_release_bundles) as releases,
+          (select count(*)::int from quills.connectors) as connectors,
+          (select count(*)::int from quills.assistant_pending_actions) as pending_actions,
+          (select count(*)::int from quills.ai_usage_log) as usage_logs,
+          (select count(*)::int from quills.macros) as macros,
+          (select count(*)::int from quills.sla_policies) as sla_policies,
+          (select count(*)::int from quills.workflows) as workflows,
+          (select count(*)::int from quills.workflow_runs) as workflow_runs,
+          (select count(*)::int from quills.kb_article_translations) as article_translations,
+          (select count(*)::int from quills.kb_category_translations) as category_translations,
+          (select count(*)::int from quills.kb_search_synonyms) as search_synonyms,
+          (select count(*)::int from quills.hc_redirect_rules) as redirect_rules,
+          (select count(*)::int from quills.status_component_groups) as status_groups,
+          (select count(*)::int from quills.status_components) as status_components,
+          (select count(*)::int from quills.status_incident_templates) as status_templates,
+          (select count(*)::int from quills.status_subscriptions) as status_subscribers,
+          (select count(*)::int from quills.qa_scorecards) as qa_scorecards,
+          (select count(*)::int from quills.qa_evaluations) as qa_evaluations,
+          (select count(*)::int from quills.operator_threads) as operator_threads,
+          (select count(*)::int from quills.operator_messages) as operator_messages,
+          (select count(*)::int from quills.operator_proposals) as operator_proposals,
+          (select count(*)::int from quills.voice_call_sessions) as voice_calls,
+          (select count(*)::int from quills.channel_accounts) as channel_accounts,
+          (select count(*)::int from quills.conversations) as conversations`);
+        const [cfg] = await qdb
+          .select({
+            metadata: settings.metadata,
+            helpCenterConfig: settings.helpCenterConfig,
+            assistantConfig: settings.assistantConfig,
+          })
+          .from(settings);
+        return { counts: result.rows[0], cfg };
+      });
+      const kaneoResult = await db.execute(sql`select
+        (select count(*)::int from public.project where workspace_id = ${identity.workspaceId}) as projects,
+        (select count(*)::int from public.column c join public.project p on p.id = c.project_id where p.workspace_id = ${identity.workspaceId}) as columns,
+        (select count(*)::int from public.task t join public.project p on p.id = t.project_id where p.workspace_id = ${identity.workspaceId}) as tasks,
+        (select plan from public.workspace_billing where workspace_id = ${identity.workspaceId}) as billing_plan,
+        (select ai_reply_credits from public.workspace_billing where workspace_id = ${identity.workspaceId}) as ai_reply_credits,
+        (select count(*)::int from public.billing_ai_credit_ledger where workspace_id = ${identity.workspaceId}) as credit_ledger`);
+      const parseJson = (value: unknown) =>
+        typeof value === "string"
+          ? JSON.parse(value)
+          : ((value as Record<string, unknown>) ?? {});
+      return {
+        quills: quillsSummary.counts,
+        kaneo: kaneoResult.rows[0],
+        metadata: parseJson(quillsSummary.cfg!.metadata),
+        helpCenterConfig: parseJson(quillsSummary.cfg!.helpCenterConfig),
+        assistantConfig: parseJson(quillsSummary.cfg!.assistantConfig),
+      };
+    };
+
+    const expectedQuills = {
+      receipts: 5,
+      import_events: 5,
+      import_audits: 5,
+      skills: 5,
+      guidance_rules: 8,
+      decline_topics: 8,
+      eval_runs: 3,
+      releases: 3,
+      connectors: 3,
+      pending_actions: 4,
+      usage_logs: 18,
+      macros: 6,
+      sla_policies: 3,
+      workflows: 3,
+      workflow_runs: 6,
+      article_translations: 36,
+      category_translations: 24,
+      search_synonyms: 6,
+      redirect_rules: 5,
+      status_groups: 3,
+      status_components: 6,
+      status_templates: 3,
+      status_subscribers: 6,
+      qa_scorecards: 3,
+      qa_evaluations: 12,
+      operator_threads: 3,
+      operator_messages: 12,
+      operator_proposals: 4,
+      voice_calls: 5,
+      channel_accounts: 6,
+    };
+    const expectedKaneo = {
+      projects: 3,
+      columns: 12,
+      tasks: 18,
+      billing_plan: "growth",
+      ai_reply_credits: 1500,
+      credit_ledger: 3,
+    };
+
+    const initial = await snapshot();
+    expect(initial.quills).toMatchObject(expectedQuills);
+    expect(Number(initial.quills!.conversations)).toBeGreaterThanOrEqual(26);
+    expect(initial.kaneo).toEqual(expectedKaneo);
+    expect(initial.helpCenterConfig.locales?.additional).toEqual([
+      "fr",
+      "es",
+      "de",
+    ]);
+    expect(initial.metadata.defaultSlaPolicy?.policyId).toBeTruthy();
+    expect(initial.assistantConfig.qaEvalCases?.length).toBeGreaterThan(0);
+
+    // Concurrent idempotent reseed without reset must not duplicate rows or clobber merged JSON settings.
+    await Promise.all([seedPortal(), seedPortal()]);
+    const afterReseed = await snapshot();
+    expect(afterReseed.quills).toEqual(initial.quills);
+    expect(afterReseed.kaneo).toEqual(expectedKaneo);
+    expect(afterReseed.helpCenterConfig.locales?.additional).toEqual([
+      "fr",
+      "es",
+      "de",
+    ]);
+    expect(afterReseed.metadata.defaultSlaPolicy?.policyId).toBe(
+      initial.metadata.defaultSlaPolicy?.policyId,
+    );
+    expect(afterReseed.assistantConfig.qaEvalCases).toEqual(
+      initial.assistantConfig.qaEvalCases,
+    );
   }, 120000);
 
   it("refuses demo sign-ins when another account has the customer email", async () => {

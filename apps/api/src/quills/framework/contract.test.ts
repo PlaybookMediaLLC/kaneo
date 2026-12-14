@@ -36,6 +36,8 @@ import * as agentIntakeFixtures from "../agent-intake/routes.fixture";
 import * as shareFixtures from "../shares.fixture";
 import * as workItemLinkFixtures from "../links/index.fixture";
 import * as mailboxFixtures from "../mailboxes/index.fixture";
+import * as socialChannelFixtures from "../channels/social.fixture";
+import * as voiceChannelFixtures from "../channels/voice.fixture";
 import {
   checkRoute,
   contractApp,
@@ -129,6 +131,8 @@ const fixtures: Record<string, Fixture> = {
   ...shareFixtures,
   ...workItemLinkFixtures,
   ...mailboxFixtures,
+  ...socialChannelFixtures,
+  ...voiceChannelFixtures,
 };
 const app = contractApp(quillsRouter, publicRouter);
 // CI runs the routes in shards ("2/3"). Each fingerprint hashes every row that earlier routes seeded.

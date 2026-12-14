@@ -103,4 +103,27 @@ describe("resolveSession", () => {
     expect(session.apiUrl).toBe(DEFAULT_API_URL);
     expect(Option.isNone(session.credentials)).toBe(true);
   });
+
+  it("supports ALBUS_* env vars as fallbacks when primary env vars are unset", () => {
+    const session = resolveSession(
+      inputs({
+        config: emptyConfig,
+        env: {
+          ALBUS_API_URL: "https://albus.example.test/api/",
+          ALBUS_WEB_URL: "https://app.albus.example.test/",
+          ALBUS_API_KEY: "albus-env-key",
+          ALBUS_WORKSPACE: "ws_albus",
+          ALBUS_PROFILE: "staging",
+        },
+      }),
+    );
+    expect(session.apiUrl).toBe("https://albus.example.test");
+    expect(session.webUrl).toBe("https://app.albus.example.test");
+    expect(session.profileName).toBe("staging");
+    expect(token(session)).toEqual(Option.some(["albus-env-key", "env"]));
+    expect(Option.getOrUndefined(session.workspace)).toEqual({
+      id: "ws_albus",
+      source: "env",
+    });
+  });
 });

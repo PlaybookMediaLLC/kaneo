@@ -14,6 +14,7 @@ import {
   PAID_THROUGH_PERIOD_STATUSES,
 } from "../subscription-state";
 import { hashTrialEmail } from "../trial-identity";
+import { getPlanAiReplyLimit, getPlanMemberLimit } from "./ai-quota";
 
 export async function resolveTrialEndsAt(
   workspaceId: string,
@@ -132,7 +133,10 @@ export async function getOrCreateWorkspaceBilling(workspaceId: string) {
 }
 
 export function computeEntitlement(
-  billing: typeof workspaceBillingTable.$inferSelect,
+  billing: Pick<
+    typeof workspaceBillingTable.$inferSelect,
+    "foundingFree" | "status" | "currentPeriodEnd" | "trialEndsAt"
+  >,
 ) {
   if (!isBillingEnabled()) {
     return { active: true, reason: "billing_disabled" as const };
@@ -157,12 +161,58 @@ export function computeEntitlement(
   return { active: false, reason: "expired" as const };
 }
 
-async function getWorkspaceBilling(workspaceId: string) {
+async function readWorkspaceByokExempt(
+  workspaceId: string,
+  userId?: string,
+): Promise<boolean> {
+  if (!userId) {
+    return false;
+  }
+  try {
+    const [
+      { QuillsWorkspaceUnavailable, withQuillsWorkspace },
+      { settings },
+      { hasActiveByokProviderSecrets },
+    ] = await Promise.all([
+      import("../../database/quills/client"),
+      import("../../database/quills/schema/auth"),
+      import("../../quills/assistant/budget"),
+    ]);
+    try {
+      return await withQuillsWorkspace(
+        { workspaceId, userId },
+        async (quillsDb) => {
+          const [row] = await quillsDb
+            .select({ providerSecrets: settings.assistantProviderSecrets })
+            .from(settings)
+            .limit(1);
+          return hasActiveByokProviderSecrets(row?.providerSecrets);
+        },
+        { readOnly: true },
+      );
+    } catch (error) {
+      if (error instanceof QuillsWorkspaceUnavailable) {
+        return false;
+      }
+      const pgCode = (error as { code?: string } | null)?.code;
+      if (pgCode === "42P01" || pgCode === "3F000") {
+        return false;
+      }
+      throw error;
+    }
+  } catch {
+    return false;
+  }
+}
+
+async function getWorkspaceBilling(workspaceId: string, userId?: string) {
   const billing = await getOrCreateWorkspaceBilling(workspaceId);
+  const billingEnabled = isBillingEnabled();
   const entitlement = computeEntitlement(billing);
+  const byokExempt = await readWorkspaceByokExempt(workspaceId, userId);
 
   return {
-    billingEnabled: isBillingEnabled(),
+    billingEnabled,
     entitlement,
     foundingFree: billing.foundingFree,
     trialEndsAt: billing.trialEndsAt,
@@ -173,6 +223,20 @@ async function getWorkspaceBilling(workspaceId: string) {
     currentPeriodEnd: billing.currentPeriodEnd,
     canceledAt: billing.canceledAt,
     hasCustomer: Boolean(billing.creemCustomerId),
+    aiReplies: {
+      included: getPlanAiReplyLimit(
+        billing.plan,
+        billing.foundingFree,
+        billingEnabled,
+      ),
+      overageRemaining: billing.aiReplyCredits ?? 0,
+      byokExempt,
+    },
+    memberLimit: getPlanMemberLimit(
+      billing.plan,
+      billing.foundingFree,
+      billingEnabled,
+    ),
   };
 }
 

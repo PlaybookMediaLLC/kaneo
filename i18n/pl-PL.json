@@ -2722,7 +2722,34 @@
 				"roles": "Workspace roles and permissions",
 				"singleUser": "Single user",
 				"unlimitedMembers": "Unlimited team members",
-				"unlimitedProjects": "Unlimited projects and tasks"
+				"unlimitedProjects": "Unlimited projects and tasks",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "Free",
@@ -2746,6 +2773,22 @@
 				"team": {
 					"name": "Team",
 					"tagline": "For teams working together"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "Faktury, metoda płatności i anulowanie są obsługiwane w Creem.",
@@ -2756,7 +2799,10 @@
 				"perMonth": "/ month",
 				"perUserMonth": "/ user / month",
 				"perUserYear": "/ user / year",
-				"perYear": "/ year"
+				"perYear": "/ year",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "Payments are securely processed by Creem. Prices exclude tax where applicable.",
 			"renews": "Renews",
@@ -2802,7 +2848,32 @@
 			"checkoutSuccess": {
 				"title": "Dziękujemy za subskrypcję",
 				"description": "Płatność otrzymana. Plan poniżej zaktualizuje się po jej potwierdzeniu."
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_few": "{{count}} AI replies included / month",
+				"includedPerMonth_many": "{{count}} AI replies included / month",
+				"includedPerMonth_one": "{{count}} AI reply included / month",
+				"includedPerMonth_other": "{{count}} AI replies included / month",
+				"memberLimit_few": "Plan includes {{count}} members",
+				"memberLimit_many": "Plan includes {{count}} members",
+				"memberLimit_one": "Plan includes {{count}} member",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_few": "{{count}} non-expiring extra reply credits remaining",
+				"overageRemaining_many": "{{count}} non-expiring extra reply credits remaining",
+				"overageRemaining_one": "{{count}} non-expiring extra reply credit remaining",
+				"overageRemaining_other": "{{count}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period"
+			},
+			"talkToSales": "Talk to sales"
 		},
 		"syncRules": {
 			"addLabel": "Add label",

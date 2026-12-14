@@ -19,7 +19,7 @@ export function sealCredentials(values: Record<string, string>) {
   if (!resolveFileSecret("NOTIFICATION_SECRET_ENCRYPTION_KEY")?.trim())
     throw new HTTPException(409, {
       message:
-        "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to connect an integration.",
+        "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store encrypted credentials.",
     });
   return encryptSecret(JSON.stringify(values))!;
 }

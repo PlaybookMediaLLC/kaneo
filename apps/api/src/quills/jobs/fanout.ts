@@ -686,6 +686,16 @@ export async function fanOut(workspaceId: string, eventId: string) {
         `${eventId}:github`,
         5,
       );
+    // Outbound reply delivery for WhatsApp, Instagram DM, Facebook Messenger, Discord, and SMS.
+    const { socialDeliveryDue } = await import("./handlers/social-delivery");
+    if (await socialDeliveryDue(db, event))
+      await enqueueQuillsJob(
+        db,
+        "quills.webhook",
+        { eventId, social: "reply" },
+        `${eventId}:social`,
+        5,
+      );
     // RFC 0003 lane L6: a critical vote or a link to a CRM company becomes a CRM note.
     if (await crmNoteDue(db, event))
       await enqueueQuillsJob(

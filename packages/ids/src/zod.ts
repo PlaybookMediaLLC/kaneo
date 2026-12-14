@@ -196,6 +196,21 @@ export const feedbackSignalIdSchema = typeIdSchema(ID_PREFIXES.feedback_signal);
 export const externalUserMappingIdSchema = typeIdSchema(
   ID_PREFIXES.user_mapping,
 );
+export const qaScorecardIdSchema = typeIdSchema(ID_PREFIXES.qa_scorecard);
+export const qaEvaluationIdSchema = typeIdSchema(ID_PREFIXES.qa_evaluation);
+export const assistantReleaseIdSchema = typeIdSchema(
+  ID_PREFIXES.assistant_release,
+);
+export const operatorThreadIdSchema = typeIdSchema(ID_PREFIXES.operator_thread);
+export const operatorMessageIdSchema = typeIdSchema(
+  ID_PREFIXES.operator_message,
+);
+export const operatorProposalIdSchema = typeIdSchema(
+  ID_PREFIXES.operator_proposal,
+);
+export const voiceCallSessionIdSchema = typeIdSchema(
+  ID_PREFIXES.voice_call_session,
+);
 
 // Flexible schemas (accept TypeID or UUID, normalize to UUID)
 export const flexibleSegmentIdSchema = flexibleIdSchema(ID_PREFIXES.segment);

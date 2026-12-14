@@ -58,6 +58,11 @@ export const OMITTED_TABLES = [
   "conversation_shares",
   "conversation_drafts",
   "conversation_draft_files",
+  // Runtime QA evaluations, operator chat logs, and live voice call sessions stay instance-local.
+  "qa_evaluations",
+  "operator_threads",
+  "operator_messages",
+  "voice_call_sessions",
 ] as const;
 
 // Secret columns stripped from exported rows so portable archives never leak plaintext or
@@ -73,6 +78,8 @@ const REDACTED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   assistant_pending_actions: ["approval_token_hash"],
   conversations: ["mailbox_id"],
   conversation_messages: ["mailbox_id"],
+  assistant_release_bundles: ["eval_run_id"],
+  operator_proposals: ["thread_id"],
 };
 
 // Row-level filters excluding private teammate mailbox data and raw .eml blobs from workspace exports (#301).

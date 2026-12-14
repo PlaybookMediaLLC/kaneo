@@ -14,6 +14,7 @@ export const featuresNav: Nav = {
   href: "/features",
   links: [
     { label: "Overview", href: "/features" },
+    { label: "AI flywheel", href: "/capabilities" },
     ...productPages.map((page) => ({
       label: page.name,
       href: productPath(page.slug),
@@ -47,10 +48,10 @@ export const pricingNav: Nav = {
   href: "/pricing",
   links: [
     { label: "Plans", href: "#plans" },
-    { label: "At a glance", href: "#glance-title" },
+    { label: "Cost estimator", href: "#estimator-title" },
     { label: "Add-ons", href: "#addons-title" },
     { label: "Compare plans", href: "#compare-title" },
-    { label: "Questions", href: "#pricing-faq" },
+    { label: "ROI calculator", href: "/roi-calculator" },
   ],
 };
 
@@ -61,14 +62,32 @@ export const trustNav: Nav = {
     { label: "Security", href: "/security" },
     { label: "Privacy policy", href: "/privacy" },
     { label: "Terms of service", href: "/terms" },
+    { label: "Facts for AI", href: "/ai-instructions" },
+  ],
+};
+
+export const channelsNav: Nav = {
+  title: "Channels",
+  href: "/channels",
+  links: [
+    { label: "Overview", href: "/channels" },
+    { label: "Live chat & SDKs", href: "/channels/live-chat" },
+    { label: "Email", href: "/channels/email" },
+    { label: "Voice", href: "/channels/voice" },
+    { label: "Social & SMS", href: "/channels/social" },
+    { label: "Slack", href: "/channels/slack" },
+    { label: "GitHub", href: "/channels/github" },
   ],
 };
 
 export const companyNav: Nav = {
   title: "Company",
-  href: "/demo",
+  href: "/about",
   links: [
-    { label: "Talk to us", href: "/demo" },
+    { label: "About", href: "/about" },
+    { label: "Careers", href: "/careers" },
+    { label: "Deployment", href: "/deployment-services" },
+    { label: "Contact sales", href: "/contact-sales" },
     { label: "Press kit", href: "/press" },
     { label: "Support", href: "/support" },
   ],

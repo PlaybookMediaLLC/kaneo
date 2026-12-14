@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { toPortalProblem } from "./errors";
+import { toDetailedTeammateProblem, toPortalProblem } from "./errors";
 
 describe("toPortalProblem", () => {
   it("maps documented validation errors to field issues, without the API's English text", async () => {
@@ -106,5 +106,55 @@ describe("toPortalProblem", () => {
     expect(problem.retryAt).toBeGreaterThanOrEqual(before + 3000);
     expect(problem.retryAt).toBeLessThanOrEqual(Date.now() + 3000);
     expect(problem).not.toHaveProperty("message");
+  });
+});
+
+describe("toDetailedTeammateProblem", () => {
+  it("surfaces structured API detail on 400 BAD_REQUEST and 409 CONFLICT responses", async () => {
+    await expect(
+      toDetailedTeammateProblem(
+        new Response(
+          JSON.stringify({
+            code: "BAD_REQUEST",
+            message: "That address cannot be reached from this workspace.",
+          }),
+          { status: 400 },
+        ),
+      ),
+    ).resolves.toEqual({
+      kind: "failed",
+      detail: "That address cannot be reached from this workspace.",
+    });
+
+    await expect(
+      toDetailedTeammateProblem(
+        new Response(
+          JSON.stringify({
+            code: "CONFLICT",
+            message:
+              "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store encrypted credentials.",
+          }),
+          { status: 409 },
+        ),
+      ),
+    ).resolves.toEqual({
+      kind: "conflict",
+      detail:
+        "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store encrypted credentials.",
+    });
+  });
+
+  it("never surfaces server text on 5xx or unstructured responses", async () => {
+    await expect(
+      toDetailedTeammateProblem(
+        new Response("internal db stack trace", { status: 500 }),
+      ),
+    ).resolves.toEqual({ kind: "failed" });
+
+    await expect(
+      toDetailedTeammateProblem(
+        new Response("raw bad request text", { status: 400 }),
+      ),
+    ).resolves.toEqual({ kind: "failed" });
   });
 });

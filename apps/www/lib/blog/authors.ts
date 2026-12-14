@@ -1,11 +1,12 @@
+import { brand } from "@kaneo/branding";
 import type { BlogAuthor } from "./types";
 
 const all: BlogAuthor[] = [
   {
     id: "team",
-    name: "The Kaneo team",
-    role: "Kaneo",
-    url: "https://kaneo.app",
+    name: `The ${brand.name} team`,
+    role: brand.name,
+    url: brand.publicUrl,
   },
 ];
 

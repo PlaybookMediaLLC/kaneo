@@ -26,6 +26,22 @@
     "./customer-agent": {
       "types": "./dist/customer-agent/index.d.ts",
       "default": "./dist/customer-agent/index.js"
+    },
+    "./qa": {
+      "types": "./dist/qa/index.d.ts",
+      "default": "./dist/qa/index.js"
+    },
+    "./releases": {
+      "types": "./dist/releases/index.d.ts",
+      "default": "./dist/releases/index.js"
+    },
+    "./operator": {
+      "types": "./dist/operator/index.d.ts",
+      "default": "./dist/operator/index.js"
+    },
+    "./channels": {
+      "types": "./dist/channels/index.d.ts",
+      "default": "./dist/channels/index.js"
     }
   },
   "scripts": {

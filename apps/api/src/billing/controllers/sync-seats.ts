@@ -4,7 +4,10 @@ import { workspaceBillingTable } from "../../database/schema";
 import type { DbOrTx } from "../../project-access/db-or-tx";
 import { isBillingEnabled } from "../config";
 import { updateSubscriptionSeats } from "../creem-client";
-import { isSeatSyncEligible } from "../subscription-state";
+import {
+  billableSeatUnitsForPlan,
+  isSeatSyncEligible,
+} from "../subscription-state";
 import { countWorkspaceSeats } from "./billable-seats";
 
 export async function syncWorkspaceSeats(
@@ -29,7 +32,7 @@ export async function syncWorkspaceSeats(
   }
 
   const { billableSeats } = await countWorkspaceSeats(workspaceId, database);
-  const seats = Math.max(1, billableSeats);
+  const seats = billableSeatUnitsForPlan(billing.plan, billableSeats);
   if (seats === billing.seats) {
     return;
   }

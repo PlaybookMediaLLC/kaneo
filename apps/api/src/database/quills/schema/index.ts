@@ -102,3 +102,7 @@ export * from "./work-item-links";
 export * from "./sync-ledger";
 export * from "./project-status-map";
 export * from "./email-mailboxes";
+export * from "./qa-monitors";
+export * from "./assistant-releases";
+export * from "./operator";
+export * from "./voice";

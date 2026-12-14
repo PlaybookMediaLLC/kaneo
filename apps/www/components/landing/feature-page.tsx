@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { EditorialCta, SectionEyebrow } from "@/components/editorial";
 import { FadeIn } from "@/components/landing/fade-in";
 import { FaqList } from "@/components/landing/faq-list";
 import {
@@ -6,7 +7,6 @@ import {
   type SelectorItem,
 } from "@/components/landing/feature-selector";
 import { Footer } from "@/components/landing/footer";
-import { ClosingCta } from "@/components/landing/home/closing-cta";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -123,6 +123,12 @@ export function FeaturePage({ page }: { page: ProductPage }) {
       <main className="min-h-screen bg-background text-foreground">
         <section className="container-site pt-12 pb-12 md:pt-16 md:pb-14">
           <FadeIn>
+            <SectionEyebrow
+              left="PRODUCT CAPABILITY"
+              right={page.name.toUpperCase()}
+              accent
+              className="mb-6"
+            />
             <Headline
               as="h1"
               size="lg"
@@ -169,8 +175,13 @@ export function FeaturePage({ page }: { page: ProductPage }) {
 
           <section
             aria-labelledby="how-title"
-            className="mt-20 border-t pt-20 pb-16 md:mt-28 md:pt-28 md:pb-20"
+            className="mt-20 pt-20 pb-16 md:mt-28 md:pt-28 md:pb-20"
           >
+            <SectionEyebrow
+              left="HOW IT WORKS"
+              right="INCLUDED IN WORKSPACE"
+              className="mb-8"
+            />
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
               <h2 id="how-title" className="text-display-sm md:text-display-md">
                 How it works
@@ -206,10 +217,12 @@ export function FeaturePage({ page }: { page: ProductPage }) {
             )}
           </section>
 
-          <section
-            aria-labelledby="parts-title"
-            className="border-t py-20 md:py-28"
-          >
+          <section aria-labelledby="parts-title" className="py-20 md:py-28">
+            <SectionEyebrow
+              left="ARCHITECTURE"
+              right={`${sections.length} MODULES`}
+              className="mb-8"
+            />
             <Headline
               id="parts-title"
               title={overview.title}
@@ -221,9 +234,14 @@ export function FeaturePage({ page }: { page: ProductPage }) {
           {page.steps && page.steps.length > 0 && (
             <section
               aria-labelledby="steps-title"
-              className="grid gap-8 border-t py-20 md:py-28 lg:grid-cols-2 lg:gap-16"
+              className="grid gap-8 py-20 md:py-28 lg:grid-cols-2 lg:gap-16"
             >
               <div>
+                <SectionEyebrow
+                  left="ONBOARDING"
+                  right="3 STEPS"
+                  className="mb-6"
+                />
                 <h2
                   id="steps-title"
                   className="text-display-sm md:text-display-md"
@@ -262,15 +280,27 @@ export function FeaturePage({ page }: { page: ProductPage }) {
 
           <section
             aria-labelledby="faq-title"
-            className="grid gap-8 border-t py-20 md:py-28 lg:grid-cols-2 lg:gap-16"
+            className="grid gap-8 py-20 md:py-28 lg:grid-cols-2 lg:gap-16"
           >
-            <h2 id="faq-title" className="text-display-sm md:text-display-md">
-              Questions
-            </h2>
+            <div>
+              <SectionEyebrow
+                left="FAQS"
+                right="VERIFIED DETAILS"
+                className="mb-6"
+              />
+              <h2 id="faq-title" className="text-display-sm md:text-display-md">
+                Questions
+              </h2>
+            </div>
             <FaqList faq={page.faq} />
           </section>
 
-          <nav aria-label="More features" className="border-t py-20 md:py-28">
+          <nav aria-label="More features" className="py-20 md:py-28">
+            <SectionEyebrow
+              left="PLATFORM"
+              right="KEEP EXPLORING"
+              className="mb-6"
+            />
             <div className="flex items-baseline justify-between gap-6">
               <h2 className="text-display-sm md:text-display-md">
                 The rest of the product
@@ -302,7 +332,13 @@ export function FeaturePage({ page }: { page: ProductPage }) {
             </ul>
           </nav>
         </div>
-        <ClosingCta />
+        <EditorialCta
+          eyebrow="GET STARTED"
+          title={`${home.closing.title} ${home.closing.subtitle}`}
+          description={home.hero.note}
+          primaryCta={{ href: links.signUp, label: home.closing.primaryCta }}
+          secondaryCta={{ href: "/demo", label: home.closing.secondaryCta }}
+        />
       </main>
       <Footer />
     </>

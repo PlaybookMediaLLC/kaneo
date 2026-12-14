@@ -397,6 +397,63 @@ export async function releaseAiBudget(db: Database, id: string | null) {
       );
 }
 
+export type ResolvedWorkspaceAiConfig = AiConfig & {
+  /** True when the workspace's own encrypted BYOK provider key is active. */
+  isByok: boolean;
+};
+
+/** Counts successful non-BYOK chat-completion AI replies in the current UTC month. */
+export async function countMonthlyAiReplies(db: Database): Promise<number> {
+  const now = new Date();
+  const monthStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  );
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(aiUsageLog)
+    .where(
+      and(
+        gte(aiUsageLog.createdAt, monthStart),
+        eq(aiUsageLog.callType, "chat_completion"),
+        eq(aiUsageLog.status, "success"),
+        sql`coalesce(${aiUsageLog.metadata}->>'byok', 'false') <> 'true'`,
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/** Pure check for whether a stored `settings.assistantProviderSecrets` blob resolves to an active BYOK key. */
+export function hasActiveByokProviderSecrets(
+  raw: string | null | undefined,
+): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as {
+      baseUrl?: string | null;
+      chatModel?: string | null;
+      sealedApiKey?: string;
+    };
+    if (!parsed.sealedApiKey) return false;
+    const opened = openCredentials(parsed.sealedApiKey);
+    const byokKey =
+      typeof opened?.apiKey === "string" ? opened.apiKey.trim() : "";
+    if (!byokKey) return false;
+    const base = aiConfig();
+    const byokUrl =
+      typeof parsed.baseUrl === "string" &&
+      parsed.baseUrl.startsWith("https://")
+        ? parsed.baseUrl.replace(/\/+$/, "")
+        : base?.baseUrl;
+    const byokModel =
+      typeof parsed.chatModel === "string" && parsed.chatModel.trim()
+        ? parsed.chatModel.trim()
+        : base?.model;
+    return Boolean(byokUrl && byokModel);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Resolves the effective AiConfig for a workspace (#302):
  * merges encrypted workspace BYOK credentials (`settings.assistant_provider_secrets`) over
@@ -405,7 +462,7 @@ export async function releaseAiBudget(db: Database, id: string | null) {
 export async function resolveWorkspaceAiConfig(
   db: Database,
   cheaperModelOverride?: string | null,
-): Promise<AiConfig | null> {
+): Promise<ResolvedWorkspaceAiConfig | null> {
   const base = aiConfig();
   const [row] = await db
     .select({ providerSecrets: settings.assistantProviderSecrets })
@@ -414,6 +471,7 @@ export async function resolveWorkspaceAiConfig(
   let resolved: AiConfig | null = base
     ? { ...base, models: { ...base.models } }
     : null;
+  let isByok = false;
   if (row?.providerSecrets) {
     try {
       const parsed = JSON.parse(row.providerSecrets) as {
@@ -436,6 +494,7 @@ export async function resolveWorkspaceAiConfig(
             ? parsed.chatModel.trim()
             : resolved?.model;
         if (byokKey && byokUrl && byokModel) {
+          isByok = true;
           resolved = {
             baseUrl: byokUrl,
             apiKey: byokKey,
@@ -456,12 +515,13 @@ export async function resolveWorkspaceAiConfig(
       // Malformed or undecryptable BYOK payload falls back cleanly to instance config.
     }
   }
-  if (resolved && cheaperModelOverride?.trim()) {
+  if (!resolved) return null;
+  if (cheaperModelOverride?.trim()) {
     const cheap = cheaperModelOverride.trim();
     resolved = {
       ...resolved,
       models: { ...resolved.models, fast: cheap },
     };
   }
-  return resolved;
+  return { ...resolved, isByok };
 }

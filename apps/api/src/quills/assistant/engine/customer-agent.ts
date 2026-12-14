@@ -11,6 +11,7 @@ import {
 } from "@quills/ai/customer-agent";
 import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { checkAiReplyQuota } from "../../../billing/controllers/ai-quota";
 import { withQuillsSystemWorkspace } from "../../../database/quills/client";
 import {
   agentDeclineTopics,
@@ -21,7 +22,10 @@ import {
   ASSISTANT_MODEL_HANDOFF_REASONS,
   assistantInvolvements,
 } from "../../../database/quills/schema/assistant";
-import { settings } from "../../../database/quills/schema/auth";
+import {
+  settings,
+  type StoredAssistantConfig,
+} from "../../../database/quills/schema/auth";
 import {
   conversationMessages,
   conversations,
@@ -49,6 +53,7 @@ import {
   type Source,
 } from "./retrieval";
 import { guidanceLines, loadGuidance } from "./agent-guidance";
+import { resolveEffectiveReleaseForConversation } from "./release-resolver";
 import { failedUsage, nothing, type Work, type Write } from "./shared";
 
 // The customer agent (#299):
@@ -87,9 +92,32 @@ type ChannelSettings = {
 
 function resolveChannelSettings(
   rawConfig: unknown,
-  channelKey: "messenger" | "email" | "widget",
+  channelKey: string,
   legacyEnabled: boolean,
+  releaseChannelConfigs?: unknown,
 ): ChannelSettings {
+  const releaseChannel = (
+    releaseChannelConfigs as
+      | Partial<
+          Record<string, { mode?: unknown; confidenceThreshold?: unknown }>
+        >
+      | null
+      | undefined
+  )?.[channelKey];
+  if (
+    releaseChannel?.mode === "off" ||
+    releaseChannel?.mode === "draft" ||
+    releaseChannel?.mode === "auto"
+  ) {
+    return {
+      mode: releaseChannel.mode,
+      confidenceThreshold:
+        typeof releaseChannel.confidenceThreshold === "number" &&
+        Number.isFinite(releaseChannel.confidenceThreshold)
+          ? releaseChannel.confidenceThreshold
+          : DEFAULT_CONFIDENCE_THRESHOLD,
+    };
+  }
   const stored = (
     rawConfig as {
       agents?: {
@@ -163,7 +191,6 @@ export const answerCustomer: Work = async (workspaceId, event) => {
       .select({ config: settings.assistantConfig })
       .from(settings)
       .limit(1);
-    const config = readConfig(row!.config);
     if (!messageId) return null;
     const [message] = await db
       .select({
@@ -189,16 +216,29 @@ export const answerCustomer: Work = async (workspaceId, event) => {
       conversation.assignedAgentPrincipalId
     )
       return null;
-    const channelKey: "messenger" | "email" | "widget" =
-      conversation.channel === "email"
-        ? "email"
-        : conversation.source === "widget"
-          ? "widget"
-          : "messenger";
+    const activeRelease = await resolveEffectiveReleaseForConversation(
+      db,
+      workspaceId,
+      conversation.id,
+    );
+    const snapshot = activeRelease?.bundle.configSnapshot as
+      | { assistantSettings?: unknown; channelConfigs?: unknown }
+      | undefined;
+    const effectiveRawConfig: StoredAssistantConfig | null =
+      snapshot?.assistantSettings &&
+      typeof snapshot.assistantSettings === "object"
+        ? (snapshot.assistantSettings as StoredAssistantConfig)
+        : row!.config;
+    const config = readConfig(effectiveRawConfig);
+    const channelKey =
+      conversation.source === "widget" && conversation.channel === "messenger"
+        ? "widget"
+        : conversation.channel;
     const channelSettings = resolveChannelSettings(
-      row!.config,
+      effectiveRawConfig,
       channelKey,
       config.agent.enabled,
+      snapshot?.channelConfigs,
     );
     if (channelSettings.mode === "off") return null;
 
@@ -276,7 +316,7 @@ export const answerCustomer: Work = async (workspaceId, event) => {
         .limit(TRANSCRIPT)
     ).reverse();
     const guidance = await loadGuidance(db, "agent");
-    const { checkAiBudget, resolveWorkspaceAiConfig } =
+    const { checkAiBudget, countMonthlyAiReplies, resolveWorkspaceAiConfig } =
       await import("../budget");
     const budgetCheck = await checkAiBudget(db);
     const resolvedAiConfig = await resolveWorkspaceAiConfig(
@@ -286,6 +326,9 @@ export const answerCustomer: Work = async (workspaceId, event) => {
         : null,
     );
     if (!resolvedAiConfig) return null;
+    const monthlyAiReplies = resolvedAiConfig.isByok
+      ? 0
+      : await countMonthlyAiReplies(db);
     return {
       config,
       channelSettings,
@@ -296,6 +339,7 @@ export const answerCustomer: Work = async (workspaceId, event) => {
       transcript,
       guidance,
       recentAiReplies: recentAi?.n ?? 0,
+      monthlyAiReplies,
       declineTopics: declineTopicRows as DeclineTopicRule[],
       budgetCheck,
       resolvedAiConfig,
@@ -313,6 +357,7 @@ export const answerCustomer: Work = async (workspaceId, event) => {
     question,
     transcript,
     recentAiReplies,
+    monthlyAiReplies,
     declineTopics,
     budgetCheck,
     resolvedAiConfig,
@@ -608,6 +653,25 @@ export const answerCustomer: Work = async (workspaceId, event) => {
     }
   }
 
+  // Pre-LLM Guard 3b: Plan AI reply quota check (BYOK is exempt; exhausted quota hands off cleanly).
+  const quotaPeek = await checkAiReplyQuota({
+    workspaceId,
+    usedThisMonth: monthlyAiReplies,
+    isByok: resolvedAiConfig.isByok,
+    consume: false,
+  });
+  if (!quotaPeek.allowed) {
+    attemptedSteps.push("Workspace reached its monthly AI reply quota");
+    return commitOutcome({
+      outcome: "handoff",
+      reply: DEFAULT_HANDOFF_REPLY,
+      citations: [],
+      confidence: null,
+      handoffReason: "capability_limit",
+      sourcesConsulted: [],
+    });
+  }
+
   const voice = config.agent.voice;
   const knowledge = config.agent.knowledge;
   const search = (text: string, near: Near | null) =>
@@ -709,6 +773,25 @@ export const answerCustomer: Work = async (workspaceId, event) => {
     throw error;
   };
 
+  // Atomically consume an overage credit (if monthly allowance is reached) right before calling the LLM.
+  const quotaConsume = await checkAiReplyQuota({
+    workspaceId,
+    usedThisMonth: monthlyAiReplies,
+    isByok: resolvedAiConfig.isByok,
+    consume: true,
+  });
+  if (!quotaConsume.allowed) {
+    attemptedSteps.push("Workspace reached its monthly AI reply quota");
+    return commitOutcome({
+      outcome: "handoff",
+      reply: DEFAULT_HANDOFF_REPLY,
+      citations: [],
+      confidence: null,
+      handoffReason: "capability_limit",
+      sourcesConsulted: [],
+    });
+  }
+
   const text = await runToolLoop({
     json: true,
     tools,
@@ -726,6 +809,7 @@ export const answerCustomer: Work = async (workspaceId, event) => {
         callType: "chat_completion",
         conversationId: conversation.id,
         usage: step,
+        ...(resolvedAiConfig.isByok ? { metadata: { byok: true } } : {}),
       }),
     onDenied: () => undefined,
     messages: [

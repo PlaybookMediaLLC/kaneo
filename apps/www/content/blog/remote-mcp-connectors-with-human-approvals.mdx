@@ -1,0 +1,50 @@
+---
+title: "Remote MCP Connectors with Human-in-the-Loop Action Approvals"
+description: "How to connect external billing, CRM, and internal APIs to an AI customer agent via remote MCP servers without granting unchecked write permissions."
+excerpt: "An AI agent that can only read help docs hits a ceiling fast. Remote MCP lets it inspect live orders and account state—while per-tool policies keep every write behind human approval."
+date: 2026-12-02
+author: team
+category: engineering
+featured: false
+---
+
+Static documentation answers about half of a software company's support queue. The other half depends on live account state: *Did my invoice fail? Why is my webhook paused? Can you extend my trial by seven days? Which plan am I on?*
+
+To resolve those threads accurately, an AI support agent needs structured access to your internal systems. Historically, that meant maintaining bespoke webhook glue for every vendor—or handing an LLM broad API credentials and hoping nothing went wrong.
+
+The **Model Context Protocol (MCP)** standardizes how agents discover and invoke external tools. Pairing remote MCP connectors with explicit per-tool approval policies solves the hardest part of agentic support: giving the agent real operational context without giving it unchecked write authority.
+
+## Separating read lookups from state-changing writes
+
+Not all tools carry the same blast radius. Looking up a subscription status or checking a recent shipment is read-only and safe to run automatically inside an authenticated conversation. Issuing a refund, resetting MFA, or changing workspace ownership is not.
+
+In Albus, every tool exposed by a connected remote MCP server (workspaces can register up to 100 remote MCP connectors with OAuth or encrypted credentials) is governed by an explicit four-state execution policy:
+
+| Tool policy | Runtime behavior | Typical use cases |
+| --- | --- | --- |
+| `lookup` | Executes read-only call automatically during grounded generation | Subscription tier lookup, order status, invoice receipt fetch |
+| `ask` | Generates a pending action with exact arguments and waits for teammate approval | Refunds, trial extensions, seat adjustments, role changes |
+| `auto_write` | Executes low-risk idempotent mutations automatically within skill constraints | Resending verification email, tagging CRM lead, triggering safe cache refresh |
+| `disabled` | Hidden from the model and blocked at execution time | Destructive admin endpoints, bulk exports, billing key rotation |
+
+## How pending action approvals work under the hood
+
+When a customer conversation triggers a procedure that requires an `ask`-policy tool, the agent does not execute the mutation and does not pretend it already succeeded.
+
+Instead, the execution loop pauses the write and creates a **pending action record** scoped to that workspace and conversation:
+
+1. **Structured argument capture.** The exact tool name, connector ID, and JSON payload are persisted alongside the customer context and reasoning trace.
+2. **Single-use approval token.** The teammate sees a crisp diff preview inside the inbox—showing exactly what will be called—and can approve or deny with one click. Approval tokens are single-use and bound to the exact action payload so a stale or modified call can never replay.
+3. **Auditable execution and follow-up.** Once approved, the server executes the remote MCP tool call using encrypted workspace credentials, records the outcome in the audit log, and lets the teammate (or agent) send the verified confirmation to the customer.
+
+## Binding tools to named procedures
+
+Allowing an agent to call any tool on any message invites unnecessary latency and unpredictable tool chaining. That is why Albus pairs remote MCP connectors with **named skills (procedures)**.
+
+Each skill defines plain-language `whenToUse` triggers, step-by-step instructions, and an explicit `allowedTools` allowlist. A billing dispute procedure can inspect invoices and propose a credit via `ask`, while a bug triage procedure can only search issues and attach diagnostic metadata. Even if a customer tries prompt injection in a chat widget, the runtime rejects any tool call outside the active skill's allowlist and policy tier.
+
+## Zero custom integration tax for engineering teams
+
+Because remote MCP is an open protocol, your engineering team does not need to learn a proprietary helpdesk scripting language to expose internal endpoints. Stand up a lightweight MCP server behind OAuth or scoped bearer credentials, register it once in Albus, assign `lookup`, `ask`, `auto_write`, or `disabled` per tool, and every teammate copilot and customer agent inherits the same governed interface.
+
+Learn more about [connecting integrations and MCP servers](/integrations) or read the glossary entries on [Model Context Protocol (MCP)](/glossary/model-context-protocol-mcp) and [Pending Action Approval](/glossary/pending-action-approval).

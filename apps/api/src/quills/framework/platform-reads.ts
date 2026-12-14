@@ -24,6 +24,7 @@ import { hasInstanceAdminRole } from "../../utils/instance-admin-role";
 import { PORTAL_TOKEN_PROVIDER } from "./portal-sign-in";
 import type { QuillsAction } from "../with-quills-request";
 import { listAccessibleProjectIds } from "../../project-access/list-accessible-project-ids";
+import { checkAiReplyQuota } from "../../billing/controllers/ai-quota";
 import { requireWorkspaceEntitlement } from "../../billing/controllers/require-entitlement";
 import { taskIsCompleted } from "../../task/task-is-completed";
 export { clearWidgetHostCache } from "../../utils/widget-host-cache";
@@ -449,7 +450,7 @@ export async function portalAccounts(
  * Kaneo's plan check for paid Quills features: 402 when the workspace's Kaneo Cloud plan is not active.
  * A no-op when billing is off, so self-hosted installs are never gated. It can create the workspace's billing row.
  */
-export { requireWorkspaceEntitlement };
+export { checkAiReplyQuota, requireWorkspaceEntitlement };
 
 /**
  * The Quills actions that a current, unbanned member's role grants now; none for anyone else.

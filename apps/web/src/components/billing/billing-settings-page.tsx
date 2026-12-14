@@ -1,11 +1,12 @@
 import { useRef } from "react";
-import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skeleton";
 import { useTranslation } from "react-i18next";
+import { AiRepliesMeterCard } from "@/components/billing/ai-replies-meter-card";
 import { CheckoutSuccessCallout } from "@/components/billing/checkout-success-callout";
 import { CurrentPlanCard } from "@/components/billing/current-plan-card";
 import { PlanPicker } from "@/components/billing/plan-picker";
 import PageTitle from "@/components/page-title";
 import { SettingsPage } from "@/components/settings/settings-page";
+import { SettingsRowsSkeleton } from "@/components/settings/settings-rows-skeleton";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { useGetBilling } from "@/hooks/queries/billing/use-get-billing";
 import { useTrackSubscription } from "@/hooks/use-track-subscription";
@@ -87,6 +88,20 @@ export function BillingSettingsPage({
             onChoosePlan={scrollToPlanPicker}
           />
         </SettingsSection>
+
+        {billing.aiReplies ? (
+          <SettingsSection
+            title={t("settings:billing.aiReplies.sectionTitle")}
+            description={t("settings:billing.aiReplies.sectionDescription")}
+          >
+            <AiRepliesMeterCard
+              workspaceId={workspaceId}
+              aiReplies={billing.aiReplies}
+              memberLimit={billing.memberLimit}
+              canManage={isAdmin}
+            />
+          </SettingsSection>
+        ) : null}
 
         {showPlanPicker ? (
           <div ref={planPickerRef} className="scroll-mt-6">

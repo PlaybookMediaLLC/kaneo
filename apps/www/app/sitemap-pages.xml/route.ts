@@ -1,3 +1,4 @@
+import { allBlueprintSections } from "@/lib/blueprint";
 import {
   blogCategoryPath,
   blogPath,
@@ -5,9 +6,14 @@ import {
   getUsedCategories,
 } from "@/lib/blog";
 import { alternativePath, comparisonList } from "@/lib/comparisons";
+import { connectorList, connectorPath } from "@/lib/connectors";
+import { customerStories } from "@/lib/customers";
 import { productPages, productPath } from "@/lib/features";
+import { glossaryPath, glossaryTerms } from "@/lib/glossary";
 import { guideList, guidePath } from "@/lib/guides";
+import { researchEssays } from "@/lib/research";
 import { solutionPath, solutions } from "@/lib/solutions";
+import { productUpdates } from "@/lib/updates";
 
 export const dynamic = "force-static";
 
@@ -18,29 +24,80 @@ type Entry = { path: string; lastmod?: string };
 const staticEntries: Entry[] = [
   { path: "/" },
   { path: "/pricing" },
-  { path: "/features" },
-  { path: "/integrations" },
-  { path: "/security" },
+  { path: "/roi-calculator" },
   { path: "/demo" },
-  { path: "/support" },
-  { path: "/press" },
-  { path: "/alternatives" },
+  { path: "/contact-sales" },
+  { path: "/startups" },
+  { path: "/security" },
+  { path: "/features" },
+  { path: "/customer-agent" },
+  { path: "/capabilities" },
+  { path: "/product/train" },
+  { path: "/product/testing" },
+  { path: "/product/analyze" },
+  { path: "/product/procedures" },
+  { path: "/product/operator" },
+  { path: "/product/service" },
+  { path: "/ai-engine" },
+  { path: "/ai-models" },
+  { path: "/api-platform" },
+  { path: "/cli" },
+  { path: "/ai-instructions" },
+  { path: "/channels" },
+  { path: "/channels/live-chat" },
+  { path: "/channels/email" },
+  { path: "/channels/voice" },
+  { path: "/channels/social" },
+  { path: "/channels/slack" },
+  { path: "/channels/github" },
+  { path: "/integrations" },
+  { path: "/integrations/helpdesk" },
+  { path: "/customers" },
+  { path: "/blueprint" },
+  { path: "/updates" },
+  { path: "/research" },
+  { path: "/learn" },
   { path: "/guides" },
+  { path: "/glossary" },
+  { path: "/alternatives" },
+  { path: "/about" },
+  { path: "/careers" },
+  { path: "/deployment-services" },
+  { path: "/press" },
+  { path: "/support" },
+  { path: "/site-map" },
   { path: "/privacy" },
   { path: "/terms" },
 ];
 
 export function GET() {
-  // Only dated editorial content has a reliable lastmod. Build times and
-  // competitor verification dates do not track every change to a page.
   const entries: Entry[] = [
     ...staticEntries,
-    // The blog index exists only while there are posts; otherwise it redirects.
     ...(getPosts().length > 0 ? [{ path: "/blog" }] : []),
     ...productPages.map((page) => ({ path: productPath(page.slug) })),
     ...solutions.map((solution) => ({ path: solutionPath(solution.id) })),
     ...comparisonList.map((comparison) => ({
       path: alternativePath(comparison.slug),
+    })),
+    ...connectorList.map((connector) => ({
+      path: connectorPath(connector.slug),
+    })),
+    ...customerStories.map((story) => ({
+      path: `/customers/${story.slug}`,
+    })),
+    ...allBlueprintSections.map((section) => ({
+      path: `/blueprint/${section.chapterSlug}/${section.slug}`,
+    })),
+    ...productUpdates.map((update) => ({
+      path: `/updates/${update.slug}`,
+      lastmod: update.date,
+    })),
+    ...researchEssays.map((essay) => ({
+      path: `/research/${essay.slug}`,
+      lastmod: essay.date,
+    })),
+    ...glossaryTerms.map((term) => ({
+      path: glossaryPath(term.slug),
     })),
     ...guideList.map((guide) => ({
       path: guidePath(guide.slug),

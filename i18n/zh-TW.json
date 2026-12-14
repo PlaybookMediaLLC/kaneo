@@ -1981,7 +1981,34 @@
 				"roles": "工作區角色與權限",
 				"singleUser": "單一使用者",
 				"unlimitedMembers": "不限團隊成員數",
-				"unlimitedProjects": "不限數量的專案與任務"
+				"unlimitedProjects": "不限數量的專案與任務",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "免費",
@@ -2005,6 +2032,22 @@
 				"team": {
 					"name": "團隊版",
 					"tagline": "適合團隊協作"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "發票、付款方式與取消訂閱皆在 Creem 處理。",
@@ -2015,7 +2058,10 @@
 				"perMonth": "/ 月",
 				"perUserMonth": "/ 使用者 / 月",
 				"perUserYear": "/ 使用者 / 年",
-				"perYear": "/ 年"
+				"perYear": "/ 年",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "付款由 Creem 安全處理。適用時價格不含稅。",
 			"renews": "續訂於",
@@ -2052,7 +2098,23 @@
 			"checkoutSuccess": {
 				"title": "感謝訂閱",
 				"description": "已收到付款。確認後，下方的方案會隨即更新。"
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_other": "{{count}} AI replies included / month",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_other": "{{count}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period"
+			},
+			"talkToSales": "Talk to sales"
 		},
 		"advancedSettings": "進階設定",
 		"advancedSettingsDescription": "顯示更多控制項，例如整合同步規則。僅套用於此瀏覽器。",

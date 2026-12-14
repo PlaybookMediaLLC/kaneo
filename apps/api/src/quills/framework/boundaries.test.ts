@@ -36,7 +36,7 @@ const routePaths = new Set(
  */
 const allowedImport = (file: string, specifier: string) => {
   if (
-    /^(drizzle-orm|hono\/http-exception|@kaneo\/(ids|ids\/zod|branding)|@quills\/ai\/(learning|teach|capability|capabilities|customer-agent))$/.test(
+    /^(drizzle-orm|hono\/http-exception|@kaneo\/(ids|ids\/zod|branding)|@quills\/ai\/(learning|teach|capability|capabilities|customer-agent|qa|releases|operator|channels))$/.test(
       specifier,
     )
   )
@@ -271,6 +271,7 @@ describe("Albus module boundaries", () => {
       // Local-only portal demo seed; its environment guard is tested beside it.
       "dev/demo-logins.ts",
       "dev/seed-portal.ts",
+      "dev/showcase/kaneo-workspace.ts",
       // An app's API key in public.apikey: mint, scope and undo (RFC 0001, D14).
       "framework/app-keys.ts",
       // Test harness: seeds the platform rows that the contract checks need.

@@ -1,35 +1,8 @@
 "use client";
 
-import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Braces,
-  FileText,
-  Inbox,
-  LifeBuoy,
-  Lightbulb,
-  Map as MapIcon,
-  Megaphone,
-  Menu,
-  MessageCircle,
-  Rocket,
-  Route,
-  Sparkles,
-  SquareKanban,
-  UsersRound,
-  X,
-} from "lucide-react";
-import { GithubIcon } from "@/components/icons/github-icon";
-import {
-  IconTile,
-  type TileIcon,
-  type TileTone,
-} from "@/components/landing/home/icon-tile";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { Shot } from "@/components/landing/home/kit";
 import { Logo } from "@/components/landing/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,40 +20,19 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { home, links } from "@/lib/home";
-import { screenshots } from "@/lib/screenshots";
-import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
+import { home, links } from "@/lib/home";
+import { cn } from "@/lib/utils";
+
+type InlineLink = {
+  href: string;
+  label: string;
+};
 
 const nav = home.nav;
 
-// Product areas and solutions keep the tone colours used across the site, on the same icon
-// tiles as the homepage; resources sit on quiet grey tiles.
-const marks: Record<string, { icon: TileIcon; tone: TileTone }> = {
-  "/product/inbox": { icon: Inbox, tone: "blue" },
-  "/product/ai": { icon: Sparkles, tone: "violet" },
-  "/product/help-center": { icon: BookOpen, tone: "amber" },
-  "/product/status": { icon: Activity, tone: "emerald" },
-  "/product/widget": { icon: MessageCircle, tone: "blue" },
-  "/product/feedback": { icon: Lightbulb, tone: "violet" },
-  "/product/roadmap-changelog": { icon: Megaphone, tone: "violet" },
-  "/product/projects": { icon: SquareKanban, tone: "emerald" },
-  "/solutions/saas": { icon: LifeBuoy, tone: "blue" },
-  "/solutions/product": { icon: Rocket, tone: "violet" },
-  "/solutions/agencies": { icon: UsersRound, tone: "amber" },
-  "/solutions/developer-tools": { icon: GithubIcon, tone: "graphite" },
-  "/docs": { icon: FileText, tone: "muted" },
-  "/api-reference": { icon: Braces, tone: "muted" },
-  "/guides": { icon: MapIcon, tone: "muted" },
-};
-const markFor = (href: string) =>
-  marks[href] ?? { icon: Route, tone: "muted" as const };
-
-type Item = { href: string; label: string; description: string };
-
 const isExternal = (href: string) => href.startsWith("http");
 
-// True when the current page lives under any of these links.
 const within = (pathname: string, hrefs: string[]) =>
   hrefs.some(
     (href) =>
@@ -88,142 +40,391 @@ const within = (pathname: string, hrefs: string[]) =>
       (pathname === href || pathname.startsWith(`${href}/`)),
   );
 
-const sections = [
-  {
-    label: nav.product,
-    hrefs: [...nav.productItems, ...nav.productMore].map((i) => i.href),
-  },
-  {
-    label: nav.solutions,
-    hrefs: [...nav.solutionItems, ...nav.solutionMore].map((i) => i.href),
-  },
-  { label: nav.resources, hrefs: nav.resourceItems.map((i) => i.href) },
-];
-
-function MenuItem({ item }: { item: Item }) {
-  return (
-    <li>
-      <NavigationMenuLink
-        href={item.href}
-        className="group/item grid grid-cols-[2rem_1fr] gap-x-2.5 rounded-xl px-3 py-2.5 text-foreground hover:bg-stone-100/80 focus:bg-stone-100/80 dark:hover:bg-ink-850 dark:focus:bg-graphite-800"
-        {...(isExternal(item.href)
-          ? { target: "_blank", rel: "noreferrer" }
-          : {})}
-      >
-        <IconTile
-          {...markFor(item.href)}
-          size="md"
-          className="transition-transform group-hover/item:-translate-y-px motion-reduce:transition-none"
-        />
-        <span className="min-w-0">
-          <span className="flex items-center gap-1 text-sm font-medium">
-            {item.label}
-            {isExternal(item.href) && (
-              <ArrowUpRight
-                className="size-3 text-muted-foreground"
-                aria-hidden="true"
-              />
-            )}
-          </span>
-          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
-            {item.description}
-          </span>
-        </span>
-      </NavigationMenuLink>
-    </li>
-  );
-}
-
-// The quiet row of secondary links under or beside a menu's main items.
-function MoreLinks({
-  title,
-  items,
+function DropdownRow({
+  href,
+  label,
+  description,
 }: {
-  title: string;
-  items: { href: string; label: string }[];
+  href: string;
+  label: string;
+  description: string;
 }) {
   return (
-    <div>
-      <p className="px-2.5 text-[12px] font-medium text-muted-foreground">
-        {title}
-      </p>
-      <ul className="mt-1.5">
-        {items.map((item) => (
-          <li key={item.href}>
-            <NavigationMenuLink
-              href={item.href}
-              className="group/more flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-foreground/80 hover:bg-stone-100/80 hover:text-foreground focus:bg-stone-100/80 dark:hover:bg-ink-850 dark:focus:bg-graphite-800"
-            >
-              {item.label}
-              <ArrowRight
-                className="size-3.5 -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,translate] group-hover/more:translate-x-0 group-hover/more:opacity-100 motion-reduce:transition-none"
-                aria-hidden="true"
-              />
-            </NavigationMenuLink>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <NavigationMenuLink
+      href={href}
+      className="group/row block rounded-lg px-3 py-2.5 text-foreground transition-colors hover:bg-stone-100/80 focus:bg-stone-100/80 dark:hover:bg-ink-850 dark:focus:bg-graphite-800"
+    >
+      <span className="flex items-center justify-between gap-2 text-sm font-medium">
+        <span>{label}</span>
+        <ArrowRight
+          className="size-3.5 text-muted-foreground transition-transform group-hover/row:translate-x-0.5 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </span>
+      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        {description}
+      </span>
+    </NavigationMenuLink>
   );
 }
 
-const panels: Record<string, ReactNode> = {
-  [nav.product]: (
-    <div className="grid w-[760px] grid-cols-[1fr_15rem] gap-2 p-2">
-      <ul className="grid grid-cols-2 gap-0.5">
-        {nav.productItems.map((item) => (
-          <MenuItem key={item.href} item={item} />
-        ))}
-      </ul>
-      <div className="flex flex-col gap-4 rounded-xl bg-stone-50 p-3 ring-1 ring-foreground/5 dark:bg-ink-850">
-        <NavigationMenuLink
-          href={nav.productFeature.href}
-          className="group/feature block rounded-lg p-0 hover:bg-transparent focus:bg-transparent"
-        >
-          <Shot
-            shot={screenshots.inbox}
-            crop={screenshots.inbox.focus}
-            className="rounded-lg shadow-raised transition-transform duration-300 group-hover/feature:-translate-y-0.5 motion-reduce:transition-none"
-          />
-          <span className="mt-2.5 flex items-center gap-1 px-0.5 text-sm font-medium text-foreground">
-            {nav.productFeature.label}
-            <ArrowRight
-              className="size-3.5 transition-transform group-hover/feature:translate-x-0.5 motion-reduce:transition-none"
-              aria-hidden="true"
-            />
+function SubLinkList({
+  items,
+  inlinePrefix,
+}: {
+  items: InlineLink[];
+  inlinePrefix?: string;
+}) {
+  if (inlinePrefix) {
+    return (
+      <p className="px-3 pt-1 pb-2 text-[13px] leading-relaxed text-muted-foreground">
+        {inlinePrefix}{" "}
+        {items.map((item, idx) => (
+          <span key={item.href}>
+            <a href={item.href} className="link-quiet text-foreground">
+              {item.label}
+            </a>
+            {idx < items.length - 1 ? ", " : ""}
           </span>
-        </NavigationMenuLink>
-        <MoreLinks title="More" items={nav.productMore} />
-      </div>
-    </div>
-  ),
-  [nav.solutions]: (
-    <div className="grid w-[600px] grid-cols-[1fr_12rem] gap-2 p-2">
-      <ul className="grid gap-0.5">
-        {nav.solutionItems.map((item) => (
-          <MenuItem key={item.href} item={item} />
         ))}
-      </ul>
-      <div className="self-start rounded-xl bg-stone-50 p-3 ring-1 ring-foreground/5 dark:bg-ink-850">
-        <MoreLinks title="Also" items={nav.solutionMore} />
-      </div>
-    </div>
-  ),
-  [nav.resources]: (
-    <ul className="grid w-[560px] grid-cols-2 gap-0.5 p-2">
-      {nav.resourceItems.map((item) => (
-        <MenuItem key={item.href} item={item} />
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-1 space-y-0.5 px-1">
+      {items.map((item) => (
+        <li key={item.href}>
+          <NavigationMenuLink
+            href={item.href}
+            className="block rounded-md px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-stone-100/80 hover:text-foreground dark:hover:bg-ink-850"
+          >
+            {item.label}
+          </NavigationMenuLink>
+        </li>
       ))}
     </ul>
-  ),
-};
+  );
+}
 
-// Plain text links, muted until hovered or current, as on an editorial page.
+const menuSections: {
+  label: string;
+  hrefs: string[];
+  matches?: (pathname: string) => boolean;
+  panel: ReactNode;
+}[] = [
+  {
+    label: "Product",
+    hrefs: [
+      "/customer-agent",
+      "/capabilities",
+      "/product",
+      "/features",
+      "/channels",
+      "/updates",
+    ],
+    panel: (
+      <div className="w-[680px] p-2">
+        <div className="grid grid-cols-2 divide-x divide-border">
+          <div className="space-y-1 pr-2">
+            <DropdownRow
+              href="/customer-agent"
+              label="Customer agent overview"
+              description="One grounded platform across support and product"
+            />
+            <SubLinkList
+              items={[
+                { href: "/product/service", label: "Support & service" },
+                { href: "/product/inbox", label: "Shared inbox" },
+                { href: "/product/help-center", label: "Help center" },
+                { href: "/product/feedback", label: "Feedback boards" },
+                {
+                  href: "/product/roadmap-changelog",
+                  label: "Roadmap & changelog",
+                },
+                { href: "/product/projects", label: "Projects" },
+                { href: "/product/status", label: "Status page" },
+              ]}
+            />
+            <div className="border-t border-border pt-1.5">
+              <DropdownRow
+                href="/updates"
+                label="Product updates"
+                description="See recent platform releases"
+              />
+            </div>
+          </div>
+          <div className="space-y-1 pl-2">
+            <DropdownRow
+              href="/capabilities"
+              label="How AI works"
+              description="The Train, Test, Deploy, Analyze flywheel"
+            />
+            <SubLinkList
+              inlinePrefix="Flywheel:"
+              items={[
+                { href: "/product/train", label: "Train" },
+                { href: "/product/testing", label: "Testing" },
+                { href: "/product/procedures", label: "Procedures" },
+                { href: "/product/analyze", label: "Analyze" },
+              ]}
+            />
+            <DropdownRow
+              href="/product/operator"
+              label="Operator & Autopilot"
+              description="Conversational Operator, PR diff proposals, and DAG workflows"
+            />
+            <div className="border-t border-border pt-1.5">
+              <DropdownRow
+                href="/channels"
+                label="Channels"
+                description="How customers reach your team"
+              />
+              <SubLinkList
+                inlinePrefix="Supports:"
+                items={[
+                  { href: "/channels/live-chat", label: "Live chat" },
+                  { href: "/channels/email", label: "Email" },
+                  { href: "/channels/voice", label: "Voice" },
+                  { href: "/channels/social", label: "Social & SMS" },
+                  { href: "/channels/slack", label: "Slack" },
+                  { href: "/channels/github", label: "GitHub" },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="mt-2 border-t border-border pt-2">
+          <NavigationMenuLink
+            href="/features"
+            className="flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-stone-100 dark:bg-ink-900 dark:hover:bg-ink-850"
+          >
+            <span>Explore every capability in one structured index</span>
+            <ArrowRight
+              className="size-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </NavigationMenuLink>
+        </div>
+      </div>
+    ),
+  },
+  {
+    label: "AI Technology",
+    hrefs: [
+      "/ai-engine",
+      "/ai-models",
+      "/api-platform",
+      "/cli",
+      "/security",
+      "/research",
+      "/ai-instructions",
+    ],
+    panel: (
+      <div className="w-[340px] space-y-1 p-2">
+        <DropdownRow
+          href="/ai-engine"
+          label="AI engine"
+          description="Retrieval gates, citation guards, and decline policies"
+        />
+        <SubLinkList
+          items={[
+            { href: "/ai-models", label: "Models & unlimited BYOK" },
+            { href: "/api-platform", label: "API & MCP platform" },
+            { href: "/cli", label: "CLI & agent onboarding" },
+          ]}
+        />
+        <div className="border-t border-border pt-1">
+          <DropdownRow
+            href="/security"
+            label="Trust & security"
+            description="PostgreSQL RLS, SSO, GDPR, and AI guardrails"
+          />
+          <DropdownRow
+            href="/research"
+            label="AI research & evals"
+            description="Architecture essays from our 14-suite eval harness"
+          />
+        </div>
+      </div>
+    ),
+  },
+  {
+    label: "Integrations",
+    hrefs: ["/integrations"],
+    panel: (
+      <div className="w-[360px] space-y-1 p-2">
+        <DropdownRow
+          href="/integrations/helpdesk"
+          label="Works alongside any helpdesk"
+          description="Connect or migrate cleanly without downtime"
+        />
+        <SubLinkList
+          inlinePrefix="Including:"
+          items={[
+            { href: "/integrations/zendesk", label: "Zendesk" },
+            { href: "/integrations/intercom", label: "Intercom" },
+            { href: "/integrations/salesforce", label: "Salesforce" },
+            { href: "/integrations/hubspot", label: "HubSpot" },
+            { href: "/integrations/freshdesk", label: "Freshdesk" },
+          ]}
+        />
+        <div className="border-t border-border pt-1">
+          <DropdownRow
+            href="/integrations"
+            label="API, MCP & 38 connectors"
+            description="Search every integration and connect custom MCP servers"
+          />
+        </div>
+      </div>
+    ),
+  },
+  {
+    label: "Customers",
+    hrefs: [
+      "/customers",
+      "/solutions",
+      "/startups",
+      "/alternatives",
+      "/fin-alternative",
+    ],
+    matches: (pathname) => pathname.endsWith("-alternative"),
+    panel: (
+      <div className="w-[340px] space-y-1 p-2">
+        <DropdownRow
+          href="/customers"
+          label="Customer architectures"
+          description="Customer Zero and reference deployment playbooks"
+        />
+        <SubLinkList
+          inlinePrefix="By team:"
+          items={[
+            { href: "/solutions/saas", label: "SaaS" },
+            { href: "/solutions/product", label: "Product" },
+            { href: "/solutions/agencies", label: "Agencies" },
+            { href: "/solutions/developer-tools", label: "Dev tools" },
+          ]}
+        />
+        <SubLinkList
+          inlinePrefix="By industry & scale:"
+          items={[
+            { href: "/solutions/enterprise", label: "Enterprise" },
+            { href: "/solutions/ecommerce", label: "Ecommerce" },
+            { href: "/solutions/fintech", label: "Fintech" },
+            { href: "/startups", label: "Startups" },
+          ]}
+        />
+        <div className="border-t border-border pt-1">
+          <DropdownRow
+            href="/alternatives"
+            label="Compare alternatives"
+            description="Side-by-side vs Fin, Intercom, Zendesk, and more"
+          />
+        </div>
+      </div>
+    ),
+  },
+  {
+    label: "Resources",
+    hrefs: [
+      "/blueprint",
+      "/learn",
+      "/guides",
+      "/glossary",
+      "/blog",
+      "/roi-calculator",
+      "/docs",
+      "/api-reference",
+      "/deployment-services",
+      "/about",
+      "/careers",
+    ],
+    panel: (
+      <div className="grid w-[560px] grid-cols-2 divide-x divide-border p-2">
+        <div className="space-y-1 pr-2">
+          <p className="eyebrow-mono px-3 pt-1">Learn</p>
+          <DropdownRow
+            href="/blueprint"
+            label="AI Support Blueprint"
+            description="12-part playbook for launching & scaling AI support"
+          />
+          <DropdownRow
+            href="/learn"
+            label="Learn hub & guides"
+            description="Deep practical guides for support & product teams"
+          />
+          <DropdownRow
+            href="/glossary"
+            label="Support & AI glossary"
+            description="48 technical definitions from RAG to RLS"
+          />
+          <DropdownRow
+            href="/roi-calculator"
+            label="ROI calculator"
+            description="Model 3-year savings vs per-outcome AI pricing"
+          />
+        </div>
+        <div className="space-y-1 pl-2">
+          <p className="eyebrow-mono px-3 pt-1">Docs & Company</p>
+          <SubLinkList
+            items={[
+              { href: "/docs", label: "Documentation" },
+              { href: "/api-reference", label: "API reference" },
+              { href: "/deployment-services", label: "Deployment services" },
+              { href: "/blog", label: "Blog" },
+              { href: "/about", label: "About" },
+              { href: "/careers", label: "Careers" },
+              { href: "/support", label: "Support" },
+            ]}
+          />
+        </div>
+      </div>
+    ),
+  },
+];
+
+const mobileGroups: { title: string; items: InlineLink[] }[] = [
+  {
+    title: "Product",
+    items: [
+      { href: "/customer-agent", label: "Customer agent" },
+      { href: "/capabilities", label: "AI flywheel" },
+      { href: "/product/service", label: "Support & service" },
+      { href: "/product/inbox", label: "Shared inbox" },
+      { href: "/product/feedback", label: "Feedback & roadmap" },
+      { href: "/channels", label: "Channels" },
+    ],
+  },
+  {
+    title: "AI & Integrations",
+    items: [
+      { href: "/ai-engine", label: "AI engine" },
+      { href: "/ai-models", label: "Models & BYOK" },
+      { href: "/api-platform", label: "API & MCP" },
+      { href: "/cli", label: "Agent CLI" },
+      { href: "/integrations", label: "Integrations" },
+      { href: "/security", label: "Security" },
+    ],
+  },
+  {
+    title: "Customers & Resources",
+    items: [
+      { href: "/customers", label: "Customers" },
+      { href: "/solutions/enterprise", label: "Enterprise" },
+      { href: "/startups", label: "Startups" },
+      { href: "/blueprint", label: "Blueprint" },
+      { href: "/roi-calculator", label: "ROI calculator" },
+      { href: "/docs", label: "Documentation" },
+      { href: "/blog", label: "Blog" },
+      { href: "/glossary", label: "Glossary" },
+    ],
+  },
+];
+
 const pill =
-  "h-9 rounded-full bg-transparent px-3 text-[15px] font-normal text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground focus:bg-transparent data-[state=open]:bg-transparent data-[state=open]:text-foreground data-[active=true]:text-foreground";
+  "h-9 rounded-full bg-transparent px-2.5 text-[14px] font-normal text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground focus:bg-transparent data-[state=open]:bg-transparent data-[state=open]:text-foreground data-[active=true]:text-foreground";
 
 const quiet =
-  "h-9 items-center rounded-full px-4 text-[14px] font-medium text-foreground transition-colors hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "h-9 items-center rounded-full px-3 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function Navbar() {
   const pathname = usePathname() ?? "/";
@@ -236,68 +437,84 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", update);
   }, []);
 
-  // Logo, menu and actions on the page column; once you scroll the bar only gains a
-  // background, a blur and a hairline, so nothing moves.
   return (
     <header
       data-scrolled={scrolled}
       className={cn(
         "sticky top-0 z-50 h-[72px] border-b transition-[background-color,border-color] duration-300 motion-reduce:transition-none",
         scrolled
-          ? "border-border bg-background/80 backdrop-blur-xl"
-          : "border-transparent",
+          ? "border-border bg-background/85 backdrop-blur-xl"
+          : "border-transparent bg-background/70 backdrop-blur-sm",
       )}
     >
-      <div className="container-site grid h-[72px] grid-cols-[1fr_auto] items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
-        <a
-          className="-mx-1.5 flex h-9 w-fit items-center rounded-full px-1.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          href="/"
-          aria-label={nav.homeLabel}
-        >
-          <Logo />
-        </a>
-        <NavigationMenu
-          className="max-md:hidden"
-          delayDuration={60}
-          skipDelayDuration={300}
-        >
-          <NavigationMenuList className="gap-1">
-            {sections.map((section) => (
-              <NavigationMenuItem key={section.label}>
-                <NavigationMenuTrigger
-                  data-active={within(pathname, section.hrefs)}
-                  className={cn(
-                    pill,
-                    "gap-1 *:[svg]:size-3 *:[svg]:opacity-50",
-                  )}
+      <div className="container-site flex h-[72px] items-center justify-between gap-4">
+        <div className="flex items-center gap-6">
+          <a
+            className="-mx-1.5 flex h-9 w-fit shrink-0 items-center rounded-full px-1.5 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            href="/"
+            aria-label={nav.homeLabel}
+          >
+            <Logo />
+          </a>
+          <NavigationMenu
+            className="max-lg:hidden"
+            delayDuration={60}
+            skipDelayDuration={300}
+          >
+            <NavigationMenuList className="gap-0.5">
+              {menuSections.map((section) => (
+                <NavigationMenuItem key={section.label}>
+                  <NavigationMenuTrigger
+                    data-active={
+                      within(pathname, section.hrefs) ||
+                      Boolean(section.matches?.(pathname))
+                    }
+                    className={cn(
+                      pill,
+                      "gap-1 *:[svg]:size-3 *:[svg]:opacity-50",
+                    )}
+                  >
+                    {section.label}
+                  </NavigationMenuTrigger>
+                  <NavigationMenuContent className="top-0! mt-0! data-[motion=from-end]:slide-in-from-right-8! data-[motion=from-start]:slide-in-from-left-8! data-[motion=to-end]:slide-out-to-right-8! data-[motion=to-start]:slide-out-to-left-8! motion-reduce:animate-none!">
+                    {section.panel}
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              ))}
+              <NavigationMenuItem>
+                <NavigationMenuLink
+                  href="/pricing"
+                  data-active={pathname === "/pricing"}
+                  aria-current={pathname === "/pricing" ? "page" : undefined}
+                  className={cn(pill, "inline-flex items-center")}
                 >
-                  {section.label}
-                </NavigationMenuTrigger>
-                <NavigationMenuContent className="top-0! mt-0! data-[motion=from-end]:slide-in-from-right-8! data-[motion=from-start]:slide-in-from-left-8! data-[motion=to-end]:slide-out-to-right-8! data-[motion=to-start]:slide-out-to-left-8! motion-reduce:animate-none!">
-                  {panels[section.label]}
-                </NavigationMenuContent>
+                  {nav.pricing}
+                </NavigationMenuLink>
               </NavigationMenuItem>
-            ))}
-            <NavigationMenuItem>
-              <NavigationMenuLink
-                href="/pricing"
-                data-active={pathname === "/pricing"}
-                aria-current={pathname === "/pricing" ? "page" : undefined}
-                className={cn(pill, "inline-flex items-center")}
-              >
-                {nav.pricing}
-              </NavigationMenuLink>
-            </NavigationMenuItem>
-          </NavigationMenuList>
-        </NavigationMenu>
+            </NavigationMenuList>
+          </NavigationMenu>
+        </div>
 
-        <div className="flex items-center justify-end gap-1">
-          <a className={cn(quiet, "hidden md:inline-flex")} href={links.signIn}>
+        <div className="flex items-center justify-end gap-1.5">
+          <a className={cn(quiet, "hidden xl:inline-flex")} href={links.signIn}>
             {nav.signIn}
           </a>
+          <a
+            className={cn(quiet, "hidden md:inline-flex")}
+            href="/contact-sales"
+          >
+            Contact sales
+          </a>
+          <Button
+            variant="outline"
+            className="hidden h-9 rounded-none px-3.5 text-[14px] font-medium sm:inline-flex"
+            render={<a href="/demo" />}
+          >
+            View demo
+          </Button>
           <Button
             className={cn(
-              "h-10 rounded-none px-4 text-[14px] font-medium",
+              "h-9 rounded-none px-4 text-[14px] font-medium",
               track("Start free", "nav"),
             )}
             render={<a href={links.signUp} />}
@@ -315,7 +532,7 @@ function MobileNavigation({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 768px)");
+    const desktop = window.matchMedia("(min-width: 1024px)");
     const closeOnDesktop = () => {
       if (desktop.matches) setOpen(false);
     };
@@ -323,25 +540,19 @@ function MobileNavigation({ pathname }: { pathname: string }) {
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  const groups: { title: string; items: Item[] }[] = [
-    { title: nav.product, items: nav.productItems },
-    { title: nav.solutions, items: nav.solutionItems },
-    { title: nav.resources, items: nav.resourceItems },
-  ];
-
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={nav.menu}
         render={
           <Button
-            className="size-9 rounded-full md:hidden"
+            className="size-9 rounded-full lg:hidden"
             size="icon"
             variant="ghost"
           />
         }
       >
-        <Menu className="size-5" />
+        <Menu className="size-5" aria-hidden="true" />
       </SheetTrigger>
       <SheetPopup
         side="top"
@@ -363,15 +574,13 @@ function MobileNavigation({ pathname }: { pathname: string }) {
               />
             }
           >
-            <X className="size-5" />
+            <X className="size-5" aria-hidden="true" />
           </SheetClose>
         </div>
         <nav aria-label={nav.menu} className="px-3 pt-2 pb-4">
-          {groups.map((group) => (
+          {mobileGroups.map((group) => (
             <div key={group.title} className="border-b py-3 last:border-b-0">
-              <p className="px-2 pb-1 text-[12px] font-medium text-muted-foreground">
-                {group.title}
-              </p>
+              <p className="eyebrow-mono px-2 pb-1.5">{group.title}</p>
               <ul className="grid sm:grid-cols-2">
                 {group.items.map((item) => {
                   const current = within(pathname, [item.href]);
@@ -382,11 +591,10 @@ function MobileNavigation({ pathname }: { pathname: string }) {
                         aria-current={current ? "page" : undefined}
                         onClick={() => setOpen(false)}
                         className={cn(
-                          "flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:hover:bg-ink-850",
+                          "flex min-h-11 items-center rounded-lg px-2.5 text-[15px] font-medium transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:hover:bg-ink-850",
                           current && "bg-stone-100 dark:bg-ink-850",
                         )}
                       >
-                        <IconTile {...markFor(item.href)} size="sm" />
                         {item.label}
                       </a>
                     </li>
@@ -399,7 +607,7 @@ function MobileNavigation({ pathname }: { pathname: string }) {
             href="/pricing"
             onClick={() => setOpen(false)}
             aria-current={pathname === "/pricing" ? "page" : undefined}
-            className="mt-1 flex min-h-12 items-center justify-between rounded-xl px-2 text-[15px] font-medium hover:bg-stone-100 dark:hover:bg-ink-850"
+            className="mt-1 flex min-h-12 items-center justify-between rounded-lg px-2.5 text-[15px] font-medium hover:bg-stone-100 dark:hover:bg-ink-850"
           >
             {nav.pricing}
             <ArrowRight
@@ -408,20 +616,38 @@ function MobileNavigation({ pathname }: { pathname: string }) {
             />
           </a>
         </nav>
-        <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t bg-background/90 px-4 py-4 backdrop-blur-xl">
-          <Button
-            className="h-11 rounded-full"
-            variant="outline"
-            render={<a href={links.signIn} />}
-          >
-            {nav.signIn}
-          </Button>
-          <Button
-            className={cn("h-11 rounded-full", track("Start free", "menu"))}
-            render={<a href={links.signUp} />}
-          >
-            {home.hero.primaryCta}
-          </Button>
+        <div className="sticky bottom-0 space-y-2 border-t bg-background/90 px-4 py-4 backdrop-blur-xl">
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              className="h-11 rounded-none"
+              variant="outline"
+              render={<a href="/demo" onClick={() => setOpen(false)} />}
+            >
+              View demo
+            </Button>
+            <Button
+              className={cn("h-11 rounded-none", track("Start free", "menu"))}
+              render={<a href={links.signUp} onClick={() => setOpen(false)} />}
+            >
+              {home.hero.primaryCta}
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <a
+              href="/contact-sales"
+              onClick={() => setOpen(false)}
+              className="flex min-h-10 items-center justify-center rounded-lg text-[14px] font-medium text-muted-foreground transition-colors hover:bg-stone-100 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-ink-850"
+            >
+              Contact sales
+            </a>
+            <a
+              href={links.signIn}
+              onClick={() => setOpen(false)}
+              className="flex min-h-10 items-center justify-center rounded-lg text-[14px] font-medium text-muted-foreground transition-colors hover:bg-stone-100 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-ink-850"
+            >
+              {nav.signIn}
+            </a>
+          </div>
         </div>
       </SheetPopup>
     </Sheet>

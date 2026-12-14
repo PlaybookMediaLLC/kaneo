@@ -31,7 +31,7 @@ export function CheckoutSuccessCallout({
         onClick={onDismiss}
         className="shrink-0 text-success-foreground"
       >
-        <X />
+        <X aria-hidden="true" />
       </Button>
     </div>
   );

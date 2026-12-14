@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -142,7 +143,7 @@ export function buildEmbedGuide(
       "Sign HS256 JWTs with hmac + hashlib.sha256 in your /api/support/token route and include the <script> tag in your base template.",
     html: "Paste the <script> tag before </body>. Omit data-token-url for anonymous mode.",
   };
-  return { scriptTag, cspLine, frameworkHint: hints[framework] };
+  return { scriptTag, cspLine, frameworkHint: brandText(hints[framework]) };
 }
 
 function parseCspDirectives(cspHeader: string): Map<string, string> {

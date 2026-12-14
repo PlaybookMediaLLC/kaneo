@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CONFIDENCE_THRESHOLD,
   DEFAULT_DECLINE_TOPICS,
   evaluateRetrievalGate,
   guardCustomerAgentReply,
@@ -22,6 +23,7 @@ import {
   aiEvalRuns,
   assistantDraftReplies,
   DECLINE_TOPIC_POLICIES,
+  type AgentChannelMode,
   type EvalCaseDetail,
 } from "../../database/quills/schema/agent-guardrails";
 import {
@@ -531,11 +533,24 @@ const runEval = defineQuillsRoute({
     "Runs fixed grounding, escalation and restricted-topic checks against the workspace's current restricted topics, without calling an AI provider, and records the result. Switching a channel to `auto` mode requires the most recent run to pass. Records an `assistant_eval.recorded` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    channel: z.enum(["all", "messenger", "email", "widget"]).openapi({
-      description:
-        "Channel to record with the run. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
-      example: "all",
-    }),
+    channel: z
+      .enum([
+        "all",
+        "messenger",
+        "email",
+        "widget",
+        "voice",
+        "whatsapp",
+        "instagram",
+        "facebook_messenger",
+        "discord",
+        "sms",
+      ])
+      .openapi({
+        description:
+          "Channel to record with the run. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
+        example: "all",
+      }),
   }),
   response: evalRunItemSchema,
   responseDescription: "Recorded evaluation run",
@@ -583,6 +598,90 @@ const runEval = defineQuillsRoute({
   },
 });
 
+const ASSISTANT_CHANNELS = [
+  "messenger",
+  "email",
+  "widget",
+  "voice",
+  "whatsapp",
+  "instagram",
+  "facebook_messenger",
+  "discord",
+  "sms",
+] as const;
+type AssistantChannel = (typeof ASSISTANT_CHANNELS)[number];
+
+const channelConfigSchema = z.object({
+  channel: z.enum(ASSISTANT_CHANNELS).openapi({
+    description: "The configured channel",
+    example: "widget",
+  }),
+  mode: z.enum(AGENT_CHANNEL_MODES).openapi({
+    description:
+      "`off` (the customer agent does not answer), `draft` (answers are saved as drafts for a teammate to approve) or `auto` (answers go to the customer)",
+    example: "draft",
+  }),
+  confidenceThreshold: z.number().openapi({
+    description: "The saved confidence threshold, from 0 to 1",
+    example: 0.75,
+  }),
+});
+
+export function readAssistantChannels(rawConfig: unknown): Array<{
+  channel: AssistantChannel;
+  mode: AgentChannelMode;
+  confidenceThreshold: number;
+}> {
+  const storedChannels = (
+    rawConfig as {
+      agents?: {
+        agent?: {
+          channels?: Partial<
+            Record<string, { mode?: unknown; confidenceThreshold?: unknown }>
+          >;
+        };
+      };
+    } | null
+  )?.agents?.agent?.channels;
+  return ASSISTANT_CHANNELS.map((channel) => {
+    const entry = storedChannels?.[channel];
+    const mode =
+      typeof entry?.mode === "string" &&
+      (AGENT_CHANNEL_MODES as readonly string[]).includes(entry.mode)
+        ? (entry.mode as AgentChannelMode)
+        : "off";
+    const confidenceThreshold =
+      typeof entry?.confidenceThreshold === "number" &&
+      Number.isFinite(entry.confidenceThreshold)
+        ? entry.confidenceThreshold
+        : DEFAULT_CONFIDENCE_THRESHOLD;
+    return { channel, mode, confidenceThreshold };
+  });
+}
+
+const getChannels = defineQuillsRoute({
+  method: "get",
+  path: "/assistant/channels",
+  operationId: "getQuillsAssistantChannels",
+  summary: "Get the customer agent's channel modes and confidence thresholds",
+  description:
+    "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, and `widget`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
+  action: "manage_settings",
+  response: z.object({
+    channels: z
+      .array(channelConfigSchema)
+      .openapi({ description: "Customer agent settings for each channel" }),
+  }),
+  responseDescription: "Customer agent channel settings",
+  handler: async ({ db }) => {
+    const [row] = await db
+      .select({ config: settings.assistantConfig })
+      .from(settings)
+      .limit(1);
+    return { channels: readAssistantChannels(row?.config) };
+  },
+});
+
 const updateChannelMode = defineQuillsRoute({
   method: "patch",
   path: "/assistant/channels",
@@ -592,8 +691,9 @@ const updateChannelMode = defineQuillsRoute({
     "Sets whether the customer agent is off, writes drafts for review, or replies on its own in one channel, and the confidence below which it hands off. Switching to `auto` requires the workspace's most recent evaluation run to have passed. Saves the assistant settings with a new revision. Records a `settings.assistant_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    channel: z.enum(["messenger", "email", "widget"]).openapi({
-      description: "Channel to configure: `messenger`, `email` or `widget`",
+    channel: z.enum(ASSISTANT_CHANNELS).openapi({
+      description:
+        "Channel to configure: `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
       example: "widget",
     }),
     mode: z.enum(AGENT_CHANNEL_MODES).openapi({
@@ -608,7 +708,7 @@ const updateChannelMode = defineQuillsRoute({
     }),
   }),
   response: z.object({
-    channel: z.enum(["messenger", "email", "widget"]).openapi({
+    channel: z.enum(ASSISTANT_CHANNELS).openapi({
       description: "The configured channel",
       example: "widget",
     }),
@@ -930,6 +1030,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...deleteDeclineTopic)
   .openapi(...listEvalRuns)
   .openapi(...runEval)
+  .openapi(...getChannels)
   .openapi(...updateChannelMode)
   .openapi(...listConversationDrafts)
   .openapi(...approveDraft)

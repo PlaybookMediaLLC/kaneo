@@ -5,6 +5,7 @@ import {
   ProviderCallError,
   beforeDeadline,
   providerJson,
+  sealCredentials,
 } from "./integration-config";
 
 // providerJson's caller deadline and answer size limit, against a stubbed fetch: nothing leaves
@@ -184,5 +185,26 @@ describe("beforeDeadline", () => {
     expect(getEventListeners(open, "abort")).toHaveLength(0);
     const work = Promise.resolve(2);
     expect(beforeDeadline(work)).toBe(work);
+  });
+});
+
+describe("sealCredentials", () => {
+  it("throws 409 with a general encryption-key message when NOTIFICATION_SECRET_ENCRYPTION_KEY is unset", () => {
+    vi.stubEnv("NOTIFICATION_SECRET_ENCRYPTION_KEY", "");
+    try {
+      expect(() => sealCredentials({ apiKey: "sk-test" })).toThrowError(
+        HTTPException,
+      );
+      try {
+        sealCredentials({ apiKey: "sk-test" });
+      } catch (error) {
+        expect((error as HTTPException).status).toBe(409);
+        expect((error as HTTPException).message).toBe(
+          "Set NOTIFICATION_SECRET_ENCRYPTION_KEY to store encrypted credentials.",
+        );
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

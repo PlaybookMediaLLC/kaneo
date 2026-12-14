@@ -1,0 +1,53 @@
+---
+title: "Flat Pricing and Unlimited BYOK vs. Per-Outcome AI Support Billing"
+description: "A transparent breakdown of how $0.99-per-resolution AI pricing scales as your support queue grows—and why flat tiers plus bring-your-own-key economics align better with growing teams."
+excerpt: "Per-outcome AI pricing sounds reassuring when volume is tiny, then quietly multiplies your support bill every time your product succeeds. Here is the math side by side."
+date: 2026-11-26
+author: team
+category: research
+featured: false
+---
+
+For the past two years, per-resolution pricing—typically **$0.99 per AI-resolved conversation**, stacked on top of per-seat helpdesk fees and add-on copilot seats—has become the default business model for legacy AI support vendors.
+
+On paper, paying only for resolved tickets sounds fair. In practice, it creates a strange financial dynamic: the better your documentation gets and the faster your customer base grows, the more your support software bill climbs every month—often far above the underlying inference cost of answering those questions.
+
+## What per-resolution pricing actually costs at real scale
+
+Consider a growing SaaS team with 10 people who touch support or product feedback (support leads, founders, and engineers jumping into technical threads) and **5,000 customer conversations per month**, of which **60% (3,000)** are resolved by the AI customer agent.
+
+Under a typical legacy stack charging $0.99 per AI resolution, $39+ per teammate seat, and $29 per copilot seat:
+
+- **AI outcomes:** 3,000 × $0.99 = **$2,970/month**
+- **10 teammate seats + copilot add-ons:** ~$500–$700/month
+- **Separate feedback & changelog tool:** ~$100–$250/month
+- **Total monthly spend:** roughly **$3,600+/month**—and a product launch spike immediately triggers an unpredictable overage bill.
+
+Now compare the exact same workload on [Albus flat pricing](/pricing):
+
+| Plan or component | Monthly cost | Included teammates | Included AI replies | Feedback, roadmap & changelog |
+| --- | --- | --- | --- | --- |
+| **Albus Starter** | $10/mo ($8 annual) | 2 members ($4/extra) | 1,000 included | Included natively |
+| **Albus Growth** | $40/mo ($32 annual) | Unlimited seats | 5,000 included | Included natively |
+| **Albus Business** | $120/mo ($96 annual) | Unlimited seats | 20,000 included | Included natively |
+| **Albus + BYOK** | Plan base only | Unlimited on Growth+ | **Unlimited ($0 overage)** | Included natively |
+
+Even without bringing your own model key, 5,000 AI replies fit comfortably inside Growth at **$40/month** with unlimited teammates—and extra managed replies cost **$10 per 1,000** ($0.01 per reply, nearly 100× less than $0.99 per resolution).
+
+## Why unlimited BYOK changes the architecture of trust
+
+Inference pricing from frontier model providers has dropped steadily while quality has climbed. Yet per-outcome vendors capture almost all of that margin compression themselves while locking customers into a single opaque model stack.
+
+With **Bring Your Own Key (BYOK)** in Albus, you plug in your own encrypted OpenAI, Anthropic, OpenRouter, or OpenAI-compatible API key. Replies routed through your own provider key are **uncounted and unlimited**—you pay your model provider directly at raw token rates with zero markup, zero training on your data under your direct API agreement, and complete control over which fast and deep models handle triage versus complex tool loops.
+
+## Built-in spend caps prevent surprise bills either way
+
+Whether you use managed AI replies or your own provider key, predictable spend still needs guardrails. Albus includes workspace-level daily and monthly AI budget controls, per-feature cost breakdowns (customer agent vs. copilot vs. summaries), projected month-end spend tracking, and automatic fallback to a lighter model or human handoff when a cap is approached.
+
+## Seat taxes punish cross-functional support
+
+The hidden cost of legacy helpdesks is rarely just the AI line item—it is the per-seat fee that discourages engineers and product managers from ever logging into the inbox. When every additional login costs $39 to $99 a month, companies ration licenses to two support reps, and everyone else goes back to reading screenshots pasted into Slack.
+
+Removing per-seat fees starting on Growth ($40/month) changes how teams work. Engineers can inspect live bug threads, product managers can read real customer wording on feedback posts, and nobody pays a penalty for caring about customers.
+
+Compare plans directly on the [pricing page](/pricing) or read our glossary breakdown of [Outcome-Based Pricing](/glossary/outcome-based-pricing) and [BYOK AI](/glossary/byok-ai).

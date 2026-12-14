@@ -1,9 +1,10 @@
-import { Check } from "lucide-react";
+import { brand } from "@kaneo/branding";
+import { ArrowUpRight, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { BillingIntervalKey, BillingPlan } from "@/constants/billing";
-import { getPlanPrice } from "@/lib/billing";
 import { cn } from "@/lib/cn";
+import { getBillingPlanDisplayPrice } from "./billing-plan-utils";
 
 type PlanCardProps = {
   plan: BillingPlan;
@@ -15,6 +16,54 @@ type PlanCardProps = {
   isStarting: boolean;
   onChoose: () => void;
 };
+
+function PlanAction({
+  plan,
+  name,
+  highlighted,
+  compact,
+  disabled,
+  isStarting,
+  onChoose,
+}: {
+  plan: BillingPlan;
+  name: string;
+  highlighted: boolean;
+  compact: boolean;
+  disabled: boolean;
+  isStarting: boolean;
+  onChoose: () => void;
+}) {
+  const { t } = useTranslation();
+  const spacing = compact ? "mt-4" : "mt-6";
+  if (plan.customPricing) {
+    return (
+      <a
+        href={plan.contactHref ?? `${brand.publicUrl}/contact-sales`}
+        className={cn(
+          "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 font-medium text-sm text-foreground transition-colors hover:bg-accent",
+          spacing,
+        )}
+      >
+        {t("settings:billing.talkToSales")}
+        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+      </a>
+    );
+  }
+  return (
+    <Button
+      type="button"
+      variant={highlighted ? "default" : "outline"}
+      className={cn("w-full", spacing)}
+      disabled={disabled}
+      onClick={onChoose}
+    >
+      {isStarting
+        ? t("settings:billing.starting")
+        : t("settings:billing.choose", { plan: name })}
+    </Button>
+  );
+}
 
 export function PlanCard({
   plan,
@@ -28,10 +77,7 @@ export function PlanCard({
 }: PlanCardProps) {
   const { t } = useTranslation();
   const name = t(`settings:billing.plans.${plan.plan}.name`);
-  const { price, suffixKey, noteKey, notePrice } = getPlanPrice(
-    plan.plan,
-    interval,
-  );
+  const pricing = getBillingPlanDisplayPrice(plan.plan, interval);
 
   return (
     <div
@@ -64,19 +110,26 @@ export function PlanCard({
             compact ? "text-3xl" : "text-4xl",
           )}
         >
-          {price}
+          {pricing.custom ? t(pricing.suffixKey) : pricing.price}
         </span>
-        <span className="text-foreground/60 text-sm">{t(suffixKey)}</span>
+        {pricing.custom ? null : (
+          <span className="text-foreground/60 text-sm">
+            {t(pricing.suffixKey)}
+          </span>
+        )}
       </div>
       <p className="mt-1.5 text-foreground/60 text-sm">
-        {t(noteKey, { price: notePrice })}
+        {t(pricing.noteKey, { price: pricing.notePrice })}
       </p>
 
       {compact ? null : (
-        <ul className="mt-8 flex-1 space-y-3 text-sm">
+        <ul className="mt-6 flex-1 space-y-2.5 text-sm">
           {plan.features.map((feature) => (
             <li key={feature} className="flex items-start gap-2.5">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <Check
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+              />
               <span className="text-foreground/90">
                 {t(`settings:billing.features.${feature}`)}
               </span>
@@ -85,17 +138,15 @@ export function PlanCard({
         </ul>
       )}
 
-      <Button
-        type="button"
-        variant={highlighted ? "default" : "outline"}
-        className={cn("w-full", compact ? "mt-4" : "mt-8")}
+      <PlanAction
+        plan={plan}
+        name={name}
+        highlighted={highlighted}
+        compact={compact}
         disabled={disabled}
-        onClick={onChoose}
-      >
-        {isStarting
-          ? t("settings:billing.starting")
-          : t("settings:billing.choose", { plan: name })}
-      </Button>
+        isStarting={isStarting}
+        onChoose={onChoose}
+      />
     </div>
   );
 }

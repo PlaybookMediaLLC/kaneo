@@ -10,7 +10,9 @@
     "dev:mcp": "vp run --filter @kaneo/mcp dev",
     "dev:site": "vp run --filter @kaneo/site dev",
     "dev:email": "vp run --filter @kaneo/email dev",
+    "dev:cli": "node scripts/seed-cli/index.mjs",
     "dev:demo": "node scripts/dev-demo/index.mjs",
+    "dev:seed": "node scripts/seed-cli/index.mjs seed",
     "dev:desktop": "node scripts/dev-desktop/index.mjs",
     "devx:video-evidence": "node scripts/pr-video-evidence/cli.mjs",
     "devx:video-evidence:validate": "node scripts/pr-video-evidence/validate-pr.mjs",
@@ -61,6 +63,7 @@
   },
   "devDependencies": {
     "@babel/parser": "^7.29.9",
+    "@clack/prompts": "^1.9.0",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@effect/platform-node": "4.0.7",
