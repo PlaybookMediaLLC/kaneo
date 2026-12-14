@@ -251,6 +251,18 @@ export const ID_PREFIXES = {
   email_mailbox: "mbx",
   conversation_share: "cshr",
   conversation_draft: "cdrf",
+
+  // ============================================
+  // QA monitors, AI releases, Operator & Voice
+  // ============================================
+
+  qa_scorecard: "qa_sc",
+  qa_evaluation: "qa_ev",
+  assistant_release: "ai_rel",
+  operator_thread: "op_thr",
+  operator_message: "op_msg",
+  operator_proposal: "op_prp",
+  voice_call_session: "vc_call",
 } as const;
 
 /**
