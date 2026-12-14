@@ -1,5 +1,6 @@
 import type { ImportedLabel } from "@kaneo/importers";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { labelConflict } from "../../label/with-label-transaction";
 import type db from "../../database";
 import { labelTable } from "../../database/schema";
 import { chunk } from "./chunk";
@@ -18,15 +19,16 @@ function importColor(color: string | undefined) {
     : DEFAULT_LABEL_COLOR;
 }
 
-export async function writeImportLabels(
-  tx: Transaction,
-  workspaceId: string,
+type LabelDefinition = { id: string; color: string };
+type TaskLabelAssignment = { taskId: string; name: string };
+
+function collectTaskLabelInputs(
   labels: readonly ImportedLabel[],
   tasks: readonly TaskLabelKeys[],
-): Promise<number> {
+) {
   const byKey = new Map(labels.map((label) => [label.key, label]));
   const colors = new Map<string, string>();
-  const taskLabels: { taskId: string; name: string }[] = [];
+  const taskLabels: TaskLabelAssignment[] = [];
 
   for (const task of tasks) {
     const names = new Set<string>();
@@ -40,59 +42,117 @@ export async function writeImportLabels(
     for (const name of names) taskLabels.push({ taskId: task.id, name });
   }
 
-  const names = [...colors.keys()];
-  if (names.length === 0) return 0;
+  return { colors, taskLabels };
+}
 
-  for (const batch of chunk(names)) {
+async function ensureDefinitionBatch(
+  tx: Transaction,
+  params: {
+    workspaceId: string;
+    batch: readonly string[];
+    colors: ReadonlyMap<string, string>;
+    definitionsByName: Map<string, LabelDefinition>;
+  },
+) {
+  const { workspaceId, batch, colors, definitionsByName } = params;
+  const scope = and(
+    eq(labelTable.workspaceId, workspaceId),
+    isNull(labelTable.taskId),
+    inArray(labelTable.name, [...batch]),
+  );
+  // Include pending definitions in this snapshot. An INSERT racing the
+  // final DELETE could otherwise wait for it and recreate the label.
+  const existing = await tx
+    .select({ name: labelTable.name, id: labelTable.id })
+    .from(labelTable)
+    .where(scope);
+  const reserved = new Map(existing.map(({ name, id }) => [name, id]));
+  const missing = batch.filter((name) => !reserved.has(name));
+  if (missing.length) {
     await tx
       .insert(labelTable)
       .values(
-        batch.map((name) => ({
+        missing.map((name) => ({
           name,
           color: colors.get(name) ?? DEFAULT_LABEL_COLOR,
-          taskId: null,
           workspaceId,
         })),
       )
       .onConflictDoNothing({
         target: [labelTable.workspaceId, labelTable.name],
-        where: sql`${labelTable.taskId} is null`,
+        where: isNull(labelTable.taskId),
       });
   }
 
-  const definitionColors = new Map<string, string>();
+  const definitions = await tx
+    .select({
+      id: labelTable.id,
+      name: labelTable.name,
+      color: labelTable.color,
+    })
+    .from(labelTable)
+    .where(and(scope, isNull(labelTable.deletionStartedAt)))
+    .for("share");
+  for (const definition of definitions) {
+    const originalId = reserved.get(definition.name);
+    if (originalId !== undefined && originalId !== definition.id) continue;
+    definitionsByName.set(definition.name, definition);
+  }
+}
+
+async function insertTaskLabelBatch(
+  tx: Transaction,
+  params: {
+    workspaceId: string;
+    batch: readonly TaskLabelAssignment[];
+    definitionsByName: ReadonlyMap<string, LabelDefinition>;
+  },
+) {
+  const { workspaceId, batch, definitionsByName } = params;
+  const assignments = batch.flatMap(({ taskId, name }) => {
+    const definition = definitionsByName.get(name);
+    if (!definition) return [];
+    return [
+      {
+        name,
+        color: definition.color,
+        taskId,
+        workspaceId,
+        workspaceLabelId: definition.id,
+      },
+    ];
+  });
+  if (!assignments.length) return;
+  const inserted = await tx
+    .insert(labelTable)
+    .values(assignments)
+    .onConflictDoNothing({ target: [labelTable.taskId, labelTable.name] });
+  if (inserted.rowCount !== assignments.length) throw labelConflict();
+}
+
+export async function writeImportLabels(
+  tx: Transaction,
+  workspaceId: string,
+  labels: readonly ImportedLabel[],
+  tasks: readonly TaskLabelKeys[],
+): Promise<number> {
+  const { colors, taskLabels } = collectTaskLabelInputs(labels, tasks);
+  const names = [...colors.keys()];
+  if (names.length === 0) return 0;
+
+  const definitionsByName = new Map<string, LabelDefinition>();
   for (const batch of chunk(names)) {
-    const definitions = await tx
-      .select({ name: labelTable.name, color: labelTable.color })
-      .from(labelTable)
-      .where(
-        and(
-          eq(labelTable.workspaceId, workspaceId),
-          isNull(labelTable.taskId),
-          inArray(labelTable.name, batch),
-        ),
-      );
-    for (const definition of definitions) {
-      definitionColors.set(definition.name, definition.color);
-    }
+    await ensureDefinitionBatch(tx, {
+      workspaceId,
+      batch,
+      colors,
+      definitionsByName,
+    });
   }
 
   for (const batch of chunk(taskLabels)) {
-    await tx
-      .insert(labelTable)
-      .values(
-        batch.map(({ taskId, name }) => ({
-          name,
-          color:
-            definitionColors.get(name) ??
-            colors.get(name) ??
-            DEFAULT_LABEL_COLOR,
-          taskId,
-          workspaceId,
-        })),
-      )
-      .onConflictDoNothing({ target: [labelTable.taskId, labelTable.name] });
+    await insertTaskLabelBatch(tx, { workspaceId, batch, definitionsByName });
   }
 
-  return names.length;
+  return definitionsByName.size;
 }

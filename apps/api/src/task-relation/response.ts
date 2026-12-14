@@ -19,7 +19,8 @@ const relatedTaskSchema = z
       example: "to-do",
     }),
     isCompleted: z.boolean().openapi({
-      description: "Whether the task is in a final column of its own project.",
+      description:
+        "Whether the task is in a final column of its own project. An archived subtask target retains its completion state from before archiving.",
       example: false,
     }),
     priority: z.string().nullable().openapi({

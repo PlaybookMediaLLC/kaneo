@@ -1,6 +1,7 @@
 import { pagingNumber, z } from "../openapi";
 import { isStrictIsoDateString } from "../utils/validate-dates";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { dueDateTimeZone } from "./schema-bodies";
 import { TICKET_ID_PATTERN } from "./ticket-id";
 
 export {
@@ -138,7 +139,16 @@ export const listTasksQuery = z.object({
     }),
 });
 
+export const expectedColumnSchema = z.object({
+  workspaceId: z.string().min(1),
+  name: z.string(),
+  slug: z.string().min(1),
+  projectId: z.string().min(1),
+  columnId: z.string().min(1),
+});
+
 export const bulkUpdateBody = z.object({
+  dueDateTimeZone,
   taskIds: z
     .array(z.string())
     .min(1)
@@ -166,8 +176,11 @@ export const bulkUpdateBody = z.object({
       "The new value for the chosen operation. Required except for `delete` and `updateDueDate`. Unused by `delete`; null clears an assignee or due date.",
     example: "high",
   }),
+  expectedColumn: expectedColumnSchema.optional().openapi({
+    description:
+      "For updateStatus, require planned tasks and the first open column with a unique status slug, or archive tasks from the confirmed final column. Return 409 on a stale selection or workflow. Repeated IDs count once.",
+  }),
 });
-
 const surface = z.enum(["description", "comment"]).openapi({
   description:
     "Where the file is used, which decides the folder it is stored in: `description` for the task description, `comment` for a comment on the task.",
@@ -267,33 +280,46 @@ export const reorderTasksBody = z.object({
     example: projectIdExample,
   }),
   expectedTasks: z
-    .array(
-      z.object({
-        id: z.string().openapi({
-          description: "ID of a task in an affected column.",
-          example: taskIdExample,
-        }),
-        // A snapshot can include positions saved before the write limit existed.
-        position: z
-          .number()
-          .int()
-          .min(-2_147_483_648)
-          .max(2_147_483_647)
-          .nullable()
-          .openapi({
-            description: "Position the caller last saw for this task.",
-            example: 2,
+    .union([
+      z
+        .array(
+          z.object({
+            id: z.string().openapi({
+              description: "ID of a task in an affected column.",
+              example: taskIdExample,
+            }),
+            // A snapshot can include positions saved before the write limit existed.
+            position: z
+              .number()
+              .int()
+              .min(-2_147_483_648)
+              .max(2_147_483_647)
+              .nullable()
+              .openapi({
+                description: "Position the caller last saw for this task.",
+                example: 2,
+              }),
+            status: z.string().openapi({
+              description: "Column slug the caller last saw for this task.",
+              example: "to-do",
+            }),
           }),
-        status: z.string().openapi({
-          description: "Column slug the caller last saw for this task.",
-          example: "to-do",
-        }),
+        )
+        .max(MAX_REORDER_TASKS),
+      z.strictObject({
+        statuses: z.array(z.string().min(1).max(1024)).min(1).max(2),
+        count: z.number().int().min(1).max(2_147_483_647),
+        sha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .describe(
+            "SHA-256 of the UTF-8 snapshot. JSON-stringify each [id, position, status] tuple without spaces, sort the strings by UTF-16 code unit and join with a single newline, without a trailing newline.",
+          ),
       }),
-    )
-    .max(MAX_REORDER_TASKS)
+    ])
     .optional()
     .describe(
-      "Previous complete contents of the affected columns; stale snapshots return 409",
+      "Complete previous contents of affected columns or their digest for a large move. Stale snapshots return 409.",
     ),
   tasks: z
     .array(

@@ -20,7 +20,6 @@ import desktop from "./desktop";
 import type { QuillsTeammateRouters } from "./quills";
 import type { QuillsPublicRouters } from "./quills/public";
 import { customWidgetHostMiddleware } from "./utils/custom-widget-host";
-import { drainPasswordResetDeliveries } from "./utils/password-reset-delivery";
 import { auth } from "./auth";
 import { forwardAuthRequest } from "./utils/forward-auth-request";
 import { organizationRoutes } from "./auth-openapi";
@@ -33,8 +32,6 @@ import { withJsonRateLimit } from "./errors/rate-limit-response";
 import { validationHook } from "./errors/validation-error";
 import { prepareDatabaseStartup } from "./database/prepare-database-startup";
 import { waitForDatabase } from "./database/wait-for-database";
-import { stopActiveImports } from "./import/runs/stop-active-imports";
-import { stopActiveRequestLeases } from "./database/with-request-lease";
 import { isPendingLabelDeletionError } from "./label/is-pending-label-deletion-error";
 import mcpRoutes, { mcpWellKnownRoutes } from "./mcp";
 import { migrateColumns } from "./migrations/column-migration";
@@ -47,11 +44,12 @@ import {
   loadConfiguredPlugins,
   PluginLoadError,
   startPluginEventBridge,
-  stopPluginJobs,
 } from "./plugin-host";
 import { initializePlugins } from "./plugins";
 import { migrateGitHubIntegration } from "./plugins/github/migration";
-import { initializeScheduler, shutdownScheduler } from "./scheduler";
+import { initializeScheduler } from "./scheduler";
+import { serverRequests } from "./server-requests";
+import { shutdownServer } from "./shutdown-server";
 import { apiKeyRejection } from "./utils/api-key-rejection";
 import { applyApiKeyHeaders } from "./utils/apply-api-key-headers";
 import { clientIpMiddleware } from "./utils/client-ip";
@@ -62,10 +60,9 @@ import { migrateSessionColumn } from "./utils/migrate-session-column";
 import { migrateWorkspaceUserEmail } from "./utils/migrate-workspace-user-email";
 import { normalizeApiServerUrl } from "./utils/openapi-spec";
 import { seedDefaultWorkspaceRoles } from "./utils/seed-default-workspace-roles";
-import { drainSignInEmails } from "./utils/sign-in-email-tasks";
 import { apiKeyResponseHeaders } from "./utils/rate-limit-headers";
 import { readApiKeyCheck, verifyApiKey } from "./utils/verify-api-key";
-import { initializeWebSocketAdapter, shutdownWebSocketAdapter } from "./ws";
+import { initializeWebSocketAdapter } from "./ws";
 import { MAX_WEBSOCKET_MESSAGE_BYTES } from "./ws/security";
 import type { ApiEnvironment, AppEnvironment } from "./api-environment";
 import { registerAuthenticatedRoutes } from "./authenticated-routes";
@@ -465,6 +462,7 @@ export function createApp() {
     app,
     api,
     injectWebSocket,
+    webSocketServer: nodeWs.wss,
     configApi,
     invitationPublicApi,
     publicProjectApi,
@@ -523,7 +521,14 @@ export async function runStartupTasks() {
 }
 
 export async function startServer(
-  injectWebSocket: ReturnType<typeof createNodeWebSocket>["injectWebSocket"],
+  {
+    app,
+    injectWebSocket,
+    webSocketServer,
+  }: Pick<
+    ReturnType<typeof createApp>,
+    "app" | "injectWebSocket" | "webSocketServer"
+  >,
   port = 1337,
 ) {
   try {
@@ -537,11 +542,11 @@ export async function startServer(
     process.exit(1);
   }
 
-  let shuttingDown = false;
+  const requests = serverRequests(app.fetch);
 
   const server = serve(
     {
-      fetch: app.fetch,
+      fetch: requests.fetch,
       port,
     },
     () => {
@@ -551,37 +556,25 @@ export async function startServer(
     },
   );
 
+  requests.trackUpgrades(server, webSocketServer);
   injectWebSocket(server);
   const stopWebhookWorker = startWebhookWorker();
 
-  const closeHttpServer = () =>
-    new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 10_000);
-      timer.unref();
-      server.close(() => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-
   const gracefulShutdown = async (exitCode = 0) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+    if (!requests.stop()) return;
 
     console.log("🛑 Shutting down gracefully...");
-    const serverClosed = closeHttpServer();
-    const requestLeasesStopped = stopActiveRequestLeases();
-    shutdownScheduler();
-    stopPluginJobs();
-    await stopWebhookWorker();
-    await shutdownWebSocketAdapter();
-    const [, signInEmailsDrained, , requestLeasesReleased] = await Promise.all([
-      drainPasswordResetDeliveries(),
-      drainSignInEmails(),
-      stopActiveImports(),
-      requestLeasesStopped,
-    ]);
-    await serverClosed;
+    const complete = await shutdownServer(
+      server,
+      webSocketServer,
+      stopWebhookWorker,
+      { drainUpgrades: requests.drainUpgrades },
+    ).catch((error: unknown) => {
+      console.warn("Server shutdown could not start", {
+        error: error instanceof Error ? error.constructor.name : typeof error,
+      });
+      return false;
+    });
     let poolTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
@@ -601,16 +594,8 @@ export async function startServer(
     } finally {
       if (poolTimer) clearTimeout(poolTimer);
     }
-    if (!signInEmailsDrained) {
-      console.warn("Timed out waiting for pending sign-in emails");
-    }
-    if (!requestLeasesReleased) {
-      console.warn(
-        "Request leases could not be released before shutdown; expiry will recover them",
-      );
-    }
     await Promise.allSettled([shutdownOtel(5_000), Sentry.flush(2_000)]);
-    process.exit(exitCode);
+    process.exit(exitCode !== 0 ? exitCode : complete ? 0 : 1);
   };
 
   process.on("SIGTERM", () => {
@@ -633,7 +618,8 @@ export async function startServer(
   });
 }
 
-const { app, injectWebSocket } = createApp();
+const createdApp = createApp();
+const { app } = createdApp;
 
 const entrypoint = process.argv[1];
 const isMainModule =
@@ -653,12 +639,12 @@ if (isMainModule && process.argv.includes("--migrate")) {
     },
   );
 } else if (isMainModule) {
-  void startServer(injectWebSocket, Number(process.env.KANEO_API_PORT) || 1337);
+  void startServer(createdApp);
 }
 
 type ClientRoutes = Omit<
   ReturnType<typeof createApp>,
-  "app" | "api" | "injectWebSocket"
+  "app" | "api" | "injectWebSocket" | "webSocketServer"
 >;
 
 export type AppType = ClientRoutes[keyof ClientRoutes];

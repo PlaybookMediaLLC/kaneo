@@ -59,6 +59,9 @@ test(
       await page.reload();
       await urlMatches(page, boardUrl);
       await visible(page, { by: "text", name: workspaceName }, { first: true });
+      // Unload the signed-in board before revoking its session. Its background
+      // requests can otherwise redirect while the next navigation is starting.
+      await page.goto("about:blank");
       await browser.context.clearCookies();
       await page.goto(boardUrl);
       await urlMatches(page, /\/auth\/sign-in/);

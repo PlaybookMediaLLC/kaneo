@@ -1,7 +1,7 @@
 import { isQuillsStorageObjectReferenced } from "../database/quills/storage";
 import { randomUUID } from "node:crypto";
 import { HTTPException } from "hono/http-exception";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import db from "../database";
 import {
   assetTable,
@@ -9,8 +9,15 @@ import {
   projectTable,
   storageCleanupTable,
 } from "../database/schema";
+import {
+  deleteOrphanedAsset,
+  orphanLeaseName,
+  pendingOrphanedAssets,
+} from "./cleanup-assets";
 import { deleteLocalObject, getStorageDriver } from "./local-driver";
 import { deleteS3Object, isQuillsObjectKey, quillsStorageConfig } from "./s3";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function queueStorageCleanup(
   tx: Pick<typeof db, "insert">,
@@ -29,7 +36,34 @@ export async function queueStorageCleanup(
       .onConflictDoNothing();
 }
 
+async function isVerifying(tx: Transaction, objectKey: string) {
+  const verification = await tx.query.jobLeaseTable.findFirst({
+    where: eq(jobLeaseTable.name, `storage-verification:${objectKey}`),
+  });
+  return verification && verification.expiresAt > new Date();
+}
+
 export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
+  let degraded = false;
+  const candidates = await pendingOrphanedAssets().catch(() => {
+    degraded = true;
+    console.error("Could not load orphaned attachments");
+    return [];
+  });
+  for (const candidate of candidates) {
+    try {
+      await withStorageObject(candidate.objectKey, async (tx) => {
+        if (await isVerifying(tx, candidate.objectKey)) return;
+        if (await deleteOrphanedAsset(tx, candidate))
+          await queueStorageCleanup(tx, [candidate.objectKey]);
+      });
+    } catch {
+      // The transaction rolled back. Retry this lease on the next sweep.
+      degraded = true;
+      console.error("Could not check orphaned attachment");
+    }
+  }
+
   const ranked = db
     .select({
       objectKey: storageCleanupTable.objectKey,
@@ -45,17 +79,13 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
     .from(ranked)
     .orderBy(ranked.rank, ranked.lastAttemptAt, ranked.objectKey)
     .limit(100);
-  let degraded = false;
   for (const item of pending) {
     await withStorageObject(item.objectKey, async (tx) => {
       const queued = await tx.query.storageCleanupTable.findFirst({
         where: eq(storageCleanupTable.objectKey, item.objectKey),
       });
       if (!queued) return;
-      const verification = await tx.query.jobLeaseTable.findFirst({
-        where: eq(jobLeaseTable.name, `storage-verification:${item.objectKey}`),
-      });
-      if (verification && verification.expiresAt > new Date()) return;
+      if (await isVerifying(tx, item.objectKey)) return;
       const [asset] = await tx
         .select({ id: assetTable.id })
         .from(assetTable)
@@ -81,7 +111,8 @@ export async function retryStorageCleanup(): Promise<{ degraded: boolean }> {
           await deleteLocalObject(item.objectKey);
         } else {
           // A feedback-app key lives in its own bucket when QUILLS_STORAGE_BUCKET is set.
-          await (isQuillsObjectKey(item.objectKey)
+          await (typeof isQuillsObjectKey === "function" &&
+          isQuillsObjectKey(item.objectKey)
             ? deleteS3Object(item.objectKey, quillsStorageConfig())
             : deleteS3Object(item.objectKey));
         }
@@ -125,9 +156,7 @@ export async function lockStorageObjects(
 // Serialize reference changes, verification leases and deletion for this object only.
 export async function withStorageObject<T>(
   objectKey: string,
-  apply: (
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  ) => Promise<T>,
+  apply: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
     await lockStorageObjects(tx, [objectKey]);
@@ -135,33 +164,47 @@ export async function withStorageObject<T>(
   });
 }
 
+async function acquireVerificationLease(
+  tx: Transaction,
+  name: string,
+  owner: string,
+  orphanName: string,
+) {
+  const current = await tx.query.jobLeaseTable.findFirst({
+    where: eq(jobLeaseTable.name, name),
+  });
+  if (current && current.expiresAt > new Date())
+    throw new HTTPException(503, {
+      message: "Upload verification is already in progress.",
+    });
+  await tx
+    .insert(jobLeaseTable)
+    .values({ name, owner, expiresAt: new Date(Date.now() + 60_000) })
+    .onConflictDoUpdate({
+      target: jobLeaseTable.name,
+      set: { owner, expiresAt: new Date(Date.now() + 60_000) },
+    });
+  // A concurrent edit can renew the same lease for the same asset. The
+  // PostgreSQL row version distinguishes even renewals with identical dates.
+  const [lease] = await tx
+    .select({ owner: jobLeaseTable.owner, version: sql<string>`xmin::text` })
+    .from(jobLeaseTable)
+    .where(eq(jobLeaseTable.name, orphanName));
+  return lease;
+}
+
 // A durable lease protects the object while verification runs without a pooled connection.
 export async function withVerifiedStorageObject<Verified, Result>(
   objectKey: string,
   verify: () => Promise<Verified>,
-  apply: (
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-    verified: Verified,
-  ) => Promise<Result>,
+  apply: (tx: Transaction, verified: Verified) => Promise<Result>,
 ): Promise<Result> {
   const name = `storage-verification:${objectKey}`;
   const owner = randomUUID();
-  await withStorageObject(objectKey, async (tx) => {
-    const current = await tx.query.jobLeaseTable.findFirst({
-      where: eq(jobLeaseTable.name, name),
-    });
-    if (current && current.expiresAt > new Date())
-      throw new HTTPException(503, {
-        message: "Upload verification is already in progress.",
-      });
-    await tx
-      .insert(jobLeaseTable)
-      .values({ name, owner, expiresAt: new Date(Date.now() + 60_000) })
-      .onConflictDoUpdate({
-        target: jobLeaseTable.name,
-        set: { owner, expiresAt: new Date(Date.now() + 60_000) },
-      });
-  });
+  const orphanName = orphanLeaseName(objectKey);
+  const original = await withStorageObject(objectKey, (tx) =>
+    acquireVerificationLease(tx, name, owner, orphanName),
+  );
   try {
     const verified = await verify();
     return await withStorageObject(objectKey, async (tx) => {
@@ -176,7 +219,15 @@ export async function withVerifiedStorageObject<Verified, Result>(
       await tx
         .delete(jobLeaseTable)
         .where(
-          and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
+          or(
+            and(eq(jobLeaseTable.name, name), eq(jobLeaseTable.owner, owner)),
+            original &&
+              and(
+                eq(jobLeaseTable.name, orphanName),
+                eq(jobLeaseTable.owner, original.owner),
+                sql`xmin::text = ${original.version}`,
+              ),
+          ),
         );
       return result;
     });

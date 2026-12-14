@@ -6,8 +6,10 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { detachedGithubTask } from "../github/services/detached-issue";
 import { getPlugin } from "../registry";
 import { canSyncTask } from "./eligibility";
+import { issueSyncFailure } from "./issue-sync-failure";
 import { getSyncIntegrations } from "./integrations";
 import { readSyncRules } from "./rules";
 import { outgoingPredicate } from "./task-predicate";
@@ -17,9 +19,33 @@ export async function reconcileTaskSync(
   projectId: string,
   taskId: string,
   onlyIntegrationId?: string,
+  options?: {
+    includeLegacyGithub?: boolean;
+    restoreOnly?: boolean;
+    expectedGithubRepositoryId?: number;
+  },
 ) {
-  const integrations = await getSyncIntegrations(projectId, onlyIntegrationId);
-  if (await reconcileTaskWithIntegrations(projectId, taskId, integrations))
+  const integrations = await getSyncIntegrations(
+    projectId,
+    onlyIntegrationId,
+    options,
+  );
+  if (
+    options?.expectedGithubRepositoryId !== undefined &&
+    (integrations.length !== 1 ||
+      integrations[0]?.type !== "github" ||
+      integrations[0].parsedConfig.repositoryId !==
+        options.expectedGithubRepositoryId)
+  )
+    return;
+  if (
+    await reconcileTaskWithIntegrations(
+      projectId,
+      taskId,
+      integrations,
+      options?.restoreOnly,
+    )
+  )
     await publishEvent("project.updated", { projectId });
 }
 
@@ -27,6 +53,7 @@ async function reconcileTaskWithIntegrations(
   projectId: string,
   taskId: string,
   integrations: Awaited<ReturnType<typeof getSyncIntegrations>>,
+  restoreOnly = false,
 ) {
   if (!integrations.length) return false;
   const links = () =>
@@ -48,6 +75,7 @@ async function reconcileTaskWithIntegrations(
           integration.id,
           undefined,
           integration.config,
+          "restore-reservation",
         ))
       )
         continue;
@@ -71,10 +99,16 @@ async function reconcileTaskWithIntegrations(
           status: task.status,
           number: task.number,
         },
-        { integrationId: integration.id, projectId, config },
+        {
+          integrationId: integration.id,
+          projectId,
+          config,
+          ...(restoreOnly ? { restoreOnly: true } : {}),
+        },
       );
-    } catch {
+    } catch (error) {
       console.error("Task sync reconciliation failed", {
+        ...issueSyncFailure(error, "task_reconciliation"),
         projectId,
         taskId,
         integrationId: integration.id,
@@ -88,11 +122,105 @@ async function reconcileTaskWithIntegrations(
   return false;
 }
 
+type SyncIntegration = Awaited<ReturnType<typeof getSyncIntegrations>>[number];
+
+function fetchReconciliationBatch(params: {
+  projectId: string;
+  integrationId: string;
+  outgoing: Awaited<ReturnType<typeof outgoingPredicate>>["predicate"];
+  restoreOnlyFilter?: ReturnType<typeof detachedGithubTask>;
+  cursor?: string;
+}) {
+  const { projectId, integrationId, outgoing, restoreOnlyFilter, cursor } =
+    params;
+  return db
+    .select({ id: taskTable.id })
+    .from(taskTable)
+    .where(
+      and(
+        eq(taskTable.projectId, projectId),
+        reconciliationPredicate(integrationId, outgoing, restoreOnlyFilter),
+        cursor ? gt(taskTable.id, cursor) : undefined,
+      ),
+    )
+    .orderBy(asc(taskTable.id))
+    .limit(50);
+}
+
+async function reconcileTaskBatch(
+  projectId: string,
+  integration: SyncIntegration,
+  tasks: Array<{ id: string }>,
+  restoreOnly: boolean,
+  onChanged: () => void,
+) {
+  for (const task of tasks) {
+    try {
+      if (
+        await reconcileTaskWithIntegrations(
+          projectId,
+          task.id,
+          [integration],
+          restoreOnly,
+        )
+      )
+        onChanged();
+    } catch (error) {
+      console.error("Task sync reconciliation failed", {
+        ...issueSyncFailure(error, "project_reconciliation"),
+        projectId,
+        taskId: task.id,
+        integrationId: integration.id,
+      });
+    }
+  }
+}
+
+async function reconcileIntegrationTasks(
+  projectId: string,
+  workspaceId: string,
+  integration: SyncIntegration,
+  onChanged: () => void,
+) {
+  // Re-enabling a legacy connection may resume detached links. It must
+  // never export unrelated existing tasks as a side effect.
+  const { syncRules, repositoryId } = integration.parsedConfig;
+  const restoreOnly = syncRules === undefined;
+  if (restoreOnly && typeof repositoryId !== "number") return;
+  const scope = await outgoingPredicate(
+    workspaceId,
+    readSyncRules(integration.config)!.outgoing,
+  );
+  let cursor: string | undefined;
+  for (;;) {
+    const tasks = await fetchReconciliationBatch({
+      projectId,
+      integrationId: integration.id,
+      outgoing: scope.predicate,
+      restoreOnlyFilter: restoreOnly
+        ? detachedGithubTask(Number(repositoryId))
+        : undefined,
+      cursor,
+    });
+    if (!tasks.length) break;
+    await reconcileTaskBatch(
+      projectId,
+      integration,
+      tasks,
+      restoreOnly,
+      onChanged,
+    );
+    cursor = tasks.at(-1)?.id;
+  }
+}
+
 export async function reconcileProjectSync(
   projectId: string,
   integrationId?: string,
 ) {
-  const integrations = await getSyncIntegrations(projectId, integrationId);
+  const integrations = await getSyncIntegrations(projectId, integrationId, {
+    includeLegacyGithub: true,
+  });
   if (!integrations.length) return;
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -102,43 +230,14 @@ export async function reconcileProjectSync(
   let changed = false;
   try {
     for (const integration of integrations) {
-      const scope = await outgoingPredicate(
+      await reconcileIntegrationTasks(
+        projectId,
         project.workspaceId,
-        readSyncRules(integration.config)!.outgoing,
+        integration,
+        () => {
+          changed = true;
+        },
       );
-      let cursor: string | undefined;
-      for (;;) {
-        const tasks = await db
-          .select({ id: taskTable.id })
-          .from(taskTable)
-          .where(
-            and(
-              eq(taskTable.projectId, projectId),
-              reconciliationPredicate(integration.id, scope.predicate),
-              cursor ? gt(taskTable.id, cursor) : undefined,
-            ),
-          )
-          .orderBy(asc(taskTable.id))
-          .limit(50);
-        if (!tasks.length) break;
-        for (const task of tasks) {
-          try {
-            if (
-              await reconcileTaskWithIntegrations(projectId, task.id, [
-                integration,
-              ])
-            )
-              changed = true;
-          } catch {
-            console.error("Task sync reconciliation failed", {
-              projectId,
-              taskId: task.id,
-              integrationId: integration.id,
-            });
-          }
-        }
-        cursor = tasks.at(-1)?.id;
-      }
     }
   } finally {
     if (changed) await publishEvent("project.updated", { projectId });
