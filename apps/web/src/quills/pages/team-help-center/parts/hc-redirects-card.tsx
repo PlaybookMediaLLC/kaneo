@@ -1,11 +1,10 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListHelpCenterArticlesResponse } from "../../../api/team/list-help-center-articles";
 import type { ListHelpCenterCategoriesResponse } from "../../../api/team/list-help-center-categories";
 import type { ListHelpCenterRedirectRulesResponse } from "../../../api/team/list-help-center-redirect-rules";
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -19,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../ui/upstream";
+import { HcRedirectRulesList } from "./hc-redirect-rules-list";
 
 export interface HcRedirectsCardProps {
   rules: ListHelpCenterRedirectRulesResponse["rules"];
@@ -46,53 +46,6 @@ function targetOptions(
   return categories
     .filter((c) => c.isPublic)
     .map((c) => ({ id: c.id, label: c.name }));
-}
-
-function RedirectRulesList({
-  rules,
-  onDelete,
-}: {
-  rules: HcRedirectsCardProps["rules"];
-  onDelete: (ruleId: string) => Promise<void>;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <ul className="divide-y divide-border rounded-lg border border-border">
-      {rules.length === 0 ? (
-        <li className="p-3 text-xs text-muted-foreground">
-          {t("content-admin.hc.redirects.empty")}
-        </li>
-      ) : (
-        rules.map((rule) => (
-          <li
-            key={rule.id}
-            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <code className="truncate text-xs text-foreground">
-                {rule.path}
-              </code>
-              <Badge variant="secondary" size="sm">
-                {rule.targetType}
-              </Badge>
-              <span className="truncate text-xs text-muted-foreground">
-                {rule.targetLabel ?? rule.targetId}
-              </span>
-            </div>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              aria-label={t("content-admin.common.delete")}
-              onClick={() => void onDelete(rule.id)}
-            >
-              <Trash2 className="size-3.5" aria-hidden="true" />
-            </Button>
-          </li>
-        ))
-      )}
-    </ul>
-  );
 }
 
 export function HcRedirectsCard({
@@ -201,7 +154,7 @@ export function HcRedirectsCard({
             {t("content-admin.common.add")}
           </Button>
         </div>
-        <RedirectRulesList rules={rules} onDelete={onDelete} />
+        <HcRedirectRulesList rules={rules} onDelete={onDelete} />
       </CardContent>
     </Card>
   );

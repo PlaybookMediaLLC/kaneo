@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type {
   AutomationWorkflow,
   WorkflowTriggerType,
-} from "../../api/team/automation-workflows";
+} from "./workflow-api-types";
 import { PortalSelectContent } from "../../ui/portal-select-content";
 import {
   Button,
@@ -19,12 +19,8 @@ import {
 import type { MacroActionOptions } from "../settings-conversations-macros/macro-action-row";
 import { WorkflowDagEditor } from "./workflow-dag-editor";
 import { WorkflowInspectorTabs } from "./workflow-inspector-tabs";
-import {
-  fromApiGraph,
-  toApiGraph,
-  WORKFLOW_TRIGGERS,
-  type EditableGraph,
-} from "./workflow-types";
+import { WORKFLOW_TRIGGER_KEYS, WORKFLOW_TRIGGERS } from "./workflow-labels";
+import { fromApiGraph, toApiGraph, type EditableGraph } from "./workflow-types";
 
 export interface WorkflowEditorShellProps {
   workspaceId: string;
@@ -138,7 +134,7 @@ function WorkflowEditorHeader({
   const { t } = useTranslation("quills");
   const triggerItems = WORKFLOW_TRIGGERS.map((trigger) => ({
     value: trigger,
-    label: t(`support-ops.workflows.triggers.${trigger}`),
+    label: t(WORKFLOW_TRIGGER_KEYS[trigger]),
   }));
 
   return (
@@ -167,7 +163,7 @@ function WorkflowEditorHeader({
           >
             <SelectValue>
               {(current: WorkflowTriggerType | null) =>
-                current ? t(`support-ops.workflows.triggers.${current}`) : ""
+                current ? t(WORKFLOW_TRIGGER_KEYS[current]) : ""
               }
             </SelectValue>
           </SelectTrigger>

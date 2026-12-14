@@ -1,13 +1,13 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SkillItem } from "../../../api/team/skills";
 import {
   Badge,
   RowActionsMenu,
   SettingsRow,
   Switch,
 } from "../../../ui/upstream";
+import type { SkillItem } from "../skill.type";
 
 export interface SkillRowProps {
   skill: SkillItem;

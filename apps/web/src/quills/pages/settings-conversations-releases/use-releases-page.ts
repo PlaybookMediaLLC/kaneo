@@ -1,25 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { EvalAssistantReleaseResponse } from "../../api/team/assistant-releases";
-import { listEvalRunsQuery } from "../../api/team/eval-runs";
+import { listAssistantEvalRunsQuery } from "../../api/team/list-assistant-eval-runs";
 import type { PortalProblem, Viewer } from "../../core/types";
-import {
-  useCreateAssistantRelease,
-  useDiffAssistantRelease,
-  useEvalAssistantRelease,
-  useGetAssistantRelease,
-  useListAssistantReleases,
-  usePromoteAssistantRelease,
-  useRollbackAssistantRelease,
-} from "../../hooks/team/use-assistant-releases";
+import { useCreateAssistantRelease } from "../../hooks/team/use-create-assistant-release";
+import { useDiffAssistantRelease } from "../../hooks/team/use-diff-assistant-release";
+import { useGetAssistantRelease } from "../../hooks/team/use-get-assistant-release";
+import { useListAssistantReleases } from "../../hooks/team/use-list-assistant-releases";
+import { usePromoteAssistantRelease } from "../../hooks/team/use-promote-assistant-release";
+import { useRollbackAssistantRelease } from "../../hooks/team/use-rollback-assistant-release";
+import { useRunAssistantReleaseEval } from "../../hooks/team/use-run-assistant-release-eval";
 import { useTeamRuntime } from "../../team/runtime";
 import { toast } from "../../ui/upstream";
-import type { CreateReleaseValues } from "./create-release-dialog";
-import type { KnownEvalRun } from "./release-helpers";
+import { RELEASE_STATUS_KEY, type KnownEvalRun } from "./release-helpers";
+import type {
+  CreateReleaseValues,
+  RunAssistantReleaseEvalResponse,
+} from "./release-types";
 
 function problemKind(error: unknown): PortalProblem["kind"] | undefined {
   return (error as Partial<PortalProblem> | null)?.kind;
+}
+
+function asProblem(error: unknown): PortalProblem {
+  if (typeof error === "object" && error !== null && "kind" in error) {
+    return error as PortalProblem;
+  }
+  return { kind: "failed" };
 }
 
 function useCreateReleaseAction(
@@ -29,11 +36,11 @@ function useCreateReleaseAction(
 ) {
   const { t } = useTranslation("quills");
   const [createOpen, setCreateOpen] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
   const mutation = useCreateAssistantRelease(viewer);
 
-  const handleCreate = async (values: CreateReleaseValues) => {
-    setCreateError(null);
+  const handleCreate = async (
+    values: CreateReleaseValues,
+  ): Promise<PortalProblem | void> => {
     try {
       const created = await mutation.mutateAsync({
         param: { workspaceId },
@@ -46,17 +53,14 @@ function useCreateReleaseAction(
           version: created.version,
         }),
       );
-    } catch {
-      setCreateError(t("qa-releases.common.saveFailed"));
+    } catch (error) {
+      return asProblem(error);
     }
   };
 
   return {
     createOpen,
     setCreateOpen,
-    createError,
-    setCreateError,
-    creating: mutation.isPending,
     handleCreate,
   };
 }
@@ -67,8 +71,8 @@ function useReleaseEvalAction(workspaceId: string, viewer: Viewer) {
     Record<string, KnownEvalRun>
   >({});
   const [latestEval, setLatestEval] =
-    useState<EvalAssistantReleaseResponse | null>(null);
-  const mutation = useEvalAssistantRelease(viewer);
+    useState<RunAssistantReleaseEvalResponse | null>(null);
+  const mutation = useRunAssistantReleaseEval(viewer);
 
   const handleRunEval = async (releaseId: string) => {
     try {
@@ -128,7 +132,7 @@ function usePromoteReleaseAction(workspaceId: string, viewer: Viewer) {
       toast.success(
         t("qa-releases.releases.detail.promotedToast", {
           version: promoted.version,
-          status: t(`qa-releases.releases.statuses.${promoted.status}`),
+          status: t(RELEASE_STATUS_KEY[promoted.status]),
           percent: promoted.rolloutPercent,
         }),
       );
@@ -183,7 +187,7 @@ function useEvalRunsLookup(
   localEvalRuns: Record<string, KnownEvalRun>,
 ) {
   const evalRunsQuery = useQuery({
-    ...listEvalRunsQuery({ param: { workspaceId } }, viewer),
+    ...listAssistantEvalRunsQuery({ param: { workspaceId } }, viewer),
     enabled: Boolean(workspaceId) && canManage,
   });
 
@@ -218,9 +222,8 @@ export function useReleasesPage(workspaceId: string) {
   const target = {
     param: { workspaceId, releaseId: selectedRelease?.id ?? "" },
   };
-  const hasSelected = Boolean(selectedRelease);
-  const detailQuery = useGetAssistantRelease(target, team.viewer, hasSelected);
-  const diffQuery = useDiffAssistantRelease(target, team.viewer, hasSelected);
+  const detailQuery = useGetAssistantRelease(target, team.viewer);
+  const diffQuery = useDiffAssistantRelease(target, team.viewer);
 
   const create = useCreateReleaseAction(
     workspaceId,

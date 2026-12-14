@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Badge } from "../../ui/upstream";
-import { parseEvidenceRefs } from "./operator-types";
+import {
+  OPERATOR_EVIDENCE_KIND_KEY,
+  parseEvidenceRefs,
+} from "./operator-types";
 
 export interface OperatorEvidenceChipsProps {
   items: readonly Record<string, unknown>[];
@@ -18,8 +21,8 @@ export function OperatorEvidenceChips({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {!compact ? (
-        <span className="text-[11px] font-medium text-muted-foreground">
-          {t("operator.evidence.title")}:
+        <span className="text-xs font-medium text-muted-foreground">
+          {`${t("operator.evidence.title")}:`}
         </span>
       ) : null}
       {refs.map((ref) => (
@@ -27,10 +30,10 @@ export function OperatorEvidenceChips({
           key={`${ref.kind}:${ref.id}`}
           variant="outline"
           title={ref.detail ?? ref.id}
-          className="max-w-full gap-1 text-[11px] font-normal"
+          className="max-w-full gap-1 text-xs font-normal"
         >
           <span className="font-medium text-muted-foreground">
-            {t(`operator.evidence.kind.${ref.kind}`)}
+            {t(OPERATOR_EVIDENCE_KIND_KEY[ref.kind])}
           </span>
           <span className="truncate">{ref.label}</span>
         </Badge>

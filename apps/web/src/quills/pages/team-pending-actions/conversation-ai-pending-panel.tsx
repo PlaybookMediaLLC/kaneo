@@ -1,16 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PortalProblem } from "../../core/types";
-import {
-  useApproveAssistantDraft,
-  useDismissAssistantDraft,
-  useListAssistantDrafts,
-} from "../../hooks/team/use-assistant-drafts";
-import {
-  useApprovePendingAction,
-  useDecidePendingAction,
-  useListPendingActions,
-} from "../../hooks/team/use-pending-actions";
+import { useApproveAssistantAction } from "../../hooks/team/use-approve-assistant-action";
+import { useApproveAssistantDraft } from "../../hooks/team/use-approve-assistant-draft";
+import { useDecideAssistantAction } from "../../hooks/team/use-decide-assistant-action";
+import { useDismissAssistantDraft } from "../../hooks/team/use-dismiss-assistant-draft";
+import { useListAssistantPendingActions } from "../../hooks/team/use-list-assistant-pending-actions";
+import { useListConversationAssistantDrafts } from "../../hooks/team/use-list-conversation-assistant-drafts";
 import { useTeamRuntime } from "../../team/runtime";
 import { toast } from "../../ui/upstream";
 import { AiDraftCard } from "./parts/ai-draft-card";
@@ -25,8 +21,8 @@ function usePendingActionHandlers(workspaceId: string) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
-  const approveAction = useApprovePendingAction(team.viewer);
-  const decideAction = useDecidePendingAction(team.viewer);
+  const approveAction = useApproveAssistantAction(team.viewer);
+  const decideAction = useDecideAssistantAction(team.viewer);
 
   const reportError = (error: unknown) => {
     const kind = (error as Partial<PortalProblem> | null)?.kind;
@@ -118,11 +114,11 @@ export function ConversationAiPendingPanel({
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const canDecide = team.permissions.update;
-  const actionsQuery = useListPendingActions(
+  const actionsQuery = useListAssistantPendingActions(
     { param: { workspaceId }, query: { conversationId, status: "proposed" } },
     team.viewer,
   );
-  const draftsQuery = useListAssistantDrafts(
+  const draftsQuery = useListConversationAssistantDrafts(
     { param: { workspaceId, conversationId } },
     team.viewer,
   );

@@ -1,8 +1,8 @@
 import { MessageSquarePlus, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { OperatorThreadItem } from "../../api/team/operator";
 import { Badge, Button, cn } from "../../ui/upstream";
-import { formatTimestamp } from "./operator-types";
+import type { OperatorThreadItem } from "./operator-api-types";
+import { formatTimestamp, OPERATOR_CHAT_SOURCE_KEY } from "./operator-types";
 
 const STARTER_KEYS = [
   "operator.chat.starters.spikes",
@@ -43,7 +43,7 @@ export function OperatorChatSidebar({
       </Button>
 
       <div className="space-y-1.5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {t("operator.chat.starterTitle")}
         </p>
         <div className="flex flex-col gap-1">
@@ -69,7 +69,7 @@ export function OperatorChatSidebar({
       </div>
 
       <div className="min-h-0 flex-1 space-y-1.5">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {t("operator.chat.threadsTitle")}
         </p>
         {threads.length === 0 ? (
@@ -94,12 +94,9 @@ export function OperatorChatSidebar({
                     )}
                   >
                     <span className="line-clamp-1">{thread.title}</span>
-                    <span className="flex items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
-                      <Badge
-                        variant="outline"
-                        className="px-1.5 py-0 text-[10px]"
-                      >
-                        {t(`operator.chat.sources.${thread.source}`)}
+                    <span className="flex items-center justify-between gap-1.5 text-xs text-muted-foreground">
+                      <Badge variant="outline" className="px-1.5 py-0 text-xs">
+                        {t(OPERATOR_CHAT_SOURCE_KEY[thread.source])}
                       </Badge>
                       <span>{formatTimestamp(thread.lastMessageAt)}</span>
                     </span>

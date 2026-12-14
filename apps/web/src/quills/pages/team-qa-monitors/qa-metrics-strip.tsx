@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import type { GetQaMetricsResponse } from "../../api/team/qa-monitors";
 import {
   Card,
   CardContent,
@@ -7,6 +6,7 @@ import {
   CardTitle,
   cn,
 } from "../../ui/upstream";
+import type { GetQaMetricsResponse } from "./qa-types";
 
 export interface QaMetricsStripProps {
   metrics: GetQaMetricsResponse | undefined;

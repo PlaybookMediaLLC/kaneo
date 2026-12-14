@@ -1,9 +1,5 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  AssistantChannelConfig,
-  AssistantChannelMode,
-} from "../../../api/team/assistant-channels";
 import {
   Button,
   Label,
@@ -14,8 +10,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../ui/upstream";
-
-const MODES: readonly AssistantChannelMode[] = ["off", "draft", "auto"];
+import {
+  ASSISTANT_CHANNEL_MODES,
+  CHANNEL_COPY_KEYS,
+  CHANNEL_MODE_LABEL_KEYS,
+} from "../guardrails-channels";
+import type {
+  AssistantChannelConfig,
+  AssistantChannelMode,
+} from "../guardrails.type";
 
 export interface ChannelRowProps {
   config: AssistantChannelConfig;
@@ -48,21 +51,19 @@ export function ChannelRow({
     mode !== config.mode ||
     Math.abs(threshold - config.confidenceThreshold) > 0.001;
   const percent = Math.round(threshold * 100);
-  const modeOptions = MODES.map((value) => ({
+  const copy = CHANNEL_COPY_KEYS[config.channel];
+  const channelTitle = t(copy.title);
+  const modeOptions = ASSISTANT_CHANNEL_MODES.map((value) => ({
     value,
-    label: t(`ai-studio.guardrails.channels.modes.${value}`),
+    label: t(CHANNEL_MODE_LABEL_KEYS[value]),
   }));
 
   return (
     <div className="space-y-3 px-4 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-sm font-medium">
-            {t(`ai-studio.guardrails.channels.${config.channel}`)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t(`ai-studio.guardrails.channels.${config.channel}Description`)}
-          </p>
+          <p className="text-sm font-medium">{channelTitle}</p>
+          <p className="text-xs text-muted-foreground">{t(copy.description)}</p>
         </div>
         <div className="flex items-center gap-2">
           <Select
@@ -70,13 +71,15 @@ export function ChannelRow({
             value={mode}
             disabled={!canManage || saving}
             onValueChange={(value) => {
-              if (value) setMode(value as AssistantChannelMode);
+              if (value === "off" || value === "draft" || value === "auto") {
+                setMode(value);
+              }
             }}
           >
             <SelectTrigger
               size="sm"
               className="w-40"
-              aria-label={`${t(`ai-studio.guardrails.channels.${config.channel}`)} ${t("ai-studio.guardrails.channels.mode")}`}
+              aria-label={`${channelTitle} ${t("ai-studio.guardrails.channels.mode")}`}
             >
               <SelectValue />
             </SelectTrigger>

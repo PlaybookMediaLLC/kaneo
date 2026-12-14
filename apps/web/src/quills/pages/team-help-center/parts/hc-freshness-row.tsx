@@ -28,6 +28,22 @@ const REASONS: StaleReason[] = [
   "changelog_published",
 ];
 
+const STALE_REASON_LABEL_KEYS: Record<StaleReason, string> = {
+  manual: "content-admin.hc.freshness.reasons.manual",
+  review_overdue: "content-admin.hc.freshness.reasons.review_overdue",
+  unhelpful_spike: "content-admin.hc.freshness.reasons.unhelpful_spike",
+  changelog_published: "content-admin.hc.freshness.reasons.changelog_published",
+  product_change: "content-admin.hc.freshness.reasons.product_change",
+};
+
+function staleReasonLabel(
+  reason: string,
+  t: (key: string, opts?: { defaultValue?: string }) => string,
+): string {
+  const key = STALE_REASON_LABEL_KEYS[reason as StaleReason];
+  return key ? t(key) : reason;
+}
+
 type FreshnessItem = ListHelpCenterReviewQueueResponse["items"][number];
 
 export interface HcFreshnessRowProps {
@@ -51,7 +67,7 @@ export function HcFreshnessRow({
   const [details, setDetails] = useState("");
   const reasonItems = REASONS.map((value) => ({
     value,
-    label: t(`content-admin.hc.freshness.reasons.${value}`),
+    label: t(STALE_REASON_LABEL_KEYS[value]),
   }));
 
   const submitFlag = async () => {
@@ -70,9 +86,7 @@ export function HcFreshnessRow({
             </span>
             <StatusBadge tone={item.staleReason ? "warning" : "success"}>
               {item.staleReason
-                ? t(`content-admin.hc.freshness.reasons.${item.staleReason}`, {
-                    defaultValue: item.staleReason,
-                  })
+                ? staleReasonLabel(item.staleReason, t)
                 : t("content-admin.hc.freshness.fresh")}
             </StatusBadge>
           </div>

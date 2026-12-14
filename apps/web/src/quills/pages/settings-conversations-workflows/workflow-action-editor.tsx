@@ -10,15 +10,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../ui/upstream";
+import { MACRO_PRIORITY_KEYS } from "../settings-conversations-macros/macro-helpers";
 import type { MacroActionOptions } from "../settings-conversations-macros/macro-action-row";
 import {
-  createDefaultAction,
+  WORKFLOW_ACTION_TYPE_KEYS,
   WORKFLOW_ACTION_TYPES,
   WORKFLOW_PRIORITIES,
-  type EditableAction,
   type WorkflowActionType,
   type WorkflowPriority,
-} from "./workflow-types";
+} from "./workflow-labels";
+import { createDefaultAction, type EditableAction } from "./workflow-types";
 
 export interface WorkflowActionEditorProps {
   action: EditableAction;
@@ -79,7 +80,7 @@ export function WorkflowActionEditor({
   const snoozeId = useId();
   const typeItems = WORKFLOW_ACTION_TYPES.map((type) => ({
     value: type,
-    label: t(`support-ops.workflows.actions.${type}`),
+    label: t(WORKFLOW_ACTION_TYPE_KEYS[type]),
   }));
 
   return (
@@ -127,7 +128,7 @@ export function WorkflowActionEditor({
           value={action.priority}
           items={WORKFLOW_PRIORITIES.map((priority) => ({
             value: priority,
-            label: t(`support-ops.macros.priorities.${priority}`),
+            label: t(MACRO_PRIORITY_KEYS[priority]),
           }))}
           onChange={(priority) =>
             onChange({
@@ -140,8 +141,9 @@ export function WorkflowActionEditor({
       {action.type === "snooze" ? (
         <div className="space-y-1.5">
           <Label htmlFor={snoozeId} className="text-xs">
-            {t("support-ops.workflows.actions.snoozeDurationLabel")} (
-            {t("support-ops.slas.units.minutes")})
+            {t("support-ops.workflows.actions.snoozeDurationLabel", {
+              unit: t("support-ops.slas.units.minutes"),
+            })}
           </Label>
           <Input
             id={snoozeId}

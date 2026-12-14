@@ -1,10 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  Macro,
-  MacroActionInput,
-  MacroScope,
-} from "../../api/team/macros";
+import type { Macro, MacroActionInput, MacroScope } from "./macro-types";
 import { PortalSelectContent } from "../../ui/portal-select-content";
 import {
   Button,
@@ -26,6 +22,7 @@ import {
 } from "../../ui/upstream";
 import {
   insertVariableText,
+  MACRO_SCOPE_KEYS,
   MACRO_SCOPES,
   MACRO_VARIABLES,
   toMacroActionDraft,
@@ -72,7 +69,7 @@ function MacroBodyEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scopeItems = MACRO_SCOPES.map((item) => ({
     value: item,
-    label: t(`support-ops.macros.scopes.${item}`),
+    label: t(MACRO_SCOPE_KEYS[item]),
   }));
 
   const insertVariable = (variable: string) => {
@@ -119,7 +116,7 @@ function MacroBodyEditor({
               <SelectValue>
                 {(current: MacroScope | null) =>
                   current
-                    ? t(`support-ops.macros.scopes.${current}`)
+                    ? t(MACRO_SCOPE_KEYS[current])
                     : t("support-ops.common.selectPlaceholder")
                 }
               </SelectValue>
@@ -149,7 +146,7 @@ function MacroBodyEditor({
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">
-            {t("support-ops.macros.variablesLabel")}:
+            {t("support-ops.macros.variablesLabel")}
           </span>
           {MACRO_VARIABLES.map((variable) => (
             <Button

@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { VoiceProvider } from "../../../api/team/voice-channel";
 import {
   Input,
   Label,
@@ -12,7 +11,11 @@ import {
   SelectValue,
   Textarea,
 } from "../../../ui/upstream";
-import { VOICE_PROVIDER_OPTIONS } from "../channel-helpers";
+import {
+  VOICE_PROVIDER_LABEL_KEYS,
+  VOICE_PROVIDER_OPTIONS,
+} from "../channel-helpers";
+import type { VoiceProvider } from "../channel-types";
 
 export interface VoiceProviderValues {
   provider: VoiceProvider;
@@ -22,14 +25,21 @@ export interface VoiceProviderValues {
   greetingText: string;
 }
 
+export interface VoiceProviderErrors {
+  phoneNumber?: string;
+  greetingText?: string;
+}
+
 export interface VoiceProviderFieldsProps {
   values: VoiceProviderValues;
+  errors?: VoiceProviderErrors;
   disabled: boolean;
   onChange: (next: VoiceProviderValues) => void;
 }
 
 export function VoiceProviderFields({
   values,
+  errors,
   disabled,
   onChange,
 }: VoiceProviderFieldsProps) {
@@ -37,7 +47,7 @@ export function VoiceProviderFields({
   const id = useId();
   const providerOptions = VOICE_PROVIDER_OPTIONS.map((value) => ({
     value,
-    label: t(`channels-admin.voice.providers.${value}`),
+    label: t(VOICE_PROVIDER_LABEL_KEYS[value]),
   }));
 
   return (
@@ -77,12 +87,18 @@ export function VoiceProviderFields({
           <Input
             id={`${id}-phone`}
             disabled={disabled}
+            aria-invalid={Boolean(errors?.phoneNumber)}
             value={values.phoneNumber}
             placeholder={t("channels-admin.voice.phoneNumberPlaceholder")}
             onChange={(e) =>
               onChange({ ...values, phoneNumber: e.target.value })
             }
           />
+          {errors?.phoneNumber ? (
+            <p role="alert" className="text-xs text-destructive">
+              {errors.phoneNumber}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-sip`}>
@@ -122,12 +138,18 @@ export function VoiceProviderFields({
           id={`${id}-greeting`}
           rows={3}
           disabled={disabled}
+          aria-invalid={Boolean(errors?.greetingText)}
           value={values.greetingText}
           placeholder={t("channels-admin.voice.greetingPlaceholder")}
           onChange={(e) =>
             onChange({ ...values, greetingText: e.target.value })
           }
         />
+        {errors?.greetingText ? (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.greetingText}
+          </p>
+        ) : null}
       </div>
     </>
   );

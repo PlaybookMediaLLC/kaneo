@@ -3,24 +3,18 @@
 		"save": "Save",
 		"saving": "Saving…",
 		"cancel": "Cancel",
-		"create": "Create",
 		"edit": "Edit",
 		"delete": "Delete",
 		"deleting": "Deleting…",
 		"enabled": "Enabled",
-		"disabled": "Disabled",
 		"agent": "Customer Agent",
 		"copilot": "Copilot",
 		"all": "All",
 		"read": "Read",
 		"write": "Write",
-		"readOnlyHint": "You need settings management access to edit these settings.",
 		"saveFailed": "Could not save changes. Please try again.",
 		"deleteFailed": "Could not delete item. Please try again.",
-		"actions": "Actions",
-		"never": "Never",
-		"none": "None",
-		"refresh": "Refresh"
+		"actions": "Actions"
 	},
 	"skills": {
 		"title": "Procedures & skills",
@@ -231,7 +225,6 @@
 		"toolCount": "{{count}} tool",
 		"toolCount_other": "{{count}} tools",
 		"refreshTools": "Refresh tools",
-		"refreshing": "Refreshing…",
 		"refreshed": "Connector tools refreshed.",
 		"connectOAuth": "Connect OAuth",
 		"connectingOAuth": "Starting OAuth…",
@@ -258,10 +251,8 @@
 		"deleteDescription": "“{{name}}” and its stored credentials will be permanently deleted.",
 		"inspectorTitle": "Tool policies: {{name}}",
 		"inspectorDescription": "Configure default policies for read and write tools, or override individual tools.",
-		"groupDefaults": "Group defaults",
 		"readDefault": "Read tools default",
 		"writeDefault": "Write tools default",
-		"discoveredTools": "Discovered tools ({{count}})",
 		"noToolsDiscovered": "No tools discovered yet. Refresh the connector after authorizing.",
 		"overrideDefault": "Use group default ({{policy}})",
 		"destructiveBadge": "Destructive",
@@ -270,8 +261,7 @@
 			"approval": "Require approval",
 			"never": "Never allow"
 		},
-		"policiesSaved": "Tool policies saved.",
-		"selectHint": "Select a connector to inspect discovered tools and configure approval policies."
+		"policiesSaved": "Tool policies saved."
 	},
 	"budget": {
 		"title": "AI budget & provider keys",

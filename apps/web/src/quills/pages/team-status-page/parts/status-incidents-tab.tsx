@@ -1,7 +1,5 @@
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GetStatusSummaryResponse } from "../../../api/team/get-status-summary";
 import type { ListStatusIncidentsResponse } from "../../../api/team/list-status-incidents";
 import type { Viewer } from "../../../core/types";
 import { useCreateStatusIncident } from "../../../hooks/team/use-create-status-incident";
@@ -16,34 +14,24 @@ import { useStartStatusMaintenance } from "../../../hooks/team/use-start-status-
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { EmptyState } from "../../../ui/empty-state";
-import {
-  Button,
-  ToggleGroup,
-  ToggleGroupItem,
-  toast,
-} from "../../../ui/upstream";
+import { toast } from "../../../ui/upstream";
 import { statusMutationErrorKey } from "../status-labels";
 import { StatusIncidentCard } from "./status-incident-card";
 import {
   StatusIncidentDialog,
   type CreateIncidentPayload,
 } from "./status-incident-dialog";
+import {
+  StatusIncidentFilterBar,
+  type IncidentStateFilter,
+} from "./status-incident-filter-bar";
 import { StatusUpdateDialog } from "./status-update-dialog";
 import { StatusUptimeBar } from "./status-uptime-bar";
 
-type IncidentStateFilter = "all" | "active" | "resolved";
 type IncidentItem = ListStatusIncidentsResponse["incidents"][number];
 
 export interface StatusIncidentsTabProps {
   workspaceId: string;
-}
-
-function firstComponentIdOf(summary: GetStatusSummaryResponse | undefined) {
-  return (
-    summary?.groups.flatMap((g) => g.components)[0]?.id ??
-    summary?.ungroupedComponents[0]?.id ??
-    ""
-  );
 }
 
 async function runIncidentTask(
@@ -113,46 +101,6 @@ function useIncidentActions(workspaceId: string, viewer: Viewer) {
   };
 }
 
-function IncidentFilterBar({
-  stateFilter,
-  canCreate,
-  onFilterChange,
-  onCreate,
-}: {
-  stateFilter: IncidentStateFilter;
-  canCreate: boolean;
-  onFilterChange: (next: IncidentStateFilter) => void;
-  onCreate: () => void;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <ToggleGroup
-        value={[stateFilter]}
-        onValueChange={(vals) => {
-          if (vals[0]) onFilterChange(vals[0] as IncidentStateFilter);
-        }}
-      >
-        <ToggleGroupItem value="all">
-          {t("content-admin.status.incidents.filterAll")}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="active">
-          {t("content-admin.status.incidents.filterActive")}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="resolved">
-          {t("content-admin.status.incidents.filterResolved")}
-        </ToggleGroupItem>
-      </ToggleGroup>
-      {canCreate ? (
-        <Button type="button" size="sm" onClick={onCreate}>
-          <Plus className="size-3.5" aria-hidden="true" />
-          {t("content-admin.status.incidents.createButton")}
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
 export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
   const { t } = useTranslation("quills");
   const { viewer, permissions } = useTeamRuntime();
@@ -173,29 +121,19 @@ export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
     { param: { workspaceId }, query: { limit: "50" } },
     viewer,
   );
+  const firstCompId =
+    summary.data?.groups.flatMap((g) => g.components)[0]?.id ??
+    summary.data?.ungroupedComponents[0]?.id ??
+    "";
   const uptime = useGetStatusUptime(
     {
       param: { workspaceId },
-      query: {
-        componentIds: firstComponentIdOf(summary.data),
-        windowDays: "90",
-      },
+      query: { componentIds: firstCompId, windowDays: "90" },
     },
     viewer,
   );
   const actions = useIncidentActions(workspaceId, viewer);
   const list = incidents.data?.incidents ?? [];
-
-  const handleCreate = async (payload: CreateIncidentPayload) => {
-    if (await actions.create(payload)) setCreateOpen(false);
-  };
-  const handlePostUpdate = async (input: {
-    incidentId: string;
-    status: CreateIncidentPayload["status"];
-    body: string;
-  }) => {
-    if (await actions.postUpdate(input)) setUpdating(null);
-  };
 
   return (
     <TeamStateView
@@ -210,7 +148,7 @@ export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
         {summary.data ? (
           <StatusUptimeBar summary={summary.data} uptime={uptime.data} />
         ) : null}
-        <IncidentFilterBar
+        <StatusIncidentFilterBar
           stateFilter={stateFilter}
           canCreate={permissions.create}
           onFilterChange={setStateFilter}
@@ -243,7 +181,9 @@ export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
           templates={templates.data?.templates ?? []}
           busy={actions.createBusy}
           onOpenChange={setCreateOpen}
-          onCreate={handleCreate}
+          onCreate={async (payload) => {
+            if (await actions.create(payload)) setCreateOpen(false);
+          }}
         />
       ) : null}
       <StatusUpdateDialog
@@ -251,7 +191,9 @@ export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
         incident={updating}
         busy={actions.postBusy}
         onClose={() => setUpdating(null)}
-        onPost={handlePostUpdate}
+        onPost={async (input) => {
+          if (await actions.postUpdate(input)) setUpdating(null);
+        }}
       />
     </TeamStateView>
   );

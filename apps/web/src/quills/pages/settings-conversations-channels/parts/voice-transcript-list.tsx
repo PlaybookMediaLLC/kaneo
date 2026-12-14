@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import type { VoiceTranscriptMessage } from "../../../api/team/voice-channel";
 import { Badge } from "../../../ui/upstream";
-import { formatTimestamp } from "../channel-helpers";
+import { VOICE_SENDER_LABEL_KEYS, formatTimestamp } from "../channel-helpers";
+import type { VoiceTranscriptMessage } from "../channel-types";
 
 export interface VoiceTranscriptListProps {
   messages: readonly VoiceTranscriptMessage[];
@@ -28,9 +28,7 @@ export function VoiceTranscriptList({ messages }: VoiceTranscriptListProps) {
           <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <span className="font-medium text-foreground">
-                {t(
-                  `channels-admin.voice.sessions.drawer.senders.${msg.senderType}`,
-                )}
+                {t(VOICE_SENDER_LABEL_KEYS[msg.senderType])}
               </span>
               {msg.isInternal ? (
                 <Badge variant="outline">

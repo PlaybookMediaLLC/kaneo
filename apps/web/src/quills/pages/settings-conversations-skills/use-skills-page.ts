@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SkillItem } from "../../api/team/skills";
 import type { PortalProblem, Viewer } from "../../core/types";
-import {
-  useCreateSkill,
-  useDeleteSkill,
-  useListSkills,
-  useUpdateSkill,
-} from "../../hooks/team/use-skills";
+import { useCreateSkill } from "../../hooks/team/use-create-skill";
+import { useDeleteSkill } from "../../hooks/team/use-delete-skill";
+import { useListSkills } from "../../hooks/team/use-list-skills";
+import { useUpdateSkill } from "../../hooks/team/use-update-skill";
 import { toast } from "../../ui/upstream";
-import type { SkillFormValues } from "./parts/skill-dialog";
+import type { SkillFormValues, SkillItem } from "./skill.type";
 
 function useSkillActions(workspaceId: string, viewer: Viewer) {
   const { t } = useTranslation("quills");
@@ -66,27 +63,31 @@ export function useSkillsPage(workspaceId: string, viewer: Viewer) {
   const actions = useSkillActions(workspaceId, viewer);
   const [editing, setEditing] = useState<SkillItem | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<SkillItem | null>(null);
 
   const openEditor = (skill: SkillItem | null) => {
     setEditing(skill);
-    setFormError(null);
     setDialogOpen(true);
   };
 
-  const handleSave = async (values: SkillFormValues) => {
-    setFormError(null);
+  const handleSave = async (
+    values: SkillFormValues,
+  ): Promise<PortalProblem | void> => {
     try {
       await actions.saveSkill(editing, values);
       setDialogOpen(false);
     } catch (error) {
-      const kind = (error as Partial<PortalProblem> | null)?.kind;
-      setFormError(
-        kind === "conflict"
-          ? t("ai-studio.skills.nameConflict")
-          : t("ai-studio.common.saveFailed"),
-      );
+      const problem = error as Partial<PortalProblem> | null;
+      if (problem?.kind === "conflict") {
+        return {
+          kind: "invalid",
+          issues: [
+            { path: "name", message: t("ai-studio.skills.nameConflict") },
+          ],
+        };
+      }
+      if (problem?.kind) return problem as PortalProblem;
+      return { kind: "failed" };
     }
   };
 
@@ -105,7 +106,6 @@ export function useSkillsPage(workspaceId: string, viewer: Viewer) {
     editing,
     dialogOpen,
     setDialogOpen,
-    formError,
     toDelete,
     setToDelete,
     saving: actions.saving,

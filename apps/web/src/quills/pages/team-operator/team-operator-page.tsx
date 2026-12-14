@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useOperatorOverview } from "../../hooks/team/use-operator";
+import { useGetOperatorOverview } from "../../hooks/team/use-get-operator-overview";
 import { useTeamRuntime } from "../../team/runtime";
+import { TeamStateView } from "../../team/team-state-view";
 import { ListHeader } from "../../ui/inbox/list-header";
 import { PageFrame } from "../../ui/page-frame";
 import { Badge, Tabs, TabsList, TabsPanel, TabsTab } from "../../ui/upstream";
@@ -29,7 +30,7 @@ export function TeamOperatorPage({ workspaceId }: TeamOperatorPageProps) {
     null,
   );
 
-  const overviewQuery = useOperatorOverview(
+  const overviewQuery = useGetOperatorOverview(
     { param: { workspaceId }, query: { days: String(windowDays) } },
     viewer,
   );
@@ -45,15 +46,18 @@ export function TeamOperatorPage({ workspaceId }: TeamOperatorPageProps) {
     <PageFrame titleKey="operator.title" variant="app" landmark={false}>
       <ListHeader title={t("operator.title")} />
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-4">
-        <OperatorOverviewStrip
-          windowDays={windowDays}
-          onWindowChange={setWindowDays}
-          overview={overviewQuery.data}
+        <TeamStateView
           loading={overviewQuery.isPending}
           problem={overviewQuery.error}
           onRetry={() => void overviewQuery.refetch()}
-          onDraftFromPriority={(seed) => openProposalDialog(seed)}
-        />
+        >
+          <OperatorOverviewStrip
+            windowDays={windowDays}
+            onWindowChange={setWindowDays}
+            overview={overviewQuery.data}
+            onDraftFromPriority={(seed) => openProposalDialog(seed)}
+          />
+        </TeamStateView>
 
         <Tabs
           value={tab}
@@ -64,10 +68,7 @@ export function TeamOperatorPage({ workspaceId }: TeamOperatorPageProps) {
             <TabsTab value="proposals">
               <span>{t("operator.tabs.proposals")}</span>
               {pendingCount > 0 ? (
-                <Badge
-                  variant="secondary"
-                  className="ml-1 px-1.5 py-0 text-[11px]"
-                >
+                <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs">
                   {pendingCount}
                 </Badge>
               ) : null}

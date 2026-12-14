@@ -9,8 +9,8 @@ import {
   Textarea,
   cn,
 } from "../../../ui/upstream";
-import type { SelectableToolOption } from "../use-available-tools";
-import type { SkillFormValues } from "./skill-dialog";
+import type { SelectableToolOption, SkillFormValues } from "../skill.type";
+import { SkillAssignmentsGroup } from "./skill-assignments-group";
 import { ToolPicker } from "./tool-picker";
 
 const PROMPT_BUDGET = 2000;
@@ -18,67 +18,44 @@ const PROMPT_BUDGET = 2000;
 export interface SkillFormFieldsProps {
   id: string;
   values: SkillFormValues;
+  errors?: {
+    name?: string;
+    whenToUse?: string;
+    instructions?: string;
+  };
   builtinTools: SelectableToolOption[];
   connectorTools: SelectableToolOption[];
   onChange: (next: SkillFormValues) => void;
 }
 
-function SkillAssignmentsGroup({
-  id,
-  values,
-  onChange,
-}: {
-  id: string;
-  values: SkillFormValues;
-  onChange: (next: SkillFormValues) => void;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <div className="space-y-2 rounded-lg border border-border p-3">
-      <p className="text-sm font-medium">{t("ai-studio.skills.assignments")}</p>
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor={`${id}-agent`} className="flex flex-col">
-          <span>{t("ai-studio.skills.assignAgent")}</span>
-          <span className="text-xs font-normal text-muted-foreground">
-            {t("ai-studio.skills.assignAgentHelp")}
-          </span>
-        </Label>
-        <Switch
-          id={`${id}-agent`}
-          checked={values.assignments.agent}
-          onCheckedChange={(agent) =>
-            onChange({
-              ...values,
-              assignments: { ...values.assignments, agent },
-            })
-          }
-        />
-      </div>
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor={`${id}-copilot`} className="flex flex-col">
-          <span>{t("ai-studio.skills.assignCopilot")}</span>
-          <span className="text-xs font-normal text-muted-foreground">
-            {t("ai-studio.skills.assignCopilotHelp")}
-          </span>
-        </Label>
-        <Switch
-          id={`${id}-copilot`}
-          checked={values.assignments.copilot}
-          onCheckedChange={(copilot) =>
-            onChange({
-              ...values,
-              assignments: { ...values.assignments, copilot },
-            })
-          }
-        />
-      </div>
-    </div>
-  );
+function buildTextFields(
+  t: (key: string) => string,
+  errors?: SkillFormFieldsProps["errors"],
+) {
+  return [
+    {
+      key: "name" as const,
+      suffix: "name",
+      maxLength: 80,
+      label: t("ai-studio.skills.name"),
+      placeholder: t("ai-studio.skills.namePlaceholder"),
+      error: errors?.name,
+    },
+    {
+      key: "whenToUse" as const,
+      suffix: "when",
+      maxLength: 240,
+      label: t("ai-studio.skills.whenToUse"),
+      placeholder: t("ai-studio.skills.whenToUsePlaceholder"),
+      error: errors?.whenToUse,
+    },
+  ];
 }
 
 export function SkillFormFields({
   id,
   values,
+  errors,
   builtinTools,
   connectorTools,
   onChange,
@@ -86,35 +63,33 @@ export function SkillFormFields({
   const { t } = useTranslation("quills");
   const charCount = values.instructions.length;
   const overBudget = charCount > PROMPT_BUDGET;
+  const textFields = buildTextFields(t, errors);
 
   return (
     <>
-      <Field>
-        <FieldLabel htmlFor={`${id}-name`}>
-          {t("ai-studio.skills.name")}
-        </FieldLabel>
-        <Input
-          id={`${id}-name`}
-          maxLength={80}
-          required
-          placeholder={t("ai-studio.skills.namePlaceholder")}
-          value={values.name}
-          onChange={(e) => onChange({ ...values, name: e.target.value })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${id}-when`}>
-          {t("ai-studio.skills.whenToUse")}
-        </FieldLabel>
-        <Input
-          id={`${id}-when`}
-          maxLength={240}
-          required
-          placeholder={t("ai-studio.skills.whenToUsePlaceholder")}
-          value={values.whenToUse}
-          onChange={(e) => onChange({ ...values, whenToUse: e.target.value })}
-        />
-      </Field>
+      {textFields.map((field) => (
+        <Field key={field.key}>
+          <FieldLabel htmlFor={`${id}-${field.suffix}`}>
+            {field.label}
+          </FieldLabel>
+          <Input
+            id={`${id}-${field.suffix}`}
+            maxLength={field.maxLength}
+            required
+            aria-invalid={Boolean(field.error)}
+            placeholder={field.placeholder}
+            value={values[field.key]}
+            onChange={(e) =>
+              onChange({ ...values, [field.key]: e.target.value })
+            }
+          />
+          {field.error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {field.error}
+            </p>
+          ) : null}
+        </Field>
+      ))}
       <Field>
         <div className="flex items-center justify-between gap-2">
           <FieldLabel htmlFor={`${id}-instructions`}>
@@ -136,12 +111,18 @@ export function SkillFormFields({
           rows={6}
           maxLength={8000}
           required
+          aria-invalid={Boolean(errors?.instructions)}
           placeholder={t("ai-studio.skills.instructionsPlaceholder")}
           value={values.instructions}
           onChange={(e) =>
             onChange({ ...values, instructions: e.target.value })
           }
         />
+        {errors?.instructions ? (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.instructions}
+          </p>
+        ) : null}
         {overBudget ? (
           <FieldDescription className="text-warning-foreground">
             {t("ai-studio.skills.budgetExceeded")}

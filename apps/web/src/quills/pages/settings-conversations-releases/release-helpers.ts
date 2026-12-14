@@ -1,8 +1,8 @@
+import type { StatusTone } from "../../ui/upstream";
 import type {
   AssistantReleaseStatus,
   AssistantReleaseSummary,
-} from "../../api/team/assistant-releases";
-import type { StatusTone } from "../../ui/upstream";
+} from "./release-types";
 
 export type ReleaseEvalGateState = "passed" | "failed" | "stale" | "not_run";
 
@@ -20,11 +20,26 @@ export const RELEASE_STATUS_TONE: Record<AssistantReleaseStatus, StatusTone> = {
   archived: "neutral",
 };
 
+export const RELEASE_STATUS_KEY: Record<AssistantReleaseStatus, string> = {
+  draft: "qa-releases.releases.statuses.draft",
+  canary: "qa-releases.releases.statuses.canary",
+  live: "qa-releases.releases.statuses.live",
+  rolled_back: "qa-releases.releases.statuses.rolled_back",
+  archived: "qa-releases.releases.statuses.archived",
+};
+
 export const EVAL_GATE_TONE: Record<ReleaseEvalGateState, StatusTone> = {
   passed: "success",
   failed: "destructive",
   stale: "warning",
   not_run: "neutral",
+};
+
+export const EVAL_GATE_KEY: Record<ReleaseEvalGateState, string> = {
+  passed: "qa-releases.releases.evalGate.passed",
+  failed: "qa-releases.releases.evalGate.failed",
+  stale: "qa-releases.releases.evalGate.stale",
+  not_run: "qa-releases.releases.evalGate.not_run",
 };
 
 export function resolveEvalGateState(

@@ -1,91 +1,19 @@
 import type {
   AutomationWorkflow,
   WorkflowGraphInput,
-  WorkflowTriggerType,
-} from "../../api/team/automation-workflows";
+} from "./workflow-api-types";
+import {
+  CONDITION_OPS,
+  LIST_CONDITION_OPS,
+  NO_VALUE_CONDITION_OPS,
+  STANDARD_CONDITION_FIELDS,
+  WORKFLOW_PRIORITIES,
+  type ConditionOp,
+  type WorkflowActionType,
+  type WorkflowPriority,
+} from "./workflow-labels";
 
-export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
-  "conversation.status_changed",
-  "conversation.assigned",
-  "conversation.priority_changed",
-  "conversation.attribute_changed",
-  "conversation.tags_changed",
-  "message.created",
-  "message.note_created",
-  "link.created",
-  "link.deleted",
-  "link.state_changed",
-];
-
-export const STANDARD_CONDITION_FIELDS = [
-  "conversation.status",
-  "conversation.channel",
-  "conversation.priority",
-  "conversation.tags",
-  "conversation.team",
-  "message.body",
-  "message.sender",
-  "link.relation",
-  "link.sourceType",
-  "link.targetType",
-  "link.externalState",
-  "link.syncMode",
-] as const;
-
-export const CUSTOM_ATTR_PREFIX = "conversation.attr.";
-
-export const CONDITION_OPS = [
-  "eq",
-  "neq",
-  "contains",
-  "not_contains",
-  "contains_any",
-  "contains_all",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "includes_any",
-  "excludes_all",
-  "is_set",
-  "is_empty",
-] as const;
-
-export type ConditionOp = (typeof CONDITION_OPS)[number];
-
-export const LIST_CONDITION_OPS: ReadonlySet<ConditionOp> = new Set([
-  "contains_any",
-  "contains_all",
-  "includes_any",
-  "excludes_all",
-]);
-
-export const NO_VALUE_CONDITION_OPS: ReadonlySet<ConditionOp> = new Set([
-  "is_set",
-  "is_empty",
-]);
-
-export const WORKFLOW_ACTION_TYPES = [
-  "assign_agent",
-  "assign_team",
-  "add_tag",
-  "set_priority",
-  "snooze",
-  "close",
-  "reopen",
-] as const;
-
-export type WorkflowActionType = (typeof WORKFLOW_ACTION_TYPES)[number];
-
-export const WORKFLOW_PRIORITIES = [
-  "none",
-  "low",
-  "medium",
-  "high",
-  "urgent",
-] as const;
-
-export type WorkflowPriority = (typeof WORKFLOW_PRIORITIES)[number];
+const DEFAULT_CONDITION_FIELD = STANDARD_CONDITION_FIELDS[0];
 
 export interface EditableLeafCondition {
   id: string;
@@ -141,7 +69,7 @@ export function nextLocalId(prefix: string): string {
 export function createDefaultLeaf(): EditableLeafCondition {
   return {
     id: nextLocalId("rule"),
-    field: "conversation.status",
+    field: DEFAULT_CONDITION_FIELD,
     op: "eq",
     value: "open",
   };
@@ -216,7 +144,7 @@ function parseLeafFromApi(raw?: {
     : "eq";
   return {
     id: nextLocalId("rule"),
-    field: raw?.field || "conversation.status",
+    field: raw?.field || DEFAULT_CONDITION_FIELD,
     op,
     value: raw?.value != null ? String(raw.value) : "",
     values: raw?.values ?? [],
@@ -391,4 +319,18 @@ export function computeDagLayers(graph: EditableGraph): EditableNode[][] {
   return [...layers.entries()]
     .sort(([a], [b]) => a - b)
     .map(([, items]) => items);
+}
+
+export function reorderWorkflowIds(
+  workflows: readonly AutomationWorkflow[],
+  index: number,
+  direction: -1 | 1,
+): string[] | null {
+  const target = index + direction;
+  if (target < 0 || target >= workflows.length) return null;
+  const ids = workflows.map((w) => w.id);
+  const [moved] = ids.splice(index, 1);
+  if (!moved) return null;
+  ids.splice(target, 0, moved);
+  return ids;
 }

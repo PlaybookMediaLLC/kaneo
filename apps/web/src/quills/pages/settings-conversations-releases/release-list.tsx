@@ -1,6 +1,5 @@
 import { Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { AssistantReleaseSummary } from "../../api/team/assistant-releases";
 import {
   Badge,
   SettingsCard,
@@ -11,11 +10,14 @@ import {
   cn,
 } from "../../ui/upstream";
 import {
+  EVAL_GATE_KEY,
   EVAL_GATE_TONE,
+  RELEASE_STATUS_KEY,
   RELEASE_STATUS_TONE,
   resolveEvalGateState,
   type KnownEvalRun,
 } from "./release-helpers";
+import type { AssistantReleaseSummary } from "./release-types";
 
 export interface ReleaseListProps {
   releases: AssistantReleaseSummary[];
@@ -39,11 +41,13 @@ export function ReleaseList({
     >
       <SettingsCard>
         {releases.length === 0 ? (
-          <SettingsEmpty
-            icon={<Package aria-hidden="true" />}
-            title={t("qa-releases.releases.list.emptyTitle")}
-            description={t("qa-releases.releases.list.emptyDescription")}
-          />
+          <div role="status">
+            <SettingsEmpty
+              icon={<Package aria-hidden="true" />}
+              title={t("qa-releases.releases.list.emptyTitle")}
+              description={t("qa-releases.releases.list.emptyDescription")}
+            />
+          </div>
         ) : (
           releases.map((release) => {
             const active = release.id === selectedId;
@@ -60,14 +64,17 @@ export function ReleaseList({
                 )}
               >
                 <SettingsRow
-                  title={`v${release.version} · ${release.name}`}
+                  title={t("qa-releases.releases.detail.title", {
+                    version: release.version,
+                    name: release.name,
+                  })}
                   description={t("qa-releases.releases.list.digestShort", {
                     digest: release.snapshotDigest.slice(0, 12),
                   })}
                   badge={
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StatusBadge tone={RELEASE_STATUS_TONE[release.status]}>
-                        {t(`qa-releases.releases.statuses.${release.status}`)}
+                        {t(RELEASE_STATUS_KEY[release.status])}
                       </StatusBadge>
                       {release.rolloutPercent > 0 ? (
                         <Badge variant="outline" className="tabular-nums">
@@ -77,7 +84,7 @@ export function ReleaseList({
                         </Badge>
                       ) : null}
                       <StatusBadge tone={EVAL_GATE_TONE[evalState]}>
-                        {t(`qa-releases.releases.evalGate.${evalState}`)}
+                        {t(EVAL_GATE_KEY[evalState])}
                       </StatusBadge>
                     </div>
                   }

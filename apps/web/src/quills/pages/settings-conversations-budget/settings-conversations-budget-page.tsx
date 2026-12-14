@@ -1,11 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { PortalProblem } from "../../core/types";
-import {
-  useDeleteAssistantProviderKeys,
-  useGetAssistantBudget,
-  usePutAssistantProviderKeys,
-  useUpdateAssistantBudget,
-} from "../../hooks/team/use-assistant-budget";
+import { useDeleteAssistantProviderKeys } from "../../hooks/team/use-delete-assistant-provider-keys";
+import { useGetAssistantBudget } from "../../hooks/team/use-get-assistant-budget";
+import { useSetAssistantProviderKeys } from "../../hooks/team/use-set-assistant-provider-keys";
+import { useUpdateAssistantBudget } from "../../hooks/team/use-update-assistant-budget";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
@@ -27,6 +25,13 @@ export interface SettingsConversationsBudgetPageProps {
   search: Record<string, unknown>;
 }
 
+function asProblem(error: unknown): PortalProblem {
+  if (typeof error === "object" && error !== null && "kind" in error) {
+    return error as PortalProblem;
+  }
+  return { kind: "failed" };
+}
+
 export function SettingsConversationsBudgetPage({
   workspaceId,
 }: SettingsConversationsBudgetPageProps) {
@@ -38,34 +43,38 @@ export function SettingsConversationsBudgetPage({
     team.viewer,
   );
   const updateBudget = useUpdateAssistantBudget(team.viewer);
-  const putKeys = usePutAssistantProviderKeys(team.viewer);
+  const setKeys = useSetAssistantProviderKeys(team.viewer);
   const deleteKeys = useDeleteAssistantProviderKeys(team.viewer);
   const data = budgetQuery.data;
 
-  const problemMessage = (error: unknown, fallbackKey: string) => {
-    const problem = error as Partial<PortalProblem> | null;
-    if (problem?.detail) return problem.detail;
-    if (problem?.kind === "conflict")
-      return t("ai-studio.budget.encryptionNotConfigured");
-    return t(fallbackKey);
-  };
-
-  const handleSaveCaps = async (values: BudgetCapsValues) => {
+  const handleSaveCaps = async (
+    values: BudgetCapsValues,
+  ): Promise<PortalProblem | void> => {
     try {
       await updateBudget.mutateAsync({ param: { workspaceId }, json: values });
       toast.success(t("ai-studio.budget.capsSaved"));
     } catch (error) {
-      const problem = error as Partial<PortalProblem> | null;
-      toast.error(problem?.detail || t("ai-studio.common.saveFailed"));
+      const problem = asProblem(error);
+      toast.error(problem.detail || t("ai-studio.common.saveFailed"));
+      return problem;
     }
   };
 
-  const handleSaveKey = async (values: ProviderKeysInput) => {
+  const handleSaveKey = async (
+    values: ProviderKeysInput,
+  ): Promise<PortalProblem | void> => {
     try {
-      await putKeys.mutateAsync({ param: { workspaceId }, json: values });
+      await setKeys.mutateAsync({ param: { workspaceId }, json: values });
       toast.success(t("ai-studio.budget.keySaved"));
     } catch (error) {
-      toast.error(problemMessage(error, "ai-studio.common.saveFailed"));
+      const problem = asProblem(error);
+      toast.error(
+        problem.detail ||
+          (problem.kind === "conflict"
+            ? t("ai-studio.budget.encryptionNotConfigured")
+            : t("ai-studio.common.saveFailed")),
+      );
+      return problem;
     }
   };
 
@@ -95,13 +104,11 @@ export function SettingsConversationsBudgetPage({
               <BudgetCapsForm
                 config={data.config}
                 canManage={canManage}
-                saving={updateBudget.isPending}
                 onSave={handleSaveCaps}
               />
               <ProviderKeysSection
                 provider={data.provider}
                 canManage={canManage}
-                saving={putKeys.isPending}
                 removing={deleteKeys.isPending}
                 onSaveKey={handleSaveKey}
                 onRemoveKey={handleRemoveKey}

@@ -1,33 +1,37 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { QaScorecardItem } from "../../api/team/qa-monitors";
 import type { PortalProblem, Viewer } from "../../core/types";
-import {
-  useAddQaEvaluationToEval,
-  useCreateQaEvaluation,
-  useCreateQaScorecard,
-  useDeleteQaScorecard,
-  useGetQaMetrics,
-  useListQaEvaluations,
-  useListQaScorecards,
-  useReviewQaEvaluation,
-  useUpdateQaScorecard,
-} from "../../hooks/team/use-qa-monitors";
+import { useAddQaEvaluationToEvalSuite } from "../../hooks/team/use-add-qa-evaluation-to-eval-suite";
+import { useCreateQaEvaluation } from "../../hooks/team/use-create-qa-evaluation";
+import { useCreateQaScorecard } from "../../hooks/team/use-create-qa-scorecard";
+import { useDeleteQaScorecard } from "../../hooks/team/use-delete-qa-scorecard";
+import { useGetQaMetrics } from "../../hooks/team/use-get-qa-metrics";
+import { useListQaEvaluations } from "../../hooks/team/use-list-qa-evaluations";
+import { useListQaScorecards } from "../../hooks/team/use-list-qa-scorecards";
+import { useReviewQaEvaluation } from "../../hooks/team/use-review-qa-evaluation";
+import { useUpdateQaScorecard } from "../../hooks/team/use-update-qa-scorecard";
 import { useTeamRuntime } from "../../team/runtime";
 import { toast } from "../../ui/upstream";
 import type { QaReviewStatusFilter } from "./qa-constants";
-import type { GradeConversationValues } from "./qa-grade-dialog";
-import type { ScorecardFormValues } from "./qa-scorecard-dialog";
+import type {
+  GradeConversationValues,
+  QaScorecardItem,
+  ScorecardFormValues,
+} from "./qa-types";
 
 function problemKind(error: unknown): PortalProblem["kind"] | undefined {
   return (error as Partial<PortalProblem> | null)?.kind;
+}
+
+function rootProblem(message: string): PortalProblem {
+  return { kind: "invalid", issues: [{ path: "", message }] };
 }
 
 function useQaReviewActions(workspaceId: string, viewer: Viewer) {
   const { t } = useTranslation("quills");
   const [busyEvaluationId, setBusyEvaluationId] = useState<string | null>(null);
   const reviewEvaluation = useReviewQaEvaluation(viewer);
-  const addToEval = useAddQaEvaluationToEval(viewer);
+  const addToEval = useAddQaEvaluationToEvalSuite(viewer);
 
   const handleReview = async (
     evaluationId: string,
@@ -76,11 +80,11 @@ function useQaReviewActions(workspaceId: string, viewer: Viewer) {
 function useQaGradeAction(workspaceId: string, viewer: Viewer) {
   const { t } = useTranslation("quills");
   const [gradeOpen, setGradeOpen] = useState(false);
-  const [gradeError, setGradeError] = useState<string | null>(null);
   const createEvaluation = useCreateQaEvaluation(viewer);
 
-  const handleGradeSubmit = async (values: GradeConversationValues) => {
-    setGradeError(null);
+  const handleGradeSubmit = async (
+    values: GradeConversationValues,
+  ): Promise<PortalProblem | void> => {
     try {
       await createEvaluation.mutateAsync({
         param: { workspaceId },
@@ -95,7 +99,7 @@ function useQaGradeAction(workspaceId: string, viewer: Viewer) {
       setGradeOpen(false);
       toast.success(t("qa-releases.qa.evaluations.gradedToast"));
     } catch (error) {
-      setGradeError(
+      return rootProblem(
         problemKind(error) === "notFound"
           ? t("qa-releases.qa.gradeDialog.notFoundError")
           : t("qa-releases.common.saveFailed"),
@@ -103,14 +107,7 @@ function useQaGradeAction(workspaceId: string, viewer: Viewer) {
     }
   };
 
-  return {
-    gradeOpen,
-    setGradeOpen,
-    gradeError,
-    setGradeError,
-    grading: createEvaluation.isPending,
-    handleGradeSubmit,
-  };
+  return { gradeOpen, setGradeOpen, handleGradeSubmit };
 }
 
 function useQaScorecardSaveAction(workspaceId: string, viewer: Viewer) {
@@ -118,12 +115,12 @@ function useQaScorecardSaveAction(workspaceId: string, viewer: Viewer) {
   const [editingScorecard, setEditingScorecard] =
     useState<QaScorecardItem | null>(null);
   const [scorecardDialogOpen, setScorecardDialogOpen] = useState(false);
-  const [scorecardError, setScorecardError] = useState<string | null>(null);
   const createScorecard = useCreateQaScorecard(viewer);
   const updateScorecard = useUpdateQaScorecard(viewer);
 
-  const handleSaveScorecard = async (values: ScorecardFormValues) => {
-    setScorecardError(null);
+  const handleSaveScorecard = async (
+    values: ScorecardFormValues,
+  ): Promise<PortalProblem | void> => {
     try {
       if (editingScorecard) {
         await updateScorecard.mutateAsync({
@@ -140,7 +137,7 @@ function useQaScorecardSaveAction(workspaceId: string, viewer: Viewer) {
       }
       setScorecardDialogOpen(false);
     } catch (error) {
-      setScorecardError(
+      return rootProblem(
         problemKind(error) === "conflict"
           ? t("qa-releases.qa.scorecards.conflictError")
           : t("qa-releases.common.saveFailed"),
@@ -153,9 +150,6 @@ function useQaScorecardSaveAction(workspaceId: string, viewer: Viewer) {
     setEditingScorecard,
     scorecardDialogOpen,
     setScorecardDialogOpen,
-    scorecardError,
-    setScorecardError,
-    savingScorecard: createScorecard.isPending || updateScorecard.isPending,
     handleSaveScorecard,
   };
 }

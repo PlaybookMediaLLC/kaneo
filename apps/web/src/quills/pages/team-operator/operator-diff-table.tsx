@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { OperatorProposalItem } from "../../api/team/operator";
 import { cn } from "../../ui/upstream";
+import type { OperatorProposalItem } from "./operator-api-types";
 import { formatDiffValue } from "./operator-types";
 
 export interface OperatorDiffTableProps {
@@ -37,28 +37,26 @@ export function OperatorDiffTable({ diff }: OperatorDiffTableProps) {
           {diff.entries.map((entry) => {
             const beforeText = formatDiffValue(entry.before, emptyLabel);
             const afterText = formatDiffValue(entry.after, emptyLabel);
+            const hasRemovedBefore = entry.changed && beforeText !== emptyLabel;
             return (
               <tr key={entry.field} className="align-top">
                 <td className="px-3 py-2 font-medium text-foreground">
                   {entry.field}
                   {!entry.changed ? (
-                    <span className="ml-1.5 font-sans text-[10px] font-normal text-muted-foreground">
-                      ({t("operator.proposals.diff.unchanged")})
+                    <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                      {`(${t("operator.proposals.diff.unchanged")})`}
                     </span>
                   ) : null}
                 </td>
                 <td
                   className={cn(
                     "whitespace-pre-wrap break-words px-3 py-2",
-                    entry.changed && beforeText !== emptyLabel
+                    hasRemovedBefore
                       ? "bg-destructive/10 text-destructive"
                       : "text-muted-foreground",
                   )}
                 >
-                  {entry.changed && beforeText !== emptyLabel ? (
-                    <span className="mr-1 select-none font-semibold">-</span>
-                  ) : null}
-                  {beforeText}
+                  {hasRemovedBefore ? `- ${beforeText}` : beforeText}
                 </td>
                 <td
                   className={cn(
@@ -68,10 +66,7 @@ export function OperatorDiffTable({ diff }: OperatorDiffTableProps) {
                       : "text-muted-foreground",
                   )}
                 >
-                  {entry.changed ? (
-                    <span className="mr-1 select-none font-semibold">+</span>
-                  ) : null}
-                  {afterText}
+                  {entry.changed ? `+ ${afterText}` : afterText}
                 </td>
               </tr>
             );

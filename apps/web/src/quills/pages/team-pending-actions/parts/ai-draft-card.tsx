@@ -1,7 +1,7 @@
 import { Send, Sparkles, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssistantDraftItem } from "../../../api/team/assistant-drafts";
+import type { AssistantDraftItem } from "../pending-action.type";
 import {
   Badge,
   Button,
@@ -68,7 +68,7 @@ export function AiDraftCard({
         {draft.citations.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="font-medium">
-              {t("ai-studio.pendingActions.citations")}:
+              {t("ai-studio.pendingActions.citations")}
             </span>
             {draft.citations.map((citation) => (
               <a

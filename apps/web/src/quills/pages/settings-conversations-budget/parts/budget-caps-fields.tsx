@@ -1,140 +1,117 @@
+import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import {
-  Field,
-  FieldLabel,
-  Input,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../../ui/upstream";
+import { FormSelect } from "../../../ui/form-select";
+import { Field, FieldLabel, Input } from "../../../ui/upstream";
 
 export type DegradeBehavior = "pause" | "draft_mode" | "cheaper_model";
-const BEHAVIORS: readonly DegradeBehavior[] = [
-  "pause",
-  "draft_mode",
-  "cheaper_model",
-];
 
 export interface BudgetCapsDraft {
-  dailyCap: string;
-  monthlyCap: string;
-  tokenCap: string;
-  alertPct: string;
-  behavior: DegradeBehavior;
+  dailyCapUsd: string;
+  monthlyCapUsd: string;
+  monthlyTokenCap: string;
+  alertThresholdPercent: string;
+  degradeBehavior: DegradeBehavior;
   cheaperModel: string;
 }
 
 export interface BudgetCapsFieldsProps {
   id: string;
-  draft: BudgetCapsDraft;
+  form: UseFormReturn<BudgetCapsDraft>;
   disabled: boolean;
-  onChange: (next: BudgetCapsDraft) => void;
 }
 
 export function BudgetCapsFields({
   id,
-  draft,
+  form,
   disabled,
-  onChange,
 }: BudgetCapsFieldsProps) {
   const { t } = useTranslation("quills");
-  const behaviorOptions = BEHAVIORS.map((value) => ({
-    value,
-    label: t(`ai-studio.budget.degradeModes.${value}`),
-  }));
+  const behavior = form.watch("degradeBehavior");
+  const errors = form.formState.errors;
+  const cheaperError = errors.cheaperModel?.message;
+
+  const numericFields = [
+    {
+      name: "dailyCapUsd" as const,
+      suffix: "daily",
+      label: t("ai-studio.budget.dailyCapUsd"),
+      min: 0,
+      step: "0.01",
+    },
+    {
+      name: "monthlyCapUsd" as const,
+      suffix: "monthly",
+      label: t("ai-studio.budget.monthlyCapUsd"),
+      min: 0,
+      step: "0.01",
+    },
+    {
+      name: "monthlyTokenCap" as const,
+      suffix: "tokens",
+      label: t("ai-studio.budget.monthlyTokenCap"),
+      min: 1,
+      step: 1,
+    },
+    {
+      name: "alertThresholdPercent" as const,
+      suffix: "alert",
+      label: t("ai-studio.budget.alertThresholdPercent"),
+      min: 10,
+      max: 100,
+      step: 1,
+    },
+  ];
+
+  const behaviorOptions: readonly { value: DegradeBehavior; label: string }[] =
+    [
+      { value: "pause", label: t("ai-studio.budget.degradeModes.pause") },
+      {
+        value: "draft_mode",
+        label: t("ai-studio.budget.degradeModes.draft_mode"),
+      },
+      {
+        value: "cheaper_model",
+        label: t("ai-studio.budget.degradeModes.cheaper_model"),
+      },
+    ];
 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor={`${id}-daily`}>
-            {t("ai-studio.budget.dailyCapUsd")}
-          </FieldLabel>
-          <Input
-            id={`${id}-daily`}
-            type="number"
-            min={0}
-            step="0.01"
-            disabled={disabled}
-            value={draft.dailyCap}
-            onChange={(e) => onChange({ ...draft, dailyCap: e.target.value })}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-monthly`}>
-            {t("ai-studio.budget.monthlyCapUsd")}
-          </FieldLabel>
-          <Input
-            id={`${id}-monthly`}
-            type="number"
-            min={0}
-            step="0.01"
-            disabled={disabled}
-            value={draft.monthlyCap}
-            onChange={(e) => onChange({ ...draft, monthlyCap: e.target.value })}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-tokens`}>
-            {t("ai-studio.budget.monthlyTokenCap")}
-          </FieldLabel>
-          <Input
-            id={`${id}-tokens`}
-            type="number"
-            min={1}
-            step={1}
-            disabled={disabled}
-            value={draft.tokenCap}
-            onChange={(e) => onChange({ ...draft, tokenCap: e.target.value })}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-alert`}>
-            {t("ai-studio.budget.alertThresholdPercent")}
-          </FieldLabel>
-          <Input
-            id={`${id}-alert`}
-            type="number"
-            min={10}
-            max={100}
-            step={1}
-            disabled={disabled}
-            value={draft.alertPct}
-            onChange={(e) => onChange({ ...draft, alertPct: e.target.value })}
-          />
-        </Field>
+        {numericFields.map((field) => {
+          const error = errors[field.name]?.message;
+          const fieldId = `${id}-${field.suffix}`;
+          return (
+            <Field key={field.name} invalid={Boolean(error)}>
+              <FieldLabel htmlFor={fieldId}>{field.label}</FieldLabel>
+              <Input
+                id={fieldId}
+                type="number"
+                min={field.min}
+                max={field.max}
+                step={field.step}
+                disabled={disabled}
+                aria-invalid={Boolean(error)}
+                {...form.register(field.name)}
+              />
+              {error ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {String(error)}
+                </p>
+              ) : null}
+            </Field>
+          );
+        })}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel>{t("ai-studio.budget.degradeBehavior")}</FieldLabel>
-          <Select
-            items={behaviorOptions}
-            value={draft.behavior}
-            disabled={disabled}
-            onValueChange={(value) => {
-              if (value)
-                onChange({ ...draft, behavior: value as DegradeBehavior });
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {behaviorOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        {draft.behavior === "cheaper_model" ? (
-          <Field>
+        <FormSelect
+          control={form.control}
+          name="degradeBehavior"
+          label={t("ai-studio.budget.degradeBehavior")}
+          options={behaviorOptions}
+        />
+        {behavior === "cheaper_model" ? (
+          <Field invalid={Boolean(cheaperError)}>
             <FieldLabel htmlFor={`${id}-cheaper`}>
               {t("ai-studio.budget.cheaperModel")}
             </FieldLabel>
@@ -142,12 +119,15 @@ export function BudgetCapsFields({
               id={`${id}-cheaper`}
               maxLength={120}
               disabled={disabled}
+              aria-invalid={Boolean(cheaperError)}
               placeholder={t("ai-studio.budget.cheaperModelPlaceholder")}
-              value={draft.cheaperModel}
-              onChange={(e) =>
-                onChange({ ...draft, cheaperModel: e.target.value })
-              }
+              {...form.register("cheaperModel")}
             />
+            {cheaperError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {String(cheaperError)}
+              </p>
+            ) : null}
           </Field>
         ) : null}
       </div>

@@ -1,112 +1,30 @@
-import { Clock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SlaPolicy } from "../../api/team/sla-policies";
-import {
-  useArchiveSlaPolicy,
-  useCreateSlaPolicy,
-  useGetSlaOfficeHours,
-  useListSlaPolicies,
-  useRestoreSlaPolicy,
-  useUpdateSlaPolicy,
-} from "../../hooks/team/use-sla-policies";
+import { useArchiveSlaPolicy } from "../../hooks/team/use-archive-sla-policy";
+import { useCreateSlaPolicy } from "../../hooks/team/use-create-sla-policy";
+import { useGetSlaOfficeHours } from "../../hooks/team/use-get-sla-office-hours";
+import { useListSlaPolicies } from "../../hooks/team/use-list-sla-policies";
+import { useRestoreSlaPolicy } from "../../hooks/team/use-restore-sla-policy";
+import { useUpdateSlaPolicy } from "../../hooks/team/use-update-sla-policy";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
 import {
   Button,
   ConfirmDialog,
-  SettingsCard,
-  SettingsEmpty,
   SettingsNote,
   SettingsPage,
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
   toast,
 } from "../../ui/upstream";
+import { SlaPolicyTabs } from "./parts/sla-policy-tabs";
 import { SlaPolicyDialog, type SlaPolicyPayload } from "./sla-policy-dialog";
-import { SlaPolicyRow } from "./sla-policy-row";
+import type { SlaPolicy } from "./sla-types";
 
 export interface SettingsConversationsSlasPageProps {
   workspaceId: string;
   params: Record<string, string>;
   search: Record<string, unknown>;
-}
-
-function SlaPolicyTabs({
-  activePolicies,
-  archivedPolicies,
-  canManage,
-  restoring,
-  onEdit,
-  onArchive,
-  onRestore,
-}: {
-  activePolicies: readonly SlaPolicy[];
-  archivedPolicies: readonly SlaPolicy[];
-  canManage: boolean;
-  restoring: boolean;
-  onEdit: (policy: SlaPolicy) => void;
-  onArchive: (policy: SlaPolicy) => void;
-  onRestore: (policy: SlaPolicy) => void;
-}) {
-  const { t } = useTranslation("quills");
-  const [tab, setTab] = useState<"active" | "archived">("active");
-  const renderList = (items: readonly SlaPolicy[], archived: boolean) => (
-    <SettingsCard>
-      {items.length === 0 ? (
-        <SettingsEmpty
-          icon={<Clock />}
-          title={t(
-            archived
-              ? "support-ops.slas.emptyArchivedTitle"
-              : "support-ops.slas.emptyActiveTitle",
-          )}
-          description={t(
-            archived
-              ? "support-ops.slas.emptyArchivedDescription"
-              : "support-ops.slas.emptyActiveDescription",
-          )}
-        />
-      ) : (
-        items.map((policy) => (
-          <SlaPolicyRow
-            key={policy.id}
-            policy={policy}
-            canManage={canManage}
-            restoring={restoring}
-            onEdit={onEdit}
-            onArchive={onArchive}
-            onRestore={onRestore}
-          />
-        ))
-      )}
-    </SettingsCard>
-  );
-
-  return (
-    <Tabs
-      value={tab}
-      onValueChange={(next) => setTab(next as "active" | "archived")}
-    >
-      <TabsList>
-        <TabsTab value="active">
-          {t("support-ops.slas.tabs.active")} ({activePolicies.length})
-        </TabsTab>
-        <TabsTab value="archived">
-          {t("support-ops.slas.tabs.archived")} ({archivedPolicies.length})
-        </TabsTab>
-      </TabsList>
-      <TabsPanel value="active" className="pt-3">
-        {renderList(activePolicies, false)}
-      </TabsPanel>
-      <TabsPanel value="archived" className="pt-3">
-        {renderList(archivedPolicies, true)}
-      </TabsPanel>
-    </Tabs>
-  );
 }
 
 async function runSlaToast(

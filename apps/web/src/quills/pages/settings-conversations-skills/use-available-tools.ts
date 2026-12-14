@@ -1,16 +1,9 @@
 import { useQueries } from "@tanstack/react-query";
-import { getConnectorQuery } from "../../api/team/connectors";
+import { getConnectorQuery } from "../../api/team/get-connector";
 import type { Viewer } from "../../core/types";
-import { useListConnectors } from "../../hooks/team/use-connectors";
-import { useListAssistantTools } from "../../hooks/team/use-skills";
-
-export interface SelectableToolOption {
-  name: string;
-  label: string;
-  description: string;
-  group: "builtin" | "connector";
-  connectorName?: string;
-}
+import { useListAssistantTools } from "../../hooks/team/use-list-assistant-tools";
+import { useListConnectors } from "../../hooks/team/use-list-connectors";
+import type { SelectableToolOption } from "./skill.type";
 
 const CONNECTOR_PREFIX = "connector_";
 const MAX_NAME = 64;

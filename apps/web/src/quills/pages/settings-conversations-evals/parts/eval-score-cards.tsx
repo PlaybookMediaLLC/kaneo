@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { EvalRunItem } from "../../../api/team/eval-runs";
+import type { EvalRunItem } from "../eval-run.type";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../ui/upstream";
 
 export interface EvalScoreCardsProps {

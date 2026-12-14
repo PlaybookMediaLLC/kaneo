@@ -1,6 +1,6 @@
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { EvalRunItem } from "../../../api/team/eval-runs";
+import type { EvalRunItem } from "../eval-run.type";
 import { Alert, AlertDescription, AlertTitle } from "../../../ui/upstream";
 
 export interface EvalStatusBannerProps {
@@ -12,7 +12,7 @@ export function EvalStatusBanner({ latest }: EvalStatusBannerProps) {
 
   if (!latest) {
     return (
-      <Alert variant="warning">
+      <Alert variant="warning" role="status">
         <ShieldQuestion aria-hidden="true" className="size-4" />
         <AlertTitle>{t("ai-studio.evals.statusNone")}</AlertTitle>
         <AlertDescription>
@@ -24,7 +24,7 @@ export function EvalStatusBanner({ latest }: EvalStatusBannerProps) {
 
   if (latest.passed) {
     return (
-      <Alert variant="success">
+      <Alert variant="success" role="status">
         <ShieldCheck aria-hidden="true" className="size-4" />
         <AlertTitle>{t("ai-studio.evals.statusPassed")}</AlertTitle>
         <AlertDescription>

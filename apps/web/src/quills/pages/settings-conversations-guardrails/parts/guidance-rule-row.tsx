@@ -1,7 +1,6 @@
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GuidanceRuleItem } from "../../../api/team/guidance-rules";
 import {
   Badge,
   Button,
@@ -9,6 +8,7 @@ import {
   SettingsRow,
   Switch,
 } from "../../../ui/upstream";
+import type { GuidanceRuleItem } from "../guardrails.type";
 
 export interface GuidanceRuleRowProps {
   rule: GuidanceRuleItem;

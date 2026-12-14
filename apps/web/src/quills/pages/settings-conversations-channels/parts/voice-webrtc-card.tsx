@@ -1,8 +1,7 @@
 import { Radio } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CreateVoiceWebrtcTokenResponse } from "../../../api/team/voice-channel";
-import { useCreateVoiceWebrtcToken } from "../../../hooks/team/use-voice-channel";
+import { useCreateVoiceWebrtcToken } from "../../../hooks/team/use-create-voice-webrtc-token";
 import {
   Button,
   Input,
@@ -13,6 +12,7 @@ import {
   toast,
 } from "../../../ui/upstream";
 import { formatTimestamp } from "../channel-helpers";
+import type { CreateVoiceWebrtcTokenResponse } from "../channel-types";
 
 export interface VoiceWebrtcCardProps {
   workspaceId: string;
@@ -82,8 +82,8 @@ export function VoiceWebrtcCard({ workspaceId }: VoiceWebrtcCardProps) {
               <StatusBadge tone="success">
                 {t("channels-admin.voice.webrtc.tokenActiveBadge")}
               </StatusBadge>
-              <span className="text-muted-foreground">
-                {t("channels-admin.voice.webrtc.expiresAt")}:{" "}
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span>{t("channels-admin.voice.webrtc.expiresAt")}</span>
                 <span className="font-mono">
                   {formatTimestamp(session.expiresAt)}
                 </span>

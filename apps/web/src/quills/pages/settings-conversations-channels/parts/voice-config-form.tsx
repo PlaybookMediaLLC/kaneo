@@ -1,154 +1,138 @@
-import { useEffect, useState } from "react";
+import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import type {
-  GetVoiceConfigResponse,
-  UpdateVoiceConfigRequest,
-} from "../../../api/team/voice-channel";
+import { z } from "zod";
 import type { PortalProblem } from "../../../core/types";
-import { useUpdateVoiceConfig } from "../../../hooks/team/use-voice-channel";
-import { useTeamRuntime } from "../../../team/runtime";
-import {
-  Button,
-  SettingsCard,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-  Switch,
-  toast,
-} from "../../../ui/upstream";
-import {
-  VoiceCredentialsFields,
-  type VoiceCredentialsValues,
-} from "./voice-credentials-fields";
-import {
-  VoiceProviderFields,
-  type VoiceProviderValues,
-} from "./voice-provider-fields";
+import { PortalForm } from "../../../ui/portal-form";
+import { SettingsCard, SettingsRow, Switch } from "../../../ui/upstream";
+import type { GetVoiceConfigResponse } from "../channel-types";
+import { VoiceCredentialsFields } from "./voice-credentials-fields";
+import { VoiceProviderFields } from "./voice-provider-fields";
 import { WebhookUrlField } from "./webhook-url-field";
 
-const EMPTY_CREDS: VoiceCredentialsValues = {
-  accountSid: "",
-  authToken: "",
-  apiKey: "",
-};
+const voiceConfigSchema = z.object({
+  enabled: z.boolean(),
+  provider: z.enum(["twilio", "sip", "webrtc"]),
+  phoneNumber: z.string(),
+  sipDomain: z.string(),
+  handoffNumber: z.string(),
+  greetingText: z.string().trim().min(1).max(2000),
+  accountSid: z.string(),
+  authToken: z.string(),
+  apiKey: z.string(),
+});
 
-function toProviderValues(config: GetVoiceConfigResponse): VoiceProviderValues {
+export type VoiceConfigValues = z.infer<typeof voiceConfigSchema>;
+
+function toFormValues(config: GetVoiceConfigResponse): VoiceConfigValues {
   return {
+    enabled: config.enabled,
     provider: config.provider,
     phoneNumber: config.phoneNumber ?? "",
     sipDomain: config.sipDomain ?? "",
     handoffNumber: config.handoffNumber ?? "",
     greetingText: config.greetingText,
+    accountSid: "",
+    authToken: "",
+    apiKey: "",
   };
 }
 
-function buildPayload(
-  enabled: boolean,
-  fields: VoiceProviderValues,
-  creds: VoiceCredentialsValues,
-): UpdateVoiceConfigRequest["json"] {
-  const payload: UpdateVoiceConfigRequest["json"] = {
-    provider: fields.provider,
-    enabled,
-    phoneNumber: fields.phoneNumber.trim() || null,
-    sipDomain: fields.sipDomain.trim() || null,
-    handoffNumber: fields.handoffNumber.trim() || null,
-  };
-  const greeting = fields.greetingText.trim();
-  if (greeting) payload.greetingText = greeting;
-  if (creds.accountSid.trim()) payload.accountSid = creds.accountSid.trim();
-  if (creds.authToken.trim()) payload.authToken = creds.authToken.trim();
-  if (creds.apiKey.trim()) payload.apiKey = creds.apiKey.trim();
-  return payload;
+const VOICE_STRING_FIELDS = [
+  "phoneNumber",
+  "sipDomain",
+  "handoffNumber",
+  "greetingText",
+  "accountSid",
+  "authToken",
+  "apiKey",
+] as const;
+
+function applyVoicePatch(
+  form: UseFormReturn<VoiceConfigValues>,
+  patch: Partial<VoiceConfigValues>,
+) {
+  if (patch.enabled !== undefined)
+    form.setValue("enabled", patch.enabled, { shouldDirty: true });
+  if (patch.provider !== undefined)
+    form.setValue("provider", patch.provider, { shouldDirty: true });
+  for (const field of VOICE_STRING_FIELDS) {
+    const value = patch[field];
+    if (value !== undefined) form.setValue(field, value, { shouldDirty: true });
+  }
 }
 
 export interface VoiceConfigFormProps {
-  workspaceId: string;
   config: GetVoiceConfigResponse;
+  canManage: boolean;
+  onSubmit: (values: VoiceConfigValues) => Promise<PortalProblem | void>;
 }
 
-export function VoiceConfigForm({ workspaceId, config }: VoiceConfigFormProps) {
+export function VoiceConfigForm({
+  config,
+  canManage,
+  onSubmit,
+}: VoiceConfigFormProps) {
   const { t } = useTranslation("quills");
-  const team = useTeamRuntime();
-  const canManage = team.permissions.manageSettings;
-  const updateConfig = useUpdateVoiceConfig(team.viewer);
-
-  const [enabled, setEnabled] = useState(config.enabled);
-  const [fields, setFields] = useState<VoiceProviderValues>(() =>
-    toProviderValues(config),
-  );
-  const [creds, setCreds] = useState<VoiceCredentialsValues>(EMPTY_CREDS);
-
-  useEffect(() => {
-    setEnabled(config.enabled);
-    setFields(toProviderValues(config));
-  }, [config]);
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    try {
-      await updateConfig.mutateAsync({
-        param: { workspaceId },
-        json: buildPayload(enabled, fields, creds),
-      });
-      setCreds(EMPTY_CREDS);
-      toast.success(t("channels-admin.voice.saved"));
-    } catch (error) {
-      const kind = (error as Partial<PortalProblem> | null)?.kind;
-      toast.error(
-        kind === "conflict"
-          ? t("channels-admin.common.encryptionNotConfigured")
-          : t("channels-admin.common.saveFailed"),
-      );
-    }
-  };
-
-  const disabled = !canManage || updateConfig.isPending;
+  const initial = toFormValues(config);
 
   return (
-    <SettingsSection
-      title={t("channels-admin.voice.configTitle")}
-      description={t("channels-admin.voice.configDescription")}
+    <PortalForm
+      schema={voiceConfigSchema}
+      defaultValues={initial}
+      values={initial}
+      submitKey="channels-admin.common.save"
+      className="max-w-none gap-4 py-0 [&_button[type=submit]]:self-end"
+      onSubmit={onSubmit}
     >
-      {!canManage ? (
-        <SettingsNote>{t("channels-admin.common.readOnlyHint")}</SettingsNote>
-      ) : null}
-      <form onSubmit={(e) => void handleSubmit(e)}>
-        <SettingsCard>
-          <SettingsRow
-            title={t("channels-admin.voice.enabledLabel")}
-            description={t("channels-admin.voice.enabledDescription")}
-          >
-            <Switch
-              aria-label={t("channels-admin.voice.enabledLabel")}
-              checked={enabled}
+      {(form) => {
+        const values = form.watch();
+        const disabled = !canManage || form.formState.isSubmitting;
+        return (
+          <SettingsCard>
+            <SettingsRow
+              title={t("channels-admin.voice.enabledLabel")}
+              description={t("channels-admin.voice.enabledDescription")}
+            >
+              <Switch
+                aria-label={t("channels-admin.voice.enabledLabel")}
+                checked={values.enabled}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  form.setValue("enabled", checked, { shouldDirty: true })
+                }
+              />
+            </SettingsRow>
+            <VoiceProviderFields
+              values={{
+                provider: values.provider,
+                phoneNumber: values.phoneNumber,
+                sipDomain: values.sipDomain,
+                handoffNumber: values.handoffNumber,
+                greetingText: values.greetingText,
+              }}
+              errors={{
+                phoneNumber: form.formState.errors.phoneNumber?.message,
+                greetingText: form.formState.errors.greetingText?.message,
+              }}
               disabled={disabled}
-              onCheckedChange={setEnabled}
+              onChange={(next) => applyVoicePatch(form, next)}
             />
-          </SettingsRow>
-          <VoiceProviderFields
-            values={fields}
-            disabled={disabled}
-            onChange={setFields}
-          />
-          <VoiceCredentialsFields
-            hasCredentials={config.hasCredentials}
-            values={creds}
-            disabled={disabled}
-            onChange={setCreds}
-          />
-          <div className="p-4">
-            <WebhookUrlField path={config.webhookUrl} />
-          </div>
-          <div className="flex justify-end px-4 py-3">
-            <Button type="submit" size="sm" disabled={disabled}>
-              {updateConfig.isPending
-                ? t("channels-admin.common.saving")
-                : t("channels-admin.common.save")}
-            </Button>
-          </div>
-        </SettingsCard>
-      </form>
-    </SettingsSection>
+            <VoiceCredentialsFields
+              hasCredentials={config.hasCredentials}
+              values={{
+                accountSid: values.accountSid,
+                authToken: values.authToken,
+                apiKey: values.apiKey,
+              }}
+              disabled={disabled}
+              onChange={(next) => applyVoicePatch(form, next)}
+            />
+            <div className="p-4">
+              <WebhookUrlField path={config.webhookUrl} />
+            </div>
+          </SettingsCard>
+        );
+      }}
+    </PortalForm>
   );
 }

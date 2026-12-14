@@ -3,18 +3,69 @@ import { useCreateHelpCenterArticle } from "../../hooks/team/use-create-help-cen
 import { useCreateHelpCenterCategory } from "../../hooks/team/use-create-help-center-category";
 import { useDeleteHelpCenterArticle } from "../../hooks/team/use-delete-help-center-article";
 import { useDeleteHelpCenterCategory } from "../../hooks/team/use-delete-help-center-category";
+import { useGetHelpCenterArticle } from "../../hooks/team/use-get-help-center-article";
+import { useListHelpCenterArticles } from "../../hooks/team/use-list-help-center-articles";
+import { useListHelpCenterCategories } from "../../hooks/team/use-list-help-center-categories";
 import { useReorderHelpCenterCategories } from "../../hooks/team/use-reorder-help-center-categories";
 import { useRestoreHelpCenterArticle } from "../../hooks/team/use-restore-help-center-article";
 import { useRestoreHelpCenterCategory } from "../../hooks/team/use-restore-help-center-category";
 import { useUpdateHelpCenterArticle } from "../../hooks/team/use-update-help-center-article";
 import { useUpdateHelpCenterCategory } from "../../hooks/team/use-update-help-center-category";
 import { useTeamRuntime } from "../../team/runtime";
-import { toast } from "../../ui/upstream";
+import { toast, useDebouncedValue } from "../../ui/upstream";
 import {
   reorderedSiblingIds,
   type HelpCenterCategoryItem,
 } from "./hc-category-tree";
 import type { ArticleEditorPayload } from "./parts/hc-article-editor";
+import type { ArticleStatusFilter } from "./parts/hc-article-list";
+
+export function useHcArticlesQueries(input: {
+  workspaceId: string;
+  selectedCat: string | null;
+  status: ArticleStatusFilter;
+  search: string;
+  catTrash: boolean;
+  artTrash: boolean;
+  editorArticleId: string | null;
+}) {
+  const { viewer } = useTeamRuntime();
+  const debouncedSearch = useDebouncedValue(input.search.trim(), 250);
+  const categories = useListHelpCenterCategories(
+    {
+      param: { workspaceId: input.workspaceId },
+      query: { deleted: input.catTrash ? "true" : "false", limit: "100" },
+    },
+    viewer,
+  );
+  const articles = useListHelpCenterArticles(
+    {
+      param: { workspaceId: input.workspaceId },
+      query: {
+        categoryId: input.selectedCat ?? undefined,
+        status: input.status,
+        search: debouncedSearch || undefined,
+        deleted: input.artTrash ? ("true" as const) : ("false" as const),
+        limit: "50",
+      },
+    },
+    viewer,
+  );
+  const fullArticle = useGetHelpCenterArticle(
+    {
+      param: {
+        workspaceId: input.workspaceId,
+        articleId: input.editorArticleId ?? "",
+      },
+    },
+    viewer,
+  );
+  return {
+    catList: categories.data?.categories ?? [],
+    articles,
+    editingArticle: input.editorArticleId ? (fullArticle.data ?? null) : null,
+  };
+}
 
 export interface CategorySaveInput {
   name: string;

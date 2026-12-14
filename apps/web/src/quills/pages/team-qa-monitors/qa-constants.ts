@@ -1,5 +1,5 @@
-import type { QaReviewStatus } from "../../api/team/qa-monitors";
 import type { StatusTone } from "../../ui/upstream";
+import type { QaReviewStatus } from "./qa-types";
 
 export const QA_CHANNELS = [
   "messenger",
@@ -13,6 +13,20 @@ export const QA_CHANNELS = [
   "sms",
 ] as const;
 
+export type QaChannel = (typeof QA_CHANNELS)[number];
+
+export const QA_CHANNEL_KEY: Record<QaChannel, string> = {
+  messenger: "qa-releases.channels.messenger",
+  email: "qa-releases.channels.email",
+  widget: "qa-releases.channels.widget",
+  voice: "qa-releases.channels.voice",
+  whatsapp: "qa-releases.channels.whatsapp",
+  instagram: "qa-releases.channels.instagram",
+  facebook_messenger: "qa-releases.channels.facebook_messenger",
+  discord: "qa-releases.channels.discord",
+  sms: "qa-releases.channels.sms",
+};
+
 export const QA_REVIEW_STATUS_FILTERS = [
   "all",
   "open",
@@ -23,12 +37,24 @@ export const QA_REVIEW_STATUS_FILTERS = [
 
 export type QaReviewStatusFilter = (typeof QA_REVIEW_STATUS_FILTERS)[number];
 
+export const QA_REVIEW_STATUS_KEY: Record<QaReviewStatusFilter, string> = {
+  all: "qa-releases.qa.filters.statuses.all",
+  open: "qa-releases.qa.filters.statuses.open",
+  reviewed: "qa-releases.qa.filters.statuses.reviewed",
+  added_to_eval: "qa-releases.qa.filters.statuses.added_to_eval",
+  dismissed: "qa-releases.qa.filters.statuses.dismissed",
+};
+
 export const REVIEW_STATUS_TONE: Record<QaReviewStatus, StatusTone> = {
   open: "warning",
   reviewed: "success",
   added_to_eval: "success",
   dismissed: "neutral",
 };
+
+export function qaChannelLabelKey(channel: string): string | null {
+  return QA_CHANNEL_KEY[channel as QaChannel] ?? null;
+}
 
 export function formatQaTimestamp(iso: string): string {
   const date = new Date(iso);

@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import type { DiffAssistantReleaseResponse } from "../../api/team/assistant-releases";
 import type { PortalProblem } from "../../core/types";
 import { TeamStateView } from "../../team/team-state-view";
 import { Badge } from "../../ui/upstream";
+import type { DiffAssistantReleaseResponse } from "./release-types";
 
 export interface ReleaseDiffViewerProps {
   diff: DiffAssistantReleaseResponse | undefined;
@@ -22,43 +22,13 @@ const DIFF_SECTIONS = [
 
 type DiffSectionKey = (typeof DIFF_SECTIONS)[number];
 
-function DiffSectionBlock({
-  sectionKey,
-  section,
-}: {
-  sectionKey: DiffSectionKey;
-  section: { added: string[]; removed: string[]; changed: string[] };
-}) {
-  const { t } = useTranslation("quills");
-  const count =
-    section.added.length + section.removed.length + section.changed.length;
-  if (count === 0) return null;
-
-  return (
-    <div className="space-y-1.5 rounded-lg border border-border p-3">
-      <p className="text-xs font-medium text-foreground">
-        {t(`qa-releases.releases.diff.sections.${sectionKey}`)}
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {section.added.map((item) => (
-          <Badge key={`add-${item}`} variant="success" className="font-mono">
-            + {item}
-          </Badge>
-        ))}
-        {section.changed.map((item) => (
-          <Badge key={`chg-${item}`} variant="warning" className="font-mono">
-            ~ {item}
-          </Badge>
-        ))}
-        {section.removed.map((item) => (
-          <Badge key={`rem-${item}`} variant="error" className="font-mono">
-            - {item}
-          </Badge>
-        ))}
-      </div>
-    </div>
-  );
-}
+const DIFF_SECTION_KEY: Record<DiffSectionKey, string> = {
+  skills: "qa-releases.releases.diff.sections.skills",
+  guidanceRules: "qa-releases.releases.diff.sections.guidanceRules",
+  declineTopics: "qa-releases.releases.diff.sections.declineTopics",
+  channelConfigs: "qa-releases.releases.diff.sections.channelConfigs",
+  assistantSettings: "qa-releases.releases.diff.sections.assistantSettings",
+};
 
 export function ReleaseDiffViewer({
   diff,
@@ -90,13 +60,53 @@ export function ReleaseDiffViewer({
           </p>
         ) : (
           <div className="space-y-2">
-            {DIFF_SECTIONS.map((key) => (
-              <DiffSectionBlock
-                key={key}
-                sectionKey={key}
-                section={diff[key]}
-              />
-            ))}
+            {DIFF_SECTIONS.map((key) => {
+              const section = diff[key];
+              const count =
+                section.added.length +
+                section.removed.length +
+                section.changed.length;
+              if (count === 0) return null;
+              return (
+                <div
+                  key={key}
+                  className="space-y-1.5 rounded-lg border border-border p-3"
+                >
+                  <p className="text-xs font-medium text-foreground">
+                    {t(DIFF_SECTION_KEY[key])}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {section.added.map((item) => (
+                      <Badge
+                        key={`add-${item}`}
+                        variant="success"
+                        className="font-mono"
+                      >
+                        {`${t("qa-releases.releases.diff.added")}: ${item}`}
+                      </Badge>
+                    ))}
+                    {section.changed.map((item) => (
+                      <Badge
+                        key={`chg-${item}`}
+                        variant="warning"
+                        className="font-mono"
+                      >
+                        {`${t("qa-releases.releases.diff.changed")}: ${item}`}
+                      </Badge>
+                    ))}
+                    {section.removed.map((item) => (
+                      <Badge
+                        key={`rem-${item}`}
+                        variant="error"
+                        className="font-mono"
+                      >
+                        {`${t("qa-releases.releases.diff.removed")}: ${item}`}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </TeamStateView>

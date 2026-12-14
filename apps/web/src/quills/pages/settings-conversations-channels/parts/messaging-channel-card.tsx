@@ -7,10 +7,6 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  MessagingChannel,
-  MessagingChannelItem,
-} from "../../../api/team/messaging-channels";
 import {
   Button,
   SettingsCard,
@@ -18,7 +14,13 @@ import {
   StatusBadge,
   type StatusTone,
 } from "../../../ui/upstream";
-import { maskIdentifier, primaryAccountIdentifier } from "../channel-helpers";
+import {
+  MESSAGING_CHANNEL_DESC_KEYS,
+  MESSAGING_CHANNEL_NAME_KEYS,
+  maskIdentifier,
+  primaryAccountIdentifier,
+} from "../channel-helpers";
+import type { MessagingChannel, MessagingChannelItem } from "../channel-types";
 import { WebhookUrlField } from "./webhook-url-field";
 
 function channelIcon(channel: MessagingChannel): ReactNode {
@@ -80,10 +82,8 @@ export function MessagingChannelCard({
       <SettingsRow
         stack
         icon={channelIcon(item.channel)}
-        title={t(`channels-admin.messaging.channels.${item.channel}.name`)}
-        description={t(
-          `channels-admin.messaging.channels.${item.channel}.description`,
-        )}
+        title={t(MESSAGING_CHANNEL_NAME_KEYS[item.channel])}
+        description={t(MESSAGING_CHANNEL_DESC_KEYS[item.channel])}
         badge={
           <StatusBadge tone={status.tone}>{t(status.labelKey)}</StatusBadge>
         }
@@ -111,8 +111,8 @@ export function MessagingChannelCard({
       </SettingsRow>
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-muted-foreground">
-            {t("channels-admin.messaging.accountLabel")}:{" "}
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span>{t("channels-admin.messaging.accountLabel")}</span>
             <span className="font-mono text-foreground">
               {maskedAccount ?? t("channels-admin.messaging.notSet")}
             </span>

@@ -60,18 +60,24 @@ export function SettingsConversationsConnectorsPage({
           >
             <SettingsCard>
               {items.length === 0 ? (
-                <SettingsEmpty
-                  icon={<Plug aria-hidden="true" />}
-                  title={t("ai-studio.connectors.emptyTitle")}
-                  description={t("ai-studio.connectors.emptyDescription")}
-                  action={
-                    canManage ? (
-                      <Button type="button" size="sm" onClick={page.openCreate}>
-                        {t("ai-studio.connectors.new")}
-                      </Button>
-                    ) : undefined
-                  }
-                />
+                <div role="status">
+                  <SettingsEmpty
+                    icon={<Plug aria-hidden="true" />}
+                    title={t("ai-studio.connectors.emptyTitle")}
+                    description={t("ai-studio.connectors.emptyDescription")}
+                    action={
+                      canManage ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={page.openCreate}
+                        >
+                          {t("ai-studio.connectors.new")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </div>
               ) : (
                 items.map((connector) => (
                   <ConnectorRow
@@ -112,8 +118,6 @@ export function SettingsConversationsConnectorsPage({
       <ConnectorDialog
         open={page.dialogOpen}
         connector={page.editingConnector}
-        saving={page.saving}
-        errorMessage={page.formError}
         onOpenChange={page.setDialogOpen}
         onSubmit={page.handleSave}
       />

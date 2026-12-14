@@ -6,7 +6,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ConnectorSummaryItem } from "../../../api/team/connectors";
 import {
   Badge,
   Button,
@@ -16,11 +15,18 @@ import {
   type StatusTone,
   cn,
 } from "../../../ui/upstream";
+import type { ConnectorSummaryItem } from "../connector.type";
 
 const STATUS_TONE: Record<ConnectorSummaryItem["status"], StatusTone> = {
   connected: "success",
   error: "destructive",
   disabled: "neutral",
+};
+
+const STATUS_LABEL_KEY: Record<ConnectorSummaryItem["status"], string> = {
+  connected: "ai-studio.connectors.statuses.connected",
+  error: "ai-studio.connectors.statuses.error",
+  disabled: "ai-studio.connectors.statuses.disabled",
 };
 
 export interface ConnectorRowProps {
@@ -67,7 +73,7 @@ export function ConnectorRow({
       badge={
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge tone={STATUS_TONE[connector.status]}>
-            {t(`ai-studio.connectors.statuses.${connector.status}`)}
+            {t(STATUS_LABEL_KEY[connector.status])}
           </StatusBadge>
           <Badge variant="outline">
             {t("ai-studio.connectors.toolCount", {

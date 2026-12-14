@@ -2,11 +2,9 @@
 	"common": {
 		"cancel": "Cancel",
 		"save": "Save",
-		"saving": "Saving…",
 		"delete": "Delete",
 		"deleting": "Deleting…",
 		"edit": "Edit",
-		"close": "Close",
 		"saveFailed": "Could not save changes. Please try again.",
 		"actionFailed": "Action failed. Please try again."
 	},
@@ -85,7 +83,6 @@
 			"summaryLabel": "Summary notes (optional)",
 			"summaryPlaceholder": "Key strengths, policy gaps, or coaching notes…",
 			"submit": "Submit grade",
-			"submitting": "Submitting…",
 			"notFoundError": "Conversation or scorecard was not found in this workspace."
 		},
 		"scorecards": {
@@ -186,7 +183,6 @@
 			"promoteCanary10": "Promote to Canary 10%",
 			"promoteCanary50": "Promote to Canary 50%",
 			"promoteLive100": "Promote to Live 100%",
-			"promoting": "Promoting…",
 			"promotedToast": "Release v{{version}} promoted to {{status}} ({{percent}}%).",
 			"promoteConflict": "Promotion blocked by server gate. Run a passing eval for this snapshot digest first.",
 			"promoteDisabledNoPermission": "Requires manage settings permission.",
@@ -226,7 +222,6 @@
 			"notesLabel": "Release notes (optional)",
 			"notesPlaceholder": "Summarize what changed in this bundle…",
 			"submit": "Create draft",
-			"submitting": "Creating…",
 			"createdToast": "Draft bundle v{{version}} created."
 		}
 	}

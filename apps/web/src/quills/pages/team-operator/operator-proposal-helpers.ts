@@ -1,8 +1,8 @@
+import type { PortalProblem } from "../../core/types";
 import type {
   OperatorProposalAction,
   OperatorProposalTarget,
-} from "../../api/team/operator";
-import type { PortalProblem } from "../../core/types";
+} from "./operator-api-types";
 import type { ParsedEvidenceRef, ProposalDraftSeed } from "./operator-types";
 
 export type GuidanceAgentScope = "agent" | "copilot";

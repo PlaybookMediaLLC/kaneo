@@ -1,9 +1,7 @@
 import { PhoneForwarded } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import {
-  useGetVoiceSession,
-  useHandoffVoiceSession,
-} from "../../../hooks/team/use-voice-channel";
+import { useGetVoiceSession } from "../../../hooks/team/use-get-voice-session";
+import { useHandoffVoiceSession } from "../../../hooks/team/use-handoff-voice-session";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import {
@@ -17,6 +15,7 @@ import {
   toast,
 } from "../../../ui/upstream";
 import {
+  VOICE_STATUS_LABEL_KEYS,
   formatDuration,
   isHandoffEligible,
   voiceStatusTone,
@@ -71,7 +70,7 @@ export function VoiceTranscriptDrawer({
           {detail ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <StatusBadge tone={voiceStatusTone(detail.status)}>
-                {t(`channels-admin.voice.sessions.statuses.${detail.status}`)}
+                {t(VOICE_STATUS_LABEL_KEYS[detail.status])}
               </StatusBadge>
               <span>
                 {t("channels-admin.voice.sessions.drawer.description", {

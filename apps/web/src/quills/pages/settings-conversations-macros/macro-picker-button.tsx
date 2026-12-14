@@ -1,8 +1,9 @@
 import { Search, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Macro } from "../../api/team/macros";
-import { useApplyMacro, useListMacros } from "../../hooks/team/use-macros";
+import { useApplyMacro } from "../../hooks/team/use-apply-macro";
+import { useListMacros } from "../../hooks/team/use-list-macros";
+import type { Macro } from "./macro-types";
 import { useTeamRuntime } from "../../team/runtime";
 import {
   Badge,
@@ -92,7 +93,7 @@ export function MacroPickerButton({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const macrosQuery = useListMacros(
-    { param: { workspaceId }, query: { surface } },
+    { param: { workspaceId: open ? workspaceId : "" }, query: { surface } },
     team.viewer,
   );
   const applyMutation = useApplyMacro(team.viewer);

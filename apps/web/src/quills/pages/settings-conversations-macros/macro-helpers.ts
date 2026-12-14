@@ -1,8 +1,4 @@
-import type {
-  MacroAction,
-  MacroActionInput,
-  MacroScope,
-} from "../../api/team/macros";
+import type { MacroAction, MacroActionInput, MacroScope } from "./macro-types";
 
 export const MACRO_VARIABLES = [
   "firstName",
@@ -17,6 +13,12 @@ export const MACRO_SCOPES: readonly MacroScope[] = [
   "both",
 ];
 
+export const MACRO_SCOPE_KEYS: Record<MacroScope, string> = {
+  support: "support-ops.macros.scopes.support",
+  feedback: "support-ops.macros.scopes.feedback",
+  both: "support-ops.macros.scopes.both",
+};
+
 export const MACRO_PRIORITIES = [
   "none",
   "low",
@@ -27,6 +29,14 @@ export const MACRO_PRIORITIES = [
 
 export type MacroPriority = (typeof MACRO_PRIORITIES)[number];
 
+export const MACRO_PRIORITY_KEYS: Record<MacroPriority, string> = {
+  none: "support-ops.macros.priorities.none",
+  low: "support-ops.macros.priorities.low",
+  medium: "support-ops.macros.priorities.medium",
+  high: "support-ops.macros.priorities.high",
+  urgent: "support-ops.macros.priorities.urgent",
+};
+
 export const MACRO_SNOOZE_PRESETS = [
   "until_reply",
   "tomorrow",
@@ -34,6 +44,12 @@ export const MACRO_SNOOZE_PRESETS = [
 ] as const;
 
 export type MacroSnoozePreset = (typeof MACRO_SNOOZE_PRESETS)[number];
+
+export const MACRO_SNOOZE_PRESET_KEYS: Record<MacroSnoozePreset, string> = {
+  until_reply: "support-ops.macros.snoozePresets.until_reply",
+  tomorrow: "support-ops.macros.snoozePresets.tomorrow",
+  next_week: "support-ops.macros.snoozePresets.next_week",
+};
 
 export const MACRO_ACTION_TYPES = [
   "assign_agent",
@@ -47,12 +63,30 @@ export const MACRO_ACTION_TYPES = [
 
 export type MacroActionType = (typeof MACRO_ACTION_TYPES)[number];
 
+export const MACRO_ACTION_TYPE_KEYS: Record<MacroActionType, string> = {
+  assign_agent: "support-ops.macros.actionTypes.assign_agent",
+  assign_team: "support-ops.macros.actionTypes.assign_team",
+  add_tag: "support-ops.macros.actionTypes.add_tag",
+  set_priority: "support-ops.macros.actionTypes.set_priority",
+  snooze: "support-ops.macros.actionTypes.snooze",
+  close: "support-ops.macros.actionTypes.close",
+  set_attribute: "support-ops.macros.actionTypes.set_attribute",
+};
+
 export type AttributeValueMode =
   | "string"
   | "number"
   | "boolean"
   | "list"
   | "null";
+
+export const ATTRIBUTE_MODE_KEYS: Record<AttributeValueMode, string> = {
+  string: "support-ops.macros.attributeModes.string",
+  number: "support-ops.macros.attributeModes.number",
+  boolean: "support-ops.macros.attributeModes.boolean",
+  list: "support-ops.macros.attributeModes.list",
+  null: "support-ops.macros.attributeModes.null",
+};
 
 export type MacroActionDraft =
   | { id: string; type: "assign_agent"; principalId: string }

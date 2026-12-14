@@ -1,6 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { GetAssistantBudgetResponse } from "../../../api/team/assistant-budget";
+import type { GetAssistantBudgetResponse } from "../../../api/team/get-assistant-budget";
 import {
   Alert,
   AlertDescription,
@@ -16,14 +16,60 @@ export interface BudgetSummaryCardsProps {
   usage: GetAssistantBudgetResponse["usage"];
 }
 
+const DEGRADE_MODE_KEY: Record<string, string> = {
+  normal: "ai-studio.budget.degradeModes.normal",
+  pause: "ai-studio.budget.degradeModes.pause",
+  draft_mode: "ai-studio.budget.degradeModes.draft_mode",
+  cheaper_model: "ai-studio.budget.degradeModes.cheaper_model",
+};
+
+const DEGRADED_REASON_KEY: Record<string, string> = {
+  daily_usd_cap_reached:
+    "ai-studio.budget.degradedReasons.daily_usd_cap_reached",
+  monthly_usd_cap_reached:
+    "ai-studio.budget.degradedReasons.monthly_usd_cap_reached",
+  monthly_token_cap_reached:
+    "ai-studio.budget.degradedReasons.monthly_token_cap_reached",
+};
+
+const PROGRESS_WIDTH_STEPS = [
+  "w-0",
+  "w-[5%]",
+  "w-[10%]",
+  "w-[15%]",
+  "w-[20%]",
+  "w-[25%]",
+  "w-[30%]",
+  "w-[35%]",
+  "w-[40%]",
+  "w-[45%]",
+  "w-[50%]",
+  "w-[55%]",
+  "w-[60%]",
+  "w-[65%]",
+  "w-[70%]",
+  "w-[75%]",
+  "w-[80%]",
+  "w-[85%]",
+  "w-[90%]",
+  "w-[95%]",
+  "w-full",
+] as const;
+
 function formatUsd(amount: number) {
   return `$${amount.toFixed(amount < 1 && amount > 0 ? 4 : 2)}`;
 }
 
+function progressWidthClass(percent: number) {
+  const clamped = Math.min(100, Math.max(0, percent));
+  return PROGRESS_WIDTH_STEPS[Math.round(clamped / 5)] ?? "w-0";
+}
+
 export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
   const { t } = useTranslation("quills");
-  const cappedPercent = Math.min(100, Math.max(0, usage.usagePercent));
   const degraded = usage.degradedMode !== "normal";
+  const modeKey = DEGRADE_MODE_KEY[usage.degradedMode];
+  const reasonKey = usage.reason ? DEGRADED_REASON_KEY[usage.reason] : null;
   const metrics = [
     {
       key: "daily",
@@ -55,17 +101,13 @@ export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
           <AlertTitle>
             {degraded
               ? t("ai-studio.budget.degradedBannerTitle", {
-                  mode: t(
-                    `ai-studio.budget.degradeModes.${usage.degradedMode}`,
-                  ),
+                  mode: modeKey ? t(modeKey) : usage.degradedMode,
                 })
               : t("ai-studio.budget.alertBannerTitle")}
           </AlertTitle>
           {usage.reason ? (
             <AlertDescription>
-              {t(`ai-studio.budget.degradedReasons.${usage.reason}`, {
-                defaultValue: usage.reason,
-              })}
+              {reasonKey ? t(reasonKey) : usage.reason}
             </AlertDescription>
           ) : null}
         </Alert>
@@ -113,13 +155,13 @@ export function BudgetSummaryCards({ usage }: BudgetSummaryCardsProps) {
             <div
               className={cn(
                 "h-full transition-all",
+                progressWidthClass(usage.usagePercent),
                 degraded
                   ? "bg-destructive"
                   : usage.alertTriggered
                     ? "bg-warning"
                     : "bg-primary",
               )}
-              style={{ width: `${cappedPercent}%` }}
             />
           </div>
         </CardContent>

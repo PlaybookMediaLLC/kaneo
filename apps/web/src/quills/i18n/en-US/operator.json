@@ -72,10 +72,8 @@
 		"composerLabel": "Ask Operator",
 		"composerPlaceholder": "Ask about spikes, flagged QA, knowledge gaps, or draft a skill, guidance, or help article…",
 		"send": "Send",
-		"sending": "Thinking…",
 		"suggestedTitle": "Suggested reviewable proposal",
 		"createProposalCta": "Create Reviewable Proposal",
-		"threadProposals": "Proposals from this thread",
 		"sendFailed": "Operator could not complete your request. Try again."
 	},
 	"evidence": {
@@ -177,7 +175,6 @@
 		"guidanceAgentOptionCopilot": "Teammate Copilot",
 		"guidanceEnabled": "Enabled on apply",
 		"cancel": "Cancel",
-		"submit": "Create proposal",
-		"submitting": "Creating…"
+		"submit": "Create proposal"
 	}
 }

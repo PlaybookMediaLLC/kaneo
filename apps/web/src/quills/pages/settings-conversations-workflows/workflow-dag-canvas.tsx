@@ -9,6 +9,12 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../ui/upstream";
+import type { WorkflowTriggerType } from "./workflow-api-types";
+import {
+  WORKFLOW_ACTION_TYPE_KEYS,
+  WORKFLOW_NODE_TYPE_KEYS,
+  WORKFLOW_TRIGGER_KEYS,
+} from "./workflow-labels";
 import {
   computeDagLayers,
   type EditableGraph,
@@ -32,28 +38,33 @@ const NODE_STYLE: Record<
     icon: <Play className="size-3.5 text-primary" aria-hidden="true" />,
   },
   condition: {
-    border: "border-amber-500/40 bg-amber-500/5",
-    icon: <Filter className="size-3.5 text-amber-600" aria-hidden="true" />,
+    border: "border-warning/40 bg-warning/5",
+    icon: (
+      <Filter className="size-3.5 text-warning-foreground" aria-hidden="true" />
+    ),
   },
   branch: {
-    border: "border-violet-500/40 bg-violet-500/5",
-    icon: <GitBranch className="size-3.5 text-violet-600" aria-hidden="true" />,
+    border: "border-info/40 bg-info/5",
+    icon: (
+      <GitBranch className="size-3.5 text-info-foreground" aria-hidden="true" />
+    ),
   },
   action: {
-    border: "border-emerald-500/40 bg-emerald-500/5",
-    icon: <Zap className="size-3.5 text-emerald-600" aria-hidden="true" />,
+    border: "border-success/40 bg-success/5",
+    icon: (
+      <Zap className="size-3.5 text-success-foreground" aria-hidden="true" />
+    ),
   },
 };
 
 function describeNode(
   node: EditableNode,
   triggerType: string,
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: (key: string) => string,
 ): string {
   if (node.type === "trigger") {
-    return t(`support-ops.workflows.triggers.${triggerType}`, {
-      defaultValue: triggerType,
-    });
+    const key = WORKFLOW_TRIGGER_KEYS[triggerType as WorkflowTriggerType];
+    return key ? t(key) : triggerType;
   }
   if (node.type === "condition") {
     const first = node.condition.rules[0];
@@ -62,7 +73,7 @@ function describeNode(
   if (node.type === "branch") {
     return node.branches.map((b) => b.key).join(" / ");
   }
-  return t(`support-ops.workflows.actions.${node.action.type}`);
+  return t(WORKFLOW_ACTION_TYPE_KEYS[node.action.type]);
 }
 
 function useMeasuredEdgePaths(
@@ -115,17 +126,19 @@ function useMeasuredEdgePaths(
   return paths;
 }
 
+export interface WorkflowDagCanvasProps {
+  graph: EditableGraph;
+  triggerType: string;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
+
 export function WorkflowDagCanvas({
   graph,
   triggerType,
   selectedId,
   onSelect,
-}: {
-  graph: EditableGraph;
-  triggerType: string;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-}) {
+}: WorkflowDagCanvasProps) {
   const { t } = useTranslation("quills");
   const canvasRef = useRef<HTMLDivElement>(null);
   const layers = useMemo(() => computeDagLayers(graph), [graph]);
@@ -166,7 +179,7 @@ export function WorkflowDagCanvas({
                 x={edge.midX}
                 y={edge.midY - 4}
                 textAnchor="middle"
-                className="fill-foreground text-[11px] font-medium"
+                className="fill-foreground text-xs font-medium"
               >
                 {edge.label}
               </text>
@@ -201,9 +214,9 @@ export function WorkflowDagCanvas({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                       {style.icon}
-                      {t(`support-ops.workflows.nodeTypes.${node.type}`)}
+                      {t(WORKFLOW_NODE_TYPE_KEYS[node.type])}
                     </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {node.id}
                     </span>
                   </div>
@@ -211,7 +224,7 @@ export function WorkflowDagCanvas({
                     {describeNode(node, triggerType, t)}
                   </span>
                   {outgoingCount === 0 ? (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {t("support-ops.workflows.dag.noOutgoing")}
                     </span>
                   ) : null}

@@ -11,9 +11,13 @@ import {
   SelectValue,
 } from "../../ui/upstream";
 import {
+  ATTRIBUTE_MODE_KEYS,
   createDraftAction,
+  MACRO_ACTION_TYPE_KEYS,
   MACRO_ACTION_TYPES,
   MACRO_PRIORITIES,
+  MACRO_PRIORITY_KEYS,
+  MACRO_SNOOZE_PRESET_KEYS,
   MACRO_SNOOZE_PRESETS,
   type AttributeValueMode,
   type MacroActionDraft,
@@ -103,7 +107,7 @@ function AttributeActionFields({
   const { t } = useTranslation("quills");
   const modeItems = ATTRIBUTE_MODES.map((mode) => ({
     value: mode,
-    label: t(`support-ops.macros.attributeModes.${mode}`),
+    label: t(ATTRIBUTE_MODE_KEYS[mode]),
   }));
   const boolItems = [
     { value: "true", label: t("support-ops.macros.booleans.true") },
@@ -210,7 +214,7 @@ function ActionValueControl({
         placeholder={placeholder}
         items={MACRO_PRIORITIES.map((priority) => ({
           value: priority,
-          label: t(`support-ops.macros.priorities.${priority}`),
+          label: t(MACRO_PRIORITY_KEYS[priority]),
         }))}
         onChange={(priority) =>
           onChange({ ...action, priority: priority as MacroPriority })
@@ -226,7 +230,7 @@ function ActionValueControl({
         placeholder={placeholder}
         items={MACRO_SNOOZE_PRESETS.map((preset) => ({
           value: preset,
-          label: t(`support-ops.macros.snoozePresets.${preset}`),
+          label: t(MACRO_SNOOZE_PRESET_KEYS[preset]),
         }))}
         onChange={(preset) =>
           onChange({ ...action, preset: preset as MacroSnoozePreset })
@@ -249,7 +253,7 @@ export function MacroActionRow({
   const { t } = useTranslation("quills");
   const typeItems = MACRO_ACTION_TYPES.map((type) => ({
     value: type,
-    label: t(`support-ops.macros.actionTypes.${type}`),
+    label: t(MACRO_ACTION_TYPE_KEYS[type]),
   }));
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2.5">

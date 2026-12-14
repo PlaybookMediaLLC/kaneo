@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "../../ui/upstream";
 import {
+  DURATION_UNIT_KEYS,
   DURATION_UNITS,
   type DurationInputState,
   type DurationUnit,
@@ -34,7 +35,7 @@ export function SlaDurationField({
   const inputId = useId();
   const unitItems = DURATION_UNITS.map((unit) => ({
     value: unit,
-    label: t(`support-ops.slas.units.${unit}`),
+    label: t(DURATION_UNIT_KEYS[unit]),
   }));
 
   return (
@@ -56,7 +57,7 @@ export function SlaDurationField({
           step={1}
           required={lockedNonEmpty}
           value={value.amount}
-          placeholder="—"
+          placeholder={t("support-ops.slas.durationPlaceholder")}
           aria-label={`${label} ${t("support-ops.slas.durationValueLabel")}`}
           onChange={(e) => onChange({ ...value, amount: e.target.value })}
           className="w-28"
@@ -75,7 +76,7 @@ export function SlaDurationField({
           >
             <SelectValue>
               {(current: DurationUnit | null) =>
-                current ? t(`support-ops.slas.units.${current}`) : ""
+                current ? t(DURATION_UNIT_KEYS[current]) : ""
               }
             </SelectValue>
           </SelectTrigger>

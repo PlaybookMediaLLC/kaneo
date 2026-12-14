@@ -1,13 +1,14 @@
 import { FileText, PhoneForwarded } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { VoiceSessionItem } from "../../../api/team/voice-channel";
 import { Button, StatusBadge } from "../../../ui/upstream";
 import {
+  VOICE_STATUS_LABEL_KEYS,
   formatDuration,
   formatTimestamp,
   isHandoffEligible,
   voiceStatusTone,
 } from "../channel-helpers";
+import type { VoiceSessionItem } from "../channel-types";
 
 export interface VoiceSessionsTableProps {
   items: readonly VoiceSessionItem[];
@@ -51,13 +52,14 @@ export function VoiceSessionsTable({
             <tr key={session.id}>
               <td className="px-4 py-3">
                 <StatusBadge tone={voiceStatusTone(session.status)}>
-                  {t(
-                    `channels-admin.voice.sessions.statuses.${session.status}`,
-                  )}
+                  {t(VOICE_STATUS_LABEL_KEYS[session.status])}
                 </StatusBadge>
               </td>
               <td className="px-4 py-3 font-mono">
-                {session.fromNumber} → {session.toNumber}
+                {t("channels-admin.voice.sessions.callerPair", {
+                  from: session.fromNumber,
+                  to: session.toNumber,
+                })}
               </td>
               <td className="px-4 py-3 font-mono tabular-nums">
                 {formatDuration(session.durationSecs)}

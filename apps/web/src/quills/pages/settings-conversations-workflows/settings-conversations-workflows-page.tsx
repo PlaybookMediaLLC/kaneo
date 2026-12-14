@@ -1,39 +1,22 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  AutomationWorkflow,
-  WorkflowGraphInput,
-  WorkflowTriggerType,
-} from "../../api/team/automation-workflows";
-import {
-  useCreateWorkflow,
-  useDeleteWorkflow,
-  useGetWorkflowEffectiveness,
-  useListWorkflows,
-  usePauseWorkflow,
-  usePublishWorkflow,
-  useReorderWorkflows,
-  useUpdateWorkflow,
-} from "../../hooks/team/use-automation-workflows";
+import { useGetWorkflowEffectiveness } from "../../hooks/team/use-get-workflow-effectiveness";
 import { useListConversationTags } from "../../hooks/team/use-list-conversation-tags";
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
 import { useListTeams } from "../../hooks/team/use-list-teams";
+import { useListWorkflows } from "../../hooks/team/use-list-workflows";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
-import {
-  Button,
-  ConfirmDialog,
-  SettingsNote,
-  SettingsPage,
-  toast,
-} from "../../ui/upstream";
+import { Button, SettingsNote, SettingsPage } from "../../ui/upstream";
 import type { MacroActionOptions } from "../settings-conversations-macros/macro-action-row";
-import { WorkflowCreateDialog } from "./workflow-create-dialog";
+import { WorkflowDialogs } from "./parts/workflow-dialogs";
+import { useWorkflowMutations } from "./use-workflow-mutations";
+import type { AutomationWorkflow } from "./workflow-api-types";
 import { WorkflowEditorShell } from "./workflow-editor-shell";
 import { WorkflowListPanel } from "./workflow-list-panel";
-import { createInitialGraph, toApiGraph } from "./workflow-types";
+import { reorderWorkflowIds } from "./workflow-types";
 
 export interface SettingsConversationsWorkflowsPageProps {
   workspaceId: string;
@@ -42,24 +25,23 @@ export interface SettingsConversationsWorkflowsPageProps {
 }
 
 function useWorkflowActionOptions(workspaceId: string): MacroActionOptions {
-  const team = useTeamRuntime();
+  const { viewer } = useTeamRuntime();
   const param = { workspaceId };
   const principals = useListPrincipals(
     { param, query: { limit: "100" } },
-    team.viewer,
+    viewer,
   );
-  const teams = useListTeams({ param }, team.viewer);
-  const tags = useListConversationTags({ param, query: {} }, team.viewer);
-
+  const teams = useListTeams({ param }, viewer);
+  const tags = useListConversationTags({ param, query: {} }, viewer);
   return useMemo<MacroActionOptions>(
     () => ({
       teammates: (principals.data?.items ?? []).map((p) => ({
         id: p.id,
         label: p.name ?? p.id,
       })),
-      teams: (teams.data?.teams ?? []).map((item) => ({
-        id: item.id,
-        label: item.name,
+      teams: (teams.data?.teams ?? []).map((i) => ({
+        id: i.id,
+        label: i.name,
       })),
       tags: (tags.data?.items ?? []).map((tag) => ({
         id: tag.id,
@@ -67,148 +49,6 @@ function useWorkflowActionOptions(workspaceId: string): MacroActionOptions {
       })),
     }),
     [principals.data, teams.data, tags.data],
-  );
-}
-
-async function runWithToast<T>(
-  work: () => Promise<T>,
-  okMessage: string,
-  failMessage: string,
-): Promise<T | null> {
-  try {
-    const res = await work();
-    toast.success(okMessage);
-    return res;
-  } catch {
-    toast.error(failMessage);
-    return null;
-  }
-}
-
-type WorkflowSavePayload = {
-  name: string;
-  triggerType: WorkflowTriggerType;
-  graph: WorkflowGraphInput;
-};
-
-function useWorkflowMutations(workspaceId: string) {
-  const { t } = useTranslation("quills");
-  const { viewer } = useTeamRuntime();
-  const create = useCreateWorkflow(viewer);
-  const update = useUpdateWorkflow(viewer);
-  const remove = useDeleteWorkflow(viewer);
-  const reorder = useReorderWorkflows(viewer);
-  const publish = usePublishWorkflow(viewer);
-  const pause = usePauseWorkflow(viewer);
-  const go = <T,>(work: () => Promise<T>, key: string) =>
-    runWithToast(work, t(key), t("support-ops.workflows.toast.failed"));
-  const param = { workspaceId };
-  const byId = (workflowId: string) => ({ workspaceId, workflowId });
-
-  return {
-    busy: [create, update, remove, reorder, publish, pause].some(
-      (m) => m.isPending,
-    ),
-    saving: update.isPending,
-    creating: create.isPending,
-    deleting: remove.isPending,
-    create: (json: { name: string; triggerType: WorkflowTriggerType }) =>
-      go(
-        () =>
-          create.mutateAsync({
-            param,
-            json: { ...json, graph: toApiGraph(createInitialGraph()) },
-          }),
-        "support-ops.workflows.toast.created",
-      ),
-    save: (id: string, json: WorkflowSavePayload) =>
-      go(
-        () => update.mutateAsync({ param: byId(id), json }),
-        "support-ops.workflows.toast.saved",
-      ),
-    publish: (id: string) =>
-      go(
-        () => publish.mutateAsync({ param: byId(id) }),
-        "support-ops.workflows.toast.published",
-      ),
-    pause: (id: string) =>
-      go(
-        () => pause.mutateAsync({ param: byId(id) }),
-        "support-ops.workflows.toast.paused",
-      ),
-    remove: (id: string) =>
-      go(
-        () => remove.mutateAsync({ param: byId(id) }),
-        "support-ops.workflows.toast.deleted",
-      ),
-    reorder: (workflowIds: string[]) =>
-      go(
-        () => reorder.mutateAsync({ param, json: { workflowIds } }),
-        "support-ops.workflows.toast.reordered",
-      ),
-  };
-}
-
-function reorderList(
-  workflows: readonly AutomationWorkflow[],
-  index: number,
-  direction: -1 | 1,
-): string[] | null {
-  const target = index + direction;
-  if (target < 0 || target >= workflows.length) return null;
-  const ids = workflows.map((w) => w.id);
-  const [moved] = ids.splice(index, 1);
-  if (!moved) return null;
-  ids.splice(target, 0, moved);
-  return ids;
-}
-
-function WorkflowDialogs({
-  createOpen,
-  deleting,
-  creating,
-  deletingPending,
-  onCreateOpenChange,
-  onCloseDelete,
-  onCreate,
-  onConfirmDelete,
-}: {
-  createOpen: boolean;
-  deleting: AutomationWorkflow | null;
-  creating: boolean;
-  deletingPending: boolean;
-  onCreateOpenChange: (open: boolean) => void;
-  onCloseDelete: () => void;
-  onCreate: (payload: {
-    name: string;
-    triggerType: WorkflowTriggerType;
-  }) => Promise<void>;
-  onConfirmDelete: () => Promise<void>;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <>
-      <WorkflowCreateDialog
-        open={createOpen}
-        saving={creating}
-        onOpenChange={onCreateOpenChange}
-        onSubmit={onCreate}
-      />
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open) onCloseDelete();
-        }}
-        title={t("support-ops.workflows.deleteTitle")}
-        description={t("support-ops.workflows.deleteDescription", {
-          name: deleting?.name ?? "",
-        })}
-        confirmLabel={t("support-ops.common.delete")}
-        pendingLabel={t("support-ops.common.deleting")}
-        pending={deletingPending}
-        onConfirm={() => void onConfirmDelete()}
-      />
-    </>
   );
 }
 
@@ -272,7 +112,7 @@ export function SettingsConversationsWorkflowsPage({
             busy={actions.busy}
             onSelect={setSelectedId}
             onMove={(index, dir) => {
-              const nextIds = reorderList(workflows, index, dir);
+              const nextIds = reorderWorkflowIds(workflows, index, dir);
               if (nextIds) void actions.reorder(nextIds);
             }}
             onPublish={(wf) => void actions.publish(wf.id)}

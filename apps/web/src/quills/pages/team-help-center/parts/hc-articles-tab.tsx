@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useGetHelpCenterArticle } from "../../../hooks/team/use-get-help-center-article";
-import { useListHelpCenterArticles } from "../../../hooks/team/use-list-help-center-articles";
-import { useListHelpCenterCategories } from "../../../hooks/team/use-list-help-center-categories";
 import { useTeamRuntime } from "../../../team/runtime";
-import { toast, useDebouncedValue } from "../../../ui/upstream";
+import { toast } from "../../../ui/upstream";
 import {
   useHcArticleActions,
+  useHcArticlesQueries,
   type CategorySaveInput,
 } from "../hc-articles-state";
 import type { HelpCenterCategoryItem } from "../hc-category-tree";
@@ -20,85 +18,6 @@ import { HcCategorySidebar } from "./hc-category-sidebar";
 
 export interface HcArticlesTabProps {
   workspaceId: string;
-}
-
-function buildArticleQuery(input: {
-  selectedCat: string | null;
-  status: ArticleStatusFilter;
-  search: string;
-  artTrash: boolean;
-}) {
-  return {
-    categoryId: input.selectedCat ?? undefined,
-    status: input.status,
-    search: input.search || undefined,
-    deleted: input.artTrash ? ("true" as const) : ("false" as const),
-    limit: "50",
-  };
-}
-
-function resolveEditingArticle(
-  articleId: string | null,
-  loaded: ReturnType<typeof useGetHelpCenterArticle>["data"],
-) {
-  return articleId ? (loaded ?? null) : null;
-}
-
-function isEditorReady(
-  open: boolean,
-  articleId: string | null,
-  loaded: unknown,
-) {
-  return open && (!articleId || Boolean(loaded));
-}
-
-function useHcArticlesQueries(input: {
-  workspaceId: string;
-  selectedCat: string | null;
-  status: ArticleStatusFilter;
-  search: string;
-  catTrash: boolean;
-  artTrash: boolean;
-  editorArticleId: string | null;
-}) {
-  const { viewer } = useTeamRuntime();
-  const debouncedSearch = useDebouncedValue(input.search.trim(), 250);
-  const categories = useListHelpCenterCategories(
-    {
-      param: { workspaceId: input.workspaceId },
-      query: { deleted: input.catTrash ? "true" : "false", limit: "100" },
-    },
-    viewer,
-  );
-  const articles = useListHelpCenterArticles(
-    {
-      param: { workspaceId: input.workspaceId },
-      query: buildArticleQuery({
-        selectedCat: input.selectedCat,
-        status: input.status,
-        search: debouncedSearch,
-        artTrash: input.artTrash,
-      }),
-    },
-    viewer,
-  );
-  const fullArticle = useGetHelpCenterArticle(
-    {
-      param: {
-        workspaceId: input.workspaceId,
-        articleId: input.editorArticleId ?? "",
-      },
-    },
-    viewer,
-  );
-  return {
-    catList: categories.data?.categories ?? [],
-    articles,
-    editingArticle: resolveEditingArticle(
-      input.editorArticleId,
-      fullArticle.data,
-    ),
-  };
 }
 
 export function HcArticlesTab({ workspaceId }: HcArticlesTabProps) {
@@ -127,11 +46,8 @@ export function HcArticlesTab({ workspaceId }: HcArticlesTabProps) {
     editorArticleId: editor.articleId,
   });
   const actions = useHcArticleActions(workspaceId);
-  const editorReady = isEditorReady(
-    editor.open,
-    editor.articleId,
-    editingArticle,
-  );
+  const editorReady =
+    editor.open && (!editor.articleId || Boolean(editingArticle));
 
   const saveCategory = async (values: CategorySaveInput) => {
     try {

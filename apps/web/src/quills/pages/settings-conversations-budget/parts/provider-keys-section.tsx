@@ -1,7 +1,8 @@
 import { KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GetAssistantBudgetResponse } from "../../../api/team/assistant-budget";
+import type { GetAssistantBudgetResponse } from "../../../api/team/get-assistant-budget";
+import type { PortalProblem } from "../../../core/types";
 import {
   Button,
   ConfirmDialog,
@@ -17,16 +18,14 @@ export type { ProviderKeysInput };
 export interface ProviderKeysSectionProps {
   provider: GetAssistantBudgetResponse["provider"];
   canManage: boolean;
-  saving: boolean;
   removing: boolean;
-  onSaveKey: (values: ProviderKeysInput) => Promise<void>;
+  onSaveKey: (values: ProviderKeysInput) => Promise<PortalProblem | void>;
   onRemoveKey: () => Promise<void>;
 }
 
 export function ProviderKeysSection({
   provider,
   canManage,
-  saving,
   removing,
   onSaveKey,
   onRemoveKey,
@@ -92,13 +91,13 @@ export function ProviderKeysSection({
         {canManage && editing ? (
           <ProviderKeysForm
             provider={provider}
-            saving={saving}
             onCancel={
               provider.hasCustomKey ? () => setEditing(false) : undefined
             }
             onSubmit={async (values) => {
-              await onSaveKey(values);
-              setEditing(false);
+              const problem = await onSaveKey(values);
+              if (!problem) setEditing(false);
+              return problem;
             }}
           />
         ) : null}

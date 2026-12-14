@@ -12,13 +12,17 @@ import {
   SelectValue,
 } from "../../ui/upstream";
 import {
+  CONDITION_OP_KEYS,
   CONDITION_OPS,
-  createDefaultLeaf,
   CUSTOM_ATTR_PREFIX,
   LIST_CONDITION_OPS,
   NO_VALUE_CONDITION_OPS,
+  STANDARD_CONDITION_FIELD_KEYS,
   STANDARD_CONDITION_FIELDS,
   type ConditionOp,
+} from "./workflow-labels";
+import {
+  createDefaultLeaf,
   type EditableCondition,
   type EditableLeafCondition,
 } from "./workflow-types";
@@ -151,7 +155,7 @@ function LeafRuleRow({
   const fieldItems = [
     ...STANDARD_CONDITION_FIELDS.map((field) => ({
       value: field,
-      label: t(`support-ops.workflows.conditions.fields.${field}`),
+      label: t(STANDARD_CONDITION_FIELD_KEYS[field]),
     })),
     {
       value: CUSTOM_ATTR_SENTINEL,
@@ -160,7 +164,7 @@ function LeafRuleRow({
   ];
   const opItems = CONDITION_OPS.map((op) => ({
     value: op,
-    label: t(`support-ops.workflows.conditions.ops.${op}`),
+    label: t(CONDITION_OP_KEYS[op]),
   }));
 
   return (

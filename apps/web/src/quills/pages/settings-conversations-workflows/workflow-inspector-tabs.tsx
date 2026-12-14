@@ -1,15 +1,16 @@
 import { History, PlayCircle, RotateCcw, Terminal } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PreviewWorkflowResponse } from "../../api/team/automation-workflows";
-import {
-  useListWorkflowRunEvents,
-  useListWorkflowRuns,
-  useListWorkflowVersions,
-  usePreviewWorkflow,
-  useRestoreWorkflowVersion,
-} from "../../hooks/team/use-automation-workflows";
+import { useListWorkflowRunEvents } from "../../hooks/team/use-list-workflow-run-events";
+import { useListWorkflowRuns } from "../../hooks/team/use-list-workflow-runs";
+import { useListWorkflowVersions } from "../../hooks/team/use-list-workflow-versions";
+import { usePreviewWorkflow } from "../../hooks/team/use-preview-workflow";
+import { useRestoreWorkflowVersion } from "../../hooks/team/use-restore-workflow-version";
 import { useTeamRuntime } from "../../team/runtime";
+import {
+  WORKFLOW_ACTION_TYPE_KEYS,
+  WORKFLOW_RUN_STATE_KEYS,
+} from "./workflow-labels";
 import {
   Badge,
   Button,
@@ -32,6 +33,31 @@ export interface WorkflowInspectorTabsProps {
   onVersionRestored: () => void;
 }
 
+function formatPreviewActionDetail(action: {
+  principalId?: string;
+  teamId?: string;
+  tagId?: string;
+  priority?: string;
+  seconds?: number;
+}) {
+  return (
+    action.principalId ??
+    action.teamId ??
+    action.tagId ??
+    action.priority ??
+    (action.seconds ? `${action.seconds}s` : "")
+  );
+}
+
+function resolveLabel(
+  keys: Record<string, string>,
+  value: string,
+  t: (key: string) => string,
+) {
+  const key = keys[value];
+  return key ? t(key) : value;
+}
+
 function PreviewTabPanel({
   workspaceId,
   workflowId,
@@ -40,24 +66,31 @@ function PreviewTabPanel({
   workflowId: string;
 }) {
   const { t } = useTranslation("quills");
+  const team = useTeamRuntime();
   const conversationInputId = useId();
   const [conversationId, setConversationId] = useState("");
-  const [result, setResult] = useState<PreviewWorkflowResponse | null>(null);
-  const previewMutation = usePreviewWorkflow();
+  const [submittedId, setSubmittedId] = useState("");
+  const previewQuery = usePreviewWorkflow(
+    {
+      param: { workspaceId, workflowId },
+      query: { conversationId: submittedId },
+    },
+    team.viewer,
+  );
+  const previewing = previewQuery.isFetching;
+  const result = previewQuery.data ?? null;
 
-  const runPreview = async () => {
-    const trimmed = conversationId.trim();
-    if (!trimmed) return;
-    try {
-      const response = await previewMutation.mutateAsync({
-        param: { workspaceId, workflowId },
-        query: { conversationId: trimmed },
-      });
-      setResult(response);
-    } catch {
-      setResult(null);
+  useEffect(() => {
+    if (previewQuery.isError) {
       toast.error(t("support-ops.workflows.inspector.previewFailed"));
     }
+  }, [previewQuery.isError, previewQuery.errorUpdatedAt, t]);
+
+  const runPreview = () => {
+    const trimmed = conversationId.trim();
+    if (!trimmed) return;
+    if (trimmed === submittedId) void previewQuery.refetch();
+    else setSubmittedId(trimmed);
   };
 
   return (
@@ -83,12 +116,12 @@ function PreviewTabPanel({
         <Button
           type="button"
           size="sm"
-          disabled={!conversationId.trim() || previewMutation.isPending}
-          loading={previewMutation.isPending}
+          disabled={!conversationId.trim() || previewing}
+          loading={previewing}
           onClick={() => void runPreview()}
         >
           <PlayCircle className="size-3.5" />
-          {previewMutation.isPending
+          {previewing
             ? t("support-ops.workflows.inspector.previewing")
             : t("support-ops.workflows.inspector.runPreview")}
         </Button>
@@ -97,7 +130,7 @@ function PreviewTabPanel({
         <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium">
-              {t("support-ops.workflows.inspector.previewResult")}:
+              {t("support-ops.workflows.inspector.previewResult")}
             </span>
             <StatusBadge
               tone={result.status === "completed" ? "success" : "warning"}
@@ -114,21 +147,14 @@ function PreviewTabPanel({
           ) : (
             <ul className="space-y-1">
               {result.actions.map((action) => {
-                const detail =
-                  action.principalId ??
-                  action.teamId ??
-                  action.tagId ??
-                  action.priority ??
-                  (action.seconds ? `${action.seconds}s` : "");
+                const detail = formatPreviewActionDetail(action);
                 return (
                   <li
                     key={`${action.type}:${detail}`}
                     className="flex items-center gap-2 text-xs"
                   >
                     <Badge variant="outline" size="sm">
-                      {t(`support-ops.workflows.actions.${action.type}`, {
-                        defaultValue: action.type,
-                      })}
+                      {resolveLabel(WORKFLOW_ACTION_TYPE_KEYS, action.type, t)}
                     </Badge>
                     <span className="font-mono text-muted-foreground">
                       {detail}
@@ -170,21 +196,19 @@ function VersionsTabPanel({
     }
   };
 
-  if (versionsQuery.isPending) {
+  if (versionsQuery.isPending)
     return (
       <div className="flex justify-center py-6">
         <Spinner />
       </div>
     );
-  }
   const versions = versionsQuery.data?.versions ?? [];
-  if (versions.length === 0) {
+  if (versions.length === 0)
     return (
       <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
         {t("support-ops.workflows.inspector.versionsEmpty")}
       </p>
     );
-  }
 
   return (
     <div className="divide-y rounded-xl border bg-card">
@@ -204,14 +228,14 @@ function VersionsTabPanel({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              {version.createdByName
-                ? t("support-ops.workflows.inspector.versionAuthor", {
-                    author: version.createdByName,
-                  })
-                : t(
-                    "support-ops.workflows.inspector.versionAuthorUnknown",
-                  )}{" "}
-              · {new Date(version.createdAt).toLocaleString()}
+              {t("support-ops.workflows.inspector.versionAuthorMeta", {
+                author: version.createdByName
+                  ? t("support-ops.workflows.inspector.versionAuthor", {
+                      author: version.createdByName,
+                    })
+                  : t("support-ops.workflows.inspector.versionAuthorUnknown"),
+                date: new Date(version.createdAt).toLocaleString(),
+              })}
             </p>
           </div>
           {canManage ? (
@@ -223,7 +247,9 @@ function VersionsTabPanel({
               onClick={() => void handleRestore(version.id)}
             >
               <RotateCcw className="size-3" />
-              {t("support-ops.workflows.inspector.restoreVersion")}
+              {restoreMutation.isPending
+                ? t("support-ops.workflows.inspector.restoringVersion")
+                : t("support-ops.workflows.inspector.restoreVersion")}
             </Button>
           ) : null}
         </div>
@@ -251,21 +277,19 @@ function RunsTabPanel({
     team.viewer,
   );
 
-  if (runsQuery.isPending) {
+  if (runsQuery.isPending)
     return (
       <div className="flex justify-center py-6">
         <Spinner />
       </div>
     );
-  }
   const runs = runsQuery.data?.runs ?? [];
-  if (runs.length === 0) {
+  if (runs.length === 0)
     return (
       <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
         {t("support-ops.workflows.inspector.runsEmpty")}
       </p>
     );
-  }
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -282,7 +306,7 @@ function RunsTabPanel({
           >
             <div className="min-w-0 space-y-0.5">
               <p className="truncate font-mono text-xs">{run.id}</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {new Date(run.startedAt).toLocaleString()}
               </p>
             </div>
@@ -295,9 +319,7 @@ function RunsTabPanel({
                     : "neutral"
               }
             >
-              {t(`support-ops.workflows.inspector.runStates.${run.state}`, {
-                defaultValue: run.state,
-              })}
+              {resolveLabel(WORKFLOW_RUN_STATE_KEYS, run.state, t)}
             </StatusBadge>
           </button>
         ))}
@@ -321,7 +343,7 @@ function RunsTabPanel({
             {(eventsQuery.data?.events ?? []).map((event) => (
               <li key={`${event.at}:${event.kind}`} className="text-xs">
                 <span className="font-mono font-medium">{event.kind}</span>
-                <span className="ml-2 text-[11px] text-muted-foreground">
+                <span className="ml-2 text-xs text-muted-foreground">
                   {new Date(event.at).toLocaleTimeString()}
                 </span>
               </li>

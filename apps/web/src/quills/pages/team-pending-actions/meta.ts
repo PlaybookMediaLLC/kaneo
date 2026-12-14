@@ -9,9 +9,7 @@ export const meta = {
   token: "none",
   operations: [
     "listQuillsAssistantPendingActions",
-    "getQuillsAssistantPendingAction",
     "approveQuillsAssistantAction",
-    "rejectQuillsAssistantAction",
     "decideQuillsAssistantAction",
   ],
   states: ["loading", "failed", "empty", "ready", "done"],

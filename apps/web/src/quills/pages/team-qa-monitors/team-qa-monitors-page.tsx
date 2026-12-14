@@ -56,10 +56,7 @@ export function TeamQaMonitorsPage({ workspaceId }: TeamQaMonitorsPageProps) {
               onReviewStatusChange={state.setReviewStatus}
               onChannelChange={state.setChannel}
               onRetry={() => void state.evaluationsQuery.refetch()}
-              onOpenGradeDialog={() => {
-                state.setGradeError(null);
-                state.setGradeOpen(true);
-              }}
+              onOpenGradeDialog={() => state.setGradeOpen(true)}
               onMarkReviewed={(id) => void state.handleReview(id, "reviewed")}
               onDismiss={(id) => void state.handleReview(id, "dismissed")}
               onAddToEval={(id) => void state.handleAddToEval(id)}
@@ -76,12 +73,10 @@ export function TeamQaMonitorsPage({ workspaceId }: TeamQaMonitorsPageProps) {
               onRetry={() => void state.scorecardsQuery.refetch()}
               onCreate={() => {
                 state.setEditingScorecard(null);
-                state.setScorecardError(null);
                 state.setScorecardDialogOpen(true);
               }}
               onEdit={(sc) => {
                 state.setEditingScorecard(sc);
-                state.setScorecardError(null);
                 state.setScorecardDialogOpen(true);
               }}
               onToggleEnabled={(sc, enabled) =>
@@ -95,16 +90,12 @@ export function TeamQaMonitorsPage({ workspaceId }: TeamQaMonitorsPageProps) {
       <QaGradeDialog
         open={state.gradeOpen}
         scorecards={state.scorecards}
-        saving={state.grading}
-        errorMessage={state.gradeError}
         onOpenChange={state.setGradeOpen}
         onSubmit={state.handleGradeSubmit}
       />
       <QaScorecardDialog
         open={state.scorecardDialogOpen}
         scorecard={state.editingScorecard}
-        saving={state.savingScorecard}
-        errorMessage={state.scorecardError}
         onOpenChange={state.setScorecardDialogOpen}
         onSubmit={state.handleSaveScorecard}
       />

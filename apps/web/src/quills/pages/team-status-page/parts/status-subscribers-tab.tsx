@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  exportStatusSubscribers,
-  type ExportStatusSubscribersResponse,
-} from "../../../api/team/export-status-subscribers";
+import { exportStatusSubscribers } from "../../../api/team/export-status-subscribers";
 import type { Viewer } from "../../../core/types";
 import { useAddStatusSubscriber } from "../../../hooks/team/use-add-status-subscriber";
 import { useCreateStatusTemplate } from "../../../hooks/team/use-create-status-template";
@@ -16,8 +13,8 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { toast, useDebouncedValue } from "../../../ui/upstream";
 import {
+  downloadSubscribersCsv,
   statusMutationErrorKey,
-  subscribersToCsv,
   type IncidentImpactValue,
 } from "../status-labels";
 import { StatusSubscribersCard } from "./status-subscribers-card";
@@ -25,43 +22,6 @@ import { StatusTemplatesCard } from "./status-templates-card";
 
 export interface StatusSubscribersTabProps {
   workspaceId: string;
-}
-
-function downloadSubscribersCsv(
-  rows: ExportStatusSubscribersResponse["subscribers"],
-) {
-  const blob = new Blob([subscribersToCsv(rows)], {
-    type: "text/csv;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "status-subscribers.csv";
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function useSubscriberExport(workspaceId: string) {
-  const { t } = useTranslation("quills");
-  const [exporting, setExporting] = useState(false);
-
-  const exportCsv = async () => {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const data = await exportStatusSubscribers({ param: { workspaceId } });
-      downloadSubscribersCsv(data.subscribers);
-      toast.success(t("content-admin.status.subscribers.exportedToast"));
-    } catch (err) {
-      toast.error(
-        t(statusMutationErrorKey(err, "content-admin.common.actionFailed")),
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  return { exportBusy: exporting, exportCsv };
 }
 
 async function runToastTask(
@@ -108,31 +68,50 @@ function useTemplateActions(workspaceId: string, viewer: Viewer) {
   };
 }
 
+async function runExportCsv(workspaceId: string, t: (key: string) => string) {
+  await runToastTask(
+    async () => {
+      const data = await exportStatusSubscribers({ param: { workspaceId } });
+      downloadSubscribersCsv(data.subscribers);
+    },
+    t,
+    "content-admin.common.actionFailed",
+    "content-admin.status.subscribers.exportedToast",
+  );
+}
+
 function useSubscriberActions(workspaceId: string, viewer: Viewer) {
   const { t } = useTranslation("quills");
+  const [exportBusy, setExportBusy] = useState(false);
   const addSub = useAddStatusSubscriber(viewer);
   const importSubs = useImportStatusSubscribers(viewer);
   const removeSub = useRemoveStatusSubscriber(viewer);
-  const { exportBusy, exportCsv } = useSubscriberExport(workspaceId);
+  const param = { workspaceId };
 
-  const bulkImport = async (emails: string[]) => {
+  const exportCsv = async () => {
+    if (exportBusy) return;
+    setExportBusy(true);
     try {
-      const res = await importSubs.mutateAsync({
-        param: { workspaceId },
-        json: { emails },
-      });
-      toast.success(
-        t("content-admin.status.subscribers.importedToast", {
-          imported: res.imported,
-          skipped: res.skipped,
-        }),
-      );
-    } catch (err) {
-      toast.error(
-        t(statusMutationErrorKey(err, "content-admin.common.saveFailed")),
-      );
+      await runExportCsv(workspaceId, t);
+    } finally {
+      setExportBusy(false);
     }
   };
+
+  const bulkImport = (emails: string[]) =>
+    runToastTask(
+      async () => {
+        const res = await importSubs.mutateAsync({ param, json: { emails } });
+        toast.success(
+          t("content-admin.status.subscribers.importedToast", {
+            imported: res.imported,
+            skipped: res.skipped,
+          }),
+        );
+      },
+      t,
+      "content-admin.common.saveFailed",
+    );
 
   return {
     addBusy: addSub.isPending,
@@ -140,7 +119,7 @@ function useSubscriberActions(workspaceId: string, viewer: Viewer) {
     exportBusy,
     addSubscriber: (email: string) =>
       runToastTask(
-        () => addSub.mutateAsync({ param: { workspaceId }, json: { email } }),
+        () => addSub.mutateAsync({ param, json: { email } }),
         t,
         "content-admin.common.saveFailed",
         "content-admin.status.subscribers.addedToast",

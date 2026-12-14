@@ -1,23 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  ConnectorToolItem,
-  ConnectorToolPolicy,
-  GetConnectorResponse,
-} from "../../../api/team/connectors";
 import {
-  Badge,
   Button,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsCard,
   SettingsRow,
   SettingsSection,
 } from "../../../ui/upstream";
+import type {
+  ConnectorToolPolicy,
+  GetConnectorResponse,
+  ToolPoliciesPayload,
+} from "../connector.type";
+import { ConnectorToolPolicyRow } from "./connector-tool-policy-row";
+import { PolicySelect } from "./policy-select";
 
 const POLICIES: readonly ConnectorToolPolicy[] = [
   "always",
@@ -25,114 +20,17 @@ const POLICIES: readonly ConnectorToolPolicy[] = [
   "never",
 ];
 
-function PolicySelect({
-  value,
-  options,
-  disabled,
-  ariaLabel,
-  className,
-  onChange,
-}: {
-  value: string;
-  options: { value: string; label: string }[];
-  disabled: boolean;
-  ariaLabel?: string;
-  className?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select
-      items={options}
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => {
-        if (next) onChange(next);
-      }}
-    >
-      <SelectTrigger size="sm" className={className} aria-label={ariaLabel}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
-
-function ConnectorToolPolicyRow({
-  tool,
-  defaultPolicy,
-  override,
-  disabled,
-  onSelect,
-}: {
-  tool: ConnectorToolItem;
-  defaultPolicy: ConnectorToolPolicy;
-  override: ConnectorToolPolicy | undefined;
-  disabled: boolean;
-  onSelect: (policy: ConnectorToolPolicy | null) => void;
-}) {
-  const { t } = useTranslation("quills");
-  const options = [
-    {
-      value: "default",
-      label: t("ai-studio.connectors.overrideDefault", {
-        policy: t(`ai-studio.connectors.policies.${defaultPolicy}`),
-      }),
-    },
-    ...POLICIES.map((policy) => ({
-      value: policy,
-      label: t(`ai-studio.connectors.policies.${policy}`),
-    })),
-  ];
-
-  return (
-    <SettingsRow
-      title={tool.title ?? tool.name}
-      description={tool.description ?? tool.name}
-      badge={
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline">
-            {tool.group === "read"
-              ? t("ai-studio.common.read")
-              : t("ai-studio.common.write")}
-          </Badge>
-          {tool.destructive ? (
-            <Badge variant="destructive">
-              {t("ai-studio.connectors.destructiveBadge")}
-            </Badge>
-          ) : null}
-        </div>
-      }
-    >
-      <PolicySelect
-        value={override ?? "default"}
-        options={options}
-        disabled={disabled}
-        ariaLabel={tool.title ?? tool.name}
-        className="w-52"
-        onChange={(value) =>
-          onSelect(value === "default" ? null : (value as ConnectorToolPolicy))
-        }
-      />
-    </SettingsRow>
-  );
-}
+const POLICY_LABEL_KEY: Record<ConnectorToolPolicy, string> = {
+  always: "ai-studio.connectors.policies.always",
+  approval: "ai-studio.connectors.policies.approval",
+  never: "ai-studio.connectors.policies.never",
+};
 
 export interface ConnectorPolicyInspectorProps {
   connector: GetConnectorResponse;
   canManage: boolean;
   saving: boolean;
-  onSavePolicies: (policies: {
-    groupDefaults: { read: ConnectorToolPolicy; write: ConnectorToolPolicy };
-    tools: Array<{ name: string; policy: ConnectorToolPolicy }>;
-  }) => Promise<void>;
+  onSavePolicies: (policies: ToolPoliciesPayload) => Promise<void>;
 }
 
 export function ConnectorPolicyInspector({
@@ -168,7 +66,7 @@ export function ConnectorPolicyInspector({
 
   const policyOptions = POLICIES.map((value) => ({
     value,
-    label: t(`ai-studio.connectors.policies.${value}`),
+    label: t(POLICY_LABEL_KEY[value]),
   }));
 
   const setToolOverride = (
@@ -214,6 +112,7 @@ export function ConnectorPolicyInspector({
             value={readDefault}
             options={policyOptions}
             disabled={!canManage || saving}
+            ariaLabel={t("ai-studio.connectors.readDefault")}
             className="w-44"
             onChange={(value) => setReadDefault(value as ConnectorToolPolicy)}
           />
@@ -223,6 +122,7 @@ export function ConnectorPolicyInspector({
             value={writeDefault}
             options={policyOptions}
             disabled={!canManage || saving}
+            ariaLabel={t("ai-studio.connectors.writeDefault")}
             className="w-44"
             onChange={(value) => setWriteDefault(value as ConnectorToolPolicy)}
           />

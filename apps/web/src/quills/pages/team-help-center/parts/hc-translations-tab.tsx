@@ -12,16 +12,9 @@ import { useSetHelpCenterArticleTranslationStatus } from "../../../hooks/team/us
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { EmptyState } from "../../../ui/empty-state";
-import {
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  toast,
-} from "../../../ui/upstream";
+import { toast } from "../../../ui/upstream";
 import { HcTranslationEditor } from "./hc-translation-editor";
+import { HcTranslationPickers } from "./hc-translation-pickers";
 
 export interface HcTranslationsTabProps {
   workspaceId: string;
@@ -51,70 +44,6 @@ function errorKey(
 
 type TranslationLocale =
   SaveHelpCenterArticleTranslationRequest["json"]["locale"];
-
-function TranslationPickers({
-  articleItems,
-  localeItems,
-  activeArticleId,
-  activeLocale,
-  onArticleChange,
-  onLocaleChange,
-}: {
-  articleItems: Array<{ value: string; label: string }>;
-  localeItems: Array<{ value: string; label: string }>;
-  activeArticleId: string;
-  activeLocale: string;
-  onArticleChange: (value: string) => void;
-  onLocaleChange: (value: string) => void;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1">
-        <Label htmlFor="hc-tr-article">
-          {t("content-admin.hc.translations.selectArticle")}
-        </Label>
-        <Select
-          items={articleItems}
-          value={activeArticleId}
-          onValueChange={(v) => onArticleChange(v ?? "")}
-        >
-          <SelectTrigger id="hc-tr-article">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {articleItems.map((a) => (
-              <SelectItem key={a.value} value={a.value}>
-                {a.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="hc-tr-locale">
-          {t("content-admin.hc.translations.selectLocale")}
-        </Label>
-        <Select
-          items={localeItems}
-          value={activeLocale}
-          onValueChange={(v) => onLocaleChange(v ?? "")}
-        >
-          <SelectTrigger id="hc-tr-locale">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {localeItems.map((l) => (
-              <SelectItem key={l.value} value={l.value}>
-                {l.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-  );
-}
 
 async function runTranslationTask(
   task: () => Promise<unknown>,
@@ -228,7 +157,7 @@ export function HcTranslationsTab({ workspaceId }: HcTranslationsTabProps) {
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <TranslationPickers
+          <HcTranslationPickers
             articleItems={articleList.map((a) => ({
               value: a.id,
               label: a.title,

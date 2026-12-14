@@ -1,6 +1,6 @@
 import { FlaskConical } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { EvalRunItem } from "../../../api/team/eval-runs";
+import type { EvalRunItem } from "../eval-run.type";
 import {
   Badge,
   SettingsCard,
@@ -10,6 +10,13 @@ import {
   StatusBadge,
   cn,
 } from "../../../ui/upstream";
+
+const CHANNEL_KEY: Record<string, string> = {
+  all: "ai-studio.evals.channels.all",
+  messenger: "ai-studio.evals.channels.messenger",
+  email: "ai-studio.evals.channels.email",
+  widget: "ai-studio.evals.channels.widget",
+};
 
 export interface EvalHistoryListProps {
   runs: EvalRunItem[];
@@ -71,9 +78,9 @@ export function EvalHistoryList({
                           : t("ai-studio.evals.failed")}
                       </StatusBadge>
                       <Badge variant="outline">
-                        {t(`ai-studio.evals.channels.${run.channel}`, {
-                          defaultValue: run.channel,
-                        })}
+                        {CHANNEL_KEY[run.channel]
+                          ? t(CHANNEL_KEY[run.channel])
+                          : run.channel}
                       </Badge>
                     </div>
                   }

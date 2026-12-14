@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PendingActionStatus } from "../../api/team/pending-actions";
 import type { PortalProblem } from "../../core/types";
-import {
-  useApprovePendingAction,
-  useDecidePendingAction,
-  useListPendingActions,
-} from "../../hooks/team/use-pending-actions";
+import { useApproveAssistantAction } from "../../hooks/team/use-approve-assistant-action";
+import { useDecideAssistantAction } from "../../hooks/team/use-decide-assistant-action";
+import { useListAssistantPendingActions } from "../../hooks/team/use-list-assistant-pending-actions";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { EmptyState } from "../../ui/empty-state";
@@ -14,6 +11,7 @@ import { ListHeader } from "../../ui/inbox/list-header";
 import { PageFrame } from "../../ui/page-frame";
 import { MenuRadioGroup, MenuRadioItem, toast } from "../../ui/upstream";
 import { PendingActionCard } from "./parts/pending-action-card";
+import type { PendingActionStatus } from "./pending-action.type";
 
 export interface TeamPendingActionsPageProps {
   workspaceId: string;
@@ -22,6 +20,17 @@ export interface TeamPendingActionsPageProps {
 }
 
 type StatusFilter = "all" | PendingActionStatus;
+
+const STATUS_FILTER_KEY: Record<StatusFilter, string> = {
+  all: "ai-studio.pendingActions.statuses.all",
+  proposed: "ai-studio.pendingActions.statuses.proposed",
+  approved: "ai-studio.pendingActions.statuses.approved",
+  executed: "ai-studio.pendingActions.statuses.executed",
+  rejected: "ai-studio.pendingActions.statuses.rejected",
+  expired: "ai-studio.pendingActions.statuses.expired",
+  failed: "ai-studio.pendingActions.statuses.failed",
+};
+
 const STATUS_FILTERS: readonly StatusFilter[] = [
   "proposed",
   "all",
@@ -41,15 +50,15 @@ export function TeamPendingActionsPage({
   const [status, setStatus] = useState<StatusFilter>("proposed");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const listQuery = useListPendingActions(
+  const listQuery = useListAssistantPendingActions(
     {
       param: { workspaceId },
       query: status === "all" ? {} : { status },
     },
     team.viewer,
   );
-  const approveAction = useApprovePendingAction(team.viewer);
-  const decideAction = useDecidePendingAction(team.viewer);
+  const approveAction = useApproveAssistantAction(team.viewer);
+  const decideAction = useDecideAssistantAction(team.viewer);
 
   const reportError = (error: unknown) => {
     const kind = (error as Partial<PortalProblem> | null)?.kind;
@@ -99,12 +108,13 @@ export function TeamPendingActionsPage({
         title={t("ai-studio.pendingActions.title")}
         filters={
           <MenuRadioGroup
+            aria-label={t("ai-studio.pendingActions.filterLabel")}
             value={status}
             onValueChange={(value) => setStatus(value as StatusFilter)}
           >
             {STATUS_FILTERS.map((item) => (
               <MenuRadioItem key={item} value={item}>
-                {t(`ai-studio.pendingActions.statuses.${item}`)}
+                {t(STATUS_FILTER_KEY[item])}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>

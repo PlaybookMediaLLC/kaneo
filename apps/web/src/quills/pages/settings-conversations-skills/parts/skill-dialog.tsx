@@ -1,37 +1,43 @@
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { SkillItem } from "../../../api/team/skills";
+import { z } from "zod";
+import type { PortalProblem } from "../../../core/types";
+import { PortalForm } from "../../../ui/portal-form";
 import {
   Button,
   Dialog,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "../../../ui/upstream";
-import type { SelectableToolOption } from "../use-available-tools";
+import type {
+  SelectableToolOption,
+  SkillFormValues,
+  SkillItem,
+} from "../skill.type";
 import { SkillFormFields } from "./skill-form-fields";
 
-export interface SkillFormValues {
-  name: string;
-  whenToUse: string;
-  instructions: string;
-  assignments: { agent: boolean; copilot: boolean };
-  allowedTools: string[];
-  enabled: boolean;
-}
+const skillFormSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  whenToUse: z.string().trim().min(1).max(240),
+  instructions: z.string().trim().min(1).max(8000),
+  assignments: z.object({
+    agent: z.boolean(),
+    copilot: z.boolean(),
+  }),
+  allowedTools: z.array(z.string()),
+  enabled: z.boolean(),
+});
 
 export interface SkillDialogProps {
   open: boolean;
   skill: SkillItem | null;
   builtinTools: SelectableToolOption[];
   connectorTools: SelectableToolOption[];
-  saving: boolean;
-  errorMessage: string | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: SkillFormValues) => Promise<void>;
+  onSubmit: (values: SkillFormValues) => Promise<PortalProblem | void>;
 }
 
 function initialValues(skill: SkillItem | null): SkillFormValues {
@@ -60,37 +66,11 @@ export function SkillDialog({
   skill,
   builtinTools,
   connectorTools,
-  saving,
-  errorMessage,
   onOpenChange,
   onSubmit,
 }: SkillDialogProps) {
   const { t } = useTranslation("quills");
   const id = useId();
-  const [values, setValues] = useState<SkillFormValues>(() =>
-    initialValues(skill),
-  );
-
-  useEffect(() => {
-    if (open) setValues(initialValues(skill));
-  }, [open, skill]);
-
-  const canSubmit =
-    values.name.trim().length > 0 &&
-    values.whenToUse.trim().length > 0 &&
-    values.instructions.trim().length > 0 &&
-    !saving;
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) return;
-    void onSubmit({
-      ...values,
-      name: values.name.trim(),
-      whenToUse: values.whenToUse.trim(),
-      instructions: values.instructions.trim(),
-    });
-  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -105,38 +85,68 @@ export function SkillDialog({
             {t("ai-studio.skills.formDescription")}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <DialogPanel className="space-y-4">
-            {errorMessage ? (
-              <p role="alert" className="text-sm text-destructive">
-                {errorMessage}
-              </p>
-            ) : null}
-            <SkillFormFields
-              id={id}
-              values={values}
-              builtinTools={builtinTools}
-              connectorTools={connectorTools}
-              onChange={setValues}
-            />
-          </DialogPanel>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
+        <DialogPanel>
+          {open ? (
+            <PortalForm<SkillFormValues>
+              key={skill?.id ?? "new"}
+              schema={skillFormSchema}
+              defaultValues={initialValues(skill)}
+              submitKey="ai-studio.common.save"
+              className="max-w-none py-0"
+              onSubmit={(values) =>
+                onSubmit({
+                  ...values,
+                  name: values.name.trim(),
+                  whenToUse: values.whenToUse.trim(),
+                  instructions: values.instructions.trim(),
+                })
+              }
+              footer={(form) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={form.formState.isSubmitting}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t("ai-studio.common.cancel")}
+                </Button>
+              )}
             >
-              {t("ai-studio.common.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={!canSubmit}>
-              {saving
-                ? t("ai-studio.common.saving")
-                : t("ai-studio.common.save")}
-            </Button>
-          </DialogFooter>
-        </form>
+              {(form) => (
+                <SkillFormFields
+                  id={id}
+                  values={form.watch()}
+                  errors={{
+                    name: form.formState.errors.name?.message,
+                    whenToUse: form.formState.errors.whenToUse?.message,
+                    instructions: form.formState.errors.instructions?.message,
+                  }}
+                  builtinTools={builtinTools}
+                  connectorTools={connectorTools}
+                  onChange={(next) => {
+                    form.setValue("name", next.name, { shouldDirty: true });
+                    form.setValue("whenToUse", next.whenToUse, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("instructions", next.instructions, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("assignments", next.assignments, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("allowedTools", next.allowedTools, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("enabled", next.enabled, {
+                      shouldDirty: true,
+                    });
+                  }}
+                />
+              )}
+            </PortalForm>
+          ) : null}
+        </DialogPanel>
       </DialogPopup>
     </Dialog>
   );

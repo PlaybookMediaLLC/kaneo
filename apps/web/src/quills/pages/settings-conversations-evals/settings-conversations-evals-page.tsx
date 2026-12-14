@@ -1,7 +1,8 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useListEvalRuns, useRunEval } from "../../hooks/team/use-eval-runs";
+import { useListAssistantEvalRuns } from "../../hooks/team/use-list-assistant-eval-runs";
+import { useRunAssistantEval } from "../../hooks/team/use-run-assistant-eval";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
@@ -17,6 +18,7 @@ import {
   SettingsSection,
   toast,
 } from "../../ui/upstream";
+import type { EvalChannel } from "./eval-run.type";
 import { EvalCasesTable } from "./parts/eval-cases-table";
 import { EvalHistoryList } from "./parts/eval-history-list";
 import { EvalScoreCards } from "./parts/eval-score-cards";
@@ -28,7 +30,13 @@ export interface SettingsConversationsEvalsPageProps {
   search: Record<string, unknown>;
 }
 
-type EvalChannel = "all" | "messenger" | "email" | "widget";
+const CHANNEL_KEY: Record<EvalChannel, string> = {
+  all: "ai-studio.evals.channels.all",
+  messenger: "ai-studio.evals.channels.messenger",
+  email: "ai-studio.evals.channels.email",
+  widget: "ai-studio.evals.channels.widget",
+};
+
 const CHANNELS: readonly EvalChannel[] = [
   "all",
   "messenger",
@@ -45,8 +53,11 @@ export function SettingsConversationsEvalsPage({
   const [channel, setChannel] = useState<EvalChannel>("all");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
-  const runsQuery = useListEvalRuns({ param: { workspaceId } }, team.viewer);
-  const runEval = useRunEval(team.viewer);
+  const runsQuery = useListAssistantEvalRuns(
+    { param: { workspaceId } },
+    team.viewer,
+  );
+  const runEval = useRunAssistantEval(team.viewer);
 
   const runs = runsQuery.data?.items ?? [];
   const latest = runs[0] ?? null;
@@ -55,7 +66,7 @@ export function SettingsConversationsEvalsPage({
 
   const channelOptions = CHANNELS.map((value) => ({
     value,
-    label: t(`ai-studio.evals.channels.${value}`),
+    label: t(CHANNEL_KEY[value]),
   }));
 
   const handleRun = async () => {

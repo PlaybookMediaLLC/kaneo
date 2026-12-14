@@ -2,17 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ASSISTANT_CHANNELS,
-  type AssistantChannel,
-  type AssistantChannelConfig,
-} from "../../../api/team/assistant-channels";
 import type { PortalProblem } from "../../../core/types";
-import {
-  useListAssistantChannels,
-  useUpdateAssistantChannelMode,
-} from "../../../hooks/team/use-assistant-channels";
-import { useListEvalRuns } from "../../../hooks/team/use-eval-runs";
+import { useGetAssistantChannels } from "../../../hooks/team/use-get-assistant-channels";
+import { useListAssistantEvalRuns } from "../../../hooks/team/use-list-assistant-eval-runs";
+import { useUpdateAssistantChannelMode } from "../../../hooks/team/use-update-assistant-channel-mode";
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
 import { TeamStateView } from "../../../team/team-state-view";
@@ -25,6 +18,11 @@ import {
   SettingsSection,
   toast,
 } from "../../../ui/upstream";
+import { mergeAssistantChannels } from "../guardrails-channels";
+import type {
+  AssistantChannel,
+  AssistantChannelConfig,
+} from "../guardrails.type";
 import { ChannelRow } from "./channel-row";
 
 export interface ChannelRolloutSectionProps {
@@ -37,11 +35,14 @@ export function ChannelRolloutSection({
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const canManage = team.permissions.manageSettings;
-  const channelsQuery = useListAssistantChannels(
+  const channelsQuery = useGetAssistantChannels(
     { param: { workspaceId } },
     team.viewer,
   );
-  const evalsQuery = useListEvalRuns({ param: { workspaceId } }, team.viewer);
+  const evalsQuery = useListAssistantEvalRuns(
+    { param: { workspaceId } },
+    team.viewer,
+  );
   const updateChannel = useUpdateAssistantChannelMode(team.viewer);
   const [savingChannel, setSavingChannel] = useState<AssistantChannel | null>(
     null,
@@ -50,17 +51,7 @@ export function ChannelRolloutSection({
 
   const latestEval = evalsQuery.data?.items[0] ?? null;
   const evalPassed = Boolean(latestEval?.passed);
-  const byChannel = new Map(
-    (channelsQuery.data?.channels ?? []).map((item) => [item.channel, item]),
-  );
-  const channels: AssistantChannelConfig[] = ASSISTANT_CHANNELS.map(
-    (channel) =>
-      byChannel.get(channel) ?? {
-        channel,
-        mode: "off",
-        confidenceThreshold: 0.75,
-      },
-  );
+  const channels = mergeAssistantChannels(channelsQuery.data?.channels ?? []);
 
   const handleSave = async (next: AssistantChannelConfig) => {
     setSavingChannel(next.channel);
@@ -89,56 +80,60 @@ export function ChannelRolloutSection({
       title={t("ai-studio.guardrails.channels.title")}
       description={t("ai-studio.guardrails.channels.description")}
     >
-      <Alert variant={!evalPassed || gateBlockedError ? "warning" : "success"}>
-        {evalPassed && !gateBlockedError ? (
-          <ShieldCheck aria-hidden="true" className="size-4" />
-        ) : (
-          <ShieldAlert aria-hidden="true" className="size-4" />
-        )}
-        <AlertTitle>
-          {evalPassed && !gateBlockedError
-            ? t("ai-studio.guardrails.channels.evalGateUnlocked")
-            : t("ai-studio.guardrails.channels.evalGateBlocked")}
-        </AlertTitle>
-        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {gateBlockedError
-              ? t("ai-studio.guardrails.channels.autoBlockedError")
-              : evalPassed
-                ? t("ai-studio.guardrails.channels.evalGateUnlockedDetail")
-                : t("ai-studio.guardrails.channels.evalGateBlockedDetail")}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            render={
-              <Link
-                to={teamHref(workspaceId, "/settings/conversations/evals")}
-              />
-            }
-          >
-            {t("ai-studio.guardrails.channels.openEvals")}
-          </Button>
-        </AlertDescription>
-      </Alert>
-
       <TeamStateView
         loading={channelsQuery.isPending}
         problem={channelsQuery.error}
         onRetry={() => void channelsQuery.refetch()}
       >
-        <SettingsCard>
-          {channels.map((config) => (
-            <ChannelRow
-              key={config.channel}
-              config={config}
-              canManage={canManage}
-              evalPassed={evalPassed}
-              saving={savingChannel === config.channel}
-              onSave={handleSave}
-            />
-          ))}
-        </SettingsCard>
+        <div className="space-y-4">
+          <Alert
+            variant={!evalPassed || gateBlockedError ? "warning" : "success"}
+            role={gateBlockedError ? "alert" : "status"}
+          >
+            {evalPassed && !gateBlockedError ? (
+              <ShieldCheck aria-hidden="true" className="size-4" />
+            ) : (
+              <ShieldAlert aria-hidden="true" className="size-4" />
+            )}
+            <AlertTitle>
+              {evalPassed && !gateBlockedError
+                ? t("ai-studio.guardrails.channels.evalGateUnlocked")
+                : t("ai-studio.guardrails.channels.evalGateBlocked")}
+            </AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {gateBlockedError
+                  ? t("ai-studio.guardrails.channels.autoBlockedError")
+                  : evalPassed
+                    ? t("ai-studio.guardrails.channels.evalGateUnlockedDetail")
+                    : t("ai-studio.guardrails.channels.evalGateBlockedDetail")}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                render={
+                  <Link
+                    to={teamHref(workspaceId, "/settings/conversations/evals")}
+                  />
+                }
+              >
+                {t("ai-studio.guardrails.channels.openEvals")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+          <SettingsCard>
+            {channels.map((config) => (
+              <ChannelRow
+                key={config.channel}
+                config={config}
+                canManage={canManage}
+                evalPassed={evalPassed}
+                saving={savingChannel === config.channel}
+                onSave={handleSave}
+              />
+            ))}
+          </SettingsCard>
+        </div>
       </TeamStateView>
     </SettingsSection>
   );

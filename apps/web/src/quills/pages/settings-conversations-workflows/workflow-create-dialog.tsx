@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { WorkflowTriggerType } from "../../api/team/automation-workflows";
+import type { WorkflowTriggerType } from "./workflow-api-types";
 import { PortalSelectContent } from "../../ui/portal-select-content";
 import {
   Button,
@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../ui/upstream";
-import { WORKFLOW_TRIGGERS } from "./workflow-types";
+import { WORKFLOW_TRIGGER_KEYS, WORKFLOW_TRIGGERS } from "./workflow-labels";
 
 export interface WorkflowCreateDialogProps {
   open: boolean;
@@ -51,7 +51,7 @@ export function WorkflowCreateDialog({
 
   const triggerItems = WORKFLOW_TRIGGERS.map((trigger) => ({
     value: trigger,
-    label: t(`support-ops.workflows.triggers.${trigger}`),
+    label: t(WORKFLOW_TRIGGER_KEYS[trigger]),
   }));
 
   const handleCreate = async () => {
@@ -96,9 +96,7 @@ export function WorkflowCreateDialog({
               >
                 <SelectValue>
                   {(current: WorkflowTriggerType | null) =>
-                    current
-                      ? t(`support-ops.workflows.triggers.${current}`)
-                      : ""
+                    current ? t(WORKFLOW_TRIGGER_KEYS[current]) : ""
                   }
                 </SelectValue>
               </SelectTrigger>

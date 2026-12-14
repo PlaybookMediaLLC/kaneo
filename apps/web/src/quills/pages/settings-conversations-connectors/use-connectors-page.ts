@@ -1,27 +1,20 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  ConnectorSummaryItem,
-  ConnectorToolPolicy,
-  GetConnectorResponse,
-} from "../../api/team/connectors";
 import type { PortalProblem, Viewer } from "../../core/types";
-import {
-  useCreateConnector,
-  useDeleteConnector,
-  useGetConnector,
-  useListConnectors,
-  useRefreshConnector,
-  useStartConnectorOAuth,
-  useUpdateConnector,
-} from "../../hooks/team/use-connectors";
+import { useCreateConnector } from "../../hooks/team/use-create-connector";
+import { useDeleteConnector } from "../../hooks/team/use-delete-connector";
+import { useGetConnector } from "../../hooks/team/use-get-connector";
+import { useListConnectors } from "../../hooks/team/use-list-connectors";
+import { useRefreshConnector } from "../../hooks/team/use-refresh-connector";
+import { useStartConnectorOAuth } from "../../hooks/team/use-start-connector-oauth";
+import { useUpdateConnector } from "../../hooks/team/use-update-connector";
 import { toast } from "../../ui/upstream";
-import type { ConnectorFormValues } from "./parts/connector-form-fields";
-
-type ToolPoliciesPayload = {
-  groupDefaults: { read: ConnectorToolPolicy; write: ConnectorToolPolicy };
-  tools: Array<{ name: string; policy: ConnectorToolPolicy }>;
-};
+import type {
+  ConnectorFormValues,
+  ConnectorSummaryItem,
+  GetConnectorResponse,
+  ToolPoliciesPayload,
+} from "./connector.type";
 
 const problemDetail = (error: unknown, fallback: string) =>
   (error as Partial<PortalProblem> | null)?.detail || fallback;
@@ -140,17 +133,25 @@ function useConnectorDialogState(
 ) {
   const { t } = useTranslation("quills");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ConnectorSummaryItem | null>(null);
 
-  const handleSave = async (values: ConnectorFormValues) => {
-    setFormError(null);
+  const handleSave = async (
+    values: ConnectorFormValues,
+  ): Promise<PortalProblem | void> => {
     try {
       const id = await mut.saveForm(editingConnector, values);
       onSaved(id);
       setDialogOpen(false);
     } catch (error) {
-      setFormError(problemDetail(error, t("ai-studio.common.saveFailed")));
+      const problem = error as Partial<PortalProblem> | null;
+      if (problem?.detail) {
+        return {
+          kind: "invalid",
+          issues: [{ path: "root", message: problem.detail }],
+        };
+      }
+      if (problem?.kind) return problem as PortalProblem;
+      return { kind: "failed" };
     }
   };
 
@@ -171,8 +172,6 @@ function useConnectorDialogState(
   return {
     dialogOpen,
     setDialogOpen,
-    formError,
-    setFormError,
     toDelete,
     setToDelete,
     handleSave,
@@ -206,7 +205,6 @@ export function useConnectorsPage(workspaceId: string, viewer: Viewer) {
 
   const openEditor = (connectorId: string | null) => {
     setEditingId(connectorId);
-    dlg.setFormError(null);
     dlg.setDialogOpen(true);
   };
 
@@ -218,7 +216,6 @@ export function useConnectorsPage(workspaceId: string, viewer: Viewer) {
     setSelectedId,
     dialogOpen: dlg.dialogOpen,
     setDialogOpen: dlg.setDialogOpen,
-    formError: dlg.formError,
     toDelete: dlg.toDelete,
     setToDelete: dlg.setToDelete,
     refreshingId: side.refreshingId,

@@ -1,22 +1,15 @@
 {
 	"common": {
-		"actions": "Actions",
-		"add": "Add",
 		"cancel": "Cancel",
-		"close": "Close",
 		"create": "Create",
 		"delete": "Delete",
 		"deleting": "Deleting...",
 		"edit": "Edit",
-		"noResults": "No matching items",
-		"none": "None",
 		"readOnlyNote": "You need settings permission to change these settings.",
 		"remove": "Remove",
 		"save": "Save",
 		"saving": "Saving...",
-		"search": "Search",
-		"selectPlaceholder": "Select...",
-		"status": "Status"
+		"selectPlaceholder": "Select..."
 	},
 	"macros": {
 		"title": "Macros",
@@ -36,8 +29,7 @@
 		"scopeLabel": "Where this macro appears",
 		"bodyLabel": "Reply text",
 		"bodyPlaceholder": "Hi {firstName}, here is how to get started...",
-		"bodyHint": "Click a variable chip to insert it at the cursor.",
-		"variablesLabel": "Insert variable",
+		"variablesLabel": "Insert variable:",
 		"actionsTitle": "Actions",
 		"actionsDescription": "Run up to 20 actions in order when a teammate applies this macro.",
 		"addAction": "Add action",
@@ -128,8 +120,8 @@
 		"createDescription": "Set at least one target. Targets can be adjusted later, but cannot be cleared once set.",
 		"editDescription": "Changes apply to future conversations and tickets assigned this policy.",
 		"tabs": {
-			"active": "Active",
-			"archived": "Archived"
+			"active": "Active ({{count}})",
+			"archived": "Archived ({{count}})"
 		},
 		"emptyActiveTitle": "No active SLA policies",
 		"emptyActiveDescription": "Create a policy to track first response, next response, close, and resolve times.",
@@ -154,6 +146,8 @@
 		},
 		"durationValueLabel": "Duration value",
 		"durationUnitLabel": "Duration unit",
+		"durationPlaceholder": "—",
+		"targetSummary": "{{label}}: {{duration}}",
 		"pausesHeading": "Clock pauses",
 		"pauseOnSnooze": "Pause while snoozed",
 		"pauseOnSnoozeHint": "Conversation SLA clocks pause while the conversation is snoozed.",
@@ -162,7 +156,6 @@
 		"officeHoursLabel": "Office hours schedule",
 		"officeHoursOptionNone": "24/7 (no schedule)",
 		"officeHoursOptionCustom": "Keep existing schedule ({{id}})",
-		"officeHoursSchedulePlaceholder": "Optional schedule ID (office_hours_...)",
 		"badges": {
 			"pauseSnooze": "Pauses on snooze",
 			"pausePending": "Pauses on pending",
@@ -198,7 +191,6 @@
 		"workflowNameLabel": "Workflow name",
 		"workflowNamePlaceholder": "e.g. Route billing inquiries",
 		"triggerLabel": "Trigger event",
-		"listTitle": "Workflows",
 		"listEmptyTitle": "No workflows yet",
 		"listEmptyDescription": "Create a workflow to automate conversation triage and routing.",
 		"selectPrompt": "Select a workflow from the list or create a new one to open the visual DAG editor.",
@@ -217,11 +209,11 @@
 		},
 		"effectiveness": {
 			"title": "Run effectiveness",
-			"window": "Last {{days}} days",
-			"started": "Started",
-			"completed": "Completed",
-			"interrupted": "Interrupted",
-			"noRuns": "No recorded runs in this window."
+			"started": "Started: {{count}}",
+			"completed": "Completed: {{count}}",
+			"interrupted": "Interrupted: {{count}}",
+			"daysShort": "{{days}}d",
+			"runRatio": "· {{completed}}/{{started}}"
 		},
 		"triggers": {
 			"conversation.status_changed": "Conversation status changed",
@@ -250,11 +242,11 @@
 			"nodeCount": "{{nodes}} steps · {{edges}} edges",
 			"noOutgoing": "End of path",
 			"selectNodeHint": "Select any step on the canvas to configure it and its outgoing connections.",
-			"stepIdLabel": "Step ID",
 			"deleteNode": "Delete step",
 			"connectionsTitle": "Outgoing connections",
 			"addConnection": "Connect to step",
 			"targetStepLabel": "Target step",
+			"targetStepOption": "{{id}} ({{type}})",
 			"branchPathLabel": "Branch path",
 			"removeEdge": "Remove edge",
 			"noConnections": "No outgoing connections — workflow ends after this step.",
@@ -263,9 +255,7 @@
 			"branchKeyLabel": "Path key",
 			"branchKeyPlaceholder": "e.g. billing",
 			"removeBranchPath": "Remove path",
-			"edgeLabelDefault": "next",
-			"unsavedChanges": "Unsaved changes",
-			"graphInvalid": "Fix graph issues before saving."
+			"unsavedChanges": "Unsaved changes"
 		},
 		"conditions": {
 			"modeLabel": "Condition structure",
@@ -322,7 +312,7 @@
 			"snooze": "Snooze conversation",
 			"close": "Close conversation",
 			"reopen": "Reopen conversation",
-			"snoozeDurationLabel": "Snooze duration",
+			"snoozeDurationLabel": "Snooze duration ({{unit}})",
 			"snoozeHint": "Minimum 1 minute (60s), maximum 90 days."
 		},
 		"inspector": {
@@ -334,7 +324,7 @@
 			"conversationIdPlaceholder": "conversation_01...",
 			"runPreview": "Run preview",
 			"previewing": "Running...",
-			"previewResult": "Walk status",
+			"previewResult": "Walk status:",
 			"previewCompleted": "Completed",
 			"previewHalted": "Halted",
 			"previewNoActions": "No actions would be applied to this conversation.",
@@ -345,6 +335,7 @@
 			"versionMeta": "{{nodes}} steps · {{edges}} edges",
 			"versionAuthor": "Saved by {{author}}",
 			"versionAuthorUnknown": "Saved by teammate",
+			"versionAuthorMeta": "{{author}} · {{date}}",
 			"runsEmpty": "No recorded runs yet.",
 			"runSelectHint": "Select a run to view its event timeline.",
 			"eventsTitle": "Event timeline",
@@ -359,7 +350,6 @@
 		"toast": {
 			"created": "Workflow draft created.",
 			"saved": "Workflow saved.",
-			"unchanged": "No changes to save.",
 			"published": "Workflow is now live.",
 			"paused": "Workflow paused.",
 			"deleted": "Workflow deleted.",

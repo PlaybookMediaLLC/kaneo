@@ -1,27 +1,60 @@
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { GetConnectorResponse } from "../../../api/team/connectors";
+import { z } from "zod";
+import type { PortalProblem } from "../../../core/types";
+import { PortalForm } from "../../../ui/portal-form";
 import {
   Button,
   Dialog,
-  DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "../../../ui/upstream";
-import {
-  ConnectorFormFields,
-  type ConnectorFormValues,
-} from "./connector-form-fields";
+import type {
+  ConnectorFormValues,
+  GetConnectorResponse,
+} from "../connector.type";
+import { ConnectorFormFields } from "./connector-form-fields";
+
+function makeConnectorSchema(isEditing: boolean) {
+  return z
+    .object({
+      name: z.string().trim().min(1).max(80),
+      url: z
+        .string()
+        .trim()
+        .refine((value) => value.startsWith("https://")),
+      authMode: z.enum(["none", "bearer", "oauth"]),
+      bearerToken: z.string(),
+      clearBearerToken: z.boolean(),
+      enabled: z.boolean(),
+      assignments: z.object({
+        agent: z.boolean(),
+        copilot: z.boolean(),
+      }),
+    })
+    .superRefine((data, ctx) => {
+      if (
+        !isEditing &&
+        data.authMode === "bearer" &&
+        data.bearerToken.trim().length === 0
+      ) {
+        ctx.addIssue({
+          code: "too_small",
+          minimum: 1,
+          origin: "string",
+          path: ["bearerToken"],
+        });
+      }
+    });
+}
 
 export interface ConnectorDialogProps {
   open: boolean;
   connector: GetConnectorResponse | null;
-  saving: boolean;
-  errorMessage: string | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: ConnectorFormValues) => Promise<void>;
+  onSubmit: (values: ConnectorFormValues) => Promise<PortalProblem | void>;
 }
 
 function initialValues(
@@ -52,41 +85,12 @@ function initialValues(
 export function ConnectorDialog({
   open,
   connector,
-  saving,
-  errorMessage,
   onOpenChange,
   onSubmit,
 }: ConnectorDialogProps) {
   const { t } = useTranslation("quills");
   const id = useId();
-  const [values, setValues] = useState<ConnectorFormValues>(() =>
-    initialValues(connector),
-  );
-
-  useEffect(() => {
-    if (open) setValues(initialValues(connector));
-  }, [open, connector]);
-
-  const needsToken =
-    !connector &&
-    values.authMode === "bearer" &&
-    values.bearerToken.trim().length === 0;
-  const canSubmit =
-    values.name.trim().length > 0 &&
-    values.url.trim().startsWith("https://") &&
-    !needsToken &&
-    !saving;
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) return;
-    void onSubmit({
-      ...values,
-      name: values.name.trim(),
-      url: values.url.trim(),
-      bearerToken: values.bearerToken.trim(),
-    });
-  };
+  const isEditing = Boolean(connector);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -98,38 +102,69 @@ export function ConnectorDialog({
               : t("ai-studio.connectors.createTitle")}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <DialogPanel className="space-y-4">
-            {errorMessage ? (
-              <p role="alert" className="text-sm text-destructive">
-                {errorMessage}
-              </p>
-            ) : null}
-            <ConnectorFormFields
-              id={id}
-              isEditing={Boolean(connector)}
-              hasSecret={Boolean(connector?.hasSecret)}
-              values={values}
-              onChange={setValues}
-            />
-          </DialogPanel>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
+        <DialogPanel>
+          {open ? (
+            <PortalForm<ConnectorFormValues>
+              key={connector?.id ?? "new"}
+              schema={makeConnectorSchema(isEditing)}
+              defaultValues={initialValues(connector)}
+              submitKey="ai-studio.common.save"
+              className="max-w-none py-0"
+              onSubmit={(values) =>
+                onSubmit({
+                  ...values,
+                  name: values.name.trim(),
+                  url: values.url.trim(),
+                  bearerToken: values.bearerToken.trim(),
+                })
+              }
+              footer={(form) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={form.formState.isSubmitting}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t("ai-studio.common.cancel")}
+                </Button>
+              )}
             >
-              {t("ai-studio.common.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={!canSubmit}>
-              {saving
-                ? t("ai-studio.common.saving")
-                : t("ai-studio.common.save")}
-            </Button>
-          </DialogFooter>
-        </form>
+              {(form) => (
+                <ConnectorFormFields
+                  id={id}
+                  isEditing={isEditing}
+                  hasSecret={Boolean(connector?.hasSecret)}
+                  errors={{
+                    name: form.formState.errors.name?.message,
+                    url: form.formState.errors.url?.message,
+                    bearerToken: form.formState.errors.bearerToken?.message,
+                  }}
+                  values={form.watch()}
+                  onChange={(next) => {
+                    form.setValue("name", next.name, { shouldDirty: true });
+                    form.setValue("url", next.url, { shouldDirty: true });
+                    form.setValue("authMode", next.authMode, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("bearerToken", next.bearerToken, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("clearBearerToken", next.clearBearerToken, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("enabled", next.enabled, {
+                      shouldDirty: true,
+                    });
+                    form.setValue("assignments", next.assignments, {
+                      shouldDirty: true,
+                    });
+                  }}
+                />
+              )}
+            </PortalForm>
+          ) : null}
+        </DialogPanel>
       </DialogPopup>
     </Dialog>
   );

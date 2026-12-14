@@ -1,15 +1,11 @@
 import { Trash2 } from "lucide-react";
 import { useConversationComposer } from "../use-conversation-composer";
-
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
-
 import { AttachmentPicker } from "../../../ui/attachment-picker";
 import { Composer } from "../../../ui/inbox/composer";
 import { EmojiMenu } from "../../../ui/inbox/emoji-menu";
-
 import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
-
 import type { Teammate } from "../../team-conversations/conversation-list";
 import { MacroPickerButton } from "../../settings-conversations-macros/macro-picker-button";
 import { ActionProblem } from "./action-problem";
@@ -31,34 +27,10 @@ export interface ConversationComposerProps {
 
 type Mode = "reply" | "note";
 export function ConversationComposer(props: ConversationComposerProps) {
-  const {
-    t,
-    team,
-    text,
-    changeText,
-    effectiveMode,
-    modes,
-    switchMode,
-    uploading,
-    sending,
-    input,
-    can,
-    send,
-    internalWarning,
-    pendingConfirm,
-    replyingTeammates,
-    performSend,
-    files,
-    setFiles,
-    uploaded,
-    insert,
-    uploadProblem,
-    emailDraft,
-    discardDraft,
-  } = useConversationComposer(props);
-
+  const c = useConversationComposer(props);
+  const busy = c.uploading || c.sending.isPending;
   const showEmailFields = Boolean(
-    props.isEmailChannel && effectiveMode === "reply" && can.reply,
+    props.isEmailChannel && c.effectiveMode === "reply" && c.can.reply,
   );
 
   return (
@@ -66,36 +38,36 @@ export function ConversationComposer(props: ConversationComposerProps) {
       {showEmailFields ? (
         <div className="mb-1.5 overflow-hidden rounded-lg border border-border bg-card">
           <RecipientChipInput
-            label={t("team-conversations.mailbox.to")}
-            values={emailDraft.to}
-            disabled={uploading || sending.isPending}
-            onChange={emailDraft.setTo}
+            label={c.t("team-conversations.mailbox.to")}
+            values={c.emailDraft.to}
+            disabled={busy}
+            onChange={c.emailDraft.setTo}
           />
           <RecipientChipInput
-            label={t("team-conversations.mailbox.cc")}
-            values={emailDraft.cc}
-            disabled={uploading || sending.isPending}
-            onChange={emailDraft.setCc}
+            label={c.t("team-conversations.mailbox.cc")}
+            values={c.emailDraft.cc}
+            disabled={busy}
+            onChange={c.emailDraft.setCc}
           />
           <RecipientChipInput
-            label={t("team-conversations.mailbox.bcc")}
-            values={emailDraft.bcc}
-            disabled={uploading || sending.isPending}
-            onChange={emailDraft.setBcc}
+            label={c.t("team-conversations.mailbox.bcc")}
+            values={c.emailDraft.bcc}
+            disabled={busy}
+            onChange={c.emailDraft.setBcc}
           />
         </div>
       ) : null}
       <Composer
         label={
-          effectiveMode === "reply"
-            ? t("team-conversations.replyTo", { name: props.customerName })
-            : t("team-conversations.noteLabel")
+          c.effectiveMode === "reply"
+            ? c.t("team-conversations.replyTo", { name: props.customerName })
+            : c.t("team-conversations.noteLabel")
         }
-        value={text}
-        onChange={changeText}
-        onSend={() => send()}
+        value={c.text}
+        onChange={c.changeText}
+        onSend={() => c.send()}
         onPaste={
-          team.permissions.create
+          c.team.permissions.create
             ? (event) => {
                 const items = event.clipboardData?.items;
                 if (!items) return;
@@ -118,9 +90,7 @@ export function ConversationComposer(props: ConversationComposerProps) {
                           : new File(
                               [file],
                               `screenshot-${now}-${idx}.${ext}`,
-                              {
-                                type: file.type,
-                              },
+                              { type: file.type },
                             );
                       pastedImages.push(named);
                     }
@@ -130,79 +100,79 @@ export function ConversationComposer(props: ConversationComposerProps) {
                   if (!event.clipboardData?.getData("text/plain")) {
                     event.preventDefault();
                   }
-                  setFiles((prev) => [...prev, ...pastedImages].slice(0, 10));
+                  c.setFiles((prev) => [...prev, ...pastedImages].slice(0, 10));
                 }
               }
             : undefined
         }
-        modes={modes}
-        mode={effectiveMode}
-        onModeChange={(value) => switchMode(value as Mode)}
-        sending={uploading || sending.isPending}
-        disabled={!modes.length}
-        inputRef={input}
+        modes={c.modes}
+        mode={c.effectiveMode}
+        onModeChange={(value) => c.switchMode(value as Mode)}
+        sending={busy}
+        disabled={!c.modes.length}
+        inputRef={c.input}
         sendExtra={
-          effectiveMode === "reply" && can.reply ? (
+          c.effectiveMode === "reply" && c.can.reply ? (
             <ScheduleSendMenu
-              disabled={!text.trim() || uploading || sending.isPending}
-              onSchedule={(isoDate) => send(isoDate)}
+              disabled={!c.text.trim() || busy}
+              onSchedule={(isoDate) => c.send(isoDate)}
             />
           ) : null
         }
         banner={
           <ReplyGuardrailBanner
-            internalWarning={internalWarning}
-            confirmingSend={pendingConfirm !== null}
-            sending={uploading || sending.isPending}
-            replyingTeammates={replyingTeammates}
-            canSwitchToNote={can.note}
-            onSwitchToNote={() => switchMode("note", true)}
+            internalWarning={c.internalWarning}
+            confirmingSend={c.pendingConfirm !== null}
+            sending={busy}
+            replyingTeammates={c.replyingTeammates}
+            canSwitchToNote={c.can.note}
+            onSwitchToNote={() => c.switchMode("note", true)}
             onConfirmSendAnyway={() =>
-              void performSend(pendingConfirm?.scheduledAt)
+              void c.performSend(c.pendingConfirm?.scheduledAt)
             }
           />
         }
         tools={
           <>
-            {team.permissions.create ? (
+            {c.team.permissions.create ? (
               <AttachmentPicker
                 attachments={[]}
-                files={files}
-                disabled={uploading || sending.isPending || !modes.length}
-                onFilesChange={setFiles}
+                files={c.files}
+                disabled={busy || !c.modes.length}
+                onFilesChange={c.setFiles}
                 onRemove={() => undefined}
                 onRemoveFile={(file) => {
-                  uploaded.current.delete(file);
-                  setFiles((list) => list.filter((item) => item !== file));
+                  c.uploaded.current.delete(file);
+                  c.setFiles((list) => list.filter((item) => item !== file));
                 }}
               />
             ) : null}
-            <EmojiMenu disabled={!modes.length} onPick={insert} />
-            {team.permissions.update ? (
+            <EmojiMenu disabled={!c.modes.length} onPick={c.insert} />
+            {c.team.permissions.update ? (
               <MacroPickerButton
                 workspaceId={props.workspaceId}
                 conversationId={props.conversationId}
-                disabled={uploading || sending.isPending || !modes.length}
-                onInsertBody={insert}
+                disabled={busy || !c.modes.length}
+                onInsertBody={c.insert}
               />
             ) : null}
-            {emailDraft.hasMailbox &&
-            effectiveMode === "reply" &&
-            text.trim() ? (
+            {c.emailDraft.hasMailbox &&
+            c.effectiveMode === "reply" &&
+            c.text.trim() ? (
               <button
                 type="button"
-                disabled={emailDraft.discarding}
-                onClick={discardDraft}
+                disabled={c.emailDraft.discarding}
+                onClick={c.discardDraft}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
-                {t("team-conversations.mailbox.discardDraft")}
+                {c.t("team-conversations.mailbox.discardDraft")}
               </button>
             ) : null}
           </>
         }
       />
-      <ActionProblem problem={uploadProblem ?? sending.error} />
+      <ActionProblem problem={c.uploadProblem ?? c.sending.error} />
     </div>
   );
 }

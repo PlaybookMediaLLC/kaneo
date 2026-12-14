@@ -16,6 +16,7 @@ import {
 import type { MacroActionOptions } from "../settings-conversations-macros/macro-action-row";
 import { WorkflowActionEditor } from "./workflow-action-editor";
 import { WorkflowConditionEditor } from "./workflow-condition-editor";
+import { WORKFLOW_NODE_TYPE_KEYS } from "./workflow-labels";
 import {
   createDefaultCondition,
   nextLocalId,
@@ -205,8 +206,10 @@ function AddEdgeControls({
           <SelectGroup>
             {targets.map((candidate) => (
               <SelectItem key={candidate.id} value={candidate.id}>
-                {candidate.id} (
-                {t(`support-ops.workflows.nodeTypes.${candidate.type}`)})
+                {t("support-ops.workflows.dag.targetStepOption", {
+                  id: candidate.id,
+                  type: t(WORKFLOW_NODE_TYPE_KEYS[candidate.type]),
+                })}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -328,7 +331,7 @@ export function WorkflowNodeInspector({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge variant="secondary" size="sm">
-            {t(`support-ops.workflows.nodeTypes.${node.type}`)}
+            {t(WORKFLOW_NODE_TYPE_KEYS[node.type])}
           </Badge>
           <span className="font-mono text-xs text-muted-foreground">
             {node.id}

@@ -1,6 +1,6 @@
 import { Archive, Pencil, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { SlaPolicy } from "../../api/team/sla-policies";
+import type { SlaPolicy } from "./sla-types";
 import {
   Badge,
   Button,
@@ -21,26 +21,27 @@ export interface SlaPolicyRowProps {
   onRestore: (policy: SlaPolicy) => void;
 }
 
+const TARGET_KEYS = {
+  firstResponse: "support-ops.slas.targets.firstResponse",
+  nextResponse: "support-ops.slas.targets.nextResponse",
+  timeToClose: "support-ops.slas.targets.timeToClose",
+  timeToResolve: "support-ops.slas.targets.timeToResolve",
+} as const;
+
+type SlaTargetKey = keyof typeof TARGET_KEYS;
+
 function PolicyTargetsSummary({ policy }: { policy: SlaPolicy }) {
   const { t } = useTranslation("quills");
-  const targets = [
-    {
-      key: "firstResponse",
-      secs: policy.firstResponseTargetSecs,
-    },
-    {
-      key: "nextResponse",
-      secs: policy.nextResponseTargetSecs,
-    },
-    {
-      key: "timeToClose",
-      secs: policy.timeToCloseTargetSecs,
-    },
-    {
-      key: "timeToResolve",
-      secs: policy.timeToResolveTargetSecs,
-    },
-  ].filter((item): item is { key: string; secs: number } => item.secs != null);
+  const targets: { key: SlaTargetKey; secs: number }[] = (
+    [
+      { key: "firstResponse", secs: policy.firstResponseTargetSecs },
+      { key: "nextResponse", secs: policy.nextResponseTargetSecs },
+      { key: "timeToClose", secs: policy.timeToCloseTargetSecs },
+      { key: "timeToResolve", secs: policy.timeToResolveTargetSecs },
+    ] as const
+  ).filter(
+    (item): item is { key: SlaTargetKey; secs: number } => item.secs != null,
+  );
 
   return (
     <div className="space-y-1.5">
@@ -52,8 +53,10 @@ function PolicyTargetsSummary({ policy }: { policy: SlaPolicy }) {
         ) : (
           targets.map((item) => (
             <Badge key={item.key} variant="secondary" size="sm">
-              {t(`support-ops.slas.targets.${item.key}`)}:{" "}
-              {formatDurationSecs(item.secs)}
+              {t("support-ops.slas.targetSummary", {
+                label: t(TARGET_KEYS[item.key]),
+                duration: formatDurationSecs(item.secs),
+              })}
             </Badge>
           ))
         )}
@@ -127,7 +130,9 @@ export function SlaPolicyRow({
           onClick={() => onRestore(policy)}
         >
           <RotateCcw className="size-3.5" />
-          {t("support-ops.slas.restore")}
+          {restoring
+            ? t("support-ops.slas.restoring")
+            : t("support-ops.slas.restore")}
         </Button>
       ) : null}
       {canManage && !isArchived ? (

@@ -1,6 +1,12 @@
 export const DURATION_UNITS = ["minutes", "hours", "days"] as const;
 export type DurationUnit = (typeof DURATION_UNITS)[number];
 
+export const DURATION_UNIT_KEYS: Record<DurationUnit, string> = {
+  minutes: "support-ops.slas.units.minutes",
+  hours: "support-ops.slas.units.hours",
+  days: "support-ops.slas.units.days",
+};
+
 export const MAX_TARGET_SECS = 365 * 86400;
 
 const UNIT_SECONDS: Record<DurationUnit, number> = {

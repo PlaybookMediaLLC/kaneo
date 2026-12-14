@@ -36,10 +36,7 @@ export function SettingsConversationsReleasesPage({
             type="button"
             size="sm"
             disabled={!state.canManage}
-            onClick={() => {
-              state.setCreateError(null);
-              state.setCreateOpen(true);
-            }}
+            onClick={() => state.setCreateOpen(true)}
           >
             <Plus className="size-3.5" aria-hidden="true" />
             {t("qa-releases.releases.createButton")}
@@ -94,8 +91,6 @@ export function SettingsConversationsReleasesPage({
       </SettingsPage>
       <CreateReleaseDialog
         open={state.createOpen}
-        saving={state.creating}
-        errorMessage={state.createError}
         onOpenChange={state.setCreateOpen}
         onSubmit={state.handleCreate}
       />

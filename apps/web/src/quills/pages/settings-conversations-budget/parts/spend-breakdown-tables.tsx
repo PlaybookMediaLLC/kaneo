@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import type { GetAssistantBudgetResponse } from "../../../api/team/assistant-budget";
+import type { GetAssistantBudgetResponse } from "../../../api/team/get-assistant-budget";
 import { teamHref } from "../../../team/team-href";
 import { SettingsCard, SettingsSection } from "../../../ui/upstream";
 

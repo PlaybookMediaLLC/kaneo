@@ -9,8 +9,10 @@ import {
 import { useTranslation } from "react-i18next";
 import type {
   AutomationWorkflow,
-  GetWorkflowEffectivenessResponse,
-} from "../../api/team/automation-workflows";
+  WorkflowEffectiveness,
+  WorkflowTriggerType,
+} from "./workflow-api-types";
+import { WORKFLOW_STATUS_KEYS, WORKFLOW_TRIGGER_KEYS } from "./workflow-labels";
 import {
   Badge,
   Button,
@@ -24,7 +26,7 @@ import {
 export interface WorkflowListPanelProps {
   workflows: readonly AutomationWorkflow[];
   selectedId: string | null;
-  effectiveness?: GetWorkflowEffectivenessResponse;
+  effectiveness?: WorkflowEffectiveness;
   effectivenessDays: number;
   canManage: boolean;
   busy: boolean;
@@ -47,7 +49,7 @@ function EffectivenessSummaryStrip({
   days,
   onDaysChange,
 }: {
-  effectiveness?: GetWorkflowEffectivenessResponse;
+  effectiveness?: WorkflowEffectiveness;
   days: number;
   onDaysChange: (days: number) => void;
 }) {
@@ -68,15 +70,19 @@ function EffectivenessSummaryStrip({
           {t("support-ops.workflows.effectiveness.title")}
         </span>
         <Badge variant="secondary" size="sm">
-          {t("support-ops.workflows.effectiveness.started")}: {totals.started}
+          {t("support-ops.workflows.effectiveness.started", {
+            count: totals.started,
+          })}
         </Badge>
         <StatusBadge tone="success">
-          {t("support-ops.workflows.effectiveness.completed")}:{" "}
-          {totals.completed}
+          {t("support-ops.workflows.effectiveness.completed", {
+            count: totals.completed,
+          })}
         </StatusBadge>
         <StatusBadge tone={totals.interrupted > 0 ? "destructive" : "neutral"}>
-          {t("support-ops.workflows.effectiveness.interrupted")}:{" "}
-          {totals.interrupted}
+          {t("support-ops.workflows.effectiveness.interrupted", {
+            count: totals.interrupted,
+          })}
         </StatusBadge>
       </div>
       <div className="flex items-center gap-1">
@@ -88,7 +94,9 @@ function EffectivenessSummaryStrip({
             variant={days === windowDays ? "secondary" : "ghost"}
             onClick={() => onDaysChange(windowDays)}
           >
-            {windowDays}d
+            {t("support-ops.workflows.effectiveness.daysShort", {
+              days: windowDays,
+            })}
           </Button>
         ))}
       </div>
@@ -203,10 +211,9 @@ function WorkflowListItem({
   onDelete: () => void;
 }) {
   const { t } = useTranslation("quills");
-  const triggerLabel = t(
-    `support-ops.workflows.triggers.${workflow.triggerType}`,
-    { defaultValue: workflow.triggerType },
-  );
+  const triggerKey =
+    WORKFLOW_TRIGGER_KEYS[workflow.triggerType as WorkflowTriggerType];
+  const triggerLabel = triggerKey ? t(triggerKey) : workflow.triggerType;
 
   return (
     <div
@@ -223,14 +230,17 @@ function WorkflowListItem({
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-sm font-medium">{workflow.name}</span>
           <StatusBadge tone={STATUS_TONE[workflow.status]}>
-            {t(`support-ops.workflows.status.${workflow.status}`)}
+            {t(WORKFLOW_STATUS_KEYS[workflow.status])}
           </StatusBadge>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>{triggerLabel}</span>
           {stats ? (
             <span>
-              · {stats.completed}/{stats.started}
+              {t("support-ops.workflows.effectiveness.runRatio", {
+                completed: stats.completed,
+                started: stats.started,
+              })}
             </span>
           ) : null}
         </div>

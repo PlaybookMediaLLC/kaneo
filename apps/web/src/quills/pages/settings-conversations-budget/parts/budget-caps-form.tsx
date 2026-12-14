@@ -1,7 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { GetAssistantBudgetResponse } from "../../../api/team/assistant-budget";
-import { Button, SettingsCard, SettingsSection } from "../../../ui/upstream";
+import { z } from "zod";
+import type { GetAssistantBudgetResponse } from "../../../api/team/get-assistant-budget";
+import type { PortalProblem } from "../../../core/types";
+import { PortalForm } from "../../../ui/portal-form";
+import { SettingsCard, SettingsSection, cn } from "../../../ui/upstream";
 import {
   BudgetCapsFields,
   type BudgetCapsDraft,
@@ -20,21 +23,36 @@ export interface BudgetCapsValues {
 export interface BudgetCapsFormProps {
   config: GetAssistantBudgetResponse["config"];
   canManage: boolean;
-  saving: boolean;
-  onSave: (values: BudgetCapsValues) => Promise<void>;
+  onSave: (values: BudgetCapsValues) => Promise<PortalProblem | void>;
 }
+
+const schema = z.object({
+  dailyCapUsd: z.string(),
+  monthlyCapUsd: z.string(),
+  monthlyTokenCap: z.string(),
+  alertThresholdPercent: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((value) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= 10 && parsed <= 100;
+    }),
+  degradeBehavior: z.enum(["pause", "draft_mode", "cheaper_model"]),
+  cheaperModel: z.string().max(120),
+});
 
 function toDraft(
   config: GetAssistantBudgetResponse["config"],
 ): BudgetCapsDraft {
   return {
-    dailyCap: config.dailyCapUsd === null ? "" : String(config.dailyCapUsd),
-    monthlyCap:
+    dailyCapUsd: config.dailyCapUsd === null ? "" : String(config.dailyCapUsd),
+    monthlyCapUsd:
       config.monthlyCapUsd === null ? "" : String(config.monthlyCapUsd),
-    tokenCap:
+    monthlyTokenCap:
       config.monthlyTokenCap === null ? "" : String(config.monthlyTokenCap),
-    alertPct: String(config.alertThresholdPercent),
-    behavior: config.degradeBehavior,
+    alertThresholdPercent: String(config.alertThresholdPercent),
+    degradeBehavior: config.degradeBehavior,
     cheaperModel: config.cheaperModel ?? "",
   };
 }
@@ -49,35 +67,11 @@ function parseOptionalNumber(raw: string): number | null {
 export function BudgetCapsForm({
   config,
   canManage,
-  saving,
   onSave,
 }: BudgetCapsFormProps) {
   const { t } = useTranslation("quills");
   const id = useId();
-  const [draft, setDraft] = useState<BudgetCapsDraft>(() => toDraft(config));
-
-  useEffect(() => {
-    setDraft(toDraft(config));
-  }, [config]);
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const parsedAlert = Math.min(
-      100,
-      Math.max(10, Math.round(Number(draft.alertPct) || 80)),
-    );
-    const parsedTokens = parseOptionalNumber(draft.tokenCap);
-    void onSave({
-      dailyCapUsd: parseOptionalNumber(draft.dailyCap),
-      monthlyCapUsd: parseOptionalNumber(draft.monthlyCap),
-      monthlyTokenCap: parsedTokens
-        ? Math.max(1, Math.round(parsedTokens))
-        : null,
-      alertThresholdPercent: parsedAlert,
-      degradeBehavior: draft.behavior,
-      cheaperModel: draft.cheaperModel.trim() || null,
-    });
-  };
+  const values = toDraft(config);
 
   return (
     <SettingsSection
@@ -85,23 +79,36 @@ export function BudgetCapsForm({
       description={t("ai-studio.budget.capsDescription")}
     >
       <SettingsCard>
-        <form onSubmit={handleSubmit} className="space-y-4 p-4">
-          <BudgetCapsFields
-            id={id}
-            draft={draft}
-            disabled={!canManage || saving}
-            onChange={setDraft}
-          />
-          {canManage ? (
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={saving}>
-                {saving
-                  ? t("ai-studio.common.saving")
-                  : t("ai-studio.common.save")}
-              </Button>
-            </div>
-          ) : null}
-        </form>
+        <PortalForm<BudgetCapsDraft>
+          schema={schema}
+          defaultValues={values}
+          values={values}
+          submitKey="ai-studio.common.save"
+          className={cn(
+            "max-w-none gap-4 p-4 [&_button[type=submit]]:self-end",
+            !canManage && "[&_button[type=submit]]:hidden",
+          )}
+          onSubmit={(draft) => {
+            const parsedTokens = parseOptionalNumber(draft.monthlyTokenCap);
+            return onSave({
+              dailyCapUsd: parseOptionalNumber(draft.dailyCapUsd),
+              monthlyCapUsd: parseOptionalNumber(draft.monthlyCapUsd),
+              monthlyTokenCap: parsedTokens
+                ? Math.max(1, Math.round(parsedTokens))
+                : null,
+              alertThresholdPercent: Math.min(
+                100,
+                Math.max(10, Math.round(Number(draft.alertThresholdPercent))),
+              ),
+              degradeBehavior: draft.degradeBehavior,
+              cheaperModel: draft.cheaperModel.trim() || null,
+            });
+          }}
+        >
+          {(form) => (
+            <BudgetCapsFields id={id} form={form} disabled={!canManage} />
+          )}
+        </PortalForm>
       </SettingsCard>
     </SettingsSection>
   );

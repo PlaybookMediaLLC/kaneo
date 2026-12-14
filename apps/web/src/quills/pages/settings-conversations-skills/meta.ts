@@ -13,6 +13,7 @@ export const meta = {
     "updateQuillsSkill",
     "deleteQuillsSkill",
     "listQuillsAssistantTools",
+    "listQuillsConnectors",
   ],
   states: ["loading", "failed", "empty", "ready", "done"],
 } satisfies PageMeta;

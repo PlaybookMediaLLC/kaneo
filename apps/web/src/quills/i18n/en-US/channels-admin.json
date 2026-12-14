@@ -9,7 +9,6 @@
 	},
 	"common": {
 		"save": "Save changes",
-		"saving": "Saving…",
 		"cancel": "Cancel",
 		"copy": "Copy",
 		"copied": "Webhook URL copied to clipboard.",
@@ -75,7 +74,7 @@
 			"emptyDescription": "Inbound calls handled by your Voice AI channel will appear here with full transcripts.",
 			"colStatus": "Status",
 			"colCaller": "From → To",
-			"colProvider": "Provider",
+			"callerPair": "{{from}} → {{to}}",
 			"colDuration": "Duration",
 			"colStarted": "Started",
 			"colActions": "Actions",
@@ -91,10 +90,6 @@
 				"handed_off": "Handed off",
 				"failed": "Failed",
 				"no_answer": "No answer"
-			},
-			"directions": {
-				"inbound": "Inbound",
-				"outbound": "Outbound"
 			},
 			"drawer": {
 				"title": "Call transcript",

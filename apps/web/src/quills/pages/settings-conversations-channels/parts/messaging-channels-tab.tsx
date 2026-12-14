@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MessagingChannelItem } from "../../../api/team/messaging-channels";
-import {
-  useDeleteMessagingChannel,
-  useListMessagingChannels,
-} from "../../../hooks/team/use-messaging-channels";
+import { useDeleteMessagingChannel } from "../../../hooks/team/use-delete-messaging-channel";
+import { useListMessagingChannels } from "../../../hooks/team/use-list-messaging-channels";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import {
@@ -13,6 +10,8 @@ import {
   SettingsSection,
   toast,
 } from "../../../ui/upstream";
+import { MESSAGING_CHANNEL_NAME_KEYS } from "../channel-helpers";
+import type { MessagingChannelItem } from "../channel-types";
 import { MessagingChannelCard } from "./messaging-channel-card";
 import { MessagingChannelDialog } from "./messaging-channel-dialog";
 
@@ -40,9 +39,7 @@ export function MessagingChannelsTab({
 
   const handleConfirmDisconnect = async () => {
     if (!confirming) return;
-    const channelName = t(
-      `channels-admin.messaging.channels.${confirming.channel}.name`,
-    );
+    const channelName = t(MESSAGING_CHANNEL_NAME_KEYS[confirming.channel]);
     try {
       await disconnect.mutateAsync({
         param: { workspaceId, channel: confirming.channel },
@@ -57,7 +54,7 @@ export function MessagingChannelsTab({
   };
 
   const confirmChannelName = confirming
-    ? t(`channels-admin.messaging.channels.${confirming.channel}.name`)
+    ? t(MESSAGING_CHANNEL_NAME_KEYS[confirming.channel])
     : "";
 
   return (

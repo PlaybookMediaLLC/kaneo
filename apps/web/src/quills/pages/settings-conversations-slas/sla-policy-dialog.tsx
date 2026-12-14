@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SlaPolicy } from "../../api/team/sla-policies";
+import type { SlaPolicy } from "./sla-types";
 import { PortalSelectContent } from "../../ui/portal-select-content";
 import {
   Button,

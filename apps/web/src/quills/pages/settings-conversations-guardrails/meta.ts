@@ -8,6 +8,8 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "getQuillsAssistantChannels",
+    "listQuillsAssistantEvalRuns",
     "updateQuillsAssistantChannelMode",
     "listQuillsGuidanceRules",
     "getQuillsGuidanceRuleStats",

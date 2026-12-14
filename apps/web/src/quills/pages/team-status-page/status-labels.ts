@@ -162,3 +162,91 @@ export function statusMutationErrorKey(
     ? "settings.saveDenied"
     : fallback;
 }
+
+export const NO_TEMPLATE = "__none__";
+
+export interface IncidentDraft {
+  kind: "incident" | "maintenance";
+  templateId: string;
+  title: string;
+  status: IncidentLifecycleValue;
+  impact: IncidentImpactValue;
+  body: string;
+  startAt: string;
+  endAt: string;
+  notify: boolean;
+  selected: Record<string, ComponentStatusValue>;
+}
+
+export interface CreateIncidentPayload {
+  kind: "incident" | "maintenance";
+  title: string;
+  status: IncidentLifecycleValue;
+  impact?: IncidentImpactValue;
+  impactOverride?: boolean;
+  body: string;
+  affectedComponents: Array<{
+    componentId: string;
+    componentStatus: ComponentStatusValue;
+  }>;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
+  notifySubscribers: boolean;
+  templateId?: string;
+}
+
+export function buildIncidentPayload(
+  input: IncidentDraft,
+): CreateIncidentPayload {
+  return {
+    kind: input.kind,
+    title: input.title.trim(),
+    status: input.status,
+    body: input.body.trim(),
+    affectedComponents: Object.entries(input.selected).map(
+      ([componentId, componentStatus]) => ({ componentId, componentStatus }),
+    ),
+    ...(input.kind === "incident" && {
+      impact: input.impact,
+      impactOverride: true,
+    }),
+    ...(input.kind === "maintenance" && input.startAt
+      ? { scheduledStartAt: new Date(input.startAt).toISOString() }
+      : {}),
+    ...(input.kind === "maintenance" && input.endAt
+      ? { scheduledEndAt: new Date(input.endAt).toISOString() }
+      : {}),
+    notifySubscribers: input.notify,
+    templateId: input.templateId === NO_TEMPLATE ? undefined : input.templateId,
+  };
+}
+
+export function toggleSelectedComponent(
+  prev: Record<string, ComponentStatusValue>,
+  id: string,
+  checked: boolean,
+  kind: "incident" | "maintenance",
+): Record<string, ComponentStatusValue> {
+  if (!checked) {
+    const { [id]: _rm, ...rest } = prev;
+    return rest;
+  }
+  return {
+    ...prev,
+    [id]: kind === "maintenance" ? "under_maintenance" : "degraded_performance",
+  };
+}
+
+export function downloadSubscribersCsv(
+  rows: Parameters<typeof subscribersToCsv>[0],
+) {
+  const blob = new Blob([subscribersToCsv(rows)], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "status-subscribers.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}

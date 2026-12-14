@@ -1,18 +1,16 @@
-import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { QaScorecardItem } from "../../api/team/qa-monitors";
 import type { PortalProblem } from "../../core/types";
 import { TeamStateView } from "../../team/team-state-view";
 import {
-  Badge,
   Button,
   ConfirmDialog,
   SettingsCard,
   SettingsEmpty,
-  SettingsRow,
-  Switch,
 } from "../../ui/upstream";
+import { QaScorecardRow } from "./qa-scorecard-row";
+import type { QaScorecardItem } from "./qa-types";
 
 export interface QaScorecardsTabProps {
   scorecards: QaScorecardItem[];
@@ -26,40 +24,6 @@ export interface QaScorecardsTabProps {
   onEdit: (scorecard: QaScorecardItem) => void;
   onToggleEnabled: (scorecard: QaScorecardItem, enabled: boolean) => void;
   onDelete: (scorecardId: string) => Promise<void>;
-}
-
-function ScorecardBadges({ scorecard }: { scorecard: QaScorecardItem }) {
-  const { t } = useTranslation("quills");
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Badge variant={scorecard.autoGrade ? "info" : "outline"}>
-        {scorecard.autoGrade
-          ? t("qa-releases.qa.scorecards.autoGradeOn")
-          : t("qa-releases.qa.scorecards.autoGradeOff")}
-      </Badge>
-      <Badge variant="secondary">
-        {t("qa-releases.qa.scorecards.passThresholdBadge", {
-          threshold: scorecard.passThreshold,
-        })}
-      </Badge>
-      <Badge variant="outline">
-        {t("qa-releases.qa.scorecards.criteriaCount", {
-          count: scorecard.criteria.length,
-        })}
-      </Badge>
-      {scorecard.channels.length === 0 ? (
-        <Badge variant="outline">
-          {t("qa-releases.qa.scorecards.allChannels")}
-        </Badge>
-      ) : (
-        scorecard.channels.map((ch) => (
-          <Badge key={ch} variant="outline">
-            {t(`qa-releases.channels.${ch}`, { defaultValue: ch })}
-          </Badge>
-        ))
-      )}
-    </div>
-  );
 }
 
 export function QaScorecardsTab({
@@ -94,53 +58,24 @@ export function QaScorecardsTab({
       <TeamStateView loading={loading} problem={problem} onRetry={onRetry}>
         <SettingsCard>
           {scorecards.length === 0 ? (
-            <SettingsEmpty
-              icon={<ShieldCheck aria-hidden="true" />}
-              title={t("qa-releases.qa.scorecards.emptyTitle")}
-              description={t("qa-releases.qa.scorecards.emptyDescription")}
-            />
+            <div role="status">
+              <SettingsEmpty
+                icon={<ShieldCheck aria-hidden="true" />}
+                title={t("qa-releases.qa.scorecards.emptyTitle")}
+                description={t("qa-releases.qa.scorecards.emptyDescription")}
+              />
+            </div>
           ) : (
             scorecards.map((scorecard) => (
-              <SettingsRow
+              <QaScorecardRow
                 key={scorecard.id}
-                stack
-                title={scorecard.name}
-                description={scorecard.description ?? undefined}
-                badge={<ScorecardBadges scorecard={scorecard} />}
-              >
-                <Switch
-                  checked={scorecard.enabled}
-                  disabled={!canManageSettings || togglingId === scorecard.id}
-                  aria-label={t("qa-releases.qa.scorecards.enabledLabel", {
-                    name: scorecard.name,
-                  })}
-                  onCheckedChange={(checked) =>
-                    onToggleEnabled(scorecard, checked)
-                  }
-                />
-                {canManageSettings ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onEdit(scorecard)}
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" />
-                      {t("qa-releases.common.edit")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${t("qa-releases.common.delete")} ${scorecard.name}`}
-                      onClick={() => setDeleteTarget(scorecard)}
-                    >
-                      <Trash2 className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  </>
-                ) : null}
-              </SettingsRow>
+                scorecard={scorecard}
+                canManageSettings={canManageSettings}
+                toggling={togglingId === scorecard.id}
+                onEdit={onEdit}
+                onToggleEnabled={onToggleEnabled}
+                onRequestDelete={setDeleteTarget}
+              />
             ))
           )}
         </SettingsCard>

@@ -1,11 +1,8 @@
 import { PhoneCall, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { VoiceCallStatus } from "../../../api/team/voice-channel";
-import {
-  useHandoffVoiceSession,
-  useListVoiceSessions,
-} from "../../../hooks/team/use-voice-channel";
+import { useHandoffVoiceSession } from "../../../hooks/team/use-handoff-voice-session";
+import { useListVoiceSessions } from "../../../hooks/team/use-list-voice-sessions";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import {
@@ -21,7 +18,11 @@ import {
   SettingsSection,
   toast,
 } from "../../../ui/upstream";
-import { VOICE_STATUS_OPTIONS } from "../channel-helpers";
+import {
+  VOICE_STATUS_LABEL_KEYS,
+  VOICE_STATUS_OPTIONS,
+} from "../channel-helpers";
+import type { VoiceCallStatus } from "../channel-types";
 import { VoiceSessionsTable } from "./voice-sessions-table";
 import { VoiceTranscriptDrawer } from "./voice-transcript-drawer";
 
@@ -53,7 +54,7 @@ export function VoiceSessionsPanel({ workspaceId }: VoiceSessionsPanelProps) {
     { value: "all", label: t("channels-admin.voice.sessions.allStatuses") },
     ...VOICE_STATUS_OPTIONS.map((status) => ({
       value: status,
-      label: t(`channels-admin.voice.sessions.statuses.${status}`),
+      label: t(VOICE_STATUS_LABEL_KEYS[status]),
     })),
   ];
 
@@ -121,11 +122,15 @@ export function VoiceSessionsPanel({ workspaceId }: VoiceSessionsPanelProps) {
       >
         <SettingsCard>
           {items.length === 0 ? (
-            <SettingsEmpty
-              icon={<PhoneCall aria-hidden="true" />}
-              title={t("channels-admin.voice.sessions.emptyTitle")}
-              description={t("channels-admin.voice.sessions.emptyDescription")}
-            />
+            <div role="status">
+              <SettingsEmpty
+                icon={<PhoneCall aria-hidden="true" />}
+                title={t("channels-admin.voice.sessions.emptyTitle")}
+                description={t(
+                  "channels-admin.voice.sessions.emptyDescription",
+                )}
+              />
+            </div>
           ) : (
             <VoiceSessionsTable
               items={items}

@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../ui/upstream";
+import { StatusGroupCreatorCard } from "./status-group-creator-card";
 
 const UNGROUPED = "__ungrouped__";
 
@@ -27,50 +28,6 @@ export interface StatusComponentCreatorsProps {
     groupId: string | null;
   }) => Promise<void>;
   onCreateGroup: (name: string) => Promise<void>;
-}
-
-function AddGroupCard({
-  busy,
-  onCreateGroup,
-}: {
-  busy: boolean;
-  onCreateGroup: (name: string) => Promise<void>;
-}) {
-  const { t } = useTranslation("quills");
-  const [groupName, setGroupName] = useState("");
-  const submitGroup = async () => {
-    if (!groupName.trim()) return;
-    await onCreateGroup(groupName.trim());
-    setGroupName("");
-  };
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {t("content-admin.status.components.addGroupTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex items-center gap-2">
-        <Input
-          aria-label={t("content-admin.status.components.groupNameLabel")}
-          value={groupName}
-          onChange={(e) => setGroupName(e.target.value)}
-          placeholder={t(
-            "content-admin.status.components.groupNamePlaceholder",
-          )}
-        />
-        <Button
-          type="button"
-          size="sm"
-          disabled={!groupName.trim() || busy}
-          onClick={() => void submitGroup()}
-        >
-          <Plus className="size-3.5" aria-hidden="true" />
-          {t("content-admin.common.add")}
-        </Button>
-      </CardContent>
-    </Card>
-  );
 }
 
 export function StatusComponentCreators({
@@ -159,7 +116,7 @@ export function StatusComponentCreators({
           </div>
         </CardContent>
       </Card>
-      <AddGroupCard busy={groupBusy} onCreateGroup={onCreateGroup} />
+      <StatusGroupCreatorCard busy={groupBusy} onCreateGroup={onCreateGroup} />
     </div>
   );
 }

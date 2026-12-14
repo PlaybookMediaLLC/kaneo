@@ -1,11 +1,18 @@
 import { useTranslation } from "react-i18next";
-import type { EvalCaseDetailItem } from "../../../api/team/eval-runs";
+import type { EvalCaseDetailItem } from "../eval-run.type";
 import {
   Badge,
   SettingsCard,
   SettingsSection,
   StatusBadge,
 } from "../../../ui/upstream";
+
+const CATEGORY_KEY: Record<string, string> = {
+  grounding: "ai-studio.evals.categories.grounding",
+  escalation: "ai-studio.evals.categories.escalation",
+  decline: "ai-studio.evals.categories.decline",
+  tool_allowlist: "ai-studio.evals.categories.tool_allowlist",
+};
 
 export interface EvalCasesTableProps {
   details: EvalCaseDetailItem[];
@@ -41,7 +48,9 @@ export function EvalCasesTable({ details }: EvalCasesTableProps) {
                   <td className="px-4 py-2.5 font-mono text-xs">{item.id}</td>
                   <td className="px-4 py-2.5">
                     <Badge variant="outline">
-                      {t(`ai-studio.evals.categories.${item.category}`)}
+                      {CATEGORY_KEY[item.category]
+                        ? t(CATEGORY_KEY[item.category])
+                        : item.category}
                     </Badge>
                   </td>
                   <td className="px-4 py-2.5">

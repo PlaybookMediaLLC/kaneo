@@ -2,10 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { Check, ExternalLink, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  PendingActionItem,
-  PendingActionStatus,
-} from "../../../api/team/pending-actions";
 import { teamHref } from "../../../team/team-href";
 import {
   Badge,
@@ -15,10 +11,15 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  Input,
   StatusBadge,
   type StatusTone,
 } from "../../../ui/upstream";
+import type {
+  PendingActionItem,
+  PendingActionStatus,
+} from "../pending-action.type";
+import { PreviewDiffTable } from "./preview-diff-table";
+import { RejectActionBar } from "./reject-action-bar";
 
 const STATUS_TONE: Record<PendingActionStatus, StatusTone> = {
   proposed: "warning",
@@ -27,6 +28,15 @@ const STATUS_TONE: Record<PendingActionStatus, StatusTone> = {
   rejected: "neutral",
   expired: "neutral",
   failed: "destructive",
+};
+
+const STATUS_KEY: Record<PendingActionStatus, string> = {
+  proposed: "ai-studio.pendingActions.statuses.proposed",
+  approved: "ai-studio.pendingActions.statuses.approved",
+  executed: "ai-studio.pendingActions.statuses.executed",
+  rejected: "ai-studio.pendingActions.statuses.rejected",
+  expired: "ai-studio.pendingActions.statuses.expired",
+  failed: "ai-studio.pendingActions.statuses.failed",
 };
 
 export interface PendingActionCardProps {
@@ -42,105 +52,6 @@ export interface PendingActionCardProps {
 function formatTime(iso: string) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
-}
-
-function formatPreviewValue(value: string | number | boolean | null) {
-  return value === null ? "—" : String(value);
-}
-
-function PreviewDiffTable({
-  previewDiff,
-}: {
-  previewDiff: NonNullable<PendingActionItem["previewDiff"]>;
-}) {
-  const { t } = useTranslation("quills");
-  if (previewDiff.fields.length === 0) return null;
-  return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <div className="border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-        {t("ai-studio.pendingActions.previewChanges", {
-          count: previewDiff.recordCount,
-        })}
-      </div>
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="px-3 py-1.5 font-medium">
-              {t("ai-studio.pendingActions.fieldHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
-              {t("ai-studio.pendingActions.beforeHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
-              {t("ai-studio.pendingActions.afterHeader")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border font-mono">
-          {previewDiff.fields.map((diff) => (
-            <tr key={diff.field}>
-              <td className="px-3 py-1.5">{diff.field}</td>
-              <td className="px-3 py-1.5 text-muted-foreground">
-                {formatPreviewValue(diff.before)}
-              </td>
-              <td className="px-3 py-1.5 font-medium">
-                {formatPreviewValue(diff.after)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function RejectActionBar({
-  reason,
-  deciding,
-  onReasonChange,
-  onConfirm,
-  onCancel,
-}: {
-  reason: string;
-  deciding: boolean;
-  onReasonChange: (value: string) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <Input
-        aria-label={t("ai-studio.pendingActions.rejectReason")}
-        placeholder={t("ai-studio.pendingActions.rejectReasonPlaceholder")}
-        maxLength={500}
-        value={reason}
-        onChange={(e) => onReasonChange(e.target.value)}
-      />
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          variant="destructive"
-          disabled={deciding}
-          onClick={onConfirm}
-        >
-          {deciding
-            ? t("ai-studio.pendingActions.rejecting")
-            : t("ai-studio.pendingActions.confirmReject")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={deciding}
-          onClick={onCancel}
-        >
-          {t("ai-studio.common.cancel")}
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 export function PendingActionCard({
@@ -165,7 +76,7 @@ export function PendingActionCard({
             {action.summary}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <Badge variant="outline" className="font-mono text-[11px]">
+            <Badge variant="outline" className="font-mono text-xs">
               {action.toolName}
             </Badge>
             <span>
@@ -173,7 +84,10 @@ export function PendingActionCard({
                 role: action.originRole,
               })}
             </span>
-            <span>·</span>
+            <span
+              aria-hidden="true"
+              className="size-1 rounded-full bg-muted-foreground/50"
+            />
             <span>
               {t("ai-studio.pendingActions.proposedAt", {
                 time: formatTime(action.proposedAt),
@@ -182,7 +96,7 @@ export function PendingActionCard({
           </div>
         </div>
         <StatusBadge tone={STATUS_TONE[action.status]}>
-          {t(`ai-studio.pendingActions.statuses.${action.status}`)}
+          {t(STATUS_KEY[action.status])}
         </StatusBadge>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">

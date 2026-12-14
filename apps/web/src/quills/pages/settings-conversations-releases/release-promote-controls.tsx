@@ -1,19 +1,13 @@
-import { FlaskConical, Rocket, RotateCcw } from "lucide-react";
+import { FlaskConical, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssistantReleaseSummary } from "../../api/team/assistant-releases";
-import {
-  Button,
-  ConfirmDialog,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../../ui/upstream";
+import { Button, ConfirmDialog, TooltipProvider } from "../../ui/upstream";
 import {
   canRollbackRelease,
   type ReleaseEvalGateState,
 } from "./release-helpers";
+import { ReleasePromoteButtons } from "./release-promote-buttons";
+import type { AssistantReleaseSummary } from "./release-types";
 
 export interface ReleasePromoteControlsProps {
   release: AssistantReleaseSummary;
@@ -53,43 +47,6 @@ function getPromoteDisabledReason(
     });
   }
   return null;
-}
-
-function PromoteActionButton({
-  label,
-  disabled,
-  reason,
-  variant,
-  onClick,
-}: {
-  label: string;
-  disabled: boolean;
-  reason: string | null;
-  variant: "default" | "outline";
-  onClick: () => void;
-}) {
-  const button = (
-    <Button
-      type="button"
-      size="sm"
-      variant={variant}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Rocket className="size-3.5" aria-hidden="true" />
-      {label}
-    </Button>
-  );
-
-  if (!reason) return button;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="inline-flex">{button}</span>
-      </TooltipTrigger>
-      <TooltipContent>{reason}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 export function ReleasePromoteControls({
@@ -133,32 +90,11 @@ export function ReleasePromoteControls({
               ? t("qa-releases.releases.detail.runningEval")
               : t("qa-releases.releases.detail.runEvalButton")}
           </Button>
-          <PromoteActionButton
-            label={t("qa-releases.releases.detail.promoteCanary10")}
-            disabled={
-              promoteDisabled ||
-              (release.status === "canary" && release.rolloutPercent === 10)
-            }
-            reason={disabledReason}
-            variant="outline"
-            onClick={() => onPromote(release.id, "canary", 10)}
-          />
-          <PromoteActionButton
-            label={t("qa-releases.releases.detail.promoteCanary50")}
-            disabled={
-              promoteDisabled ||
-              (release.status === "canary" && release.rolloutPercent === 50)
-            }
-            reason={disabledReason}
-            variant="outline"
-            onClick={() => onPromote(release.id, "canary", 50)}
-          />
-          <PromoteActionButton
-            label={t("qa-releases.releases.detail.promoteLive100")}
-            disabled={promoteDisabled}
-            reason={disabledReason}
-            variant="default"
-            onClick={() => onPromote(release.id, "live", 100)}
+          <ReleasePromoteButtons
+            release={release}
+            disabledReason={disabledReason}
+            promoteDisabled={promoteDisabled}
+            onPromote={onPromote}
           />
           {allowRollback ? (
             <Button

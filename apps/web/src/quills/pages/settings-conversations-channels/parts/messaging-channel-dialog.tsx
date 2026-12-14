@@ -1,12 +1,9 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  MessagingChannelItem,
-  UpsertMessagingChannelRequest,
-} from "../../../api/team/messaging-channels";
+import { z } from "zod";
 import type { PortalProblem } from "../../../core/types";
-import { useUpsertMessagingChannel } from "../../../hooks/team/use-messaging-channels";
+import { useUpsertMessagingChannel } from "../../../hooks/team/use-upsert-messaging-channel";
 import { useTeamRuntime } from "../../../team/runtime";
+import { PortalForm } from "../../../ui/portal-form";
 import {
   Button,
   Dialog,
@@ -19,49 +16,31 @@ import {
   toast,
 } from "../../../ui/upstream";
 import {
+  MESSAGING_CHANNEL_NAME_KEYS,
   MESSAGING_CHANNEL_SPECS,
+  buildMessagingUpsertPayload,
+  initialMessagingDialogValues,
   isValidDiscordPublicKey,
+  type MessagingDialogValues,
 } from "../channel-helpers";
-import {
-  MessagingChannelDialogFields,
-  type NonSecretState,
-  type SecretState,
-} from "./messaging-channel-dialog-fields";
+import type {
+  MessagingChannelItem,
+  UpsertMessagingChannelRequest,
+} from "../channel-types";
+import { MessagingChannelDialogFields } from "./messaging-channel-dialog-fields";
 
-const EMPTY_SECRETS: SecretState = {
-  accessToken: "",
-  appSecret: "",
-  authToken: "",
-  botToken: "",
-  publicKey: "",
-};
-
-function initialNonSecrets(item: MessagingChannelItem | null): NonSecretState {
-  return {
-    externalAccountId: item?.externalAccountId ?? "",
-    phoneNumber: item?.phoneNumber ?? "",
-    pageId: item?.pageId ?? "",
-    guildId: item?.guildId ?? "",
-  };
-}
-
-function buildUpsertPayload(
-  item: MessagingChannelItem,
-  enabled: boolean,
-  nonSecrets: NonSecretState,
-  secrets: SecretState,
-): UpsertMessagingChannelRequest["json"] {
-  const spec = MESSAGING_CHANNEL_SPECS[item.channel];
-  const payload: UpsertMessagingChannelRequest["json"] = { enabled };
-  for (const field of spec.nonSecretFields) {
-    payload[field.key] = nonSecrets[field.key].trim() || null;
-  }
-  for (const field of spec.secretFields) {
-    const trimmed = secrets[field.key].trim();
-    if (trimmed) payload[field.key] = trimmed;
-  }
-  return payload;
-}
+const dialogSchema = z.object({
+  enabled: z.boolean(),
+  externalAccountId: z.string(),
+  phoneNumber: z.string(),
+  pageId: z.string(),
+  guildId: z.string(),
+  accessToken: z.string(),
+  appSecret: z.string(),
+  authToken: z.string(),
+  botToken: z.string(),
+  publicKey: z.string(),
+});
 
 export interface MessagingChannelDialogProps {
   workspaceId: string;
@@ -69,53 +48,44 @@ export interface MessagingChannelDialogProps {
   onClose: () => void;
 }
 
-export function MessagingChannelDialog({
-  workspaceId,
-  item,
-  onClose,
-}: MessagingChannelDialogProps) {
+function useMessagingChannelSubmit(
+  workspaceId: string,
+  item: MessagingChannelItem | null,
+  channelName: string,
+  onClose: () => void,
+) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const upsert = useUpsertMessagingChannel(team.viewer);
 
-  const [enabled, setEnabled] = useState(true);
-  const [nonSecrets, setNonSecrets] = useState<NonSecretState>(() =>
-    initialNonSecrets(item),
-  );
-  const [secrets, setSecrets] = useState<SecretState>(EMPTY_SECRETS);
-  const [validationError, setValidationError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEnabled(item ? (item.configured ? item.enabled : true) : true);
-    setNonSecrets(initialNonSecrets(item));
-    setSecrets(EMPTY_SECRETS);
-    setValidationError(null);
-  }, [item]);
-
-  if (!item) return null;
-
-  const spec = MESSAGING_CHANNEL_SPECS[item.channel];
-  const channelName = t(
-    `channels-admin.messaging.channels.${item.channel}.name`,
-  );
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  return async (
+    values: MessagingDialogValues,
+  ): Promise<PortalProblem | void> => {
+    if (!item) return;
     if (
       item.channel === "discord" &&
-      secrets.publicKey.trim() &&
-      !isValidDiscordPublicKey(secrets.publicKey)
+      values.publicKey.trim() &&
+      !isValidDiscordPublicKey(values.publicKey)
     ) {
-      setValidationError(
-        t("channels-admin.messaging.dialog.fields.publicKeyInvalid"),
-      );
-      return;
+      return {
+        kind: "invalid",
+        issues: [
+          {
+            path: "publicKey",
+            message: t(
+              "channels-admin.messaging.dialog.fields.publicKeyInvalid",
+            ),
+          },
+        ],
+      };
     }
-    setValidationError(null);
     try {
       await upsert.mutateAsync({
         param: { workspaceId, channel: item.channel },
-        json: buildUpsertPayload(item, enabled, nonSecrets, secrets),
+        json: buildMessagingUpsertPayload(
+          item,
+          values,
+        ) as UpsertMessagingChannelRequest["json"],
       });
       toast.success(
         t("channels-admin.messaging.saved", { channel: channelName }),
@@ -130,56 +100,89 @@ export function MessagingChannelDialog({
       );
     }
   };
+}
+
+export function MessagingChannelDialog({
+  workspaceId,
+  item,
+  onClose,
+}: MessagingChannelDialogProps) {
+  const { t } = useTranslation("quills");
+  const channelName = item ? t(MESSAGING_CHANNEL_NAME_KEYS[item.channel]) : "";
+  const handleSubmit = useMessagingChannelSubmit(
+    workspaceId,
+    item,
+    channelName,
+    onClose,
+  );
+
+  if (!item) return null;
+
+  const spec = MESSAGING_CHANNEL_SPECS[item.channel];
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="max-w-lg">
-        <form onSubmit={(e) => void handleSubmit(e)}>
-          <DialogHeader>
-            <DialogTitle>
-              {t("channels-admin.messaging.dialog.title", {
-                channel: channelName,
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("channels-admin.messaging.dialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogPanel className="space-y-4">
-            <MessagingChannelDialogFields
-              spec={spec}
-              hasCredentials={item.hasCredentials}
-              enabled={enabled}
-              nonSecrets={nonSecrets}
-              secrets={secrets}
-              disabled={upsert.isPending}
-              validationError={validationError}
-              onEnabledChange={setEnabled}
-              onNonSecretChange={(key, value) =>
-                setNonSecrets((prev) => ({ ...prev, [key]: value }))
-              }
-              onSecretChange={(key, value) =>
-                setSecrets((prev) => ({ ...prev, [key]: value }))
-              }
-            />
-          </DialogPanel>
-          <DialogFooter>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={upsert.isPending}
-              onClick={onClose}
-            >
-              {t("channels-admin.common.cancel")}
-            </Button>
-            <Button type="submit" size="sm" disabled={upsert.isPending}>
-              {upsert.isPending
-                ? t("channels-admin.common.saving")
-                : t("channels-admin.common.save")}
-            </Button>
-          </DialogFooter>
-        </form>
+        <DialogHeader>
+          <DialogTitle>
+            {t("channels-admin.messaging.dialog.title", {
+              channel: channelName,
+            })}
+          </DialogTitle>
+          <DialogDescription>
+            {t("channels-admin.messaging.dialog.description")}
+          </DialogDescription>
+        </DialogHeader>
+        <PortalForm
+          key={item.channel}
+          schema={dialogSchema}
+          defaultValues={initialMessagingDialogValues(item)}
+          submitKey="channels-admin.common.save"
+          className="max-w-none gap-0 py-0"
+          onSubmit={handleSubmit}
+          footer={(form) => (
+            <DialogFooter className="w-full justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={form.formState.isSubmitting}
+                onClick={onClose}
+              >
+                {t("channels-admin.common.cancel")}
+              </Button>
+            </DialogFooter>
+          )}
+        >
+          {(form) => {
+            const values = form.watch();
+            return (
+              <DialogPanel className="space-y-4">
+                <MessagingChannelDialogFields
+                  spec={spec}
+                  hasCredentials={item.hasCredentials}
+                  enabled={values.enabled}
+                  nonSecrets={values}
+                  secrets={values}
+                  disabled={form.formState.isSubmitting}
+                  validationError={
+                    form.formState.errors.publicKey?.message ?? null
+                  }
+                  onEnabledChange={(next) =>
+                    form.setValue("enabled", next, { shouldDirty: true })
+                  }
+                  onNonSecretChange={(key, value) =>
+                    form.setValue(key, value, { shouldDirty: true })
+                  }
+                  onSecretChange={(key, value) => {
+                    form.clearErrors(key);
+                    form.setValue(key, value, { shouldDirty: true });
+                  }}
+                />
+              </DialogPanel>
+            );
+          }}
+        </PortalForm>
       </DialogPopup>
     </Dialog>
   );

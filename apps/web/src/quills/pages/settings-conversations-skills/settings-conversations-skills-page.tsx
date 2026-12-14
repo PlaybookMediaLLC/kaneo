@@ -57,18 +57,24 @@ export function SettingsConversationsSkillsPage({
           >
             <SettingsCard>
               {items.length === 0 ? (
-                <SettingsEmpty
-                  icon={<BookOpen aria-hidden="true" />}
-                  title={t("ai-studio.skills.emptyTitle")}
-                  description={t("ai-studio.skills.emptyDescription")}
-                  action={
-                    canManage ? (
-                      <Button type="button" size="sm" onClick={page.openCreate}>
-                        {t("ai-studio.skills.new")}
-                      </Button>
-                    ) : undefined
-                  }
-                />
+                <div role="status">
+                  <SettingsEmpty
+                    icon={<BookOpen aria-hidden="true" />}
+                    title={t("ai-studio.skills.emptyTitle")}
+                    description={t("ai-studio.skills.emptyDescription")}
+                    action={
+                      canManage ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={page.openCreate}
+                        >
+                          {t("ai-studio.skills.new")}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </div>
               ) : (
                 items.map((skill) => (
                   <SkillRow
@@ -90,8 +96,6 @@ export function SettingsConversationsSkillsPage({
         skill={page.editing}
         builtinTools={tools.builtinTools}
         connectorTools={tools.connectorTools}
-        saving={page.saving}
-        errorMessage={page.formError}
         onOpenChange={page.setDialogOpen}
         onSubmit={page.handleSave}
       />
