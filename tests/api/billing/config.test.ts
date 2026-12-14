@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
+  aiRepliesPackProductId,
   foundingCutoff,
+  isAiRepliesPackProductId,
   isBillingEnabled,
   planForProductId,
   productIdFor,
@@ -11,6 +13,13 @@ const KEYS = [
   "KANEO_CLOUD",
   "CREEM_API_KEY",
   "CREEM_WEBHOOK_SECRET",
+  "CREEM_PRODUCT_STARTER_MONTHLY",
+  "CREEM_PRODUCT_STARTER_ANNUAL",
+  "CREEM_PRODUCT_GROWTH_MONTHLY",
+  "CREEM_PRODUCT_GROWTH_ANNUAL",
+  "CREEM_PRODUCT_BUSINESS_MONTHLY",
+  "CREEM_PRODUCT_BUSINESS_ANNUAL",
+  "CREEM_PRODUCT_AI_REPLIES_1000",
   "CREEM_PRODUCT_PERSONAL_MONTHLY",
   "CREEM_PRODUCT_PERSONAL_ANNUAL",
   "CREEM_PRODUCT_TEAM_MONTHLY",
@@ -76,6 +85,35 @@ describe("billing config", () => {
       interval: "annual",
     });
     expect(planForProductId("prod_unknown")).toBeNull();
+  });
+
+  it("maps starter/growth/business plans and AI replies overage pack product IDs", () => {
+    process.env.CREEM_PRODUCT_STARTER_MONTHLY = "prod_sm";
+    process.env.CREEM_PRODUCT_GROWTH_ANNUAL = "prod_ga";
+    process.env.CREEM_PRODUCT_BUSINESS_MONTHLY = "prod_bm";
+    process.env.CREEM_PRODUCT_AI_REPLIES_1000 = "prod_pack_1000";
+
+    expect(productIdFor("starter", "monthly")).toBe("prod_sm");
+    expect(productIdFor("growth", "annual")).toBe("prod_ga");
+    expect(productIdFor("business", "monthly")).toBe("prod_bm");
+    expect(productIdFor("business", "annual")).toBeNull();
+
+    expect(planForProductId("prod_sm")).toEqual({
+      plan: "starter",
+      interval: "monthly",
+    });
+    expect(planForProductId("prod_ga")).toEqual({
+      plan: "growth",
+      interval: "annual",
+    });
+    expect(planForProductId("prod_bm")).toEqual({
+      plan: "business",
+      interval: "monthly",
+    });
+
+    expect(aiRepliesPackProductId()).toBe("prod_pack_1000");
+    expect(isAiRepliesPackProductId("prod_pack_1000")).toBe(true);
+    expect(isAiRepliesPackProductId("prod_other")).toBe(false);
   });
 
   it("defaults trial to 14 days and reads override", () => {

@@ -188,16 +188,17 @@ const billing = apiRouter<BaseVariables>()
         message: "Limited collaborators cannot access workspace billing",
       });
     }
-    return c.json(await getWorkspaceBilling(workspaceId), 200);
+    return c.json(await getWorkspaceBilling(workspaceId, c.get("userId")), 200);
   })
   .openapi(createCheckoutRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
-    const { plan, interval } = c.req.valid("json");
+    const { kind, plan, interval } = c.req.valid("json");
     await requireBillingManager(c.get("userId"), workspaceId);
 
     return c.json(
       await createCheckout({
         workspaceId,
+        kind,
         plan,
         interval,
         userEmail: c.get("userEmail") ?? "",

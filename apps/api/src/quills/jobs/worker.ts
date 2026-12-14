@@ -38,6 +38,7 @@ import { fanOutIntegrations, runIntegrationJob } from "./handlers/integration";
 import { runAiJob } from "./handlers/ai";
 import { runDomainCheckJob } from "./handlers/domain-check";
 import { runGitHubCommentJob } from "./handlers/github-comment";
+import { runSocialDeliveryJob } from "./handlers/social-delivery-job";
 import { runDigestJob } from "./handlers/digest";
 import { runMailJob } from "./handlers/mail";
 import { runNotificationJob } from "./handlers/notification";
@@ -83,7 +84,9 @@ const handlers: Record<
         ? runWebhookJob(workspaceId, job)
         : "crm" in (job.payload as object)
           ? runCrmNoteJob(workspaceId, job)
-          : runGitHubCommentJob(workspaceId, job),
+          : "social" in (job.payload as object)
+            ? runSocialDeliveryJob(workspaceId, job)
+            : runGitHubCommentJob(workspaceId, job),
   // The weekly digest (handlers/digest.ts), update mail pages (handlers/update-mail.ts), and
   // connected-mailbox state/draft sync jobs (handlers/mailbox-state-sync.ts) share quills.mail.
   "quills.mail": (workspaceId, job) => {

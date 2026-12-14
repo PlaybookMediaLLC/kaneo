@@ -108,6 +108,11 @@ export const runQuillsAssistantEval = fixture({
   valid: () => ({ body: { channel: "widget" } }),
 });
 
+export const getQuillsAssistantChannels = fixture({
+  seed: async () => ({}),
+  valid: () => ({}),
+});
+
 export const updateQuillsAssistantChannelMode = fixture({
   seed: async (env) => {
     await env.scoped(env.a, async (db) => {

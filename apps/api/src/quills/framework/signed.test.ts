@@ -1,4 +1,9 @@
-import { createHmac, randomUUID } from "node:crypto";
+import {
+  createHmac,
+  generateKeyPairSync,
+  randomUUID,
+  sign as cryptoSign,
+} from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createId, toUuid } from "@kaneo/ids";
 import { emailLog } from "../../database/quills/schema/email-log";
@@ -8,6 +13,7 @@ import {
   QuillsWorkspaceUnavailable,
   withQuillsSigned,
 } from "../../database/quills/client";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { eq } from "drizzle-orm";
 import { postExternalLinks } from "../../database/quills/schema/external-links";
 import { integrations } from "../../database/quills/schema/integrations";
@@ -19,7 +25,8 @@ import {
 } from "../../notification-preferences/secrets";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import * as kaneo from "../../database/schema";
-import { apiRouter } from "../../openapi";
+import { apiRouter, z } from "../../openapi";
+import { buildQuillsRoute } from "./define-route";
 import { oauthConnection } from "../integrations/oauth-seed.fixture";
 import { post } from "../integrations/seed.fixture";
 import quillsRouter from "../index";
@@ -34,8 +41,10 @@ import {
 } from "./contract";
 import { memberHoldsQuillsAction, portalAccount } from "./platform-reads";
 import {
+  discordWebhook,
   inboundLabel,
   mailTags,
+  metaWebhook,
   mintOAuthState,
   outboundMessageId,
   ownMessageIds,
@@ -44,7 +53,13 @@ import {
   postReplyAddress,
   replyAddressConversation,
   safeEqual,
+  twilioSmsWebhook,
+  twilioVoiceWebhook,
+  twilioWebhook,
+  verifyDiscordSignature,
+  verifyMetaSignature,
   verifySvixSignature,
+  verifyTwilioSignature,
 } from "./signed";
 
 let pool: Pool;
@@ -185,6 +200,331 @@ describe("signed verifiers without a database", () => {
     expect(inboundLabel("acme@other.test", domain)).toBeNull();
     expect(inboundLabel("@in.example.test", domain)).toBeNull();
     expect(inboundLabel("a b@in.example.test", domain)).toBeNull();
+  });
+
+  it("verifies Twilio HMAC-SHA1 signatures over requestUrl + sorted form pairs", () => {
+    const token = "twilio-test-auth-token";
+    const reqUrl = "https://api.example.test/quills-public/signed/voice/twilio";
+    // Intentionally unsorted form fields: verifier must sort by key ascending.
+    const raw = "To=%2B15550002222&CallSid=CA123&From=%2B15550001111";
+    const canonicalPayload = `${reqUrl}CallSidCA123From+15550001111To+15550002222`;
+    const validSig = createHmac("sha1", token)
+      .update(canonicalPayload)
+      .digest("base64");
+    expect(verifyTwilioSignature(reqUrl, raw, validSig, token)).toBe(true);
+    expect(verifyTwilioSignature(`${reqUrl}?x=1`, raw, validSig, token)).toBe(
+      false,
+    );
+    expect(
+      verifyTwilioSignature(reqUrl, `${raw}&Extra=1`, validSig, token),
+    ).toBe(false);
+    expect(verifyTwilioSignature(reqUrl, raw, validSig, "wrong-token")).toBe(
+      false,
+    );
+    expect(verifyTwilioSignature(reqUrl, raw, "not-valid-b64", token)).toBe(
+      false,
+    );
+    expect(verifyTwilioSignature(reqUrl, raw, validSig, "")).toBe(false);
+    const integrationId = createId("integration");
+    expect(
+      twilioWebhook.locate({
+        url: reqUrl,
+        raw,
+        headers: new Headers(),
+        params: { integrationId },
+        query: {},
+      }),
+    ).toMatchObject({ scope: { integration: toUuid(integrationId) } });
+    expect(() =>
+      twilioWebhook.locate({
+        url: reqUrl,
+        raw,
+        headers: new Headers(),
+        params: { integrationId: "not_an_id" },
+        query: {},
+      }),
+    ).toThrow();
+  });
+
+  it("restricts twilioVoiceWebhook and twilioSmsWebhook to their respective integration types", async () => {
+    const token = "twilio-channel-isolation-token";
+    const voiceUrl =
+      "https://api.example.test/quills-public/signed/channels/voice/int/twilio";
+    const smsUrl =
+      "https://api.example.test/quills-public/signed/channels/twilio-sms/int/webhook";
+    const raw = "CallSid=CA123&From=%2B15550001111";
+    const voiceSig = createHmac("sha1", token)
+      .update(`${voiceUrl}CallSidCA123From+15550001111`)
+      .digest("base64");
+    const smsSig = createHmac("sha1", token)
+      .update(`${smsUrl}CallSidCA123From+15550001111`)
+      .digest("base64");
+    const integrationId = createId("integration");
+
+    // Verify channel-specific locate scopes and distinct verifier names.
+    expect(twilioVoiceWebhook.name).toBe("twilio-voice-webhook");
+    expect(twilioSmsWebhook.name).toBe("twilio-sms-webhook");
+    const voiceLoc = await twilioVoiceWebhook.locate({
+      url: voiceUrl,
+      raw,
+      headers: new Headers(),
+      params: { integrationId },
+      query: {},
+    });
+    const smsLoc = await twilioSmsWebhook.locate({
+      url: smsUrl,
+      raw,
+      headers: new Headers(),
+      params: { integrationId },
+      query: {},
+    });
+    expect(voiceLoc.scope).toEqual({ integration: toUuid(integrationId) });
+    expect(smsLoc.scope).toEqual({ integration: toUuid(integrationId) });
+
+    // Extract bound SQL parameters from Drizzle's where clause to verify strict type isolation.
+    const dialect = new PgDialect();
+    const makeDbForTypes = (storedType: string, sealedSecrets: string | null) =>
+      ({
+        select: () => ({
+          from: () => ({
+            where: (expr: Parameters<PgDialect["sqlToQuery"]>[0]) => {
+              const { params } = dialect.sqlToQuery(expr);
+              const allowed = params.includes(storedType);
+              return Promise.resolve(
+                allowed
+                  ? [
+                      {
+                        id: integrationId,
+                        type: storedType,
+                        config: {},
+                        secrets: sealedSecrets,
+                      },
+                    ]
+                  : [],
+              );
+            },
+          }),
+        }),
+      }) as never;
+
+    process.env.NOTIFICATION_SECRET_ENCRYPTION_KEY ??=
+      "0123456789abcdef".repeat(4);
+    const { sealCredentials } = await import("./integration-config");
+    const sealed = sealCredentials({ authToken: token });
+
+    // Voice verifier accepts "voice" integration, rejects "sms" integration.
+    await expect(
+      twilioVoiceWebhook.verify!(
+        makeDbForTypes("voice", sealed),
+        {
+          url: voiceUrl,
+          raw,
+          headers: new Headers({ "x-twilio-signature": voiceSig }),
+          params: { integrationId },
+          query: {},
+        },
+        voiceLoc,
+      ),
+    ).resolves.toMatchObject({ integrationId, type: "voice" });
+
+    await expect(
+      twilioVoiceWebhook.verify!(
+        makeDbForTypes("sms", sealed),
+        {
+          url: voiceUrl,
+          raw,
+          headers: new Headers({ "x-twilio-signature": voiceSig }),
+          params: { integrationId },
+          query: {},
+        },
+        voiceLoc,
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+
+    // SMS verifier accepts "sms" integration, rejects "voice" integration.
+    await expect(
+      twilioSmsWebhook.verify!(
+        makeDbForTypes("sms", sealed),
+        {
+          url: smsUrl,
+          raw,
+          headers: new Headers({ "x-twilio-signature": smsSig }),
+          params: { integrationId },
+          query: {},
+        },
+        smsLoc,
+      ),
+    ).resolves.toMatchObject({ integrationId, type: "sms" });
+
+    await expect(
+      twilioSmsWebhook.verify!(
+        makeDbForTypes("voice", sealed),
+        {
+          url: smsUrl,
+          raw,
+          headers: new Headers({ "x-twilio-signature": smsSig }),
+          params: { integrationId },
+          query: {},
+        },
+        smsLoc,
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("verifies Meta X-Hub-Signature-256 with strict 64-hex format check", () => {
+    const secret = "meta-app-secret";
+    const raw = '{"object":"whatsapp_business_account","entry":[]}';
+    const hex = createHmac("sha256", secret).update(raw).digest("hex");
+    expect(verifyMetaSignature(raw, `sha256=${hex}`, secret)).toBe(true);
+    expect(
+      verifyMetaSignature(raw, `sha256=${hex.toUpperCase()}`, secret),
+    ).toBe(true);
+    expect(verifyMetaSignature(`${raw} `, `sha256=${hex}`, secret)).toBe(false);
+    expect(verifyMetaSignature(raw, hex, secret)).toBe(false);
+    expect(verifyMetaSignature(raw, `sha256=${hex.slice(0, 63)}`, secret)).toBe(
+      false,
+    );
+    expect(verifyMetaSignature(raw, `sha256=${"g".repeat(64)}`, secret)).toBe(
+      false,
+    );
+    expect(verifyMetaSignature(raw, `sha256=${hex}`, "other-secret")).toBe(
+      false,
+    );
+    const integrationId = createId("integration");
+    expect(
+      metaWebhook.locate({
+        url: "https://api.example.test/meta",
+        raw,
+        headers: new Headers(),
+        params: { integrationId },
+        query: {},
+      }),
+    ).toMatchObject({ scope: { integration: toUuid(integrationId) } });
+  });
+
+  it("verifies Discord Ed25519 signatures within the 5-minute replay window", () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const spkiDer = publicKey.export({ format: "der", type: "spki" });
+    const rawPubKeyHex = Buffer.from(spkiDer).subarray(-32).toString("hex");
+    expect(rawPubKeyHex).toHaveLength(64);
+    const now = Date.now();
+    const timestamp = String(Math.floor(now / 1000));
+    const raw = '{"type":1}';
+    const sigHex = cryptoSign(
+      null,
+      Buffer.from(`${timestamp}${raw}`, "utf8"),
+      privateKey,
+    ).toString("hex");
+    const headers = new Headers({
+      "x-signature-ed25519": sigHex,
+      "x-signature-timestamp": timestamp,
+    });
+    expect(verifyDiscordSignature({ raw, headers }, rawPubKeyHex, now)).toBe(
+      true,
+    );
+    expect(
+      verifyDiscordSignature({ raw: `${raw} `, headers }, rawPubKeyHex, now),
+    ).toBe(false);
+    expect(
+      verifyDiscordSignature(
+        { raw, headers },
+        rawPubKeyHex,
+        now + 6 * 60 * 1000,
+      ),
+    ).toBe(false);
+    expect(
+      verifyDiscordSignature(
+        {
+          raw,
+          headers: new Headers({
+            "x-signature-ed25519": "z".repeat(128),
+            "x-signature-timestamp": timestamp,
+          }),
+        },
+        rawPubKeyHex,
+        now,
+      ),
+    ).toBe(false);
+    expect(verifyDiscordSignature({ raw, headers }, "ab".repeat(16), now)).toBe(
+      false,
+    );
+    const integrationId = createId("integration");
+    expect(
+      discordWebhook.locate({
+        url: "https://api.example.test/discord",
+        raw,
+        headers,
+        params: { integrationId },
+        query: {},
+      }),
+    ).toMatchObject({ scope: { integration: toUuid(integrationId) } });
+    expect(() =>
+      discordWebhook.locate({
+        url: "https://api.example.test/discord",
+        raw,
+        headers: new Headers({
+          "x-signature-ed25519": sigHex,
+          "x-signature-timestamp": "1000",
+        }),
+        params: { integrationId },
+        query: {},
+      }),
+    ).toThrow();
+  });
+
+  it("accepts formBody and raw XML on signed POST routes and rejects invalid combinations", () => {
+    const [route] = buildQuillsRoute({
+      audience: "signed",
+      method: "post",
+      path: "/voice/{integrationId}/inbound",
+      operationId: "testTwilioVoiceInbound",
+      summary: "Twilio voice webhook",
+      action: "update",
+      verifier: twilioWebhook,
+      formBody: true,
+      raw: "application/xml",
+      params: z.object({ integrationId: z.string() }),
+      body: z.object({ CallSid: z.string() }),
+      response: z.string(),
+      responseDescription: "TwiML response",
+      replay: "<Response/>",
+      event: { none: "test" },
+      handler: async () => "<Response><Say>Hi</Say></Response>",
+    });
+    expect(route.path).toBe("/signed/voice/{integrationId}/inbound");
+    expect(() =>
+      buildQuillsRoute({
+        audience: "public",
+        method: "post",
+        path: "/bad-form",
+        operationId: "testBadFormBody",
+        summary: "Invalid formBody",
+        action: "update",
+        formBody: true,
+        body: z.object({ a: z.string() }),
+        response: z.object({ ok: z.boolean() }),
+        responseDescription: "OK",
+        event: { none: "test" },
+        handler: async () => ({ ok: true }),
+      }),
+    ).toThrow(/formBody/);
+    expect(() =>
+      buildQuillsRoute({
+        audience: "signed",
+        method: "get",
+        path: "/bad-signed-xml",
+        operationId: "testBadSignedXml",
+        summary: "Invalid signed GET XML",
+        action: "read",
+        verifier: twilioWebhook,
+        raw: "application/xml",
+        response: z.string(),
+        responseDescription: "XML",
+        replay: "<ok/>",
+        event: { none: "test" },
+        handler: async () => "<ok/>",
+      }),
+    ).toThrow(/raw response/);
   });
 });
 

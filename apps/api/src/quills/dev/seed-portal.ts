@@ -140,6 +140,7 @@ export async function seedPortal(reset = false) {
           features: { allowAnonymous: true },
         }),
         featureFlags: JSON.stringify({
+          ai: true,
           helpCenter: true,
           statusPage: true,
           supportInbox: true,

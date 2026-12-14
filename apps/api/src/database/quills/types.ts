@@ -863,7 +863,17 @@ export type AgentAvailability = (typeof AGENT_AVAILABILITY_VALUES)[number];
 // 'ticket_form'); 'email' threads point at their inbound channel account;
 // 'github' threads are a connected repository's issues. This keeps one
 // polymorphic conversation object with a channel field, not a per-channel table.
-export const CHANNELS = ["messenger", "email", "github"] as const;
+export const CHANNELS = [
+  "messenger",
+  "email",
+  "github",
+  "voice",
+  "whatsapp",
+  "instagram",
+  "facebook_messenger",
+  "discord",
+  "sms",
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 // Agent-set conversation priority for inbox triage — kept in sync with the

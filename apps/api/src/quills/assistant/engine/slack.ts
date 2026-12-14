@@ -22,6 +22,10 @@ import { AiError, chatJson, untrusted } from "../provider";
 import { logUsage, type UsageEntry } from "../runs";
 import { readConfig } from "../settings";
 import { formatSources, searchArticles, searchKnowledge } from "./retrieval";
+import {
+  handleOperatorSlackPrompt,
+  isOperatorSlackPrompt,
+} from "./operator-slack";
 import { failedUsage, nothing, type Work } from "./shared";
 
 // integration.hook_received (Slack): one answer in the thread of a mention or a direct message that
@@ -205,10 +209,8 @@ export const answerSlackHook: Work = async (workspaceId, event) => {
       userId = found;
     }
   }
-  if (
-    !userId ||
-    !(await memberQuillsActions(workspaceId, userId)).includes("read")
-  ) {
+  const actions = userId ? await memberQuillsActions(workspaceId, userId) : [];
+  if (!userId || !actions.includes("read")) {
     await post(workspaceId, key, token, hook, NOT_A_TEAMMATE, true);
     return nothing;
   }
@@ -216,6 +218,19 @@ export const answerSlackHook: Work = async (workspaceId, event) => {
     .replace(/<@[A-Z0-9]+>/gi, "")
     .replace(/\s+/g, " ")
     .trim();
+  if (isOperatorSlackPrompt(question)) {
+    const opsReply = await withQuillsWorkspace(
+      { workspaceId, userId },
+      (db, actor) =>
+        handleOperatorSlackPrompt(db, actor, {
+          text: question,
+          channelRef: `${hook.channel}:${hook.threadTs ?? hook.ts}`,
+          callerActions: new Set(actions),
+        }),
+    );
+    await post(workspaceId, key, token, hook, opsReply.text, !hook.im);
+    return nothing;
+  }
   const usage: UsageEntry[] = [];
   // A channel can hold Slack guests and other teams: there the answer uses public sources only.
   const ceiling = hook.im ? "team" : "public";

@@ -44,8 +44,8 @@ export const workspaceBillingSchema = z
     }),
     plan: z.string().nullable().openapi({
       description:
-        "Subscribed plan: `personal` or `team`. Null before the first checkout, or when the subscribed product is not a known plan.",
-      example: "team",
+        "Subscribed plan: `starter`, `growth`, `business` (or legacy `personal`, `team`). Null before the first checkout, or when the subscribed product is not a known plan.",
+      example: "growth",
     }),
     billingInterval: z.string().nullable().openapi({
       description:
@@ -76,6 +76,33 @@ export const workspaceBillingSchema = z
       description:
         "Whether a billing customer exists yet. The portal link requires one.",
       example: true,
+    }),
+    aiReplies: z
+      .object({
+        included: z.number().int().nullable().openapi({
+          description:
+            "Monthly AI replies included in the workspace's plan. Null when unlimited (billing disabled, founding workspace, or enterprise).",
+          example: 5000,
+        }),
+        overageRemaining: z.number().int().openapi({
+          description:
+            "Remaining non-expiring purchased extra AI reply credits for this workspace.",
+          example: 1000,
+        }),
+        byokExempt: z.boolean().openapi({
+          description:
+            "True when the workspace has an active custom BYOK provider key; BYOK replies are unlimited and uncounted.",
+          example: false,
+        }),
+      })
+      .openapi({
+        description:
+          "Monthly included AI reply allowance, non-expiring overage balance, and BYOK exemption status.",
+      }),
+    memberLimit: z.number().int().nullable().openapi({
+      description:
+        "Included workspace member limit (`2` on Starter/Personal; null when unlimited).",
+      example: null,
     }),
   })
   .openapi("WorkspaceBilling", {

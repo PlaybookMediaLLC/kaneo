@@ -13,6 +13,7 @@ import {
 
 const secrets = {
   AUTH_SECRET: "auth",
+  NOTIFICATION_SECRET_ENCRYPTION_KEY: "enc",
   POSTGRES_PASSWORD: "p@ss/word",
   QUILLS_DEMO_PASSWORD: "demo",
 };
@@ -49,6 +50,7 @@ test("demoEnv points every URL and the database at the demo stack", () => {
   assert.equal(env.DATABASE_URL, database);
   assert.equal(env.QUILLS_MIGRATION_DATABASE_URL, database);
   assert.equal(env.AUTH_SECRET, "auth");
+  assert.equal(env.NOTIFICATION_SECRET_ENCRYPTION_KEY, "enc");
   assert.equal(env.QUILLS_DEMO_PASSWORD, "demo");
   assert.equal(env.KANEO_API_PORT, "2");
   for (const key of ["KANEO_API_URL", "KANEO_INTERNAL_API_URL", "VITE_API_URL"])

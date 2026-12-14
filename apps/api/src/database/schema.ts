@@ -382,6 +382,7 @@ export const workspaceBillingTable = pgTable(
     billingInterval: text("billing_interval"),
     status: text("status"),
     seats: integer("seats").notNull().default(1),
+    aiReplyCredits: integer("ai_reply_credits").notNull().default(0),
     currentPeriodEnd: timestamp("current_period_end", { mode: "date" }),
     canceledAt: timestamp("canceled_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -393,6 +394,32 @@ export const workspaceBillingTable = pgTable(
       .notNull(),
   },
   (table) => [index("workspace_billing_workspaceId_idx").on(table.workspaceId)],
+);
+
+export const billingAiCreditLedgerTable = pgTable(
+  "billing_ai_credit_ledger",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    externalEventId: text("external_event_id").unique(
+      "billing_ai_credit_ledger_external_event_id_unique",
+    ),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    index("billing_ai_credit_ledger_workspaceId_idx").on(table.workspaceId),
+  ],
 );
 
 export const trialGrantTable = pgTable("trial_grant", {

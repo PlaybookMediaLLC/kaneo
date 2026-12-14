@@ -148,7 +148,7 @@ const mailboxCallbackRoute = defineQuillsRoute({
   audience: "signed",
   verifier: mailboxOAuthState,
   method: "get",
-  path: "/signed/mailboxes/{provider}/callback",
+  path: "/mailboxes/{provider}/callback",
   operationId: "completeQuillsMailboxOAuthCallback",
   summary: "Complete Gmail or Microsoft 365 mailbox OAuth connection",
   description:

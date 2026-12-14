@@ -50,6 +50,8 @@ export function demoEnv(base, secrets, ai, ports = PORTS) {
     DATABASE_URL: database,
     QUILLS_MIGRATION_DATABASE_URL: database,
     AUTH_SECRET: secrets.AUTH_SECRET,
+    NOTIFICATION_SECRET_ENCRYPTION_KEY:
+      secrets.NOTIFICATION_SECRET_ENCRYPTION_KEY,
     QUILLS_DEMO_PASSWORD: secrets.QUILLS_DEMO_PASSWORD,
     KANEO_API_PORT: String(ports.api),
     KANEO_API_URL: api,

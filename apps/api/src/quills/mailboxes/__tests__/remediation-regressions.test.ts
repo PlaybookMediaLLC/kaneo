@@ -57,6 +57,8 @@ import { reparentWorkItemLinks } from "../../links/lifecycle";
 import { normalizeNodeId } from "../../links/node-ids";
 import { isEchoOfLastWrite, recordSyncHop } from "../../links/sync-ledger";
 import { scrubCustomerMailboxData } from "../../privacy/erase-mailbox-data";
+import { mailboxOAuthCallback } from "../oauth-callback";
+import { mailboxOAuthRedirectUri } from "../schemas";
 import { buildTestEml, createFakeGmailServer } from "./fake-providers.fixture";
 import {
   cleanMailboxTestWorkspace,
@@ -73,6 +75,15 @@ describe("M10 Remediation Unit Regressions", () => {
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     process.env.NOTIFICATION_SECRET_ENCRYPTION_KEY =
       "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+  });
+
+  it("mounts mailbox OAuth callback under a single /signed/ prefix matching mailboxOAuthRedirectUri", () => {
+    const paths = mailboxOAuthCallback.routes.map((route) => route.path);
+    expect(paths).toContain("/signed/mailboxes/:provider/callback");
+    expect(paths.some((p) => p.includes("/signed/signed/"))).toBe(false);
+    expect(mailboxOAuthRedirectUri("gmail")).toMatch(
+      /\/quills-public\/signed\/mailboxes\/gmail\/callback$/,
+    );
   });
 
   it("encrypts PKCE codeVerifier inside v2 mailbox OAuth state", () => {
