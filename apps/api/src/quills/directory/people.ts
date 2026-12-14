@@ -619,9 +619,10 @@ const updateUser = defineQuillsRoute({
     const current = await loadCustomer(db, params.principalId, true);
     // A portal profile's email and sub name who may reach it from the widget (portal/widget-link.ts).
     if (
-      body.email !== undefined ||
-      body.emailVerified !== undefined ||
-      body.externalId !== undefined
+      current.userId &&
+      (body.email !== undefined ||
+        body.emailVerified !== undefined ||
+        body.externalId !== undefined)
     ) {
       const [profile] = await db
         .select({ kaneoUserId: user.kaneoUserId })
@@ -638,7 +639,7 @@ const updateUser = defineQuillsRoute({
     if (
       !lead &&
       body.email &&
-      (await emailTaken(db, body.email, current.userId))
+      (await emailTaken(db, body.email, current.userId ?? undefined))
     )
       throw new HTTPException(409, { message: "Email already in use" });
     if (body.externalId) {
@@ -646,31 +647,58 @@ const updateUser = defineQuillsRoute({
         .select({ id: user.id })
         .from(user)
         .where(
-          and(
-            eq(user.externalId, body.externalId),
-            ne(user.id, current.userId),
-          ),
+          current.userId
+            ? and(
+                eq(user.externalId, body.externalId),
+                ne(user.id, current.userId),
+              )
+            : eq(user.externalId, body.externalId),
         )
         .limit(1);
       if (taken)
         throw new HTTPException(409, { message: "External ID already in use" });
     }
-    await db
-      .update(user)
-      .set({
-        name: body.name,
-        email: lead ? undefined : body.email,
-        image: body.image,
-        emailVerified: body.emailVerified,
-        externalId: body.externalId,
-        metadata: body.attributes
-          ? mergeMetadata(current.metadata, attributes)
-          : undefined,
-      })
-      .where(eq(user.id, current.userId));
+    let linkedUserId = current.userId;
+    if (linkedUserId) {
+      await db
+        .update(user)
+        .set({
+          name: body.name,
+          email: lead ? undefined : body.email,
+          image: body.image,
+          emailVerified: body.emailVerified,
+          externalId: body.externalId,
+          metadata: body.attributes
+            ? mergeMetadata(current.metadata, attributes)
+            : undefined,
+        })
+        .where(eq(user.id, linkedUserId));
+    } else if (
+      body.emailVerified !== undefined ||
+      body.externalId !== undefined ||
+      body.attributes !== undefined ||
+      (!lead && body.email !== undefined)
+    ) {
+      const [created] = await db
+        .insert(user)
+        .values({
+          name:
+            body.name ?? current.displayName ?? (lead ? "Visitor" : "Customer"),
+          email: lead ? null : (body.email ?? null),
+          image: body.image ?? current.avatarUrl ?? null,
+          emailVerified: body.emailVerified ?? false,
+          externalId: body.externalId ?? null,
+          metadata: body.attributes
+            ? mergeMetadata(current.metadata, attributes)
+            : null,
+        })
+        .returning({ id: user.id });
+      linkedUserId = created!.id;
+    }
     await db
       .update(principal)
       .set({
+        userId: linkedUserId !== current.userId ? linkedUserId : undefined,
         displayName: body.name,
         avatarUrl: body.image,
         contactEmail: lead ? body.email : undefined,
@@ -708,13 +736,15 @@ const deleteUser = defineQuillsRoute({
   handler: async ({ db, params }) => {
     const current = await loadCustomer(db, params.principalId, true);
     // Widget identity keys are released so a later identify cannot resolve this person.
-    await db
-      .update(user)
-      .set({
-        externalId: null,
-        metadata: sql`(coalesce(nullif(${user.metadata}, ''), '{}')::jsonb - '_externalUserId')::text`,
-      })
-      .where(eq(user.id, current.userId));
+    if (current.userId) {
+      await db
+        .update(user)
+        .set({
+          externalId: null,
+          metadata: sql`(coalesce(nullif(${user.metadata}, ''), '{}')::jsonb - '_externalUserId')::text`,
+        })
+        .where(eq(user.id, current.userId));
+    }
     try {
       await db.transaction((savepoint) =>
         savepoint.delete(principal).where(eq(principal.id, params.principalId)),
@@ -753,9 +783,15 @@ const listDuplicates = defineQuillsRoute({
   errors: notFound,
   handler: async ({ db, params }) => {
     const current = await loadCustomer(db, params.principalId);
+    const currentName = (current.name ?? current.displayName ?? "")
+      .trim()
+      .toLowerCase();
     const addresses = [current.email, current.contactEmail]
       .filter((value): value is string => Boolean(value))
       .map((value) => value.toLowerCase());
+    if (!currentName && addresses.length === 0) {
+      return { items: [] };
+    }
     const rows = await db
       .select(personColumns)
       .from(principal)
@@ -765,7 +801,7 @@ const listDuplicates = defineQuillsRoute({
           isCustomer,
           ne(principal.id, params.principalId),
           or(
-            sql`lower(${user.name}) = ${current.name.toLowerCase()}`,
+            currentName ? sql`lower(${user.name}) = ${currentName}` : undefined,
             addresses.length
               ? or(
                   inArray(sql`lower(${user.email})`, addresses),

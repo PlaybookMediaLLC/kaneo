@@ -43,6 +43,21 @@ const policyDescription =
 const examplesDescription =
   "Phrases that mark a customer message as this topic, matched as whole words ignoring case and punctuation. The slug, with underscores read as spaces, also matches. Phrases shorter than 3 characters never match.";
 
+const ASSISTANT_CHANNELS = [
+  "messenger",
+  "email",
+  "widget",
+  "voice",
+  "whatsapp",
+  "instagram",
+  "facebook_messenger",
+  "discord",
+  "sms",
+] as const;
+type AssistantChannel = (typeof ASSISTANT_CHANNELS)[number];
+
+const EVAL_CHANNELS = ["all", ...ASSISTANT_CHANNELS] as const;
+
 const declineTopicItemSchema = z.object({
   id: z.string().openapi({
     description: "ID of the decline topic",
@@ -141,7 +156,7 @@ const createDeclineTopic = defineQuillsRoute({
       example: "always_handoff",
     }),
     examples: z
-      .array(z.string().trim().min(2).max(120))
+      .array(z.string().trim().min(3).max(120))
       .max(25)
       .default([])
       .openapi({
@@ -210,7 +225,7 @@ const updateDeclineTopic = defineQuillsRoute({
           example: "quote_only",
         }),
       examples: z
-        .array(z.string().trim().min(2).max(120))
+        .array(z.string().trim().min(3).max(120))
         .max(25)
         .optional()
         .openapi({
@@ -294,7 +309,7 @@ const evalRunItemSchema = z.object({
   }),
   channel: z.string().openapi({
     description:
-      "Channel named when the run started: `all`, `messenger`, `email` or `widget`",
+      "Channel named when the run started: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
     example: "all",
   }),
   model: z.string().openapi({
@@ -533,24 +548,11 @@ const runEval = defineQuillsRoute({
     "Runs fixed grounding, escalation and restricted-topic checks against the workspace's current restricted topics, without calling an AI provider, and records the result. Switching a channel to `auto` mode requires the most recent run to pass. Records an `assistant_eval.recorded` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    channel: z
-      .enum([
-        "all",
-        "messenger",
-        "email",
-        "widget",
-        "voice",
-        "whatsapp",
-        "instagram",
-        "facebook_messenger",
-        "discord",
-        "sms",
-      ])
-      .openapi({
-        description:
-          "Channel to record with the run. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
-        example: "all",
-      }),
+    channel: z.enum(EVAL_CHANNELS).openapi({
+      description:
+        "Channel to record with the run: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
+      example: "all",
+    }),
   }),
   response: evalRunItemSchema,
   responseDescription: "Recorded evaluation run",
@@ -597,19 +599,6 @@ const runEval = defineQuillsRoute({
     return toEvalItem(row);
   },
 });
-
-const ASSISTANT_CHANNELS = [
-  "messenger",
-  "email",
-  "widget",
-  "voice",
-  "whatsapp",
-  "instagram",
-  "facebook_messenger",
-  "discord",
-  "sms",
-] as const;
-type AssistantChannel = (typeof ASSISTANT_CHANNELS)[number];
 
 const channelConfigSchema = z.object({
   channel: z.enum(ASSISTANT_CHANNELS).openapi({
@@ -665,7 +654,7 @@ const getChannels = defineQuillsRoute({
   operationId: "getQuillsAssistantChannels",
   summary: "Get the customer agent's channel modes and confidence thresholds",
   description:
-    "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, and `widget`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
+    "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord`, and `sms`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
   action: "manage_settings",
   response: z.object({
     channels: z

@@ -36,13 +36,43 @@ export function selectActiveReleaseBundle<
   return null;
 }
 
-function diffKeyedRecords(
-  before: Record<string, unknown>,
-  after: Record<string, unknown>,
+const CHANNEL_DISPLAY_LABELS: Record<string, string> = {
+  messenger: "Messenger",
+  email: "Email",
+  widget: "Support widget",
+  voice: "Voice AI",
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  facebook_messenger: "Facebook Messenger",
+  discord: "Discord",
+  sms: "SMS",
+  slack: "Slack",
+  github: "GitHub",
+};
+
+function humanizeKey(key: string): string {
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (!spaced) return key;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function channelLabel(key: string): string {
+  return CHANNEL_DISPLAY_LABELS[key] ?? humanizeKey(key);
+}
+
+function diffKeyedRecords<T>(
+  before: Record<string, T>,
+  after: Record<string, T>,
+  labelOf: (key: string, beforeItem?: T, afterItem?: T) => string,
 ): ReleaseSectionDiff {
   const added: string[] = [];
   const removed: string[] = [];
   const changed: string[] = [];
+  const labels: Record<string, string> = {};
 
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   for (const key of [...keys].sort()) {
@@ -50,15 +80,18 @@ function diffKeyedRecords(
     const hasAfter = Object.prototype.hasOwnProperty.call(after, key);
     if (!hasBefore && hasAfter) {
       added.push(key);
+      labels[key] = labelOf(key, undefined, after[key]);
     } else if (hasBefore && !hasAfter) {
       removed.push(key);
+      labels[key] = labelOf(key, before[key], undefined);
     } else if (
       canonicalJsonStringify(before[key]) !== canonicalJsonStringify(after[key])
     ) {
       changed.push(key);
+      labels[key] = labelOf(key, before[key], after[key]);
     }
   }
-  return { added, removed, changed };
+  return { added, removed, changed, labels };
 }
 
 function indexByKey<T>(
@@ -93,22 +126,29 @@ export function diffReleaseSnapshots(
   const skills = diffKeyedRecords(
     indexByKey(before.skills, (item) => item.id),
     indexByKey(after.skills, (item) => item.id),
+    (key, beforeItem, afterItem) => afterItem?.name ?? beforeItem?.name ?? key,
   );
   const guidanceRules = diffKeyedRecords(
     indexByKey(before.guidanceRules, (item) => item.id),
     indexByKey(after.guidanceRules, (item) => item.id),
+    (key, beforeItem, afterItem) =>
+      afterItem?.title ?? beforeItem?.title ?? key,
   );
   const declineTopics = diffKeyedRecords(
     indexByKey(before.declineTopics, (item) => item.slug),
     indexByKey(after.declineTopics, (item) => item.slug),
+    (key, beforeItem, afterItem) =>
+      afterItem?.label ?? beforeItem?.label ?? key,
   );
   const channelConfigs = diffKeyedRecords(
     before.channelConfigs,
     after.channelConfigs,
+    (key) => channelLabel(key),
   );
   const assistantSettings = diffKeyedRecords(
     before.assistantSettings,
     after.assistantSettings,
+    (key) => humanizeKey(key),
   );
 
   const hasChanges =

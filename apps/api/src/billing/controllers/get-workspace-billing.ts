@@ -1,7 +1,8 @@
-import { and, eq, isNotNull, min } from "drizzle-orm";
+import { and, desc, eq, isNotNull, min } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  billingAiCreditLedgerTable,
   trialGrantTable,
   userTable,
   workspaceBillingTable,
@@ -161,18 +162,20 @@ export function computeEntitlement(
   return { active: false, reason: "expired" as const };
 }
 
-async function readWorkspaceByokExempt(
+const AI_CREDIT_LEDGER_LIMIT = 10;
+
+async function readWorkspaceAiReplyTelemetry(
   workspaceId: string,
   userId?: string,
-): Promise<boolean> {
+): Promise<{ byokExempt: boolean; used: number }> {
   if (!userId) {
-    return false;
+    return { byokExempt: false, used: 0 };
   }
   try {
     const [
       { QuillsWorkspaceUnavailable, withQuillsWorkspace },
       { settings },
-      { hasActiveByokProviderSecrets },
+      { countMonthlyAiReplies, hasActiveByokProviderSecrets },
     ] = await Promise.all([
       import("../../database/quills/client"),
       import("../../database/quills/schema/auth"),
@@ -186,30 +189,60 @@ async function readWorkspaceByokExempt(
             .select({ providerSecrets: settings.assistantProviderSecrets })
             .from(settings)
             .limit(1);
-          return hasActiveByokProviderSecrets(row?.providerSecrets);
+          const used = await countMonthlyAiReplies(quillsDb);
+          return {
+            byokExempt: hasActiveByokProviderSecrets(row?.providerSecrets),
+            used,
+          };
         },
         { readOnly: true },
       );
     } catch (error) {
       if (error instanceof QuillsWorkspaceUnavailable) {
-        return false;
+        return { byokExempt: false, used: 0 };
       }
       const pgCode = (error as { code?: string } | null)?.code;
       if (pgCode === "42P01" || pgCode === "3F000") {
-        return false;
+        return { byokExempt: false, used: 0 };
       }
       throw error;
     }
   } catch {
-    return false;
+    return { byokExempt: false, used: 0 };
   }
+}
+
+async function readWorkspaceAiCreditLedger(workspaceId: string) {
+  const rows = await db
+    .select({
+      id: billingAiCreditLedgerTable.id,
+      delta: billingAiCreditLedgerTable.delta,
+      reason: billingAiCreditLedgerTable.reason,
+      referenceId: billingAiCreditLedgerTable.externalEventId,
+      createdAt: billingAiCreditLedgerTable.createdAt,
+    })
+    .from(billingAiCreditLedgerTable)
+    .where(eq(billingAiCreditLedgerTable.workspaceId, workspaceId))
+    .orderBy(desc(billingAiCreditLedgerTable.createdAt))
+    .limit(AI_CREDIT_LEDGER_LIMIT);
+
+  return rows.map((row) => ({
+    id: row.id,
+    delta: row.delta,
+    reason: row.reason,
+    referenceId: row.referenceId ?? null,
+    createdAt: row.createdAt,
+  }));
 }
 
 async function getWorkspaceBilling(workspaceId: string, userId?: string) {
   const billing = await getOrCreateWorkspaceBilling(workspaceId);
   const billingEnabled = isBillingEnabled();
   const entitlement = computeEntitlement(billing);
-  const byokExempt = await readWorkspaceByokExempt(workspaceId, userId);
+  const [{ byokExempt, used }, aiCreditLedger] = await Promise.all([
+    readWorkspaceAiReplyTelemetry(workspaceId, userId),
+    readWorkspaceAiCreditLedger(workspaceId),
+  ]);
 
   return {
     billingEnabled,
@@ -227,11 +260,13 @@ async function getWorkspaceBilling(workspaceId: string, userId?: string) {
       included: getPlanAiReplyLimit(
         billing.plan,
         billing.foundingFree,
-        billingEnabled,
+        billingEnabled || Boolean(billing.plan),
       ),
+      used,
       overageRemaining: billing.aiReplyCredits ?? 0,
       byokExempt,
     },
+    aiCreditLedger,
     memberLimit: getPlanMemberLimit(
       billing.plan,
       billing.foundingFree,

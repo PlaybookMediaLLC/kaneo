@@ -81,6 +81,8 @@ export type ReleaseSectionDiff = {
   added: string[];
   removed: string[];
   changed: string[];
+  /** Human-readable display label for each key present in `added`, `removed`, or `changed`. */
+  labels: Record<string, string>;
 };
 
 export type ReleaseSnapshotDiff = {

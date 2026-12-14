@@ -131,6 +131,7 @@ function buildKbProposal(
       description:
         "Updated guide with mid-cycle seat proration formulas and refund approval timelines.",
       content: `${article.content.slice(0, 420)}\n\n## Mid-cycle seat proration & refunds\n\n- Seat upgrades prorate automatically to the exact day remaining in the billing cycle.\n- Refund requests up to $500 process immediately; requests above $500 route to Billing & Finance.`,
+      published: true,
     },
     evidenceRefs: [ev.qa1, ev.kb],
     status: "pending",

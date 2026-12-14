@@ -1,4 +1,4 @@
-import { nullableResponseTimestamp, z } from "../openapi";
+import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
 
 export const billingEntitlementSchema = z
   .object({
@@ -84,6 +84,11 @@ export const workspaceBillingSchema = z
             "Monthly AI replies included in the workspace's plan. Null when unlimited (billing disabled, founding workspace, or enterprise).",
           example: 5000,
         }),
+        used: z.number().int().min(0).openapi({
+          description:
+            "Non-BYOK AI replies sent by the workspace during the current UTC calendar month.",
+          example: 412,
+        }),
         overageRemaining: z.number().int().openapi({
           description:
             "Remaining non-expiring purchased extra AI reply credits for this workspace.",
@@ -97,7 +102,39 @@ export const workspaceBillingSchema = z
       })
       .openapi({
         description:
-          "Monthly included AI reply allowance, non-expiring overage balance, and BYOK exemption status.",
+          "Monthly included AI reply allowance, current UTC month usage, non-expiring overage balance, and BYOK exemption status.",
+      }),
+    aiCreditLedger: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Unique ID of the AI credit ledger entry.",
+            example: "cld_01m8rz9gc9fztr3vaz4e3hnkwt",
+          }),
+          delta: z.number().int().openapi({
+            description:
+              "Signed credit delta (positive for purchases or grants, negative for adjustments).",
+            example: 1000,
+          }),
+          reason: z.string().openapi({
+            description:
+              "Machine-readable reason for the credit change, such as `creem_ai_replies_1000`.",
+            example: "creem_ai_replies_1000",
+          }),
+          referenceId: z.string().nullable().openapi({
+            description:
+              "External billing event or checkout reference ID tied to this ledger entry, if any.",
+            example: "evt_01m8rz9gc9fztr3vaz4e3hnkwt",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the ledger entry was recorded, in UTC.",
+            example: "2026-12-01T14:22:00.000Z",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to 10 most recent AI reply credit ledger entries for this workspace, newest first.",
       }),
     memberLimit: z.number().int().nullable().openapi({
       description:

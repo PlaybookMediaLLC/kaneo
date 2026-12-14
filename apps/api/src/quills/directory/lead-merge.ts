@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { toUuid } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
-import { user } from "../../database/quills/schema/auth";
+import { principal, user } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
 import { loadCustomer, type Db } from "./customer";
 
@@ -206,8 +206,12 @@ const mergeLead = defineQuillsRoute({
     if (target.type !== "user")
       throw new HTTPException(404, { message: "Customer not found" });
     await repoint(db, lead.principalId, target.principalId);
-    // The profile delete cascades to the lead's principal.
-    await db.delete(user).where(eq(user.id, lead.userId));
+    if (lead.userId) {
+      // The profile delete cascades to the lead's principal.
+      await db.delete(user).where(eq(user.id, lead.userId));
+    } else {
+      await db.delete(principal).where(eq(principal.id, lead.principalId));
+    }
     return { principalId: target.principalId };
   },
 });
