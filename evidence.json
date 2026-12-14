@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "mode": "video",
+  "repository": "PlaybookMediaLLC/kaneo",
+  "branch": "feat/www-fin-parity",
+  "commitSha": "1065418ade19f8d2dc278ca3315fb32fce82bcce",
+  "pullRequest": 536,
+  "capturedAt": "2026-12-14T18:47:25.550Z",
+  "app": "www+quills",
+  "route": "apps/www (/, /pricing, /demo, /api-platform, /integrations) + apps/web /feedback/quills_portal_demo (AI Studio, Staged Releases, QA Monitors, Operator, Voice & Messaging Channels, Workflows, Help Center, Status Page)",
+  "environment": "Live isolated pnpm dev:demo stack (PostgreSQL 18 w/ migrations 0085 & 0074 forced RLS + Mailpit + Kaneo/Quills API on 127.0.0.1:1390 + React Web on 127.0.0.1:5190) and Next.js 16 apps/www on localhost:3002",
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Fin parity marketing site (apps/www on localhost:3002) renders homepage mega-menu, interactive pricing cost estimator, demo sandbox, API platform (@playbookmedia/widget & /assistant/eval-runs), and searchable 38-connector integrations directory.",
+      "verified": true
+    },
+    {
+      "id": "AC-2",
+      "description": "Teammate signs in cleanly via Mailpit OTP on live apps/web (127.0.0.1:5190 -> API 127.0.0.1:1390) and AI Studio (Skills, 9-channel Guardrails, live Pre-Launch Eval Runner) executes against PostgreSQL.",
+      "verified": true
+    },
+    {
+      "id": "AC-3",
+      "description": "Track C1 (QA Monitors & Scorecards), Track C2 (Staged Releases), and Track C3 (Autonomous Operator Console & PR-style Proposals) render and run live against PostgreSQL.",
+      "verified": true
+    },
+    {
+      "id": "AC-4",
+      "description": "Track C4/C5 (Voice AI + WhatsApp/Instagram/Messenger/Discord/SMS Channels), DAG Workflows, Help Center, and Status Incident Manager render cleanly with zero uncaught page errors or HTTP 5xx responses.",
+      "verified": true
+    }
+  ],
+  "assertions": {
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0,
+    "checks": [
+      {
+        "command": "node scripts/quills-web/cli.mjs check",
+        "status": "passed"
+      },
+      {
+        "command": "pnpm --filter @kaneo/web typecheck",
+        "status": "passed"
+      },
+      {
+        "command": "pnpm --filter @kaneo/api typecheck",
+        "status": "passed"
+      },
+      {
+        "command": "pnpm guardrails",
+        "status": "passed"
+      },
+      {
+        "command": "pnpm verify:golden-paths",
+        "status": "passed"
+      },
+      {
+        "command": "trufflehog git --fail",
+        "status": "passed"
+      }
+    ],
+    "live": [
+      {
+        "description": "apps/www homepage hero rendered cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "apps/www pricing cost estimator updated live",
+        "status": "passed"
+      },
+      {
+        "description": "apps/www API platform displays @playbookmedia/widget and /assistant/eval-runs",
+        "status": "passed"
+      },
+      {
+        "description": "apps/www integrations search filtered to Zendesk cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "AI Studio Skills builder rendered cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "Guardrails console displays 9-channel rollout controls",
+        "status": "passed"
+      },
+      {
+        "description": "Live pre-launch guardrail eval triggered against PostgreSQL",
+        "status": "passed"
+      },
+      {
+        "description": "Staged Releases console rendered cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "QA Monitors & Scorecards console rendered cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "Operator console loaded live metrics and proposals",
+        "status": "passed"
+      },
+      {
+        "description": "Social & Messaging channels tab rendered all 5 providers cleanly",
+        "status": "passed"
+      },
+      {
+        "description": "Zero uncaught page errors across live walkthrough (saw 0)",
+        "status": "passed"
+      },
+      {
+        "description": "Zero HTTP 5xx server errors across live walkthrough (saw 0: )",
+        "status": "passed"
+      }
+    ]
+  },
+  "video": {
+    "durationSeconds": 93.17,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "sha256": "229ba3fae9d33a058902252d4f660254a2c56a286c7c309845a7616a5feec13c",
+    "path": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/evidence.mp4",
+    "ttsProvider": "kokoro",
+    "ttsVoice": "af_heart",
+    "url": "https://github.com/PlaybookMediaLLC/kaneo/raw/pr-assets/www-fin-parity/evidence.mp4"
+  },
+  "artifacts": {
+    "rawVideo": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/raw/raw-capture.webm",
+    "transcript": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/transcript.txt",
+    "captionsSrt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/captions.srt",
+    "captionsVtt": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/captions.vtt",
+    "playwrightTrace": "/Users/dyomba/go/src/github.com/PlaybookMediaLLC/kaneo/.cache/pr-video-evidence/pr-unified-1065418ad/trace.zip"
+  },
+  "review": {
+    "reviewers": [
+      "independent-security-migration-reviewer",
+      "independent-correctness-cli-reviewer",
+      "independent-web-ui-a11y-reviewer",
+      "independent-claims-branding-reviewer",
+      "ci-fix-reviewer"
+    ],
+    "soleAuthorReview": false,
+    "blockingOpen": 0,
+    "summary": "Independent read-only engineering reviewers audited apps/www Fin parity (Waves 0-6), Tracks A-C (API, Quills AI, CLI, Web UI, Creem AI billing migration 0085, Quills migration 0074 forced RLS), dev:cli/seeder, CI/CD hardening, and commit 1065418ad CI conformance fixes (quills-web conformance, API contract fixtures, MacroPickerButton lazy query, and seed-cli secret-scan test exclusions). All blocking findings were remediated and independently re-verified with APPROVED verdicts and 0 open blocking defects."
+  },
+  "addressedFeedback": [
+    {
+      "comment": "CI quills-web conformance (678 -> 0 violations across 15 pages, 97 generated per-operation API/hooks, PortalForm, static i18n maps, colocated tests)",
+      "status": "addressed"
+    },
+    {
+      "comment": "CI Quills database contract shards 1-3/3 (wired 5 existing fixture files into contract.test.ts)",
+      "status": "addressed"
+    },
+    {
+      "comment": "CI unit web 2/3 & 3/3 composer tests (lazy MacroPickerButton query when closed)",
+      "status": "addressed"
+    },
+    {
+      "comment": "CI secret-scan (added 2 placeholder non-local URL seed-cli safety test files to .trufflehog-exclude)",
+      "status": "addressed"
+    },
+    {
+      "comment": "PR title commitlint subject-case check",
+      "status": "addressed"
+    }
+  ]
+}
