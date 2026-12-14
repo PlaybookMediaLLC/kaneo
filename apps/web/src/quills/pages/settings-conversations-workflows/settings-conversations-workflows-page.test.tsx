@@ -121,4 +121,17 @@ describe("SettingsConversationsWorkflowsPage", () => {
     ).toBeVisible();
     expect(view.queryByRole("button", { name: "New workflow" })).toBeNull();
   });
+
+  it("does not flash read-only permission note while workflows are still loading", () => {
+    const m = mockApi();
+    for (let i = 0; i < 5; i += 1) m.defer(() => undefined);
+    const view = renderPage(SettingsConversationsWorkflowsPage, meta, {
+      permissions: { manageSettings: false },
+    });
+    expect(
+      view.queryByText(
+        "You need settings permission to change these settings.",
+      ),
+    ).toBeNull();
+  });
 });

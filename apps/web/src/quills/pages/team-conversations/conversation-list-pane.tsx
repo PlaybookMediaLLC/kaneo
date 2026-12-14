@@ -28,6 +28,7 @@ import {
   savedValue,
   viewRules,
 } from "./list-filters";
+import { ChannelFilter } from "./parts/channel-filter";
 
 export interface ConversationListPaneProps {
   workspaceId: string;
@@ -45,6 +46,21 @@ export interface ConversationListPaneProps {
 
 const QUEUE: ListContext = { view: "queue", status: "open" };
 
+function useDebouncedSearch(
+  initial: string,
+  onSearch: (search: string) => void,
+) {
+  const [query, setQuery] = useState(initial);
+  const debounced = useDebouncedValue(query.trim(), 300);
+  const sent = useRef(debounced);
+  useEffect(() => {
+    if (debounced === sent.current) return;
+    sent.current = debounced;
+    onSearch(debounced);
+  }, [debounced, onSearch]);
+  return [query, setQuery] as const;
+}
+
 /**
  * The list pane of both conversation pages (design section 2): the title, the Queue pill,
  * the filter menu, New message, the search field and the rows that the page passes.
@@ -54,15 +70,10 @@ export function ConversationListPane(props: ConversationListPaneProps) {
   const team = useTeamRuntime();
   const navigate = useNavigate();
   const go = (href: string) => void navigate({ href });
-  const [query, setQuery] = useState(props.context.search ?? "");
-  const debounced = useDebouncedValue(query.trim(), 300);
-  const sent = useRef(debounced);
-  const { onSearch } = props;
-  useEffect(() => {
-    if (debounced === sent.current) return;
-    sent.current = debounced;
-    onSearch(debounced);
-  }, [debounced, onSearch]);
+  const [query, setQuery] = useDebouncedSearch(
+    props.context.search ?? "",
+    props.onSearch,
+  );
   const newMessage = t("team-conversations.newMessage.title");
   const filters = (
     <>
@@ -159,6 +170,14 @@ export function ConversationListPane(props: ConversationListPaneProps) {
         onChange: setQuery,
       }}
     >
+      <div className="mb-1.5 px-1">
+        <ChannelFilter
+          value={props.context.channel}
+          onChange={(channel) =>
+            go(listHref(props.workspaceId, { ...props.context, channel }))
+          }
+        />
+      </div>
       {props.children}
     </ListPane>
   );

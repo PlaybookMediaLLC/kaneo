@@ -1,5 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
-import { getConnectorQuery } from "../../api/team/get-connector";
+import {
+  getConnectorQuery,
+  type GetConnectorResponse,
+} from "../../api/team/get-connector";
 import type { Viewer } from "../../core/types";
 import { useListAssistantTools } from "../../hooks/team/use-list-assistant-tools";
 import { useListConnectors } from "../../hooks/team/use-list-connectors";
@@ -26,15 +29,44 @@ function connectorToolName(slug: string, tool: string) {
     : `${prefix}${safeSegment(tool).slice(0, room - 9)}_${hashSegment(tool)}`;
 }
 
-export function useAvailableTools(workspaceId: string, viewer: Viewer) {
+function mapConnectorTools(
+  queries: ReadonlyArray<{ data?: GetConnectorResponse }>,
+): SelectableToolOption[] {
+  return queries.flatMap((query) => {
+    const connector = query.data;
+    if (!connector || !connector.enabled) return [];
+    return connector.tools
+      .filter((tool) => tool.group === "write" && tool.policy !== "never")
+      .map((tool) => ({
+        name: connectorToolName(connector.slug, tool.name),
+        label: tool.title ?? tool.name,
+        description: tool.description ?? connector.name,
+        group: "connector" as const,
+        connectorName: connector.name,
+      }));
+  });
+}
+
+export function useAvailableTools(
+  workspaceId: string,
+  viewer: Viewer,
+  enabled = true,
+) {
+  const active = enabled && Boolean(workspaceId);
+  const queryWorkspaceId = active ? workspaceId : "";
   const builtinQuery = useListAssistantTools(
-    { param: { workspaceId } },
+    { param: { workspaceId: queryWorkspaceId } },
     viewer,
   );
-  const connectorsQuery = useListConnectors({ param: { workspaceId } }, viewer);
-  const connected = (connectorsQuery.data?.items ?? []).filter(
-    (item) => item.status === "connected" && item.toolCount > 0,
+  const connectorsQuery = useListConnectors(
+    { param: { workspaceId: queryWorkspaceId } },
+    viewer,
   );
+  const connected = active
+    ? (connectorsQuery.data?.items ?? []).filter(
+        (item) => item.status === "connected" && item.toolCount > 0,
+      )
+    : [];
 
   const detailQueries = useQueries({
     queries: connected.map((item) => ({
@@ -42,7 +74,7 @@ export function useAvailableTools(workspaceId: string, viewer: Viewer) {
         { param: { workspaceId, connectorId: item.id } },
         viewer,
       ),
-      enabled: Boolean(workspaceId),
+      enabled: active,
     })),
   });
 
@@ -55,25 +87,9 @@ export function useAvailableTools(workspaceId: string, viewer: Viewer) {
       group: "builtin",
     }));
 
-  const connectorTools: SelectableToolOption[] = detailQueries.flatMap(
-    (query) => {
-      const connector = query.data;
-      if (!connector || !connector.enabled) return [];
-      return connector.tools
-        .filter((tool) => tool.group === "write" && tool.policy !== "never")
-        .map((tool) => ({
-          name: connectorToolName(connector.slug, tool.name),
-          label: tool.title ?? tool.name,
-          description: tool.description ?? connector.name,
-          group: "connector" as const,
-          connectorName: connector.name,
-        }));
-    },
-  );
-
   return {
     builtinTools,
-    connectorTools,
-    isLoading: builtinQuery.isPending || connectorsQuery.isPending,
+    connectorTools: mapConnectorTools(detailQueries),
+    isLoading: active && (builtinQuery.isPending || connectorsQuery.isPending),
   };
 }

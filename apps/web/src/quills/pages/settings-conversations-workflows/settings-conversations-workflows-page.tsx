@@ -96,7 +96,7 @@ export function SettingsConversationsWorkflowsPage({
           ) : null
         }
       >
-        {!canManage ? (
+        {!canManage && !workflowsQuery.isPending && !team.permissionsLoading ? (
           <SettingsNote>{t("support-ops.common.readOnlyNote")}</SettingsNote>
         ) : null}
         <TeamStateView

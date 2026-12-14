@@ -11,12 +11,23 @@ export const DECLINE_POLICY_LABEL_KEYS: Record<DeclineTopicPolicy, string> = {
   always_handoff: "ai-studio.guardrails.decline.policies.always_handoff",
 };
 
+export const MIN_DECLINE_EXAMPLE_LENGTH = 3;
+
 export function parseDeclineExamples(text: string): string[] {
   return text
     .split(/[\n,]/)
     .map((entry) => entry.trim())
-    .filter((entry) => entry.length >= 2)
+    .filter((entry) => entry.length >= MIN_DECLINE_EXAMPLE_LENGTH)
     .slice(0, 25);
+}
+
+export function hasShortDeclineExamples(text: string): boolean {
+  return text
+    .split(/[\n,]/)
+    .map((entry) => entry.trim())
+    .some(
+      (entry) => entry.length > 0 && entry.length < MIN_DECLINE_EXAMPLE_LENGTH,
+    );
 }
 
 export function initialDeclineTopicDraft(

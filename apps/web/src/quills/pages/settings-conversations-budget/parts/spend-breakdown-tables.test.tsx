@@ -31,6 +31,7 @@ describe("SpendBreakdownTables", () => {
         topConversations={[
           {
             conversationId: "conv-99",
+            subject: null,
             calls: 3,
             totalTokens: 6000,
             spendUsd: 1.25,
@@ -45,5 +46,36 @@ describe("SpendBreakdownTables", () => {
       "/feedback/ws-1/conversations/conv-99",
     );
     expect(view.getByText("$1.25")).toBeInTheDocument();
+  });
+
+  it("displays conversation subject with truncated ID subtitle when subject is provided", () => {
+    const view = renderComponent(
+      <SpendBreakdownTables
+        workspaceId="ws-1"
+        byStep={[]}
+        topConversations={[
+          {
+            conversationId: "conversation_01m9v3hexje05sqxsqhwhwgatz",
+            subject: "Billing invoice discrepancy",
+            calls: 5,
+            totalTokens: 9000,
+            spendUsd: 0.42,
+          },
+        ]}
+      />,
+    );
+
+    const link = view.getByRole("link", {
+      name: "Billing invoice discrepancy",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/feedback/ws-1/conversations/conversation_01m9v3hexje05sqxsqhwhwgatz",
+    );
+    expect(link).toHaveAttribute(
+      "title",
+      "conversation_01m9v3hexje05sqxsqhwhwgatz",
+    );
+    expect(view.getByText("conversation_01m9v3hex…")).toBeInTheDocument();
   });
 });

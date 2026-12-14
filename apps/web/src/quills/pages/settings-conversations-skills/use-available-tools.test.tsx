@@ -187,4 +187,20 @@ describe("useAvailableTools", () => {
     );
     expect(view.result.current.connectorTools).toEqual([]);
   });
+
+  it("skips tool and connector detail fetches while disabled", () => {
+    const api = mockApi();
+    const view = renderQuillsHook(
+      ({ workspaceId, enabled }: { workspaceId: string; enabled: boolean }) =>
+        useAvailableTools(workspaceId, viewer, enabled),
+      { initialProps: { workspaceId: "ws_1", enabled: false } },
+    );
+
+    expect(view.result.current.isLoading).toBe(false);
+    expect(view.result.current.builtinTools).toEqual([]);
+    expect(view.result.current.connectorTools).toEqual([]);
+    expect(api.calls("listQuillsAssistantTools")).toHaveLength(0);
+    expect(api.calls("listQuillsConnectors")).toHaveLength(0);
+    expect(api.calls("getQuillsConnector")).toHaveLength(0);
+  });
 });

@@ -3,10 +3,14 @@ import type { GetPublicStatusPageResponse } from "../../../api/status/get-public
 import type { GetPublicStatusUptimeResponse } from "../../../api/status/get-public-status-uptime";
 import type { ListPublicStatusHistoryResponse } from "../../../api/status/list-public-status-history";
 import { portalHref } from "../../../core/portal-href";
+import type { Viewer } from "../../../core/types";
 import { Button, Card, cn } from "../../../ui/upstream";
+import { ComponentGroupSection } from "./component-group-section";
+import { StatusSubscribeDialog } from "./status-subscribe-dialog";
 
 export interface StatusContentProps {
   workspaceId: string;
+  viewer?: Viewer;
   page: GetPublicStatusPageResponse;
   uptime: GetPublicStatusUptimeResponse | undefined;
   incidents: ListPublicStatusHistoryResponse["items"];
@@ -24,10 +28,11 @@ export function StatusContent(props: StatusContentProps) {
     partial_outage: t("status.status.partial_outage"),
     major_outage: t("status.status.major_outage"),
   };
-  const components = [
+  const allComponents = [
     ...props.page.groups.flatMap((group) => group.components),
     ...props.page.ungroupedComponents,
   ];
+  const uptimeSeries = props.uptime?.series ?? props.page.uptime;
   const incidentLink = (id: string) =>
     portalHref(props.workspaceId, `status/incidents/${id}`);
 
@@ -57,37 +62,39 @@ export function StatusContent(props: StatusContentProps) {
         className={cn(section, "portal-status-overview gap-4 bg-muted")}
         data-status={props.page.topLevelStatus}
       >
-        <h2
-          id="status-overview"
-          className="flex items-center gap-2 text-xl font-semibold"
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-2 rounded-full",
-              props.page.topLevelStatus === "operational"
-                ? "bg-success"
-                : "bg-warning",
-            )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2
+            id="status-overview"
+            className="flex items-center gap-2 text-xl font-semibold"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-2.5 rounded-full",
+                props.page.topLevelStatus === "operational"
+                  ? "bg-success"
+                  : "bg-warning",
+              )}
+            />
+            {statusLabels[props.page.topLevelStatus]}
+          </h2>
+          <StatusSubscribeDialog
+            workspaceId={props.workspaceId}
+            viewer={props.viewer ?? { kind: "anonymous" }}
+            components={allComponents}
           />
-          {statusLabels[props.page.topLevelStatus]}
-        </h2>
+        </div>
         {props.page.pageDescription ? (
-          <p>{props.page.pageDescription}</p>
-        ) : null}
-        {components.length ? (
-          <ul className="grid divide-y divide-border">
-            {components.map((component) => (
-              <li key={component.id} className="py-3 first:pt-0 last:pb-0">
-                {t("status.componentStatus", {
-                  name: component.name,
-                  status: statusLabels[component.status],
-                })}
-              </li>
-            ))}
-          </ul>
+          <p className="text-muted-foreground">{props.page.pageDescription}</p>
         ) : null}
       </Card>
+
+      <ComponentGroupSection
+        groups={props.page.groups}
+        ungroupedComponents={props.page.ungroupedComponents}
+        uptimeSeries={uptimeSeries}
+      />
+
       <Card
         render={<section aria-labelledby="status-active" />}
         className={section}
@@ -101,6 +108,7 @@ export function StatusContent(props: StatusContentProps) {
           <p>{t("status.noActive")}</p>
         )}
       </Card>
+
       {props.page.upcomingMaintenance.length ? (
         <Card
           render={<section aria-labelledby="status-maintenance" />}
@@ -112,24 +120,7 @@ export function StatusContent(props: StatusContentProps) {
           {incidentList(props.page.upcomingMaintenance)}
         </Card>
       ) : null}
-      <Card
-        render={<section aria-labelledby="status-uptime" />}
-        className={section}
-      >
-        <h2 id="status-uptime" className={heading}>
-          {t("status.uptime")}
-        </h2>
-        {props.uptime?.series.flatMap((series) =>
-          series.days.slice(-7).map((day) => (
-            <p key={`${series.componentId}-${day.date}`}>
-              {t("status.uptimeDay", {
-                date: day.date,
-                percent: day.uptimePct,
-              })}
-            </p>
-          )),
-        )}
-      </Card>
+
       <Card
         render={<section aria-labelledby="status-history" />}
         className={section}

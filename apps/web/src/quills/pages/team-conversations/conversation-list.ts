@@ -6,6 +6,7 @@ import type { ListConversationViewsResponse } from "../../api/team/list-conversa
 import type { ListPrincipalsResponse } from "../../api/team/list-principals";
 import { plainText } from "../../core/plain-text";
 import { teamHref } from "../../team/team-href";
+import { isChannelFilter, type ChannelFilter } from "./channel-options";
 
 // The conversation list model of the inbox and the detail view: which rows a view
 // shows, how a row reads and how its address keeps the list.
@@ -63,6 +64,8 @@ export interface ListContext {
   savedView?: string;
   /** The search text. */
   search?: string;
+  /** Optional channel filter (messenger, email, voice, whatsapp, etc.). */
+  channel?: ChannelFilter;
 }
 
 const pick = <T extends string>(values: readonly T[], value: unknown, or: T) =>
@@ -82,11 +85,13 @@ export function readContext(
   view?: unknown,
 ): ListContext {
   const inbox = pick(inboxViews, view ?? values.view, "all");
+  const channel = isChannelFilter(values.channel) ? values.channel : undefined;
   return {
     view: inbox,
     status: pick(listStatuses, values.status, inbox === "all" ? "any" : "open"),
     savedView: text(values.savedView, 200),
     search: text(values.q, 200),
+    ...(channel ? { channel } : {}),
   };
 }
 
@@ -104,6 +109,12 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
   archived: () => ({ view: "archived" }),
 };
 
+const STATUS_QUERY: Partial<Record<ListStatus, Partial<Query>>> = {
+  spam: { view: "spam" },
+  archived: { view: "archived" },
+  unread: { unreadOnly: "true" },
+};
+
 /**
  * The list query of a view. The queue is the open conversations that wait for a team reply,
  * longest wait first. Elsewhere the status filter applies, unless a saved view's rules and
@@ -113,28 +124,31 @@ export function listQuery(context: ListContext, saved?: SavedView): Query {
   const base = {
     limit: "50",
     ...(context.search ? { search: context.search } : {}),
+    ...(context.channel ? { channel: context.channel } : {}),
   };
-  if (context.view === "queue" && !saved)
+  if (context.view === "queue" && !saved) {
     return { ...base, sort: "waiting", status: "open", waitingOnly: "true" };
-  const query: Query = {
-    ...base,
-    sort: saved?.sort ?? "recent",
-    ...(context.view === "mine" || context.view === "unassigned"
+  }
+  const assignee =
+    context.view === "mine" || context.view === "unassigned"
       ? { assignee: context.view }
-      : {}),
-  };
-  if (saved)
+      : {};
+  const query: Query = { ...base, sort: saved?.sort ?? "recent", ...assignee };
+  if (saved) {
     return Object.assign(
       query,
       ...saved.filters.rules.map(
         (rule) => ruleParams[rule.field]?.(String(rule.value ?? "")) ?? {},
       ),
     );
+  }
   if (context.status === "any") return query;
-  if (context.status === "spam") return { ...query, view: "spam" };
-  if (context.status === "archived") return { ...query, view: "archived" };
-  if (context.status === "unread") return { ...query, unreadOnly: "true" };
-  return { ...query, status: context.status };
+  return {
+    ...query,
+    ...(STATUS_QUERY[context.status] ?? {
+      status: context.status as ConversationStatus,
+    }),
+  };
 }
 
 /** The data of one ConversationRow: the subject, then the last message as plain text. */
@@ -189,6 +203,7 @@ const search = (
     status: context.status,
     ...(context.savedView ? { savedView: context.savedView } : {}),
     ...(context.search ? { q: context.search } : {}),
+    ...(context.channel ? { channel: context.channel } : {}),
     ...extra,
   }).toString();
 

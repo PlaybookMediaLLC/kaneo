@@ -63,4 +63,34 @@ describe("MacroPickerButton", () => {
     );
     expect(api.calls("applyQuillsMacro")).toHaveLength(1);
   });
+
+  it("falls back to 'your email on file' when visitorEmail is missing", async () => {
+    const api = mockApi();
+    const onInsertBody = vi.fn();
+    const view = renderPicker(onInsertBody);
+    const macro = createMacroFixture.ok({
+      id: "macro_2",
+      name: "Billing Refund Confirmation",
+      body: "A copy of the updated receipt has been sent to {email}.",
+      actions: [],
+    });
+    api.reply(listMacrosFixture.ok({ items: [macro] }));
+    api.reply(
+      applyMacroFixture.ok({
+        body: "A copy of the updated receipt has been sent to .",
+        applied: [],
+      }),
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Macros" }));
+    fireEvent.click(
+      await view.findByRole("button", { name: /Billing Refund Confirmation/i }),
+    );
+    await waitFor(() =>
+      expect(onInsertBody).toHaveBeenCalledWith(
+        "A copy of the updated receipt has been sent to your email on file.",
+        [],
+      ),
+    );
+  });
 });

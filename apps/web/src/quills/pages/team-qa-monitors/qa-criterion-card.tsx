@@ -14,6 +14,7 @@ import type { CriterionDraft } from "./qa-types";
 export interface QaCriterionCardProps {
   criterion: CriterionDraft;
   canRemove: boolean;
+  nameError?: string;
   onUpdate: (patch: Partial<CriterionDraft>) => void;
   onRemove: () => void;
 }
@@ -21,6 +22,7 @@ export interface QaCriterionCardProps {
 export function QaCriterionCard({
   criterion,
   canRemove,
+  nameError,
   onUpdate,
   onRemove,
 }: QaCriterionCardProps) {
@@ -31,7 +33,7 @@ export function QaCriterionCard({
     <div className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="grid flex-1 gap-3 sm:grid-cols-2">
-          <Field>
+          <Field invalid={Boolean(nameError)}>
             <FieldLabel htmlFor={`${prefix}-name`}>
               {t("qa-releases.qa.scorecardDialog.criterionName")}
             </FieldLabel>
@@ -39,12 +41,18 @@ export function QaCriterionCard({
               id={`${prefix}-name`}
               required
               maxLength={120}
+              aria-invalid={Boolean(nameError)}
               placeholder={t(
                 "qa-releases.qa.scorecardDialog.criterionNamePlaceholder",
               )}
               value={criterion.name}
               onChange={(e) => onUpdate({ name: e.target.value })}
             />
+            {nameError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {nameError}
+              </p>
+            ) : null}
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field>

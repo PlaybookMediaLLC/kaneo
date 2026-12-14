@@ -8,13 +8,19 @@ import { StatusBadge } from "@/components/settings/status-badge";
 import { Button } from "@/components/ui/button";
 import { AI_REPLIES_TOPUP } from "@/constants/billing";
 import { createBillingCheckout } from "@/fetchers/billing/create-checkout";
-import type { BillingAiReplies } from "@/fetchers/billing/get-billing";
+import type {
+  BillingAiCreditLedgerEntry,
+  BillingAiReplies,
+} from "@/fetchers/billing/get-billing";
+import { cn } from "@/lib/cn";
 
 type AiRepliesMeterCardProps = {
   workspaceId: string | undefined;
   aiReplies: BillingAiReplies;
+  aiCreditLedger?: readonly BillingAiCreditLedgerEntry[];
   memberLimit?: number | null;
   canManage: boolean;
+  billingEnabled?: boolean;
 };
 
 function computeUsagePercent(aiReplies: BillingAiReplies): number | null {
@@ -22,13 +28,154 @@ function computeUsagePercent(aiReplies: BillingAiReplies): number | null {
   return Math.min(100, Math.round((aiReplies.used / aiReplies.included) * 100));
 }
 
+const LEDGER_REASON_KEYS: Record<string, string> = {
+  manual_grant: "settings:billing.aiReplies.ledgerReasons.creditGrant",
+  demo_seed: "settings:billing.aiReplies.ledgerReasons.creditGrant",
+  overage_usage: "settings:billing.aiReplies.ledgerReasons.overageUsage",
+  overage_consumption: "settings:billing.aiReplies.ledgerReasons.overageUsage",
+};
+
+const LEDGER_ACRONYMS: Record<string, string> = {
+  ai: "AI",
+  api: "API",
+};
+
+function humanizeLedgerSlug(slug: string): string {
+  return slug
+    .split(/[_-\s]+/)
+    .filter(Boolean)
+    .map(
+      (word) =>
+        LEDGER_ACRONYMS[word] ??
+        `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
+    )
+    .join(" ");
+}
+
+export function formatLedgerReason(
+  reason: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+  locale: string,
+): string {
+  const normalized = reason
+    .trim()
+    .toLowerCase()
+    .replace(/^creem[_-]+/, "");
+  const packMatch = /^ai[_-]replies[_-](\d+)$/.exec(normalized);
+  if (packMatch) {
+    const replies = Number.parseInt(packMatch[1], 10).toLocaleString(locale);
+    return t("settings:billing.aiReplies.ledgerReasons.aiRepliesPack", {
+      replies,
+    });
+  }
+  const knownKey = LEDGER_REASON_KEYS[normalized];
+  if (knownKey) {
+    return t(knownKey);
+  }
+  return humanizeLedgerSlug(normalized);
+}
+
+function formatLedgerDate(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(locale || "en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function AiUsageProgressBar({ aiReplies }: { aiReplies: BillingAiReplies }) {
+  const { t } = useTranslation();
+  const usedPct = computeUsagePercent(aiReplies);
+  if (usedPct === null) return null;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span>
+          {t("settings:billing.aiReplies.usageSummary", {
+            used: (aiReplies.used ?? 0).toLocaleString("en-US"),
+            included: (aiReplies.included ?? 0).toLocaleString("en-US"),
+          })}
+        </span>
+        <span className="font-medium text-foreground">{usedPct}%</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-valuenow={usedPct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={t("settings:billing.aiReplies.progressLabel")}
+        className="h-2 w-full overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width]"
+          style={{ width: `${usedPct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function AiCreditLedgerList({
+  entries,
+}: {
+  entries?: readonly BillingAiCreditLedgerEntry[];
+}) {
+  const { t, i18n } = useTranslation();
+  if (!entries || entries.length === 0) return null;
+  const locale = i18n?.language ?? "en-US";
+
+  return (
+    <div className="border-t border-border/70 pt-3">
+      <p className="mb-2 text-xs font-medium text-foreground">
+        {t("settings:billing.aiReplies.ledgerTitle")}
+      </p>
+      <ul className="divide-y divide-border/60 rounded-lg border border-border/70">
+        {entries.slice(0, 10).map((entry) => {
+          const positive = entry.delta >= 0;
+          return (
+            <li
+              key={entry.id}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-medium text-foreground">
+                  {formatLedgerReason(entry.reason, t, locale)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatLedgerDate(entry.createdAt, locale)}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "shrink-0 font-mono text-xs font-semibold tabular-nums",
+                  positive ? "text-success" : "text-muted-foreground",
+                )}
+              >
+                {positive
+                  ? `+${entry.delta.toLocaleString("en-US")}`
+                  : entry.delta.toLocaleString("en-US")}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function AiRepliesMeterCard({
   workspaceId,
   aiReplies,
+  aiCreditLedger,
   memberLimit,
   canManage,
+  billingEnabled = true,
 }: AiRepliesMeterCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n?.language ?? "en-US";
   const topup = useMutation({
     mutationFn: () =>
       createBillingCheckout({
@@ -52,9 +199,10 @@ export function AiRepliesMeterCard({
       ? t("settings:billing.aiReplies.customAllowance")
       : t("settings:billing.aiReplies.includedPerMonth", {
           count: aiReplies.included,
+          formatted: aiReplies.included.toLocaleString(locale),
         });
-  const usedPct = computeUsagePercent(aiReplies);
-  const canTopup = canManage && Boolean(workspaceId) && !topup.isPending;
+  const canTopup =
+    billingEnabled && canManage && Boolean(workspaceId) && !topup.isPending;
 
   return (
     <SettingsCard>
@@ -96,38 +244,13 @@ export function AiRepliesMeterCard({
         </Button>
       </SettingsRow>
 
-      <div className="flex flex-col gap-2 px-4 py-3 text-xs text-muted-foreground">
-        {usedPct !== null ? (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span>
-                {t("settings:billing.aiReplies.usageSummary", {
-                  used: (aiReplies.used ?? 0).toLocaleString("en-US"),
-                  included: (aiReplies.included ?? 0).toLocaleString("en-US"),
-                })}
-              </span>
-              <span>{usedPct}%</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuenow={usedPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t("settings:billing.aiReplies.progressLabel")}
-              className="h-2 w-full overflow-hidden rounded-full bg-muted"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width]"
-                style={{ width: `${usedPct}%` }}
-              />
-            </div>
-          </div>
-        ) : null}
-
+      <div className="flex flex-col gap-3 px-4 py-3 text-xs text-muted-foreground">
+        <AiUsageProgressBar aiReplies={aiReplies} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {t("settings:billing.aiReplies.overageRemaining", {
               count: aiReplies.overageRemaining,
+              formatted: aiReplies.overageRemaining.toLocaleString(locale),
             })}
           </span>
           {memberLimit ? (
@@ -138,6 +261,7 @@ export function AiRepliesMeterCard({
             </span>
           ) : null}
         </div>
+        <AiCreditLedgerList entries={aiCreditLedger} />
       </div>
     </SettingsCard>
   );

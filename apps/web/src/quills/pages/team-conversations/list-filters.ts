@@ -111,7 +111,12 @@ export function chooseFilter(
     return { ...context, savedView: value.slice(SAVED.length) };
   const filter = listFilters.find((item) => item.id === value);
   return filter
-    ? { view: filter.view, status: filter.status, search: context.search }
+    ? {
+        view: filter.view,
+        status: filter.status,
+        search: context.search,
+        ...(context.channel ? { channel: context.channel } : {}),
+      }
     : null;
 }
 

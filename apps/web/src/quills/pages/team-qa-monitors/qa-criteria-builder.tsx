@@ -7,11 +7,15 @@ import type { CriterionDraft } from "./qa-types";
 
 export interface QaCriteriaBuilderProps {
   criteria: CriterionDraft[];
+  criterionNameErrors?: ReadonlyArray<string | undefined>;
+  criteriaError?: string;
   onChange: (next: CriterionDraft[]) => void;
 }
 
 export function QaCriteriaBuilder({
   criteria,
+  criterionNameErrors,
+  criteriaError,
   onChange,
 }: QaCriteriaBuilderProps) {
   const { t } = useTranslation("quills");
@@ -49,11 +53,17 @@ export function QaCriteriaBuilder({
           {t("qa-releases.qa.scorecardDialog.addCriterion")}
         </Button>
       </div>
-      {criteria.map((criterion) => (
+      {criteriaError ? (
+        <p role="alert" className="text-xs text-destructive">
+          {criteriaError}
+        </p>
+      ) : null}
+      {criteria.map((criterion, index) => (
         <QaCriterionCard
           key={criterion.key}
           criterion={criterion}
           canRemove={criteria.length > 1}
+          nameError={criterionNameErrors?.[index]}
           onUpdate={(patch) => handleUpdate(criterion.key, patch)}
           onRemove={() => handleRemove(criterion.key)}
         />

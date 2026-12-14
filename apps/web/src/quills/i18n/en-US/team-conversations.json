@@ -8,6 +8,32 @@
 	"block": "Block sender",
 	"blockIp": "Block IP address for 30 days",
 	"cancel": "Cancel",
+	"channels": {
+		"all": "All channels",
+		"badge": {
+			"discord": "Discord",
+			"email": "Email",
+			"facebook_messenger": "Messenger",
+			"github": "GitHub",
+			"instagram": "Instagram",
+			"messenger": "Messenger",
+			"slack": "Slack",
+			"sms": "SMS",
+			"voice": "Voice",
+			"whatsapp": "WhatsApp",
+			"widget": "Widget"
+		},
+		"discord": "Discord",
+		"email": "Email",
+		"facebook_messenger": "Facebook Messenger",
+		"github": "GitHub",
+		"instagram": "Instagram",
+		"label": "Filter by channel",
+		"messenger": "Messenger / Widget",
+		"sms": "SMS",
+		"voice": "Voice",
+		"whatsapp": "WhatsApp"
+	},
 	"conversation": "Conversation",
 	"customer": {
 		"company": "Company",
@@ -184,7 +210,13 @@
 		"ratingValue": "{{rating}} / 5",
 		"messenger": "Messenger",
 		"email": "Email",
-		"github": "GitHub"
+		"github": "GitHub",
+		"voice": "Voice",
+		"whatsapp": "WhatsApp",
+		"instagram": "Instagram",
+		"facebook_messenger": "Facebook Messenger",
+		"discord": "Discord",
+		"sms": "SMS"
 	},
 	"history": {
 		"title": "Previous conversations",

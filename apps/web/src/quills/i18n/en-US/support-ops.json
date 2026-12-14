@@ -108,7 +108,8 @@
 			"empty": "No macros available.",
 			"applied": "Applied \"{{name}}\"",
 			"appliedWithActions": "Applied \"{{name}}\": {{actions}}",
-			"applyFailed": "Could not apply the macro."
+			"applyFailed": "Could not apply the macro.",
+			"emailFallback": "your email on file"
 		}
 	},
 	"slas": {
@@ -129,6 +130,7 @@
 		"emptyArchivedDescription": "Archived policies appear here and can be restored at any time.",
 		"officeHoursEnabled": "Workspace office hours are enabled.",
 		"officeHoursDisabled": "Workspace office hours are currently off. Configure them under Conversations › General.",
+		"configureOfficeHours": "Configure office hours",
 		"nameLabel": "Policy name",
 		"namePlaceholder": "e.g. Enterprise priority",
 		"targetsHeading": "Targets",

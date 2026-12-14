@@ -39,6 +39,7 @@ const budgetData = getAssistantBudgetFixture.ok({
     topConversations: [
       {
         conversationId: "conv-1",
+        subject: null,
         calls: 4,
         totalTokens: 15000,
         spendUsd: 5.5,

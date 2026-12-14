@@ -1,5 +1,6 @@
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { evalChannelLabelKey } from "../eval-channels";
 import type { EvalRunItem } from "../eval-run.type";
 import { Alert, AlertDescription, AlertTitle } from "../../../ui/upstream";
 
@@ -23,6 +24,7 @@ export function EvalStatusBanner({ latest }: EvalStatusBannerProps) {
   }
 
   if (latest.passed) {
+    const channelKey = evalChannelLabelKey(latest.channel);
     return (
       <Alert variant="success" role="status">
         <ShieldCheck aria-hidden="true" className="size-4" />
@@ -31,7 +33,7 @@ export function EvalStatusBanner({ latest }: EvalStatusBannerProps) {
           {t("ai-studio.evals.statusPassedDetail", {
             passed: latest.passedCases,
             total: latest.totalCases,
-            channel: latest.channel,
+            channel: channelKey ? t(channelKey) : latest.channel,
           })}
         </AlertDescription>
       </Alert>

@@ -56,4 +56,19 @@ describe("QaScorecardRow", () => {
     );
     expect(onRequestDelete).toHaveBeenCalledWith(scorecard);
   });
+
+  it("renders translated GitHub channel badge", () => {
+    const view = renderComponent(
+      <QaScorecardRow
+        scorecard={{ ...scorecard, channels: ["github"] }}
+        canManageSettings
+        toggling={false}
+        onEdit={vi.fn()}
+        onToggleEnabled={vi.fn()}
+        onRequestDelete={vi.fn()}
+      />,
+    );
+
+    expect(view.getByText("GitHub")).toBeInTheDocument();
+  });
 });

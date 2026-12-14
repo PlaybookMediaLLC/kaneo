@@ -4,6 +4,7 @@ import type { PortalProblem } from "../../../core/types";
 import { PortalForm } from "../../../ui/portal-form";
 import { Button } from "../../../ui/upstream";
 import {
+  hasShortDeclineExamples,
   initialDeclineTopicDraft,
   parseDeclineExamples,
 } from "../guardrails-helpers";
@@ -22,7 +23,7 @@ const createSchema = z.object({
     .regex(/^[a-z0-9_-]+$/),
   label: z.string().trim().min(2).max(120),
   policy: z.enum(["quote_only", "always_handoff"]),
-  examplesText: z.string(),
+  examplesText: z.string().refine((value) => !hasShortDeclineExamples(value)),
   enabled: z.boolean(),
 });
 

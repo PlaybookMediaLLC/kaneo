@@ -105,7 +105,7 @@ export function SettingsConversationsMacrosPage({
           ) : null
         }
       >
-        {!canManage ? (
+        {!canManage && !macrosQuery.isPending && !team.permissionsLoading ? (
           <SettingsNote>{t("support-ops.common.readOnlyNote")}</SettingsNote>
         ) : null}
         <MacroToolbar

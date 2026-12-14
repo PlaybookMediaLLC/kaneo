@@ -35,6 +35,7 @@ import { Route as LayoutAuthenticatedProfileSetupRouteImport } from './routes/_l
 import { Route as InvitationAcceptInviteIdRouteImport } from './routes/invitation/accept.$inviteId'
 import { Route as PortalWorkspaceIdIndexRouteImport } from './routes/portal/$workspaceId/index'
 import { Route as PortalWorkspaceIdCsatRouteImport } from './routes/portal/$workspaceId/csat'
+import { Route as PortalWorkspaceIdHelpRouteImport } from './routes/portal/$workspaceId/help'
 import { Route as PortalWorkspaceIdMyFeedbackRouteImport } from './routes/portal/$workspaceId/my-feedback'
 import { Route as PortalWorkspaceIdPreferencesRouteImport } from './routes/portal/$workspaceId/preferences'
 import { Route as PortalWorkspaceIdProfileRouteImport } from './routes/portal/$workspaceId/profile'
@@ -307,6 +308,11 @@ const PortalWorkspaceIdIndexRoute = PortalWorkspaceIdIndexRouteImport.update({
 const PortalWorkspaceIdCsatRoute = PortalWorkspaceIdCsatRouteImport.update({
   id: '/csat',
   path: '/csat',
+  getParentRoute: () => PortalWorkspaceIdRoute,
+} as any)
+const PortalWorkspaceIdHelpRoute = PortalWorkspaceIdHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => PortalWorkspaceIdRoute,
 } as any)
 const PortalWorkspaceIdMyFeedbackRoute =
@@ -1273,6 +1279,7 @@ export interface FileRoutesByFullPath {
   '/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1436,6 +1443,7 @@ export interface FileRoutesByTo {
   '/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1602,6 +1610,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1770,6 +1779,7 @@ export interface FileRouteTypes {
     | '/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -1933,6 +1943,7 @@ export interface FileRouteTypes {
     | '/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -2098,6 +2109,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -2438,6 +2450,13 @@ declare module '@tanstack/react-router' {
       path: '/csat'
       fullPath: '/portal/$workspaceId/csat'
       preLoaderRoute: typeof PortalWorkspaceIdCsatRouteImport
+      parentRoute: typeof PortalWorkspaceIdRoute
+    }
+    '/portal/$workspaceId/help': {
+      id: '/portal/$workspaceId/help'
+      path: '/help'
+      fullPath: '/portal/$workspaceId/help'
+      preLoaderRoute: typeof PortalWorkspaceIdHelpRouteImport
       parentRoute: typeof PortalWorkspaceIdRoute
     }
     '/portal/$workspaceId/my-feedback': {
@@ -3934,6 +3953,7 @@ const DeviceRouteWithChildren =
 
 interface PortalWorkspaceIdRouteChildren {
   PortalWorkspaceIdCsatRoute: typeof PortalWorkspaceIdCsatRoute
+  PortalWorkspaceIdHelpRoute: typeof PortalWorkspaceIdHelpRoute
   PortalWorkspaceIdMyFeedbackRoute: typeof PortalWorkspaceIdMyFeedbackRoute
   PortalWorkspaceIdPreferencesRoute: typeof PortalWorkspaceIdPreferencesRoute
   PortalWorkspaceIdProfileRoute: typeof PortalWorkspaceIdProfileRoute
@@ -3961,6 +3981,7 @@ interface PortalWorkspaceIdRouteChildren {
 
 const PortalWorkspaceIdRouteChildren: PortalWorkspaceIdRouteChildren = {
   PortalWorkspaceIdCsatRoute: PortalWorkspaceIdCsatRoute,
+  PortalWorkspaceIdHelpRoute: PortalWorkspaceIdHelpRoute,
   PortalWorkspaceIdMyFeedbackRoute: PortalWorkspaceIdMyFeedbackRoute,
   PortalWorkspaceIdPreferencesRoute: PortalWorkspaceIdPreferencesRoute,
   PortalWorkspaceIdProfileRoute: PortalWorkspaceIdProfileRoute,

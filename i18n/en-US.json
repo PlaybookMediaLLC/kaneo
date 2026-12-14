@@ -2677,6 +2677,13 @@
 			"pageTitle": "Billing",
 			"subtitle": "Your plan for {{workspace}}.",
 			"disabled": "Billing isn't enabled on this instance. Self-hosted Kaneo includes every feature, free forever.",
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout.",
+			"comparePlans": {
+				"show": "Compare & change plans",
+				"hide": "Hide plan comparison",
+				"title": "Compare plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers."
+			},
 			"currentPlan": {
 				"title": "Current plan"
 			},
@@ -2795,17 +2802,23 @@
 				"title": "AI reply allowance",
 				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
 				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
-				"includedPerMonth_one": "{{count}} AI reply included / month",
-				"includedPerMonth_other": "{{count}} AI replies included / month",
+				"includedPerMonth_one": "{{formatted}} AI reply included / month",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
 				"customAllowance": "Custom monthly AI reply volume",
 				"usageSummary": "{{used}} / {{included}} included replies used this period",
 				"progressLabel": "AI reply monthly usage",
-				"overageRemaining_one": "{{count}} non-expiring extra reply credit remaining",
-				"overageRemaining_other": "{{count}} non-expiring extra reply credits remaining",
+				"overageRemaining_one": "{{formatted}} non-expiring extra reply credit remaining",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
 				"memberLimit_one": "Plan includes {{count}} member",
 				"memberLimit_other": "Plan includes {{count}} members",
 				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
-				"topupFailed": "Could not start AI reply top-up checkout"
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
 			},
 			"status": {
 				"active": "Active",

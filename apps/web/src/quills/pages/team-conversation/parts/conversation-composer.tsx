@@ -152,6 +152,7 @@ export function ConversationComposer(props: ConversationComposerProps) {
               <MacroPickerButton
                 workspaceId={props.workspaceId}
                 conversationId={props.conversationId}
+                visitorEmail={props.defaultTo?.[0] ?? null}
                 disabled={busy || !c.modes.length}
                 onInsertBody={c.insert}
               />

@@ -2,4 +2,14 @@ import type { ListAssistantEvalRunsResponse } from "../../api/team/list-assistan
 
 export type EvalRunItem = ListAssistantEvalRunsResponse["items"][number];
 export type EvalCaseDetailItem = EvalRunItem["details"][number];
-export type EvalChannel = "all" | "messenger" | "email" | "widget";
+export type EvalChannel =
+  | "all"
+  | "messenger"
+  | "email"
+  | "widget"
+  | "voice"
+  | "whatsapp"
+  | "instagram"
+  | "facebook_messenger"
+  | "discord"
+  | "sms";

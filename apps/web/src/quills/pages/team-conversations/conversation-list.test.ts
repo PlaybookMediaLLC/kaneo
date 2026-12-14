@@ -224,4 +224,25 @@ describe("conversation list", () => {
       listHref("w", { view: "queue", status: "open" }, { next: "true" }),
     ).toBe("/feedback/w/conversations/queue?status=open&next=true");
   });
+
+  it("reads, queries, and preserves channel filters in URLs", () => {
+    expect(readContext({ channel: "voice" }, "all")).toEqual({
+      view: "all",
+      status: "any",
+      savedView: undefined,
+      search: undefined,
+      channel: "voice",
+    });
+    expect(readContext({ channel: "invalid" }, "all").channel).toBeUndefined();
+    expect(
+      listQuery({ view: "all", status: "any", channel: "whatsapp" }),
+    ).toEqual({
+      sort: "recent",
+      limit: "50",
+      channel: "whatsapp",
+    });
+    expect(listHref("w", { view: "all", status: "any", channel: "sms" })).toBe(
+      "/feedback/w/conversations/all?status=any&channel=sms",
+    );
+  });
 });

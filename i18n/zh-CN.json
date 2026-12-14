@@ -2118,17 +2118,30 @@
 				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
 				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
 				"customAllowance": "Custom monthly AI reply volume",
-				"includedPerMonth_other": "{{count}} AI replies included / month",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
 				"memberLimit_other": "Plan includes {{count}} members",
-				"overageRemaining_other": "{{count}} non-expiring extra reply credits remaining",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
 				"progressLabel": "AI reply monthly usage",
 				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
 				"sectionTitle": "AI replies & credits",
 				"title": "AI reply allowance",
 				"topupFailed": "Could not start AI reply top-up checkout",
-				"usageSummary": "{{used}} / {{included}} included replies used this period"
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
 			},
-			"talkToSales": "Talk to sales"
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"workspacePlugins": {
 			"empty": {
