@@ -23,7 +23,7 @@ export function PanelSection({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="border-t border-border pt-3"
+      className="min-w-0 border-t border-border pt-3"
     >
       <div className="flex min-h-7 items-center gap-1">
         <h2 id={`${id}-heading`} className="min-w-0 flex-1">
@@ -55,7 +55,7 @@ export function PanelSection({
         </h2>
         {action}
       </div>
-      <div id={`${id}-body`} hidden={!open} className="pt-1">
+      <div id={`${id}-body`} hidden={!open} className="min-w-0 pt-1">
         {children}
       </div>
     </section>

@@ -66,7 +66,7 @@ export function SummarySection(props: SummarySectionProps) {
         ) : null
       }
     >
-      <div className="grid gap-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2">
         {props.summary ? (
           <div>
             <p className="whitespace-pre-wrap text-sm">{props.summary}</p>
