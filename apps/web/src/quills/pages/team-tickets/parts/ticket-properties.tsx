@@ -30,7 +30,7 @@ export function TicketProperties({ ticket, statuses }: TicketPropertiesProps) {
   const requester =
     ticket.requester?.displayName ?? t("team-tickets.noRequester");
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <PersonAvatar
           colored
