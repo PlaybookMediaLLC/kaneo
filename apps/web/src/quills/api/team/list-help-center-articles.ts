@@ -1,5 +1,9 @@
 import type { InferRequestType, InferResponseType } from "hono/client";
-import { queryOptions } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import type { PortalProblem, Viewer } from "../../core/types";
 import { client } from "../client";
 import { networkPortalProblem, toPortalProblem } from "../errors";
@@ -43,4 +47,24 @@ export const listHelpCenterArticlesQuery = (
   queryOptions<ListHelpCenterArticlesResponse, PortalProblem>({
     queryKey: listHelpCenterArticlesKey(input, viewer),
     queryFn: () => listHelpCenterArticles(input),
+  });
+export const listHelpCenterArticlesInfiniteQuery = (
+  input: ListHelpCenterArticlesRequest,
+  viewer: Viewer,
+) =>
+  infiniteQueryOptions<
+    ListHelpCenterArticlesResponse,
+    PortalProblem,
+    InfiniteData<ListHelpCenterArticlesResponse>,
+    ReturnType<typeof listHelpCenterArticlesKey>,
+    string | undefined
+  >({
+    queryKey: listHelpCenterArticlesKey(input, viewer),
+    initialPageParam: undefined,
+    queryFn: ({ pageParam }) =>
+      listHelpCenterArticles({
+        ...input,
+        query: { ...input.query, cursor: pageParam },
+      }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });

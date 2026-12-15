@@ -5,7 +5,10 @@ import type { PortalProblem } from "../../../core/types";
 import { FormSelect } from "../../../ui/form-select";
 import { PortalForm } from "../../../ui/portal-form";
 import { Field, FieldLabel, Input, Textarea } from "../../../ui/upstream";
-import { helpCenterLocales, type HelpCenterLocale } from "../locales";
+import {
+  helpCenterLocales,
+  type HelpCenterLocale,
+} from "../../../core/help-center-locales";
 
 export interface LanguageValues {
   locale: HelpCenterLocale;

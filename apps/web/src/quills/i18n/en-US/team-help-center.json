@@ -1,0 +1,308 @@
+{
+	"nav": "Help center",
+	"title": "Help center",
+	"search": "Search articles",
+	"newArticle": "New article",
+	"viewOnHelpCenter": "View on help center",
+	"articlesListLabel": "Articles",
+	"loadMore": "Load more",
+	"restore": "Restore",
+	"cancel": "Cancel",
+	"deletedOn": "Deleted {{date}}",
+	"restoreArticleTitle": "Restore {{title}}",
+	"articleRestored": "Restored {{title}}",
+	"articlePublished": "Article published",
+	"articleUnpublished": "Article returned to draft",
+	"articleMoved": "Article moved",
+	"categoryCreated": "Category created",
+	"categorySaved": "Category updated",
+	"categoryDeleted": "Deleted {{name}}",
+	"categoryRestored": "Restored {{name}}",
+	"slugInvalid": "Use lowercase letters, digits and single hyphens.",
+	"status": {
+		"all": "All statuses",
+		"draft": "Draft",
+		"published": "Published",
+		"scheduled": "Scheduled",
+		"translated": "Translated",
+		"untranslated": "Untranslated"
+	},
+	"translationStatus": {
+		"untranslated": "Missing",
+		"draft": "Draft",
+		"published": "Published"
+	},
+	"problem": {
+		"noAccess": "You do not have permission to perform this action.",
+		"conflict": "This change conflicts with the current state. Refresh and try again.",
+		"invalid": "Please check the entered values and try again.",
+		"notFound": "That item could not be found or was deleted.",
+		"rateLimited": "Too many requests. Wait a moment and try again.",
+		"failed": "Could not complete this action. Please try again."
+	},
+	"filters": {
+		"status": "Status",
+		"author": "Author",
+		"anyAuthor": "Any author"
+	},
+	"display": {
+		"button": "Display",
+		"shortcut": "⇧V",
+		"title": "Display options",
+		"groupBy": "Group by",
+		"orderBy": "Order by",
+		"group": {
+			"none": "None",
+			"category": "Category",
+			"status": "Status"
+		},
+		"order": {
+			"updated": "Updated",
+			"views": "Views",
+			"newest": "Newest",
+			"oldest": "Oldest",
+			"manual": "Manual"
+		}
+	},
+	"views": {
+		"heading": "Saved views",
+		"saveCurrent": "Save view",
+		"empty": "No saved views yet.",
+		"delete": "Delete view {{name}}",
+		"saveTitle": "Save current view",
+		"saveDescription": "Store the current filters and display options for quick access.",
+		"nameLabel": "View name",
+		"saveSubmit": "Save view",
+		"saved": "Saved view {{name}}"
+	},
+	"categoryTree": {
+		"label": "Help center categories",
+		"allArticles": "All articles",
+		"trash": "Trash",
+		"redirects": "Redirect rules",
+		"categoriesHeading": "Categories",
+		"newCategory": "New category",
+		"empty": "No categories yet.",
+		"deletedCategories": "Deleted categories",
+		"drag": "Drag category {{name}}",
+		"expand": "Expand {{name}}",
+		"collapse": "Collapse {{name}}",
+		"private": "Private category",
+		"restoreCategory": "Restore {{name}}"
+	},
+	"categoryMenu": {
+		"actions": "Actions for {{name}}",
+		"edit": "Edit category",
+		"addSubcategory": "Add subcategory",
+		"moveUp": "Move up",
+		"moveDown": "Move down",
+		"moveToTop": "Move to top level",
+		"delete": "Delete category"
+	},
+	"categoryDialog": {
+		"createTitle": "New category",
+		"editTitle": "Edit category",
+		"description": "Organize help center articles into up to three nested levels.",
+		"detailsTab": "Details",
+		"translationsTab": "Translations"
+	},
+	"categoryForm": {
+		"name": "Name",
+		"description": "Description",
+		"slug": "Slug",
+		"slugPlaceholder": "auto-generated-from-name",
+		"icon": "Icon",
+		"iconPlaceholder": "book-open",
+		"parent": "Parent category",
+		"topLevel": "Top level",
+		"isPublic": "Visible on public help center",
+		"isPublicHint": "Non-public categories and their articles stay hidden from visitors.",
+		"save": "Save category",
+		"update": "Update category"
+	},
+	"categoryTranslations": {
+		"locales": "Category translation locales",
+		"noLocales": "Enable additional languages in Help Center settings to translate this category.",
+		"save": "Save translation",
+		"saved": "Category translation saved",
+		"delete": "Delete translation",
+		"deleted": "Category translation deleted"
+	},
+	"deleteCategory": {
+		"title": "Delete {{name}}?",
+		"description": "This moves {{subcategories}} subcategories and {{articles}} articles to Trash (restorable for 30 days) and permanently removes redirect rules pointing to them.",
+		"confirm": "Delete category"
+	},
+	"articleRow": {
+		"drag": "Drag article {{title}}",
+		"select": "Select {{title}}",
+		"unknownAuthor": "Unknown",
+		"peekTitle": "Peek {{title}}"
+	},
+	"articleMenu": {
+		"actions": "Actions for {{title}}",
+		"peek": "Peek article",
+		"moveUp": "Move up",
+		"moveDown": "Move down"
+	},
+	"peek": {
+		"title": "Article preview",
+		"updated": "Updated {{date}}",
+		"openEditor": "Open editor"
+	},
+	"actions": {
+		"publish": "Publish",
+		"unpublish": "Unpublish",
+		"delete": "Delete"
+	},
+	"bulk": {
+		"label": "Bulk article actions",
+		"selected": "{{count}} selected",
+		"move": "Move",
+		"clear": "Clear selection",
+		"published": "Published {{count}} article(s)",
+		"unpublished": "Unpublished {{count}} article(s)",
+		"moved": "Moved {{count}} article(s)",
+		"deleted": "Moved {{count}} article(s) to Trash",
+		"restored": "Restored {{count}} article(s)"
+	},
+	"empty": {
+		"articlesTitle": "No articles yet",
+		"articlesBody": "Create your first help article to start building your knowledge base.",
+		"trashTitle": "Trash is empty",
+		"trashBody": "Deleted articles stay here for 30 days before permanent removal."
+	},
+	"redirects": {
+		"title": "Redirect rules",
+		"description": "Send visitors from old help center paths to a published article or public category.",
+		"path": "Old path",
+		"pathPlaceholder": "/kb/old-guide",
+		"pathInvalid": "Path must start with /.",
+		"targetType": "Target type",
+		"target": "Target",
+		"article": "Article",
+		"category": "Category",
+		"add": "Add redirect",
+		"created": "Redirect rule created",
+		"deleted": "Redirect rule deleted",
+		"listLabel": "Redirect rules",
+		"missingTarget": "Deleted target",
+		"deletePath": "Delete redirect for {{path}}",
+		"deleteTitle": "Delete redirect rule?",
+		"deleteDescription": "Visitors opening {{path}} will no longer be redirected.",
+		"previousPage": "Previous",
+		"nextPage": "Next"
+	},
+	"palette": {
+		"label": "Help center commands",
+		"placeholder": "Jump to an article, category, or action…",
+		"editorLabel": "Article editor commands",
+		"editorPlaceholder": "Run an article action…"
+	},
+	"editor": {
+		"pageTitle": "Help center article",
+		"back": "Back to help center",
+		"untitled": "Untitled article",
+		"updatedAt": "Updated {{time}}",
+		"contentTab": "Content",
+		"translationsTab": "Translations",
+		"saveDraft": "Save draft",
+		"draftSaved": "Draft saved",
+		"titleField": "Article title",
+		"titlePlaceholder": "Article title",
+		"titleRequired": "Add a title before saving.",
+		"contentRequired": "Add article content before saving.",
+		"body": "Article body",
+		"bodyPlaceholder": "Write your article… Type / for blocks or @ to link another article.",
+		"modeLabel": "Editor mode",
+		"richMode": "Rich text",
+		"markdownMode": "Markdown",
+		"syntaxHint": "Type / for blocks, @ to link an article, or paste a URL onto selected text.",
+		"remoteChangedTitle": "Updated by another teammate",
+		"remoteChangedBody": "A newer version of this article was saved while you were editing.",
+		"reloadLatest": "Reload latest",
+		"deleteArticle": "Delete article",
+		"articleDeleted": "Article moved to Trash"
+	},
+	"deleteArticle": {
+		"title": "Delete this article?",
+		"description": "The article moves to Trash for 30 days. Redirect rules pointing to it are removed permanently."
+	},
+	"sidebar": {
+		"label": "Article properties",
+		"properties": "Properties",
+		"status": "Status",
+		"category": "Category",
+		"privateCategoryNotice": "This category is not public. Visitors cannot see published articles in it until the category is made public.",
+		"slug": "Slug",
+		"slugPlaceholder": "auto-generated-from-title",
+		"description": "Description",
+		"descriptionPlaceholder": "Short summary shown in search results and previews",
+		"locales": "Locales",
+		"publicLink": "Public page",
+		"copyLink": "Copy link",
+		"linkCopied": "Public link copied",
+		"stats": "Feedback & views",
+		"statsSummary": "{{views}} views · {{helpful}} helpful · {{notHelpful}} not helpful"
+	},
+	"slash": {
+		"menuLabel": "Insert block",
+		"empty": "No matching blocks",
+		"heading2": "Heading 2",
+		"heading3": "Heading 3",
+		"callout": "Callout",
+		"bulletList": "Bulleted list",
+		"orderedList": "Numbered list",
+		"codeBlock": "Code block",
+		"image": "Image",
+		"imageUrl": "Image URL",
+		"imageUrlPlaceholder": "https://example.com/screenshot.png",
+		"imageUrlInvalid": "Enter a valid http(s) image URL.",
+		"imageAlt": "Alt text",
+		"imageAltPlaceholder": "Describe the image",
+		"insertImage": "Insert image",
+		"divider": "Divider",
+		"table": "Table"
+	},
+	"toolbar": {
+		"label": "Text formatting",
+		"bold": "Bold",
+		"italic": "Italic",
+		"strike": "Strikethrough",
+		"code": "Inline code",
+		"quote": "Quote",
+		"link": "Add link",
+		"unlink": "Remove link",
+		"linkUrl": "Link URL",
+		"linkPlaceholder": "https://example.com",
+		"applyLink": "Apply"
+	},
+	"mention": {
+		"menuLabel": "Link another article",
+		"empty": "No matching articles"
+	},
+	"translations": {
+		"localesLabel": "Article translation locales",
+		"sourceHeading": "Source (default locale)",
+		"emptyTitle": "No additional languages enabled",
+		"emptyBody": "Enable additional Help Center languages to translate and publish articles per locale.",
+		"manageLanguages": "Manage languages",
+		"translateWithAi": "Translate with AI",
+		"translating": "Translating…",
+		"aiRequested": "AI translation requested. The draft will appear once ready.",
+		"aiBadgeTitle": "AI-generated draft",
+		"aiBadgeBody": "Review and save your edits before publishing this translation.",
+		"titleField": "Translated title",
+		"descriptionField": "Translated description",
+		"contentField": "Translated body (Markdown)",
+		"save": "Save draft",
+		"saved": "Translation saved",
+		"publish": "Publish locale",
+		"published": "Translation published",
+		"unpublish": "Unpublish locale",
+		"unpublished": "Translation returned to draft",
+		"deleteTitle": "Delete translation?",
+		"deleteDescription": "Remove the {{locale}} translation permanently? Visitors in this locale will no longer see this article.",
+		"deleted": "Translation deleted"
+	}
+}

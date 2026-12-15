@@ -25,6 +25,24 @@ describe("useUpdateHelpCenterCategory", () => {
         "team",
         "listHelpCenterCategories",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getHelpCenterCategory",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listHelpCenterArticles",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getHelpCenterArticle",
+      ),
     ],
   });
 });
