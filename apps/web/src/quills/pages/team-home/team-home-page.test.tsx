@@ -151,5 +151,97 @@ describe("TeamHomePage", () => {
       expect(view.getByRole("link", { name: "Autopilot" })).toBeVisible();
       expect(view.queryByRole("alert")).toBeNull();
     });
+
+    it("ticks each support setup checklist step from readiness", async () => {
+      const api = mockApi();
+      api.reply(fetchAdminOverviewFixture.ok());
+      api.reply(listBoardsFixture.ok());
+      api.reply(getTeamCountsFixture.ok());
+      api.reply(
+        getSetupStateFixture.ok({
+          readiness: {
+            inboundEmailConnected: true,
+            sendingDomainVerified: false,
+            widgetInstalled: true,
+            firstArticlePublished: false,
+          },
+        }),
+      );
+      const view = renderPage(TeamHomePage, meta);
+      const card = (
+        await view.findByRole("heading", { name: "Set up your support desk" })
+      ).closest("section")!;
+      expect(within(card).getByText("2/4")).toBeVisible();
+      expect(
+        within(card).getByRole("link", { name: /Connect inbound email/ }),
+      ).toHaveTextContent("Done");
+      expect(
+        within(card).getByRole("link", { name: /Verify a sending domain/ }),
+      ).toHaveTextContent("Not done");
+      expect(
+        within(card).getByRole("link", { name: /Install the widget/ }),
+      ).toHaveTextContent("Done");
+      expect(
+        within(card).getByRole("link", {
+          name: /Publish your first help article/,
+        }),
+      ).toHaveTextContent("Not done");
+    });
+
+    it("hides the support setup checklist automatically when all four steps are done", async () => {
+      const api = mockApi();
+      api.reply(fetchAdminOverviewFixture.ok());
+      api.reply(listBoardsFixture.ok());
+      api.reply(getTeamCountsFixture.ok());
+      api.reply(
+        getSetupStateFixture.ok({
+          readiness: {
+            inboundEmailConnected: true,
+            sendingDomainVerified: true,
+            widgetInstalled: true,
+            firstArticlePublished: true,
+          },
+        }),
+      );
+      const view = renderPage(TeamHomePage, meta);
+      expect(
+        await view.findByRole("heading", { name: "0 new ideas to review" }),
+      ).toBeInTheDocument();
+      expect(
+        view.queryByRole("heading", { name: "Set up your support desk" }),
+      ).toBeNull();
+    });
+
+    it("shows the setup checklist read-only without settings links for a viewer", async () => {
+      const api = mockApi();
+      api.reply(fetchAdminOverviewFixture.ok());
+      api.reply(listBoardsFixture.ok());
+      api.reply(getTeamCountsFixture.ok());
+      api.reply(
+        getSetupStateFixture.ok({
+          readiness: {
+            inboundEmailConnected: true,
+            sendingDomainVerified: false,
+            widgetInstalled: false,
+            firstArticlePublished: false,
+          },
+        }),
+      );
+      const view = renderPage(TeamHomePage, meta, {
+        permissions: {
+          read: true,
+          create: false,
+          update: false,
+          delete: false,
+          manageSettings: false,
+        },
+      });
+      const card = (
+        await view.findByRole("heading", { name: "Set up your support desk" })
+      ).closest("section")!;
+      expect(within(card).getByText("1/4")).toBeVisible();
+      expect(within(card).getByText("Connect inbound email")).toBeVisible();
+      expect(within(card).queryAllByRole("link")).toHaveLength(0);
+    });
   });
 });

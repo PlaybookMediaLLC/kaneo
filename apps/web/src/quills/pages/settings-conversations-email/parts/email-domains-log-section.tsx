@@ -16,6 +16,7 @@ export interface EmailDomainsLogSectionProps {
   workspaceId: string;
   domains: GetEmailChannelConfigResponse["domains"];
   log?: ListRecentEmailLogResponse;
+  fromSetup?: boolean;
 }
 
 /** Verified sending domains and recent email delivery log sections for Settings > Email. */
@@ -23,11 +24,18 @@ export function EmailDomainsLogSection({
   workspaceId,
   domains,
   log,
+  fromSetup = false,
 }: EmailDomainsLogSectionProps) {
   const { t, i18n } = useTranslation("quills");
   return (
     <>
-      <DomainsSection workspaceId={workspaceId} domains={domains} />
+      <div id="domains" className="scroll-mt-4">
+        <DomainsSection
+          workspaceId={workspaceId}
+          domains={domains}
+          fromSetup={fromSetup}
+        />
+      </div>
       <SettingsSection title={t("settings-conversations.email.log")}>
         <SettingsCard>
           {log?.items.length ? (

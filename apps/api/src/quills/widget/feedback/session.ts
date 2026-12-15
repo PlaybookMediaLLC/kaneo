@@ -7,7 +7,11 @@ import {
   user as customer,
 } from "../../../database/quills/schema/auth";
 import { enforceWidgetAntiSpam } from "../../framework/anti-spam";
-import { mintWidgetSession, widgetEnabled } from "../../framework/audience";
+import {
+  markWidgetFirstSeen,
+  mintWidgetSession,
+  widgetEnabled,
+} from "../../framework/audience";
 import { defineQuillsRoute } from "../../framework/define-route";
 import { newSecret } from "../../settings/widget";
 
@@ -55,6 +59,7 @@ const anonymousSession = defineQuillsRoute({
         id: settings.id,
         widgetConfig: settings.widgetConfig,
         widgetSecret: settings.widgetSecret,
+        widgetInstalledFirstSeenAt: settings.widgetInstalledFirstSeenAt,
       })
       .from(settings)
       .limit(1);
@@ -98,6 +103,7 @@ const anonymousSession = defineQuillsRoute({
       { principalId: person!.id, customerId: identity!.id },
       secret,
     );
+    await markWidgetFirstSeen(db, config.id, config.widgetInstalledFirstSeenAt);
     return { sessionToken: session.token, principalId: person!.id };
   },
 });

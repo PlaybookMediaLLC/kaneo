@@ -603,7 +603,12 @@
 				"open": "Otwórz",
 				"close": "Zamknij"
 			},
-			"plugins": "Wtyczki"
+			"plugins": "Wtyczki",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Projekty",

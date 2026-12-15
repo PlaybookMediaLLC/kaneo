@@ -7,9 +7,13 @@ import {
   pageViews,
   visitorDevices,
 } from "../../database/quills/schema/visitor-analytics";
-import { hashToken } from "../framework/audience";
+import {
+  hashToken,
+  markWidgetFirstSeen,
+  widgetEnabled,
+} from "../framework/audience";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
-import { bool, parseJson } from "../settings/area";
+import { bool, parseJson, portalOn } from "../settings/area";
 
 // The anonymous page-view beacon for portal and widget visitor analytics (the source's
 // routes/api/track.ts). Raw IP and User-Agent are used only for the bot filter, the device fields
@@ -151,16 +155,20 @@ const track = defineQuillsRoute({
   handler: async ({ db, body, request, workspaceId }) => {
     const [row] = await db
       .select({
+        id: settings.id,
         portalConfig: settings.portalConfig,
         widgetConfig: settings.widgetConfig,
+        widgetInstalledFirstSeenAt: settings.widgetInstalledFirstSeenAt,
       })
       .from(settings)
       .limit(1);
     const widget = parseJson(row?.widgetConfig ?? null);
     const fromWidget = body.surface === "widget";
     // A surface that is off counts nothing: 404, as its other routes answer.
-    const surface = fromWidget ? widget : parseJson(row?.portalConfig ?? null);
-    if (surface.enabled !== true)
+    const enabled = fromWidget
+      ? widgetEnabled(row?.widgetConfig ?? null)
+      : portalOn(row?.portalConfig ?? null);
+    if (!enabled)
       throw new HTTPException(404, {
         message: fromWidget ? "Widget not found" : "Portal not found",
       });
@@ -201,6 +209,8 @@ const track = defineQuillsRoute({
       ),
       deviceId,
     });
+    if (fromWidget && row)
+      await markWidgetFirstSeen(db, row.id, row.widgetInstalledFirstSeenAt);
     // Only a device that a widget session linked (POST /widget/device) is touched. Unlike the
     // source, an anonymous beacon creates no device row: nothing would ever remove one.
     if (deviceId)

@@ -17,6 +17,12 @@ export const getSetupStateFixture = {
           surveys: true,
           ai: true,
         },
+        readiness: {
+          inboundEmailConnected: false,
+          sendingDomainVerified: false,
+          widgetInstalled: false,
+          firstArticlePublished: false,
+        },
       },
       ...overrides,
     }) satisfies GetSetupStateResponse,

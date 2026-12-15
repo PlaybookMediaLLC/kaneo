@@ -44,19 +44,19 @@ const overview = defineQuillsRoute({
         }),
         helpCenter: z.boolean().openapi({
           description: "Whether the help center is on",
-          example: false,
+          example: true,
         }),
         supportInbox: z.boolean().openapi({
           description: "Whether the support inbox (conversations) is on",
-          example: false,
+          example: true,
         }),
         supportTickets: z.boolean().openapi({
           description: "Whether support tickets are on",
-          example: false,
+          example: true,
         }),
         statusPage: z.boolean().openapi({
           description: "Whether the status page is on",
-          example: false,
+          example: true,
         }),
         surveys: z
           .boolean()

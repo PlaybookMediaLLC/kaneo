@@ -3,6 +3,7 @@ import { apiRouter, z } from "../../openapi";
 import { settings } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
 import {
+  markWidgetFirstSeen,
   mintWidgetSession,
   verifyIdentityToken,
   widgetEnabled,
@@ -165,9 +166,11 @@ const identify = defineQuillsRoute({
   handler: async ({ db, body, caller }) => {
     const [config] = await db
       .select({
+        id: settings.id,
         widgetConfig: settings.widgetConfig,
         widgetSecret: settings.widgetSecret,
         portalConfig: settings.portalConfig,
+        widgetInstalledFirstSeenAt: settings.widgetInstalledFirstSeenAt,
       })
       .from(settings)
       .limit(1);
@@ -184,7 +187,6 @@ const identify = defineQuillsRoute({
     const { identity, person, warnings } = await identifyCustomer(db, raw, {
       autoRegisterTraits: bool(storedWidget.autoRegisterTraits, false),
     });
-    // The Bearer resolved to the caller's anonymous session; the body names the same session.
     const mergedPrincipalId =
       body.previousToken && caller.principalId
         ? await mergeAnonymousSession(
@@ -199,6 +201,7 @@ const identify = defineQuillsRoute({
       { principalId: person.id, customerId: identity.id },
       config.widgetSecret,
     );
+    await markWidgetFirstSeen(db, config.id, config.widgetInstalledFirstSeenAt);
     return {
       sessionToken: session.token,
       principalId: person.id,
@@ -209,8 +212,6 @@ const identify = defineQuillsRoute({
         email: identity.email,
         avatarUrl: httpUrl(identity.image),
       },
-      // Gap G-17: widget/portal-sign-in.ts signs the visitor in at once; else portal-link.ts mails a
-      // Kaneo sign-in link and the portal links the profiles (portal/widget-link.ts).
       ...(await handoff(db, config.portalConfig)),
       votedPostIds: await votedPostIds(db, person.id),
       warnings,

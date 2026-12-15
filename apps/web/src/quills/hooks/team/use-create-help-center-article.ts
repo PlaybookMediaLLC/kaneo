@@ -32,6 +32,14 @@ export function useCreateHelpCenterArticle(viewer: Viewer) {
             "listHelpCenterCategories",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "getSetupState",
+          ),
+        }),
       ]);
     },
   });

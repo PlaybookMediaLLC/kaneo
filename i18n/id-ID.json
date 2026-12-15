@@ -3159,7 +3159,12 @@
 				"open": "Buka",
 				"close": "Tutup"
 			},
-			"plugins": "Plugin"
+			"plugins": "Plugin",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Proyek",

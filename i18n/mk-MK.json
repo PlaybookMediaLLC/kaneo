@@ -3211,7 +3211,12 @@
 				"open": "Отвори",
 				"close": "Затвори"
 			},
-			"plugins": "Приклучоци"
+			"plugins": "Приклучоци",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Проекти",

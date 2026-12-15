@@ -3159,7 +3159,12 @@
 				"open": "열기",
 				"close": "닫기"
 			},
-			"plugins": "플러그인"
+			"plugins": "플러그인",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "프로젝트",

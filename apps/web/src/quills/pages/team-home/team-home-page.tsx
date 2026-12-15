@@ -14,7 +14,12 @@ import { ListHeader } from "../../ui/inbox/list-header";
 import { RequestRow } from "../../ui/inbox/request-row";
 import { PageFrame } from "../../ui/page-frame";
 import { GetStarted } from "./parts/get-started";
+import {
+  hasPendingSupportSetup,
+  SetupChecklist,
+} from "./parts/setup-checklist";
 import { ViewLinks } from "./parts/view-links";
+import { useSetupChecklistDismissed } from "./setup-checklist-storage";
 
 export interface TeamHomePageProps {
   workspaceId: string;
@@ -91,6 +96,11 @@ export function TeamHomePage({ workspaceId }: TeamHomePageProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const navigate = useNavigate();
+  const viewerId = team.viewer.kind === "user" ? team.viewer.id : "anon";
+  const [setupDismissed, dismissSetup] = useSetupChecklistDismissed(
+    workspaceId,
+    viewerId,
+  );
   const overview = useFetchAdminOverview(
     { param: { workspaceId } },
     team.viewer,
@@ -106,6 +116,12 @@ export function TeamHomePage({ workspaceId }: TeamHomePageProps) {
   // The counts and setup state are non-blocking: a failed request falls back safely.
   const counts = useGetTeamCounts({ param: { workspaceId } }, team.viewer);
   const setupState = useGetSetupState({ param: { workspaceId } }, team.viewer);
+  const showSetupChecklist =
+    !setupDismissed &&
+    hasPendingSupportSetup(
+      setupState.data?.readiness,
+      setupState.data?.modules,
+    );
   const sections = buildHomeSections(
     workspaceId,
     overview.data,
@@ -118,11 +134,21 @@ export function TeamHomePage({ workspaceId }: TeamHomePageProps) {
       <ListHeader title={t("team.nav.home")} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="grid w-full max-w-5xl gap-8 px-4 pt-2 pb-6">
-          <GetStarted
-            workspaceId={workspaceId}
-            boards={boards.data?.items}
-            setupState={setupState.data ?? null}
-          />
+          {setupState.isPending ? null : showSetupChecklist ? (
+            <SetupChecklist
+              workspaceId={workspaceId}
+              readiness={setupState.data?.readiness}
+              modules={setupState.data?.modules}
+              dismissed={setupDismissed}
+              onDismiss={dismissSetup}
+            />
+          ) : (
+            <GetStarted
+              workspaceId={workspaceId}
+              boards={boards.data?.items}
+              setupState={setupState.data ?? null}
+            />
+          )}
           <ViewLinks
             workspaceId={workspaceId}
             counts={counts.data}

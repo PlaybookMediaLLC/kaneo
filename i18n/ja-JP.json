@@ -3159,7 +3159,12 @@
 				"open": "開く",
 				"close": "閉じる"
 			},
-			"plugins": "プラグイン"
+			"plugins": "プラグイン",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "プロジェクト",

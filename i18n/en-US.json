@@ -3211,7 +3211,12 @@
 				"open": "Open",
 				"close": "Close"
 			},
-			"plugins": "Plugins"
+			"plugins": "Plugins",
+			"supportSetup": "Support desk setup",
+			"connectEmail": "Connect email",
+			"verifySendingDomain": "Verify sending domain",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article"
 		},
 		"sidebar": {
 			"projects": "Projects",

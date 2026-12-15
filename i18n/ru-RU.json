@@ -3323,7 +3323,12 @@
 				"open": "Открыть",
 				"close": "Закрыть"
 			},
-			"plugins": "Плагины"
+			"plugins": "Плагины",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Проекты",

@@ -526,6 +526,13 @@
 			"when": 1797192632079,
 			"tag": "0074_qa_releases_operator_voice",
 			"breakpoints": true
+		},
+		{
+			"idx": 75,
+			"version": "7",
+			"when": 1797192633079,
+			"tag": "0075_preserve_existing_support_module_flags",
+			"breakpoints": true
 		}
 	]
 }

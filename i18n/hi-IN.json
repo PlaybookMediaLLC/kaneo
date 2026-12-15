@@ -3211,7 +3211,12 @@
 				"open": "खोलें",
 				"close": "बंद करें"
 			},
-			"plugins": "प्लगइन"
+			"plugins": "प्लगइन",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "प्रोजेक्ट",

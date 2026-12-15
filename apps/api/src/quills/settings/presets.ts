@@ -5,6 +5,7 @@ import { settings } from "../../database/quills/schema/auth";
 import { defineQuillsRoute } from "../framework/define-route";
 import { parseJson } from "./area";
 import { resolveFlags } from "./labs";
+import { readSetupReadiness, setupReadinessSchema } from "./setup-readiness";
 
 // Lean workspace presets and solo-founder setup state (#307).
 // Turning modules off hides their UI/routes without ever deleting workspace data.
@@ -115,11 +116,11 @@ const modulesSchema = z
     }),
     supportTickets: z.boolean().openapi({
       description: "Whether support tickets are on",
-      example: false,
+      example: true,
     }),
     statusPage: z.boolean().openapi({
       description: "Whether the status page is on",
-      example: false,
+      example: true,
     }),
     surveys: z
       .boolean()
@@ -185,21 +186,34 @@ const getSetupState = defineQuillsRoute({
   method: "get",
   path: "/settings/setup-state",
   operationId: "getQuillsSetupState",
-  summary: "Get the onboarding checklist state and active preset",
+  summary:
+    "Get the onboarding checklist state, readiness flags and active preset",
   description:
-    "Returns the onboarding checklist progress, the last applied preset and the module switches. Requires the `read` permission.",
+    "Returns the onboarding checklist progress, the last applied preset, the module switches, and live derived support-desk readiness booleans. Requires the `read` permission.",
   action: "read",
-  response: setupStateSchema.extend({ modules: modulesSchema }),
-  responseDescription: "Workspace setup state and active module flags",
+  response: setupStateSchema.extend({
+    modules: modulesSchema,
+    readiness: setupReadinessSchema,
+  }),
+  responseDescription:
+    "Workspace setup state, active module flags, and derived support-desk readiness",
   handler: async ({ db }) => {
     const [row] = await db
-      .select({ featureFlags: settings.featureFlags })
+      .select({
+        featureFlags: settings.featureFlags,
+        widgetInstalledFirstSeenAt: settings.widgetInstalledFirstSeenAt,
+      })
       .from(settings)
       .limit(1);
     const stored = parseJson(row?.featureFlags ?? null);
+    const readiness = await readSetupReadiness(
+      db,
+      row?.widgetInstalledFirstSeenAt ?? null,
+    );
     return {
       ...readSetupState(stored),
       modules: resolveFlags(stored),
+      readiness,
     };
   },
 });

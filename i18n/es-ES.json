@@ -3263,7 +3263,12 @@
 				"open": "Abrir",
 				"close": "Cerrar"
 			},
-			"plugins": "Complementos"
+			"plugins": "Complementos",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Proyectos",

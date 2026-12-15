@@ -13,6 +13,8 @@ export const meta = {
     "updateQuillsKnowledgeSuggestion",
     "approveQuillsKnowledgeSuggestion",
     "dismissQuillsKnowledgeSuggestion",
+    "createQuillsHelpCenterArticle",
+    "updateQuillsHelpCenterArticle",
   ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

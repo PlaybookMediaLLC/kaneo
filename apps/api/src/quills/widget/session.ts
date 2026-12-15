@@ -14,6 +14,7 @@ import {
 } from "../../database/quills/schema/visitor-analytics";
 import { isSpamBlocked } from "../framework/anti-spam";
 import {
+  markWidgetFirstSeen,
   mintWidgetSession,
   revokeWidgetSession,
   widgetEnabled,
@@ -263,8 +264,10 @@ const resumeConversation = defineQuillsRoute({
   handler: async ({ db, workspaceId, request, body }) => {
     const [cfg] = await db
       .select({
+        id: settings.id,
         widgetConfig: settings.widgetConfig,
         widgetSecret: settings.widgetSecret,
+        widgetInstalledFirstSeenAt: settings.widgetInstalledFirstSeenAt,
       })
       .from(settings)
       .limit(1);
@@ -371,6 +374,7 @@ const resumeConversation = defineQuillsRoute({
       { principalId: visitor.id, customerId: visitor.userId },
       cfg.widgetSecret,
     );
+    await markWidgetFirstSeen(db, cfg.id, cfg.widgetInstalledFirstSeenAt);
     return {
       sessionToken: session.token,
       conversationId: targetConversationId,

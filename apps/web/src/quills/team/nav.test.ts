@@ -63,6 +63,10 @@ describe("teamSections", () => {
     });
     expect(byId.get("roadmap")?.to).toBe("/feedback/workspace%201/roadmap");
     expect(byId.get("roadmap")?.newTab).toBeUndefined();
+    expect(byId.get("status")).toMatchObject({
+      to: "/portal/workspace%201/status",
+      newTab: true,
+    });
     expect(byId.get("members")?.to).toBe("/feedback/workspace%201/members");
     expect(byId.get("share")?.to).toBe("/feedback/workspace%201/share");
     expect(byId.get("settings")?.to).toBe("/feedback/workspace%201/settings");
@@ -75,6 +79,32 @@ describe("teamSections", () => {
       true,
     );
     expect(requests!.items.map((item) => item.id)).toEqual(["all-requests"]);
+  });
+
+  it("shows Conversations, Tickets, Help center, and Status with default new-workspace flags", () => {
+    const sections = teamSections("workspace_1", counts, {
+      feedback: true,
+      roadmap: true,
+      changelog: true,
+      helpCenter: true,
+      supportInbox: true,
+      supportTickets: true,
+      statusPage: true,
+      surveys: false,
+      ai: false,
+    });
+    const ids = sections.flatMap((section) =>
+      section.items.map((item) => item.id),
+    );
+    expect(ids).toContain("queue");
+    expect(ids).toContain("open");
+    expect(ids).toContain("all");
+    expect(ids).toContain("tickets");
+    expect(ids).toContain("my-tickets");
+    expect(ids).toContain("knowledge");
+    expect(ids).toContain("status");
+    expect(ids).not.toContain("surveys");
+    expect(ids).not.toContain("autopilot");
   });
 
   it("hides disabled modules when solo_founder preset flags are active", () => {
@@ -94,6 +124,7 @@ describe("teamSections", () => {
     );
     expect(ids).not.toContain("tickets");
     expect(ids).not.toContain("my-tickets");
+    expect(ids).not.toContain("status");
     expect(ids).not.toContain("surveys");
     expect(ids).not.toContain("autopilot");
     expect(ids).not.toContain("pending-actions");
