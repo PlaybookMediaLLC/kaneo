@@ -3,6 +3,7 @@ import { verifyPrivateObjectExists } from "../../storage/s3";
 import { eq, sql } from "drizzle-orm";
 import type { Database, QuillsActor } from "../../database/quills/client";
 import { principal } from "../../database/quills/schema/auth";
+import { replyFollowUps } from "../../database/quills/schema/reply-follow-ups";
 import { importRuns } from "../../database/quills/schema/import-runs";
 import { initializeQuillsWorkspace } from "../../database/quills/initialize-workspace";
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
@@ -168,6 +169,15 @@ export async function importWorkspaceArchive(
   workspace: { name: string; slug: string },
   dryRun = false,
 ) {
+  if (
+    (
+      await db
+        .select({ id: replyFollowUps.principalId })
+        .from(replyFollowUps)
+        .limit(1)
+    ).length
+  )
+    throw new Error("Target workspace must be empty: reply_follow_ups");
   for (const { config } of portableTables) {
     if (seedTables.has(config.name)) continue;
     if (

@@ -107,6 +107,36 @@ describe.skipIf(!url)(
     }, 120000);
     afterAll(() => stopContract());
 
+    it("allows anonymous widget help but refuses foreign or expired sessions before a help search", async () => {
+      const env = contractEnv();
+      await openPublic(env);
+      const categories = "/widget/help/categories";
+      const local = await env.widgetVisitor(env.a);
+      const foreign = await env.widgetVisitor(env.b);
+      const expired = await env.widgetVisitor(env.a, { expired: true });
+      expect((await call("GET", categories)).status).toBe(200);
+      expect(
+        (await call("GET", categories, { bearer: local.token })).status,
+      ).toBe(200);
+      const query = env.id("query");
+      for (const bearer of [foreign.token, expired.token, "invalid token"]) {
+        expect((await call("GET", categories, { bearer })).status).toBe(401);
+        const search = await call("POST", "/widget/kb-search", {
+          bearer,
+          body: { query },
+        });
+        expect(search.status).toBe(401);
+      }
+      const searches = await env.scoped(env.a, (db) =>
+        db
+          .select({ id: helpCenterSearchQueries.id })
+          .from(helpCenterSearchQueries)
+          .where(eq(helpCenterSearchQueries.query, query))
+          .limit(1),
+      );
+      expect(searches).toEqual([]);
+    });
+
     it("opens the help center only with the portal and the module on, and behind the private portal", async () => {
       const env = contractEnv();
       await openPublic(env);

@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../ui/upstream";
-import { MACRO_PRIORITY_KEYS } from "../settings-conversations-macros/macro-helpers";
+import { priorityKeys } from "../team-conversations/conversation-list";
 import type { MacroActionOptions } from "../settings-conversations-macros/macro-action-row";
 import {
   WORKFLOW_ACTION_TYPE_KEYS,
@@ -138,7 +138,7 @@ export function WorkflowActionEditor({
           value={action.priority}
           items={WORKFLOW_PRIORITIES.map((priority) => ({
             value: priority,
-            label: t(MACRO_PRIORITY_KEYS[priority]),
+            label: t(priorityKeys[priority]),
           }))}
           onChange={(priority) =>
             onChange({

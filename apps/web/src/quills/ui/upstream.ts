@@ -22,6 +22,8 @@ export {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetDescription,
+  SheetFooter,
   SheetPanel,
 } from "@/components/ui/sheet";
 export { toast } from "@/lib/toast";

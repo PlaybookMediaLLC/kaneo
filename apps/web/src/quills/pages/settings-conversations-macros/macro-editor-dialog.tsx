@@ -1,23 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { PortalProblem } from "../../core/types";
+import { TeamStateView } from "../../team/team-state-view";
 import type { Macro, MacroActionInput, MacroScope } from "./macro-types";
-import { PortalSelectContent } from "../../ui/portal-select-content";
+import { PropertySelect } from "../../ui/inbox/property-select";
 import {
   Button,
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
+  Sheet,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetPanel,
+  SheetContent,
+  SheetTitle,
   Input,
   Label,
-  Select,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Textarea,
 } from "../../ui/upstream";
 import {
@@ -42,10 +39,12 @@ export interface MacroFormPayload {
 export interface MacroEditorDialogProps {
   open: boolean;
   macro: Macro | null;
+  initialBody?: string;
+  problem?: PortalProblem | null;
   options: MacroActionOptions;
   saving: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (payload: MacroFormPayload) => Promise<void>;
+  onSubmit: (payload: MacroFormPayload) => void | Promise<void>;
 }
 
 function MacroBodyEditor({
@@ -105,32 +104,12 @@ function MacroBodyEditor({
         </div>
         <div className="space-y-1.5">
           <Label>{t("support-ops.macros.scopeLabel")}</Label>
-          <Select
-            items={scopeItems}
+          <PropertySelect
+            label={t("support-ops.macros.scopeLabel")}
+            options={scopeItems}
             value={scope}
-            onValueChange={(next) => {
-              if (next) onScopeChange(next as MacroScope);
-            }}
-          >
-            <SelectTrigger aria-label={t("support-ops.macros.scopeLabel")}>
-              <SelectValue>
-                {(current: MacroScope | null) =>
-                  current
-                    ? t(MACRO_SCOPE_KEYS[current])
-                    : t("support-ops.common.selectPlaceholder")
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <PortalSelectContent>
-              <SelectGroup>
-                {scopeItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </PortalSelectContent>
-          </Select>
+            onChange={(next) => onScopeChange(next as MacroScope)}
+          />
         </div>
       </div>
       <div className="space-y-2">
@@ -139,27 +118,33 @@ function MacroBodyEditor({
           ref={textareaRef}
           id={bodyId}
           rows={5}
+          aria-describedby={bodyId + "-hint"}
           maxLength={4000}
           value={body}
           placeholder={t("support-ops.macros.bodyPlaceholder")}
           onChange={(e) => onBodyChange(e.target.value)}
         />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">
-            {t("support-ops.macros.variablesLabel")}
-          </span>
-          {MACRO_VARIABLES.map((variable) => (
-            <Button
-              key={variable}
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => insertVariable(variable)}
-            >
-              {`{${variable}}`}
-            </Button>
-          ))}
-        </div>
+        <p id={bodyId + "-hint"} className="text-xs text-muted-foreground">
+          {t("support-ops.macros.literalHint")}
+        </p>
+        {scope === "feedback" ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">
+              {t("support-ops.macros.variablesLabel")}
+            </span>
+            {MACRO_VARIABLES.map((variable) => (
+              <Button
+                key={variable}
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => insertVariable(variable)}
+              >
+                {`{${variable}}`}
+              </Button>
+            ))}
+          </div>
+        ) : null}
       </div>
     </>
   );
@@ -168,6 +153,8 @@ function MacroBodyEditor({
 export function MacroEditorDialog({
   open,
   macro,
+  initialBody = "",
+  problem,
   options,
   saving,
   onOpenChange,
@@ -184,10 +171,10 @@ export function MacroEditorDialog({
     if (!open) return;
     setName(macro?.name ?? "");
     setScope(macro?.scope ?? "support");
-    setBody(macro?.body ?? "");
+    setBody(macro?.body ?? initialBody);
     setActions(macro ? macro.actions.map(toMacroActionDraft) : []);
     setError(null);
-  }, [open, macro]);
+  }, [open, macro, initialBody]);
 
   const handleSave = async () => {
     const trimmedName = name.trim();
@@ -195,7 +182,7 @@ export function MacroEditorDialog({
       setError(t("support-ops.macros.validationName"));
       return;
     }
-    if (!body.length || body.length > 4000) {
+    if (!body.trim() || body.length > 4000) {
       setError(t("support-ops.macros.validationBody"));
       return;
     }
@@ -216,21 +203,27 @@ export function MacroEditorDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
+    <Sheet open={open} onOpenChange={saving ? undefined : onOpenChange}>
+      <SheetContent
+        showCloseButton={!saving}
+        className="w-full max-w-2xl motion-reduce:transition-none"
+      >
+        <SheetHeader>
+          <SheetTitle>
             {macro
               ? t("support-ops.macros.editMacro")
               : t("support-ops.macros.createTitle")}
-          </DialogTitle>
-          <DialogDescription>
+          </SheetTitle>
+          <SheetDescription>
             {macro
               ? t("support-ops.macros.editDescription")
               : t("support-ops.macros.createDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel className="space-y-4">
+          </SheetDescription>
+        </SheetHeader>
+        <SheetPanel inert={saving} className="space-y-4">
+          {problem ? (
+            <TeamStateView problem={problem}>{null}</TeamStateView>
+          ) : null}
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -249,8 +242,8 @@ export function MacroEditorDialog({
             options={options}
             onChange={setActions}
           />
-        </DialogPanel>
-        <DialogFooter>
+        </SheetPanel>
+        <SheetFooter>
           <Button
             type="button"
             variant="outline"
@@ -271,8 +264,8 @@ export function MacroEditorDialog({
                 ? t("support-ops.common.save")
                 : t("support-ops.common.create")}
           </Button>
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

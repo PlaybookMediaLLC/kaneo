@@ -34,6 +34,7 @@ import { isLimitedCollaboratorMemberRole } from "../../utils/task-share-access";
 import { workspaceAccess } from "../../utils/workspace-access-middleware";
 import {
   recordQuillsChange,
+  recordQuillsChanges,
   type ChangeRequestContext,
   type changeSchema,
 } from "../events";
@@ -225,8 +226,8 @@ export type QuillsRouteDeclaration<
    * when a refreshed token must be kept although the call after the refresh failed.
    */
   failure?: (called: C) => HTTPException | null | undefined;
-  /** Portal and widget: false lets a caller without a session in. Default true. */
-  signIn?: boolean;
+  /** Default true. Widget help accepts no token or a valid one. Identity handoffs verify their own credentials. */
+  signIn?: boolean | "if-present";
   /** Portal: create the caller's customer profile and principal when missing. */
   ensureCustomer?: boolean;
   /**
@@ -1078,6 +1079,11 @@ export function buildQuillsRoute<
       if (d.rateLimit)
         await enforceRateLimit(c, params.workspace, d.operationId, d.rateLimit);
       const credentials = await readCredentials(c, audience, params.workspace);
+      // Optional widget sessions allow an absent header, never a malformed or rejected one.
+      const requireSession =
+        audience === "widget" && d.signIn === "if-present"
+          ? c.req.header("authorization") !== undefined
+          : signIn;
       // The account bucket needs the session, so it is counted after the session read.
       if (d.rateLimit?.per === "caller" && credentials.account)
         await enforceRateLimit(
@@ -1155,7 +1161,7 @@ export function buildQuillsRoute<
               workspaceId: workspace.id,
             } as QuillsRouteInput<P, Q, B>;
             const caller = await resolveCaller(db, audience, credentials, {
-              signIn,
+              signIn: requireSession,
               ensureCustomer: false,
             });
             await enforceAudienceAccess(db, caller);
@@ -1182,7 +1188,7 @@ export function buildQuillsRoute<
             workspaceId: workspace.id,
           } as QuillsRouteInput<P, Q, B>;
           const caller = await resolveCaller(db, audience, credentials, {
-            signIn,
+            signIn: requireSession,
             ensureCustomer: d.ensureCustomer === true,
           });
           await enforceAudienceAccess(db, caller);
@@ -1403,13 +1409,13 @@ export function buildQuillsRoute<
             : false;
       const changes = [change || []].flat();
       // Every change that an app request records names the app.
-      for (const one of changes)
-        await recordQuillsChange(
-          db,
-          actor,
-          appId ? { ...one, payload: { ...one.payload, appId } } : one,
-          reqCtx,
-        );
+      const attributed = appId
+        ? changes.map((one) => ({ ...one, payload: { ...one.payload, appId } }))
+        : changes;
+      if (attributed.length === 1)
+        await recordQuillsChange(db, actor, attributed[0]!, reqCtx);
+      else if (attributed.length)
+        await recordQuillsChanges(db, actor, attributed, reqCtx);
       if (changes.length) teammateRecordedEvents = true;
       return result;
     }).catch(async (error) => {

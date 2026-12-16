@@ -1,3 +1,4 @@
+import { getReplyFollowUpsFixture } from "../../api/team/get-reply-follow-ups.fixture";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { getConversationFixture } from "../../api/team/get-conversation.fixture";
@@ -34,6 +35,7 @@ const conversation = getConversationFixture.ok({
 });
 const row = (id: string) => ({ ...conversation, id, subject: id });
 const reads = (overrides: Record<string, unknown> = {}) => ({
+  getQuillsReplyFollowUps: getReplyFollowUpsFixture.ok(),
   getQuillsConversation: conversation,
   listQuillsConversationMessages: listConversationMessagesFixture.ok(),
   listQuillsConversations: listConversationsFixture.ok({
@@ -251,9 +253,15 @@ describe("TeamConversationPage", () => {
       fireEvent.keyDown(document.body, { key: "r", code: "KeyR" });
       expect(box).toHaveFocus();
       fireEvent.change(box, { target: { value: "Fixed now" } });
+      await waitFor(() =>
+        expect(
+          view.getByRole("button", { name: "Send to customer" }),
+        ).toBeEnabled(),
+      );
       fireEvent.keyDown(box, { key: "Enter" });
       await waitFor(() => expect(box).toHaveValue(""));
       expect(await api.calls("replyQuillsConversation")[0]!.json()).toEqual({
+        followUpActions: [],
         content: "Fixed now",
       });
     });

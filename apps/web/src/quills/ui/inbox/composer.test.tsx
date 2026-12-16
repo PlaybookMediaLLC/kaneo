@@ -58,9 +58,9 @@ describe("Composer", () => {
   it("switches the mode and tints a private mode", async () => {
     const onModeChange = vi.fn();
     const { view } = renderComposer({ modes, mode: "note", onModeChange });
-    expect(view.getByRole("textbox").closest("div")).toHaveClass(
-      "bg-warning/10",
-    );
+    expect(
+      view.getByRole("textbox").closest('[data-composer-private="true"]'),
+    ).toHaveClass("bg-warning/10");
     const noteTab = view.getByRole("tab", { name: "Note" });
     expect(noteTab).toHaveAttribute("aria-selected", "true");
     expect(noteTab.querySelector(".lucide-lock")).not.toBeNull();

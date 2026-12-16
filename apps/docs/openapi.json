@@ -34703,6 +34703,16 @@
               }
             }
           },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "This account is blocked",
             "content": {
@@ -34841,6 +34851,16 @@
               }
             }
           },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "This account is blocked",
             "content": {
@@ -34946,6 +34966,16 @@
                       ]
                     }
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -35212,6 +35242,16 @@
               }
             }
           },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "This account is blocked",
             "content": {
@@ -35320,6 +35360,16 @@
                   "required": [
                     "recorded"
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -107815,6 +107865,7 @@
                         "macro.updated",
                         "macro.deleted",
                         "macro.applied",
+                        "reply_follow_ups.updated",
                         "sla_policy.created",
                         "sla_policy.updated",
                         "sla_policy.archived",
@@ -108537,6 +108588,7 @@
                         "macro.updated",
                         "macro.deleted",
                         "macro.applied",
+                        "reply_follow_ups.updated",
                         "sla_policy.created",
                         "sla_policy.updated",
                         "sla_policy.archived",
@@ -143870,7 +143922,7 @@
                               "required": [
                                 "type"
                               ],
-                              "description": "One action the macro runs when applied."
+                              "description": "One conversation action."
                             },
                             "description": "Actions the macro runs when applied, in order."
                           }
@@ -144122,7 +144174,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 80,
-                              "description": "Conversation attribute key to set, 1 to 80 characters. Not checked against the attribute definitions.",
+                              "description": "Conversation attribute key to set, 1 to 80 characters. Reply follow-ups require a live definition.",
                               "example": "plan_tier"
                             },
                             "value": {
@@ -144149,7 +144201,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Not checked against the attribute's field type.",
+                              "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Reply follow-ups check the field type.",
                               "example": "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
                             }
                           },
@@ -144160,7 +144212,7 @@
                           ]
                         }
                       ],
-                      "description": "One action the macro runs on the conversation it's applied to. `type` selects the action and its fields."
+                      "description": "One conversation action. `type` selects the action and its fields."
                     },
                     "maxItems": 20,
                     "default": [],
@@ -144301,7 +144353,7 @@
                         "required": [
                           "type"
                         ],
-                        "description": "One action the macro runs when applied."
+                        "description": "One conversation action."
                       },
                       "description": "Actions the macro runs when applied, in order."
                     }
@@ -144568,7 +144620,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 80,
-                              "description": "Conversation attribute key to set, 1 to 80 characters. Not checked against the attribute definitions.",
+                              "description": "Conversation attribute key to set, 1 to 80 characters. Reply follow-ups require a live definition.",
                               "example": "plan_tier"
                             },
                             "value": {
@@ -144595,7 +144647,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Not checked against the attribute's field type.",
+                              "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Reply follow-ups check the field type.",
                               "example": "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
                             }
                           },
@@ -144606,7 +144658,7 @@
                           ]
                         }
                       ],
-                      "description": "One action the macro runs on the conversation it's applied to. `type` selects the action and its fields."
+                      "description": "One conversation action. `type` selects the action and its fields."
                     },
                     "maxItems": 20,
                     "description": "New action list, up to 20, run in order when the macro is applied. Replaces every saved action; `[]` removes them all."
@@ -144742,7 +144794,7 @@
                         "required": [
                           "type"
                         ],
-                        "description": "One action the macro runs when applied."
+                        "description": "One conversation action."
                       },
                       "description": "Actions the macro runs when applied, in order."
                     }
@@ -152558,6 +152610,810 @@
         }
       }
     },
+    "/quills/{workspaceId}/conversations/reply-follow-ups": {
+      "get": {
+        "operationId": "getQuillsReplyFollowUps",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Get my reply actions and presets",
+        "description": "Returns the supported inbox actions, limits, personal presets and default for the current teammate in this workspace. Requires the update permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's reply action settings and available actions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646,
+                      "description": "Current revision. Zero before the first save.",
+                      "example": 0
+                    },
+                    "defaultName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "Name of the preset to run by default, or null to disable the default.",
+                      "example": null
+                    },
+                    "presets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "Personal preset name, 1 to 80 characters.",
+                            "example": "Escalate"
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assign_agent",
+                                    "assign_team",
+                                    "add_tag",
+                                    "set_priority",
+                                    "snooze",
+                                    "close",
+                                    "set_attribute"
+                                  ],
+                                  "description": "Action type. `assign_agent`: assign a teammate (`principalId`); `assign_team`: assign a team (`teamId`); `add_tag`: add a tag (`tagId`); `set_priority`: set the priority (`priority`); `snooze`: snooze (`preset`); `close`: close the conversation; `set_attribute`: set a custom attribute (`key` with `value` or `values`).",
+                                  "example": "add_tag"
+                                },
+                                "principalId": {
+                                  "type": "string",
+                                  "description": "Principal ID (TypeID) of the teammate to assign. Only on `assign_agent`.",
+                                  "example": "principal_01m8rzdgxqecrb4117p85yxmdw"
+                                },
+                                "teamId": {
+                                  "type": "string",
+                                  "description": "ID (TypeID) of the team to assign. Only on `assign_team`.",
+                                  "example": "team_01m8rzdgxqecrb411a33m7dten"
+                                },
+                                "tagId": {
+                                  "type": "string",
+                                  "description": "ID (TypeID) of the tag to add. Only on `add_tag`.",
+                                  "example": "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt"
+                                },
+                                "priority": {
+                                  "type": "string",
+                                  "enum": [
+                                    "none",
+                                    "low",
+                                    "medium",
+                                    "high",
+                                    "urgent"
+                                  ],
+                                  "description": "Priority to set. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest. Only on `set_priority`.",
+                                  "example": "high"
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "enum": [
+                                    "until_reply",
+                                    "tomorrow",
+                                    "next_week"
+                                  ],
+                                  "description": "When the conversation wakes. `until_reply`: when the customer replies; `tomorrow`: 09:00 UTC the next day; `next_week`: 09:00 UTC seven days later. Only on `snooze`.",
+                                  "example": "tomorrow"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "description": "Conversation attribute key. Only on `set_attribute`.",
+                                  "example": "plan_tier"
+                                },
+                                "value": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Single value to set. Only on `set_attribute` with a non-list value; null unsets.",
+                                  "example": "enterprise"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "List value to set. Only on `set_attribute` with a list value, in place of `value`.",
+                                  "example": [
+                                    "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "description": "One conversation action."
+                            },
+                            "description": "Actions in execution order."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "actions"
+                        ]
+                      },
+                      "description": "Only the caller's presets in this workspace."
+                    },
+                    "actionTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "assign_agent",
+                          "assign_team",
+                          "add_tag",
+                          "set_priority",
+                          "snooze",
+                          "close",
+                          "set_attribute"
+                        ]
+                      },
+                      "description": "Supported action types in picker order.",
+                      "example": [
+                        "set_priority",
+                        "close"
+                      ]
+                    },
+                    "priorities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "low",
+                          "medium",
+                          "high",
+                          "urgent"
+                        ]
+                      },
+                      "description": "Supported priority values.",
+                      "example": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "snoozePresets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "until_reply",
+                          "tomorrow",
+                          "next_week"
+                        ]
+                      },
+                      "description": "Supported snooze intervals.",
+                      "example": [
+                        "tomorrow"
+                      ]
+                    },
+                    "maxActions": {
+                      "type": "integer",
+                      "description": "Maximum actions per reply.",
+                      "example": 20
+                    },
+                    "maxPresets": {
+                      "type": "integer",
+                      "description": "Maximum saved presets per teammate.",
+                      "example": 10
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "defaultName",
+                    "presets",
+                    "actionTypes",
+                    "priorities",
+                    "snoozePresets",
+                    "maxActions",
+                    "maxPresets"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateQuillsReplyFollowUps",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Save my reply presets and default",
+        "description": "Replaces only the caller's presets in this workspace. Send the last read version to prevent overwriting a concurrent change. Requires the update permission. Records reply_follow_ups.updated without preset names or values.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646,
+                    "description": "Current revision. Zero before the first save.",
+                    "example": 0
+                  },
+                  "defaultName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "Name of the preset to run by default, or null to disable the default.",
+                    "example": null
+                  },
+                  "presets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "Personal preset name, 1 to 80 characters.",
+                          "example": "Escalate"
+                        },
+                        "actions": {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "assign_agent"
+                                    ],
+                                    "description": "Action type. `assign_agent`: assign the conversation to a teammate."
+                                  },
+                                  "principalId": {
+                                    "type": "string",
+                                    "description": "Principal ID of a current workspace member to assign. Accepts the TypeID or its UUID.",
+                                    "example": "principal_01m8rzdgxqecrb4117p85yxmdw"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "principalId"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "assign_team"
+                                    ],
+                                    "description": "Action type. `assign_team`: assign the conversation to a team."
+                                  },
+                                  "teamId": {
+                                    "type": "string",
+                                    "description": "ID of a live team of this workspace. Accepts the TypeID or its UUID.",
+                                    "example": "team_01m8rzdgxqecrb411a33m7dten"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "teamId"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "add_tag"
+                                    ],
+                                    "description": "Action type. `add_tag`: add a tag to the conversation."
+                                  },
+                                  "tagId": {
+                                    "type": "string",
+                                    "description": "ID of a live conversation tag of this workspace. Accepts the TypeID or its UUID.",
+                                    "example": "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "tagId"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "set_priority"
+                                    ],
+                                    "description": "Action type. `set_priority`: set the conversation's priority."
+                                  },
+                                  "priority": {
+                                    "type": "string",
+                                    "enum": [
+                                      "none",
+                                      "low",
+                                      "medium",
+                                      "high",
+                                      "urgent"
+                                    ],
+                                    "description": "Priority to set. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest.",
+                                    "example": "high"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "priority"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "snooze"
+                                    ],
+                                    "description": "Action type. `snooze`: snooze the conversation."
+                                  },
+                                  "preset": {
+                                    "type": "string",
+                                    "enum": [
+                                      "until_reply",
+                                      "tomorrow",
+                                      "next_week"
+                                    ],
+                                    "description": "When the conversation wakes. `until_reply`: when the customer replies; `tomorrow`: 09:00 UTC the next day; `next_week`: 09:00 UTC seven days later.",
+                                    "example": "tomorrow"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "preset"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "close"
+                                    ],
+                                    "description": "Action type. `close`: close the conversation."
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "set_attribute"
+                                    ],
+                                    "description": "Action type. `set_attribute`: set a custom attribute on the conversation."
+                                  },
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80,
+                                    "description": "Conversation attribute key to set, 1 to 80 characters. Reply follow-ups require a live definition.",
+                                    "example": "plan_tier"
+                                  },
+                                  "value": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 1000
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        },
+                                        "maxItems": 50
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Reply follow-ups check the field type.",
+                                    "example": "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "key",
+                                  "value"
+                                ]
+                              }
+                            ],
+                            "description": "One conversation action. `type` selects the action and its fields."
+                          },
+                          "minItems": 1,
+                          "maxItems": 20,
+                          "description": "One to 20 ordered actions."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "actions"
+                      ]
+                    },
+                    "maxItems": 10,
+                    "description": "Up to ten personal presets with unique names. Send an empty list to remove them all."
+                  }
+                },
+                "required": [
+                  "version",
+                  "defaultName",
+                  "presets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved presets, default and new revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483646,
+                      "description": "Current revision. Zero before the first save.",
+                      "example": 0
+                    },
+                    "defaultName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "Name of the preset to run by default, or null to disable the default.",
+                      "example": null
+                    },
+                    "presets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "Personal preset name, 1 to 80 characters.",
+                            "example": "Escalate"
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assign_agent",
+                                    "assign_team",
+                                    "add_tag",
+                                    "set_priority",
+                                    "snooze",
+                                    "close",
+                                    "set_attribute"
+                                  ],
+                                  "description": "Action type. `assign_agent`: assign a teammate (`principalId`); `assign_team`: assign a team (`teamId`); `add_tag`: add a tag (`tagId`); `set_priority`: set the priority (`priority`); `snooze`: snooze (`preset`); `close`: close the conversation; `set_attribute`: set a custom attribute (`key` with `value` or `values`).",
+                                  "example": "add_tag"
+                                },
+                                "principalId": {
+                                  "type": "string",
+                                  "description": "Principal ID (TypeID) of the teammate to assign. Only on `assign_agent`.",
+                                  "example": "principal_01m8rzdgxqecrb4117p85yxmdw"
+                                },
+                                "teamId": {
+                                  "type": "string",
+                                  "description": "ID (TypeID) of the team to assign. Only on `assign_team`.",
+                                  "example": "team_01m8rzdgxqecrb411a33m7dten"
+                                },
+                                "tagId": {
+                                  "type": "string",
+                                  "description": "ID (TypeID) of the tag to add. Only on `add_tag`.",
+                                  "example": "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt"
+                                },
+                                "priority": {
+                                  "type": "string",
+                                  "enum": [
+                                    "none",
+                                    "low",
+                                    "medium",
+                                    "high",
+                                    "urgent"
+                                  ],
+                                  "description": "Priority to set. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest. Only on `set_priority`.",
+                                  "example": "high"
+                                },
+                                "preset": {
+                                  "type": "string",
+                                  "enum": [
+                                    "until_reply",
+                                    "tomorrow",
+                                    "next_week"
+                                  ],
+                                  "description": "When the conversation wakes. `until_reply`: when the customer replies; `tomorrow`: 09:00 UTC the next day; `next_week`: 09:00 UTC seven days later. Only on `snooze`.",
+                                  "example": "tomorrow"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "description": "Conversation attribute key. Only on `set_attribute`.",
+                                  "example": "plan_tier"
+                                },
+                                "value": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Single value to set. Only on `set_attribute` with a non-list value; null unsets.",
+                                  "example": "enterprise"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "List value to set. Only on `set_attribute` with a list value, in place of `value`.",
+                                  "example": [
+                                    "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "description": "One conversation action."
+                            },
+                            "description": "Actions in execution order."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "actions"
+                        ]
+                      },
+                      "description": "Only the caller's presets in this workspace."
+                    },
+                    "actionTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "assign_agent",
+                          "assign_team",
+                          "add_tag",
+                          "set_priority",
+                          "snooze",
+                          "close",
+                          "set_attribute"
+                        ]
+                      },
+                      "description": "Supported action types in picker order.",
+                      "example": [
+                        "set_priority",
+                        "close"
+                      ]
+                    },
+                    "priorities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "low",
+                          "medium",
+                          "high",
+                          "urgent"
+                        ]
+                      },
+                      "description": "Supported priority values.",
+                      "example": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "snoozePresets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "until_reply",
+                          "tomorrow",
+                          "next_week"
+                        ]
+                      },
+                      "description": "Supported snooze intervals.",
+                      "example": [
+                        "tomorrow"
+                      ]
+                    },
+                    "maxActions": {
+                      "type": "integer",
+                      "description": "Maximum actions per reply.",
+                      "example": 20
+                    },
+                    "maxPresets": {
+                      "type": "integer",
+                      "description": "Maximum saved presets per teammate.",
+                      "example": 10
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "defaultName",
+                    "presets",
+                    "actionTypes",
+                    "priorities",
+                    "snoozePresets",
+                    "maxActions",
+                    "maxPresets"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "An action target does not exist in this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version is stale or an attribute is archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/conversations/merge/preview": {
       "post": {
         "operationId": "previewQuillsConversationMerge",
@@ -156378,6 +157234,199 @@
                     "type": "integer",
                     "description": "Undo-send window in seconds: `0` sends at once, 5 to 30 holds the reply that long so it can be recalled. Ignored when `scheduledAt` is set. Omit to use the workspace's undo-send setting.",
                     "example": 10
+                  },
+                  "followUpActions": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "assign_agent"
+                              ],
+                              "description": "Action type. `assign_agent`: assign the conversation to a teammate."
+                            },
+                            "principalId": {
+                              "type": "string",
+                              "description": "Principal ID of a current workspace member to assign. Accepts the TypeID or its UUID.",
+                              "example": "principal_01m8rzdgxqecrb4117p85yxmdw"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "principalId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "assign_team"
+                              ],
+                              "description": "Action type. `assign_team`: assign the conversation to a team."
+                            },
+                            "teamId": {
+                              "type": "string",
+                              "description": "ID of a live team of this workspace. Accepts the TypeID or its UUID.",
+                              "example": "team_01m8rzdgxqecrb411a33m7dten"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "teamId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "add_tag"
+                              ],
+                              "description": "Action type. `add_tag`: add a tag to the conversation."
+                            },
+                            "tagId": {
+                              "type": "string",
+                              "description": "ID of a live conversation tag of this workspace. Accepts the TypeID or its UUID.",
+                              "example": "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "tagId"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "set_priority"
+                              ],
+                              "description": "Action type. `set_priority`: set the conversation's priority."
+                            },
+                            "priority": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "low",
+                                "medium",
+                                "high",
+                                "urgent"
+                              ],
+                              "description": "Priority to set. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest.",
+                              "example": "high"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "priority"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "snooze"
+                              ],
+                              "description": "Action type. `snooze`: snooze the conversation."
+                            },
+                            "preset": {
+                              "type": "string",
+                              "enum": [
+                                "until_reply",
+                                "tomorrow",
+                                "next_week"
+                              ],
+                              "description": "When the conversation wakes. `until_reply`: when the customer replies; `tomorrow`: 09:00 UTC the next day; `next_week`: 09:00 UTC seven days later.",
+                              "example": "tomorrow"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "preset"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "close"
+                              ],
+                              "description": "Action type. `close`: close the conversation."
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "set_attribute"
+                              ],
+                              "description": "Action type. `set_attribute`: set a custom attribute on the conversation."
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Conversation attribute key to set, 1 to 80 characters. Reply follow-ups require a live definition.",
+                              "example": "plan_tier"
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "maxItems": 50
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Reply follow-ups check the field type.",
+                              "example": "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "key",
+                            "value"
+                          ]
+                        }
+                      ],
+                      "description": "One conversation action. `type` selects the action and its fields."
+                    },
+                    "maxItems": 20,
+                    "description": "Up to 20 actions to run after posting the reply. Omit for your current default. An explicit list replaces it and [] skips all follow-ups. Held replies retain this selection until release or recall. Live targets and required close attributes are checked at submission and release. If access or validation fails at release, the reply posts without the batch."
                   }
                 },
                 "required": [
@@ -157185,7 +158234,7 @@
             }
           },
           "404": {
-            "description": "Conversation not found, or an attachment is not one of the caller's unattached uploads",
+            "description": "Conversation, upload or action target not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -157195,7 +158244,7 @@
             }
           },
           "409": {
-            "description": "Not returned by this route",
+            "description": "A required attribute is missing or an attribute is archived",
             "content": {
               "application/json": {
                 "schema": {
@@ -204474,6 +205523,7 @@
                             "macro.updated",
                             "macro.deleted",
                             "macro.applied",
+                            "reply_follow_ups.updated",
                             "sla_policy.created",
                             "sla_policy.updated",
                             "sla_policy.archived",
@@ -205686,6 +206736,7 @@
                             "macro.updated",
                             "macro.deleted",
                             "macro.applied",
+                            "reply_follow_ups.updated",
                             "sla_policy.created",
                             "sla_policy.updated",
                             "sla_policy.archived",

@@ -272,6 +272,7 @@ export const changeSchema = z.object({
     "macro.updated",
     "macro.deleted",
     "macro.applied",
+    "reply_follow_ups.updated",
     "sla_policy.created",
     "sla_policy.updated",
     "sla_policy.archived",
@@ -747,6 +748,7 @@ export async function recordQuillsChanges(
   db: Database,
   actor: ChangeActor | null,
   inputs: readonly z.input<typeof changeSchema>[],
+  requestContext?: ChangeRequestContext,
 ): Promise<string[]> {
   if (!inputs.length) return [];
   const actorType = actor
@@ -765,17 +767,16 @@ export async function recordQuillsChanges(
     };
   });
   await db.insert(auditLog).values(
-    parsed.map(({ receipt, receiptId, change }) => ({
-      ...(receiptId && { id: receiptId as AuditLogId }),
-      ...(receipt && { occurredAt: sql`clock_timestamp()` }),
-      actorPrincipalId: actor?.principalId ?? null,
-      actorType,
-      eventType: change.type,
-      targetType: change.entityType,
-      targetId: change.entityId,
-      metadata: receipt ? { ...change.payload, receipt } : change.payload,
-      channel: actor ? "api" : "system",
-    })),
+    parsed.map(({ receipt, receiptId, change }) =>
+      buildAuditRow({
+        actor,
+        actorType,
+        change,
+        receipt,
+        receiptId,
+        requestContext,
+      }),
+    ),
   );
   await db.insert(events).values(
     parsed.map(({ eventId, context, change }) => ({
@@ -783,7 +784,7 @@ export async function recordQuillsChanges(
       ...change,
       actorType,
       actorId: actor?.principalId ?? null,
-      context: { deliver: true, ...context },
+      context: { ...buildEventContext(requestContext), ...context },
     })),
   );
   await db

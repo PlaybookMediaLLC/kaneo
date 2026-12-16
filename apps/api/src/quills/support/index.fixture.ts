@@ -18,3 +18,4 @@ export * from "./conversation-handoff.fixture";
 export * from "./support-merge.fixture";
 export * from "./request-access-links.fixture";
 export * from "./thread-presence.fixture";
+export * from "./reply-follow-ups.fixture";

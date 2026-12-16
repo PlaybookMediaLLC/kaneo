@@ -1,7 +1,7 @@
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { press } from "../../../test/actions";
-import { renderComponent } from "../../../test/render";
+import { press } from "../../test/actions";
+import { renderComponent } from "../../test/render";
 import { AssigneePicker } from "./assignee-picker";
 
 const people = ["Ada", "Lin"].map((name, index) => ({

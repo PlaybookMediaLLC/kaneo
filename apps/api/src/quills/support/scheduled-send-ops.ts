@@ -1,3 +1,9 @@
+import { assertConversationVisible } from "./visibility";
+import { pendingReplyActions } from "../../database/quills/schema/reply-follow-ups";
+import {
+  releaseReplyActions,
+  type loadReleasePermissions,
+} from "./reply-actions";
 // Route-module helper: framework/boundaries.test.ts checks its imports via ../framework/define-route.
 import { createId, type TypeId } from "@kaneo/ids";
 import { and, eq, sql } from "drizzle-orm";
@@ -65,7 +71,7 @@ export async function enqueueScheduledSendJob(
   db: Database,
   messageId: string,
   scheduledSendAt: Date,
-  extra: { ticketId?: string; replyAll?: boolean } = {},
+  extra: { followUp?: boolean; ticketId?: string; replyAll?: boolean } = {},
 ) {
   await db
     .insert(jobQueue)
@@ -74,6 +80,7 @@ export async function enqueueScheduledSendJob(
       queue: SCHEDULED_SEND_QUEUE,
       payload: {
         scheduledMessageId: messageId,
+        ...(extra.followUp && { followUp: "true" }),
         ...(extra.ticketId && { ticketId: extra.ticketId }),
         ...(extra.replyAll && { replyAll: "true" }),
       },
@@ -84,8 +91,30 @@ export async function enqueueScheduledSendJob(
     .onConflictDoNothing();
 }
 
+async function assertSenderAccess(
+  db: Database,
+  row: typeof conversationMessages.$inferSelect | undefined,
+  actor: QuillsActor,
+  canManage: boolean,
+) {
+  if (!row || row.deletedAt) throw notFound("Message");
+  if (row.conversationId)
+    await assertConversationVisible(
+      db,
+      await findConversation(db, row.conversationId),
+      actor,
+      { requireReply: true, kind: "Message" },
+    );
+  if (row.principalId !== actor.principalId && !canManage)
+    throw new HTTPException(403, {
+      message:
+        "Only the sender or a workspace admin can release or recall a scheduled reply",
+    });
+}
+
 export interface ReleasedScheduledMessage {
   released: boolean;
+  followUp?: Awaited<ReturnType<typeof releaseReplyActions>>;
   messageId: string;
   conversationId: ConversationId | null;
   ticketId: TypeId<"ticket"> | null;
@@ -100,7 +129,12 @@ export interface ReleasedScheduledMessage {
 export async function releaseScheduledMessage(
   db: Database,
   messageId: TypeId<"conversation_msg">,
-  options: { ticketId?: TypeId<"ticket">; replyAll?: boolean } = {},
+  options: {
+    caller?: { actor: QuillsActor; canManage: boolean };
+    access?: Awaited<ReturnType<typeof loadReleasePermissions>>;
+    ticketId?: TypeId<"ticket">;
+    replyAll?: boolean;
+  } = {},
 ): Promise<ReleasedScheduledMessage> {
   const [row] = await db
     .select()
@@ -108,6 +142,13 @@ export async function releaseScheduledMessage(
     .where(eq(conversationMessages.id, messageId))
     .for("update")
     .limit(1);
+  if (options.caller)
+    await assertSenderAccess(
+      db,
+      row,
+      options.caller.actor,
+      options.caller.canManage,
+    );
   if (!row || row.deletedAt || row.sendStatus !== "scheduled") {
     return {
       released: false,
@@ -155,6 +196,7 @@ export async function releaseScheduledMessage(
       ? (jobPayload.ticketId as TypeId<"ticket">)
       : null);
 
+  let followUp;
   if (row.conversationId) {
     const conversation = await findConversation(db, row.conversationId, true);
     const status =
@@ -178,6 +220,13 @@ export async function releaseScheduledMessage(
         updatedAt: now,
       })
       .where(eq(conversations.id, conversation.id));
+    followUp = await releaseReplyActions(
+      db,
+      row.id,
+      row.principalId,
+      conversation,
+      options.access,
+    );
   }
 
   if (targetTicketId) {
@@ -254,6 +303,7 @@ export async function releaseScheduledMessage(
 
   return {
     released: true,
+    followUp,
     messageId: row.id,
     conversationId: row.conversationId,
     ticketId: targetTicketId,
@@ -285,12 +335,7 @@ export async function recallScheduledMessage(
     .for("update")
     .limit(1);
   if (!row) throw notFound("Message");
-  if (row.principalId !== actor.principalId && !canManage) {
-    throw new HTTPException(403, {
-      message:
-        "Only the sender or a workspace admin can recall a scheduled reply",
-    });
-  }
+  await assertSenderAccess(db, row, actor, canManage);
   if (row.sendStatus === "sent") {
     throw conflict("This reply was already sent and can no longer be undone");
   }
@@ -330,6 +375,10 @@ export async function recallScheduledMessage(
         eq(jobQueue.status, "pending"),
       ),
     );
+
+  await db
+    .delete(pendingReplyActions)
+    .where(eq(pendingReplyActions.messageId, row.id));
 
   // Detach any files so the teammate can re-attach them cleanly when editing the restored draft.
   await db

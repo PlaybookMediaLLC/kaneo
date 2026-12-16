@@ -401,7 +401,9 @@ staff actors. Imports hold an exclusive workspace lock, defer foreign keys until
 all rows are present, and commit atomically. Dry runs execute the complete import
 then roll back. Canonical profiles, workspace metadata and shared rosters are
 reapplied. Runtime jobs, sessions, API keys, outbox history, `item_shares`, and
-other ephemeral tables listed in `omittedTables` are excluded. `channel_accounts.config`
+other ephemeral tables listed in `omittedTables` are excluded. Personal reply
+presets and pending reply actions also stay on the source instance. A target with
+saved reply preferences cannot be reset by import. `channel_accounts.config`
 is redacted on export, and imported `email_sending_domains` rows are reset to
 `status = 'pending'` (`verified_at = null`, provider metadata cleared) so ownership
 must be re-verified on the target workspace without colliding with
@@ -532,6 +534,8 @@ All entries are workspace-owned, including per-workspace reference catalogues.
 | `realtime_overflow` | `kv.ts` |
 | `workspace_experiments` | `labs.ts` |
 | `macros` | `macros.ts` |
+| `reply_follow_ups` | `reply-follow-ups.ts` |
+| `pending_reply_actions` | `reply-follow-ups.ts` |
 | `post_merge_suggestions` | `merge-suggestions.ts` |
 | `post_subscriptions` | `notifications.ts` |
 | `notification_preferences` | `notifications.ts` |

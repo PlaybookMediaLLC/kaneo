@@ -1,6 +1,6 @@
 import { UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { PersonAvatar } from "../../../ui/person-avatar";
+import { PersonAvatar } from "../../ui/person-avatar";
 import {
   Button,
   Menu,
@@ -8,13 +8,17 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-} from "../../../ui/upstream";
-import type { Teammate } from "../../team-conversations/conversation-list";
+} from "../../ui/upstream";
+interface Assignee {
+  id: string;
+  name: string | null;
+  avatarUrl?: string | null;
+}
 
 export interface AssigneePickerProps {
   /** The assigned teammate's principal ID, or null. */
   value: string | null;
-  people: readonly Teammate[];
+  people: readonly Assignee[];
   /** The caller's principal: the pill reads "You" when it is assigned. */
   myPrincipalId: string | null;
   disabled?: boolean;
@@ -24,7 +28,7 @@ export interface AssigneePickerProps {
 const NOBODY = "none";
 
 /**
- * The assignee pill of the conversation header: "You", a teammate or "Assign", and a teammate
+ * The assignee pill: "You", a teammate or "Assign", and a teammate
  * picker with "Me" first. "Unassigned" shows only when someone is assigned.
  */
 export function AssigneePicker(props: AssigneePickerProps) {
@@ -38,7 +42,7 @@ export function AssigneePicker(props: AssigneePickerProps) {
   const current = props.value ?? NOBODY;
   const me = props.people.find((item) => item.id === props.myPrincipalId);
   const others = props.people.filter((item) => item !== me);
-  const option = (item: Teammate, name: string) => (
+  const option = (item: Assignee, name: string) => (
     <MenuRadioItem key={item.id} value={item.id}>
       <span className="flex items-center gap-2">
         <PersonAvatar colored name={item.name} avatarUrl={item.avatarUrl} />
