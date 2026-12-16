@@ -79,7 +79,7 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: CONVERSATION_ENTITIES,
     areas: new Set(["support", "notifications"]),
     operationPattern:
-      /Conversation|Inbox|Message|Share|Draft|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport|SetupState/i,
+      /previewWorkflow|listWorkflowRuns|getWorkflowEffectiveness|Conversation|Inbox|Message|Share|Draft|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport|SetupState/i,
   },
   {
     entities: MAILBOX_ENTITIES,

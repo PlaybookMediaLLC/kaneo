@@ -94,7 +94,7 @@ export function MacroPickerButton({
         }}
         label={t("support-ops.macros.picker.insert")}
         placeholder={t("support-ops.macros.picker.searchPlaceholder")}
-        hint={t("support-ops.macros.picker.lastOnly")}
+        description={t("support-ops.macros.picker.lastOnly")}
         emptyLabel={t("support-ops.macros.picker.empty")}
         query={search ?? ""}
         onQueryChange={setSearch}

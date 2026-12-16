@@ -37,6 +37,18 @@ describe("useUpdateWorkflow", () => {
         "team",
         "listWorkflowVersions",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listRunnableWorkflows",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "previewWorkflow",
+      ),
     ],
   });
 });

@@ -40,6 +40,22 @@ export function useRestoreWorkflowVersion(viewer: Viewer) {
             "listWorkflowVersions",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "listRunnableWorkflows",
+          ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "previewWorkflow",
+          ),
+        }),
       ]);
     },
   });

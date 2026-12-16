@@ -19,7 +19,7 @@ import {
   type HelpCenterTab,
   type ListedArticle,
 } from "./help-center-search";
-import { useArticleSelection } from "./help-center-selection";
+import { useListSelection } from "../../ui/inbox/use-list-selection";
 import { useHelpCenterViews } from "./help-center-views";
 import { useHelpCenterActions } from "./use-help-center-actions";
 
@@ -312,7 +312,7 @@ function useHelpCenterBindings(input: {
   orderedIds: readonly string[];
 }) {
   const { t } = useTranslation("quills");
-  const selection = useArticleSelection(input.orderedIds);
+  const selection = useListSelection(input.orderedIds);
   const routes = useArticleRoutes(input.workspaceId, input.f.search.categoryId);
   useHelpCenterShortcuts({
     orderedIds: input.orderedIds,

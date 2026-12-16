@@ -57,6 +57,9 @@ describe("MacroPickerButton", () => {
     fireEvent.click(
       await view.findByRole("menuitem", { name: "Insert saved reply…" }),
     );
+    expect(
+      await view.findByText(/Only the last saved reply runs actions/),
+    ).toBeVisible();
     fireEvent.click(await view.findByRole("option", { name: /Refund policy/ }));
     await waitFor(() =>
       expect(view.getByLabelText("Reply to Ada…")).toHaveValue(macro.body),

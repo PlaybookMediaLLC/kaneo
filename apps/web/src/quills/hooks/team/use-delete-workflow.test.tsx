@@ -36,6 +36,30 @@ describe("useDeleteWorkflow", () => {
         "team",
         "listWorkflowVersions",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listRunnableWorkflows",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getWorkflowEffectiveness",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listWorkflowRuns",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "previewWorkflow",
+      ),
     ],
   });
 });

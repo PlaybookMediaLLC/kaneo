@@ -20,10 +20,10 @@ export interface CommandPaletteProps<Item> {
   label: string;
   /** A chip before the field, such as "Merge into". */
   chip?: string;
-  hint?: string;
-  emptyLabel?: string;
   /** Such as "Find the request to merge this into…". */
   placeholder: string;
+  emptyLabel?: string;
+  description?: string;
   query: string;
   onQueryChange: (query: string) => void;
   /** The results. The caller filters them, for example with a search request. */
@@ -66,17 +66,16 @@ export function CommandPalette<Item>(props: CommandPaletteProps<Item>) {
             </div>
             {props.loading ? <Spinner className="size-4" /> : null}
           </div>
-          {props.hint ? (
-            <p className="px-3 py-2 text-xs text-muted-foreground">
-              {props.hint}
+          {props.description && (
+            <p className="px-4 py-2 text-xs text-muted-foreground">
+              {props.description}
             </p>
-          ) : null}
+          )}
           {/* CommandEmpty is a polite live region, so the alert of a failed search sits beside it. */}
           <CommandEmpty>
-            {!props.loading && !props.problem
-              ? (props.emptyLabel ??
-                (props.query.trim() ? t("inbox.noResults") : null))
-              : null}
+            {!props.loading &&
+              !props.problem &&
+              (props.query.trim() ? t("inbox.noResults") : props.emptyLabel)}
           </CommandEmpty>
           {props.problem && !props.loading ? (
             <div className="p-2">
