@@ -102,27 +102,23 @@ function useIncidentActions(workspaceId: string, viewer: Viewer) {
   };
 }
 
-export function StatusIncidentsTab({
-  workspaceId,
-  compose,
-}: StatusIncidentsTabProps) {
+export function StatusIncidentsTab(props: StatusIncidentsTabProps) {
+  const { workspaceId, compose } = props;
   const { t } = useTranslation("quills");
   const { viewer, permissions } = useTeamRuntime();
   const [stateFilter, setStateFilter] = useState<IncidentStateFilter>("all");
   const [createOpen, setCreateOpen] = useState(Boolean(compose));
   const [updating, setUpdating] = useState<IncidentItem | null>(null);
 
-  const summary = useGetStatusSummary({ param: { workspaceId } }, viewer);
+  const param = { workspaceId };
+  const summary = useGetStatusSummary({ param }, viewer);
   const incidents = useListStatusIncidents(
-    { param: { workspaceId }, query: { state: stateFilter, limit: "50" } },
+    { param, query: { state: stateFilter, limit: "50" } },
     viewer,
   );
-  const components = useListStatusComponents(
-    { param: { workspaceId } },
-    viewer,
-  );
+  const components = useListStatusComponents({ param }, viewer);
   const templates = useListStatusTemplates(
-    { param: { workspaceId }, query: { limit: "50" } },
+    { param, query: { limit: "50" } },
     viewer,
   );
   const firstCompId =
@@ -131,7 +127,7 @@ export function StatusIncidentsTab({
     "";
   const uptime = useGetStatusUptime(
     {
-      param: { workspaceId },
+      param,
       query: { componentIds: firstCompId, windowDays: "90" },
     },
     viewer,

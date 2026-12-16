@@ -4,16 +4,19 @@ The teammate landing page at `/feedback/$workspaceId` should answer who is waiti
 
 ## 1. Put work in the first viewport
 
-Remove the three navigation lists and the 1024 px width cap from TeamHomePage. Use a full-width toolbar and metrics, then two independent stacks spanning eight and four of twelve columns. Use 24–32 px desktop padding, 24 px section spacing and 16 px gaps. Collapse to one stack when the content pane is narrow. Keep the first actionable row visible at 1280 × 720 with the sidebar open.
+Match the Kaneo workspace home layout inside the two Settings rails. Center the page in a 64 rem container, with a date, local time-of-day greeting, compact actions and a seven-day strip. On wide screens, leave 2.5 rem between the main list and a 20 rem Activity column. Use a single stack in a narrow content pane. Keep the first actionable row visible at 1280 × 720 with both rails open.
 
-| Primary stack | Context stack |
+The strip groups the existing bounded lists by the viewer’s local calendar day. Use the actual start of a wait, request creation, most recent edit to a shipped request or scheduled publication. Show the week ending today unless a scheduled publication in the next three days needs room. Expand a busy day in place. No task deadlines are inferred.
+
+| Main column | Side column |
 | --- | --- |
-| Needs your attention, with direct actions | Setup progress and next action |
-| Waiting customers, preview, owner and elapsed time | Trending requests and seven-day votes |
-| New feedback, sortable with selectable columns | Recent activity visible to the viewer |
-| Ready to announce, with request selection and drafting | Workspace health and board links |
+| Up next, with counts and direct actions | Personal notifications or the current queue when the inbox is empty |
+| Board cards with shares of the post count across the loaded boards | Workspace health |
+| Waiting customers, preview, owner and elapsed time | Setup progress and next action |
+| New feedback, sortable with selectable columns | Trending requests and seven-day vote changes |
+| Ready to announce, with request selection and drafting | |
 
-Use measured sizes of 24 px for the title, 28 for metrics, 16 for sections, 14 for rows, 12 for metadata and 11 for shortcuts. Keep a single accent, visible keyboard focus, light and dark surfaces and restrained motion. Use amber only for attention.
+Use the home page’s section headers, thin dividers, neutral theme tokens, visible keyboard focus and restrained motion. A thread preview can include a teammate or automated reply. Label the wait and its start date without attributing the preview to the customer.
 
 Show one setup recommendation and its benefit. Derive progress from applicable configuration steps. Move command search into the toolbar, keep completed steps behind disclosure, remember collapse and dismissal per viewer, and minimize by default for active teams. Preserve access to the separate founder setup flow.
 

@@ -19,27 +19,27 @@ import {
   type Focus,
 } from "../layout";
 
-export function Customize({
-  layout,
-  save,
-}: {
+export interface CustomizeProps {
   layout: Layout;
   save: (layout: Layout | null) => void;
-}) {
+}
+
+export function Customize({ layout, save }: CustomizeProps) {
   const { t } = useTranslation("quills");
   return (
     <Sheet>
       <SheetTrigger
         render={
           <Button
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
+            title={t("team.desk.customize")}
             aria-label={t("team.desk.customize")}
           />
         }
       >
         <SlidersHorizontal aria-hidden />
-        <span className="desk-tool-label">{t("team.desk.customize")}</span>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>

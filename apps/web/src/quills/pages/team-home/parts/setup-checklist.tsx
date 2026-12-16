@@ -140,7 +140,7 @@ export function SetupChecklist({
               ))}
             </ul>
           ) : (
-            <p className="text-[13px] leading-5 text-muted-foreground">
+            <p className="text-sm leading-5 text-muted-foreground">
               {t(next.benefit)}
             </p>
           )}
@@ -158,7 +158,7 @@ export function SetupChecklist({
             )}
             <button
               type="button"
-              className="desk-link"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
               aria-expanded={expanded}
               onClick={() => setMode(expanded ? "next" : "all")}
             >

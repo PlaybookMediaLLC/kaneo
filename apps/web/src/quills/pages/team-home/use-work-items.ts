@@ -8,11 +8,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { FetchAdminOverviewResponse } from "../../../api/team/fetch-admin-overview";
-import type { GetTeamCountsResponse } from "../../../api/team/get-team-counts";
-import type { GetSetupStateResponse } from "../../../api/team/get-setup-state";
-import { useTeamRuntime } from "../../../team/runtime";
-import { relativeTime } from "../relative-time";
+import type { FetchAdminOverviewResponse } from "../../api/team/fetch-admin-overview";
+import type { GetTeamCountsResponse } from "../../api/team/get-team-counts";
+import type { GetSetupStateResponse } from "../../api/team/get-setup-state";
+import { useTeamRuntime } from "../../team/runtime";
+import { relativeTime } from "./relative-time";
 
 export interface SummaryProps {
   data?: FetchAdminOverviewResponse;
@@ -20,7 +20,6 @@ export interface SummaryProps {
   setup?: GetSetupStateResponse;
   onAnnounce: () => void;
   now: number;
-  metrics?: boolean;
 }
 
 type WorkData = Pick<SummaryProps, "data" | "counts" | "setup" | "now">;
@@ -112,6 +111,7 @@ export function useWorkItems(props: WorkData): WorkItem[] {
       label: t("team.desk.open"),
       hint: t("team.desk.mine", { count: counts?.myConversations }),
       path: "/conversations/open",
+      action: t("team.desk.inboxView"),
     },
     ...useFeedbackMetrics(props),
     {

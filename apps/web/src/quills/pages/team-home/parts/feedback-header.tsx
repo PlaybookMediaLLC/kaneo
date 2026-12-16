@@ -10,22 +10,24 @@ import {
   MenuPopup,
   MenuTrigger,
 } from "../../../ui/upstream";
-import { type Column, type Feedback, columns, keys } from "./feedback-columns";
+import { type Column, type Feedback, columns, keys } from "../feedback-columns";
+
+export interface FeedbackHeaderProps {
+  feedback: Feedback;
+  shown: Column[];
+  setVisible: (value: string) => void;
+}
 
 export function FeedbackHeader({
   feedback,
   shown,
   setVisible,
-}: {
-  feedback: Feedback;
-  shown: Column[];
-  setVisible: (value: string) => void;
-}) {
+}: FeedbackHeaderProps) {
   const { t } = useTranslation("quills");
   const { workspaceId } = useTeamRuntime();
   return (
-    <div className="desk-heading">
-      <h2>{t("team.desk.feedback")}</h2>
+    <div className="flex items-center justify-between gap-2 border-b pb-2.5 [&>h2]:text-base [&>h2]:font-semibold">
+      <h2 className="text-base font-semibold">{t("team.desk.feedback")}</h2>
       <div className="flex items-center gap-2">
         <Link
           to={teamHref(workspaceId, "/posts")}
@@ -34,7 +36,7 @@ export function FeedbackHeader({
               ? { statusId: feedback.reviewStatusId }
               : undefined
           }
-          className="desk-link"
+          className="text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           {t("team.desk.viewAll", { count: feedback.reviewCount })}
         </Link>

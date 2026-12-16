@@ -9,16 +9,9 @@
 	"favorite": "Add to favorites",
 	"favorites": "Favorites",
 	"home": {
-		"announce_one": "{{count}} shipped idea is not in the changelog",
-		"announce_other": "{{count}} shipped ideas are not in the changelog",
 		"boards": "Boards",
-		"momentum": "Most votes in the last 7 days",
-		"none": "Nothing waits here.",
-		"place": "{{board}} · {{status}}",
 		"posts_one": "{{count}} post",
 		"posts_other": "{{count}} posts",
-		"review_one": "{{count}} new idea to review",
-		"review_other": "{{count}} new ideas to review",
 		"start": {
 			"delivery": "Connect GitHub & board delivery",
 			"deliveryBoard": "Feedback board",
@@ -54,7 +47,6 @@
 			"text": "Complete these steps to launch your feedback-to-release loop.",
 			"title": "Founder launch checklist"
 		},
-		"views": "Views",
 		"votes_one": "{{count}} vote",
 		"votes_other": "{{count}} votes"
 	},
@@ -129,7 +121,6 @@
 		"stepDone": "Done",
 		"stepPending": "Not done",
 		"steps": {
-			"commandMenu": "Press ⌘K to open the command menu",
 			"firstArticle": "Publish your first help article",
 			"inboundEmail": "Connect inbound email",
 			"sendingDomain": "Verify a sending domain",
@@ -149,12 +140,12 @@
 	"title": "Feedback",
 	"unfavorite": "Remove from favorites",
 	"desk": {
-		"attention": "Needs your attention",
+		"attention": "Up next",
 		"conversations": "Waiting customers",
 		"feedback": "New feedback",
 		"announce": "Ready to announce",
 		"trending": "Trending requests",
-		"activity": "Recent activity",
+		"activity": "Activity",
 		"health": "Workspace health",
 		"search": "Search",
 		"searchViews": "Search views",
@@ -267,6 +258,24 @@
 		"help": "Help center articles",
 		"kb": "AI knowledge base",
 		"boards": "Manage boards",
-		"more": "Show {{count}} more"
+		"more": "Show {{count}} more",
+		"inboxView": "View inbox",
+		"morning": "Good morning",
+		"afternoon": "Good afternoon",
+		"evening": "Good evening",
+		"today": "Today",
+		"waitingDay": "Waiting",
+		"requestDay": "New request",
+		"shippedDay": "Updated",
+		"scheduledDay": "Scheduled",
+		"weekLabel": "Recent work and scheduled announcements",
+		"dayMore_one": "+{{count}} more",
+		"dayMore_other": "+{{count}} more",
+		"received": "is waiting for a reply",
+		"waitingSince": "Waiting since {{date}}",
+		"customer": "Customer",
+		"showBoards": "Show more boards",
+		"postsShare": "Share of posts across these boards",
+		"lessBoards": "Show fewer boards"
 	}
 }

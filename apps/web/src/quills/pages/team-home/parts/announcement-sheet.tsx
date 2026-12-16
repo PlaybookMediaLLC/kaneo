@@ -17,7 +17,11 @@ import {
   SheetPanel,
 } from "../../../ui/upstream";
 
-export function AnnouncementSheet({ close }: { close: () => void }) {
+export interface AnnouncementSheetProps {
+  close: () => void;
+}
+
+export function AnnouncementSheet({ close }: AnnouncementSheetProps) {
   const { workspaceId, viewer, permissions } = useTeamRuntime();
   const { t } = useTranslation("quills");
   const navigate = useNavigate();

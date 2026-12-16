@@ -3,12 +3,24 @@ import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
 import { relativeTime } from "../relative-time";
-import { type Column, type Feedback, columns } from "./feedback-columns";
+import { type Column, type Feedback, columns } from "../feedback-columns";
 import {
   PostStatusIcon,
   type PostStatusIconProps,
 } from "../../../ui/inbox/post-status-icon";
 import { FeedbackActions } from "./feedback-actions";
+export interface FeedbackRowProps {
+  row: Feedback["review"][number];
+  current: string | null;
+  status: PostStatusIconProps;
+  shown: Column[];
+  active: boolean;
+  setActive: (id: string) => void;
+  preview: (id: string) => void;
+  now: number;
+  refresh: () => void;
+}
+
 export function FeedbackRow({
   row,
   current,
@@ -19,17 +31,7 @@ export function FeedbackRow({
   preview,
   now,
   refresh,
-}: {
-  row: Feedback["review"][number];
-  current: string | null;
-  status: PostStatusIconProps;
-  shown: Column[];
-  active: boolean;
-  setActive: (id: string) => void;
-  preview: (id: string) => void;
-  now: number;
-  refresh: () => void;
-}) {
+}: FeedbackRowProps) {
   const { workspaceId } = useTeamRuntime();
   const { t, i18n } = useTranslation("quills");
   return (
@@ -37,7 +39,7 @@ export function FeedbackRow({
       <td>
         <Link
           to={teamHref(workspaceId, "/posts/" + row.id)}
-          className="desk-title"
+          className="desk-title block truncate rounded-sm text-sm text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           onFocus={() => setActive(row.id)}
           onClick={(event) => {
             if (
@@ -77,7 +79,7 @@ export function FeedbackRow({
               {relativeTime(row[key], i18n.language, now)}
             </time>
           ) : key === "statusName" ? (
-            <span className="desk-status">
+            <span className="flex items-center gap-1.5">
               <PostStatusIcon {...status} />
               {row[key]}
             </span>

@@ -8,8 +8,8 @@ import { Health } from "./parts/health";
 import { Trending } from "./parts/trending";
 import { WorkSummary } from "./parts/work-summary";
 import type { Overview } from "./use-overview";
-import type { SummaryProps } from "./parts/use-work-items";
-import { useOnboarding } from "./parts/use-onboarding";
+import type { SummaryProps } from "./use-work-items";
+import { useOnboarding } from "./use-onboarding";
 import { BoardList } from "./parts/board-list";
 import { ReadyToAnnounce } from "./parts/ready-to-announce";
 
@@ -30,15 +30,13 @@ export function useOverviewSections(
   summary: SummaryProps,
   open: (id: string) => void,
 ) {
-  const { data, setup, modules, feedback, canAnnounce, overview, boards } =
+  const { data, setup, support, feedback, canAnnounce, overview, boards } =
     source;
   const { now } = summary;
   const onboarding = useOnboarding(source);
   const blocks: Record<Section, ReactNode> = {
     attention: <WorkSummary {...summary} />,
-    conversations: data && modules?.supportInbox !== false && (
-      <CustomerQueue support={data.support} now={now} />
-    ),
+    conversations: support && <CustomerQueue support={support} now={now} />,
     feedback: data && feedback && (
       <FeedbackList
         feedback={data.feedback}
@@ -53,7 +51,9 @@ export function useOverviewSections(
     ),
     setup: onboarding,
     trending: data && feedback && <Trending items={data.momentum} />,
-    activity: showActivity(source) && <Activity now={now} />,
+    activity: showActivity(source) && (
+      <Activity now={now} messages={support?.waiting} />
+    ),
     health: setup && <Health data={data} setup={setup} />,
     boards: showBoards(source) && <BoardList boards={boards} />,
   };

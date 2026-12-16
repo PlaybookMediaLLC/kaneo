@@ -20,11 +20,11 @@ export const focuses = {
 };
 export type Focus = keyof typeof focuses;
 const priorities: Record<Focus, Section[]> = {
-  general: [],
-  support: ["conversations", "attention", "activity"],
+  general: ["attention", "boards", "activity", "trending"],
+  support: ["conversations", "attention"],
   product: ["feedback", "trending", "attention"],
   founder: ["attention", "trending", "conversations"],
-  admin: ["attention", "setup", "health", "activity"],
+  admin: ["attention", "boards", "activity", "health", "setup"],
   knowledge: ["health", "activity", "setup"],
 };
 export type Layout = {
@@ -41,8 +41,8 @@ export function preset(focus: Focus): Layout {
     order: [...priority, ...ids.filter((id) => !priority.includes(id))],
     side: ids.filter(
       (id) =>
-        ["setup", "trending", "activity", "health", "boards"].includes(id) &&
-        !priority.includes(id),
+        ["setup", "trending", "activity", "health"].includes(id) &&
+        (focus === "admin" || focus === "general" || !priority.includes(id)),
     ),
     hidden: [],
   };
@@ -56,7 +56,7 @@ export function readLayout(raw: string | null, fallback: Focus): Layout {
     const order = Array.from(
       new Set<Section>([
         ...data.order.filter((id: Section) => ids.includes(id)),
-        ...ids,
+        ...preset(data.focus).order,
       ]),
     );
     const hidden = clean(data.hidden);

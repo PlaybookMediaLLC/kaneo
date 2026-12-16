@@ -1,56 +1,69 @@
-import { Link } from "@tanstack/react-router";
+import { ActivityItem } from "./activity-item";
 import { useTranslation } from "react-i18next";
+import type { FetchAdminOverviewResponse } from "../../../api/team/fetch-admin-overview";
 import { useListNotifications } from "../../../hooks/team/use-list-notifications";
 import { useTeamRuntime } from "../../../team/runtime";
-import { teamHref } from "../../../team/team-href";
 import { TeamStateView } from "../../../team/team-state-view";
-import { relativeTime } from "../relative-time";
+import { SectionHeader } from "../../../ui/upstream";
 
-export function Activity({ now }: { now: number }) {
-  const { t, i18n } = useTranslation("quills");
+export interface ActivityProps {
+  now: number;
+  messages?: FetchAdminOverviewResponse["support"]["waiting"];
+}
+
+export function Activity({ now, messages }: ActivityProps) {
+  const { t } = useTranslation("quills");
   const { viewer, workspaceId } = useTeamRuntime();
   const list = useListNotifications(
     { param: { workspaceId }, query: { limit: "5" } },
     viewer,
   );
+  const notifications = list.data?.notifications ?? [];
+  const activity = notifications.length
+    ? notifications.map((item) => ({
+        id: item.id,
+        name: null,
+        title: item.title,
+        body: item.body,
+        subject: item.post?.title,
+        time: item.createdAt,
+        path: item.postId ? "/posts/" + item.postId : null,
+      }))
+    : (messages ?? [])
+        .filter(
+          (item): item is typeof item & { waitingSince: string } =>
+            !!item.waitingSince,
+        )
+        .sort((a, b) => Date.parse(b.waitingSince) - Date.parse(a.waitingSince))
+        .slice(0, 5)
+        .map((item) => ({
+          id: item.id,
+          name: item.customer || t("team.desk.customer"),
+          title: t("team.desk.received"),
+          body: item.preview || item.title,
+          subject:
+            item.preview && item.preview !== item.title ? item.title : null,
+          time: item.waitingSince,
+          path: "/conversations/" + item.id,
+        }));
   return (
-    <section className="desk-panel">
-      <h2>{t("team.desk.activity")}</h2>
+    <section className="min-w-0">
+      <SectionHeader title={t("team.desk.activity")} />
       <TeamStateView
         rows={2}
         loading={list.isLoading}
         problem={list.error}
         onRetry={() => void list.refetch()}
       >
-        {list.data?.notifications.map((item) => {
-          const content = (
-            <>
-              <span className="line-clamp-2 min-w-0 flex-1">{item.title}</span>
-              <time
-                className="desk-meta"
-                dateTime={item.createdAt}
-                title={new Date(item.createdAt).toLocaleString(i18n.language)}
-              >
-                {relativeTime(item.createdAt, i18n.language, now)}
-              </time>
-            </>
-          );
-          return item.postId ? (
-            <Link
-              key={item.id}
-              className="desk-row"
-              to={teamHref(workspaceId, "/posts/" + item.postId)}
-            >
-              {content}
-            </Link>
-          ) : (
-            <div className="desk-row" key={item.id}>
-              {content}
-            </div>
-          );
-        })}
-        {!list.data?.notifications.length && (
-          <p className="desk-empty">{t("team.desk.noActivity")}</p>
+        <ul className="mt-4 grid gap-4">
+          {activity.map(({ id, ...item }) => (
+            <ActivityItem key={id} {...item} now={now} />
+          ))}
+        </ul>
+        {!activity.length && (
+          <p className="text-sm text-muted-foreground">
+            {t("team.desk.noActivity")}
+          </p>
         )}
       </TeamStateView>
     </section>

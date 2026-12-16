@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
   Plus,
-  ChevronDown,
   MessageCircle,
   Lightbulb,
   BookOpen,
@@ -22,7 +21,11 @@ import {
 } from "../../../ui/upstream";
 import type { SetupModules } from "./setup-checklist";
 
-export function CreateMenu({ modules }: { modules?: SetupModules }) {
+export interface CreateMenuProps {
+  modules?: SetupModules;
+}
+
+export function CreateMenu({ modules }: CreateMenuProps) {
   const { t } = useTranslation("quills");
   const { workspaceId, permissions } = useTeamRuntime();
   const canStartEditor = permissions.create && permissions.update;
@@ -85,14 +88,13 @@ export function CreateMenu({ modules }: { modules?: SetupModules }) {
         render={
           <Button
             size="sm"
-            className="desk-primary"
+            className="shrink-0 bg-foreground text-background hover:bg-foreground/90"
             aria-label={t("team.desk.create")}
           />
         }
       >
         <Plus aria-hidden />
         {t("team.desk.create")}
-        <ChevronDown aria-hidden className="desk-tool-label" />
       </MenuTrigger>
       <MenuPopup align="end">
         {actions.map(([, path, label, Icon, compose]) => (

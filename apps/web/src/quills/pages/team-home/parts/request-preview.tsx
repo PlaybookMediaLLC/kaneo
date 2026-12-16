@@ -13,13 +13,12 @@ import {
   SheetTitle,
 } from "../../../ui/upstream";
 
-export function RequestPreview({
-  id,
-  close,
-}: {
+export interface RequestPreviewProps {
   id: string;
   close: () => void;
-}) {
+}
+
+export function RequestPreview({ id, close }: RequestPreviewProps) {
   const { workspaceId, viewer } = useTeamRuntime();
   const { t } = useTranslation("quills");
   const query = useGetPost({ param: { workspaceId, postId: id } }, viewer);
@@ -49,12 +48,12 @@ export function RequestPreview({
                   {post.authorName}
                   <span>{t("team.home.votes", { count: post.voteCount })}</span>
                   <span>
-                    {t("team.desk.comments")} · {post.commentCount}
+                    {t("team.desk.comments")} {post.commentCount}
                   </span>
                 </div>
                 <MarkdownContent customer content={post.content} />
                 <Link
-                  className="desk-link"
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
                   to={teamHref(workspaceId, "/posts/" + id)}
                 >
                   {t("team.desk.full")}

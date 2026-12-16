@@ -39,6 +39,7 @@ export function useOverview(workspaceId: string) {
     settings,
     ready,
     feedback,
+    support: modules?.supportInbox === false ? undefined : data?.support,
     canAnnounce,
   };
 }

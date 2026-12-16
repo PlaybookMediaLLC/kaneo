@@ -1,4 +1,4 @@
-import type { FetchAdminOverviewResponse } from "../../../api/team/fetch-admin-overview";
+import type { FetchAdminOverviewResponse } from "../../api/team/fetch-admin-overview";
 
 export const columns = {
   boardName: "team.desk.board",

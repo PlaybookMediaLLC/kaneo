@@ -1,10 +1,13 @@
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useTeamRuntime } from "../../../team/runtime";
-import { GetStarted } from "./get-started";
-import { SetupChecklist, hasPendingSupportSetup } from "./setup-checklist";
-import { useSetupChecklistDismissed } from "../setup-checklist-storage";
-import type { Overview } from "../use-overview";
+import { useTeamRuntime } from "../../team/runtime";
+import { GetStarted } from "./parts/get-started";
+import {
+  SetupChecklist,
+  hasPendingSupportSetup,
+} from "./parts/setup-checklist";
+import { useSetupChecklistDismissed } from "./setup-checklist-storage";
+import type { Overview } from "./use-overview";
 export function useOnboarding({
   setup,
   modules,
@@ -29,7 +32,7 @@ export function useOnboarding({
   const founder = permissions.manageSettings && !setup?.dismissed;
   if (!setup || !(support || founder)) return null;
   return (
-    <div className="desk-panel desk-setup">
+    <div className="divide-y rounded-xl border">
       {support && (
         <SetupChecklist
           workspaceId={workspaceId}
@@ -41,7 +44,7 @@ export function useOnboarding({
         />
       )}
       {founder && (
-        <details className="desk-founder">
+        <details className="group p-4 text-sm [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:gap-1">
           <summary>
             <ChevronDown aria-hidden className="size-4" />
             {t("team.home.start.title")}

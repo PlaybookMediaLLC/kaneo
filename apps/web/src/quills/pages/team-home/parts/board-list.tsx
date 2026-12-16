@@ -1,35 +1,94 @@
 import { Link } from "@tanstack/react-router";
+import { Layers } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { portalHref } from "../../../core/portal-href";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
+import { SectionHeader } from "../../../ui/upstream";
 import type { Overview } from "../use-overview";
-export function BoardList({ boards }: { boards: Overview["boards"] }) {
-  const { t } = useTranslation("quills");
+
+export interface BoardListProps {
+  boards: Overview["boards"];
+}
+
+export function BoardList({ boards }: BoardListProps) {
+  const { t, i18n } = useTranslation("quills");
   const { workspaceId } = useTeamRuntime();
+  const [all, setAll] = useState(false);
+  const items = boards.error ? [] : (boards.data?.items ?? []);
+  const total = items.reduce((sum, row) => sum + (row.postCount ?? 0), 0);
+  const percent = new Intl.NumberFormat(i18n.language, { style: "percent" });
   return (
-    <section className="desk-panel">
-      <h2>{t("team.home.boards")}</h2>
+    <section className="min-w-0">
+      <SectionHeader
+        title={t("team.home.boards")}
+        action={
+          items.length > 3 && (
+            <button
+              type="button"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            >
+              {all ? t("team.desk.lessBoards") : t("team.desk.showBoards")}
+            </button>
+          )
+        }
+      />
       <TeamStateView
         rows={2}
         loading={boards.isLoading}
         problem={boards.error}
         onRetry={() => void boards.refetch()}
       >
-        {boards.data?.items.map((board) => (
-          <Link
-            key={board.id}
-            className="desk-row justify-between"
-            to={portalHref(workspaceId, "boards/" + board.id)}
-          >
-            <span className="truncate">{board.name}</span>
-            <span className="desk-meta shrink-0">
-              {t("team.home.posts", { count: board.postCount ?? 0 })}
-            </span>
-          </Link>
-        ))}
-        {!boards.data?.items.length && (
-          <p className="desk-empty">{t("team.desk.noBoards")}</p>
+        <div className="mt-3 grid grid-cols-1 gap-3 @sm/stack:grid-cols-2 @lg/stack:grid-cols-3">
+          {items.slice(0, all ? items.length : 3).map((board) => {
+            const count = board.postCount ?? 0;
+            return (
+              <Link
+                key={board.id}
+                to={portalHref(workspaceId, "boards/" + board.id)}
+                className="flex min-w-0 flex-col gap-3 rounded-lg border border-border/80 p-3.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex items-center gap-2">
+                  <Layers
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <span
+                    dir="auto"
+                    title={board.name}
+                    className="min-w-0 flex-1 truncate font-medium"
+                  >
+                    {board.name}
+                  </span>
+                  {total > 0 && (
+                    <span
+                      title={t("team.desk.postsShare")}
+                      className="text-xs text-muted-foreground tabular-nums"
+                    >
+                      {percent.format(count / total)}
+                    </span>
+                  )}
+                </span>
+                <progress
+                  aria-label={t("team.desk.postsShare")}
+                  value={count}
+                  max={total || 1}
+                  className="h-1 w-full overflow-hidden rounded-full bg-muted accent-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground/75"
+                />
+                <span className="text-xs text-muted-foreground">
+                  {t("team.home.posts", { count })}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+        {!items.length && (
+          <p className="text-sm text-muted-foreground">
+            {t("team.desk.noBoards")}
+          </p>
         )}
       </TeamStateView>
     </section>

@@ -16,15 +16,17 @@ import {
   toast,
 } from "../../../ui/upstream";
 
+export interface FeedbackActionsProps {
+  row: FetchAdminOverviewResponse["feedback"]["review"][number];
+  current: string | null;
+  refresh: () => void;
+}
+
 export function FeedbackActions({
   row,
   current,
   refresh,
-}: {
-  row: FetchAdminOverviewResponse["feedback"]["review"][number];
-  current: string | null;
-  refresh: () => void;
-}) {
+}: FeedbackActionsProps) {
   const { workspaceId, viewer, permissions } = useTeamRuntime();
   const { t } = useTranslation("quills");
   const [editing, setEditing] = useState(false);

@@ -49,7 +49,7 @@ export function SidebarNav({
               id={id + "-" + section.id}
               aria-expanded={!collapsed.includes(section.id)}
               onClick={() => toggle(section.id)}
-              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[12px] font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown
                 className={

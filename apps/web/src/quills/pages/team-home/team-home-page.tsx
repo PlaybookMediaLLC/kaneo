@@ -5,13 +5,13 @@ import { PageFrame } from "../../ui/page-frame";
 import { defaultFocus, readLayout } from "./layout";
 import { OverviewPanel } from "./parts/overview-panel";
 import { Toolbar } from "./parts/toolbar";
-import { WorkSummary } from "./parts/work-summary";
+
 import { useOverview } from "./use-overview";
 import { useDashboardView } from "./use-dashboard-view";
 import { useOverviewSections } from "./use-overview-sections";
 import { DashboardGrid } from "./parts/dashboard-grid";
 import { RetryExtras } from "./parts/retry-extras";
-import "./overview.css";
+import { WorkWeek } from "./parts/work-week";
 
 export interface TeamHomePageProps {
   workspaceId: string;
@@ -50,14 +50,20 @@ export function TeamHomePage({ workspaceId }: TeamHomePageProps) {
     overview.error?.kind === "authRequired";
   return (
     <PageFrame titleKey="team.nav.home" variant="app" landmark={false}>
-      <div ref={scroll} className="desk min-h-0 flex-1 overflow-auto">
-        <div className="desk-body">
+      <div
+        ref={scroll}
+        className="desk @container/overview min-h-0 flex-1 overflow-y-auto bg-background text-foreground"
+      >
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-9 px-4 py-6 @xl/overview:px-6 @xl/overview:py-10 @4xl/overview:px-10">
           <Toolbar
+            now={now}
             modules={modules}
             layout={layout}
             save={(next) => save(next ? JSON.stringify(next) : null)}
           />
-          {!denied && <WorkSummary metrics {...summary} />}
+          {!denied && data && (
+            <WorkWeek now={now} data={data} modules={modules} />
+          )}
           <TeamStateView
             rows={2}
             loading={overview.isLoading}

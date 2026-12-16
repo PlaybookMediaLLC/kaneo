@@ -1,111 +1,109 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { useViewPreference } from "../../../team/use-view-preference";
 import { teamHref } from "../../../team/team-href";
-import { useWorkItems, type SummaryProps } from "./use-work-items";
-export function WorkSummary({
-  data,
-  counts,
-  setup,
-  onAnnounce,
-  now,
-  metrics,
-}: SummaryProps) {
+import { SectionHeader, cn } from "../../../ui/upstream";
+import { useWorkItems, type SummaryProps } from "../use-work-items";
+
+export type WorkSummaryProps = SummaryProps;
+
+export function WorkSummary(props: WorkSummaryProps) {
   const { t } = useTranslation("quills");
   const { workspaceId } = useTeamRuntime();
   const [more, showMore] = useViewPreference("overview.actions");
   const expanded = more === "all";
-  const items = useWorkItems({ data, counts, setup, now }).filter(
-    (item) =>
-      item.show &&
-      item.value !== undefined &&
-      (metrics ? !!item.hint : item.action && item.value > 0),
+  const items = useWorkItems(props).filter(
+    (item) => item.show && item.value !== undefined && item.value > 0,
   );
-  if (!items.length && (metrics || !data || !counts || !setup)) return null;
-  const rows = items.map(
-    ({ label, path, search, hash, icon: Icon, value, hint, action, task }) => {
-      const content = metrics ? (
-        <>
-          <span className="desk-label">
-            <Icon aria-hidden />
-            {label}
-          </span>
-          <strong className="text-[28px] leading-8 font-semibold tabular-nums">
-            {value}
-          </strong>
-          <span className="desk-meta">{hint}</span>
-        </>
-      ) : (
-        <>
-          <span className="desk-symbol" aria-hidden>
-            <Icon />
-          </span>
-          <span className="flex-1">{task ?? label}</span>
-          <span className="desk-action">{action}</span>
-        </>
-      );
-      const className = metrics ? "desk-metric" : "desk-row";
-      return path ? (
-        <Link
-          className={className}
-          key={label}
-          to={teamHref(workspaceId, path)}
-          search={search}
-          hash={hash}
-        >
-          {content}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          className={className}
-          key={label}
-          onClick={onAnnounce}
-        >
-          {content}
-        </button>
-      );
-    },
-  );
-  if (metrics)
-    return (
-      <section
-        className="desk-panel desk-metrics"
-        aria-label={t("team.desk.metrics")}
-      >
-        {rows}
-      </section>
-    );
+  const primary = items.filter((item) => item.hint);
+  const extra = primary.length ? items.length - primary.length : 0;
+  if (!items.length && (!props.data || !props.counts || !props.setup))
+    return null;
   return (
-    <section className="desk-panel desk-attention">
-      <div className="desk-heading">
-        <h2>{t("team.desk.attention")}</h2>
-        {rows.length > 3 && (
-          <button
-            type="button"
-            className="desk-link flex items-center gap-1"
-            aria-expanded={expanded}
-            onClick={() => showMore(expanded ? null : "all")}
-          >
-            {expanded
-              ? t("team.desk.fewer")
-              : t("team.desk.more", { count: rows.length - 3 })}
-            <ChevronDown
-              className={expanded ? "size-4 rotate-180" : "size-4"}
-              aria-hidden
-            />
-          </button>
-        )}
-      </div>
+    <section
+      aria-label={t("team.desk.metrics")}
+      className="desk-metrics min-w-0"
+    >
+      <SectionHeader
+        title={t("team.desk.attention")}
+        action={
+          extra > 0 && (
+            <button
+              type="button"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              aria-expanded={expanded}
+              onClick={() => showMore(expanded ? null : "all")}
+            >
+              {expanded
+                ? t("team.desk.fewer")
+                : t("team.desk.more", { count: extra })}
+            </button>
+          )
+        }
+      />
       {!items.length && (
-        <p className="desk-empty">
-          <CheckCircle2 aria-hidden className="inline size-4" />{" "}
+        <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+          <CheckCircle2 aria-hidden className="size-4" />
           {t("team.desk.clear")}
         </p>
       )}
-      {expanded ? rows : rows.slice(0, 3)}
+      {(expanded || !extra ? items : primary).map((item) => {
+        const { label, path, icon: Icon, value, hint, action } = item;
+        const urgent = path === "/conversations/queue";
+        const iconTone = urgent
+          ? "text-destructive-foreground"
+          : "text-muted-foreground";
+        const content = (
+          <>
+            <Icon aria-hidden className={cn("size-4 shrink-0", iconTone)} />
+            <strong className="w-6 shrink-0 text-center text-xs font-medium text-muted-foreground tabular-nums">
+              {value}
+            </strong>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {hint && (
+              <span className="hidden max-w-[27%] truncate text-xs text-muted-foreground @lg/stack:block">
+                {hint}
+              </span>
+            )}
+            <span
+              className={cn(
+                "shrink-0 text-xs font-medium group-hover:underline",
+                urgent && "text-destructive-foreground",
+              )}
+            >
+              {action}
+            </span>
+          </>
+        );
+        const description = [label, item.task ?? value, hint, action]
+          .filter(Boolean)
+          .join(", ");
+        const className =
+          "desk-metric group flex min-h-11 w-full items-center gap-2 border-b border-border/60 px-1 text-start text-sm last:border-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @md/stack:gap-3";
+        const rowProps = { className, "aria-label": description };
+        return path ? (
+          <Link
+            {...rowProps}
+            key={label}
+            to={teamHref(workspaceId, path)}
+            search={item.search}
+            hash={item.hash}
+          >
+            {content}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            {...rowProps}
+            key={label}
+            onClick={props.onAnnounce}
+          >
+            {content}
+          </button>
+        );
+      })}
     </section>
   );
 }

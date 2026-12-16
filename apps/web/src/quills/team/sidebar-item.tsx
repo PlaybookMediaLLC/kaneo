@@ -11,7 +11,7 @@ export interface SidebarItemProps {
 }
 
 const row =
-  "flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-start text-[13px] font-[450] text-sidebar-foreground outline-none transition-colors duration-150 hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-[#6251d5]/12 dark:aria-[current=page]:bg-[#a397ff]/15 aria-[current=page]:font-medium aria-[current=page]:text-[#5142c5] dark:aria-[current=page]:text-[#c2baff] [&>svg]:size-4 [&>svg]:shrink-0 [&>.lucide]:text-muted-foreground aria-[current=page]:[&>.lucide]:text-foreground";
+  "flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-start text-sm font-[450] text-sidebar-foreground outline-none transition-colors duration-150 hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-foreground/6 aria-[current=page]:font-medium aria-[current=page]:text-foreground [&>svg]:size-4 [&>svg]:shrink-0 [&>.lucide]:text-muted-foreground aria-[current=page]:[&>.lucide]:text-foreground";
 
 /** One sidebar view: icon, label and a right-aligned count. The current view has a flat grey fill. */
 export function SidebarItem({ item, onNavigate }: SidebarItemProps) {
