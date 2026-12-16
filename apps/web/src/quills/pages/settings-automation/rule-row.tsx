@@ -29,6 +29,7 @@ export interface RuleRowProps {
   active: boolean;
   selected: boolean;
   busy: boolean;
+  deleting?: boolean;
   onActive: () => void;
   onOpen: () => void;
   onPeek: () => void;
@@ -101,7 +102,10 @@ export function RuleRow(props: RuleRowProps) {
                 {summary}
               </p>
             </a>
-            <RuleOutcomes workflowId={rule.id} counts={props.counts} />
+            {/* A successful delete invalidates runs before the refreshed list removes this row. */}
+            {!props.deleting && (
+              <RuleOutcomes workflowId={rule.id} counts={props.counts} />
+            )}
           </div>
           <RowActionsMenu
             label={t("automation.options", { name: rule.name })}

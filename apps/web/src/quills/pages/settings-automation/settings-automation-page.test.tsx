@@ -38,6 +38,21 @@ function setup() {
   api.reply({ runs: [] });
   return api;
 }
+async function confirmDelete(
+  api: ReturnType<typeof setup>,
+  view: ReturnType<typeof renderPage>,
+) {
+  fireEvent.click(
+    await view.findByRole("button", { name: "Options for Routing" }),
+  );
+  fireEvent.click(await view.findByRole("menuitem", { name: "Delete rule" }));
+  const dialog = await view.findByRole("alertdialog");
+  expect(api.calls("deleteQuillsWorkflow")).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete rule" }));
+  await waitFor(() =>
+    expect(api.calls("deleteQuillsWorkflow")).toHaveLength(1),
+  );
+}
 const ready = {
   prepare: () => {
     setup();
@@ -97,23 +112,23 @@ describe("Automation rules", () => {
     );
     expect(api.calls()).toHaveLength(2);
   });
+  it("removes a deleted rule without refetching its run history", async () => {
+    const api = setup();
+    api.reply({ id: workflow.id });
+    api.reply({ workflows: [] });
+    api.reply({ workflows: [] });
+    const view = renderPage(Page, meta);
+    expect(await view.findByText("Never run")).toBeVisible();
+    await confirmDelete(api, view);
+    expect(await view.findByText("No automation rules yet.")).toBeVisible();
+    expect(api.calls("listQuillsWorkflowRuns")).toHaveLength(1);
+  });
   it("requires a confirmation before deleting and respects the server response", async () => {
     const api = setup();
     api.reply({ message: "Denied" }, 403);
     api.reply({ message: "Denied" }, 403);
     const view = renderPage(Page, meta);
-    fireEvent.click(
-      await view.findByRole("button", { name: "Options for Routing" }),
-    );
-    fireEvent.click(await view.findByRole("menuitem", { name: "Delete rule" }));
-    const dialog = await view.findByRole("alertdialog");
-    expect(api.calls("deleteQuillsWorkflow")).toHaveLength(0);
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Delete rule" }),
-    );
-    await waitFor(() =>
-      expect(api.calls("deleteQuillsWorkflow")).toHaveLength(1),
-    );
+    await confirmDelete(api, view);
     await waitFor(() =>
       expect(api.calls("listQuillsWorkflows")).toHaveLength(2),
     );

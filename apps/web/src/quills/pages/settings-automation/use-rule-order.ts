@@ -35,7 +35,7 @@ export function useRuleOrder(ids: string[], refresh: () => void) {
       { param: { workspaceId, workflowId: target } },
       {
         onSuccess: () => {
-          setTarget(undefined);
+          // Keep this row suspended until the refreshed catalog drops it.
           selection.clear();
           toast.success(t("support-ops.workflows.toast.deleted"));
         },

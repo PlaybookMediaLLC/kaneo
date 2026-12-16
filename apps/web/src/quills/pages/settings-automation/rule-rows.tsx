@@ -89,6 +89,7 @@ export function RuleRows({
               active={activeId === rule.id}
               selected={order.selection.selected.has(rule.id)}
               busy={order.busy}
+              deleting={order.target === rule.id}
               onActive={() => onActive(rule.id)}
               onOpen={() => onOpen(rule.id)}
               onPeek={() => onPeek(rule.id)}
