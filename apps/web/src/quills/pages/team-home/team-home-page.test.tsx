@@ -108,7 +108,7 @@ describe("TeamHomePage", () => {
       },
     );
 
-    it("shows what waits for the team, links each post to its page and each board to its portal page", async () => {
+    it("shows what waits for the team, links each post to its page and each board to its requests across all statuses", async () => {
       const api = mockApi();
       api.reply(
         fetchAdminOverviewFixture.ok({
@@ -136,6 +136,7 @@ describe("TeamHomePage", () => {
         getTeamCountsFixture.ok({ pendingSignals: 4, pendingDuplicates: 2 }),
       );
       api.reply(getSetupStateFixture.ok());
+      api.reply({ items: [{ id: board.id }] });
       api.reply({
         notifications: [],
         total: 0,
@@ -171,8 +172,11 @@ describe("TeamHomePage", () => {
       ).toBeVisible();
       expect(view.getByRole("link", { name: /^Ideas/ })).toHaveAttribute(
         "href",
-        "/portal/workspace_test_1/boards/board_test_1",
+        "/feedback/workspace_test_1/posts?board=board_test_1&status=all",
       );
+      expect(
+        await view.findByRole("link", { name: "Open Ideas in portal" }),
+      ).toHaveAttribute("href", "/portal/workspace_test_1/boards/board_test_1");
       expect(view.getByText("3 posts")).toBeInTheDocument();
       expect(view.queryByRole("navigation", { name: "Views" })).toBeNull();
       const more = await view.findByRole("button", { name: /Show \d+ more/ });

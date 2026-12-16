@@ -28,6 +28,14 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it("refreshes portal board visibility in this workspace when segment membership changes", () => {
+    const changed = new Set(["segment"]);
+    const key = ["quills", "ws", "me", "feedback", "listPortalBoards"];
+    expect(matchesQuillsEntityChange(key, "ws", "me", changed)).toBe(true);
+    expect(matchesQuillsEntityChange(key, "other", "me", changed)).toBe(false);
+    expect(matchesQuillsEntityChange(key, "ws", "other", changed)).toBe(false);
+  });
+
   it("refreshes workflow results only in the affected conversation scope", () => {
     const changed = new Set(["conversation"]);
     const matches = (operation: string, ws = "ws", user = "me") =>

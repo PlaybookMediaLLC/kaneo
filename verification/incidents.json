@@ -370,6 +370,24 @@
 			"goldenPaths": ["GP-13-quills-portal-widget-public"],
 			"invariants": ["INV-01", "INV-09"],
 			"systemicPrevention": "Require a validated session when widget help receives credentials. Allow guest access without credentials and test that a rejected search writes nothing."
+		},
+		{
+			"id": "INC-022",
+			"title": "Teammate Overview linked restricted boards to a customer-only view",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "medium",
+			"rootCause": "The cards listed boards visible to a teammate but opened the customer portal. A segment-restricted board returned 404 on keyboard prefetch and navigation.",
+			"fixFiles": ["apps/web/src/quills/pages/team-home/parts/board-list.tsx"],
+			"regressionTests": [
+				"apps/web/src/quills/pages/team-home/parts/board-list.test.tsx",
+				"apps/web/src/quills/pages/team-home/team-home-page.test.tsx"
+			],
+			"goldenPaths": [
+				"GP-11-quills-feedback-support-links",
+				"GP-13-quills-portal-widget-public"
+			],
+			"invariants": ["INV-01", "INV-02", "INV-14"],
+			"systemicPrevention": "Open the scoped teammate list from each card. Offer an independent portal link only when the portal lists that board for the current viewer. Refresh that list on segment changes."
 		}
 	]
 }

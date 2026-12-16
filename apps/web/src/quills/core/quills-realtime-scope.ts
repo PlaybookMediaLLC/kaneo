@@ -129,7 +129,7 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: DIRECTORY_ENTITIES,
     areas: new Set(["portal"]),
     operationPattern:
-      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue|AdminOverview/i,
+      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue|AdminOverview|listPortalBoards/i,
   },
 ];
 

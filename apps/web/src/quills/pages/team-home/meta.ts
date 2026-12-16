@@ -14,6 +14,7 @@ export const meta = {
     "setQuillsPostStatus",
     "createQuillsChangelogEntry",
     "listQuillsBoards",
+    "listQuillsPortalBoards",
     "getQuillsTeamCounts",
     "getQuillsSetupState",
     "updateQuillsSetupState",

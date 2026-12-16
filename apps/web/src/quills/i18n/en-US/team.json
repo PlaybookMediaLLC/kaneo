@@ -9,6 +9,7 @@
 	"favorite": "Add to favorites",
 	"favorites": "Favorites",
 	"home": {
+		"boardPortal": "Open {{board}} in portal",
 		"boards": "Boards",
 		"posts_one": "{{count}} post",
 		"posts_other": "{{count}} posts",
