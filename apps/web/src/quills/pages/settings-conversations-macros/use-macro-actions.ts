@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { PortalProblem } from "../../core/types";
 import { useTranslation } from "react-i18next";
 import { useCreateMacro } from "../../hooks/team/use-create-macro";
 import { useDeleteMacro } from "../../hooks/team/use-delete-macro";
@@ -13,34 +15,42 @@ export function useMacroActions(workspaceId: string) {
   const createMacro = useCreateMacro(viewer);
   const updateMacro = useUpdateMacro(viewer);
   const deleteMacro = useDeleteMacro(viewer);
+  const [problem, setProblem] = useState<PortalProblem | null>(null);
   const run = async (
     work: () => Promise<unknown>,
     ok: string,
     fail: string,
   ) => {
+    setProblem(null);
     try {
       await work();
       toast.success(ok);
       return true;
-    } catch {
+    } catch (error) {
+      setProblem(error as PortalProblem);
       toast.error(fail);
       return false;
     }
   };
+  const update = (macro: Macro, json: Partial<MacroFormPayload>) =>
+    run(
+      () =>
+        updateMacro.mutateAsync({
+          param: { workspaceId, macroId: macro.id },
+          json,
+        }),
+      t("support-ops.macros.updated"),
+      t("support-ops.macros.saveFailed"),
+    );
   return {
+    problem,
+    clearProblem: () => setProblem(null),
+    rename: (macro: Macro, name: string) => update(macro, { name }),
     saving: createMacro.isPending || updateMacro.isPending,
     deleting: deleteMacro.isPending,
     save: (editing: Macro | null, json: MacroFormPayload) =>
       editing
-        ? run(
-            () =>
-              updateMacro.mutateAsync({
-                param: { workspaceId, macroId: editing.id },
-                json,
-              }),
-            t("support-ops.macros.updated"),
-            t("support-ops.macros.saveFailed"),
-          )
+        ? update(editing, json)
         : run(
             () => createMacro.mutateAsync({ param: { workspaceId }, json }),
             t("support-ops.macros.created"),

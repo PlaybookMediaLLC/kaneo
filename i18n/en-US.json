@@ -3216,7 +3216,8 @@
 			"connectEmail": "Connect email",
 			"verifySendingDomain": "Verify sending domain",
 			"installWidget": "Install widget",
-			"publishHelpArticle": "Publish help article"
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "Insert saved reply…"
 		},
 		"sidebar": {
 			"projects": "Projects",

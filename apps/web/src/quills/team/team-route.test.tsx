@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { getNotificationUnreadCountFixture } from "../api/team/get-notification-unread-count.fixture";
 import { getTeamCountsFixture } from "../api/team/get-team-counts.fixture";
@@ -44,10 +44,13 @@ vi.mock("@/hooks/use-workspace-permission", () => ({
 function TeamPage() {
   const team = useTeamRuntime();
   return (
-    <output>
-      {team.workspaceId}:{team.viewer.id}:{String(team.permissions.create)}:
-      {String(team.permissions.update)}:{String(team.permissions.viewRevenue)}
-    </output>
+    <>
+      <input aria-label="Draft" />
+      <output>
+        {team.workspaceId}:{team.viewer.id}:{String(team.permissions.create)}:
+        {String(team.permissions.update)}:{String(team.permissions.viewRevenue)}
+      </output>
+    </>
   );
 }
 
@@ -101,6 +104,9 @@ describe("TeamRoute", () => {
     }
     const view = renderTeam("/feedback/workspace_1");
     await view.findByRole("status");
+    fireEvent.change(view.getByLabelText("Draft"), {
+      target: { value: "Workspace 1 reply" },
+    });
     const user = { kind: "user", id: "user_1" } as const;
     const previous = quillsKey("workspace_1", user, "team", "listBoards");
     const next = quillsKey("workspace_2", user, "team", "listBoards");
@@ -108,6 +114,7 @@ describe("TeamRoute", () => {
     view.queryClient.setQueryData(next, { items: [] });
     await act(() => view.router.navigate({ to: "/feedback/workspace_2" }));
     expect(await view.findByRole("status")).toHaveTextContent("workspace_2");
+    expect(view.getByLabelText("Draft")).toHaveValue("");
     expect(view.queryClient.getQueryData(previous)).toBeUndefined();
     expect(view.queryClient.getQueryData(next)).toEqual({ items: [] });
     // The active workspace is another one, so its name is not shown.

@@ -1,15 +1,12 @@
 import { useConversationHeader } from "../use-conversation-header";
-
 import type { GetConversationResponse } from "../../../api/team/get-conversation";
-
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
-
 import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";
 import type { Teammate } from "../../team-conversations/conversation-list";
 import { ActionProblem } from "./action-problem";
-import { AssigneePicker } from "./assignee-picker";
+import { AssigneePicker } from "../assignee-picker";
 import { ConversationMenu } from "./conversation-menu";
 import { MailboxThreadActions } from "./mailbox-thread-actions";
 import { StatusButton } from "./status-button";
@@ -173,6 +170,14 @@ export function ConversationHeader({
           <h1 tabIndex={-1} className="truncate font-semibold outline-none">
             {conversation ? name : t("team-conversations.conversation")}
           </h1>
+          {conversation?.tags.length ? (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              aria-label={t("team-conversations.properties.tags")}
+            >
+              {conversation.tags.map((tag) => tag.name).join(" · ")}
+            </p>
+          ) : null}
           {conversation?.subject ? (
             <p className="truncate text-xs text-muted-foreground">
               {conversation.subject}

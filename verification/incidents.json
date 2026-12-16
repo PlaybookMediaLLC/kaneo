@@ -330,6 +330,38 @@
 			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
 			"invariants": ["INV-19"],
 			"systemicPrevention": "Use the shared statusActivity batch once per transaction. Verify one history row after archive and event delivery, and none on rollback."
+		},
+		{
+			"id": "INC-020",
+			"title": "Widget help accepted rejected sessions as anonymous callers",
+			"discoveredIn": "issue-200-quills-contract-verification",
+			"severity": "high",
+			"rootCause": "The optional sign-in path treated a widget bearer token that failed workspace-scoped session validation as an absent credential. A help search could then write an anonymous query in that workspace.",
+			"fixFiles": [
+				"apps/api/src/quills/framework/define-route.ts",
+				"apps/api/src/quills/widget/help/reads.ts",
+				"apps/api/src/quills/widget/help/writes.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/content/public/public.test.ts",
+				"apps/api/src/quills/framework/contract.test.ts",
+				"apps/api/src/quills/framework/contract-checks.ts"
+			],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-01", "INV-09"],
+			"systemicPrevention": "Widget help explicitly requires a supplied session to validate before either transaction handler runs. The contract probes anonymous, expired and foreign cases for these routes. Signed identity handoffs still validate their own credentials independently."
+		},
+		{
+			"id": "INC-021",
+			"title": "Team page form drafts persisted across a workspace switch",
+			"discoveredIn": "issue-200-macro-settings-navigation",
+			"severity": "high",
+			"rootCause": "Navigation cleared queries belonging to the previous workspace but reused the mounted page, including uncontrolled inputs and local editor state.",
+			"fixFiles": ["apps/web/src/quills/team/team-route.tsx"],
+			"regressionTests": ["apps/web/src/quills/team/team-route.test.tsx"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-02"],
+			"systemicPrevention": "Key the team runtime by both workspace and viewer so changing either remounts local editors alongside query eviction."
 		}
 	]
 }

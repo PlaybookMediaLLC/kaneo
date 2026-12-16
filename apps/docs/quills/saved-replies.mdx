@@ -1,0 +1,33 @@
+---
+title: "Use saved replies in the support inbox"
+description: "Insert and edit a saved reply, preview its actions, and manage macros for your workspace."
+---
+
+A macro combines a saved reply with optional actions. For example, a refund macro can add a billing tag and assign the conversation to the person who handles refunds.
+
+## Insert a saved reply
+
+1. In a conversation, select **Reply**. Type `/` on a new line or after a space, then type part of the macro name. For example, `/ref` matches “Billing refund”.
+2. Use the up and down arrows to preview the matching replies and their actions. Press **Enter** to insert the selected reply or **Esc** to dismiss the list. The rest of your draft stays in place. Formatting commands appear below the saved replies.
+3. Edit the text before sending. Markdown and text in braces are inserted exactly as written. Replace any placeholders yourself.
+4. Check **On send** above the reply. Select **Remove all macro actions** to keep the text and send it without changing the conversation. To run a different set of actions, choose a different macro or ask an admin to edit it.
+5. Select **Send to customer**. If the reply fails, the actions do not run. If the reply went through but an action failed, check the conversation and make any missing changes manually. You do not need to resend the reply.
+
+You can also press **Alt+C**, choose **Insert saved reply…** from the composer's **Macros** menu, or find the same command with **⌘K** on Mac and **Ctrl+K** on Windows and Linux.
+
+Only the last macro you insert runs actions, even if you keep text from several replies. Selecting **Internal note** keeps the draft and removes pending actions. Switching back to **Reply** does not restore them.
+
+<Note>
+  Actions run as soon as the server accepts the reply. If you schedule a reply, its actions run when you schedule it. Recalling a reply does not reverse changes to the conversation.
+</Note>
+
+## Manage the workspace library
+
+Anyone who can reply can use saved replies. You need permission to manage workspace settings to create, edit or delete a macro.
+
+1. Open **Settings › Conversations › Macros** and select **New macro**. To start with a draft, open the **Macros** menu in the reply box and choose **Save as macro**.
+2. Enter a name of up to 80 characters and reply text of up to 4,000 characters. Choose **Support** or **Support & Feedback** for replies that should appear in the inbox. **Feedback** alone keeps a macro out of the inbox.
+3. Choose **Add action** to assign a teammate or team, add a tag, set priority, snooze or close the conversation, or set a custom attribute. You can add up to 20 actions. They run in the order shown.
+4. Select **Create**. Saving a draft as a macro leaves it in the composer without sending it.
+
+Select a macro name to rename it in place. Press **Enter** to save or **Esc** to cancel. Use the row menu to **Edit** the text or actions, or choose **Delete** and confirm. Deletion removes the saved reply from teammates' pickers when their libraries refresh. It leaves sent replies and previous changes intact.

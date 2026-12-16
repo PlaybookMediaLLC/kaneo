@@ -3163,6 +3163,7 @@
 			"connectEmail": "Connect email",
 			"installWidget": "Install widget",
 			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "저장된 답변 삽입…",
 			"supportSetup": "Support desk setup",
 			"verifySendingDomain": "Verify sending domain"
 		},

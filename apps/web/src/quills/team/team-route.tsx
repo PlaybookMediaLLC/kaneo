@@ -46,6 +46,7 @@ export function TeamRoute() {
     <StateView loading={viewer.kind !== "user"}>
       {viewer.kind === "user" ? (
         <TeamRuntimeProvider
+          key={JSON.stringify([workspaceId, viewer.id])}
           value={{
             workspaceId,
             viewer,

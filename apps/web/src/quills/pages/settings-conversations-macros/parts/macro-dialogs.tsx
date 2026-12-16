@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import type { PortalProblem } from "../../../core/types";
+import { TeamStateView } from "../../../team/team-state-view";
 import { ConfirmDialog } from "../../../ui/upstream";
 import type { MacroActionOptions } from "../macro-action-row";
 import {
@@ -9,6 +11,7 @@ import type { Macro } from "../macro-types";
 
 export interface MacroDialogsProps {
   editorOpen: boolean;
+  problem?: PortalProblem | null;
   editing: Macro | null;
   deleting: Macro | null;
   options: MacroActionOptions;
@@ -22,6 +25,7 @@ export interface MacroDialogsProps {
 
 export function MacroDialogs({
   editorOpen,
+  problem,
   editing,
   deleting,
   options,
@@ -37,6 +41,7 @@ export function MacroDialogs({
     <>
       <MacroEditorDialog
         open={editorOpen}
+        problem={problem}
         macro={editing}
         options={options}
         saving={saving}
@@ -46,7 +51,7 @@ export function MacroDialogs({
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open) onCloseDelete();
+          if (!open && !deletingPending) onCloseDelete();
         }}
         title={t("support-ops.macros.deleteTitle")}
         description={t("support-ops.macros.deleteDescription", {
@@ -56,7 +61,11 @@ export function MacroDialogs({
         pendingLabel={t("support-ops.common.deleting")}
         pending={deletingPending}
         onConfirm={() => void onConfirmDelete()}
-      />
+      >
+        {problem ? (
+          <TeamStateView problem={problem}>{null}</TeamStateView>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

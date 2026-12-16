@@ -5,6 +5,7 @@ import { Button, Menu, MenuItem, MenuPopup, MenuTrigger } from "../upstream";
 
 export interface ScheduleSendMenuProps {
   disabled?: boolean;
+  hint?: string;
   onSchedule: (isoDate: string) => void;
 }
 
@@ -31,6 +32,7 @@ function defaultCustomLocal(): string {
 /** Compact clock menu beside the reply send button for scheduling a future reply (#323). */
 export function ScheduleSendMenu({
   disabled,
+  hint,
   onSchedule,
 }: ScheduleSendMenuProps) {
   const { t } = useTranslation("quills");
@@ -91,6 +93,11 @@ export function ScheduleSendMenu({
           <Clock aria-hidden="true" className="size-3.5" />
         </MenuTrigger>
         <MenuPopup align="end">
+          {hint ? (
+            <p className="max-w-56 px-2 py-1.5 text-xs text-muted-foreground">
+              {hint}
+            </p>
+          ) : null}
           <MenuItem onClick={() => onSchedule(inHoursIso(1))}>
             {t("inbox.scheduled.inOneHour")}
           </MenuItem>

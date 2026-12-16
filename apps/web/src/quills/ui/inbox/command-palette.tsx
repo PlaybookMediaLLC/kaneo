@@ -20,6 +20,8 @@ export interface CommandPaletteProps<Item> {
   label: string;
   /** A chip before the field, such as "Merge into". */
   chip?: string;
+  hint?: string;
+  emptyLabel?: string;
   /** Such as "Find the request to merge this into…". */
   placeholder: string;
   query: string;
@@ -42,7 +44,7 @@ export function CommandPalette<Item>(props: CommandPaletteProps<Item>) {
   const { t } = useTranslation("quills");
   return (
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
-      <CommandDialogPopup aria-label={props.label}>
+      <CommandDialogPopup instant aria-label={props.label}>
         {/* The caller filters the items, so the mode "none" keeps them as they are. */}
         <Command
           items={props.items}
@@ -64,10 +66,16 @@ export function CommandPalette<Item>(props: CommandPaletteProps<Item>) {
             </div>
             {props.loading ? <Spinner className="size-4" /> : null}
           </div>
+          {props.hint ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              {props.hint}
+            </p>
+          ) : null}
           {/* CommandEmpty is a polite live region, so the alert of a failed search sits beside it. */}
           <CommandEmpty>
-            {props.query.trim() && !props.loading && !props.problem
-              ? t("inbox.noResults")
+            {!props.loading && !props.problem
+              ? (props.emptyLabel ??
+                (props.query.trim() ? t("inbox.noResults") : null))
               : null}
           </CommandEmpty>
           {props.problem && !props.loading ? (

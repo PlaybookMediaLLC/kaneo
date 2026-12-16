@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useConversationComposer } from "../use-conversation-composer";
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
 import { AttachmentPicker } from "../../../ui/attachment-picker";
@@ -7,7 +7,11 @@ import { EmojiMenu } from "../../../ui/inbox/emoji-menu";
 import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { MacroPickerButton } from "../../settings-conversations-macros/macro-picker-button";
+import { pastedScreenshots } from "../pasted-screenshots";
+import { MacroSuggestions } from "./macro-suggestions";
+import { IconButton } from "../../../ui/inbox/icon-button";
+import { MacroActionChips } from "../../settings-conversations-macros/macro-action-chips";
+import { MacroPickerButton } from "./macro-picker-button";
 import { ActionProblem } from "./action-problem";
 import { RecipientChipInput } from "./recipient-chip-input";
 
@@ -28,7 +32,7 @@ export interface ConversationComposerProps {
 type Mode = "reply" | "note";
 export function ConversationComposer(props: ConversationComposerProps) {
   const c = useConversationComposer(props);
-  const busy = c.uploading || c.sending.isPending;
+  const { busy, replies } = c;
   const showEmailFields = Boolean(
     props.isEmailChannel && c.effectiveMode === "reply" && c.can.reply,
   );
@@ -69,33 +73,9 @@ export function ConversationComposer(props: ConversationComposerProps) {
         onPaste={
           c.team.permissions.create
             ? (event) => {
-                const items = event.clipboardData?.items;
-                if (!items) return;
-                const pastedImages: File[] = [];
-                const now = Date.now();
-                Array.from(items).forEach((item, idx) => {
-                  if (
-                    item.kind === "file" &&
-                    item.type.startsWith("image/") &&
-                    item.type !== "image/svg+xml"
-                  ) {
-                    const file = item.getAsFile();
-                    if (file) {
-                      const ext =
-                        file.type.split("/")[1]?.replace(/[^a-z0-9]/gi, "") ||
-                        "png";
-                      const named =
-                        file.name && file.name !== "image.png"
-                          ? file
-                          : new File(
-                              [file],
-                              `screenshot-${now}-${idx}.${ext}`,
-                              { type: file.type },
-                            );
-                      pastedImages.push(named);
-                    }
-                  }
-                });
+                const pastedImages = pastedScreenshots(
+                  event.clipboardData.items,
+                );
                 if (pastedImages.length > 0) {
                   if (!event.clipboardData?.getData("text/plain")) {
                     event.preventDefault();
@@ -111,26 +91,60 @@ export function ConversationComposer(props: ConversationComposerProps) {
         sending={busy}
         disabled={!c.modes.length}
         inputRef={c.input}
+        inputProps={busy ? undefined : replies.inputProps}
+        suggestions={busy ? null : <MacroSuggestions replies={replies} />}
+        onDismissSuggestions={replies.dismissSlash}
         sendExtra={
           c.effectiveMode === "reply" && c.can.reply ? (
             <ScheduleSendMenu
+              hint={
+                replies.selected?.actions.length
+                  ? c.t("support-ops.macros.picker.scheduleHint")
+                  : undefined
+              }
               disabled={!c.text.trim() || busy}
               onSchedule={(isoDate) => c.send(isoDate)}
             />
           ) : null
         }
         banner={
-          <ReplyGuardrailBanner
-            internalWarning={c.internalWarning}
-            confirmingSend={c.pendingConfirm !== null}
-            sending={busy}
-            replyingTeammates={c.replyingTeammates}
-            canSwitchToNote={c.can.note}
-            onSwitchToNote={() => c.switchMode("note", true)}
-            onConfirmSendAnyway={() =>
-              void c.performSend(c.pendingConfirm?.scheduledAt)
-            }
-          />
+          <>
+            {replies.changed ? (
+              <p role="status" className="p-1 text-xs text-muted-foreground">
+                {c.t("support-ops.macros.picker.changed")}
+              </p>
+            ) : null}
+            {replies.selected?.actions.length ? (
+              <div className="flex items-center gap-2 px-1 py-1 text-xs">
+                <span className="shrink-0 text-muted-foreground">
+                  {c.t("support-ops.macros.picker.willAlso")}
+                </span>
+                <MacroActionChips
+                  actions={replies.selected.actions}
+                  options={replies.options}
+                />
+                <IconButton
+                  label={c.t("support-ops.macros.picker.removeActions")}
+                  size="icon-xs"
+                  disabled={busy}
+                  onClick={replies.reset}
+                >
+                  <X aria-hidden="true" />
+                </IconButton>
+              </div>
+            ) : null}
+            <ReplyGuardrailBanner
+              internalWarning={c.internalWarning}
+              confirmingSend={c.pendingConfirm !== null}
+              sending={busy}
+              replyingTeammates={c.replyingTeammates}
+              canSwitchToNote={c.can.note}
+              onSwitchToNote={() => c.switchMode("note", true)}
+              onConfirmSendAnyway={() =>
+                void c.performSend(c.pendingConfirm?.scheduledAt)
+              }
+            />
+          </>
         }
         tools={
           <>
@@ -148,13 +162,13 @@ export function ConversationComposer(props: ConversationComposerProps) {
               />
             ) : null}
             <EmojiMenu disabled={!c.modes.length} onPick={c.insert} />
-            {c.team.permissions.update ? (
+            {c.team.permissions.read &&
+            c.can.reply &&
+            c.effectiveMode === "reply" ? (
               <MacroPickerButton
-                workspaceId={props.workspaceId}
-                conversationId={props.conversationId}
-                visitorEmail={props.defaultTo?.[0] ?? null}
-                disabled={busy || !c.modes.length}
-                onInsertBody={c.insert}
+                replies={replies}
+                text={c.text}
+                disabled={busy}
               />
             ) : null}
             {c.emailDraft.hasMailbox &&
@@ -174,6 +188,12 @@ export function ConversationComposer(props: ConversationComposerProps) {
         }
       />
       <ActionProblem problem={c.uploadProblem ?? c.sending.error} />
+      {replies.notice ? (
+        <div className="text-sm text-destructive">
+          <p role="status">{replies.notice}</p>
+          <ActionProblem problem={replies.applyProblem} />
+        </div>
+      ) : null}
     </div>
   );
 }

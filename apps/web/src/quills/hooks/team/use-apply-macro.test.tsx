@@ -22,6 +22,24 @@ describe("useApplyMacro", () => {
         "team",
         "getConversation",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listConversationMessages",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listConversations",
+      ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getTeamCounts",
+      ),
     ],
   });
 });

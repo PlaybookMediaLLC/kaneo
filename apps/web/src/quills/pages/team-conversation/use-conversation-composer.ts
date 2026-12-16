@@ -12,6 +12,7 @@ import {
 } from "../../core/thread-draft";
 import type { PortalProblem } from "../../core/types";
 import { uploadObject } from "../../core/upload-object";
+import { useSavedReplies } from "./use-saved-replies";
 import { useAddConversationNote } from "../../hooks/team/use-add-conversation-note";
 import { useCreateFiles } from "../../hooks/team/use-create-files";
 import { useCreateUpload } from "../../hooks/team/use-create-upload";
@@ -51,8 +52,39 @@ function buildReplyJson(args: {
   return json;
 }
 
-// The customer sees "typing" for a few seconds after each marker, so one marker
-// every few seconds keeps it on without a request per key.
+function useComposerModes(
+  can: Record<Mode, boolean>,
+  customerName: string,
+): ComposerMode[] {
+  const { t } = useTranslation("quills");
+  return [
+    ...(can.reply
+      ? [
+          {
+            value: "reply",
+            label: t("team-conversations.reply"),
+            icon: MessageSquareReply,
+            description: t("inbox.replyContext", { name: customerName }),
+            sendLabel: t("inbox.replySend"),
+            sendIcon: Send,
+          },
+        ]
+      : []),
+    ...(can.note
+      ? [
+          {
+            value: "note",
+            label: t("team-conversations.note"),
+            icon: Lock,
+            private: true,
+            description: t("inbox.noteContext"),
+            sendLabel: t("inbox.noteSend"),
+            sendIcon: Lock,
+          },
+        ]
+      : []),
+  ];
+}
 
 /**
  * The composer at the bottom of the thread: a reply to the customer or an internal note, with
@@ -62,6 +94,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const reply = useReplyConversation(team.viewer);
+  const inFlight = useRef(false);
   const note = useAddConversationNote(team.viewer);
   const typing = useSendConversationTyping(team.viewer);
   const lastTyping = useRef(0);
@@ -80,20 +113,16 @@ export function useConversationComposer(props: ConversationComposerProps) {
       ),
     [props.workspaceId, props.conversationId, team.viewer.id],
   );
-  const initialMode: Mode =
-    savedDraft && can[savedDraft.mode]
-      ? savedDraft.mode
-      : can.reply
-        ? "reply"
-        : "note";
-  const [mode, setMode] = useState<Mode>(initialMode);
-  const effectiveMode: Mode = can[mode] ? mode : can.reply ? "reply" : "note";
+  const [mode, setMode] = useState<Mode>(savedDraft?.mode ?? "reply");
+  const effectiveMode = can.reply ? mode : "note";
+  // A later permission grant must never turn private text into a customer reply.
+  if (can.note && mode !== effectiveMode) setMode(effectiveMode);
   const [text, setText] = useState(savedDraft?.text ?? "");
   const [pendingConfirm, setPendingConfirm] = useState<{
     scheduledAt?: string;
   } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [uploadProblem, setUploadProblem] = useState<PortalProblem | null>(
     null,
   );
@@ -106,15 +135,39 @@ export function useConversationComposer(props: ConversationComposerProps) {
     conversationId: props.conversationId,
   };
 
+  function insert(
+    value: string,
+    start = input.current?.selectionStart ?? text.length,
+    end = input.current?.selectionEnd ?? text.length,
+    offset = value.length,
+  ) {
+    const box = input.current;
+    const next = text.slice(0, start) + value + text.slice(end);
+    setText(next);
+    setPendingConfirm(null);
+    requestAnimationFrame(() => {
+      if (!box || box.value !== next) return;
+      box.focus();
+      box.setSelectionRange(start + offset, start + offset);
+    });
+  }
+  const replies = useSavedReplies({
+    input,
+    enabled: team.permissions.read && can.reply && effectiveMode === "reply",
+    insert,
+  });
+  const busy = submitting || replies.applying;
+  const { reset: resetReplies } = replies;
   const { onRestoredDraftConsumed } = props;
   useEffect(() => {
     if (!props.restoredDraft) return;
     if (can.reply) setMode("reply");
+    resetReplies();
     setText(props.restoredDraft.text);
     setPendingConfirm(null);
     onRestoredDraftConsumed?.();
     requestAnimationFrame(() => input.current?.focus());
-  }, [props.restoredDraft, can.reply, onRestoredDraftConsumed]);
+  }, [props.restoredDraft, can.reply, onRestoredDraftConsumed, resetReplies]);
 
   useEffect(() => {
     writeThreadDraft(
@@ -140,6 +193,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
 
   const switchMode = (next: Mode, shouldFocus = false) => {
     if (!can[next]) return;
+    if (next !== effectiveMode) resetReplies();
     setMode(next);
     setPendingConfirm(null);
     if (shouldFocus) input.current?.focus();
@@ -149,34 +203,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
     can[next] ? () => switchMode(next, true) : undefined;
   useKeyShortcuts({ r: focus("reply"), n: focus("note") });
 
-  const modes: ComposerMode[] = [
-    ...(can.reply
-      ? [
-          {
-            value: "reply",
-            label: t("team-conversations.reply"),
-            icon: MessageSquareReply,
-            description: t("inbox.replyContext", { name: props.customerName }),
-            sendLabel: t("inbox.replySend"),
-            sendIcon: Send,
-          },
-        ]
-      : []),
-    ...(can.note
-      ? [
-          {
-            value: "note",
-            label: t("team-conversations.note"),
-            icon: Lock,
-            private: true,
-            description: t("inbox.noteContext"),
-            sendLabel: t("inbox.noteSend"),
-            sendIcon: Lock,
-          },
-        ]
-      : []),
-  ];
-
+  const modes = useComposerModes(can, props.customerName);
   const people = useMemo(() => props.people ?? [], [props.people]);
   const internalWarning = useMemo(
     () =>
@@ -194,17 +221,6 @@ export function useConversationComposer(props: ConversationComposerProps) {
   );
 
   const sending = effectiveMode === "reply" ? reply : note;
-  // Puts an emoji at the caret (or over the selection) and keeps the caret after it.
-  const insert = (emoji: string) => {
-    const box = input.current;
-    const start = box?.selectionStart ?? text.length;
-    const end = box?.selectionEnd ?? text.length;
-    setText(text.slice(0, start) + emoji + text.slice(end));
-    requestAnimationFrame(() => {
-      box?.focus();
-      box?.setSelectionRange(start + emoji.length, start + emoji.length);
-    });
-  };
   const upload = async (file: File) => {
     const saved = uploaded.current.get(file);
     if (saved) return saved;
@@ -239,6 +255,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
 
   const discardDraft = () => {
     emailDraft.discard(() => {
+      resetReplies();
       setText("");
       clearThreadDraft(
         props.workspaceId,
@@ -249,67 +266,73 @@ export function useConversationComposer(props: ConversationComposerProps) {
     });
   };
 
+  function finishSend() {
+    setText((current) => (current === text ? "" : current));
+    // The user may have left this thread or started a new draft during the request.
+    const draft = readThreadDraft(
+      props.workspaceId,
+      "conversation",
+      props.conversationId,
+      team.viewer.id,
+    );
+    if (draft?.text === text)
+      clearThreadDraft(
+        props.workspaceId,
+        "conversation",
+        props.conversationId,
+        team.viewer.id,
+      );
+    replies.clearSelection();
+    setPendingConfirm(null);
+    setFiles([]);
+    uploaded.current.clear();
+  }
+
   const performSend = async (scheduledAt?: string) => {
-    if (uploading || sending.isPending) return;
+    if (inFlight.current || busy || !text.trim() || !can[effectiveMode]) return;
+    inFlight.current = true;
     setUploadProblem(null);
-    let attachmentIds: string[];
-    setUploading(true);
+    replies.clearNotice();
+    replies.close();
+    const content = text.trim();
     try {
-      attachmentIds = await Promise.all(files.map(upload));
-    } catch (problem) {
-      setUploadProblem(problem as PortalProblem);
-      return;
-    } finally {
-      setUploading(false);
-    }
-    const trimmed = text.trim();
-    const sent = text;
-    const options = {
-      // A file that retention removed (a retry a day later) is 404: upload again next time.
-      onError: (problem: PortalProblem) => {
-        if (problem.kind === "notFound") uploaded.current.clear();
-      },
-      onSuccess: () => {
-        // Text typed while the files uploaded stays in the box.
-        setText((current) => (current === sent ? "" : current));
-        setPendingConfirm(null);
-        setFiles([]);
-        uploaded.current.clear();
-        clearThreadDraft(
-          props.workspaceId,
-          "conversation",
-          props.conversationId,
-          team.viewer.id,
-        );
-      },
-    };
-    if (effectiveMode === "reply") {
-      reply.mutate(
-        {
+      setSubmitting(true);
+      const attachmentIds = await Promise.all(files.map(upload));
+      if (effectiveMode === "reply") {
+        await reply.mutateAsync({
           param,
           json: buildReplyJson({
-            content: trimmed,
+            content,
             attachmentIds,
             scheduledAt,
             isEmailChannel: props.isEmailChannel,
             emailDraft,
           }) as Parameters<typeof reply.mutate>[0]["json"],
-        },
-        options,
-      );
-    } else {
-      const mentionPrincipalIds = extractMentionedPrincipalIds(trimmed, people);
-      note.mutate(
-        {
+        });
+      } else {
+        const mentionPrincipalIds = extractMentionedPrincipalIds(
+          content,
+          people,
+        );
+        await note.mutateAsync({
           param,
           json: {
-            content: trimmed,
+            content,
             ...(attachmentIds.length ? { attachmentIds } : {}),
             ...(mentionPrincipalIds.length ? { mentionPrincipalIds } : {}),
           },
-        },
-        options,
-      );
+        });
+      }
+      finishSend();
+      if (effectiveMode === "reply")
+        await replies.applyTo(props.conversationId);
+    } catch (error) {
+      const problem = error as PortalProblem;
+      if (problem.kind === "notFound") uploaded.current.clear();
+      setUploadProblem(problem);
+    } finally {
+      setSubmitting(false);
+      inFlight.current = false;
     }
   };
   const send = (scheduledAt?: string) => {
@@ -326,8 +349,10 @@ export function useConversationComposer(props: ConversationComposerProps) {
 
   const changeText = (value: string) => {
     setText(value);
+    replies.change(value);
     setPendingConfirm(null);
     if (effectiveMode !== "reply") return;
+    // One marker keeps the customer typing indicator alive for several seconds.
     if (Date.now() - lastTyping.current < 4000) return;
     lastTyping.current = Date.now();
     typing.mutate({ param });
@@ -340,7 +365,8 @@ export function useConversationComposer(props: ConversationComposerProps) {
     effectiveMode,
     modes,
     switchMode,
-    uploading,
+    busy,
+    replies,
     sending,
     input,
     can,
