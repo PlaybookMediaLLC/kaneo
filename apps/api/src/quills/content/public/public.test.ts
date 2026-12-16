@@ -107,6 +107,33 @@ describe.skipIf(!url)(
     }, 120000);
     afterAll(() => stopContract());
 
+    it("rejects an invalid widget session before reading help or recording a search", async () => {
+      const env = contractEnv();
+      await openPublic(env);
+      const asVisitor = await env.widgetVisitor(env.a);
+      const foreign = await env.widgetVisitor(env.b);
+      const categories = "/widget/help/categories";
+      expect((await call("GET", categories)).status).toBe(200);
+      expect(
+        (await call("GET", categories, { bearer: asVisitor.token })).status,
+      ).toBe(200);
+      const searches = () =>
+        env.scoped(env.a, async (db) => db.$count(helpCenterSearchQueries));
+      const before = await searches();
+      for (const bearer of [foreign.token, "invalid", "invalid format"]) {
+        expect((await call("GET", categories, { bearer })).status).toBe(404);
+        expect(
+          (
+            await call("POST", "/widget/kb-search", {
+              bearer,
+              body: { query: "widget" },
+            })
+          ).status,
+        ).toBe(404);
+      }
+      expect(await searches()).toBe(before);
+    });
+
     it("opens the help center only with the portal and the module on, and behind the private portal", async () => {
       const env = contractEnv();
       await openPublic(env);

@@ -2,9 +2,7 @@ import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { renderQuillsHook } from "../../test/render";
 import {
-  readCommandMenuUsed,
   readSetupDismissed,
-  useCommandMenuUsed,
   useSetupChecklistDismissed,
 } from "./setup-checklist-storage";
 
@@ -39,7 +37,7 @@ describe("setup-checklist-storage", () => {
     expect(otherViewer.result.current[0]).toBe(false);
   });
 
-  it("tracks ⌘K usage per workspace and viewer and degrades safely when storage throws", () => {
+  it("keeps dismissal in memory when storage throws", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
     });
@@ -47,9 +45,9 @@ describe("setup-checklist-storage", () => {
       throw new Error("QuotaExceededError");
     });
 
-    expect(readCommandMenuUsed("ws_1", "user_1")).toBe(false);
+    expect(readSetupDismissed("ws_1", "user_1")).toBe(false);
     const { result } = renderQuillsHook(
-      () => useCommandMenuUsed("ws_1", "user_1"),
+      () => useSetupChecklistDismissed("ws_1", "user_1"),
       {},
     );
     expect(result.current[0]).toBe(false);

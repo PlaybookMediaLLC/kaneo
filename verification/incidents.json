@@ -330,6 +330,46 @@
 			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
 			"invariants": ["INV-19"],
 			"systemicPrevention": "Use the shared statusActivity batch once per transaction. Verify one history row after archive and event delivery, and none on rollback."
+		},
+		{
+			"id": "INC-020",
+			"title": "Teammate reporting omitted support team visibility on queue rows and counts",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "high",
+			"rootCause": "The two reporting routes counted shared threads without applying the inbox's persisted team memberships for restricted readers.",
+			"fixFiles": [
+				"apps/api/src/quills/reporting/admin-overview.ts",
+				"apps/api/src/quills/reporting/team-counts.ts",
+				"apps/api/src/quills/support/conversation-list.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/support/collaborator-role.test.ts",
+				"apps/api/src/quills/reporting/team-counts.test.ts"
+			],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links"
+			],
+			"invariants": ["INV-01", "INV-02"],
+			"systemicPrevention": "Resolve caller actions and team memberships before aggregating. Use the same scoped queue predicate for counts and preview rows."
+		},
+		{
+			"id": "INC-021",
+			"title": "Widget help accepted rejected sessions as guest requests",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "high",
+			"rootCause": "Optional widget sessions lost the distinction between a guest and a failed credential before help visibility and search tracking.",
+			"fixFiles": [
+				"apps/api/src/quills/framework/audience.ts",
+				"apps/api/src/quills/content/public/help-center/visibility.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/content/public/public.test.ts",
+				"apps/api/src/quills/framework/contract.test.ts"
+			],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-01", "INV-09"],
+			"systemicPrevention": "Require a validated session when widget help receives credentials. Allow guest access without credentials and test that a rejected search writes nothing."
 		}
 	]
 }

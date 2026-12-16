@@ -8,6 +8,11 @@ export const meta = {
   token: "none",
   operations: [
     "fetchQuillsAdminOverview",
+    "listQuillsNotifications",
+    "getQuillsPost",
+    "listQuillsStatuses",
+    "setQuillsPostStatus",
+    "createQuillsChangelogEntry",
     "listQuillsBoards",
     "getQuillsTeamCounts",
     "getQuillsSetupState",

@@ -7,7 +7,10 @@ import { withQuillsSystemWorkspace } from "../../database/quills/client";
 import { maintainPageViewPartitions } from "../../database/quills/page-view-partitions";
 import { principal, user } from "../../database/quills/schema/auth";
 import { boards } from "../../database/quills/schema/boards";
-import { changelogEntries } from "../../database/quills/schema/changelog";
+import {
+  changelogEntries,
+  changelogEntryPosts,
+} from "../../database/quills/schema/changelog";
 import { boardProjects } from "../../database/quills/schema/platform-links";
 import {
   postComments,
@@ -175,6 +178,26 @@ describe.skipIf(!url)("Reporting aggregates", () => {
     );
     expect(res.status).toBe(200);
     expect(res.body.feedback.reviewCount).toBe(2);
+    expect(res.body.feedback.review).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: "Open idea", votesLast7d: 1 }),
+        expect.objectContaining({ votesLast7d: 0 }),
+      ]),
+    );
+    expect(res.body.feedback.reviewStatusId).toBeTruthy();
+    expect(res.body.feedback.reviewLast7d).toBe(2);
+    expect(res.body.momentum[0].votesPrevious7d).toBe(0);
+    expect(
+      res.body.feedback.review.find(
+        (row: { title: string }) => row.title === "Open idea",
+      ).comments,
+    ).toBe(1);
+    const invalid = await world.request(
+      world.users.member,
+      "GET",
+      "/reporting/admin-overview?announceOffset=-1",
+    );
+    expect(invalid.status).toBe(400);
     const text = JSON.stringify(res.body);
     expect(text).not.toContain(hiddenPost);
     expect(text).not.toContain("Tester idea");
@@ -310,5 +333,103 @@ describe.skipIf(!url)("Reporting aggregates", () => {
       (await world.request(world.users.outsider, "GET", "/reporting/analytics"))
         .status,
     );
+  });
+  it("uses real weekly voters, visible comments and live changelog links across pages", async () => {
+    const fixture = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => {
+        const [board] = await db
+          .insert(boards)
+          .values({ name: "Shipments", slug: "shipments" })
+          .returning({ id: boards.id });
+        const [complete] = await db
+          .select({ id: postStatuses.id })
+          .from(postStatuses)
+          .where(eq(postStatuses.category, "complete"))
+          .limit(1);
+        const changes = await db
+          .insert(posts)
+          .values(
+            Array.from({ length: 11 }, (_, i) => ({
+              boardId: i === 10 ? hiddenBoard : board!.id,
+              principalId: actor.principalId,
+              statusId: complete!.id,
+              title: "Change " + i,
+              content: "Shipping",
+            })),
+          )
+          .returning({ id: posts.id });
+        const [draft] = await db
+          .insert(changelogEntries)
+          .values({ title: "Draft", content: "Draft" })
+          .returning({ id: changelogEntries.id });
+        await db
+          .insert(changelogEntryPosts)
+          .values({ changelogEntryId: draft!.id, postId: changes[0]!.id });
+        const postId = changes[1]!.id;
+        await db.insert(postComments).values(
+          [
+            {},
+            { isPrivate: true },
+            { deletedAt: new Date() },
+            { moderationState: "pending" as const },
+          ].map((extra) => ({
+            postId,
+            content: "Comment",
+            principalId: actor.principalId,
+            ...extra,
+          })),
+        );
+        const [visitor] = await db
+          .select({ id: principal.id })
+          .from(principal)
+          .where(eq(principal.displayName, "Customer"))
+          .limit(1);
+        await db.insert(postVotes).values([
+          { postId, principalId: actor.principalId },
+          {
+            postId,
+            principalId: visitor!.id,
+            createdAt: new Date(Date.now() - 9 * 86400000),
+          },
+        ]);
+        return { draftId: draft!.id, postId };
+      },
+    );
+    const read = async (offset: number) =>
+      (
+        await world.request(
+          world.users.member,
+          "GET",
+          "/reporting/admin-overview?announceOffset=" + offset,
+        )
+      ).body;
+    const first = await read(0);
+    expect(first.feedback.completeCount).toBe(9);
+    expect(first.feedback.announce).toHaveLength(8);
+    expect(first.momentum).toContainEqual(
+      expect.objectContaining({
+        postId: fixture.postId,
+        votesPrevious7d: 1,
+        votesLast7d: 1,
+      }),
+    );
+    const all = [
+      ...first.feedback.announce,
+      ...(await read(8)).feedback.announce,
+    ];
+    expect(new Set(all.map((item) => item.id)).size).toBe(9);
+    expect(all.map((item) => item.title)).not.toContain("Change 10");
+    expect(all.map((item) => item.title)).not.toContain("Change 0");
+    expect(all.find((item) => item.id === fixture.postId).comments).toBe(1);
+    expect((await read(16)).feedback.announce).toHaveLength(0);
+    await world.scoped(world.a, world.users.owner, async (db) => {
+      await db
+        .update(changelogEntries)
+        .set({ deletedAt: new Date() })
+        .where(eq(changelogEntries.id, fixture.draftId));
+    });
+    expect((await read(0)).feedback.completeCount).toBe(10);
   });
 });

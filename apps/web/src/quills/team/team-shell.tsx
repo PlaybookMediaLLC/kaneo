@@ -68,22 +68,23 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     return () => document.documentElement.removeAttribute("data-quills-shell");
   }, []);
   // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
-  const counts = useGetTeamCounts(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
-  const settings = useListSettings(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
+  const input = {
+    param: { workspaceId: mode === "app" ? rail.workspaceId : "" },
+  };
+  const counts = useGetTeamCounts(input, team.viewer);
+  const settings = useListSettings(input, team.viewer);
   const [menuOpen, setMenuOpen] = useState(false);
+  const visibleCounts =
+    counts.error || !team.permissions.read || team.permissionsLoading
+      ? undefined
+      : counts.data;
   const nav = (onNavigate?: () => void) => (
     <>
       <TeamRail
         {...rail}
         mode={mode}
         section={section}
-        counts={counts.data}
+        counts={visibleCounts}
         onNavigate={onNavigate}
       />
       <div className="flex w-64 min-w-0">
@@ -94,10 +95,11 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
           />
         ) : (
           <TeamSidebar
+            key={section}
             workspaceId={rail.workspaceId}
             section={section}
-            counts={counts.data}
-            modules={settings.data?.modules}
+            counts={visibleCounts}
+            modules={settings.error ? undefined : settings.data?.modules}
             favorites={favorites}
             onNavigate={onNavigate}
           />

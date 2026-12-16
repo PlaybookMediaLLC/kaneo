@@ -84,7 +84,7 @@ const SCOPED_PATTERNS: ReadonlyArray<{
   {
     entities: MAILBOX_ENTITIES,
     areas: new Set(),
-    operationPattern: /Mailbox/i,
+    operationPattern: /Mailbox|SetupState/i,
   },
   {
     entities: TICKET_ENTITIES,
@@ -129,7 +129,7 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: DIRECTORY_ENTITIES,
     areas: new Set(["portal"]),
     operationPattern:
-      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue/i,
+      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue|AdminOverview/i,
   },
 ];
 
@@ -195,7 +195,7 @@ export function matchesQuillsEntityChange(
 
 /**
  * Matches cached conversation detail, message, draft, and share queries for a workspace+user
- * so `removeQueries` immediately evicts private thread content when a share is revoked (#301).
+ * so a revoked share clears private thread content without resetting unrelated settings.
  */
 export function matchesShareRevocationEviction(
   queryKey: readonly unknown[],
@@ -210,5 +210,8 @@ export function matchesShareRevocationEviction(
     return false;
   }
   const operation = typeof queryKey[4] === "string" ? queryKey[4] : "";
-  return /Conversation|Message|Draft|Share/i.test(operation);
+  return (
+    operation !== "getConversationRouting" &&
+    /Conversation|Message|Draft|Share|AdminOverview|TeamCounts/i.test(operation)
+  );
 }

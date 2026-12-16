@@ -195,3 +195,36 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 });
+
+it("evicts all overview pages and counts only in the revoked viewer scope", () => {
+  expect(
+    matchesShareRevocationEviction(
+      ["quills", "workspace", "user", "team", "getConversationRouting"],
+      "workspace",
+      "user",
+    ),
+  ).toBe(false);
+  for (const name of ["fetchAdminOverview", "getTeamCounts"]) {
+    const key = [
+      "quills",
+      "workspace",
+      "user",
+      "team",
+      name,
+      { query: { announceOffset: "8" } },
+    ];
+    expect(matchesShareRevocationEviction(key, "workspace", "user")).toBe(true);
+    expect(matchesShareRevocationEviction(key, "workspace", "other")).toBe(
+      false,
+    );
+    expect(matchesShareRevocationEviction(key, "foreign", "user")).toBe(false);
+    expect(
+      matchesQuillsEntityChange(
+        key,
+        "workspace",
+        "user",
+        new Set(["conversation_message"]),
+      ),
+    ).toBe(true);
+  }
+});

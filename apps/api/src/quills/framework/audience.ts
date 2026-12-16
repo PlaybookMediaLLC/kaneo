@@ -66,12 +66,18 @@ export type QuillsCaller = {
   account: PortalAccount | null;
   /** Widget only: SHA-256 hash of the validated bearer token; null unless widgetCaller succeeded. */
   sessionTokenHash?: string | null;
+  /** Distinguishes a missing credential from a failed session on guest-enabled widget routes. */
+  widgetAuthSupplied?: boolean;
 };
 
 type PrincipalId = typeof principal.$inferSelect.id;
 type CustomerId = typeof customer.$inferSelect.id;
 type SegmentId = typeof segments.$inferSelect.id;
-type Credentials = { account: PortalAccount | null; tokenHash: string | null };
+type Credentials = {
+  account: PortalAccount | null;
+  tokenHash: string | null;
+  widgetAuthSupplied?: boolean;
+};
 
 const WIDGET_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Binds a widget session to the secret that verified its identify: rotation ends the session. */
@@ -141,7 +147,12 @@ export async function readCredentials(
   if (audience === "portal")
     return { account: await portalAccount(c, workspace), tokenHash: null };
   const token = audience === "widget" ? bearer(c) : null;
-  return { account: null, tokenHash: token ? hashToken(token) : null };
+  return {
+    account: null,
+    tokenHash: token ? hashToken(token) : null,
+    widgetAuthSupplied:
+      audience === "widget" && c.req.header("authorization") !== undefined,
+  };
 }
 
 /** The portal account's customer profile; with `ensure`, created when missing. */
@@ -310,6 +321,7 @@ export async function resolveCaller(
     customerId: null,
     account: credentials.account,
     sessionTokenHash: null,
+    widgetAuthSupplied: credentials.widgetAuthSupplied,
   };
   // Customer sign-in turned off (gap G-24): a non-member account is a signed-out caller here.
   if (

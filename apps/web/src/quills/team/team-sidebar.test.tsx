@@ -59,6 +59,33 @@ function render(
 }
 
 describe("TeamSidebar", () => {
+  it("keeps navigation scoped to the selected rail and remembers collapsed workspace groups after searching", () => {
+    const initial = render("workspace");
+    const toggle = initial.getByRole("button", { name: "Product feedback" });
+    fireEvent.click(toggle);
+    expect(initial.queryByRole("link", { name: /Duplicates/ })).toBeNull();
+    initial.unmount();
+    const view = render("workspace");
+    const search = view.getByRole("searchbox", { name: "Search views" });
+    expect(
+      view.getByRole("button", { name: "Product feedback" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    fireEvent.change(search, { target: { value: "duplicates" } });
+    expect(view.getByRole("link", { name: /Duplicates/ })).toBeVisible();
+    expect(view.queryByRole("link", { name: /Queue/ })).toBeNull();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(view.queryByRole("link", { name: /Duplicates/ })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Product feedback" }));
+  });
+  it("finds named request statuses without stealing the list search shortcut", () => {
+    const view = render("requests");
+    const search = view.getByRole("searchbox", { name: "Search views" });
+    expect(search).not.toHaveAttribute("aria-keyshortcuts");
+    fireEvent.change(search, { target: { value: "under rev" } });
+    expect(view.getByRole("link", { name: "Under review 0" })).toBeVisible();
+    expect(view.queryByRole("link", { name: "All" })).toBeNull();
+  });
+
   it("shows the section name, New request and the views of the section", () => {
     vi.stubGlobal("Notification", { permission: "default" });
     const onNavigate = vi.fn();

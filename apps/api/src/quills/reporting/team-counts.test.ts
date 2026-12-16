@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { principal } from "../../database/quills/schema/auth";
 import * as kaneo from "../../database/schema";
 import {
   conversationMessages,
@@ -161,18 +162,23 @@ describe.skipIf(!url)("Albus teammate app counts", () => {
     ];
     const visitor = await customer(env);
     const tester = await testCustomer(env);
-    const owner = await env.scoped(
-      env.a,
-      async (_db, actor) => actor.principalId,
-    );
-    await conversationIn(env, env.a, visitor, {
-      status: "open",
-      assignedAgentPrincipalId: owner,
+    const owner = await env.scoped(env.a, async (db, actor) => {
+      await db
+        .update(principal)
+        .set({ displayName: "Morgan Customer" })
+        .where(eq(principal.id, visitor));
+      await db
+        .update(principal)
+        .set({ displayName: "Reese Agent" })
+        .where(eq(principal.id, actor.principalId));
+      return actor.principalId;
     });
+    await conversationIn(env, env.a, visitor, { status: "open" });
     // The queue: open and waiting for a team reply.
     await conversationIn(env, env.a, visitor, {
       status: "open",
       waitingSince: new Date(),
+      assignedAgentPrincipalId: owner,
     });
     await conversationIn(env, env.a, visitor, {
       status: "open",
@@ -253,6 +259,24 @@ describe.skipIf(!url)("Albus teammate app counts", () => {
       ]);
     });
 
+    const summary = await call(
+      app,
+      env,
+      member,
+      "GET",
+      "/reporting/admin-overview",
+    );
+    expect(summary.status).toBe(200);
+    expect(summary.body.support.waitingCount).toBe(
+      (await counts(member)).queueConversations,
+    );
+    expect(summary.body.support.waiting).toEqual([
+      expect.objectContaining({
+        customer: "Morgan Customer",
+        assigneeName: "Reese Agent",
+        mine: false,
+      }),
+    ]);
     expect(delta(await counts(env.owner), ownerBefore)).toEqual({
       myConversations: 1,
       unassignedConversations: 1,

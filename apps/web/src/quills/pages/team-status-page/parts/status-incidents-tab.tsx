@@ -31,6 +31,7 @@ import { StatusUptimeBar } from "./status-uptime-bar";
 type IncidentItem = ListStatusIncidentsResponse["incidents"][number];
 
 export interface StatusIncidentsTabProps {
+  compose?: boolean;
   workspaceId: string;
 }
 
@@ -101,11 +102,14 @@ function useIncidentActions(workspaceId: string, viewer: Viewer) {
   };
 }
 
-export function StatusIncidentsTab({ workspaceId }: StatusIncidentsTabProps) {
+export function StatusIncidentsTab({
+  workspaceId,
+  compose,
+}: StatusIncidentsTabProps) {
   const { t } = useTranslation("quills");
   const { viewer, permissions } = useTeamRuntime();
   const [stateFilter, setStateFilter] = useState<IncidentStateFilter>("all");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(Boolean(compose));
   const [updating, setUpdating] = useState<IncidentItem | null>(null);
 
   const summary = useGetStatusSummary({ param: { workspaceId } }, viewer);
