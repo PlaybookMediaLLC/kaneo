@@ -6,7 +6,7 @@ import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";
 import type { Teammate } from "../../team-conversations/conversation-list";
 import { ActionProblem } from "./action-problem";
-import { AssigneePicker } from "./assignee-picker";
+import { AssigneePicker } from "../assignee-picker";
 import { ConversationMenu } from "./conversation-menu";
 import { MailboxThreadActions } from "./mailbox-thread-actions";
 import { StatusButton } from "./status-button";
@@ -25,14 +25,15 @@ export interface ConversationHeaderProps {
 
 /** The conversation header (design section 2): the customer, the assignee pill, Resolve and the
  * kebab menu. A spam conversation reopens through the spam restore, back into the inbox lists. */
-export function ConversationHeader({
-  workspaceId,
-  conversation,
-  people,
-  viewers,
-  myPrincipalId,
-  ...move
-}: ConversationHeaderProps) {
+export function ConversationHeader(props: ConversationHeaderProps) {
+  const {
+    workspaceId,
+    conversation,
+    people,
+    viewers = [],
+    myPrincipalId,
+    ...move
+  } = props;
   const {
     t,
     team,
@@ -60,14 +61,7 @@ export function ConversationHeader({
     blocked,
     ipBlocked,
     name,
-  } = useConversationHeader({
-    workspaceId,
-    conversation,
-    people,
-    viewers,
-    myPrincipalId,
-    ...move,
-  });
+  } = useConversationHeader(props);
 
   const scope = [workspaceId, team.viewer.id, conversation?.id];
   const canRun =
@@ -99,9 +93,7 @@ export function ConversationHeader({
                   star.mutate({ param, json: { starred } });
                 }}
               />
-              {viewers?.length ? (
-                <ThreadViewersAvatars viewers={viewers} />
-              ) : null}
+              <ThreadViewersAvatars viewers={viewers} />
               <AssigneePicker
                 value={conversation.assignedAgentPrincipalId}
                 people={people}
@@ -178,6 +170,14 @@ export function ConversationHeader({
           <h1 tabIndex={-1} className="truncate font-semibold outline-none">
             {conversation ? name : t("team-conversations.conversation")}
           </h1>
+          {conversation?.tags.length ? (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              aria-label={t("team-conversations.properties.tags")}
+            >
+              {conversation.tags.map((tag) => tag.name).join(" · ")}
+            </p>
+          ) : null}
           {conversation?.subject ? (
             <p className="truncate text-xs text-muted-foreground">
               {conversation.subject}

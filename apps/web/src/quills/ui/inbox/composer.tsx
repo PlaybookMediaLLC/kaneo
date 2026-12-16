@@ -1,5 +1,5 @@
 import { ArrowUp, Lock } from "lucide-react";
-import type { ClipboardEvent, ReactNode, Ref } from "react";
+import type { ClipboardEvent, ComponentProps, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, cn, Textarea } from "../upstream";
 import { IconButton } from "./icon-button";
@@ -26,16 +26,22 @@ export interface ComposerProps {
   onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   sending?: boolean;
   disabled?: boolean;
+  /** Keyboard navigation stays on the textarea while its suggestions are open. */
+  suggestions?: ReactNode;
+  onDismissSuggestions?: () => void;
+  inputProps?: Pick<
+    ComponentProps<"textarea">,
+    | "onKeyDown"
+    | "onSelect"
+    | "aria-activedescendant"
+    | "aria-controls"
+    | "aria-autocomplete"
+  >;
   /** The text box, so that R and N can focus it. */
   inputRef?: Ref<HTMLTextAreaElement>;
 }
 
-/**
- * The rounded message box at the bottom of a thread. Enter sends; Shift+Enter adds a line.
- * Public reply and internal note modes use distinct chrome (segmented mode tabs, persistent
- * context label, dashed left accent border + lock icon, and explicit button text) so notes
- * cannot be mistaken for customer replies even without color perception (#324).
- */
+/** Enter sends, Shift+Enter adds a line. A lock and explicit labels distinguish notes without color. */
 export function Composer(props: ComposerProps) {
   const { t } = useTranslation("quills");
   const current =
@@ -55,7 +61,7 @@ export function Composer(props: ComposerProps) {
       data-composer-private={current?.private ? "true" : "false"}
       className={cn(
         // A lifted card: a soft deep shadow, and a quiet border that darkens while typing.
-        "rounded-xl border border-border bg-card p-2 shadow-[0_1px_2px_--theme(--color-black/4%),0_8px_24px_--theme(--color-black/4%)] transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-foreground/20 focus-within:ring-2 focus-within:ring-ring/30 dark:shadow-[0_1px_2px_--theme(--color-black/40%),0_8px_24px_--theme(--color-black/30%)] motion-reduce:transition-none",
+        "relative rounded-xl border border-border bg-card p-2 shadow-[0_1px_2px_--theme(--color-black/4%),0_8px_24px_--theme(--color-black/4%)] transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-foreground/20 focus-within:ring-2 focus-within:ring-ring/30 dark:shadow-[0_1px_2px_--theme(--color-black/40%),0_8px_24px_--theme(--color-black/30%)] motion-reduce:transition-none",
         current?.private &&
           "border-l-4 border-dashed border-warning/70 bg-warning/10 focus-within:border-warning",
       )}
@@ -120,29 +126,40 @@ export function Composer(props: ComposerProps) {
         </div>
       ) : null}
       {props.banner ? <div className="mb-1.5">{props.banner}</div> : null}
-      <Textarea
-        unstyled
-        ref={props.inputRef}
-        aria-label={props.label}
-        placeholder={props.label}
-        value={props.value}
-        disabled={props.disabled}
-        rows={2}
-        onPaste={props.onPaste}
-        onChange={(event) => props.onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Enter" ||
-            event.shiftKey ||
-            event.nativeEvent.isComposing
-          )
-            return;
-          event.preventDefault();
-          send();
+      <div
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            props.onDismissSuggestions?.();
         }}
-        className="block text-sm [&_textarea]:max-h-60 [&_textarea]:min-h-12 [&_textarea]:resize-none [&_textarea]:px-2 [&_textarea]:py-1.5 [&_textarea]:placeholder:text-muted-foreground"
-      />
-      <div className="flex items-center gap-1">
+      >
+        <Textarea
+          {...props.inputProps}
+          unstyled
+          ref={props.inputRef}
+          aria-label={props.label}
+          placeholder={props.label}
+          value={props.value}
+          disabled={props.disabled}
+          rows={2}
+          onPaste={props.onPaste}
+          onChange={(event) => props.onChange(event.target.value)}
+          onKeyDown={(event) => {
+            props.inputProps?.onKeyDown?.(event);
+            if (
+              event.defaultPrevented ||
+              event.key !== "Enter" ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing
+            )
+              return;
+            event.preventDefault();
+            send();
+          }}
+          className="block text-sm [&_textarea]:max-h-60 [&_textarea]:min-h-12 [&_textarea]:resize-none [&_textarea]:px-2 [&_textarea]:py-1.5 [&_textarea]:placeholder:text-muted-foreground"
+        />
+        {props.suggestions}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
         {props.tools}
         <div className="ms-auto flex items-center gap-1.5">
           {props.sendExtra}

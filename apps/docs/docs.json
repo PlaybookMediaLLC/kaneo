@@ -96,6 +96,7 @@
 						"pages": [
 							"quills/founder-onboarding",
 							"quills/admin",
+							"quills/saved-replies",
 							"quills/customer",
 							"quills/widget",
 							"quills/widget-self-hosted-proxy",

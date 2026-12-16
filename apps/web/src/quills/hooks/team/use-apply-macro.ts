@@ -11,14 +11,23 @@ export function useApplyMacro(viewer: Viewer) {
   return useMutation<ApplyMacroResponse, PortalProblem, ApplyMacroRequest>({
     mutationFn: (input) => applyMacro(input),
     onSuccess: async (_data, input) => {
-      await queryClient.invalidateQueries({
-        queryKey: quillsOperationKey(
-          input.param.workspaceId,
-          viewer,
-          "team",
+      await Promise.all(
+        [
           "getConversation",
+          "listConversationMessages",
+          "listConversations",
+          "getTeamCounts",
+        ].map((operation) =>
+          queryClient.invalidateQueries({
+            queryKey: quillsOperationKey(
+              input.param.workspaceId,
+              viewer,
+              "team",
+              operation,
+            ),
+          }),
         ),
-      });
+      );
     },
   });
 }

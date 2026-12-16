@@ -1,4 +1,20 @@
+import type { PortalProblem } from "../../core/types";
+import type { TeamPermissions } from "../../team/runtime";
+import type { Priority } from "../team-conversations/conversation-list";
 import type { MacroAction, MacroActionInput, MacroScope } from "./macro-types";
+
+export function canManageMacros(
+  permissions: TeamPermissions,
+  error: PortalProblem | null,
+) {
+  // Keep edits mounted through a transient refetch failure, but never after losing access.
+  return (
+    permissions.read &&
+    permissions.manageSettings &&
+    error?.kind !== "noAccess" &&
+    error?.kind !== "authRequired"
+  );
+}
 
 export const MACRO_VARIABLES = [
   "firstName",
@@ -17,24 +33,6 @@ export const MACRO_SCOPE_KEYS: Record<MacroScope, string> = {
   support: "support-ops.macros.scopes.support",
   feedback: "support-ops.macros.scopes.feedback",
   both: "support-ops.macros.scopes.both",
-};
-
-export const MACRO_PRIORITIES = [
-  "none",
-  "low",
-  "medium",
-  "high",
-  "urgent",
-] as const;
-
-export type MacroPriority = (typeof MACRO_PRIORITIES)[number];
-
-export const MACRO_PRIORITY_KEYS: Record<MacroPriority, string> = {
-  none: "support-ops.macros.priorities.none",
-  low: "support-ops.macros.priorities.low",
-  medium: "support-ops.macros.priorities.medium",
-  high: "support-ops.macros.priorities.high",
-  urgent: "support-ops.macros.priorities.urgent",
 };
 
 export const MACRO_SNOOZE_PRESETS = [
@@ -92,7 +90,7 @@ export type MacroActionDraft =
   | { id: string; type: "assign_agent"; principalId: string }
   | { id: string; type: "assign_team"; teamId: string }
   | { id: string; type: "add_tag"; tagId: string }
-  | { id: string; type: "set_priority"; priority: MacroPriority }
+  | { id: string; type: "set_priority"; priority: Priority }
   | { id: string; type: "snooze"; preset: MacroSnoozePreset }
   | { id: string; type: "close" }
   | {

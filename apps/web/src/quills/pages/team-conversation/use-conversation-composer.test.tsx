@@ -1,3 +1,4 @@
+import { getReplyFollowUpsFixture } from "../../api/team/get-reply-follow-ups.fixture";
 import { fireEvent } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -44,11 +45,17 @@ const composer = (
 
 it("signals typing once, sends the reply with Enter and clears the box", async () => {
   const api = mockApi();
+  api.reply(getReplyFollowUpsFixture.ok());
   api.reply(sendConversationTypingFixture.ok());
   api.reply(replyConversationFixture.ok());
   const view = render(composer);
   fill("Reply to Grace…", "Fixed");
   fill("Reply to Grace…", "Fixed now ");
+  await vi.waitFor(() =>
+    expect(
+      view.getByRole("button", { name: "Send to customer" }),
+    ).toBeEnabled(),
+  );
   fireEvent.keyDown(view.getByLabelText("Reply to Grace…"), { key: "Enter" });
   await vi.waitFor(() =>
     expect(view.getByLabelText("Reply to Grace…")).toHaveValue(""),
@@ -58,5 +65,8 @@ it("signals typing once, sends the reply with Enter and clears the box", async (
   expect(new URL(reply!.url).pathname).toBe(
     "/api/quills/workspace_test_1/conversations/conversation_test_1/reply",
   );
-  expect(await reply!.json()).toEqual({ content: "Fixed now" });
+  expect(await reply!.json()).toEqual({
+    content: "Fixed now",
+    followUpActions: [],
+  });
 });

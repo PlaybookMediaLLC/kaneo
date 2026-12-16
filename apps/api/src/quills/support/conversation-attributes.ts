@@ -580,8 +580,11 @@ const valueCounts = defineQuillsRoute({
 });
 
 /** Checks a value against its definition; '' and [] unset it (null). */
-function normalize(
-  definition: Awaited<ReturnType<typeof findAttribute>>,
+export function normalize(
+  definition: Pick<
+    Awaited<ReturnType<typeof findAttribute>>,
+    "key" | "options" | "fieldType"
+  >,
   value: unknown,
 ): unknown {
   if (value === null || value === "") return null;

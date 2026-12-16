@@ -1,28 +1,23 @@
 import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { PortalSelectContent } from "../../ui/portal-select-content";
+import { PropertySelect } from "../../ui/inbox/property-select";
+import { Button, Input } from "../../ui/upstream";
+import { AssigneePicker } from "../team-conversation/assignee-picker";
 import {
-  Button,
-  Input,
-  Select,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../ui/upstream";
+  priorities,
+  priorityKeys,
+  type Priority,
+} from "../team-conversations/conversation-list";
 import {
   ATTRIBUTE_MODE_KEYS,
   createDraftAction,
   MACRO_ACTION_TYPE_KEYS,
   MACRO_ACTION_TYPES,
-  MACRO_PRIORITIES,
-  MACRO_PRIORITY_KEYS,
   MACRO_SNOOZE_PRESET_KEYS,
   MACRO_SNOOZE_PRESETS,
   type AttributeValueMode,
   type MacroActionDraft,
   type MacroActionType,
-  type MacroPriority,
   type MacroSnoozePreset,
 } from "./macro-helpers";
 
@@ -32,6 +27,10 @@ export interface NamedOption {
 }
 
 export interface MacroActionOptions {
+  catalog?: Pick<
+    import("../../api/team/get-reply-follow-ups").GetReplyFollowUpsResponse,
+    "actionTypes" | "priorities" | "snoozePresets" | "maxActions"
+  >;
   teammates: readonly NamedOption[];
   teams: readonly NamedOption[];
   tags: readonly NamedOption[];
@@ -51,51 +50,6 @@ const ATTRIBUTE_MODES: readonly AttributeValueMode[] = [
   "list",
   "null",
 ];
-
-function SimpleSelect({
-  ariaLabel,
-  value,
-  placeholder,
-  items,
-  onChange,
-}: {
-  ariaLabel: string;
-  value: string;
-  placeholder: string;
-  items: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select
-      items={items}
-      value={value || null}
-      onValueChange={(next) => {
-        if (next) onChange(next);
-      }}
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={ariaLabel}
-        className="min-w-36 flex-1"
-      >
-        <SelectValue placeholder={placeholder}>
-          {(current: string | null) =>
-            items.find((item) => item.value === current)?.label ?? placeholder
-          }
-        </SelectValue>
-      </SelectTrigger>
-      <PortalSelectContent>
-        <SelectGroup>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </PortalSelectContent>
-    </Select>
-  );
-}
 
 function AttributeActionFields({
   action,
@@ -125,11 +79,11 @@ function AttributeActionFields({
         onChange={(e) => onChange({ ...action, key: e.target.value })}
         className="w-36"
       />
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.attributeMode")}
+      <PropertySelect
+        label={t("support-ops.macros.actionFields.attributeMode")}
         value={action.mode}
         placeholder={t("support-ops.common.selectPlaceholder")}
-        items={modeItems}
+        options={modeItems}
         onChange={(mode) =>
           onChange({
             ...action,
@@ -139,11 +93,11 @@ function AttributeActionFields({
         }
       />
       {action.mode === "boolean" ? (
-        <SimpleSelect
-          ariaLabel={t("support-ops.macros.actionFields.attributeValue")}
+        <PropertySelect
+          label={t("support-ops.macros.actionFields.attributeValue")}
           value={action.rawValue || "true"}
           placeholder={t("support-ops.common.selectPlaceholder")}
-          items={boolItems}
+          options={boolItems}
           onChange={(rawValue) => onChange({ ...action, rawValue })}
         />
       ) : null}
@@ -175,63 +129,68 @@ function ActionValueControl({
   const placeholder = t("support-ops.common.selectPlaceholder");
   if (action.type === "assign_agent") {
     return (
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.teammate")}
-        value={action.principalId}
-        placeholder={placeholder}
-        items={options.teammates.map((o) => ({ value: o.id, label: o.label }))}
-        onChange={(principalId) => onChange({ ...action, principalId })}
+      <AssigneePicker
+        value={action.principalId || null}
+        myPrincipalId={null}
+        people={options.teammates.map(({ id, label }) => ({ id, name: label }))}
+        onChange={(principalId) =>
+          onChange({ ...action, principalId: principalId ?? "" })
+        }
       />
     );
   }
   if (action.type === "assign_team") {
     return (
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.team")}
+      <PropertySelect
+        label={t("support-ops.macros.actionFields.team")}
         value={action.teamId}
         placeholder={placeholder}
-        items={options.teams.map((o) => ({ value: o.id, label: o.label }))}
+        options={options.teams.map((o) => ({ value: o.id, label: o.label }))}
         onChange={(teamId) => onChange({ ...action, teamId })}
       />
     );
   }
   if (action.type === "add_tag") {
     return (
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.tag")}
+      <PropertySelect
+        label={t("support-ops.macros.actionFields.tag")}
         value={action.tagId}
         placeholder={placeholder}
-        items={options.tags.map((o) => ({ value: o.id, label: o.label }))}
+        options={options.tags.map((o) => ({ value: o.id, label: o.label }))}
         onChange={(tagId) => onChange({ ...action, tagId })}
       />
     );
   }
   if (action.type === "set_priority") {
     return (
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.priority")}
+      <PropertySelect
+        label={t("support-ops.macros.actionFields.priority")}
         value={action.priority}
         placeholder={placeholder}
-        items={MACRO_PRIORITIES.map((priority) => ({
-          value: priority,
-          label: t(MACRO_PRIORITY_KEYS[priority]),
-        }))}
+        options={(options.catalog?.priorities ?? priorities).map(
+          (priority) => ({
+            value: priority,
+            label: t(priorityKeys[priority]),
+          }),
+        )}
         onChange={(priority) =>
-          onChange({ ...action, priority: priority as MacroPriority })
+          onChange({ ...action, priority: priority as Priority })
         }
       />
     );
   }
   if (action.type === "snooze") {
     return (
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionFields.snoozePreset")}
+      <PropertySelect
+        label={t("support-ops.macros.actionFields.snoozePreset")}
         value={action.preset}
         placeholder={placeholder}
-        items={MACRO_SNOOZE_PRESETS.map((preset) => ({
-          value: preset,
-          label: t(MACRO_SNOOZE_PRESET_KEYS[preset]),
-        }))}
+        options={(options.catalog?.snoozePresets ?? MACRO_SNOOZE_PRESETS).map(
+          (preset) => ({
+            value: preset,
+            label: t(MACRO_SNOOZE_PRESET_KEYS[preset]),
+          }),
+        )}
         onChange={(preset) =>
           onChange({ ...action, preset: preset as MacroSnoozePreset })
         }
@@ -251,17 +210,19 @@ export function MacroActionRow({
   onRemove,
 }: MacroActionRowProps) {
   const { t } = useTranslation("quills");
-  const typeItems = MACRO_ACTION_TYPES.map((type) => ({
-    value: type,
-    label: t(MACRO_ACTION_TYPE_KEYS[type]),
-  }));
+  const typeItems = (options.catalog?.actionTypes ?? MACRO_ACTION_TYPES).map(
+    (type) => ({
+      value: type,
+      label: t(MACRO_ACTION_TYPE_KEYS[type]),
+    }),
+  );
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2.5">
-      <SimpleSelect
-        ariaLabel={t("support-ops.macros.actionsTitle")}
+      <PropertySelect
+        label={t("support-ops.macros.actionsTitle")}
         value={action.type}
         placeholder={t("support-ops.common.selectPlaceholder")}
-        items={typeItems}
+        options={typeItems}
         onChange={(nextType) => {
           const fresh = createDraftAction(nextType as MacroActionType);
           onChange({ ...fresh, id: action.id });

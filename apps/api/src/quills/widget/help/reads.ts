@@ -38,7 +38,7 @@ const localeField = z.string().openapi({
 
 const categories = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/categories",
   operationId: "listQuillsWidgetHelpCategories",
@@ -68,7 +68,7 @@ const categories = defineQuillsRoute({
 
 const articles = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/articles",
   operationId: "listQuillsWidgetHelpArticles",
@@ -137,7 +137,7 @@ const articles = defineQuillsRoute({
 
 const article = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/articles/{ref}",
   operationId: "getQuillsWidgetHelpArticle",

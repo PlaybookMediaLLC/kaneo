@@ -16,6 +16,7 @@ export interface PropertySelectProps {
   options: readonly { value: string; label: string; icon?: ReactNode }[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  placeholder?: string;
   /** A borderless trigger for a panel row; its border shows on hover and focus. */
   ghost?: boolean;
 }
@@ -32,7 +33,7 @@ export function PropertySelect(props: PropertySelectProps) {
   return (
     <Select
       items={[...props.options]}
-      value={props.value}
+      value={selected ? props.value : null}
       disabled={props.disabled}
       onValueChange={(value) => {
         if (value !== null && value !== props.value) props.onChange(value);
@@ -48,7 +49,9 @@ export function PropertySelect(props: PropertySelectProps) {
             "-ms-2 border-transparent bg-transparent shadow-none not-data-disabled:not-focus-visible:not-aria-invalid:not-data-pressed:before:shadow-none dark:not-data-disabled:not-focus-visible:not-aria-invalid:not-data-pressed:before:shadow-none hover:border-input focus-visible:border-ring dark:bg-transparent [&_svg:last-child]:opacity-0 hover:[&_svg:last-child]:opacity-80 focus-visible:[&_svg:last-child]:opacity-80 pointer-coarse:[&_svg:last-child]:opacity-80",
         )}
       >
-        <SelectValue>{selected ? content(selected) : null}</SelectValue>
+        <SelectValue placeholder={props.placeholder}>
+          {selected ? content(selected) : null}
+        </SelectValue>
       </SelectTrigger>
       <PortalSelectContent alignItemWithTrigger={false}>
         <SelectGroup>

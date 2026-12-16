@@ -65,7 +65,7 @@ const feedback = defineQuillsRoute({
 
 const search = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   rateLimit: searchRateLimit,
   method: "post",
   path: "/widget/kb-search",
@@ -112,7 +112,7 @@ const search = defineQuillsRoute({
 
 const searchClick = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   rateLimit: searchRateLimit,
   method: "post",
   path: "/widget/kb-search/{queryId}/click",

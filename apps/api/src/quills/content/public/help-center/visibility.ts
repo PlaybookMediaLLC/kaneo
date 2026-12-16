@@ -161,8 +161,6 @@ export async function openHelpCenter(
   requested: string | undefined,
   options: { fallback?: boolean; anonymous?: boolean } = {},
 ): Promise<Viewer> {
-  if (caller.widgetAuthSupplied && !caller.sessionTokenHash)
-    throw notFound("Help center");
   const [row] = await db
     .select({
       portalConfig: settings.portalConfig,

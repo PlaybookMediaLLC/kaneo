@@ -3163,6 +3163,7 @@
 			"connectEmail": "Connect email",
 			"installWidget": "Install widget",
 			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "保存済みの返信を挿入…",
 			"supportSetup": "Support desk setup",
 			"verifySendingDomain": "Verify sending domain"
 		},

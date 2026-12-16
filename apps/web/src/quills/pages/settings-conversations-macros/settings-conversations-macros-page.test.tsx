@@ -88,6 +88,37 @@ describe("SettingsConversationsMacrosPage", () => {
     expect(view.getByText("No matching macros")).toBeVisible();
   });
 
+  it("shows a delete denial in the confirmation dialog", async () => {
+    replySupportReads();
+    const view = renderPage(SettingsConversationsMacrosPage, meta);
+    fireEvent.click(await view.findByRole("button", { name: resetMacro.name }));
+    fireEvent.click(await view.findByRole("menuitem", { name: "Delete" }));
+    const dialog = within(await view.findByRole("alertdialog"));
+    api.reply({ message: "Forbidden" }, 403);
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    expect(await dialog.findByRole("alert")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+  });
+
+  it("keeps unsaved text after a transient library refetch failure", async () => {
+    replySupportReads();
+    const view = renderPage(SettingsConversationsMacrosPage, meta);
+    await view.findByText(resetMacro.name);
+    fireEvent.click(view.getByRole("button", { name: "New macro" }));
+    fireEvent.change(await view.findByLabelText("Reply text"), {
+      target: { value: "Draft" },
+    });
+    api.fail();
+    await view.queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey.includes("listMacros"),
+    });
+    await waitFor(() => expect(api.calls("listQuillsMacros")).toHaveLength(2));
+    await waitFor(() =>
+      expect(view.getByRole("alert", { hidden: true })).toBeInTheDocument(),
+    );
+    expect(view.getByLabelText("Reply text")).toHaveValue("Draft");
+  });
+
   it("creates a macro through the editor dialog", async () => {
     replySupportReads([]);
     const created = createMacroFixture.ok({
@@ -123,5 +154,77 @@ describe("SettingsConversationsMacrosPage", () => {
     expect(
       view.getByText("You need settings permission to change these settings."),
     ).toBeVisible();
+  });
+
+  it("renames inline with a name-only patch and can cancel without a request", async () => {
+    replySupportReads();
+    const view = renderPage(SettingsConversationsMacrosPage, meta);
+    const rename = await view.findByRole("button", {
+      name: "Rename Password reset",
+    });
+    fireEvent.click(rename);
+    fireEvent.keyDown(view.getByLabelText("Name"), { key: "Escape" });
+    expect(api.calls("updateQuillsMacro")).toHaveLength(0);
+    fireEvent.click(
+      view.getByRole("button", { name: "Rename Password reset" }),
+    );
+    const input = view.getByLabelText("Name");
+    fireEvent.change(input, { target: { value: "  New password  " } });
+    const updated = { ...resetMacro, name: "New password" };
+    api.reply(updated);
+    api.reply(listMacrosFixture.ok({ items: [updated] }));
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await view.findByText("New password")).toBeVisible();
+    expect(await api.calls("updateQuillsMacro")[0]!.json()).toEqual({
+      name: "New password",
+    });
+  });
+
+  it("edits the body and actions in place and surfaces an authoritative denial", async () => {
+    replySupportReads();
+    const view = renderPage(SettingsConversationsMacrosPage, meta);
+    fireEvent.click(await view.findByRole("button", { name: resetMacro.name }));
+    fireEvent.click(await view.findByRole("menuitem", { name: "Edit" }));
+    const editor = within(
+      await view.findByRole("dialog", { name: "Edit macro" }),
+    );
+    fireEvent.change(editor.getByLabelText("Reply text"), {
+      target: { value: "Try again." },
+    });
+    fireEvent.click(editor.getByRole("button", { name: "Remove" }));
+    api.reply({ message: "Forbidden" }, 403);
+    fireEvent.click(editor.getByRole("button", { name: "Save" }));
+    expect(await editor.findByRole("alert")).toBeVisible();
+    expect(editor.getByLabelText("Reply text")).toHaveValue("Try again.");
+    const updated = { ...resetMacro, body: "Try again.", actions: [] };
+    api.reply(updated);
+    api.reply(listMacrosFixture.ok({ items: [updated] }));
+    fireEvent.click(editor.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    expect(await api.calls("updateQuillsMacro")[1]!.json()).toEqual({
+      name: resetMacro.name,
+      body: "Try again.",
+      scope: "support",
+      actions: [],
+    });
+    expect(view.getByText("Try again.")).toBeVisible();
+  });
+
+  it("never offers edit, rename or delete in viewer mode", async () => {
+    replySupportReads();
+    const view = renderPage(SettingsConversationsMacrosPage, meta, {
+      permissions: {
+        manageSettings: false,
+        create: false,
+        delete: false,
+        update: false,
+      },
+    });
+    expect(await view.findByText(resetMacro.name)).toBeVisible();
+    expect(
+      view.queryByRole("button", { name: /Password reset|New macro/ }),
+    ).toBeNull();
+    expect(api.calls("updateQuillsMacro")).toHaveLength(0);
+    expect(api.calls("deleteQuillsMacro")).toHaveLength(0);
   });
 });
