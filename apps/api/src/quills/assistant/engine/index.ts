@@ -45,6 +45,7 @@ const all =
 
 /** Event type → the assistant work that the quills.ai queue runs for it after commit. */
 export const assistantWork: Record<string, Work> = {
+  "assistant.turn_requested": answerCustomer,
   "assistant_run.requested": answerRun,
   // Follow-up FU2: an approved connector action runs once here (connector-calls.ts).
   "assistant_action.approved": runApprovedAction,

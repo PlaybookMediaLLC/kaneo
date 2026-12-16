@@ -1,3 +1,4 @@
+import { isTypeId } from "@kaneo/ids";
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
 import {
   and,
@@ -24,6 +25,10 @@ import {
   helpCenterArticles,
   helpCenterCategories,
 } from "../../../database/quills/schema/kb";
+import { articleLocale } from "./article-locale";
+import { visibleArticle } from "../../content/public/help-center/visibility";
+import { portalPaths } from "../../portal/paths";
+import { publicUpdates } from "./public-updates";
 import { exactDistance, vectorParam } from "./distance";
 
 // Knowledge the assistant reads. The audience is the reader's ceiling: a teammate (copilot) sees
@@ -34,7 +39,7 @@ import { exactDistance, vectorParam } from "./distance";
 
 export type Audience = "team" | "public";
 export type Source = {
-  type: "article" | "snippet" | "document" | "webpage";
+  type: "article" | "snippet" | "document" | "webpage" | "post" | "changelog";
   id: string;
   title: string;
   excerpt: string;
@@ -62,23 +67,25 @@ export async function searchArticles(
   query: string,
   audience: Audience,
   near?: Near | null,
+  sourceIds?: string[],
 ): Promise<Source[]> {
-  const [ws] = await db.select({ slug: settings.slug }).from(settings).limit(1);
+  const [ws] = await db
+    .select({ slug: settings.workspaceId })
+    .from(settings)
+    .limit(1);
   const slug = ws?.slug ?? "";
+  const locale = await articleLocale(db, audience);
+  if (!locale) return [];
   const baseWhere = and(
     isNull(helpCenterArticles.deletedAt),
     // Exclude stale-flagged KB articles from AI grounding by default (#314).
     isNull(helpCenterArticles.staleFlaggedAt),
-    // A future publish time is a scheduled article, not a published one.
-    lte(helpCenterArticles.publishedAt, sql`now()`),
-    isNull(helpCenterCategories.deletedAt),
     audience === "public"
-      ? and(
-          eq(helpCenterCategories.isPublic, true),
-          sql`${helpCenterArticles.segmentIds} = '[]'::jsonb`,
-          sql`${helpCenterCategories.segmentIds} = '[]'::jsonb`,
-        )
-      : undefined,
+      ? visibleArticle([])
+      : and(
+          lte(helpCenterArticles.publishedAt, sql`now()`),
+          isNull(helpCenterCategories.deletedAt),
+        ),
   );
   const articleNear = nearTo(near, {
     embedding: helpCenterArticles.embedding,
@@ -117,7 +124,12 @@ export async function searchArticles(
         .where(
           and(
             baseWhere,
-            or(match, ilike(helpCenterArticles.title, like(query))),
+            sourceIds
+              ? inArray(
+                  helpCenterArticles.id,
+                  sourceIds.filter((id) => isTypeId(id, "article")),
+                )
+              : or(match, ilike(helpCenterArticles.title, like(query))),
           ),
         )
         .orderBy(
@@ -132,7 +144,9 @@ export async function searchArticles(
     id: row.id,
     title: row.title,
     excerpt: row.excerpt,
-    url: slug ? `/portal/${slug}/help/${row.urlId}-${row.slug}` : "",
+    url: slug
+      ? portalPaths.helpCenterArticle(slug, locale, `${row.urlId}-${row.slug}`)
+      : "",
   }));
 }
 
@@ -167,14 +181,26 @@ const nearTo = (
  */
 export const publicSources = async (
   db: Database,
-  knowledge: { helpCenter: boolean; documents: boolean },
+  knowledge: {
+    helpCenter: boolean;
+    documents: boolean;
+    posts?: boolean;
+    changelog?: boolean;
+  },
   query: string,
   near?: Near | null,
+  sourceIds?: string[],
 ): Promise<Source[]> => [
   ...(knowledge.helpCenter
-    ? await searchArticles(db, query, "public", near)
+    ? await searchArticles(db, query, "public", near, sourceIds)
     : []),
-  ...(await searchKnowledge(db, query, "public", knowledge.documents, near)),
+  ...(await searchKnowledge(db, query, "public", knowledge.documents, {
+    near,
+    sourceIds,
+  })),
+  ...(knowledge.posts || knowledge.changelog
+    ? await publicUpdates(db, knowledge, query)
+    : []),
 ];
 
 /** Merges vector and lexical hits (vector first, deduped, capped at LIMIT). */
@@ -216,7 +242,7 @@ export async function searchKnowledge(
   query: string,
   audience: Audience,
   documents: boolean,
-  near?: Near | null,
+  { near, sourceIds }: { near?: Near | null; sourceIds?: string[] } = {},
 ): Promise<Source[]> {
   const snippetNear = nearTo(near, assistantSnippets);
   const snippetBase = and(
@@ -251,7 +277,16 @@ export async function searchKnowledge(
         .where(
           and(
             snippetBase,
-            anyWord(query, assistantSnippets.title, assistantSnippets.content),
+            sourceIds
+              ? inArray(
+                  assistantSnippets.id,
+                  sourceIds.filter((id) => isTypeId(id, "assistant_snippet")),
+                )
+              : anyWord(
+                  query,
+                  assistantSnippets.title,
+                  assistantSnippets.content,
+                ),
           ),
         )
         .orderBy(desc(assistantSnippets.updatedAt))
@@ -288,11 +323,16 @@ export async function searchKnowledge(
         .where(
           and(
             isNull(assistantDocuments.deletedAt),
-            anyWord(
-              query,
-              assistantDocuments.title,
-              assistantDocuments.content,
-            ),
+            sourceIds
+              ? inArray(
+                  assistantDocuments.id,
+                  sourceIds.filter((id) => isTypeId(id, "assistant_document")),
+                )
+              : anyWord(
+                  query,
+                  assistantDocuments.title,
+                  assistantDocuments.content,
+                ),
           ),
         )
         .orderBy(desc(assistantDocuments.createdAt))

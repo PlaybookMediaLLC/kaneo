@@ -7,6 +7,7 @@ import { type EmailAuth, EmailSecuritySection } from "./email-security-section";
 import { ForwardParseWarning } from "./forward-parse-warning";
 import { LinksSection } from "./links-section";
 import { PreviousConversations } from "./previous-conversations";
+import { AssistantActivity } from "./assistant-activity";
 import { SummarySection } from "./summary-section";
 
 export interface ConversationPropertiesProps {
@@ -52,6 +53,12 @@ export function ConversationProperties({
         workspaceId={workspaceId}
         conversation={conversation}
       />
+      {conversation.assistantStatus && (
+        <AssistantActivity
+          workspaceId={workspaceId}
+          conversationId={conversation.id}
+        />
+      )}
       <SummarySection
         workspaceId={workspaceId}
         conversationId={conversation.id}

@@ -57,7 +57,7 @@ export function useDrafts() {
     async submit(
       key: string,
       action: (body: string, options: SubmissionOptions) => Promise<unknown>,
-      onSuccess: () => void,
+      onSuccess: (result: unknown) => void,
     ) {
       const draft = current.current[key] ?? emptyDraft;
       if (draft.pending || (!draft.body.trim() && !draft.files.length)) return;
@@ -70,13 +70,13 @@ export function useDrafts() {
       const token = generation.current;
       update(key, { ...draft, pending: true, error: "", requestId });
       try {
-        await action(draft.body.trim(), {
+        const result = await action(draft.body.trim(), {
           idempotencyKey: requestId,
           ...(draft.files.length ? { attachments: draft.files } : {}),
         });
         if (generation.current === token) {
           update(key, emptyDraft);
-          onSuccess();
+          onSuccess(result);
         }
       } catch {
         if (generation.current === token)

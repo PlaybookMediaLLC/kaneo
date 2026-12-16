@@ -33,11 +33,20 @@ import {
   toItems,
   unreadByTeam,
 } from "./conversation-model";
+import { inAssistantBucket } from "./assistant-buckets";
 import { conversationVisibilitySql } from "./visibility";
 
 // The teammate inbox list: filters, five sorts and a keyset cursor re-read from the database.
 
 export const listFilters = z.object({
+  assistant: z
+    .enum(["all", "pending", "escalated", "resolved"])
+    .optional()
+    .openapi({
+      description:
+        "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+      example: "pending",
+    }),
   status: z.enum(statuses).optional().openapi({
     description:
       "Only conversations with this status. `open`: active; `snoozed`: set aside until a wake time or the customer's reply; `closed`: ended. Omit for every status.",
@@ -196,6 +205,7 @@ function conditions(
   return and(
     realConversation,
     conversationVisibilitySql(actor.principalId),
+    filters.assistant ? inAssistantBucket(db, filters.assistant) : undefined,
     // An archived thread leaves every other view, spam too; only the archived view lists it.
     filters.view === "archived"
       ? isNotNull(conversations.archivedAt)

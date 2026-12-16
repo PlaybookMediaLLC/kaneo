@@ -48,6 +48,7 @@ import {
   type ConversationId,
   type PrincipalId,
 } from "../conversation-model";
+import { assistantStatus } from "../assistant-buckets";
 import { embedsOf, type MessageId } from "../message-model";
 import { reopenLinkedTicketsForConversation } from "../../integrations/work-item-graph";
 import { projectCustomerStatus } from "../office-hours-calc";
@@ -214,6 +215,20 @@ export const customerMessageSchema = z
       description: "Whether the AI assistant wrote the message.",
       example: false,
     }),
+    assistantHandoff: z.boolean().openapi({
+      description:
+        "Whether this is a handoff confirmation rather than a rateable answer.",
+      example: false,
+    }),
+    assistantRating: z.number().nullable().openapi({
+      description:
+        "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+      example: 5,
+    }),
+    assistantResolved: z.boolean().openapi({
+      description: "Whether the visitor marked this answer helpful.",
+      example: false,
+    }),
     /** A feedback request the customer agent proposed; the visitor confirms it once. */
     feedbackCard: z
       .object({
@@ -281,6 +296,10 @@ export const customerConversationSchema = z
       description:
         "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
       example: "open",
+    }),
+    handedOff: z.boolean().optional().openapi({
+      description: "A teammate has taken over this conversation.",
+      example: false,
     }),
     customerStatus: z
       .enum(["received", "in_progress", "awaiting_requester", "resolved"])
@@ -416,8 +435,28 @@ export async function toConversations(
         rows.map((row) => row.id),
       )
     : new Map<string, number>();
+  const handedOff = new Set(
+    rows.length
+      ? (
+          await db
+            .select({ id: conversations.id })
+            .from(conversations)
+            .where(
+              and(
+                inArray(
+                  conversations.id,
+                  rows.map((row) => row.id),
+                ),
+                eq(conversations.visitorPrincipalId, me),
+                sql`${assistantStatus} = 'handed_off'`,
+              ),
+            )
+        ).map((item) => item.id)
+      : [],
+  );
   return rows.map((row) => ({
     id: row.id,
+    handedOff: handedOff.has(row.id),
     status: row.status,
     customerStatus: projectCustomerStatus(row),
     isReadOnly: row.status === "closed",
@@ -489,6 +528,9 @@ export const toMessages = (rows: MessageRow[]) =>
     createdAt: row.createdAt,
     editedAt: row.editedAt,
     fromAssistant: row.metadata?.assistantReply === true,
+    assistantHandoff: row.metadata?.assistantHandoff === true,
+    assistantRating: row.metadata?.assistantRating ?? null,
+    assistantResolved: row.metadata?.assistantResolved === true,
     feedbackCard: row.metadata?.feedbackCard
       ? {
           title: row.metadata.feedbackCard.title,

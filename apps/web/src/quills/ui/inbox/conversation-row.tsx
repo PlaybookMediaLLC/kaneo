@@ -28,6 +28,7 @@ export interface ConversationRowProps {
   badge?: InboxBadge | null;
   /** Concise omni-channel source/channel pill label, such as "Voice" or "WhatsApp". */
   channelLabel?: string | null;
+  assistantLabel?: string;
   unread?: boolean;
   isPrivate?: boolean;
   starred?: boolean;
@@ -102,6 +103,11 @@ export function ConversationRow(props: ConversationRowProps) {
             ) : null}
             {props.preview}
           </span>
+          {props.assistantLabel ? (
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {props.assistantLabel}
+            </span>
+          ) : null}
           {props.assignee ? (
             <span className="flex shrink-0" title={props.assignee.name ?? ""}>
               <PersonAvatar

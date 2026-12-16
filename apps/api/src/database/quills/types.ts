@@ -1337,6 +1337,9 @@ export interface ConversationMessageMetadata {
   quotedHtml?: string;
   /** A customer agent's answer (G-31); the visitor sees it as the assistant's. */
   assistantReply?: boolean;
+  assistantHandoff?: boolean;
+  assistantRating?: 1 | 5;
+  assistantResolved?: boolean;
   /** A feedback request the customer agent proposed; the visitor confirms it once. */
   feedbackCard?: {
     title: string;

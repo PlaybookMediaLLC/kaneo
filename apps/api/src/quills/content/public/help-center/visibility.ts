@@ -175,6 +175,7 @@ export async function openHelpCenter(
       : caller,
   );
   const open =
+    !(surface === "widget" && caller.invalidWidgetSession) &&
     resolveFlags(parseJson(row?.featureFlags ?? null)).helpCenter &&
     access.granted &&
     (surface === "portal"

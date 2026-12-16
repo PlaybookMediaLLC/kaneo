@@ -136,7 +136,10 @@ export function MessageList(props: MessageListProps) {
             day(messages[index - 1]!.createdAt) !== day(message.createdAt) ? (
               <DateSeparator date={message.createdAt} />
             ) : null}
-            {message.senderType === "system" ? (
+            {message.senderType === "system" &&
+            !(
+              message.isInternal && message.systemKind === "assistant_handoff"
+            ) ? (
               <SystemEvent
                 icon={eventIcons[message.systemKind ?? ""]}
                 time={message.createdAt}

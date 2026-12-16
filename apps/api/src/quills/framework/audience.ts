@@ -66,6 +66,8 @@ export type QuillsCaller = {
   account: PortalAccount | null;
   /** Widget only: SHA-256 hash of the validated bearer token; null unless widgetCaller succeeded. */
   sessionTokenHash?: string | null;
+  /** Distinguishes anonymous reads from an invalid credential. Identify can still renew it. */
+  invalidWidgetSession?: boolean;
 };
 
 type PrincipalId = typeof principal.$inferSelect.id;
@@ -334,7 +336,7 @@ export async function resolveCaller(
       caller.principalId = row.principalId;
       caller.customerId = row.customerId;
       caller.sessionTokenHash = credentials.tokenHash;
-    }
+    } else caller.invalidWidgetSession = true;
   }
   const signedIn =
     audience === "portal"

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -282,7 +282,7 @@ describe.skipIf(!url)(
             content:
               "Refunds are processed within 5 business days for eligible subscriptions.",
             principalId: actor.principalId,
-            publishedAt: new Date(),
+            publishedAt: sql`now()`,
           })
           .returning({ id: helpCenterArticles.id });
         const [art2] = await db
@@ -293,8 +293,8 @@ describe.skipIf(!url)(
             title: "Overdue SSO Setup",
             content: "Legacy SAML instructions.",
             principalId: actor.principalId,
-            publishedAt: new Date(),
-            reviewBy: new Date(Date.now() - 86_400_000),
+            publishedAt: sql`now()`,
+            reviewBy: sql`now() - interval '1 day'`,
           })
           .returning({ id: helpCenterArticles.id });
         const [art3] = await db
@@ -305,7 +305,7 @@ describe.skipIf(!url)(
             title: "Broken Export Instructions",
             content: "Old export flow.",
             principalId: actor.principalId,
-            publishedAt: new Date(),
+            publishedAt: sql`now()`,
             helpfulCount: 2,
             notHelpfulCount: 4,
           })
@@ -447,7 +447,7 @@ describe.skipIf(!url)(
               title: "Download Monthly Billing Statements",
               content: "Find your statements in workspace settings.",
               principalId: actor.principalId,
-              publishedAt: new Date(),
+              publishedAt: sql`now()`,
             })
             .returning({ id: helpCenterArticles.id });
           const [draft] = await db

@@ -1,3 +1,10 @@
+import {
+  widgetDispatch,
+  customerMessageEvents,
+} from "../../assistant/engine/widget-turn";
+import { assistantReplyEvent } from "../assistant-handoff";
+import type { QuillsChange } from "../../framework/define-route";
+import { recordAssistantFeedback } from "./assistant-feedback";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { createId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -132,10 +139,17 @@ export function conversationRoutes(audience: Customer) {
   async function loadSent(
     db: Parameters<typeof ownConversation>[0],
     me: PrincipalId,
-    conversationId: ConversationId,
-    messageId: MessageId,
-    replayed: boolean,
+    {
+      conversationId,
+      messageId,
+      claimed,
+    }: {
+      conversationId: ConversationId;
+      messageId: MessageId;
+      claimed: boolean;
+    },
   ) {
+    const replayed = !claimed;
     const conversation = await ownConversation(db, me, conversationId);
     const [row] = await selectCustomerMessages(
       db,
@@ -147,6 +161,9 @@ export function conversationRoutes(audience: Customer) {
       message: toMessages([row])[0]!,
       conversation: (await toConversations(db, me, [conversation]))[0]!,
       replayed,
+      dispatch: claimed
+        ? await widgetDispatch(db, conversation, messageId)
+        : undefined,
     };
   }
 
@@ -473,13 +490,14 @@ export function conversationRoutes(audience: Customer) {
         403: "Anti-spam challenge required (`CHALLENGE_REQUIRED`) or invalid (`CHALLENGE_INVALID`), host origin not allowed, or visitor or IP address blocked",
       }),
     },
-    event: (_input, result) =>
-      !result.replayed && {
-        type: "conversation.created",
-        entityType: "conversation",
-        entityId: result.conversation.id,
-        payload: { messageId: result.message.id },
-      },
+    event: (_input, result, raw) =>
+      !result.replayed &&
+      customerMessageEvents(
+        raw,
+        result.message.id,
+        result.conversation.id,
+        true,
+      ),
     handler: async ({ db, workspaceId, caller, body, request }) => {
       await requireSurface(db, audience, caller, "messenger");
       const me = caller.principalId!;
@@ -564,13 +582,7 @@ export function conversationRoutes(audience: Customer) {
           CUSTOMER_SOURCES,
         );
       }
-      return loadSent(
-        db,
-        me,
-        receipt.conversationId,
-        receipt.messageId,
-        !receipt.claimed,
-      );
+      return loadSent(db, me, receipt);
     },
   });
 
@@ -601,13 +613,9 @@ export function conversationRoutes(audience: Customer) {
       404: `${ownMissing}, or an attachment isn't one of the caller's unattached uploads`,
       409: keyConflict,
     },
-    event: (_input, result) =>
-      !result.replayed && {
-        type: "message.created",
-        entityType: "conversation_message",
-        entityId: result.message.id,
-        payload: { conversationId: result.conversation.id },
-      },
+    event: (_input, result, raw) =>
+      !result.replayed &&
+      customerMessageEvents(raw, result.message.id, result.conversation.id),
     handler: async ({ db, caller, params, body }) => {
       await requireSurface(db, audience, caller, "messenger");
       const me = caller.principalId!;
@@ -713,13 +721,7 @@ export function conversationRoutes(audience: Customer) {
           CUSTOMER_SOURCES,
         );
       }
-      return loadSent(
-        db,
-        me,
-        receipt.conversationId,
-        receipt.messageId,
-        !receipt.claimed,
-      );
+      return loadSent(db, me, receipt);
     },
   });
 
@@ -1100,17 +1102,37 @@ export function conversationRoutes(audience: Customer) {
       "submitQuillsResolutionFeedback",
     ),
     summary: `Confirm whether the assistant resolved a conversation of ${who}`,
-    description: `Records whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. \`resolved: true\` marks it \`resolved_confirmed\`. \`resolved: false\` marks it \`handed_off\`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an \`assistant.resolution_feedback_recorded\` event. ${limited(30)} ${writeAccess}`,
+    description: `Rate the latest AI answer with a message ID and rating, or record whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. \`resolved: true\` marks it \`resolved_confirmed\`. \`resolved: false\` marks it \`handed_off\`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an \`assistant.resolution_feedback_recorded\` event. ${limited(30)} ${writeAccess}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     params: conversationParams,
-    body: z.object({
-      resolved: z.boolean().openapi({
-        description:
-          "Whether the assistant's answer solved the caller's problem. False asks for a teammate.",
-        example: true,
-      }),
-    }),
+    body: z
+      .object({
+        messageId: flexibleToTypeIdSchema("conversation_msg")
+          .optional()
+          .openapi({
+            description: "Target the latest answer. Required for ratings.",
+            example: "conversation_msg_01m8rxv9wze05sk3mrfwrkfn67",
+          }),
+        rating: z
+          .union([z.literal(1), z.literal(5)])
+          .optional()
+          .openapi({
+            description:
+              "Thumbs down (1) or thumbs up (5). Leaves resolution unchanged when sent alone.",
+            example: 5,
+          }),
+        resolved: z.boolean().optional().openapi({
+          description:
+            "Whether the assistant's answer solved the caller's problem. False asks for a teammate.",
+          example: true,
+        }),
+      })
+      .refine(
+        (body) =>
+          (body.resolved !== undefined || body.rating !== undefined) &&
+          (body.rating === undefined || !!body.messageId),
+      ),
     response: z.object({
       involvementId: z.string().openapi({
         description: "ID of the assistant involvement that was updated.",
@@ -1126,20 +1148,37 @@ export function conversationRoutes(audience: Customer) {
         ])
         .openapi({
           description:
-            "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. Other values (`active`, `resolved_assumed`, `abandoned`) aren't returned by this route.",
+            "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. A rating alone preserves the current status.",
           example: "resolved_confirmed",
         }),
     }),
     responseDescription: "Updated assistant involvement status",
     errors: {
+      409: "The conversation is no longer waiting for feedback on this answer",
       404: `Conversation not found or not the caller's, the assistant hasn't been involved in it, or ${off}`,
     },
-    event: (_input, result) => ({
-      type: "assistant.resolution_feedback_recorded",
-      entityType: "assistant_involvement",
-      entityId: result.involvementId,
-      payload: { status: result.status },
-    }),
+    event: ({ params }, result, raw) => {
+      const { replyId } = raw as { replyId?: string };
+      const changes: QuillsChange[] = [
+        {
+          type: "assistant.resolution_feedback_recorded",
+          entityType: "assistant_involvement",
+          entityId: result.involvementId,
+          payload: {
+            status: result.status,
+            conversationId: params.conversationId,
+          },
+        },
+      ];
+      if (replyId)
+        changes.push(assistantReplyEvent(params.conversationId, replyId), {
+          type: "conversation.handed_off",
+          entityType: "conversation",
+          entityId: params.conversationId,
+          payload: { reason: "explicit_request" },
+        });
+      return changes;
+    },
     handler: async ({ db, caller, params, body }) => {
       await requireSurface(db, audience, caller, "messenger");
       const conversation = await ownConversation(
@@ -1148,52 +1187,7 @@ export function conversationRoutes(audience: Customer) {
         params.conversationId,
         true,
       );
-      const [latest] = await db
-        .select({
-          id: assistantInvolvements.id,
-          status: assistantInvolvements.status,
-          endedAt: assistantInvolvements.endedAt,
-        })
-        .from(assistantInvolvements)
-        .where(eq(assistantInvolvements.conversationId, conversation.id))
-        .orderBy(desc(assistantInvolvements.createdAt))
-        .limit(1)
-        .for("update");
-      if (!latest) throw notFound("Assistant involvement");
-      const now = new Date();
-      if (body.resolved) {
-        await db
-          .update(assistantInvolvements)
-          .set({
-            status: "resolved_confirmed",
-            endedAt: latest.endedAt ?? now,
-          })
-          .where(eq(assistantInvolvements.id, latest.id));
-        return {
-          involvementId: latest.id,
-          status: "resolved_confirmed" as const,
-        };
-      }
-      await db
-        .update(assistantInvolvements)
-        .set({
-          status: "handed_off",
-          handoffReason: "explicit_request",
-          endedAt: latest.endedAt ?? now,
-          reopenedAfterResolutionAt: now,
-        })
-        .where(eq(assistantInvolvements.id, latest.id));
-      if (conversation.endReason !== "spam") {
-        await db
-          .update(conversations)
-          .set({
-            status: "open",
-            waitingSince: sql`coalesce(${conversations.waitingSince}, now())`,
-            updatedAt: now,
-          })
-          .where(eq(conversations.id, conversation.id));
-      }
-      return { involvementId: latest.id, status: "handed_off" as const };
+      return recordAssistantFeedback(db, conversation, body);
     },
   });
 

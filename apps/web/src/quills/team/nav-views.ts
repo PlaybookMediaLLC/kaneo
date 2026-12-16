@@ -56,6 +56,7 @@ export const conversationViews: readonly TeamView[] = [
   {
     id: "all",
     path: "/conversations/all",
+    exact: true,
     labelKey: "team-conversations.views.all",
     icon: MessagesSquare,
     module: "supportInbox",

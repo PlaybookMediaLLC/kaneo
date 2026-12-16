@@ -5,6 +5,7 @@
 const CONVERSATION_ENTITIES = new Set([
   "conversation",
   "conversation_message",
+  "assistant_involvement",
   "conversation_view",
   "conversation_tag",
   "conversation_attribute",

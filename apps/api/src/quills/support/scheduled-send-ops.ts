@@ -1,3 +1,4 @@
+import { stopCustomerAgent } from "./assistant-involvement";
 // Route-module helper: framework/boundaries.test.ts checks its imports via ../framework/define-route.
 import { createId, type TypeId } from "@kaneo/ids";
 import { and, eq, sql } from "drizzle-orm";
@@ -178,6 +179,7 @@ export async function releaseScheduledMessage(
         updatedAt: now,
       })
       .where(eq(conversations.id, conversation.id));
+    await stopCustomerAgent(db, conversation.id);
   }
 
   if (targetTicketId) {

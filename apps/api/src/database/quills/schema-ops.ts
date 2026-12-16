@@ -523,6 +523,11 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS audit_log_workspace_occurred_idx ON quills.audit_log (workspace_id, occurred_at DESC, id)",
   },
   {
+    name: "assistant_involvements_pending_message_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS assistant_involvements_pending_message_idx ON quills.assistant_involvements (workspace_id, pending_message_id) WHERE pending_message_id IS NOT NULL",
+  },
+  {
     name: "job_queue_workspace_running_lease_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS job_queue_workspace_running_lease_idx ON quills.job_queue (workspace_id, queue, locked_until) WHERE status = 'running'",

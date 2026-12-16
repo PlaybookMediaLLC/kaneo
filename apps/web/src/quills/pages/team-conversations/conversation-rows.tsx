@@ -42,6 +42,11 @@ export function ConversationRows(props: ConversationRowsProps) {
               href={conversationHref(props.workspaceId, item.id, props.context)}
               onOpen={() => props.onOpen(item.id)}
               selected={item.id === props.activeId}
+              assistantLabel={
+                item.assistantStatus
+                  ? t("team-conversations.agent.badge")
+                  : undefined
+              }
               isPrivate={item.visibility === "private"}
               starred={item.isStarred}
               channelLabel={channelBadgeLabel(item.channel, item.source, t)}

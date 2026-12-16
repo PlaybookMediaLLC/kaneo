@@ -96,7 +96,9 @@ export const assigneeInput = z
     example: "principal_01m8rxv9wze05sk3n53hn2z16n",
   });
 
+import { assistantStatus } from "./assistant-buckets";
 const columns = {
+  assistantStatus,
   id: conversations.id,
   status: conversations.status,
   priority: conversations.priority,

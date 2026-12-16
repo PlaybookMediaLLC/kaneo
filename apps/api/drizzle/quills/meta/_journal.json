@@ -533,6 +533,20 @@
 			"when": 1797192633079,
 			"tag": "0075_preserve_existing_support_module_flags",
 			"breakpoints": true
+		},
+		{
+			"idx": 76,
+			"version": "7",
+			"when": 1797456684305,
+			"tag": "0076_widget_agent_turns",
+			"breakpoints": true
+		},
+		{
+			"idx": 77,
+			"version": "7",
+			"when": 1797458291660,
+			"tag": "0077_widget_pending_reference",
+			"breakpoints": true
 		}
 	]
 }

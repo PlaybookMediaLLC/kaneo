@@ -20,7 +20,11 @@ import {
   PortalRuntimeProvider,
   type PortalRuntimeValue,
 } from "../portal/runtime";
-import { TeamRuntimeProvider, type TeamPermissions } from "../team/runtime";
+import {
+  TeamRuntimeProvider,
+  type TeamPermissions,
+  type TeamRuntimeValue,
+} from "../team/runtime";
 import { i18n } from "../ui/upstream";
 
 afterEach(() => cleanup());
@@ -45,6 +49,19 @@ export function createQuillsTestQueryClient() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
+
+export const testTeam: TeamRuntimeValue = {
+  workspaceId: "workspace_test_1",
+  viewer: { kind: "user", id: "user_test_1" },
+  permissions: {
+    read: true,
+    create: true,
+    update: true,
+    delete: true,
+    manageSettings: true,
+    viewRevenue: true,
+  },
+};
 
 export function renderComponent(element: ReactElement) {
   const client = createQuillsTestQueryClient();
@@ -92,12 +109,11 @@ export function renderPage(
   meta: PageMeta,
   options: RenderPageOptions = {},
 ) {
-  const workspaceId = options.workspaceId ?? "workspace_test_1";
+  const workspaceId = options.workspaceId ?? testTeam.workspaceId;
   const teammate = meta.audience === "teammate";
   // A teammate page always runs inside the signed-in app shell.
   const viewer: Viewer =
-    options.viewer ??
-    (teammate ? { kind: "user", id: "user_test_1" } : { kind: "anonymous" });
+    options.viewer ?? (teammate ? testTeam.viewer : { kind: "anonymous" });
   const runtime: PortalRuntimeValue = {
     config: {
       name: "Test workspace",
@@ -179,12 +195,7 @@ export function renderPage(
                   workspaceId,
                   viewer,
                   permissions: {
-                    read: true,
-                    create: true,
-                    update: true,
-                    delete: true,
-                    manageSettings: true,
-                    viewRevenue: true,
+                    ...testTeam.permissions,
                     ...options.permissions,
                   },
                 }}
