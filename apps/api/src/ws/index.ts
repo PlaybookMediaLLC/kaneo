@@ -1,15 +1,14 @@
-import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
+import { deliverInOrder } from "./deliver-in-order";
 import { syncWorkspaceAccess } from "./workspace-access";
 import { workspaceRevocationIsCurrent } from "./workspace-revocation-is-current";
 import { createRevocationDelivery } from "./revocation-delivery";
 import { listWorkspaceRecipientIds } from "./list-workspace-recipient-ids";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { WSContext } from "hono/ws";
 import db from "../database";
 import {
   apikeyTable,
-  projectTable,
   sessionTable,
   taskShareTable,
   userTable,
@@ -18,12 +17,8 @@ import {
 import { subscribeToEvent } from "../events";
 import { trackEventWork } from "../events/pending";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
-import { filterUsersWithProjectAccess } from "../project-access/filter-users-with-project-access";
 import { listWorkspaceProjectIds } from "../project-access/list-workspace-project-ids";
-import {
-  hasInstanceAdminRole,
-  instanceAdminRoleSql,
-} from "../utils/instance-admin-role";
+import { hasInstanceAdminRole } from "../utils/instance-admin-role";
 import { isRedisConfigured } from "../redis";
 import {
   getRelationSourceProject,
@@ -38,22 +33,17 @@ import type {
 } from "./broadcast-adapter";
 import { InMemoryBroadcastAdapter } from "./in-memory-broadcast-adapter";
 import { RedisBroadcastAdapter } from "./redis-broadcast-adapter";
-import { getProjectReadAccess } from "./project-read-access";
+import {
+  readBroadcastAccess,
+  broadcastRevocationReason,
+  type ProjectConnection,
+} from "./broadcast-access";
 
 const INSTANCE_ID = randomUUID();
 let revocationDelivery: ReturnType<typeof createRevocationDelivery> | undefined;
 let receivedRevocations:
   | ReturnType<typeof createRevocationDelivery>
   | undefined;
-
-type ProjectConnection = {
-  ws: WSContext;
-  userId: string;
-  initiatorId: string;
-  workspaceId: string;
-  sessionId: string | null;
-  apiKeyId?: string;
-};
 
 type UserConnection = {
   ws: WSContext;
@@ -403,11 +393,19 @@ export async function shutdownWebSocketAdapter() {
   const currentAdapter = adapter;
   if (currentAdapter) {
     await Promise.allSettled(
-      pendingQueues.flatMap(([projectId, queue]) =>
-        [...queue.values()].map(({ message, excludeInitiatorId }) =>
-          currentAdapter.publish({ projectId, message, excludeInitiatorId }),
-        ),
-      ),
+      pendingQueues.flatMap(([projectId, queue]) => {
+        // Match the timed flush. Independent access checks can finish out of
+        // order and deliver an older reorder after a newer one.
+        const authorizationBatch = randomUUID();
+        return [...queue.values()].map(({ message, excludeInitiatorId }) =>
+          currentAdapter.publish({
+            projectId,
+            message,
+            excludeInitiatorId,
+            authorizationBatch,
+          }),
+        );
+      }),
     );
   }
 
@@ -732,125 +730,80 @@ export async function revokeWorkspaceConnections(
   );
 }
 
-const workspaceLookups = new Map<
-  string,
-  Promise<{ workspaceId: string | null; archived: boolean }>
+// Only identical recipients in the same flush may share access. A move,
+// reconnect or new flush must also perform a fresh workspace lookup.
+const accessChecks = new WeakMap<
+  Set<ProjectConnection>,
+  Map<string, ReturnType<typeof readBroadcastAccess>>
 >();
-function currentProjectWorkspace(projectId: string) {
-  let pending = workspaceLookups.get(projectId);
-  if (!pending) {
-    pending = db
-      .select({
-        workspaceId: projectTable.workspaceId,
-        archived: sql<boolean>`not ${workspaceIsActive(projectTable.workspaceId)}`,
-      })
-      .from(projectTable)
-      .where(eq(projectTable.id, projectId))
-      .limit(1)
-      .then(([project]) => ({
-        workspaceId: project?.workspaceId ?? null,
-        archived: !!project?.archived,
-      }))
-      .finally(() => workspaceLookups.delete(projectId));
-    workspaceLookups.set(projectId, pending);
+
+function currentBroadcastAccess(
+  projectId: string,
+  connections: Set<ProjectConnection>,
+  recipients: ProjectConnection[],
+  batch: string,
+) {
+  let checks = accessChecks.get(connections);
+  if (!checks) {
+    checks = new Map();
+    accessChecks.set(connections, checks);
   }
+  const existing = checks.get(batch);
+  if (existing) return existing;
+  // A stalled lookup must not pin subsequent updates. Reconnect only the
+  // affected sockets so they fetch a fresh board instead of skipping a delta.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      for (const conn of recipients) {
+        if (!projectConnections.get(projectId)?.has(conn)) continue;
+        removeConnection(projectId, conn);
+        try {
+          conn.ws.close(1011, "Broadcast access check timed out");
+        } catch {
+          /* Already closed. */
+        }
+      }
+      resolve(null);
+    }, 5_000);
+    timer.unref?.();
+  });
+  const pending = Promise.race([
+    readBroadcastAccess(projectId, recipients),
+    deadline,
+  ]).finally(() => {
+    clearTimeout(timer);
+    checks.delete(batch);
+  });
+  checks.set(batch, pending);
   return pending;
 }
 
-const authorizationLookups = new Map<
-  string,
-  Promise<{
-    workspaceId: string | null;
-    archived: boolean;
-    members: Set<string>;
-    restricted: Set<string>;
-    readers: Set<string>;
-    apiKeys: Map<string, string>;
-  } | null>
->();
-function currentBroadcastAccess(
+function allowedRecipients(
   projectId: string,
-  recipients: Array<{ userId: string; apiKeyId?: string }>,
-  authorizationBatch: string,
+  recipients: ProjectConnection[],
+  access: Awaited<ReturnType<typeof readBroadcastAccess>>,
+  excludeInitiatorId?: string,
 ) {
-  const userIds = [...new Set(recipients.map((conn) => conn.userId))].sort();
-  const apiKeyIds = [
-    ...new Set(
-      recipients.flatMap((conn) => (conn.apiKeyId ? [conn.apiKeyId] : [])),
-    ),
-  ].sort();
-  const key = JSON.stringify([
-    projectId,
-    authorizationBatch,
-    userIds,
-    apiKeyIds,
-  ]);
-  let pending = authorizationLookups.get(key);
-  if (!pending) {
-    pending = (async () => {
-      let workspaceId: string | null;
-      let archived: boolean;
+  if (!access) return [];
+  const allowed: ProjectConnection[] = [];
+  for (const conn of recipients) {
+    // A move may have closed these connections while the lookup was in flight.
+    if (!projectConnections.get(projectId)?.has(conn)) continue;
+    const revoked = broadcastRevocationReason(conn, access);
+    if (revoked) {
+      removeConnection(projectId, conn);
       try {
-        ({ workspaceId, archived } = await currentProjectWorkspace(projectId));
-      } catch (error) {
-        console.error("Failed to validate project broadcast access:", error);
-        return null;
+        conn.ws.close(1008, revoked);
+      } catch {
+        /* Already closed. */
       }
-      let members = new Set<string>();
-      let restricted = new Set<string>();
-      let readers = new Set<string>();
-      let apiKeys = new Map<string, string>();
-      // An archived workspace has no readers: leaving `members` empty closes
-      // any socket a missed revocation left open.
-      if (workspaceId && !archived) {
-        try {
-          const [rows, permitted] = await Promise.all([
-            db
-              .select({
-                userId: workspaceUserTable.userId,
-                role: workspaceUserTable.role,
-              })
-              .from(workspaceUserTable)
-              .where(
-                and(
-                  eq(workspaceUserTable.workspaceId, workspaceId),
-                  inArray(workspaceUserTable.userId, userIds),
-                ),
-              ),
-            filterUsersWithProjectAccess(userIds, projectId),
-          ]);
-          members = new Set(rows.map((row) => row.userId));
-          restricted = new Set(
-            userIds.filter((userId) => !permitted.has(userId)),
-          );
-          ({ readers, apiKeys } = await getProjectReadAccess(
-            workspaceId,
-            recipients,
-            rows,
-          ));
-          const nonmembers = userIds.filter((userId) => !members.has(userId));
-          if (nonmembers.length > 0) {
-            const admins = await db
-              .select({ userId: userTable.id, role: userTable.role })
-              .from(userTable)
-              .where(
-                and(
-                  inArray(userTable.id, nonmembers),
-                  instanceAdminRoleSql(userTable.role),
-                ),
-              );
-            for (const admin of admins) members.add(admin.userId);
-          }
-        } catch (error) {
-          console.error("Failed to validate broadcast membership:", error);
-          return null;
-        }
-      }
-      return { workspaceId, archived, members, restricted, readers, apiKeys };
-    })().finally(() => authorizationLookups.delete(key));
-    authorizationLookups.set(key, pending);
+      continue;
+    }
+    if (!excludeInitiatorId || conn.initiatorId !== excludeInitiatorId)
+      allowed.push(conn);
   }
-  return pending;
+  return allowed;
 }
 
 async function deliverToLocalConnections(
@@ -866,47 +819,28 @@ async function deliverToLocalConnections(
   const connections = projectConnections.get(projectId);
   if (!connections) return;
   const recipients = [...connections];
-  const access = await currentBroadcastAccess(
+  const ready = currentBroadcastAccess(
     projectId,
+    connections,
     recipients,
     authorizationBatch,
+  ).then((access) =>
+    allowedRecipients(projectId, recipients, access, excludeInitiatorId),
   );
-  if (!access) return;
-  const { workspaceId, archived, members, restricted, readers, apiKeys } =
-    access;
-  const payload = JSON.stringify(message);
-  for (const conn of recipients) {
-    // A move may have closed these connections while the lookup was in flight.
-    if (!projectConnections.get(projectId)?.has(conn)) continue;
-    const revoked =
-      conn.workspaceId !== workspaceId
-        ? "Project workspace changed"
-        : archived
-          ? "Workspace archived"
-          : !members.has(conn.userId)
-            ? "Workspace access revoked"
-            : restricted.has(conn.userId)
-              ? "Project access revoked"
-              : !readers.has(conn.userId) ||
-                  (conn.apiKeyId && apiKeys.get(conn.apiKeyId) !== conn.userId)
-                ? "Read permission revoked"
-                : null;
-    if (revoked) {
-      removeConnection(projectId, conn);
+
+  return deliverInOrder(connections, ready, (allowed) => {
+    if (!allowed.length) return;
+    const payload = JSON.stringify(message);
+    for (const conn of allowed) {
+      // Membership or the whole project may have changed while waiting.
+      if (!projectConnections.get(projectId)?.has(conn)) continue;
       try {
-        conn.ws.close(1008, revoked);
+        conn.ws.send(payload);
       } catch {
-        /* Already closed. */
+        removeConnection(projectId, conn);
       }
-      continue;
     }
-    if (excludeInitiatorId && conn.initiatorId === excludeInitiatorId) continue;
-    try {
-      conn.ws.send(payload);
-    } catch {
-      removeConnection(projectId, conn);
-    }
-  }
+  });
 }
 
 export function addConnection(
@@ -918,8 +852,10 @@ export function addConnection(
   apiKeyId?: string,
   sessionId: string | null = null,
 ) {
-  if (!projectConnections.has(projectId)) {
-    projectConnections.set(projectId, new Set());
+  let connections = projectConnections.get(projectId);
+  if (!connections) {
+    connections = new Set();
+    projectConnections.set(projectId, connections);
   }
   const conn: ProjectConnection = {
     ws,
@@ -929,14 +865,15 @@ export function addConnection(
     sessionId,
     ...(apiKeyId ? { apiKeyId } : {}),
   };
-  projectConnections.get(projectId)?.add(conn);
+  accessChecks.delete(connections);
+  connections.add(conn);
   return conn;
 }
 
 export function removeConnection(projectId: string, conn: ProjectConnection) {
   const connections = projectConnections.get(projectId);
-  if (connections) {
-    connections.delete(conn);
+  if (connections?.delete(conn)) {
+    accessChecks.delete(connections);
     if (connections.size === 0) {
       projectConnections.delete(projectId);
     }

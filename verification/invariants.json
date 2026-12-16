@@ -386,6 +386,20 @@
 			],
 			"specifications": ["verification/formal/label-pending-deletion.tla"],
 			"adrs": ["ADR-007", "ADR-008"]
+		},
+		{
+			"id": "INV-19",
+			"title": "Bulk task status changes and their history commit together",
+			"description": "A bulk status change records exactly one activity per changed task in the same transaction. A rejected batch leaves no status activity.",
+			"severity": "medium",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
+			"positiveTests": ["tests/api-integration/bulk-backlog.test.ts"],
+			"negativeTests": [
+				"tests/api-integration/bulk-task-atomic-status.test.ts"
+			],
+			"specifications": [],
+			"adrs": ["ADR-001", "ADR-003", "ADR-006"]
 		}
 	]
 }
