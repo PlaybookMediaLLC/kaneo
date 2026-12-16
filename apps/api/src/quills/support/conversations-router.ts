@@ -3,6 +3,7 @@ import attributes from "./conversation-attributes";
 import bulk from "./conversation-bulk";
 import handoff from "./conversation-handoff";
 import messages from "./conversation-messages";
+import followUps from "./reply-follow-ups";
 import participants from "./conversation-participants";
 import posts from "./conversation-posts";
 import state from "./conversation-state";
@@ -21,6 +22,7 @@ import threadPresence from "./thread-presence";
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   // Static paths first, so /conversations/bulk and /conversations/merge never read as a conversation ID.
   .route("/", bulk)
+  .route("/", followUps)
   .route("/", conversationMergeRouter)
   .route("/", conversations)
   .route("/", handoff)

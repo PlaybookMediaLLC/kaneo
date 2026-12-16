@@ -27,6 +27,10 @@ export interface NamedOption {
 }
 
 export interface MacroActionOptions {
+  catalog?: Pick<
+    import("../../api/team/get-reply-follow-ups").GetReplyFollowUpsResponse,
+    "actionTypes" | "priorities" | "snoozePresets" | "maxActions"
+  >;
   teammates: readonly NamedOption[];
   teams: readonly NamedOption[];
   tags: readonly NamedOption[];
@@ -163,10 +167,12 @@ function ActionValueControl({
         label={t("support-ops.macros.actionFields.priority")}
         value={action.priority}
         placeholder={placeholder}
-        options={priorities.map((priority) => ({
-          value: priority,
-          label: t(priorityKeys[priority]),
-        }))}
+        options={(options.catalog?.priorities ?? priorities).map(
+          (priority) => ({
+            value: priority,
+            label: t(priorityKeys[priority]),
+          }),
+        )}
         onChange={(priority) =>
           onChange({ ...action, priority: priority as Priority })
         }
@@ -179,10 +185,12 @@ function ActionValueControl({
         label={t("support-ops.macros.actionFields.snoozePreset")}
         value={action.preset}
         placeholder={placeholder}
-        options={MACRO_SNOOZE_PRESETS.map((preset) => ({
-          value: preset,
-          label: t(MACRO_SNOOZE_PRESET_KEYS[preset]),
-        }))}
+        options={(options.catalog?.snoozePresets ?? MACRO_SNOOZE_PRESETS).map(
+          (preset) => ({
+            value: preset,
+            label: t(MACRO_SNOOZE_PRESET_KEYS[preset]),
+          }),
+        )}
         onChange={(preset) =>
           onChange({ ...action, preset: preset as MacroSnoozePreset })
         }
@@ -202,10 +210,12 @@ export function MacroActionRow({
   onRemove,
 }: MacroActionRowProps) {
   const { t } = useTranslation("quills");
-  const typeItems = MACRO_ACTION_TYPES.map((type) => ({
-    value: type,
-    label: t(MACRO_ACTION_TYPE_KEYS[type]),
-  }));
+  const typeItems = (options.catalog?.actionTypes ?? MACRO_ACTION_TYPES).map(
+    (type) => ({
+      value: type,
+      label: t(MACRO_ACTION_TYPE_KEYS[type]),
+    }),
+  );
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2.5">
       <PropertySelect

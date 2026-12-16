@@ -34,6 +34,7 @@ import { isLimitedCollaboratorMemberRole } from "../../utils/task-share-access";
 import { workspaceAccess } from "../../utils/workspace-access-middleware";
 import {
   recordQuillsChange,
+  recordQuillsChanges,
   type ChangeRequestContext,
   type changeSchema,
 } from "../events";
@@ -1408,13 +1409,13 @@ export function buildQuillsRoute<
             : false;
       const changes = [change || []].flat();
       // Every change that an app request records names the app.
-      for (const one of changes)
-        await recordQuillsChange(
-          db,
-          actor,
-          appId ? { ...one, payload: { ...one.payload, appId } } : one,
-          reqCtx,
-        );
+      const attributed = appId
+        ? changes.map((one) => ({ ...one, payload: { ...one.payload, appId } }))
+        : changes;
+      if (attributed.length === 1)
+        await recordQuillsChange(db, actor, attributed[0]!, reqCtx);
+      else if (attributed.length)
+        await recordQuillsChanges(db, actor, attributed, reqCtx);
       if (changes.length) teammateRecordedEvents = true;
       return result;
     }).catch(async (error) => {

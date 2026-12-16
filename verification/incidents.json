@@ -362,6 +362,23 @@
 			"goldenPaths": ["GP-11-quills-feedback-support-links"],
 			"invariants": ["INV-02"],
 			"systemicPrevention": "Key the team runtime by both workspace and viewer so changing either remounts local editors alongside query eviction."
+		},
+		{
+			"id": "INC-022",
+			"title": "Scheduled reply recall disclosed content after private conversation access was lost",
+			"discoveredIn": "inbox-reply-follow-ups",
+			"severity": "high",
+			"rootCause": "Recall checked sender identity or management rights without checking current reply access to the private conversation. Early release also lacked a reply access check.",
+			"fixFiles": [
+				"apps/api/src/quills/support/scheduled-send-ops.ts",
+				"apps/api/src/quills/support/conversation-messages.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/support/reply-follow-ups.test.ts"
+			],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-02", "INV-09"],
+			"systemicPrevention": "Recall and early release both check the locked message's persisted conversation and current reply grant before returning a payload or changing delivery state."
 		}
 	]
 }

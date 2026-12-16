@@ -21,6 +21,8 @@ export const meta = {
     "assignQuillsConversation",
     "getQuillsConversationTyping",
     "replyQuillsConversation",
+    "getQuillsReplyFollowUps",
+    "updateQuillsReplyFollowUps",
     "listQuillsMacros",
     "applyQuillsMacro",
     "createQuillsMacro",

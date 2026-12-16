@@ -7,6 +7,7 @@ import { useTeamRuntime } from "../../team/runtime";
 import { toast } from "../../ui/upstream";
 
 export interface UseEmailComposerDraftArgs {
+  isEmailChannel?: boolean;
   workspaceId: string;
   conversationId: string;
   mailboxId?: string | null;
@@ -229,5 +230,12 @@ export function useEmailComposerDraft(args: UseEmailComposerDraftArgs) {
     errorText: t("team-conversations.problem.failed"),
     ...rec,
   });
-  return { ...rec, discard, discarding: del.isPending, hasMailbox };
+  const recipients = args.isEmailChannel
+    ? {
+        to: rec.to.length ? rec.to : undefined,
+        cc: rec.cc.length ? rec.cc : undefined,
+        bcc: rec.bcc.length ? rec.bcc : undefined,
+      }
+    : undefined;
+  return { ...rec, recipients, discard, discarding: del.isPending, hasMailbox };
 }

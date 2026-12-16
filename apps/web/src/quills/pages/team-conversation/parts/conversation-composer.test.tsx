@@ -1,3 +1,4 @@
+import { getReplyFollowUpsFixture } from "../../../api/team/get-reply-follow-ups.fixture";
 import { act, fireEvent } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -53,7 +54,9 @@ const composer = (
 
 describe("ConversationComposer", () => {
   it("inserts a picked emoji at the caret", async () => {
-    mockApi().reply(sendConversationTypingFixture.ok());
+    const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
+    api.reply(sendConversationTypingFixture.ok());
     const view = render(composer);
     fill("Reply to Grace…", "Thanks!");
     const box = view.getByLabelText("Reply to Grace…") as HTMLTextAreaElement;
@@ -65,6 +68,7 @@ describe("ConversationComposer", () => {
 
   it("uploads the chosen files and sends them with the reply", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     api.reply(sendConversationTypingFixture.ok());
     api.reply(
       createUploadFixture.ok({
@@ -84,6 +88,11 @@ describe("ConversationComposer", () => {
     });
     expect(view.getByText("invoice.pdf")).toBeInTheDocument();
     fill("Reply to Grace…", "Here it is");
+    await vi.waitFor(() =>
+      expect(
+        view.getByRole("button", { name: "Send to customer" }),
+      ).toBeEnabled(),
+    );
     press("Send to customer");
     await vi.waitFor(() =>
       expect(api.calls("replyQuillsConversation")).toHaveLength(1),
@@ -96,6 +105,7 @@ describe("ConversationComposer", () => {
     });
     expect(await api.calls("replyQuillsConversation")[0]!.json()).toEqual({
       content: "Here it is",
+      followUpActions: [],
       attachmentIds: ["file_test_1"],
     });
     await vi.waitFor(() => expect(view.queryByText("invoice.pdf")).toBeNull());
@@ -103,6 +113,7 @@ describe("ConversationComposer", () => {
 
   it("keeps text typed while the files uploaded", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     api.reply(sendConversationTypingFixture.ok());
     api.reply(
       createUploadFixture.ok({ uploadUrl: "https://storage.example.test/up" }),
@@ -120,6 +131,11 @@ describe("ConversationComposer", () => {
       },
     });
     fill("Reply to Grace…", "First");
+    await vi.waitFor(() =>
+      expect(
+        view.getByRole("button", { name: "Send to customer" }),
+      ).toBeEnabled(),
+    );
     press("Send to customer");
     await vi.waitFor(() =>
       expect(api.calls("replyQuillsConversation")).toHaveLength(1),
@@ -132,6 +148,7 @@ describe("ConversationComposer", () => {
 
   it("switches to a note with N, sends no typing signal, and keeps the text when it fails", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     const failed = addConversationNoteFixture.problem(429);
     api.reply(failed.body, failed.status);
     const view = render(composer);
@@ -194,6 +211,7 @@ describe("Saved replies", () => {
   });
   it("filters by name and replaces just the slash query without sending or applying", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     api.reply(
       listMacrosFixture.ok({
         items: [
@@ -220,6 +238,7 @@ describe("Saved replies", () => {
 
   it("waits for the reply to succeed and applies only once even on repeated Enter", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     api.reply(listMacrosFixture.ok({ items: [refund] }));
     api.reply(sendConversationTypingFixture.ok());
     let finish = () => {};
@@ -253,6 +272,7 @@ describe("Saved replies", () => {
 
   async function chooseRefund() {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     api.reply(listMacrosFixture.ok({ items: [refund] }));
     api.reply(sendConversationTypingFixture.ok());
     const view = render(composer);
@@ -455,6 +475,7 @@ describe("Saved replies", () => {
     expect(api.calls("applyQuillsMacro")).toHaveLength(0);
     expect(await api.calls("replyQuillsConversation")[0]!.json()).toEqual({
       content: refund.body,
+      followUpActions: [],
     });
   });
 
@@ -489,6 +510,7 @@ describe("Saved replies", () => {
 
   it("sends both bodies and applies just the last chosen macro", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     const second = createMacroFixture.ok({
       id: "macro_next",
       name: "Next steps",

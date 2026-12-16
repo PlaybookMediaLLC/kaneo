@@ -1,6 +1,6 @@
 ---
 title: "Use saved replies in the support inbox"
-description: "Insert and edit a saved reply, preview its actions, and manage macros for your workspace."
+description: "Set up personal follow-ups, choose actions for a single reply and manage shared macros."
 ---
 
 A macro combines a saved reply with optional actions. For example, a refund macro can add a billing tag and assign the conversation to the person who handles refunds.
@@ -10,16 +10,30 @@ A macro combines a saved reply with optional actions. For example, a refund macr
 1. In a conversation, select **Reply**. Type `/` on a new line or after a space, then type part of the macro name. For example, `/ref` matches “Billing refund”.
 2. Use the up and down arrows to preview the matching replies and their actions. Press **Enter** to insert the selected reply or **Esc** to dismiss the list. The rest of your draft stays in place. Formatting commands appear below the saved replies.
 3. Edit the text before sending. Markdown and text in braces are inserted exactly as written. Replace any placeholders yourself.
-4. Check **On send** above the reply. Select **Remove all macro actions** to keep the text and send it without changing the conversation. To run a different set of actions, choose a different macro or ask an admin to edit it.
+4. Check **On send** above the reply. Select **Remove all macro actions** to keep the text without running the macro. Check **After reply** separately for any personal follow-ups.
 5. Select **Send to customer**. If the reply fails, the actions do not run. If the reply went through but an action failed, check the conversation and make any missing changes manually. You do not need to resend the reply.
 
 You can also press **Alt+C**, choose **Insert saved reply…** from the composer's **Macros** menu, or find the same command with **⌘K** on Mac and **Ctrl+K** on Windows and Linux.
 
-Only the last macro you insert runs actions, even if you keep text from several replies. Selecting **Internal note** keeps the draft and removes pending actions. Switching back to **Reply** does not restore them.
+Only the last macro you insert runs actions, even if you keep text from several replies. Selecting **Internal note** keeps the draft and removes pending macro actions. Internal notes never run personal follow-ups or macro actions.
 
 <Note>
-  Actions run as soon as the server accepts the reply. If you schedule a reply, its actions run when you schedule it. Recalling a reply does not reverse changes to the conversation.
+  Shared macro actions run when the server accepts a reply, including when you schedule it. Personal follow-ups wait until the reply is posted. If both change the same field, the last change wins. Recall cancels the personal follow-ups and leaves earlier macro changes in place.
 </Note>
+
+## Choose personal follow-ups
+
+Select **Follow-up actions** in the reply toolbar. You can use these actions with any customer reply, even when you type the whole message yourself.
+
+- **For this reply**, choose **Add action**, pick what should happen and select **Use for this reply**. Review **After reply** above your message. You can edit the list or skip it without changing the text.
+- **For reuse**, enter a **Preset name** and select **Save preset**. Choose a saved name to load its actions, adjust them and select **Update preset** to keep the changes. You can store up to ten presets. Your presets are private to your account in this workspace and available when you sign in on another device.
+- **For every reply**, select **Make default** beside a saved preset. Select **Turn off default** to stop using it automatically. Skipping a default for one reply leaves it available for the next one.
+
+You can assign a teammate, assign a team, add a tag, change priority, snooze, close, or set a conversation attribute. For an attribute, use its key and the matching value type. Select fields take an option ID and multi-select fields take a comma-separated list of option IDs. Choose the clear value explicitly to remove an attribute.
+
+The server checks all targets and the fields required to close a conversation before accepting a reply. If it rejects a selection, the draft stays in the composer. Correct the actions or skip them and send again.
+
+A scheduled reply keeps the actions you selected even if you edit the preset later. At release, the server checks access and targets again. If a teammate lost permission or a target disappeared, the reply goes out without the follow-up actions.
 
 ## Manage the workspace library
 

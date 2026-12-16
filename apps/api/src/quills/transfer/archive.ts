@@ -21,6 +21,9 @@ export const OMITTED_TABLES = [
   "import_runs",
   "export_runs",
   "item_shares",
+  // Private teammate preferences and unsent automation stay with their source account.
+  "reply_follow_ups",
+  "pending_reply_actions",
   "github_agent_intake_configs",
   "github_agent_intake_runs",
   // Scheduled S3/R2 export targets hold sealed credentials and belong to the source instance (#327).

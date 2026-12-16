@@ -1,3 +1,4 @@
+import { getReplyFollowUpsFixture } from "../../../api/team/get-reply-follow-ups.fixture";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createMacroFixture } from "../../../api/team/create-macro.fixture";
@@ -15,6 +16,7 @@ const items = [
 
 function renderMenu() {
   const api = mockApi();
+  api.reply(getReplyFollowUpsFixture.ok());
   const view = renderComponent(
     <TeamRuntimeProvider
       value={{

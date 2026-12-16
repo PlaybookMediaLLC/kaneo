@@ -12,6 +12,7 @@ import {
 } from "../../core/thread-draft";
 import type { PortalProblem } from "../../core/types";
 import { uploadObject } from "../../core/upload-object";
+import { useReplyFollowUps } from "./use-reply-follow-ups";
 import { useSavedReplies } from "./use-saved-replies";
 import { useAddConversationNote } from "../../hooks/team/use-add-conversation-note";
 import { useCreateFiles } from "../../hooks/team/use-create-files";
@@ -29,28 +30,6 @@ import { useEmailComposerDraft } from "./use-email-composer-draft";
 import type { ConversationComposerProps } from "./parts/conversation-composer";
 
 type Mode = "reply" | "note";
-
-function buildReplyJson(args: {
-  content: string;
-  attachmentIds: readonly string[];
-  scheduledAt?: string;
-  isEmailChannel?: boolean;
-  emailDraft: {
-    to: readonly string[];
-    cc: readonly string[];
-    bcc: readonly string[];
-  };
-}): Record<string, unknown> {
-  const json: Record<string, unknown> = { content: args.content };
-  if (args.attachmentIds.length) json.attachmentIds = args.attachmentIds;
-  if (args.scheduledAt) json.scheduledAt = args.scheduledAt;
-  if (args.isEmailChannel) {
-    if (args.emailDraft.to.length) json.to = args.emailDraft.to;
-    if (args.emailDraft.cc.length) json.cc = args.emailDraft.cc;
-    if (args.emailDraft.bcc.length) json.bcc = args.emailDraft.bcc;
-  }
-  return json;
-}
 
 function useComposerModes(
   can: Record<Mode, boolean>,
@@ -156,6 +135,9 @@ export function useConversationComposer(props: ConversationComposerProps) {
     enabled: team.permissions.read && can.reply && effectiveMode === "reply",
     insert,
   });
+  const followUps = useReplyFollowUps(can.reply, effectiveMode);
+  const waiting = followUps.loading;
+  const { reset: resetFollowUps } = followUps;
   const busy = submitting || replies.applying;
   const { reset: resetReplies } = replies;
   const { onRestoredDraftConsumed } = props;
@@ -163,11 +145,18 @@ export function useConversationComposer(props: ConversationComposerProps) {
     if (!props.restoredDraft) return;
     if (can.reply) setMode("reply");
     resetReplies();
+    resetFollowUps();
     setText(props.restoredDraft.text);
     setPendingConfirm(null);
     onRestoredDraftConsumed?.();
     requestAnimationFrame(() => input.current?.focus());
-  }, [props.restoredDraft, can.reply, onRestoredDraftConsumed, resetReplies]);
+  }, [
+    props.restoredDraft,
+    can.reply,
+    onRestoredDraftConsumed,
+    resetReplies,
+    resetFollowUps,
+  ]);
 
   useEffect(() => {
     writeThreadDraft(
@@ -244,6 +233,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
     return id;
   };
   const emailDraft = useEmailComposerDraft({
+    isEmailChannel: props.isEmailChannel,
     workspaceId: props.workspaceId,
     conversationId: props.conversationId,
     mailboxId: props.mailboxId,
@@ -256,6 +246,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
   const discardDraft = () => {
     emailDraft.discard(() => {
       resetReplies();
+      resetFollowUps();
       setText("");
       clearThreadDraft(
         props.workspaceId,
@@ -283,13 +274,21 @@ export function useConversationComposer(props: ConversationComposerProps) {
         team.viewer.id,
       );
     replies.clearSelection();
+    resetFollowUps();
     setPendingConfirm(null);
     setFiles([]);
     uploaded.current.clear();
   }
 
   const performSend = async (scheduledAt?: string) => {
-    if (inFlight.current || busy || !text.trim() || !can[effectiveMode]) return;
+    if (
+      inFlight.current ||
+      busy ||
+      waiting ||
+      !text.trim() ||
+      !can[effectiveMode]
+    )
+      return;
     inFlight.current = true;
     setUploadProblem(null);
     replies.clearNotice();
@@ -298,16 +297,17 @@ export function useConversationComposer(props: ConversationComposerProps) {
     try {
       setSubmitting(true);
       const attachmentIds = await Promise.all(files.map(upload));
+      const attachments = attachmentIds.length ? { attachmentIds } : {};
       if (effectiveMode === "reply") {
         await reply.mutateAsync({
           param,
-          json: buildReplyJson({
+          json: {
             content,
-            attachmentIds,
+            ...attachments,
             scheduledAt,
-            isEmailChannel: props.isEmailChannel,
-            emailDraft,
-          }) as Parameters<typeof reply.mutate>[0]["json"],
+            ...emailDraft.recipients,
+            followUpActions: followUps.input,
+          },
         });
       } else {
         const mentionPrincipalIds = extractMentionedPrincipalIds(
@@ -318,7 +318,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
           param,
           json: {
             content,
-            ...(attachmentIds.length ? { attachmentIds } : {}),
+            ...attachments,
             ...(mentionPrincipalIds.length ? { mentionPrincipalIds } : {}),
           },
         });
@@ -366,6 +366,8 @@ export function useConversationComposer(props: ConversationComposerProps) {
     modes,
     switchMode,
     busy,
+    waiting,
+    followUps,
     replies,
     sending,
     input,

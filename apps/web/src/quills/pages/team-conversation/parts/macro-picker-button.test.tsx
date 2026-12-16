@@ -1,3 +1,4 @@
+import { getReplyFollowUpsFixture } from "../../../api/team/get-reply-follow-ups.fixture";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createMacroFixture } from "../../../api/team/create-macro.fixture";
@@ -49,6 +50,7 @@ describe("MacroPickerButton", () => {
 
   it("fetches only when opened and inserts literal text with pending actions", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     const view = renderPicker(false);
     expect(api.calls("listQuillsMacros")).toHaveLength(0);
     api.reply(listMacrosFixture.ok({ items: [macro] }));
@@ -73,6 +75,7 @@ describe("MacroPickerButton", () => {
 
   it("limits the global command to the active writable reply composer", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     const view = renderPicker(false);
     api.reply(listMacrosFixture.ok({ items: [macro] }));
     act(() => useCommandPaletteStore.getState().insertSavedReply?.());
@@ -88,6 +91,7 @@ describe("MacroPickerButton", () => {
 
   it("prefills an admin's editor without sending the draft or changing its text", async () => {
     const api = mockApi();
+    api.reply(getReplyFollowUpsFixture.ok());
     const view = renderPicker();
     api.reply(sendConversationTypingFixture.ok());
     fill("Reply to Ada…", "A **helpful** reply");

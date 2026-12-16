@@ -68,6 +68,7 @@ export * from "./connectors";
 export * from "./agent-skills";
 export * from "./assistant-web-sources";
 export * from "./macros";
+export * from "./reply-follow-ups";
 export * from "./import-runs";
 export * from "./export-runs";
 export * from "./labs";

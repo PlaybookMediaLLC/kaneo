@@ -8,6 +8,8 @@ import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 import type { Teammate } from "../../team-conversations/conversation-list";
 import { pastedScreenshots } from "../pasted-screenshots";
+import { FollowUpButton } from "./follow-up-button";
+import { ReplyFollowUps } from "./reply-follow-ups";
 import { MacroSuggestions } from "./macro-suggestions";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { MacroActionChips } from "../../settings-conversations-macros/macro-action-chips";
@@ -32,14 +34,12 @@ export interface ConversationComposerProps {
 type Mode = "reply" | "note";
 export function ConversationComposer(props: ConversationComposerProps) {
   const c = useConversationComposer(props);
-  const { busy, replies } = c;
-  const showEmailFields = Boolean(
-    props.isEmailChannel && c.effectiveMode === "reply" && c.can.reply,
-  );
+  const { busy, replies, followUps } = c;
+  const replying = c.can.reply && c.effectiveMode === "reply";
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pb-4">
-      {showEmailFields ? (
+      {props.isEmailChannel && replying ? (
         <div className="mb-1.5 overflow-hidden rounded-lg border border-border bg-card">
           <RecipientChipInput
             label={c.t("team-conversations.mailbox.to")}
@@ -63,7 +63,7 @@ export function ConversationComposer(props: ConversationComposerProps) {
       ) : null}
       <Composer
         label={
-          c.effectiveMode === "reply"
+          replying
             ? c.t("team-conversations.replyTo", { name: props.customerName })
             : c.t("team-conversations.noteLabel")
         }
@@ -88,21 +88,21 @@ export function ConversationComposer(props: ConversationComposerProps) {
         modes={c.modes}
         mode={c.effectiveMode}
         onModeChange={(value) => c.switchMode(value as Mode)}
-        sending={busy}
+        sending={busy || c.waiting}
         disabled={!c.modes.length}
         inputRef={c.input}
         inputProps={busy ? undefined : replies.inputProps}
         suggestions={busy ? null : <MacroSuggestions replies={replies} />}
         onDismissSuggestions={replies.dismissSlash}
         sendExtra={
-          c.effectiveMode === "reply" && c.can.reply ? (
+          replying ? (
             <ScheduleSendMenu
               hint={
                 replies.selected?.actions.length
                   ? c.t("support-ops.macros.picker.scheduleHint")
                   : undefined
               }
-              disabled={!c.text.trim() || busy}
+              disabled={!c.text.trim() || busy || c.waiting}
               onSchedule={(isoDate) => c.send(isoDate)}
             />
           ) : null
@@ -133,10 +133,11 @@ export function ConversationComposer(props: ConversationComposerProps) {
                 </IconButton>
               </div>
             ) : null}
+            {replying && <ReplyFollowUps followUps={followUps} busy={busy} />}
             <ReplyGuardrailBanner
               internalWarning={c.internalWarning}
               confirmingSend={c.pendingConfirm !== null}
-              sending={busy}
+              sending={busy || c.waiting}
               replyingTeammates={c.replyingTeammates}
               canSwitchToNote={c.can.note}
               onSwitchToNote={() => c.switchMode("note", true)}
@@ -162,18 +163,15 @@ export function ConversationComposer(props: ConversationComposerProps) {
               />
             ) : null}
             <EmojiMenu disabled={!c.modes.length} onPick={c.insert} />
-            {c.team.permissions.read &&
-            c.can.reply &&
-            c.effectiveMode === "reply" ? (
+            {c.team.permissions.read && replying ? (
               <MacroPickerButton
                 replies={replies}
                 text={c.text}
                 disabled={busy}
               />
             ) : null}
-            {c.emailDraft.hasMailbox &&
-            c.effectiveMode === "reply" &&
-            c.text.trim() ? (
+            {replying && <FollowUpButton followUps={followUps} busy={busy} />}
+            {c.emailDraft.hasMailbox && replying && c.text.trim() ? (
               <button
                 type="button"
                 disabled={c.emailDraft.discarding}

@@ -5,11 +5,11 @@ import { useListConversationTags } from "../../hooks/team/use-list-conversation-
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
 import { useListTeams } from "../../hooks/team/use-list-teams";
 import type { MacroActionOptions } from "./macro-action-row";
-import type { Macro, MacroAction } from "./macro-types";
+import type { MacroAction } from "./macro-types";
 
 export function useMacroActionOptions(
   workspaceId: string,
-  macros?: readonly Macro[],
+  macros?: readonly { actions: readonly Pick<MacroAction, "type">[] }[],
 ): MacroActionOptions {
   const { viewer } = useTeamRuntime();
   const { t } = useTranslation("quills");

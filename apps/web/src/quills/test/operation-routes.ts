@@ -1916,6 +1916,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/reporting/support/reopens",
   },
   {
+    operationId: "getQuillsReplyFollowUps",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/conversations/reply-follow-ups",
+  },
+  {
     operationId: "getQuillsRequestByMagicLink",
     method: "GET",
     path: "/api/quills-public/{workspace}/request-link/{token}",
@@ -2139,6 +2144,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsWidgetConversationLinkedTicket",
     method: "GET",
     path: "/api/quills-public/{workspace}/widget/conversations/{conversationId}/ticket",
+  },
+  {
+    operationId: "getQuillsWidgetDiagnostics",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/settings/widget/diagnostics",
   },
   {
     operationId: "getQuillsWidgetEmbedPreview",
@@ -3401,6 +3411,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/projects/{projectId}/status-map",
   },
   {
+    operationId: "quickSetupQuillsWidget",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/settings/widget/quick-setup",
+  },
+  {
     operationId: "readQuillsTogether",
     method: "POST",
     path: "/api/quills/{workspaceId}/read-batch",
@@ -4611,6 +4626,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/{workspace}/widget/conversations/{conversationId}/csat",
   },
   {
+    operationId: "submitQuillsWidgetItem",
+    method: "POST",
+    path: "/api/quills-public/{workspace}/widget/submit",
+  },
+  {
     operationId: "submitQuillsWidgetResolutionFeedback",
     method: "POST",
     path: "/api/quills-public/{workspace}/widget/conversations/{conversationId}/resolution-feedback",
@@ -5024,6 +5044,11 @@ export const quillsOperationRoutes = [
     operationId: "updateQuillsQaScorecard",
     method: "PATCH",
     path: "/api/quills/{workspaceId}/assistant/qa/scorecards/{scorecardId}",
+  },
+  {
+    operationId: "updateQuillsReplyFollowUps",
+    method: "PUT",
+    path: "/api/quills/{workspaceId}/conversations/reply-follow-ups",
   },
   {
     operationId: "updateQuillsRoadmap",

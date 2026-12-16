@@ -159,7 +159,7 @@ export function Composer(props: ComposerProps) {
         />
         {props.suggestions}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {props.tools}
         <div className="ms-auto flex items-center gap-1.5">
           {props.sendExtra}
