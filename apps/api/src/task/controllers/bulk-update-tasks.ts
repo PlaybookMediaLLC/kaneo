@@ -82,11 +82,6 @@ type UpdateProjectTaskStatusesParams = {
   projectTaskIds: string[];
   value: string;
   columnId: string | null;
-  beforeById: Map<
-    string,
-    { id: string; status: string; columnId: string | null }
-  >;
-  userId: string;
 };
 
 async function updateProjectTaskStatuses({
@@ -95,8 +90,6 @@ async function updateProjectTaskStatuses({
   projectTaskIds,
   value,
   columnId,
-  beforeById,
-  userId,
 }: UpdateProjectTaskStatusesParams): Promise<UpdatedStatusTask[]> {
   const changed = await tx
     .update(taskTable)
@@ -118,26 +111,6 @@ async function updateProjectTaskStatuses({
     throw new HTTPException(409, {
       message: "Tasks changed projects; retry the operation",
     });
-  const statusActivities = changed.flatMap((updatedTask) => {
-    const prior = beforeById.get(updatedTask.id)!;
-    return prior.status !== updatedTask.status
-      ? [
-          {
-            taskId: updatedTask.id,
-            type: "status_changed",
-            userId,
-            content: null,
-            eventData: {
-              oldStatus: prior.status,
-              newStatus: updatedTask.status,
-            },
-          },
-        ]
-      : [];
-  });
-  if (statusActivities.length > 0) {
-    await createActivities(statusActivities, tx);
-  }
   return changed;
 }
 
@@ -293,8 +266,6 @@ async function bulkUpdateTasks({
             projectTaskIds,
             value,
             columnId: destinations.get(projectId) ?? null,
-            beforeById,
-            userId,
           });
           result.push(...changed);
         }

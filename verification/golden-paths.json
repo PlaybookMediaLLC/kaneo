@@ -366,7 +366,14 @@
 				"task_share",
 				"activity"
 			],
-			"invariants": ["INV-02", "INV-03", "INV-04", "INV-12", "INV-15"],
+			"invariants": [
+				"INV-02",
+				"INV-03",
+				"INV-04",
+				"INV-12",
+				"INV-15",
+				"INV-19"
+			],
 			"specifications": ["verification/formal/label-pending-deletion.tla"],
 			"tests": {
 				"unit": [
@@ -376,7 +383,8 @@
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
 					"tests/api-integration/task-pagination.test.ts",
-					"tests/api-integration/bulk-task-atomic-status.test.ts"
+					"tests/api-integration/bulk-task-atomic-status.test.ts",
+					"tests/api-integration/bulk-backlog.test.ts"
 				],
 				"contract": ["scripts/openapi/check.mjs"],
 				"e2e": [

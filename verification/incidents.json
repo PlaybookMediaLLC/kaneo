@@ -315,6 +315,21 @@
 			"goldenPaths": ["GP-08-billing-subscriptions-entitlements"],
 			"invariants": ["INV-05"],
 			"systemicPrevention": "Guarded direct and fallback updates against terminal status resurrection and enforced real TLC model checking in CI."
+		},
+		{
+			"id": "INC-019",
+			"title": "Bulk status changes wrote duplicate task history",
+			"discoveredIn": "upstream-sync-539",
+			"severity": "medium",
+			"rootCause": "Both the per-project update and the shared activity batch inserted a status change for the same task.",
+			"fixFiles": ["apps/api/src/task/controllers/bulk-update-tasks.ts"],
+			"regressionTests": [
+				"tests/api-integration/bulk-backlog.test.ts",
+				"tests/api-integration/bulk-task-atomic-status.test.ts"
+			],
+			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
+			"invariants": ["INV-19"],
+			"systemicPrevention": "Use the shared statusActivity batch once per transaction. Verify one history row after archive and event delivery, and none on rollback."
 		}
 	]
 }

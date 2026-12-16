@@ -275,6 +275,11 @@
 		"reason": "Persisted editor markup or CSS selector; not display copy."
 	},
 	{
+		"file": "apps/web/src/quills/pages/team-help-center-article/parts/article-body-editor.tsx",
+		"value": "kaneo-comment-editor-prose min-h-72 rounded-lg border border-border bg-card p-4 text-base leading-relaxed focus-within:ring-2 focus-within:ring-ring [&_.ProseMirror]:min-h-64 [&_.ProseMirror]:outline-none",
+		"reason": "The help center editor uses the existing comment typography CSS selector."
+	},
+	{
 		"file": "apps/web/src/quills/ui/markdown-content.tsx",
 		"value": "kaneo-comment-editor-prose",
 		"reason": "Kaneo's rendered-comment CSS class, reused for portal Markdown; not display copy."
