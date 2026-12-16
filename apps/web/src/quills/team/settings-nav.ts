@@ -185,7 +185,7 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
       [
         "workflows",
         "settings.nav.workflows",
-        "/conversations/workflows",
+        "/automation",
         GitBranch,
         "supportInbox",
       ],
@@ -216,12 +216,14 @@ export function settingsSections(
   workspaceId: string,
   modules?: Partial<Record<SettingsModule, boolean>>,
   billingEnabled?: boolean,
+  canManageSettings = true,
 ): readonly TeamNavSection[] {
   return sections.map(([id, labelKey, rows]) => ({
     id,
     labelKey,
     // Each section keeps at least one item that is always shown.
     items: rows
+      .filter(([item]) => item !== "workflows" || canManageSettings)
       .filter(
         ([, , , , gate]) =>
           !gate ||

@@ -40,6 +40,14 @@ export function usePauseWorkflow(viewer: Viewer) {
             "listWorkflowVersions",
           ),
         }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "listRunnableWorkflows",
+          ),
+        }),
       ]);
     },
   });

@@ -15,32 +15,27 @@ export function useDeleteWorkflow(viewer: Viewer) {
   >({
     mutationFn: (input) => deleteWorkflow(input),
     onSuccess: async (_data, input) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: quillsOperationKey(
-            input.param.workspaceId,
-            viewer,
-            "team",
-            "listWorkflows",
-          ),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: quillsOperationKey(
-            input.param.workspaceId,
-            viewer,
-            "team",
-            "getWorkflow",
-          ),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: quillsOperationKey(
-            input.param.workspaceId,
-            viewer,
-            "team",
-            "listWorkflowVersions",
-          ),
-        }),
-      ]);
+      const operations = [
+        "listWorkflows",
+        "getWorkflow",
+        "listWorkflowVersions",
+        "listRunnableWorkflows",
+        "getWorkflowEffectiveness",
+        "listWorkflowRuns",
+        "previewWorkflow",
+      ];
+      await Promise.all(
+        operations.map((operation) =>
+          queryClient.invalidateQueries({
+            queryKey: quillsOperationKey(
+              input.param.workspaceId,
+              viewer,
+              "team",
+              operation,
+            ),
+          }),
+        ),
+      );
     },
   });
 }

@@ -36,6 +36,12 @@ describe("usePauseWorkflow", () => {
         "team",
         "listWorkflowVersions",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "listRunnableWorkflows",
+      ),
     ],
   });
 });

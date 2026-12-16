@@ -157,6 +157,13 @@ export { default as useGetWorkspaces } from "@/hooks/queries/workspace/use-get-w
 // Teammate settings (lane S): the Kaneo settings frame, the coss parts of the
 // settings pages and the Kaneo instance config (the Billing item and Login).
 export { SettingsPage } from "@/components/settings/settings-page";
+export {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuShortcut,
+} from "@/components/ui/context-menu";
 export { SettingsSection } from "@/components/settings/settings-section";
 export { SettingsCard } from "@/components/settings/settings-card";
 export { SettingsRow } from "@/components/settings/settings-row";

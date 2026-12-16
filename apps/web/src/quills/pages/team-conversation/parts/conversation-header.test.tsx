@@ -252,3 +252,15 @@ describe("ConversationHeader", () => {
     );
   });
 });
+
+it.each(["shared", "private"] as const)(
+  "offers manual rules only for shared conversations (%s)",
+  async (visibility) => {
+    const view = render(header({ ...conversation, visibility }));
+    press("More actions");
+    await view.findByRole("menuitem", { name: "Archive" });
+    expect(Boolean(view.queryByRole("menuitem", { name: /Run rule/ }))).toBe(
+      visibility === "shared",
+    );
+  },
+);

@@ -1,9 +1,6 @@
 import { useConversationHeader } from "../use-conversation-header";
-
 import type { GetConversationResponse } from "../../../api/team/get-conversation";
-
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
-
 import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";
@@ -38,6 +35,7 @@ export function ConversationHeader({
 }: ConversationHeaderProps) {
   const {
     t,
+    team,
     status,
     assign,
     end,
@@ -71,6 +69,11 @@ export function ConversationHeader({
     ...move,
   });
 
+  const scope = [workspaceId, team.viewer.id, conversation?.id];
+  const canRun =
+    conversation?.visibility === "shared" &&
+    !locked &&
+    !team.permissionsLoading;
   const run = (fn: () => void) => () => {
     reset();
     fn();
@@ -122,6 +125,8 @@ export function ConversationHeader({
                 )}
               />
               <ConversationMenu
+                key={JSON.stringify(scope)}
+                ruleConversationId={canRun ? conversation.id : undefined}
                 status={conversation.status}
                 spam={spam}
                 archived={Boolean(conversation.archivedAt)}

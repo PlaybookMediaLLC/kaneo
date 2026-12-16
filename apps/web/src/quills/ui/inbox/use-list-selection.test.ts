@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { selectRange, toggleSelection } from "./help-center-selection";
+import { selectRange, toggleSelection } from "./use-list-selection";
 
-describe("help-center-selection", () => {
+describe("use-list-selection", () => {
   it("toggles single items cleanly", () => {
     const s1 = toggleSelection(new Set(), "a1");
     expect([...s1]).toEqual(["a1"]);

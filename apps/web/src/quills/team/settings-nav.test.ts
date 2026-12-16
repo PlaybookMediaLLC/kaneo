@@ -14,6 +14,18 @@ const off = {
 };
 
 describe("settingsSections", () => {
+  it("links managers to automation and hides it for other teammates", () => {
+    const items = settingsSections("workspace_1").flatMap(
+      (section) => section.items,
+    );
+    expect(items.find((item) => item.id === "workflows")?.to).toBe(
+      "/feedback/workspace_1/settings/automation",
+    );
+    expect(
+      ids(settingsSections("workspace_1", {}, false, false)),
+    ).not.toContain("workflows");
+  });
+
   it("lists every section and item with a translated label while the settings load", async () => {
     await ensureQuillsI18n();
     const sections = settingsSections("workspace 1");

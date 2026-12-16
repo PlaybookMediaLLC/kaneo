@@ -38,6 +38,7 @@ export function SettingsSidebar({
       workspaceId,
       settings.data?.modules,
       config.data?.billingEnabled,
+      !team.permissionsLoading && team.permissions.manageSettings,
     ),
     query,
     (key) => t(key),
