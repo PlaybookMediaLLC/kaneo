@@ -69,7 +69,7 @@ export function WorkSummary(props: WorkSummaryProps) {
             )}
             <span
               className={cn(
-                "shrink-0 text-xs font-medium group-hover:underline",
+                "shrink-0 text-xs font-medium underline-offset-4 group-hover:underline group-focus-visible:underline",
                 urgent && "text-destructive-foreground",
               )}
             >
@@ -81,7 +81,7 @@ export function WorkSummary(props: WorkSummaryProps) {
           .filter(Boolean)
           .join(", ");
         const className =
-          "desk-metric group flex min-h-11 w-full items-center gap-2 border-b border-border/60 px-1 text-start text-sm last:border-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @md/stack:gap-3";
+          "desk-metric group flex min-h-11 w-full items-center gap-2 border-b border-border/60 px-1 text-start text-sm last:border-0 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors motion-safe:duration-100 @md/stack:gap-3";
         const rowProps = { className, "aria-label": description };
         return path ? (
           <Link

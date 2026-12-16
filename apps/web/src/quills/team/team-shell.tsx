@@ -108,7 +108,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     </>
   );
   return (
-    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar md:flex-row">
+    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar [--ring:var(--muted-foreground)] dark:[--faint-foreground:var(--muted-foreground)] md:flex-row">
       <AppBadge workspaceId={rail.workspaceId} viewer={team.viewer} quills />
       {mode === "focus" ? null : (
         <>
@@ -120,7 +120,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
               <SheetContent
                 side="left"
                 showCloseButton={false}
-                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0"
+                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0 [--ring:var(--muted-foreground)]"
               >
                 <SheetTitle className="sr-only">
                   {t(
@@ -143,7 +143,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
         className={cn(
           "relative min-h-0 min-w-0 flex-1 overflow-auto bg-background",
           mode !== "focus" &&
-            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-xs",
+            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-sm",
         )}
       >
         <TeamHeaderContext.Provider value={header}>

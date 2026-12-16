@@ -30,7 +30,7 @@ export function CustomerQueue({ support, now }: CustomerQueueProps) {
       {support.waiting.slice(0, 3).map((item) => (
         <Link
           key={item.id}
-          className="desk-row flex min-h-11 min-w-0 items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="desk-row flex min-h-11 min-w-0 items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors motion-safe:duration-100"
           to={teamHref(workspaceId, "/conversations/" + item.id)}
           search={{ view: "queue" }}
         >

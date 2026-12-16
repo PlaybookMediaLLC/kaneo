@@ -536,17 +536,15 @@ html[data-quills-shell] {
 }
 
 html.dark[data-quills-shell] {
-  --sidebar: #111113;
-  --background: #151517;
-  --border: #2b2b30;
-  --foreground: #f4f4f5;
-  --muted-foreground: #b4b4bd;
-  --faint-foreground: #9696a1;
-  --sidebar-foreground: #b4b4bd;
-  --accent: #252529;
-  --sidebar-accent: #252529;
-  --popover: #202024;
-  --ring: #b7aeff;
+  --sidebar: #0f0f10;
+  --background: #161617;
+  --border: --alpha(var(--color-white) / 6%);
+  --foreground: #ededef;
+  --muted-foreground: #a0a0a8;
+  --faint-foreground: #808088;
+  --sidebar-foreground: #a0a0a8;
+  --accent: --alpha(var(--color-white) / 3.5%);
+  --sidebar-accent: --alpha(var(--color-white) / 3.5%);
 }
 
 /* Pop-ups in the feedback app (menus, selects, popovers render in portals under body, so the

@@ -44,7 +44,7 @@ export function WorkWeek({ now, data, modules }: WorkWeekProps) {
   return (
     <div
       ref={scroller}
-      className="relative shrink-0 overflow-x-auto rounded-xl border border-border bg-card"
+      className="relative shrink-0 overflow-x-auto rounded-xl border border-border bg-card shadow-xs"
     >
       <ol
         aria-label={t("team.desk.weekLabel")}
@@ -60,7 +60,7 @@ export function WorkWeek({ now, data, modules }: WorkWeekProps) {
               aria-current={today ? "date" : undefined}
               className={cn(
                 "flex min-h-28 min-w-0 flex-1 flex-col gap-2.5 p-3",
-                today && "bg-muted/50",
+                today && "bg-foreground/4",
               )}
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

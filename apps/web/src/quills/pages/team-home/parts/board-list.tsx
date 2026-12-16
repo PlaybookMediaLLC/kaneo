@@ -49,7 +49,7 @@ export function BoardList({ boards }: BoardListProps) {
               <Link
                 key={board.id}
                 to={portalHref(workspaceId, "boards/" + board.id)}
-                className="flex min-w-0 flex-col gap-3 rounded-lg border border-border/80 p-3.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3.5 text-sm shadow-xs outline-none hover:border-foreground/20 hover:shadow-board-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-safe:transition-colors motion-safe:duration-100"
               >
                 <span className="flex items-center gap-2">
                   <Layers

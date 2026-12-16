@@ -25,7 +25,7 @@ export function Trending({ items }: TrendingProps) {
         return (
           <Link
             key={item.postId}
-            className="desk-row flex min-h-11 min-w-0 items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring desk-trend flex-wrap gap-y-1"
+            className="desk-row flex min-h-11 min-w-0 items-center gap-3 border-b border-border/60 py-2.5 text-sm last:border-0 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors motion-safe:duration-100 desk-trend flex-wrap gap-y-1"
             to={teamHref(workspaceId, "/posts/" + item.postId)}
           >
             <span dir="auto" className="line-clamp-2 min-w-0 flex-1">

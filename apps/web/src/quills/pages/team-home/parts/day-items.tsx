@@ -30,11 +30,11 @@ export function DayItems({ items, today, show, onToggle }: DayItemsProps) {
             to={teamHref(workspaceId, item.path)}
             title={item.title}
             className={cn(
-              "flex flex-col gap-0.5 rounded-md px-2 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex flex-col gap-0.5 rounded-md px-2 py-1.5 text-xs outline-none hover:inset-ring hover:inset-ring-foreground/10 focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors motion-safe:duration-100",
               waiting
                 ? "bg-destructive/8 hover:bg-destructive/12"
                 : today
-                  ? "border bg-background hover:bg-accent"
+                  ? "border bg-background shadow-xs hover:bg-accent"
                   : "bg-muted/70 hover:bg-muted",
             )}
           >
@@ -59,7 +59,7 @@ export function DayItems({ items, today, show, onToggle }: DayItemsProps) {
           type="button"
           aria-expanded={show}
           onClick={onToggle}
-          className="px-2 text-start text-xs font-medium text-muted-foreground hover:text-foreground"
+          className="min-h-6 rounded-sm px-2 text-start text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {show
             ? t("team.desk.fewer")

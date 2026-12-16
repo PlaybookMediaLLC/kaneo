@@ -50,7 +50,7 @@ export function ActivityItem({
         {body && (
           <span
             dir="auto"
-            className="line-clamp-3 rounded-lg bg-card px-2.5 py-2 text-foreground/85 [overflow-wrap:anywhere] group-hover:bg-muted"
+            className="line-clamp-3 rounded-lg bg-foreground/4 px-2.5 py-2 text-foreground/85 [overflow-wrap:anywhere] group-hover:bg-foreground/7 group-focus-visible:bg-foreground/7 motion-safe:transition-colors motion-safe:duration-100"
           >
             {body}
           </span>
