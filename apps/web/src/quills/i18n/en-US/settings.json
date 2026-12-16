@@ -39,7 +39,7 @@
 		"team": "Team",
 		"topics": "Topics",
 		"widget": "Widget",
-		"workflows": "Workflows"
+		"workflows": "Automation rules"
 	},
 	"navigation": "Settings",
 	"noMatch": "No settings found",

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PortalSelectContent } from "../../ui/portal-select-content";
 import {
@@ -22,6 +22,8 @@ import {
 import { createDefaultAction, type EditableAction } from "./workflow-types";
 
 export interface WorkflowActionEditorProps {
+  compact?: boolean;
+  teammatePicker?: ReactNode;
   action: EditableAction;
   options: MacroActionOptions;
   onChange: (next: EditableAction) => void;
@@ -50,7 +52,7 @@ function ActionSelectField({
           if (next) onChange(next);
         }}
       >
-        <SelectTrigger size="sm" aria-label={label}>
+        <SelectTrigger size="sm" aria-label={label} className="max-w-56">
           <SelectValue placeholder={placeholder}>
             {(current: string | null) =>
               items.find((item) => item.value === current)?.label ?? placeholder
@@ -72,6 +74,8 @@ function ActionSelectField({
 }
 
 export function WorkflowActionEditor({
+  compact,
+  teammatePicker,
   action,
   options,
   onChange,
@@ -84,7 +88,11 @@ export function WorkflowActionEditor({
   }));
 
   return (
-    <div className="space-y-3">
+    <div
+      className={
+        compact ? "flex min-w-0 flex-wrap items-start gap-3" : "space-y-3"
+      }
+    >
       <ActionSelectField
         label={t("support-ops.workflows.actions.typeLabel")}
         value={action.type}
@@ -93,19 +101,21 @@ export function WorkflowActionEditor({
           onChange(createDefaultAction(next as WorkflowActionType))
         }
       />
-      {action.type === "assign_agent" ? (
-        <ActionSelectField
-          label={t("support-ops.macros.actionFields.teammate")}
-          value={action.principalId}
-          items={options.teammates.map((o) => ({
-            value: o.id,
-            label: o.label,
-          }))}
-          onChange={(principalId) =>
-            onChange({ type: "assign_agent", principalId })
-          }
-        />
-      ) : null}
+      {action.type === "assign_agent"
+        ? (teammatePicker ?? (
+            <ActionSelectField
+              label={t("support-ops.macros.actionFields.teammate")}
+              value={action.principalId}
+              items={options.teammates.map((o) => ({
+                value: o.id,
+                label: o.label,
+              }))}
+              onChange={(principalId) =>
+                onChange({ type: "assign_agent", principalId })
+              }
+            />
+          ))
+        : null}
       {action.type === "assign_team" ? (
         <ActionSelectField
           label={t("support-ops.macros.actionFields.team")}
@@ -156,7 +166,7 @@ export function WorkflowActionEditor({
               const mins = Math.max(1, Number(e.target.value) || 1);
               onChange({
                 type: "snooze",
-                seconds: Math.min(90 * 24 * 3600, mins * 60),
+                seconds: Math.min(90 * 24 * 3600, Math.round(mins) * 60),
               });
             }}
           />

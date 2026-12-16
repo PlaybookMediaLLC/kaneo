@@ -1,0 +1,27 @@
+import type { PageMeta } from "../../core/types";
+export const meta = {
+  id: "settings-automation-rule",
+  feature: "automation",
+  route: "/feedback/$workspaceId/settings/automation/$workflowId",
+  audience: "teammate",
+  mailLinked: false,
+  token: "none",
+  operations: [
+    "getQuillsWorkflow",
+    "createQuillsWorkflow",
+    "updateQuillsWorkflow",
+    "publishQuillsWorkflow",
+    "pauseQuillsWorkflow",
+    "listQuillsWorkflowVersions",
+    "restoreQuillsWorkflowVersion",
+    "previewQuillsWorkflow",
+    "listQuillsConversations",
+    "listQuillsWorkflowRuns",
+    "listQuillsWorkflowRunEvents",
+    "listQuillsPrincipals",
+    "listQuillsTeams",
+    "listQuillsConversationTags",
+    "listQuillsConversationAttributes",
+  ],
+  states: ["loading", "failed", "ready", "done"],
+} satisfies PageMeta;

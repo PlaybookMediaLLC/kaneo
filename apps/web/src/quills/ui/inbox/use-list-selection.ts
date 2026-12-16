@@ -33,7 +33,7 @@ export function selectRange(
 }
 
 /** Multi-select hook supporting single toggle (`X`) and range select (`Shift+X` / `Shift+Click`). */
-export function useArticleSelection(orderedIds: readonly string[]) {
+export function useListSelection(orderedIds: readonly string[]) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
 

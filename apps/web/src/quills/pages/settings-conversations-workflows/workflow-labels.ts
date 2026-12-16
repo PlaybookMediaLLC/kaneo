@@ -40,11 +40,11 @@ export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
   "link.state_changed": "support-ops.workflows.triggers.link.state_changed",
 };
 
-const FIELD_STATUS = `${CONV}.status` as const;
-const FIELD_CHANNEL = `${CONV}.channel` as const;
-const FIELD_PRIORITY = `${CONV}.priority` as const;
-const FIELD_TAGS = `${CONV}.tags` as const;
-const FIELD_TEAM = `${CONV}.team` as const;
+export const FIELD_STATUS = `${CONV}.status` as const;
+export const FIELD_CHANNEL = `${CONV}.channel` as const;
+export const FIELD_PRIORITY = `${CONV}.priority` as const;
+export const FIELD_TAGS = `${CONV}.tags` as const;
+export const FIELD_TEAM = `${CONV}.team` as const;
 
 export const STANDARD_CONDITION_FIELDS = [
   FIELD_STATUS,

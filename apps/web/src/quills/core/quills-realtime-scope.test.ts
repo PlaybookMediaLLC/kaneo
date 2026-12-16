@@ -28,6 +28,27 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it("refreshes workflow results only in the affected conversation scope", () => {
+    const changed = new Set(["conversation"]);
+    const matches = (operation: string, ws = "ws", user = "me") =>
+      matchesQuillsEntityChange(
+        ["quills", ws, user, "team", operation, null],
+        "ws",
+        "me",
+        changed,
+      );
+    for (const operation of [
+      "previewWorkflow",
+      "listWorkflowRuns",
+      "getWorkflowEffectiveness",
+    ]) {
+      expect(matches(operation)).toBe(true);
+      expect(matches(operation, "other")).toBe(false);
+      expect(matches(operation, "ws", "other")).toBe(false);
+    }
+    expect(matches("getWorkflow")).toBe(false);
+  });
+
   it("matches link-affecting entity types for quills-links invalidation", () => {
     expect(affectsQuillsLinks(new Set(["post"]))).toBe(true);
     expect(affectsQuillsLinks(new Set(["board"]))).toBe(true);
