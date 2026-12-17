@@ -241,6 +241,38 @@ describe("TeamConversationPage", () => {
       expect(messages.get("includeInternal")).toBe("true");
     });
 
+    it("lets the 101st teammate assign a conversation to themselves", async () => {
+      const api = mockApi();
+      const actor = {
+        principalId: "principal_me",
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+      };
+      answer(
+        api,
+        reads({
+          listQuillsPrincipals: listPrincipalsFixture.ok({ nextOffset: 100 }),
+          getQuillsWorkspaceContext: { actor },
+          assignQuillsConversation: {
+            ...conversation,
+            assignedAgentPrincipalId: actor.principalId,
+          },
+        }),
+      );
+      const view = renderPage(TeamConversationPage, meta, options);
+      await view.findByRole("button", { name: "Assignee: Assign" });
+      press("Assignee: Assign");
+      fireEvent.click(await view.findByRole("menuitemradio", { name: /Me$/ }));
+      await waitFor(() =>
+        expect(api.calls("assignQuillsConversation")).toHaveLength(1),
+      );
+      expect(await api.calls("assignQuillsConversation")[0]!.json()).toEqual({
+        assigneePrincipalId: actor.principalId,
+      });
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
+    });
+
     it("shows the email security checks of the newest checked mail", async () => {
       const mail = (id: string, spf: "pass" | "fail") => ({
         id,
