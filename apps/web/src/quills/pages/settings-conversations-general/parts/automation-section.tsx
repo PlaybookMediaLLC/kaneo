@@ -1,8 +1,8 @@
+import { AutoAckToggle } from "./auto-ack-toggle";
 import { useTranslation } from "react-i18next";
 import { problemOf } from "../../../core/problem-of";
 import { useSetAwayReply } from "../../../hooks/team/use-set-away-reply";
 import { useSetConversationRouting } from "../../../hooks/team/use-set-conversation-routing";
-import { useSetEmailAutoAck } from "../../../hooks/team/use-set-email-auto-ack";
 import { useSetWorkflowAbandonedAutoClose } from "../../../hooks/team/use-set-workflow-abandoned-auto-close";
 import { useSetWorkflowCloseSpam } from "../../../hooks/team/use-set-workflow-close-spam";
 import { useTeamRuntime } from "../../../team/runtime";
@@ -38,7 +38,6 @@ export function AutomationSection({
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const setRouting = useSetConversationRouting(team.viewer);
-  const setAutoAck = useSetEmailAutoAck(team.viewer);
   const setAway = useSetAwayReply(team.viewer);
   const setAbandoned = useSetWorkflowAbandonedAutoClose(team.viewer);
   const setCloseSpam = useSetWorkflowCloseSpam(team.viewer);
@@ -62,15 +61,7 @@ export function AutomationSection({
             });
           }}
         />
-        <SettingSwitchRow
-          title={t("settings-conversations.general.autoAck")}
-          description={t("settings-conversations.general.autoAckText")}
-          checked={autoAck}
-          disabled={locked}
-          onCheckedChange={async (enabled) => {
-            await setAutoAck.mutateAsync({ param, json: { enabled } });
-          }}
-        />
+        <AutoAckToggle workspaceId={workspaceId} autoAck={autoAck} />
         <SettingSwitchRow
           title={t("settings-conversations.general.awayReply")}
           description={t("settings-conversations.general.awayReplyText")}

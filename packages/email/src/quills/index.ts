@@ -1402,6 +1402,7 @@ interface SendConversationMessageEmailParams extends BrandedSendOptions {
   conversationId?: string | null;
   /** Optional CC recipients (preserved from forwarded or multi-party email threads). */
   cc?: string[];
+  autoAcknowledgement?: { subject?: string };
   /** Optional extra RFC 5322 headers (e.g. Auto-Submitted, Precedence, X-Auto-Response-Suppress for #331). */
   extraHeaders?: Record<string, string>;
   /** Real files to carry as MIME attachments. */
@@ -1478,7 +1479,7 @@ export async function sendConversationMessageEmail(
     ...brandedSendOptions(params),
     ...(cc && cc.length > 0 ? { cc } : {}),
     ...(extraHeaders ? { extraHeaders } : {}),
-    subject: copy.subject,
+    subject: params.autoAcknowledgement?.subject || copy.subject,
     react,
     replyTo,
     messageId,
@@ -1486,9 +1487,11 @@ export async function sendConversationMessageEmail(
     references,
     conversationId,
     attachments,
-    emailType: copy.useHumanTemplate
-      ? "ConversationReplyEmail"
-      : "ConversationMessageEmail",
+    emailType: params.autoAcknowledgement
+      ? "ConversationAutoAckEmail"
+      : copy.useHumanTemplate
+        ? "ConversationReplyEmail"
+        : "ConversationMessageEmail",
     preview: { ctaUrl },
   });
 }

@@ -1,3 +1,4 @@
+// Route-module helper: framework/boundaries.test.ts applies the same import restrictions as ../framework/define-route.
 import { z } from "../../openapi";
 
 export const officeHoursIntervalSchema = z.object({

@@ -16869,6 +16869,16 @@
                       "description": "ID of the stored conversation message (TypeID). Null unless `status` is `received` and the mail became a message.",
                       "example": "conversation_msg_01m8rz8mp3eshrhd2yvprvnnzq"
                     },
+                    "opened": {
+                      "type": "boolean",
+                      "description": "Whether this mail opened a new conversation.",
+                      "example": true
+                    },
+                    "automated": {
+                      "type": "boolean",
+                      "description": "Whether the receiving service suppressed an automatic reply.",
+                      "example": false
+                    },
                     "commentId": {
                       "type": [
                         "string",
@@ -107998,6 +108008,7 @@
                         "integration.status_sync_disabled",
                         "integration.status_mappings_updated",
                         "conversation.email_received",
+                        "conversation.auto_ack_sent",
                         "assistant_connector.created",
                         "assistant_connector.updated",
                         "assistant_connector.refreshed",
@@ -108721,6 +108732,7 @@
                         "integration.status_sync_disabled",
                         "integration.status_mappings_updated",
                         "conversation.email_received",
+                        "conversation.auto_ack_sent",
                         "assistant_connector.created",
                         "assistant_connector.updated",
                         "assistant_connector.refreshed",
@@ -147225,6 +147237,36 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "onlyOutsideOfficeHours": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Send only when the opening email arrived outside configured office hours.",
+                      "example": false
+                    },
+                    "cooldownHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 168,
+                      "default": 24,
+                      "description": "Hours between acknowledgements to the same workspace address.",
+                      "example": 24
+                    },
+                    "subject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 200,
+                      "default": null,
+                      "description": "Custom subject, or null to reply to the original subject.",
+                      "example": "Received {{conversation.reference}}"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "Plain-text template. Omit to keep existing copy.",
+                      "example": "Hello {{customer.name}}, we received your message."
+                    },
                     "enabled": {
                       "type": "boolean",
                       "default": false,
@@ -147264,7 +147306,7 @@
                       "minimum": 1,
                       "maximum": 5,
                       "default": 3,
-                      "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Defaults to 3.",
+                      "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                       "example": 3
                     },
                     "customMessage": {
@@ -147272,8 +147314,33 @@
                       "maxLength": 1000,
                       "description": "Opening text of the email, up to 1,000 characters after trimming. Absent or blank: a standard thank-you line that names the workspace.",
                       "example": "Thanks for contacting Acme Support. We've got your message and will get back to you soon."
+                    },
+                    "variables": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Supported template variable names.",
+                      "example": [
+                        "workspace.name"
+                      ]
+                    },
+                    "nextOpening": {
+                      "type": "string",
+                      "description": "Local next opening time for template previews. Empty if unavailable.",
+                      "example": "Monday 09:00 (Europe/Paris)"
+                    },
+                    "officeHoursEnabled": {
+                      "type": "boolean",
+                      "description": "Whether this workspace has enabled office hours.",
+                      "example": false
                     }
-                  }
+                  },
+                  "required": [
+                    "variables",
+                    "nextOpening",
+                    "officeHoursEnabled"
+                  ]
                 }
               }
             }
@@ -147309,7 +147376,7 @@
           "Inbox settings and channels"
         ],
         "summary": "Set the email auto-acknowledgement setting",
-        "description": "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. While on, each customer email in an open email conversation queues an acknowledgement email that goes out after `delaySeconds`, unless by then a teammate has replied, the median first-response time is under `skipIfMedianUnderMinutes`, the conversation already got `maxPerConversation` acknowledgements in 30 days, or the customer got 10 in the last hour. Automated or forwarded mail, spam and closed conversations get none. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
+        "description": "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. Only an opening customer email can trigger delivery, subject to office hours, staff replies, suppression and the address cooldown. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
         "parameters": [
           {
             "schema": {
@@ -147331,6 +147398,27 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "onlyOutsideOfficeHours": {
+                    "type": "boolean"
+                  },
+                  "cooldownHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168
+                  },
+                  "subject": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Plain-text template. Omit to keep existing copy.",
+                    "example": "Hello {{customer.name}}, we received your message."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "Whether email auto-acknowledgement is on. Required.",
@@ -147364,7 +147452,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Omit to keep the current value.",
+                    "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                     "example": 2
                   },
                   "customMessage": {
@@ -147389,6 +147477,36 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "onlyOutsideOfficeHours": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Send only when the opening email arrived outside configured office hours.",
+                      "example": false
+                    },
+                    "cooldownHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 168,
+                      "default": 24,
+                      "description": "Hours between acknowledgements to the same workspace address.",
+                      "example": 24
+                    },
+                    "subject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 200,
+                      "default": null,
+                      "description": "Custom subject, or null to reply to the original subject.",
+                      "example": "Received {{conversation.reference}}"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "Plain-text template. Omit to keep existing copy.",
+                      "example": "Hello {{customer.name}}, we received your message."
+                    },
                     "enabled": {
                       "type": "boolean",
                       "default": false,
@@ -147428,7 +147546,7 @@
                       "minimum": 1,
                       "maximum": 5,
                       "default": 3,
-                      "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Defaults to 3.",
+                      "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                       "example": 3
                     },
                     "customMessage": {
@@ -147454,6 +147572,16 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid template variables, empty active body or outside-hours mode without office hours.",
             "content": {
               "application/json": {
                 "schema": {
@@ -155113,7 +155241,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -156701,7 +156829,7 @@
                               "string",
                               "null"
                             ],
-                            "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                            "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                             "example": "assigned"
                           },
                           "systemActorPrincipalId": {
@@ -157509,7 +157637,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -158415,7 +158543,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -159107,7 +159235,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                      "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                       "example": "assigned"
                     },
                     "systemActorPrincipalId": {
@@ -205806,6 +205934,7 @@
                             "integration.status_sync_disabled",
                             "integration.status_mappings_updated",
                             "conversation.email_received",
+                            "conversation.auto_ack_sent",
                             "assistant_connector.created",
                             "assistant_connector.updated",
                             "assistant_connector.refreshed",
@@ -207019,6 +207148,7 @@
                             "integration.status_sync_disabled",
                             "integration.status_mappings_updated",
                             "conversation.email_received",
+                            "conversation.auto_ack_sent",
                             "assistant_connector.created",
                             "assistant_connector.updated",
                             "assistant_connector.refreshed",
@@ -222516,7 +222646,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {

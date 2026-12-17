@@ -92,6 +92,7 @@
 		"title": "Select a conversation"
 	},
 	"events": {
+		"ackSent": "Auto-acknowledgement sent",
 		"reopenedBy": "{{name}} reopened this conversation",
 		"reopenedByYou": "You reopened this conversation",
 		"resolvedBy": "{{name}} resolved this conversation",
