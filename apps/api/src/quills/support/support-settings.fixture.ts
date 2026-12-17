@@ -24,6 +24,7 @@ export const setQuillsAwayReply = body({
 });
 export const getQuillsSpamFilterConfig = empty;
 export const updateQuillsSpamFilterConfig = body({
+  blockedDomains: ["Blocked.example"],
   trustedSenders: ["Acme.com", "not an address"],
   aiClassifier: false,
 });

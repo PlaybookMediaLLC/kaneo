@@ -225,7 +225,7 @@ export async function toItems(db: Database, rows: Row[]) {
 export async function findConversation(
   db: Database,
   id: ConversationId,
-  lock = false,
+  lock: boolean | "write" = false,
 ) {
   const query = db
     .select()
@@ -234,7 +234,12 @@ export async function findConversation(
     .limit(1);
   const [row] = await (lock ? query.for("update") : query);
   if (!row) throw notFound("Conversation");
-  await assertCurrentActorCanViewConversation(db, row);
+  await assertCurrentActorCanViewConversation(
+    db,
+    row,
+    "Conversation",
+    lock === "write",
+  );
   return row;
 }
 export type Conversation = Awaited<ReturnType<typeof findConversation>>;

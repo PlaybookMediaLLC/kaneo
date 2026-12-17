@@ -806,6 +806,8 @@
 			"ownerModule": "apps/api/src/quills/links",
 			"routePrefixes": ["/quills"],
 			"entryPoints": [
+				"POST /api/quills/:workspaceId/conversations/:conversationId/snooze",
+				"POST /api/quills/:workspaceId/conversations/:conversationId/status",
 				"PUT /api/quills/:workspaceId/boards/:boardId/projects/:projectId",
 				"PUT /api/quills/:workspaceId/posts/:postId/tasks/:taskId",
 				"GET /api/quills/:workspaceId/work-item-links",
@@ -813,10 +815,15 @@
 			],
 			"canonicalImplementation": "apps/api/src/quills/feedback/visibility.ts",
 			"protectedFiles": [
+				"apps/web/src/lib/shortcuts/registry.ts",
+				"apps/web/src/quills/ui/inbox/use-key-shortcuts.ts",
 				"apps/api/src/quills/index.ts",
 				"apps/api/src/quills/feedback/visibility.ts",
 				"apps/api/src/quills/links.ts",
 				"apps/api/src/quills/links/service.ts",
+				"apps/api/src/quills/support/conversation-state.ts",
+				"apps/api/src/quills/support/visibility.ts",
+				"apps/api/src/quills/support/conversation-model.ts",
 				"apps/api/src/quills/teams.ts",
 				"apps/api/src/quills/shares.ts",
 				"apps/api/src/quills/support/conversations.ts",
@@ -835,12 +842,22 @@
 				"quills.post_tasks",
 				"quills.work_item_links"
 			],
-			"invariants": ["INV-02", "INV-09", "INV-14"],
+			"invariants": [
+				"INV-20",
+				"INV-01",
+				"INV-02",
+				"INV-09",
+				"INV-10",
+				"INV-14"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"tests": {
 				"unit": [
+					"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx",
+					"apps/web/src/lib/shortcuts/registry.test.ts",
 					"apps/api/src/quills/framework/boundaries.test.ts",
-					"tests/verification/incident-regressions.test.ts"
+					"tests/verification/incident-regressions.test.ts",
+					"apps/web/src/quills/ui/inbox/snooze-time.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [

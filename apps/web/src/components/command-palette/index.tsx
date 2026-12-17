@@ -44,6 +44,7 @@ import { buildSupportSetupGroups } from "./support-setup-group";
 type PaletteActionItem = {
   value: string;
   label: string;
+  shortcut?: string;
   shortcutId?: ShortcutId;
   onRun: () => void;
 };
@@ -88,6 +89,12 @@ function CommandPalette() {
     isAdmin || (config !== undefined && !config.disableWorkspaceCreation);
   const open = useCommandPaletteStore((s) => s.open);
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  const inboxCommands = useCommandPaletteStore((s) => s.inboxCommands);
+  const transcriptActions = useCommandPaletteStore((s) => s.transcriptActions);
+  const bulkAction = useCommandPaletteStore((s) => s.bulkAction);
+  const conversationAction = useCommandPaletteStore(
+    (s) => s.conversationAction,
+  );
   const insertSavedReply = useCommandPaletteStore((s) => s.insertSavedReply);
   const toggleOpen = useCommandPaletteStore((s) => s.toggle);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -158,15 +165,15 @@ function CommandPalette() {
     ];
   }, [plugins, pluginWorkspaceId, pluginLabel, pluginProjectId, navigate, t]);
 
-  const transcriptActions = useCommandPaletteStore(
-    (state) => state.transcriptActions,
-  );
   const groupedItems = useMemo<PaletteGroup[]>(
     () => [
       {
         value: "suggestions",
         label: t("navigation:commandPalette.suggestions"),
         items: [
+          ...(inboxCommands ?? []),
+          ...(bulkAction ? [bulkAction] : []),
+          ...(conversationAction ? [conversationAction] : []),
           ...(insertSavedReply
             ? [
                 {
@@ -276,6 +283,9 @@ function CommandPalette() {
       canManageQuills,
       canCreateWorkspace,
       openShortcutsPanel,
+      inboxCommands,
+      bulkAction,
+      conversationAction,
       insertSavedReply,
       pluginGroups,
     ],
@@ -311,6 +321,11 @@ function CommandPalette() {
                               className="px-3"
                             >
                               <span className="flex-1">{item.label}</span>
+                              {item.shortcut && (
+                                <CommandShortcut>
+                                  {item.shortcut}
+                                </CommandShortcut>
+                              )}
                               {item.shortcutId && (
                                 <CommandShortcut>
                                   <ShortcutKeys

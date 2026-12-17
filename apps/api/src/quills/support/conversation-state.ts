@@ -42,7 +42,7 @@ async function apply(
   id: ConversationId,
   change: (conversation: Conversation) => Promise<boolean>,
 ) {
-  const conversation = await findConversation(db, id, true);
+  const conversation = await findConversation(db, id, "write");
   const changed = await change(conversation);
   return { ...(await loadConversation(db, conversation.id)), changed };
 }

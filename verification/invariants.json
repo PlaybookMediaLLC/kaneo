@@ -402,6 +402,20 @@
 			],
 			"specifications": [],
 			"adrs": ["ADR-001", "ADR-003", "ADR-006"]
+		},
+		{
+			"id": "INV-20",
+			"title": "Inbox keyboard commands respect control focus",
+			"description": "Shortcuts must leave native control activation and text composition intact. The inbox help lists live commands for the current context.",
+			"severity": "medium",
+			"enforcementLayers": ["client"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"positiveTests": [
+				"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx"
+			],
+			"negativeTests": ["apps/web/src/lib/shortcuts/registry.test.ts"],
+			"specifications": [],
+			"adrs": ["ADR-001"]
 		}
 	]
 }

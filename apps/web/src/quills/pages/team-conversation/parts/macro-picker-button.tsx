@@ -25,6 +25,8 @@ export interface MacroPickerButtonProps {
   disabled: boolean;
 }
 
+const shortcutLabels = { "alt+c": "team-conversations.keys.macro" };
+
 export function MacroPickerButton({
   replies,
   text,
@@ -41,7 +43,7 @@ export function MacroPickerButton({
     replies.dismissSlash();
     setSearch("");
   };
-  useKeyShortcuts({ "alt+c": open }, !disabled && !editing);
+  useKeyShortcuts({ "alt+c": open }, !disabled && !editing, shortcutLabels);
   useEffect(() => {
     if (disabled || editing) return;
     const insertSavedReply = () => setSearch("");
