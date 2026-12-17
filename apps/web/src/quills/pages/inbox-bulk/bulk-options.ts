@@ -64,13 +64,16 @@ function useActions({
   ];
 }
 
-function useChoices(menu: BulkMenu) {
+function useChoices(menu: BulkMenu, search: string) {
   const { workspaceId, viewer } = useTeamRuntime();
   const param = (key: BulkMenu) => ({
     workspaceId: menu === key ? workspaceId : "",
   });
   const people = useListPrincipals(
-    { param: param("assign"), query: { limit: "100" } },
+    {
+      param: param("assign"),
+      query: { limit: "100", search: search.trim().slice(0, 200) },
+    },
     viewer,
   );
   const teams = useListTeams({ param: param("team") }, viewer);
@@ -98,16 +101,12 @@ function useChoices(menu: BulkMenu) {
   };
 }
 
-export function useBulkOptions(props: BulkOptionsProps) {
+export function useBulkOptions(props: BulkOptionsProps, search: string) {
   const { menu, run } = props;
   const { t } = useTranslation("quills");
-  const { source, people, teams, tags, statuses } = useChoices(menu);
+  const { source, people, teams, tags, statuses } = useChoices(menu, search);
   const actions = useActions(props);
-  const option = (
-    id: string,
-    label: string,
-    action: BulkAction,
-  ): BulkOption => ({ id, label, run: () => run(action) });
+  const option = makeOption(run);
   const unassigned = t("team-conversations.unassigned");
   function current(): BulkOption[] {
     switch (menu) {
@@ -157,4 +156,13 @@ export function useBulkOptions(props: BulkOptionsProps) {
     }
   }
   return { options: current(), source };
+}
+
+function makeOption(run: BulkOptionsProps["run"]) {
+  const option = (
+    id: string,
+    label: string,
+    action: BulkAction,
+  ): BulkOption => ({ id, label, run: () => run(action) });
+  return option;
 }

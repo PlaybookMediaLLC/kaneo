@@ -1,11 +1,11 @@
 import { fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect } from "vite-plus/test";
+import { describe, it, expect, vi } from "vite-plus/test";
 import { mockApi } from "../../test/mock-api";
 import { renderComponent, teamElement } from "../../test/render";
 import { BulkList } from "./bulk-list";
 import { SelectRow } from "./select-row";
 import type { ListKind } from "./bulk-types";
-import { ShortcutListener } from "../../ui/upstream";
+import { ShortcutListener, toast } from "../../ui/upstream";
 
 const rows = Array.from({ length: 20 }, (_, i) => ({
   id: "c" + i,
@@ -29,6 +29,33 @@ function renderList(kind: ListKind, manageSettings = false) {
   );
 }
 describe("bulk selection", () => {
+  it("keeps failure names within the original workspace after a delayed response", async () => {
+    const api = mockApi();
+    let release = () => {};
+    api.defer(({ resolve }) => {
+      release = () =>
+        resolve({
+          changedIds: [],
+          failures: [{ id: "c0", reason: "required_attributes" }],
+        });
+    });
+    const notify = vi.spyOn(toast, "error");
+    const view = renderList("conversations");
+    try {
+      fireEvent.click(view.getByRole("checkbox", { name: "Select Issue 0" }));
+      fireEvent.click(view.getByRole("button", { name: "Bulk actions" }));
+      fireEvent.click(await view.findByText("Close"));
+      await waitFor(() => expect(api.calls()).toHaveLength(1));
+      view.rerender(teamElement(<div />, {}, "workspace_other"));
+      release();
+      await waitFor(() =>
+        expect(notify).toHaveBeenCalledWith("0 succeeded, 1 failed"),
+      );
+      expect(view.queryByText(/Issue 0/)).toBeNull();
+    } finally {
+      notify.mockRestore();
+    }
+  });
   it("posts exactly one batch and retains only the failed conversations", async () => {
     const api = mockApi();
     api.reply({

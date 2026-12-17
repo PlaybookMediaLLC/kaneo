@@ -31,6 +31,7 @@ export function BulkList(props: Props) {
 function SelectableList({ kind, rows, active, children }: Props) {
   const { t } = useTranslation("quills");
   const {
+    failedIds,
     selected,
     menu,
     show,
@@ -42,6 +43,10 @@ function SelectableList({ kind, rows, active, children }: Props) {
     pending,
   } = useBulkSelection(kind, rows, active);
   const count = selected.size;
+  const checked = rows.slice(0, bulkLimit).every((row) => selected.has(row.id));
+  const failed = rows.filter(
+    (row) => selected.has(row.id) && failedIds.includes(row.id),
+  );
   const actions = t("team-conversations.bulk.actions");
   useEffect(() => {
     if (!count || pending) return;
@@ -62,8 +67,8 @@ function SelectableList({ kind, rows, active, children }: Props) {
     >
       <label className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground">
         <Checkbox
-          checked={count === rows.length}
-          indeterminate={count > 0 && count < rows.length}
+          checked={checked}
+          indeterminate={count > 0 && !checked}
           disabled={pending}
           onClick={toggleAll}
         />
@@ -71,6 +76,12 @@ function SelectableList({ kind, rows, active, children }: Props) {
           count: Math.min(rows.length, bulkLimit),
         })}
       </label>
+      {failed.length > 0 && (
+        <p role="alert" className="px-2 text-sm text-destructive">
+          {t("team-conversations.bulk.error")}{" "}
+          {failed.map((row) => row.label).join(", ")}
+        </p>
+      )}
       {children}
       {count > 0 && (
         <FloatingActionBar

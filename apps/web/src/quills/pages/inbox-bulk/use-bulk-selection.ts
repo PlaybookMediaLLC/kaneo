@@ -23,27 +23,27 @@ export function useBulkSelection(
     menu,
     show,
   } = useSelectedRows(rows, active, pending);
+  const [failedIds, setFailedIds] = useState<string[]>([]);
   const run = async (action: BulkAction) => {
     show(null);
     try {
       const failures = await update([...selected], action);
       const failed = failures.map((failure) => failure.id);
-      const names = rows
-        .filter((row) => failed.includes(row.id))
-        .map((row) => row.label);
+      setFailedIds(failed);
       setPicked(failed);
       setAnchor(null);
       const message = t("team-conversations.bulk.summary", {
         done: selected.size - failed.length,
         failed: failed.length,
       });
-      if (names.length) toast.error(message, { description: names.join(", ") });
+      if (failed.length) toast.error(message);
       else toast.success(message);
     } catch {
       toast.error(t("team-conversations.bulk.error"));
     }
   };
   return {
+    failedIds,
     selected,
     menu,
     show,

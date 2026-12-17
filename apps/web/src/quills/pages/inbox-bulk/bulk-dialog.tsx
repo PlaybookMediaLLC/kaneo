@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CommandPalette } from "../../ui/inbox/command-palette";
 import { SnoozePicker } from "../../ui/inbox/snooze-picker";
-import { ConfirmDialog } from "../../ui/upstream";
+import { ConfirmDialog, useDebouncedValue } from "../../ui/upstream";
 import { useBulkOptions, type BulkOptionsProps } from "./bulk-options";
 
 export function BulkDialog(
@@ -10,7 +10,10 @@ export function BulkDialog(
 ) {
   const { t } = useTranslation("quills");
   const [query, setQuery] = useState("");
-  const { options, source } = useBulkOptions(props);
+  const { options, source } = useBulkOptions(
+    props,
+    useDebouncedValue(query, 200),
+  );
   const close = (open: boolean) => {
     if (!open) props.dismiss();
   };
