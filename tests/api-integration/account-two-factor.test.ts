@@ -80,6 +80,49 @@ async function enroll() {
 }
 
 describe("Account second factor", () => {
+  it("blocks replacing an active factor or reading its secret, including without a password", async () => {
+    const { app, user, post, session, code, backup } = await enroll();
+    expect(
+      (await post("two-factor/enable", { password }, session)).status,
+    ).toBe(400);
+    expect(
+      (await post("two-factor/get-totp-uri", { password }, session)).ok,
+    ).toBe(false);
+    expect(
+      (
+        await app.request("/api/auth/two-factor/get-totp-uri", {
+          headers: { cookie: session, origin },
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await post(
+          "two-factor/view-backup-codes",
+          { userId: user.userId },
+          session,
+        )
+      ).ok,
+    ).toBe(false);
+    expect(
+      (await post("two-factor/generate-backup-codes", { password, code })).ok,
+    ).toBe(false);
+    expect(
+      (await post("two-factor/verify-backup-code", { code: backup })).ok,
+    ).toBe(false);
+    await db
+      .delete(schema.accountTable)
+      .where(eq(schema.accountTable.userId, user.userId));
+    expect((await post("two-factor/enable", {}, session)).status).toBe(400);
+    expect((await post("two-factor/disable", {}, session)).ok).toBe(false);
+    expect(
+      (await post("two-factor/generate-backup-codes", {}, session)).ok,
+    ).toBe(false);
+    expect((await post("two-factor/disable", { code }, session)).status).toBe(
+      200,
+    );
+  });
+
   it("withholds the bearer and session until an expiring one-use challenge is answered", async () => {
     const { post, session, code } = await enroll();
     expect((await post("two-factor/disable", { password }, session)).ok).toBe(
