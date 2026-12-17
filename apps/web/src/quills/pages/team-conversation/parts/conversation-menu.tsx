@@ -107,7 +107,9 @@ export function ConversationMenu(props: ConversationMenuProps) {
   const ArchiveIcon = props.archived ? ArchiveRestore : Archive;
   const runRule = () => setOpen(true);
   const runnableId = props.disabled ? undefined : props.ruleConversationId;
-  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !open);
+  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !open, {
+    "shift+r": "team-conversations.keys.rule",
+  });
   return (
     <>
       <Menu>

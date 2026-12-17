@@ -48,6 +48,14 @@ export function useListNavigation({
       escape: onBack,
     },
     enabled,
+    {
+      j: "team-conversations.keys.next",
+      arrowdown: "team-conversations.keys.next",
+      k: "team-conversations.keys.previous",
+      arrowup: "team-conversations.keys.previous",
+      enter: "team-conversations.keys.open",
+      escape: "team-conversations.keys.back",
+    },
   );
   return { next, previous };
 }

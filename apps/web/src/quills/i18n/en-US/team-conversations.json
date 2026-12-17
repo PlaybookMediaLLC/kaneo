@@ -167,6 +167,26 @@
 		"title": "Save as view"
 	},
 	"search": "Search conversations…",
+	"keys": {
+		"back": "Return to list",
+		"focus": "Focus inbox search",
+		"filters": "Open filters",
+		"up": "Extend selection upward",
+		"down": "Extend selection downward",
+		"clear": "Clear selection",
+		"rule": "Run rule",
+		"macro": "Insert saved reply",
+		"help": "Inbox shortcuts",
+		"inbox": "Go to inbox",
+		"peek": "Preview conversation",
+		"search": "Search shortcuts",
+		"open": "Open conversation",
+		"next": "Next item",
+		"previous": "Previous item",
+		"toggle": "Toggle selection",
+		"status": "Change conversation status",
+		"blocked": "Complete required fields before closing this conversation."
+	},
 	"bulk": {
 		"select": "Select {{name}}",
 		"all": "Select up to {{count}} loaded items",

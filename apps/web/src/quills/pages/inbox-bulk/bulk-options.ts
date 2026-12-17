@@ -86,6 +86,7 @@ function useChoices(menu: BulkMenu, search: string) {
     assign: people,
     team: teams,
     tag: tags,
+    "conversation-status": null,
     status: statuses,
     actions: null,
     priority: null,
@@ -143,6 +144,10 @@ export function useBulkOptions(props: BulkOptionsProps, search: string) {
       case "tag":
         return tags.map((tag) =>
           option(tag.id, tag.name, { type: "tag", tagId: tag.id }),
+        );
+      case "conversation-status":
+        return actions.filter((option) =>
+          ["close", "reopen", "snooze"].includes(option.id),
         );
       case "status":
         return statuses.map((status) =>

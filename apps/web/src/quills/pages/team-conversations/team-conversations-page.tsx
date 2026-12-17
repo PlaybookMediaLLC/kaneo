@@ -19,6 +19,7 @@ import {
   readContext,
 } from "./conversation-list";
 import { ConversationListPane } from "./conversation-list-pane";
+import { InboxShortcuts } from "../inbox-shortcuts/inbox-shortcuts";
 import { useInboxSnooze } from "./use-inbox-snooze";
 import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationRows } from "./conversation-rows";
@@ -99,6 +100,13 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
       variant="app"
       landmark={false}
     >
+      {!composing && !saving && (
+        <InboxShortcuts
+          key={JSON.stringify([workspaceId, team.viewer.id, active])}
+          item={items.find((item) => item.id === active)}
+          onOpen={open}
+        />
+      )}
       <DetailLayout
         listLabel={title}
         itemOpen={composing}

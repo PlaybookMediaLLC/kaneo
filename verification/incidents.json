@@ -457,6 +457,24 @@
 			],
 			"invariants": ["INV-01", "INV-02", "INV-10"],
 			"systemicPrevention": "Require a writable private share in the common locked state path and verify reads remain available while denied writes have no effects."
+		},
+		{
+			"id": "INC-028",
+			"title": "Inbox preview consumed Space on native form controls",
+			"discoveredIn": "M9-44 inbox keyboard shortcuts",
+			"severity": "medium",
+			"rootCause": "The registry excluded native checkbox, radio and button inputs from both text editing and activation controls.",
+			"fixFiles": [
+				"apps/web/src/lib/shortcuts/registry.ts",
+				"apps/web/src/quills/ui/inbox/use-key-shortcuts.ts"
+			],
+			"regressionTests": [
+				"apps/web/src/lib/shortcuts/registry.test.ts",
+				"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx"
+			],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-20"],
+			"systemicPrevention": "Keep native controls in charge of activation and list only enabled contextual commands in the shortcut registry."
 		}
 	]
 }
