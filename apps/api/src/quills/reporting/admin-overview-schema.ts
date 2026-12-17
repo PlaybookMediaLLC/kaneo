@@ -11,6 +11,22 @@ const postItem = z.object({
     description: "Post title",
     example: "Export boards to CSV",
   }),
+  votesLast7d: z.number().int().nonnegative().openapi({
+    description: "Votes in the last seven days, excluding test accounts",
+    example: 4,
+  }),
+  comments: z.number().int().nonnegative().openapi({
+    description: "Live public comments from real participants",
+    example: 2,
+  }),
+  ownerName: z
+    .string()
+    .nullable()
+    .openapi({ description: "Assigned teammate display name", example: "Sam" }),
+  updatedAt: responseTimestamp.openapi({
+    description: "Last request update",
+    example: "2026-11-18T14:32:05.000Z",
+  }),
   boardName: z.string().openapi({
     description: "Name of the post's board",
     example: "Feature requests",
@@ -34,7 +50,7 @@ export const adminOverviewResponse = z.object({
     .object({
       waitingCount: z.number().openapi({
         description:
-          "Conversations that are not closed and whose customer is waiting for a reply",
+          "Visible open conversations awaiting a reply, excluding archived threads and spam",
         example: 7,
       }),
       waiting: z
@@ -48,6 +64,18 @@ export const adminOverviewResponse = z.object({
               description:
                 "Conversation subject, else the last message preview, else `Conversation`",
               example: "Can't log in after password reset",
+            }),
+            customer: z.string().nullable().openapi({
+              description: "Visitor display name",
+              example: "Alex",
+            }),
+            assigneeName: z.string().nullable().openapi({
+              description: "Assigned teammate display name",
+              example: "Sam",
+            }),
+            preview: z.string().nullable().openapi({
+              description: "Latest message preview",
+              example: "Can you help?",
             }),
             priority: z.string().openapi({
               description:
@@ -72,6 +100,16 @@ export const adminOverviewResponse = z.object({
     .openapi({ description: "Support inbox" }),
   feedback: z
     .object({
+      reviewStatusId: z.string().nullable().openapi({
+        description: "ID of the default review status, if configured",
+      }),
+      reviewLast7d: z.number().int().nonnegative().openapi({
+        description: "Unreviewed posts submitted in the last seven days",
+        example: 5,
+      }),
+      oldestUnannouncedUpdate: nullableResponseTimestamp.openapi({
+        description: "Oldest last edit among the unannounced posts",
+      }),
       reviewCount: z.number().openapi({
         description:
           "Posts in the workspace's default status, where new posts start",
@@ -102,6 +140,10 @@ export const adminOverviewResponse = z.object({
         title: z.string().openapi({
           description: "Post title",
           example: "Dark mode for the dashboard",
+        }),
+        votesPrevious7d: z.number().int().nonnegative().openapi({
+          description: "Votes during the preceding seven days",
+          example: 7,
         }),
         votesLast7d: z.number().openapi({
           description: "Votes cast on the post in the last 7 days",

@@ -1,3 +1,4 @@
+import { useTeamRuntime } from "../../team/runtime";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListHeader } from "../../ui/inbox/list-header";
@@ -16,8 +17,9 @@ export interface TeamStatusPageProps {
   search: Record<string, unknown>;
 }
 
-export function TeamStatusPage({ workspaceId }: TeamStatusPageProps) {
+export function TeamStatusPage({ workspaceId, search }: TeamStatusPageProps) {
   const { t } = useTranslation("quills");
+  const { permissions } = useTeamRuntime();
   const [tab, setTab] = useState<StatusConsoleTab>("incidents");
 
   return (
@@ -49,7 +51,10 @@ export function TeamStatusPage({ workspaceId }: TeamStatusPageProps) {
 
           <TabsPanel value="incidents" className="pt-4">
             {tab === "incidents" ? (
-              <StatusIncidentsTab workspaceId={workspaceId} />
+              <StatusIncidentsTab
+                workspaceId={workspaceId}
+                compose={permissions.create && search?.new === true}
+              />
             ) : null}
           </TabsPanel>
           <TabsPanel value="components" className="pt-4">

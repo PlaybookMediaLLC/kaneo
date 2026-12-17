@@ -22,7 +22,8 @@ import { filterConditions } from "../feedback/post-filters";
 import { readable } from "../feedback/signals";
 import { loadProjects } from "../feedback/visibility";
 import { defineQuillsRoute } from "../framework/define-route";
-import { openQueue } from "../support/conversation-list";
+import { visibleQueue } from "../support/conversation-list";
+import { resolveAllowedTeamIds } from "../support/team-scope";
 import { statusIn } from "../support/ticket-list";
 
 // The counts of the teammate app navigation (RFC 0004). Each count uses the rule of the list that
@@ -40,6 +41,7 @@ const teamCounts = defineQuillsRoute({
   description:
     "Returns the badge counts of the teammate app's navigation. Each count follows the rules of the list it counts, so it never includes a row the caller cannot read in that list. Conversations count only open, unarchived conversations with real customers, spam left out, as the inbox counts them. Post counts match `getQuillsPostFilterCounts` without deleted posts, and the open ticket count matches `listQuillsTickets` with `statusCategory=open`. The draft release count covers verified releases waiting for approval. Requires the `quills:read` permission.",
   action: "read",
+  callerActions: true,
   load: loadProjects,
   response: z.object({
     myConversations: count.openapi({
@@ -104,7 +106,13 @@ const teamCounts = defineQuillsRoute({
       }),
   }),
   responseDescription: "Counts",
-  handler: async ({ db, actor, loaded }) => {
+  handler: async ({ db, actor, workspaceId, actions, loaded }) => {
+    const allowedTeams = await resolveAllowedTeamIds(
+      db,
+      workspaceId,
+      actor,
+      actions,
+    );
     const [queue] = await db
       .select({
         mine: sql<number>`count(*) filter (where ${eq(conversations.assignedAgentPrincipalId, actor.principalId)})::int`,
@@ -114,7 +122,7 @@ const teamCounts = defineQuillsRoute({
       })
       .from(conversations)
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))
-      .where(and(openQueue, eq(conversations.visibility, "shared")));
+      .where(visibleQueue(actor, allowedTeams));
     const statuses = await db
       .select({
         id: postStatuses.id,
@@ -154,7 +162,13 @@ const teamCounts = defineQuillsRoute({
       queueConversations: queue?.queue ?? 0,
       openTickets: await db.$count(
         tickets,
-        and(isNull(tickets.deletedAt), statusIn(db, "category", "open")),
+        and(
+          isNull(tickets.deletedAt),
+          statusIn(db, "category", "open"),
+          allowedTeams
+            ? inArray(tickets.assigneeTeamId, allowedTeams)
+            : undefined,
+        ),
       ),
       pendingDuplicates: await db.$count(
         mergeSuggestions,

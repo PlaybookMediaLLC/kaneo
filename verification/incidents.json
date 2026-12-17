@@ -379,6 +379,65 @@
 			"goldenPaths": ["GP-11-quills-feedback-support-links"],
 			"invariants": ["INV-02", "INV-09"],
 			"systemicPrevention": "Recall and early release both check the locked message's persisted conversation and current reply grant before returning a payload or changing delivery state."
+		},
+		{
+			"id": "INC-023",
+			"title": "Teammate reporting omitted support team visibility on queue rows and counts",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "high",
+			"rootCause": "The two reporting routes counted shared threads without applying the inbox's persisted team memberships for restricted readers.",
+			"fixFiles": [
+				"apps/api/src/quills/reporting/admin-overview.ts",
+				"apps/api/src/quills/reporting/team-counts.ts",
+				"apps/api/src/quills/support/conversation-list.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/support/collaborator-role.test.ts",
+				"apps/api/src/quills/reporting/team-counts.test.ts"
+			],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links"
+			],
+			"invariants": ["INV-01", "INV-02"],
+			"systemicPrevention": "Resolve caller actions and team memberships before aggregating. Use the same scoped queue predicate for counts and preview rows."
+		},
+		{
+			"id": "INC-024",
+			"title": "Malformed widget credentials reached help as a guest request",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "high",
+			"rootCause": "Optional widget sessions lost the distinction between a guest and a failed credential before help visibility and search tracking.",
+			"fixFiles": [
+				"apps/api/src/quills/framework/define-route.ts",
+				"apps/api/src/quills/widget/help/reads.ts",
+				"apps/api/src/quills/widget/help/writes.ts"
+			],
+			"regressionTests": [
+				"apps/api/src/quills/content/public/public.test.ts",
+				"apps/api/src/quills/framework/contract.test.ts"
+			],
+			"goldenPaths": ["GP-13-quills-portal-widget-public"],
+			"invariants": ["INV-01", "INV-09"],
+			"systemicPrevention": "Use the shared widget session check from INC-020 even if the header cannot yield a token. Count all scoped searches before and after the malformed and rejected requests to detect unexpected writes."
+		},
+		{
+			"id": "INC-025",
+			"title": "Teammate Overview linked restricted boards to a customer-only view",
+			"discoveredIn": "albus-overview-2026-12",
+			"severity": "medium",
+			"rootCause": "The cards listed boards visible to a teammate but opened the customer portal. A segment-restricted board returned 404 on keyboard prefetch and navigation.",
+			"fixFiles": ["apps/web/src/quills/pages/team-home/parts/board-list.tsx"],
+			"regressionTests": [
+				"apps/web/src/quills/pages/team-home/parts/board-list.test.tsx",
+				"apps/web/src/quills/pages/team-home/team-home-page.test.tsx"
+			],
+			"goldenPaths": [
+				"GP-11-quills-feedback-support-links",
+				"GP-13-quills-portal-widget-public"
+			],
+			"invariants": ["INV-01", "INV-02", "INV-14"],
+			"systemicPrevention": "Open the scoped teammate list from each card. Offer an independent portal link only when the portal lists that board for the current viewer. Refresh that list on segment changes."
 		}
 	]
 }

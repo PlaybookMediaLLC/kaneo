@@ -209,6 +209,20 @@ export function useUserWebSocket() {
             message.workspaceId
           ) {
             const { workspaceId } = message;
+            // Project-linked board visibility also changes aggregate lists with no project ID.
+            const entities = new Set(["board"]);
+            void queryClient.resetQueries({
+              queryKey: ["quills", workspaceId, userId],
+              predicate: ({ queryKey }) =>
+                matchesQuillsEntityChange(
+                  queryKey,
+                  workspaceId,
+                  userId,
+                  entities,
+                ) ||
+                queryKey[4] === "getChangelogEntry" ||
+                queryKey[4] === "listChangelog",
+            });
             for (const queryKey of [
               ["projects", workspaceId],
               ["assigned-tasks", workspaceId],
@@ -227,7 +241,8 @@ export function useUserWebSocket() {
           ) {
             const workspaceId = message.workspaceId;
             if (message.eventType === "conversation.share_revoked") {
-              queryClient.removeQueries({
+              // Reset clears active observers as well as stale, inactive pages.
+              void queryClient.resetQueries({
                 predicate: (query) =>
                   matchesShareRevocationEviction(
                     query.queryKey,

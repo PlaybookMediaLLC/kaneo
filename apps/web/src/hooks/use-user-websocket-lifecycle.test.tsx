@@ -597,6 +597,23 @@ describe("user WebSocket lifecycle", () => {
   it("refreshes project lists in every tab after a project access change", () => {
     renderHook(useUserWebSocket);
     act(() => projectAccessChanged(TestSocket.instances[0]));
+    const reset = client.resetQueries.mock.calls[0][0];
+    expect(reset.queryKey).toEqual(["quills", "workspace", "user-a"]);
+    const shouldReset = (operation: string) =>
+      reset.predicate({ queryKey: [...reset.queryKey, "team", operation] });
+    for (const operation of [
+      "fetchAdminOverview",
+      "getTeamCounts",
+      "listPosts",
+      "listBoards",
+      "searchShippedPosts",
+      "listWorkItemLinks",
+      "getChangelogEntry",
+      "listChangelog",
+    ])
+      expect(shouldReset(operation)).toBe(true);
+    expect(shouldReset("getOfficeHours")).toBe(false);
+    expect(shouldReset("getConversationRouting")).toBe(false);
     for (const queryKey of [
       ["projects", "workspace"],
       ["assigned-tasks", "workspace"],

@@ -119,7 +119,16 @@ describe.skipIf(!url)(
         (await call("GET", categories, { bearer: local.token })).status,
       ).toBe(200);
       const query = env.id("query");
-      for (const bearer of [foreign.token, expired.token, "invalid token"]) {
+      const countSearches = () =>
+        env.scoped(env.a, async (db) => db.$count(helpCenterSearchQueries));
+      const before = await countSearches();
+      for (const bearer of [
+        foreign.token,
+        expired.token,
+        "invalid token",
+        "invalid",
+        "invalid format",
+      ]) {
         expect((await call("GET", categories, { bearer })).status).toBe(401);
         const search = await call("POST", "/widget/kb-search", {
           bearer,
@@ -135,6 +144,7 @@ describe.skipIf(!url)(
           .limit(1),
       );
       expect(searches).toEqual([]);
+      expect(await countSearches()).toBe(before);
     });
 
     it("opens the help center only with the portal and the module on, and behind the private portal", async () => {

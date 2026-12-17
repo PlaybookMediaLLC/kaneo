@@ -28,6 +28,14 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it("refreshes portal board visibility in this workspace when segment membership changes", () => {
+    const changed = new Set(["segment"]);
+    const key = ["quills", "ws", "me", "feedback", "listPortalBoards"];
+    expect(matchesQuillsEntityChange(key, "ws", "me", changed)).toBe(true);
+    expect(matchesQuillsEntityChange(key, "other", "me", changed)).toBe(false);
+    expect(matchesQuillsEntityChange(key, "ws", "other", changed)).toBe(false);
+  });
+
   it("refreshes workflow results only in the affected conversation scope", () => {
     const changed = new Set(["conversation"]);
     const matches = (operation: string, ws = "ws", user = "me") =>
@@ -194,4 +202,37 @@ describe("quills realtime invalidation scoping", () => {
       ),
     ).toBe(false);
   });
+});
+
+it("evicts all overview pages and counts only in the revoked viewer scope", () => {
+  expect(
+    matchesShareRevocationEviction(
+      ["quills", "workspace", "user", "team", "getConversationRouting"],
+      "workspace",
+      "user",
+    ),
+  ).toBe(false);
+  for (const name of ["fetchAdminOverview", "getTeamCounts"]) {
+    const key = [
+      "quills",
+      "workspace",
+      "user",
+      "team",
+      name,
+      { query: { announceOffset: "8" } },
+    ];
+    expect(matchesShareRevocationEviction(key, "workspace", "user")).toBe(true);
+    expect(matchesShareRevocationEviction(key, "workspace", "other")).toBe(
+      false,
+    );
+    expect(matchesShareRevocationEviction(key, "foreign", "user")).toBe(false);
+    expect(
+      matchesQuillsEntityChange(
+        key,
+        "workspace",
+        "user",
+        new Set(["conversation_message"]),
+      ),
+    ).toBe(true);
+  }
 });

@@ -1,0 +1,20 @@
+import { expect, it } from "vite-plus/test";
+import { mockApi } from "../../test/mock-api";
+import { renderPage } from "../../test/render";
+import { getSetupStateFixture } from "../../api/team/get-setup-state.fixture";
+import { getTeamCountsFixture } from "../../api/team/get-team-counts.fixture";
+import { listBoardsFixture } from "../../api/team/list-boards.fixture";
+import { meta } from "./meta";
+import { TeamHomePage } from "./team-home-page";
+it("keeps secondary query data out of a denied overview", async () => {
+  const api = mockApi();
+  api.reply({ message: "Forbidden" }, 403);
+  api.reply(listBoardsFixture.ok());
+  api.reply(getTeamCountsFixture.ok({ openConversations: 55 }));
+  api.reply(getSetupStateFixture.ok());
+  const page = renderPage(TeamHomePage, meta);
+  expect(await page.findByRole("alert")).toHaveTextContent(/permission/i);
+  expect(page.queryByText("55")).toBeNull();
+  expect(page.queryByText("Workspace health")).toBeNull();
+  expect(api.calls()).toHaveLength(4);
+});

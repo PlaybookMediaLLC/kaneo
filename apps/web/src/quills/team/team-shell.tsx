@@ -68,22 +68,23 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     return () => document.documentElement.removeAttribute("data-quills-shell");
   }, []);
   // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
-  const counts = useGetTeamCounts(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
-  const settings = useListSettings(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
+  const input = {
+    param: { workspaceId: mode === "app" ? rail.workspaceId : "" },
+  };
+  const counts = useGetTeamCounts(input, team.viewer);
+  const settings = useListSettings(input, team.viewer);
   const [menuOpen, setMenuOpen] = useState(false);
+  const visibleCounts =
+    counts.error || !team.permissions.read || team.permissionsLoading
+      ? undefined
+      : counts.data;
   const nav = (onNavigate?: () => void) => (
     <>
       <TeamRail
         {...rail}
         mode={mode}
         section={section}
-        counts={counts.data}
+        counts={visibleCounts}
         onNavigate={onNavigate}
       />
       <div className="flex w-64 min-w-0">
@@ -94,10 +95,11 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
           />
         ) : (
           <TeamSidebar
+            key={section}
             workspaceId={rail.workspaceId}
             section={section}
-            counts={counts.data}
-            modules={settings.data?.modules}
+            counts={visibleCounts}
+            modules={settings.error ? undefined : settings.data?.modules}
             favorites={favorites}
             onNavigate={onNavigate}
           />
@@ -106,7 +108,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     </>
   );
   return (
-    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar md:flex-row">
+    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar [--ring:var(--muted-foreground)] dark:[--faint-foreground:var(--muted-foreground)] md:flex-row">
       <AppBadge workspaceId={rail.workspaceId} viewer={team.viewer} quills />
       {mode === "focus" ? null : (
         <>
@@ -118,7 +120,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
               <SheetContent
                 side="left"
                 showCloseButton={false}
-                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0"
+                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0 [--ring:var(--muted-foreground)]"
               >
                 <SheetTitle className="sr-only">
                   {t(
@@ -141,7 +143,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
         className={cn(
           "relative min-h-0 min-w-0 flex-1 overflow-auto bg-background",
           mode !== "focus" &&
-            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-xs",
+            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-sm",
         )}
       >
         <TeamHeaderContext.Provider value={header}>

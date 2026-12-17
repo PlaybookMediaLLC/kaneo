@@ -1,3 +1,5 @@
+export { SectionHeader } from "@/components/home/section-header";
+export { getDayPart } from "@/components/home/day-part";
 export { Button } from "@/components/ui/button";
 export {
   Card,

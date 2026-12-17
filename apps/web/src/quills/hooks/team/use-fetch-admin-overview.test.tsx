@@ -7,8 +7,14 @@ describe("useFetchAdminOverview", () => {
     kind: "query",
     hook: useFetchAdminOverview,
     operationId: "fetchQuillsAdminOverview",
-    request: { param: { workspaceId: "workspace_test_1" } },
-    emptyRequest: { param: { workspaceId: "" } },
+    request: {
+      query: { announceOffset: undefined },
+      param: { workspaceId: "workspace_test_1" },
+    },
+    emptyRequest: {
+      query: { announceOffset: undefined },
+      param: { workspaceId: "" },
+    },
     response: fetchAdminOverviewFixture.ok(),
     viewer: { kind: "anonymous" },
     takesViewer: false,

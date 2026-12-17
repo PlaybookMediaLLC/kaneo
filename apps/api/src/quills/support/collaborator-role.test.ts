@@ -234,9 +234,42 @@ describe.skipIf(!url)(
           .set({
             assignedTeamId: teamB!.id,
             subject: "SecretBetaConversationUniqueToken",
+            status: "open",
+            waitingSince: new Date(),
           })
           .where(eq(conversations.id, convIds.a.conversationId as never));
       });
+
+      const overview = await send(
+        "GET",
+        `/quills/${env.a}/reporting/admin-overview`,
+        { user: collaboratorUserId },
+      );
+      expect(overview.status).toBe(200);
+      expect(overview.body.support).toEqual({ waiting: [], waitingCount: 0 });
+      const counts = await send(
+        "GET",
+        `/quills/${env.a}/reporting/team-counts`,
+        { user: collaboratorUserId },
+      );
+      expect(counts.status).toBe(200);
+      expect(counts.body).toMatchObject({
+        openConversations: 0,
+        queueConversations: 0,
+        openTickets: 0,
+      });
+      const owner = await send(
+        "GET",
+        `/quills/${env.a}/reporting/admin-overview`,
+        { user: env.owner },
+      );
+      expect(owner.body.support.waiting).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            title: "SecretBetaConversationUniqueToken",
+          }),
+        ]),
+      );
 
       // Team-A collaborator cannot read Team-B conversation or its paired ticket link.
       const convGet = await send(

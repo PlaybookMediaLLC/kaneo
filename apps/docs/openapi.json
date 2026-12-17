@@ -180301,7 +180301,7 @@
           "Reporting and insights"
         ],
         "summary": "Get the admin overview",
-        "description": "Returns what waits for the team across support, feedback, changelog, help center and status page: conversations waiting for a reply, new posts to review, shipped posts not yet in a changelog entry, the posts with the most votes in the last 7 days, changelog and help center drafts, open incidents and status subscribers. Feedback lists and counts cover only boards the caller can see and leave out merged posts. Test customers are left out everywhere. Requires the `quills:read` permission.",
+        "description": "Returns what waits for the team across support, feedback, changelog, help center and status page: visible open conversations waiting for a reply, new posts to review, shipped posts not yet in a changelog entry, the posts with the most votes in the last 7 days, changelog and help center drafts, open incidents and status subscribers. Feedback lists and counts cover only boards the caller can see and leave out merged posts. Test customers are left out everywhere. Requires the `quills:read` permission.",
         "parameters": [
           {
             "schema": {
@@ -180315,6 +180315,20 @@
             "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0,
+              "description": "Offset into the list of completed posts without changelog entries",
+              "example": 0
+            },
+            "required": false,
+            "description": "Offset into the list of completed posts without changelog entries",
+            "name": "announceOffset",
+            "in": "query"
           }
         ],
         "responses": {
@@ -180330,7 +180344,7 @@
                       "properties": {
                         "waitingCount": {
                           "type": "number",
-                          "description": "Conversations that are not closed and whose customer is waiting for a reply",
+                          "description": "Visible open conversations awaiting a reply, excluding archived threads and spam",
                           "example": 7
                         },
                         "waiting": {
@@ -180347,6 +180361,30 @@
                                 "type": "string",
                                 "description": "Conversation subject, else the last message preview, else `Conversation`",
                                 "example": "Can't log in after password reset"
+                              },
+                              "customer": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Visitor display name",
+                                "example": "Alex"
+                              },
+                              "assigneeName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Assigned teammate display name",
+                                "example": "Sam"
+                              },
+                              "preview": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Latest message preview",
+                                "example": "Can you help?"
                               },
                               "priority": {
                                 "type": "string",
@@ -180370,6 +180408,9 @@
                             "required": [
                               "id",
                               "title",
+                              "customer",
+                              "assigneeName",
+                              "preview",
                               "priority",
                               "waitingSince",
                               "mine"
@@ -180387,6 +180428,28 @@
                     "feedback": {
                       "type": "object",
                       "properties": {
+                        "reviewStatusId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "ID of the default review status, if configured"
+                        },
+                        "reviewLast7d": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Unreviewed posts submitted in the last seven days",
+                          "example": 5
+                        },
+                        "oldestUnannouncedUpdate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "Oldest last edit among the unannounced posts",
+                          "example": "2026-03-14T09:26:53.589Z"
+                        },
                         "reviewCount": {
                           "type": "number",
                           "description": "Posts in the workspace's default status, where new posts start",
@@ -180412,6 +180475,32 @@
                                 "description": "Post title",
                                 "example": "Export boards to CSV"
                               },
+                              "votesLast7d": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Votes in the last seven days, excluding test accounts",
+                                "example": 4
+                              },
+                              "comments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Live public comments from real participants",
+                                "example": 2
+                              },
+                              "ownerName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Assigned teammate display name",
+                                "example": "Sam"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "Last request update",
+                                "example": "2026-11-18T14:32:05.000Z"
+                              },
                               "boardName": {
                                 "type": "string",
                                 "description": "Name of the post's board",
@@ -180436,6 +180525,10 @@
                             "required": [
                               "id",
                               "title",
+                              "votesLast7d",
+                              "comments",
+                              "ownerName",
+                              "updatedAt",
                               "boardName",
                               "statusName",
                               "at",
@@ -180459,6 +180552,32 @@
                                 "description": "Post title",
                                 "example": "Export boards to CSV"
                               },
+                              "votesLast7d": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Votes in the last seven days, excluding test accounts",
+                                "example": 4
+                              },
+                              "comments": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Live public comments from real participants",
+                                "example": 2
+                              },
+                              "ownerName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Assigned teammate display name",
+                                "example": "Sam"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "Last request update",
+                                "example": "2026-11-18T14:32:05.000Z"
+                              },
                               "boardName": {
                                 "type": "string",
                                 "description": "Name of the post's board",
@@ -180483,6 +180602,10 @@
                             "required": [
                               "id",
                               "title",
+                              "votesLast7d",
+                              "comments",
+                              "ownerName",
+                              "updatedAt",
                               "boardName",
                               "statusName",
                               "at",
@@ -180493,6 +180616,9 @@
                         }
                       },
                       "required": [
+                        "reviewStatusId",
+                        "reviewLast7d",
+                        "oldestUnannouncedUpdate",
                         "reviewCount",
                         "completeCount",
                         "review",
@@ -180515,6 +180641,12 @@
                             "description": "Post title",
                             "example": "Dark mode for the dashboard"
                           },
+                          "votesPrevious7d": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Votes during the preceding seven days",
+                            "example": 7
+                          },
                           "votesLast7d": {
                             "type": "number",
                             "description": "Votes cast on the post in the last 7 days",
@@ -180524,6 +180656,7 @@
                         "required": [
                           "postId",
                           "title",
+                          "votesPrevious7d",
                           "votesLast7d"
                         ]
                       },

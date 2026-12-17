@@ -1,4 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { SearchField } from "../ui/inbox/search-field";
+import { filterSettingsNav } from "./filter-settings-nav";
+import { groupedNavigation } from "./grouped-navigation";
+import { useViewPreference } from "./use-view-preference";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { SquarePen, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GetTeamCountsResponse } from "../api/team/get-team-counts";
@@ -40,17 +45,26 @@ export function TeamSidebar({
   const current = teamSections(workspaceId, counts, modules).find(
     (item) => item.id === section,
   )!;
-  const views = {
-    ...current,
-    items: current.items.filter((item) => item.id !== "settings"),
-  };
+  const [closed, save] = useViewPreference("sidebar");
+  const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+  const groups = groupedNavigation(
+    workspaceId,
+    current,
+    modules,
+    team.permissions.manageSettings,
+  );
+  const views = filterSettingsNav(groups, query, t);
+  const first = views[0]?.items[0];
+  const collapsed = closed?.split(",").filter(Boolean) ?? [];
+  const searching = Boolean(query.trim());
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2 px-2.5 pt-2 pb-3">
       <div className="flex h-11 shrink-0 items-center gap-1 ps-2">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">
           {t(current.labelKey)}
         </p>
-        {team.permissions.create ? (
+        {team.permissions.create && modules?.feedback !== false ? (
           <IconButton
             label={t("team.newRequest")}
             render={
@@ -65,7 +79,22 @@ export function TeamSidebar({
           </IconButton>
         ) : null}
       </div>
-      {favorites.length ? (
+      <SearchField
+        shortcut={false}
+        label={t("team.desk.searchViews")}
+        value={query}
+        onChange={setQuery}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setQuery("");
+          if (event.key !== "Enter" || !first) return;
+          if (first.newTab)
+            window.open(first.to, "_blank", "noopener,noreferrer");
+          else void navigate({ to: first.to, search: first.search });
+          setQuery("");
+          onNavigate?.();
+        }}
+      />
+      {favorites.length && !searching ? (
         <SidebarNav
           label={t("team.favorites")}
           className="flex-none"
@@ -91,10 +120,28 @@ export function TeamSidebar({
       ) : null}
       <SidebarNav
         label={t("team.navigation")}
-        sections={[views]}
-        hideLabels
+        sections={views}
+        hideLabels={section !== "workspace"}
+        collapsed={searching ? [] : collapsed}
+        toggle={
+          section === "workspace" && !searching
+            ? (id) =>
+                save(
+                  (collapsed.includes(id)
+                    ? collapsed.filter((key) => key !== id)
+                    : [...collapsed, id]
+                  ).join(","),
+                )
+            : undefined
+        }
         onNavigate={onNavigate}
-      />
+      >
+        {first ? null : (
+          <p className="px-2 text-sm text-muted-foreground">
+            {t("settings.noMatch")}
+          </p>
+        )}
+      </SidebarNav>
     </div>
   );
 }

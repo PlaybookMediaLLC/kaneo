@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { TeamRuntimeProvider } from "../../../team/runtime";
 import { press } from "../../../test/actions";
@@ -91,7 +91,11 @@ describe("SetupChecklist", () => {
     expect(
       view.getByRole("heading", { name: "Set up your support desk" }),
     ).toBeVisible();
-    expect(view.getByText("2/4")).toBeVisible();
+    expect(view.getByRole("progressbar")).toHaveAttribute("value", "2");
+    expect(view.getByRole("progressbar")).toHaveAttribute("max", "4");
+    expect(view.getByText("50%")).toBeVisible();
+    expect(view.queryByText("Install the widget")).toBeNull();
+    press("View all steps");
     expect(
       view.getByRole("link", { name: /Connect inbound email/ }),
     ).toHaveAttribute(
@@ -163,27 +167,29 @@ describe("SetupChecklist", () => {
     expect(
       view.getByRole("heading", { name: "Set up your support desk" }),
     ).toBeVisible();
-    expect(view.getByText("1/4")).toBeVisible();
+    expect(view.getByText("25%")).toBeVisible();
+    press("View all steps");
     expect(view.getByText("Connect inbound email")).toBeVisible();
     expect(view.queryAllByRole("link")).toHaveLength(0);
   });
 
-  it("ticks step 0 when ⌘K opens for this workspace and dismisses per-viewer through the overflow menu", async () => {
+  it("keeps command search outside progress and persists collapse and dismissal per viewer", async () => {
+    const first = renderChecklist();
+    expect(first.queryByText(/Press ⌘K/)).toBeNull();
+    expect(first.getByRole("progressbar")).toHaveAttribute("max", "4");
+    press("Set up your support desk");
+    first.unmount();
     const view = renderChecklist();
-    const cmdkBtn = view.getByRole("button", {
-      name: /Press ⌘K to open the command menu/,
-    });
-    expect(cmdkBtn).toHaveTextContent("Not done");
-
-    act(() =>
-      useCommandPaletteStore.getState().openPalette("workspace_test_1"),
-    );
-    expect(cmdkBtn).toHaveTextContent("Done");
-
+    expect(view.queryByText("View all steps")).toBeNull();
+    press("Set up your support desk");
+    expect(view.getByText("View all steps")).toBeVisible();
     press("Checklist actions");
     fireEvent.click(await view.findByRole("menuitem", { name: "Dismiss" }));
     expect(
       view.queryByRole("heading", { name: "Set up your support desk" }),
     ).toBeNull();
+    view.unmount();
+    const other = renderChecklist({ viewerId: "someone-else" });
+    expect(other.getByText("View all steps")).toBeVisible();
   });
 });

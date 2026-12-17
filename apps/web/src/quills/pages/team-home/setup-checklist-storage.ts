@@ -3,9 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 const dismissedKey = (workspaceId: string, viewerId: string) =>
   `quills.setup-checklist.dismissed.${workspaceId}.${viewerId}`;
 
-const cmdkKey = (workspaceId: string, viewerId: string) =>
-  `quills.setup-checklist.cmdk.${workspaceId}.${viewerId}`;
-
 function readFlag(storageKey: string): boolean {
   try {
     return window.localStorage.getItem(storageKey) === "1";
@@ -49,29 +46,4 @@ export function useSetupChecklistDismissed(
   }, [workspaceId, viewerId]);
 
   return [dismissed, dismiss] as const;
-}
-
-/** Whether this viewer has opened the ⌘K command menu in this workspace. */
-export function readCommandMenuUsed(
-  workspaceId: string,
-  viewerId: string,
-): boolean {
-  return readFlag(cmdkKey(workspaceId, viewerId));
-}
-
-/** Per-viewer ⌘K discovery state, synced to localStorage with safe fallback. */
-export function useCommandMenuUsed(workspaceId: string, viewerId: string) {
-  const [used, setUsed] = useState(() =>
-    readCommandMenuUsed(workspaceId, viewerId),
-  );
-  useEffect(() => {
-    setUsed(readCommandMenuUsed(workspaceId, viewerId));
-  }, [workspaceId, viewerId]);
-
-  const markUsed = useCallback(() => {
-    setUsed(true);
-    writeFlag(cmdkKey(workspaceId, viewerId));
-  }, [workspaceId, viewerId]);
-
-  return [used, markUsed] as const;
 }

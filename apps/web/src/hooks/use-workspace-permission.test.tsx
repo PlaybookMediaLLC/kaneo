@@ -5,9 +5,10 @@ import { workspaceCapabilities } from "@kaneo/permissions";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useWorkspacePermission } from "./use-workspace-permission";
 
-const { getMyCapabilities, hasPermission } = vi.hoisted(() => ({
+const { getMyCapabilities, hasPermission, member } = vi.hoisted(() => ({
   getMyCapabilities: vi.fn(),
   hasPermission: vi.fn(),
+  member: vi.fn(),
 }));
 
 vi.mock("@/fetchers/workspace/get-my-capabilities", () => ({
@@ -19,7 +20,7 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 }));
 
 vi.mock("@/hooks/queries/workspace-users/use-active-workspace-user", () => ({
-  useGetActiveWorkspaceUser: () => ({ data: { role: "member" } }),
+  useGetActiveWorkspaceUser: member,
 }));
 
 vi.mock("@/lib/auth-client", () => ({
@@ -44,6 +45,21 @@ describe("useWorkspacePermission", () => {
   beforeEach(() => {
     getMyCapabilities.mockReset();
     hasPermission.mockReset();
+    member.mockReturnValue({ data: { role: "member" }, isLoading: false });
+  });
+
+  it("waits for membership before presenting a denial, then fails closed for nonmembers", () => {
+    member.mockReturnValue({ data: undefined, isLoading: true });
+    const { result, rerender } = renderHook(() => useWorkspacePermission(), {
+      wrapper: createWrapper(),
+    });
+    expect(result.current.isCheckingPermissions).toBe(true);
+    expect(result.current.canReadQuills()).toBe(false);
+    member.mockReturnValue({ data: null, isLoading: false });
+    rerender();
+    expect(result.current.isCheckingPermissions).toBe(false);
+    expect(result.current.canReadQuills()).toBe(false);
+    expect(getMyCapabilities).not.toHaveBeenCalled();
   });
 
   it("keeps update capabilities independent from delete capabilities", async () => {

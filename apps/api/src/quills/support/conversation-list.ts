@@ -353,3 +353,15 @@ export const openQueue = and(
   notSpam,
   notArchived,
 )!;
+
+/** Apply inbox visibility before either reporting route counts or limits rows. */
+export function visibleQueue(
+  actor: QuillsActor,
+  teams: readonly NonNullable<ListFilters["teamId"]>[] | null,
+) {
+  return and(
+    openQueue,
+    conversationVisibilitySql(actor.principalId),
+    teams ? inArray(conversations.assignedTeamId, teams) : undefined,
+  );
+}
