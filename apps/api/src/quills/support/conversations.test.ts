@@ -1285,17 +1285,22 @@ describe.skipIf(!url)("Support conversations", () => {
   });
 
   it("looks up a saved message without exposing other conversations, workspaces, or hidden notes", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => conversation(db, actor.principalId, ids.visitor),
+    );
     const read = (id: string, internal = false) =>
       owner(
         "GET",
-        `/conversations/${ids.mine.conversationId}/messages?messageId=${id}&includeInternal=${internal}`,
+        `/conversations/${thread.conversationId}/messages?messageId=${id}&includeInternal=${internal}`,
       );
-    expect((await read(ids.mine.visitorMessageId)).body.items).toMatchObject([
-      { id: ids.mine.visitorMessageId },
+    expect((await read(thread.visitorMessageId)).body.items).toMatchObject([
+      { id: thread.visitorMessageId },
     ]);
-    expect((await read(ids.mine.noteId)).status).toBe(404);
-    expect((await read(ids.mine.noteId, true)).body.items).toMatchObject([
-      { id: ids.mine.noteId },
+    expect((await read(thread.noteId)).status).toBe(404);
+    expect((await read(thread.noteId, true)).body.items).toMatchObject([
+      { id: thread.noteId },
     ]);
     expect((await read(ids.open.visitorMessageId, true)).status).toBe(404);
     expect((await read(foreign.visitorMessageId, true)).status).toBe(404);
