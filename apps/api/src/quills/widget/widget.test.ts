@@ -1,6 +1,6 @@
-import { signQuillsWrite } from "../../../../../packages/widget/src/server/index";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -504,6 +504,14 @@ describe.skipIf(!url)("Albus widget identity", () => {
   it("delivers a write once, keeps attribution on follow-ups, and limits the visitor", async () => {
     const ids = await writeVisitor(contractEnv());
     const input = signedWrite(ids);
+    // Load the real signer like the browser adapter in host.test.ts, outside the API compilation root.
+    const signer = fileURLToPath(
+      new URL(
+        "../../../../../packages/widget/src/server/index.ts",
+        import.meta.url,
+      ),
+    );
+    const { signQuillsWrite } = await import(/* @vite-ignore */ signer);
     input.body.signature = await signQuillsWrite(
       {
         workspaceId: ids.claims.workspaceId,
