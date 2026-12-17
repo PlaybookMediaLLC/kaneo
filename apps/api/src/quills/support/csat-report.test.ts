@@ -178,8 +178,19 @@ describe.skipIf(!url)("CSAT reporting", () => {
         })),
         weekly: [{ week: "2025-03-31", ratings: 10, positiveRate: 0.5 }],
         byChannel: [{ id: "email", ratings: 10 }],
+        byAgent: [{ id: "unassigned", name: "Unassigned", ratings: 10 }],
+        byTeam: [{ id: "unassigned", name: "Unassigned", ratings: 10 }],
       },
     });
+    expect(
+      await get("", "&teamId=unassigned&agentPrincipalId=unassigned"),
+    ).toMatchObject({
+      status: 200,
+      body: { summary: { ratings: 10, requested: 8 } },
+    });
+    expect(
+      (await get("/responses", "&agentPrincipalId=unassigned")).body.items,
+    ).toHaveLength(10);
     expect(await get("", "&teamId=" + foreignTeam)).toMatchObject({
       status: 200,
       body: {
@@ -226,6 +237,81 @@ describe.skipIf(!url)("CSAT reporting", () => {
     ).toBe(404);
   });
 
+  it("keeps unanswered requests in filtered cohorts and preserves rated snapshots", async () => {
+    const env = contractEnv();
+    const person = await plainCustomer(env, env.a);
+    const at = new Date("2025-07-01T06:00:00Z");
+    const assignment = await env.scoped(env.a, async (db, actor) => {
+      const [team] = await db
+        .insert(teams)
+        .values({ name: env.id("response-rate") })
+        .returning({ id: teams.id });
+      const base = {
+        channel: "email" as const,
+        visitorPrincipalId: person.principalId,
+      };
+      const rows = await db
+        .insert(conversations)
+        .values([
+          {
+            ...base,
+            csatRating: 5,
+            csatSubmittedAt: at,
+            csatTeamId: team!.id,
+            csatAgentPrincipalId: actor.principalId,
+          },
+          {
+            ...base,
+            assignedTeamId: team!.id,
+            assignedAgentPrincipalId: actor.principalId,
+          },
+          {
+            ...base,
+            csatRating: 3,
+            csatSubmittedAt: at,
+            assignedTeamId: team!.id,
+            assignedAgentPrincipalId: actor.principalId,
+          },
+        ])
+        .returning({ id: conversations.id });
+      await db.insert(emailLog).values(
+        rows.map((row) => ({
+          direction: "outbound",
+          emailType: "CsatRequestEmail",
+          status: "sent",
+          createdAt: at,
+          address: "rate@example.test",
+          conversationId: row.id,
+        })),
+      );
+      return { team: team!.id, agent: actor.principalId };
+    });
+    const get = (key: string) =>
+      call(
+        app,
+        env,
+        env.owner,
+        "GET",
+        "/support/reporting/csat?from=2025-07-01T00:00:00Z&to=2025-07-02T00:00:00Z&" +
+          key,
+      );
+    for (const filter of [
+      "teamId=" + assignment.team,
+      "agentPrincipalId=" + assignment.agent,
+    ]) {
+      expect(await get(filter)).toMatchObject({
+        status: 200,
+        body: {
+          summary: { ratings: 1, average: 5, requested: 2, responseRate: 0.5 },
+        },
+      });
+    }
+    expect(await get("agentPrincipalId=unassigned")).toMatchObject({
+      body: {
+        summary: { ratings: 1, average: 3, requested: 1, responseRate: 1 },
+      },
+    });
+  });
   it("retains the original teammate and team on reassignment and a later comment", async () => {
     const env = contractEnv();
     const person = await plainCustomer(env, env.a);
