@@ -166,3 +166,32 @@ it("names an icon-only submit button and keeps footer controls in its row", asyn
   press("Confirm action");
   await waitFor(() => expect(submit).toHaveBeenCalledWith({ message: "" }));
 });
+
+it("keeps implicit submissions unavailable until the confirmation has its parameters", async () => {
+  const submit = vi.fn(async () => undefined);
+  const view = renderComponent(
+    <PortalForm
+      schema={z.object({ time: z.string() })}
+      defaultValues={{ time: "" }}
+      submitKey="team-conversations.wake.confirm"
+      submitParams={(form) => {
+        const time = form.watch("time");
+        return time ? { time } : null;
+      }}
+      onSubmit={submit}
+    >
+      {(form) => <input aria-label="Time" {...form.register("time")} />}
+    </PortalForm>,
+  );
+  const form = view.getByLabelText("Time").closest("form")!;
+  expect(view.queryByRole("button", { name: /Snooze until/ })).toBeNull();
+  await act(async () => {
+    fireEvent.submit(form);
+  });
+  expect(submit).not.toHaveBeenCalled();
+  fill("Time", "Tomorrow morning");
+  press("Snooze until Tomorrow morning");
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith({ time: "Tomorrow morning" }),
+  );
+});

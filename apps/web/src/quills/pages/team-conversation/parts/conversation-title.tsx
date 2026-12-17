@@ -1,13 +1,16 @@
 import { useTranslation } from "react-i18next";
 import { SnoozeLabel } from "../../../ui/inbox/snooze-label";
 import type { GetConversationResponse } from "../../../api/team/get-conversation";
+
+export interface ConversationTitleProps {
+  conversation?: GetConversationResponse;
+  name: string;
+}
+
 export function ConversationTitle({
   conversation,
   name,
-}: {
-  conversation?: GetConversationResponse;
-  name: string;
-}) {
+}: ConversationTitleProps) {
   const { t } = useTranslation("quills");
   return (
     <div className="min-w-0">

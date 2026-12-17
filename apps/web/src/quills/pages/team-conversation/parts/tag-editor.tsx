@@ -5,7 +5,7 @@ import { useListConversationTags } from "../../../hooks/team/use-list-conversati
 import { useRemoveConversationTag } from "../../../hooks/team/use-remove-conversation-tag";
 import { useTeamRuntime } from "../../../team/runtime";
 import { IconButton } from "../../../ui/inbox/icon-button";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { PropertySelect } from "../../../ui/inbox/property-select";
 
 export interface TagEditorProps {
