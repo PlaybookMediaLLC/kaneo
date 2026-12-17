@@ -123,14 +123,10 @@ export function useConversationHeader({
     ip,
     t("team-conversations.unknown"),
   );
-  const canRun =
-    conversation?.visibility === "shared" &&
-    !locked &&
-    !team.permissionsLoading;
   return {
     t,
-    canRun,
     team,
+    menuAccess: menuAccess(team, conversation, locked, param),
     status,
     assign,
     end,
@@ -153,12 +149,28 @@ export function useConversationHeader({
     locked,
     reset,
     spam,
-    domain: team.permissions.manageSettings
-      ? conversation?.visitorEmail?.split("@")[1]
-      : undefined,
     canMoveInbox,
     blocked,
     ipBlocked,
     name,
+  };
+}
+
+function menuAccess(
+  team: ReturnType<typeof useTeamRuntime>,
+  conversation: ConversationHeaderProps["conversation"],
+  locked: boolean,
+  param: { workspaceId: string; conversationId: string },
+) {
+  if (!conversation || team.permissionsLoading) return {};
+  return {
+    transcriptSource: team.permissions.read ? param : undefined,
+    ruleConversationId:
+      conversation.visibility === "shared" && !locked
+        ? conversation.id
+        : undefined,
+    domain: team.permissions.manageSettings
+      ? conversation.visitorEmail?.split("@")[1]
+      : undefined,
   };
 }

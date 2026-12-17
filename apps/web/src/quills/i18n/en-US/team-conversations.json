@@ -1,4 +1,16 @@
 {
+	"transcript": {
+		"pdf": "Export as PDF",
+		"markdown": "Export as Markdown",
+		"copy": "Copy as Markdown",
+		"notes": "Exports include internal notes",
+		"ready": "Your transcript is ready.",
+		"copied": "Transcript copied.",
+		"copyFailed": "Couldn’t copy the transcript. Try downloading it instead.",
+		"failed": "Couldn’t export the transcript. Try again.",
+		"tooLarge": "This conversation is too large for a PDF. Export as Markdown instead.",
+		"truncated": "Only the first 5,000 messages were included."
+	},
 	"addTag": "Add a tag",
 	"archive": "Archive",
 	"assign": "Assign",

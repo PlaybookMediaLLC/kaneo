@@ -39,6 +39,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
   const {
     t,
     team,
+    menuAccess,
     status,
     assign,
     end,
@@ -60,8 +61,6 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     reset,
     spam,
     canMoveInbox,
-    domain,
-    canRun,
     blocked,
     ipBlocked,
     name,
@@ -120,8 +119,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               />
               <ConversationMenu
                 key={JSON.stringify(scope)}
-                domain={domain}
-                ruleConversationId={canRun ? conversation.id : undefined}
+                {...menuAccess}
                 status={conversation.status}
                 spam={spam}
                 archived={Boolean(conversation.archivedAt)}

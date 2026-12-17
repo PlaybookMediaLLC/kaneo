@@ -120,7 +120,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           conversation={data}
           people={people}
           viewers={viewers}
-          myPrincipalId={myPrincipalId}
+          myPrincipalId={myPrincipalId ?? null}
           onBack={back}
           onPrevious={nav.previous}
           onNext={nav.next}

@@ -90,6 +90,7 @@ function CommandPalette() {
   const open = useCommandPaletteStore((s) => s.open);
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
   const inboxCommands = useCommandPaletteStore((s) => s.inboxCommands);
+  const transcriptActions = useCommandPaletteStore((s) => s.transcriptActions);
   const bulkAction = useCommandPaletteStore((s) => s.bulkAction);
   const conversationAction = useCommandPaletteStore(
     (s) => s.conversationAction,
@@ -182,6 +183,7 @@ function CommandPalette() {
                 },
               ]
             : []),
+          ...(transcriptActions ?? []),
           {
             value: "projects",
             label: t("navigation:commandPalette.projects"),
@@ -276,6 +278,7 @@ function CommandPalette() {
       setTheme,
       t,
       workspace?.id,
+      transcriptActions,
       setupWorkspaceId,
       canManageQuills,
       canCreateWorkspace,

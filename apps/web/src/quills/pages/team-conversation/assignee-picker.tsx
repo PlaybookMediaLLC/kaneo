@@ -40,7 +40,9 @@ export function AssigneePicker(props: AssigneePickerProps) {
       ? t("team-conversations.you")
       : (person?.name ?? t("team-conversations.unknown"));
   const current = props.value ?? NOBODY;
-  const me = props.people.find((item) => item.id === props.myPrincipalId);
+  const me =
+    props.people.find((item) => item.id === props.myPrincipalId) ??
+    (props.myPrincipalId ? { id: props.myPrincipalId, name: null } : null);
   const others = props.people.filter((item) => item !== me);
   const option = (item: Assignee, name: string) => (
     <MenuRadioItem key={item.id} value={item.id}>

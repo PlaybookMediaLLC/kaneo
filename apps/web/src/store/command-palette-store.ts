@@ -15,6 +15,7 @@ type CommandPaletteState = {
   openedWorkspaces: Record<string, true>;
   setOpen: (open: boolean, workspaceId?: string) => void;
   toggle: (workspaceId?: string) => void;
+  transcriptActions?: { value: string; label: string; onRun: () => void }[];
   openPalette: (workspaceId?: string) => void;
 };
 

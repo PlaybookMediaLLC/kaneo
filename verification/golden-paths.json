@@ -825,7 +825,9 @@
 				"apps/api/src/quills/support/visibility.ts",
 				"apps/api/src/quills/support/conversation-model.ts",
 				"apps/api/src/quills/teams.ts",
-				"apps/api/src/quills/shares.ts"
+				"apps/api/src/quills/shares.ts",
+				"apps/api/src/quills/support/conversations.ts",
+				"apps/api/src/quills/support/conversation-transcript-pdf.ts"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/quills/framework/define-route.ts",

@@ -333,6 +333,121 @@ describe.skipIf(!url)("Support conversations", () => {
     });
   });
 
+  it("exports matching Markdown and PDF transcripts, with ordered notes and Unicode across pages", async () => {
+    const thread = await world.scoped(world.a, world.users.owner, (db) =>
+      conversation(db, ids.ownerId, ids.visitor, { subject: "Héllo 世界" }),
+    );
+    const c = thread.conversationId;
+    const transcript = `/conversations/${c}/transcript`;
+    const note = await owner("POST", `/conversations/${c}/note`, {
+      content: "Καλημέρα\n" + "Another line\n".repeat(100) + "Final note",
+    });
+    expect(note.status).toBe(200);
+    const deleted = await owner("POST", `/conversations/${c}/reply`, {
+      content: "Do not share",
+    });
+    await owner("DELETE", `/conversation-messages/${deleted.body.message.id}`);
+    const markdown = await owner("GET", transcript);
+    expect(markdown.body).toMatchObject({
+      filename: `conversation-${c}.md`,
+      mimeType: "text/markdown",
+      truncated: false,
+    });
+    const pdf = await owner("GET", transcript + "?format=pdf");
+    expect(pdf.status).toBe(200);
+    expect(pdf.body).toMatchObject({
+      filename: `conversation-${c}.pdf`,
+      mimeType: "application/pdf",
+      truncated: false,
+    });
+    const bytes = Buffer.from(pdf.body.content, "base64");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const { extractText } = await import("unpdf");
+    const { text, totalPages } = await extractText(Uint8Array.from(bytes), {
+      mergePages: true,
+    });
+    expect(totalPages).toBeGreaterThan(1);
+    for (const result of [text, markdown.body.content]) {
+      expect(result).toContain("Héllo 世界");
+      expect(result).toContain("Support Customer (visitor)");
+      expect(result).toContain("internal note");
+      expect(result).toContain("UTC");
+      expect(result).toContain("Καλημέρα");
+      expect(result).toContain("Final note");
+      expect(result.indexOf("Help")).toBeLessThan(result.indexOf("Final note"));
+      expect(result).not.toContain("Do not share");
+    }
+    expect(await eventCount("conversation.transcript_exported", c)).toBe(2);
+    expect((await owner("GET", transcript + "?format=html")).status).toBe(400);
+  });
+
+  it("hides private transcripts and refuses unsafe PDF pagination without losing Markdown", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db) => {
+        const result = await conversation(db, ids.ownerId, ids.visitor, {
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        });
+        await db.insert(conversationMessages).values(
+          [1, 2].map(() => ({
+            conversationId: result.conversationId,
+            senderType: "visitor" as const,
+            principalId: ids.visitor,
+            content: "first" + "\n".repeat(5500) + "last",
+          })),
+        );
+        return result;
+      },
+    );
+    const path = `/conversations/${thread.conversationId}/transcript`;
+    for (const format of ["markdown", "pdf"]) {
+      expect((await member("GET", path + "?format=" + format)).status).toBe(
+        404,
+      );
+    }
+    expect((await owner("GET", path + "?format=pdf")).status).toBe(409);
+    expect(
+      (await owner("GET", path + "?format=markdown")).body.content,
+    ).toContain("last");
+  });
+
+  it("shows the transcript cap in both documents and omits later messages", async () => {
+    const c = await world.scoped(world.a, world.users.owner, async (db) => {
+      const { conversationId } = await conversation(
+        db,
+        ids.ownerId,
+        ids.visitor,
+      );
+      await db.insert(conversationMessages).values(
+        Array.from({ length: 4998 }, (_, i) => ({
+          conversationId,
+          principalId: ids.visitor,
+          senderType: "visitor" as const,
+          createdAt: new Date(Date.now() + 1000 + i),
+          content: `part-${i}`,
+        })),
+      );
+      return conversationId;
+    });
+    const path = `/conversations/${c}/transcript`;
+    const markdown = await owner("GET", path);
+    const pdf = await owner("GET", path + "?format=pdf");
+    expect(markdown.body.truncated).toBe(true);
+    expect(pdf.body.truncated).toBe(true);
+    const { extractText } = await import("unpdf");
+    const { text } = await extractText(
+      Uint8Array.from(Buffer.from(pdf.body.content, "base64")),
+      { mergePages: true },
+    );
+    for (const output of [text, markdown.body.content]) {
+      expect(output).toContain("part-4996");
+      expect(output).not.toContain("part-4997");
+      expect(output).toContain("Transcript truncated");
+    }
+  }, 60000);
+
   it("keeps notes out of the preview, and deleted text leaves it", async () => {
     const thread = await world.scoped(world.a, world.users.owner, (db) =>
       conversation(db, ids.ownerId, ids.visitor),
