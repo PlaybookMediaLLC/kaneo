@@ -98,6 +98,14 @@ export default defineConfig([
     terserOptions: {
       ecma: 2022,
       compress: { passes: 3 },
+      // Private panel and launcher handles only. Public commands, iframe
+      // payloads and DOM properties retain their wire names.
+      mangle: {
+        properties: {
+          regex:
+            /^(?:set(?:Open|Colors|Unread|Greeting|Label|Icon|Placement|Hidden|Expanded)|markReady|onIntent|onBackdropClick)$/,
+        },
+      },
       format: { ascii_only: true, comments: /^!/ },
     },
     esbuildOptions: (options) => {

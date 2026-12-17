@@ -1,6 +1,5 @@
 import { ensureStyles, svgIcon } from "./style.js";
 import { ensureAccessibleForeground } from "./contrast.js";
-import { CHAT_CIRCLE, X } from "../icons/phosphor.js";
 import { launcherCopy } from "./launcher-copy.js";
 
 export interface LauncherOptions {
@@ -63,7 +62,7 @@ export interface LauncherHandle {
 const DEFAULT_BG = "#ffffff";
 const DEFAULT_FG = "#171717";
 
-const MESSENGER_ICON = svgIcon(22, CHAT_CIRCLE);
+const MESSENGER_ICON = svgIcon(22, "chat");
 
 function safeIconUrl(raw: string | null | undefined): string | null {
   const s = raw?.trim();
@@ -224,7 +223,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   );
   bubbleClose.type = "button";
   attr(bubbleClose, "aria-label", copy.dismiss);
-  bubbleClose.innerHTML = svgIcon(12, X);
+  bubbleClose.innerHTML = svgIcon(12, "close");
   const avatar = mk(
     "img",
     "order:-1;width:28px;height:28px;border-radius:50%;object-fit:cover;display:none",

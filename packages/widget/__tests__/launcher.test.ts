@@ -167,6 +167,10 @@ describe("launcher label", () => {
     expect(l.el.textContent).toBe("");
     expect(l.el.style.width).toBe("40px");
     expect(l.el.style.borderRadius).toBe("50%");
+    const icon = l.el.querySelector("svg");
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.getAttribute("stroke")).toBe("currentColor");
+    expect(icon?.querySelector("path")?.getAttribute("d")).toBeTruthy();
   });
 
   it("setLabel renders the text beside the icon as a pill", () => {
