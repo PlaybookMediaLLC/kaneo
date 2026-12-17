@@ -245,6 +245,22 @@ describe("TeamConversationPage", () => {
       ).toBeInTheDocument();
     });
 
+    it("includes active composer and return shortcuts in help", async () => {
+      const api = mockApi();
+      answer(api);
+      const view = renderPage(WithKeys, meta, options);
+      await view.findByLabelText("Reply to Grace…");
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const dialog = await view.findByRole("dialog");
+      expect(dialog).toHaveTextContent("Reply");
+      expect(dialog).toHaveTextContent("Internal note");
+      expect(dialog).toHaveTextContent("Return to list");
+    });
+
     it("replies from the composer that R focuses", async () => {
       const api = mockApi();
       answer(api);

@@ -98,11 +98,10 @@ export function ConversationMenu(props: ConversationMenuProps) {
   const SpamIcon = props.spam ? ShieldCheck : ShieldAlert;
   const ArchiveIcon = props.archived ? ArchiveRestore : Archive;
   const runRule = () => setRule(props.ruleConversationId);
-  const runnableId = props.ruleConversationId;
-  useKeyShortcuts(
-    { "shift+r": runRule },
-    Boolean(runnableId) && !rule && !props.disabled,
-  );
+  const runnableId = props.disabled ? undefined : props.ruleConversationId;
+  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !rule, {
+    "shift+r": "team-conversations.keys.rule",
+  });
   return (
     <>
       <Menu>

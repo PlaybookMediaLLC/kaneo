@@ -1,7 +1,16 @@
+import { useContext } from "react";
+import { SelectionContext } from "../inbox-bulk/selection-context";
+import { SelectRow } from "../inbox-bulk/select-row";
 import { useTranslation } from "react-i18next";
 import { SpamDomainAction } from "./spam-domain-action";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
-import { Button } from "../../ui/upstream";
+import {
+  Button,
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "../../ui/upstream";
 import { channelBadgeLabel } from "./channel-options";
 import {
   conversationHref,
@@ -13,6 +22,7 @@ import {
 } from "./conversation-list";
 
 export interface ConversationRowsProps {
+  onSnooze?: (item: Conversation) => void;
   workspaceId: string;
   /** The list that the rows belong to; each row link keeps it. */
   context: ListContext;
@@ -28,6 +38,7 @@ export interface ConversationRowsProps {
 /** The rows of a conversation list and the "Load more" button. */
 export function ConversationRows(props: ConversationRowsProps) {
   const { t } = useTranslation("quills");
+  const selection = useContext(SelectionContext);
   const people = peopleById(props.people);
   const labels = {
     unknown: t("team-conversations.unknown"),
@@ -37,23 +48,63 @@ export function ConversationRows(props: ConversationRowsProps) {
   return (
     <>
       <ul className="grid grid-cols-1 gap-0.5">
-        {props.items.map((item) => (
-          <li key={item.id}>
-            <ConversationRow
-              href={conversationHref(props.workspaceId, item.id, props.context)}
-              onOpen={() => props.onOpen(item.id)}
-              selected={item.id === props.activeId}
-              isPrivate={item.visibility === "private"}
-              starred={item.isStarred}
-              channelLabel={channelBadgeLabel(item.channel, item.source, t)}
-              {...rowData(item, people, labels)}
-            />
-            {props.context.status === "spam" &&
-              item.visitorEmail?.includes("@") && (
-                <SpamDomainAction domain={item.visitorEmail.split("@")[1]!} />
-              )}
-          </li>
-        ))}
+        {props.items.map((item) => {
+          const row = (
+            <li key={item.id}>
+              <SelectRow
+                id={item.id}
+                name={
+                  item.subject ||
+                  item.visitorName ||
+                  item.visitorEmail ||
+                  labels.unknown
+                }
+              >
+                <ConversationRow
+                  href={conversationHref(
+                    props.workspaceId,
+                    item.id,
+                    props.context,
+                  )}
+                  onOpen={() => props.onOpen(item.id)}
+                  selected={item.id === props.activeId}
+                  isPrivate={item.visibility === "private"}
+                  starred={item.isStarred}
+                  snoozedUntil={
+                    item.status === "snoozed" ? item.snoozedUntil : undefined
+                  }
+                  channelLabel={channelBadgeLabel(item.channel, item.source, t)}
+                  {...rowData(item, people, labels)}
+                />
+              </SelectRow>
+              {props.context.status === "spam" &&
+                item.visitorEmail?.includes("@") && (
+                  <SpamDomainAction domain={item.visitorEmail.split("@")[1]!} />
+                )}
+            </li>
+          );
+          const selected = selection?.selected.has(item.id);
+          if (!selected && (!props.onSnooze || item.status === "closed"))
+            return row;
+          return (
+            <ContextMenu key={item.id}>
+              <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+              <ContextMenuContent>
+                {selected ? (
+                  <ContextMenuItem onClick={selection?.show}>
+                    {t("team-conversations.bulk.actions")}
+                  </ContextMenuItem>
+                ) : (
+                  <ContextMenuItem onClick={() => props.onSnooze?.(item)}>
+                    {item.status === "open"
+                      ? t("team-conversations.snooze")
+                      : t("team-conversations.unsnooze")}
+                  </ContextMenuItem>
+                )}
+              </ContextMenuContent>
+            </ContextMenu>
+          );
+        })}
       </ul>
       {props.more ? (
         <Button

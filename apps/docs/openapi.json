@@ -152182,7 +152182,7 @@
           "Conversations"
         ],
         "summary": "Apply one action to many conversations",
-        "description": "Applies one action to up to 100 conversations in one transaction. All or nothing: a missing conversation, a missing assignee, team or tag, a close blocked by an empty attribute marked required to close, or `restore_spam` on a conversation that wasn't ended as spam fails the request with 404 or 409 and changes nothing. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
+        "description": "Applies one action to up to 100 conversations in one transaction. Missing or inaccessible conversations and unknown targets always fail the entire batch. By default, a blocked close or a non-spam restore also fails the entire batch. With `allowPartial` those two business conflicts are skipped and reported in `failures`. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
         "parameters": [
           {
             "schema": {
@@ -152423,6 +152423,11 @@
                       }
                     ],
                     "description": "The action to apply to every conversation, chosen by `type`."
+                  },
+                  "allowPartial": {
+                    "type": "boolean",
+                    "description": "Skip only blocked closes and non-spam restores after authorizing all IDs. Defaults to false.",
+                    "example": true
                   }
                 },
                 "required": [
@@ -152448,13 +152453,39 @@
                     },
                     "firstId": {
                       "type": "string",
-                      "description": "First conversation ID of the request, as sent. The recorded event names it.",
+                      "description": "First requested ID. In partial mode the event names a changed conversation.",
                       "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
                     },
                     "count": {
                       "type": "number",
                       "description": "Number of conversations in the request.",
                       "example": 2
+                    },
+                    "failures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "ID of an authorized conversation skipped before mutation."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "required_attributes",
+                              "not_spam"
+                            ],
+                            "description": "Business condition that prevents this requested change."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ]
+                      },
+                      "maxItems": 100,
+                      "description": "Present only with allowPartial. IDs absent from both failures and changedIds were already in the requested state."
                     },
                     "changedIds": {
                       "type": "array",
@@ -152530,7 +152561,7 @@
           "Conversations"
         ],
         "summary": "Delete spam-ended conversations for good",
-        "description": "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires the `delete` permission. Records one `conversation.deleted` event with the number of deleted conversations.",
+        "description": "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires `delete` and `manage_settings` permissions. Records one `conversation.deleted` event with the number of deleted conversations.",
         "parameters": [
           {
             "schema": {

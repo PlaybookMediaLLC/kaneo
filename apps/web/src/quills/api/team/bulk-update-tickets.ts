@@ -1,0 +1,33 @@
+import type { InferRequestType, InferResponseType } from "hono/client";
+import type { Viewer } from "../../core/types";
+import { client } from "../client";
+import { networkPortalProblem, toPortalProblem } from "../errors";
+import { quillsKey } from "../keys";
+
+const endpoint = client["quills"][":workspaceId"]["tickets"]["bulk"].$post;
+export type BulkUpdateTicketsRequest = InferRequestType<typeof endpoint>;
+export type BulkUpdateTicketsResponse = InferResponseType<typeof endpoint, 200>;
+export const bulkUpdateTicketsKey = (
+  input: BulkUpdateTicketsRequest,
+  viewer: Viewer,
+) =>
+  quillsKey(
+    input.param.workspaceId,
+    viewer,
+    "team",
+    "bulkUpdateTickets",
+    input,
+  );
+export async function bulkUpdateTickets(
+  input: BulkUpdateTicketsRequest,
+): Promise<BulkUpdateTicketsResponse> {
+  try {
+    const response = await endpoint(input);
+    if (!response.ok) throw await toPortalProblem(response, "teammate", false);
+    return response.json();
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "kind" in error)
+      throw error;
+    throw networkPortalProblem();
+  }
+}

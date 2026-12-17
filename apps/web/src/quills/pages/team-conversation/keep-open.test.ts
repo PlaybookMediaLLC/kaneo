@@ -43,6 +43,25 @@ describe("keepOpen", () => {
 });
 
 describe("useKeptOpen", () => {
+  it("drops the active snoozed thread from Open until the server wakes it", () => {
+    const thread = { id: "b", status: "open" };
+    const view = renderQuillsHook(
+      ({ status }) =>
+        useKeptOpen(
+          [{ items: status === "open" ? [thread] : [] }],
+          "b",
+          { ...thread, status },
+          "open",
+          true,
+        ),
+      { initialProps: { status: "open" } },
+    );
+    expect(view.result.current).toHaveLength(1);
+    view.rerender({ status: "snoozed" });
+    expect(view.result.current).toEqual([]);
+    view.rerender({ status: "open" });
+    expect(view.result.current).toEqual([thread]);
+  });
   it("keeps the open row through a refresh until another row opens", () => {
     const page = (...list: string[]) => [{ items: rows(...list) }];
     const view = renderQuillsHook(

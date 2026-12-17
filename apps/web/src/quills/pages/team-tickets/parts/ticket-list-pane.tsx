@@ -1,3 +1,5 @@
+import { BulkList } from "../../inbox-bulk/bulk-list";
+import { SelectRow } from "../../inbox-bulk/select-row";
 import { Inbox, Layers, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -119,19 +121,30 @@ export function TicketListPane(props: TicketListPaneProps) {
       }
       onRetry={() => void list.refetch()}
     >
-      <GroupedList
-        label={title}
-        groups={props.groups}
-        getKey={(ticket) => ticket.id}
-        renderItem={(ticket) => (
-          <ConversationRow
-            {...ticketRow(ticket, t("team-tickets.noRequester"))}
-            href={ticketHref(team.workspaceId, ticket.id, scope)}
-            onOpen={() => props.onOpen(ticket.id)}
-            selected={ticket.id === props.activeId}
-          />
+      <BulkList
+        kind="tickets"
+        scope={JSON.stringify(scope)}
+        active={props.activeId}
+        rows={props.groups.flatMap((group) =>
+          group.items.map((ticket) => ({ id: ticket.id, label: ticket.title })),
         )}
-      />
+      >
+        <GroupedList
+          label={title}
+          groups={props.groups}
+          getKey={(ticket) => ticket.id}
+          renderItem={(ticket) => (
+            <SelectRow id={ticket.id} name={ticket.title}>
+              <ConversationRow
+                {...ticketRow(ticket, t("team-tickets.noRequester"))}
+                href={ticketHref(team.workspaceId, ticket.id, scope)}
+                onOpen={() => props.onOpen(ticket.id)}
+                selected={ticket.id === props.activeId}
+              />
+            </SelectRow>
+          )}
+        />
+      </BulkList>
       {list.hasNextPage ? (
         <div className="p-2">
           <Button
