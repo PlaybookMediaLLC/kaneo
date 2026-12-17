@@ -32,6 +32,7 @@ type PasswordSignInFormProps = {
   canResetPassword?: boolean;
   captcha: AuthCaptchaState;
   disabled?: boolean;
+  onChallenge: () => void;
   onSuccess: () => void;
 };
 
@@ -40,6 +41,7 @@ export function PasswordSignInForm({
   canResetPassword = false,
   captcha,
   disabled = false,
+  onChallenge,
   onSuccess,
 }: PasswordSignInFormProps) {
   const { t } = useTranslation();
@@ -73,6 +75,14 @@ export function PasswordSignInForm({
         );
         setIsPending(false);
         captcha.reset();
+        return;
+      }
+      if (
+        result.data &&
+        "twoFactorRedirect" in result.data &&
+        result.data.twoFactorRedirect
+      ) {
+        onChallenge();
         return;
       }
       onSuccess();

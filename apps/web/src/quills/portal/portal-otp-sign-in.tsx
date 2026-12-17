@@ -71,6 +71,20 @@ export function PortalOtpSignIn() {
                 otp: code,
               });
               if (response.error) return { kind: "failed" };
+              if (
+                response.data &&
+                "twoFactorRedirect" in response.data &&
+                response.data.twoFactorRedirect
+              ) {
+                window.location.assign(
+                  "/auth/sign-in?" +
+                    new URLSearchParams({
+                      challenge: "totp",
+                      redirect: window.location.pathname,
+                    }),
+                );
+                return;
+              }
               window.location.reload();
             } catch {
               return { kind: "failed" };

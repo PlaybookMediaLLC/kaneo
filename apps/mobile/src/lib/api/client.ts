@@ -154,7 +154,13 @@ export async function request<T>(
       method: options.method ?? "GET",
       headers,
       body,
-      credentials: "omit",
+      // Only the primary sign-in and its immediate challenge share Better Auth's signed, HttpOnly cookie.
+      credentials:
+        path === "api/auth/sign-in/email" ||
+        path === "api/auth/sign-in/email-otp" ||
+        path.startsWith("api/auth/two-factor/verify-")
+          ? "include"
+          : "omit",
     });
   } catch {
     throw new ApiError(i18n.t("mobile:errors.unreachable"));

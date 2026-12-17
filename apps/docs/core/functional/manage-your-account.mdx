@@ -27,6 +27,14 @@ Accounts that sign in only through a provider or passwordless email do not have 
   <img className="hidden dark:block" src="/images/product/security-dark.png" alt="Accounts with a password can change it under Account → Security." />
 </Frame>
 
+## Add an authenticator app
+
+Open **Settings → Account → Security** and choose **Set up authenticator**. Enter your password if you have one. Scan the QR code with an authenticator app and enter its six-digit code. Save the backup codes somewhere private before closing the dialog. Each backup code works once.
+
+After you sign in with a password, email code, or magic link, enter the code from your authenticator app. The second step expires after five minutes. Choose **Use a backup code** if your phone is unavailable. API keys and approved device sessions continue to work.
+
+You can replace backup codes or disable two-factor authentication under **Security** with a current authenticator code and your password if you have one. Replacing codes invalidates the previous set. If you lose both the authenticator and your codes, ask another instance administrator to reset the authenticator under **Users → Security**. This signs you out on every device and records the reset in the audit log.
+
 ## Review where you're signed in
 
 **Settings → Account → Security** also lists your active sessions: the browser and device, IP address, when you signed in, and when the session was last active. The session you're using is marked **This device**. Sessions refresh about once a day while in use, so "last active" is approximate.

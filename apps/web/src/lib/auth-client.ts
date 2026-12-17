@@ -1,5 +1,6 @@
 import { apiKeyClient } from "@better-auth/api-key/client";
 import {
+  twoFactorClient,
   adminClient,
   anonymousClient,
   deviceAuthorizationClient,
@@ -29,6 +30,7 @@ export const authClient = createAuthClient({
   baseURL: getBaseURL(),
   basePath: "/api/auth",
   plugins: [
+    twoFactorClient(),
     anonymousClient(),
     lastLoginMethodClient(),
     magicLinkClient(),

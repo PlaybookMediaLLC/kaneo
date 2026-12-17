@@ -174,6 +174,35 @@
 		}
 	},
 	"auth": {
+		"factor": {
+			"title": "Two-factor authentication",
+			"code": "Enter the six-digit code from your authenticator app.",
+			"recovery": "Enter a backup code.",
+			"useRecovery": "Use a backup code",
+			"useCode": "Use an authenticator code",
+			"verify": "Verify",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"restart": "Start sign-in again",
+			"enabled": "An authenticator app protects your account.",
+			"disabled": "Add a second step when signing in.",
+			"enable": "Set up authenticator",
+			"regenerate": "Replace backup codes",
+			"disable": "Disable two-factor authentication",
+			"password": "Current password, if you have one",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"copy": "Copy",
+			"download": "Download",
+			"copied": "Backup codes copied.",
+			"copyFailed": "Copy the codes manually or download them.",
+			"saved": "I saved these codes",
+			"done": "Done",
+			"reset": "Reset authenticator",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"removed": "Authenticator removed.",
+			"resetFailed": "Could not reset the authenticator."
+		},
 		"signIn": {
 			"pageTitle": "Sign In",
 			"subtitle": {
@@ -4755,6 +4784,16 @@
 		}
 	},
 	"mobile": {
+		"factor": {
+			"title": "Two-factor authentication",
+			"code": "Enter the six-digit code from your authenticator app.",
+			"recovery": "Enter a backup code.",
+			"useRecovery": "Use a backup code",
+			"useCode": "Use an authenticator code",
+			"verify": "Verify",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"restart": "Start sign-in again"
+		},
 		"common": {
 			"save": "Save",
 			"cancel": "Cancel",

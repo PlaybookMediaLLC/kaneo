@@ -1,3 +1,4 @@
+import { accountTwoFactor, factorPolicy } from "./utils/account-two-factor";
 import { syncWorkspaceSeats } from "./billing/controllers/sync-seats";
 import { readClientIp } from "./utils/client-ip";
 import { deleteNativeWorkspace } from "./workspace/lifecycle/delete-native-workspace";
@@ -294,6 +295,7 @@ export const auth = betterAuth({
     schema: {
       ...schema,
       user: schema.userTable,
+      twoFactor: schema.twoFactorTable,
       account: schema.accountTable,
       session: schema.sessionTable,
       verification: schema.verificationTable,
@@ -390,6 +392,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    ...accountTwoFactor(clientUrl),
     lockedSessionRevocation,
     quillsPortalSession,
     ...(process.env.DISABLE_GUEST_ACCESS !== "true"
@@ -941,6 +944,20 @@ export const auth = betterAuth({
       > => {
         // Runs before provider hooks can turn a key into its owner's session.
         await assertNativeAuthApiKeyAllowed(ctx);
+        if (ctx.path.startsWith("/two-factor/")) {
+          await factorPolicy(ctx);
+          if (
+            ctx.path === "/two-factor/disable" ||
+            ctx.path === "/two-factor/generate-backup-codes"
+          ) {
+            if (typeof ctx.body?.code !== "string")
+              throw new APIError("BAD_REQUEST");
+            await auth.api.verifyTOTP({
+              headers: new Headers(ctx.headers),
+              body: { code: ctx.body.code },
+            });
+          }
+        }
         let organizationViewer: {
           user: { id: string };
           session: {

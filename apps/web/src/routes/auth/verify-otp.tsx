@@ -89,12 +89,21 @@ function VerifyOtp() {
           setIsVerifying(false);
           return;
         }
-        history.push(
+        const destination =
           safeRedirect ??
-            (invitationId
-              ? `/invitation/accept/${invitationId}`
-              : "/dashboard"),
-        );
+          (invitationId ? `/invitation/accept/${invitationId}` : "/dashboard");
+        if (
+          result.data &&
+          "twoFactorRedirect" in result.data &&
+          result.data.twoFactorRedirect
+        ) {
+          history.replace(
+            "/auth/sign-in?" +
+              new URLSearchParams({ challenge: "totp", redirect: destination }),
+          );
+          return;
+        }
+        history.push(destination);
       } catch (caught) {
         toast.error(
           caught instanceof Error && caught.message

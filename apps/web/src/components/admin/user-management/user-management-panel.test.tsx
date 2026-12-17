@@ -133,6 +133,7 @@ function user(overrides: Partial<AdminUser> = {}): AdminUser {
     id: "user-1",
     name: "Ada Lovelace",
     email: "ada@example.com",
+    twoFactorEnabled: false,
     emailVerified: true,
     isAnonymous: false,
     image: null,

@@ -1,0 +1,184 @@
+import * as mail from "@kaneo/email";
+import { drainSignInEmails } from "../../apps/api/src/utils/sign-in-email-tasks";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { auth } from "../../apps/api/src/auth";
+import db, { schema } from "../../apps/api/src/database";
+import { createApp } from "../../apps/api/src/index";
+import { signUpWithSession } from "./helpers/auth-session";
+import { resetTestDatabase } from "./helpers/database";
+
+vi.mock("../../apps/api/src/events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../apps/api/src/events")>()),
+  publishEvent: vi.fn().mockResolvedValue(undefined),
+}));
+beforeEach(resetTestDatabase);
+const password = "correct horse battery staple";
+const email = "challenge@example.com";
+const origin = "http://localhost:5173";
+
+function cookie(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .map((s) => s.split(";")[0])
+    .filter((s) => s && !s.endsWith("="))
+    .join("; ");
+}
+
+async function enroll() {
+  const { app } = createApp();
+  const post = (path: string, body: unknown, session = "") =>
+    app.request("/api/auth/" + path, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", cookie: session },
+      body: JSON.stringify(body),
+    });
+  const admin = await signUpWithSession(app, {
+    email: "admin@example.com",
+    name: "Owner",
+    role: "admin",
+  });
+  const user = await signUpWithSession(app, {
+    email,
+    name: "Teammate",
+    role: "user",
+  });
+  const response = await post("two-factor/enable", { password }, user.cookies);
+  expect(response.status).toBe(200);
+  const setup = (await response.json()) as {
+    totpURI: string;
+    backupCodes: string[];
+  };
+  expect(Object.keys(setup)).toContain("totpURI");
+  const encoded = new URL(setup.totpURI).searchParams.get("secret")!;
+  const bits = Array.from(encoded.replaceAll("=", ""), (c) =>
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0"),
+  ).join("");
+  const secret = (bits.match(/.{8}/g) ?? [])
+    .map((byte) => String.fromCharCode(Number.parseInt(byte, 2)))
+    .join("");
+  const { code } = await auth.api.generateTOTP({ body: { secret } });
+  const verified = await post("two-factor/verify-totp", { code }, user.cookies);
+  expect(verified.status).toBe(200);
+  const session = cookie(verified);
+  const [stored] = await db
+    .select()
+    .from(schema.twoFactorTable)
+    .where(eq(schema.twoFactorTable.userId, user.userId));
+  expect(stored?.verified).toBe(true);
+  expect(stored?.secret).not.toBe(secret);
+  expect(stored?.backupCodes).not.toContain(setup.backupCodes[0]);
+  return {
+    app,
+    user,
+    admin,
+    post,
+    session,
+    code,
+    backup: setup.backupCodes[0]!,
+  };
+}
+
+describe("Account second factor", () => {
+  it("withholds the bearer and session until an expiring one-use challenge is answered", async () => {
+    const { post, session, code } = await enroll();
+    expect((await post("two-factor/disable", { password }, session)).ok).toBe(
+      false,
+    );
+    expect((await post("sign-out", {}, session)).ok).toBe(true);
+    const pending = await post("sign-in/email", { email, password });
+    expect(await pending.json()).toMatchObject({ twoFactorRedirect: true });
+    expect(pending.headers.has("set-auth-token")).toBe(false);
+    const challenge = cookie(pending);
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: challenge }),
+      }),
+    ).toBeNull();
+    expect(
+      (await post("two-factor/verify-totp", { code: "bad" }, challenge)).ok,
+    ).toBe(false);
+    const signed = await post("two-factor/verify-totp", { code }, challenge);
+    expect(signed.status).toBe(200);
+    expect(signed.headers.has("set-auth-token")).toBe(true);
+    expect((await post("two-factor/verify-totp", { code }, challenge)).ok).toBe(
+      false,
+    );
+    expect(
+      (await post("two-factor/disable", { password, code }, cookie(signed)))
+        .status,
+    ).toBe(200);
+  });
+  it("requires the same challenge after email OTP and magic link verification", async () => {
+    const { app, post } = await enroll();
+    const otp = vi.spyOn(mail, "sendOtpEmail").mockResolvedValue(undefined);
+    const magic = vi
+      .spyOn(mail, "sendMagicLinkEmail")
+      .mockResolvedValue(undefined);
+    try {
+      expect(
+        (
+          await post("email-otp/send-verification-otp", {
+            email,
+            type: "sign-in",
+          })
+        ).status,
+      ).toBe(200);
+      await drainSignInEmails();
+      const data = otp.mock.lastCall?.[2] as { otp: string };
+      const pending = await post("sign-in/email-otp", { email, otp: data.otp });
+      expect(await pending.json()).toMatchObject({ twoFactorRedirect: true });
+      expect(pending.headers.has("set-auth-token")).toBe(false);
+      expect(
+        (
+          await post("sign-in/magic-link", {
+            email,
+            callbackURL: origin + "/dashboard",
+          })
+        ).status,
+      ).toBe(200);
+      await drainSignInEmails();
+      const link = magic.mock.lastCall?.[2] as { magicLink: string };
+      const redirect = await app.request(link.magicLink);
+      expect(redirect.status).toBe(302);
+      expect(redirect.headers.get("location")).toContain(
+        "/auth/sign-in?challenge=totp",
+      );
+      expect(redirect.headers.has("set-auth-token")).toBe(false);
+      expect(
+        await auth.api.getSession({
+          headers: new Headers({ cookie: cookie(redirect) }),
+        }),
+      ).toBeNull();
+    } finally {
+      otp.mockRestore();
+      magic.mockRestore();
+    }
+  });
+  it("consumes recovery codes once and restricts reset to a different administrator", async () => {
+    const { app, post, user, admin, backup } = await enroll();
+    const verify = async () =>
+      post(
+        "two-factor/verify-backup-code",
+        { code: backup },
+        cookie(await post("sign-in/email", { email, password })),
+      );
+    const recovered = await verify();
+    expect(recovered.status).toBe(200);
+    expect((await verify()).ok).toBe(false);
+    const reset = (session: string) =>
+      app.request("/api/admin/users/" + user.userId + "/two-factor", {
+        method: "DELETE",
+        headers: { origin, cookie: session },
+      });
+    expect((await reset(cookie(recovered))).status).toBe(403);
+    expect((await reset(admin.cookies)).status).toBe(200);
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: cookie(recovered) }),
+      }),
+    ).toBeNull();
+    const login = await post("sign-in/email", { email, password });
+    expect(login.headers.has("set-auth-token")).toBe(true);
+  });
+});

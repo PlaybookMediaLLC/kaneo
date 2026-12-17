@@ -23,6 +23,7 @@ import { AuthPage } from "@/components/auth/auth-page";
 import { AutoLoginRedirect } from "@/components/auth/auto-login-redirect";
 import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { InvitationNotice } from "@/components/auth/invitation-notice";
+import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import { PasswordSignInForm } from "@/components/auth/password-sign-in-form";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { SignInFooterLine } from "@/components/auth/sign-in-footer-line";
@@ -39,6 +40,7 @@ import { authClient } from "@/lib/auth-client";
 import { toast } from "@/lib/toast";
 
 const signInSearchSchema = z.object({
+  challenge: z.literal("totp").optional(),
   invitationId: z.string().optional(),
   email: z.string().optional(),
   redirect: z.string().optional(),
@@ -85,6 +87,7 @@ function SignIn() {
     });
   const guest = useGuestSignIn(captcha, () => navigate({ to: destination }));
   const autoLogin =
+    !search.challenge &&
     !captcha.siteKey &&
     Boolean(config?.customOAuthAutoLogin && config?.hasCustomOAuth) &&
     !search.error &&
@@ -131,6 +134,8 @@ function SignIn() {
       </>
     );
   }
+
+  if (search.challenge) return <TwoFactorChallenge destination={destination} />;
 
   if (autoLogin) {
     return (
@@ -195,6 +200,12 @@ function SignIn() {
         ) : null}
         {emailMethod === "password" ? (
           <PasswordSignInForm
+            onChallenge={() =>
+              void navigate({
+                to: "/auth/sign-in",
+                search: { challenge: "totp", redirect: destination },
+              })
+            }
             defaultEmail={search.email}
             canResetPassword={config?.hasSmtp}
             captcha={captcha}
