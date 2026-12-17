@@ -59,16 +59,13 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     spam,
     canMoveInbox,
     domain,
+    canRun,
     blocked,
     ipBlocked,
     name,
   } = useConversationHeader(props);
 
   const scope = [workspaceId, team.viewer.id, conversation?.id];
-  const canRun =
-    conversation?.visibility === "shared" &&
-    !locked &&
-    !team.permissionsLoading;
   const run = (fn: () => void) => () => {
     reset();
     fn();

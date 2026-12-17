@@ -1,6 +1,9 @@
 import { settings } from "../../../database/quills/schema/auth";
 import { emailLog } from "../../../database/quills/schema/email-log";
-import { updateDomains } from "../../support/email-domain-policy";
+import {
+  updateDomains,
+  dropBlockedEmail,
+} from "../../support/email-domain-policy";
 import { buildRawMimeMessage } from "@kaneo/email/quills";
 import { eq } from "drizzle-orm";
 import {
@@ -304,6 +307,22 @@ describe.skipIf(!hasDb)("M10-05 (#301) 11 Evidence Regression Tests", () => {
       await expect(
         updateDomains(tx, [], { blockDomain: "acme.test" }),
       ).rejects.toMatchObject({ status: 400 });
+      await expect(
+        updateDomains(tx, [], { blockDomain: "alerts.acme.test" }),
+      ).rejects.toMatchObject({ status: 400 });
+      // A sending identity can be added after the administrator blocked an ancestor.
+      await tx
+        .update(settings)
+        .set({
+          spamFilterConfig: JSON.stringify({ blockedDomains: ["acme.test"] }),
+        })
+        .where(eq(settings.workspaceId, wsId));
+      expect(
+        await dropBlockedEmail(tx, "customer@alerts.acme.test", "mailbox"),
+      ).toBe(false);
+      expect(
+        await dropBlockedEmail(tx, "customer@deep.alerts.acme.test", "mailbox"),
+      ).toBe(false);
       const blockedDomains = await updateDomains(tx, [], {
         blockedDomains: ["BAD.test", "@bad.test"],
       });

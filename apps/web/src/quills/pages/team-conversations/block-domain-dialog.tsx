@@ -5,13 +5,8 @@ import { useTeamRuntime } from "../../team/runtime";
 import { teamHref } from "../../team/team-href";
 import { ConfirmDialog } from "../../ui/upstream";
 
-export function BlockDomainDialog({
-  domain,
-  onClose,
-}: {
-  domain: string;
-  onClose: () => void;
-}) {
+export type BlockDomainDialogProps = { domain: string; onClose: () => void };
+export function BlockDomainDialog({ domain, onClose }: BlockDomainDialogProps) {
   const { t } = useTranslation("quills");
   const { viewer, workspaceId, permissions } = useTeamRuntime();
   const update = useUpdateSpamFilterConfig(viewer);

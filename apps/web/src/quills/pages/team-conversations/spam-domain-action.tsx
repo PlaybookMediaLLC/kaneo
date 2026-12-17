@@ -4,7 +4,8 @@ import { useTeamRuntime } from "../../team/runtime";
 import { Button } from "../../ui/upstream";
 import { BlockDomainDialog } from "./block-domain-dialog";
 
-export function SpamDomainAction({ domain }: { domain: string }) {
+export type SpamDomainActionProps = { domain: string };
+export function SpamDomainAction({ domain }: SpamDomainActionProps) {
   const { t } = useTranslation("quills");
   const { permissions } = useTeamRuntime();
   const [open, setOpen] = useState(false);

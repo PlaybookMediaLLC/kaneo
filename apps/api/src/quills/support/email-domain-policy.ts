@@ -43,7 +43,9 @@ async function coversSender(db: Database, domains: string[]) {
     union all select lower(split_part(${channelAccounts.address},'@',2)) from ${channelAccounts}
       where ${channelAccounts.channel} = 'email' and ${channelAccounts.role} = 'sending'
   ) senders cross join jsonb_array_elements_text(${JSON.stringify(domains)}::jsonb) as blocked(name)
-  where senders.domain = blocked.name or senders.domain like '%.' || blocked.name
+  where senders.domain = blocked.name
+    or right(senders.domain, length(blocked.name)+1) = '.' || blocked.name
+    or right(blocked.name, length(senders.domain)+1) = '.' || senders.domain
  )`,
     })
     .from(settings)

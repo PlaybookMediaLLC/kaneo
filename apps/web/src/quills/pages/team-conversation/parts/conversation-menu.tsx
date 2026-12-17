@@ -1,3 +1,4 @@
+import { BlockMenuItem } from "./block-menu-item";
 import {
   AlarmClock,
   AlarmClockOff,
@@ -5,7 +6,6 @@ import {
   ArchiveRestore,
   Ban,
   CheckCircle2,
-  CircleSlash,
   EllipsisVertical,
   Inbox,
   MailOpen,
@@ -19,13 +19,7 @@ import { useTranslation } from "react-i18next";
 import { useKeyShortcuts } from "../../../ui/inbox/use-key-shortcuts";
 import { RunRulePalette } from "./run-rule-palette";
 import { IconButton } from "../../../ui/inbox/icon-button";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../../../ui/upstream";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/upstream";
 import type { ConversationStatus } from "../../team-conversations/conversation-list";
 
 export interface ConversationMenuProps {
@@ -65,42 +59,30 @@ function renderBlockMenuItems(
     <>
       {props.domain && (
         <MenuItem variant="destructive" onClick={onBlockDomain}>
-          <Ban aria-hidden="true" />
+          <Ban aria-hidden />
           {t("settings-conversations.moderation.blockDomain")}
         </MenuItem>
       )}
-      {props.blocked === null ? null : (
-        <>
-          <MenuSeparator />
-          {props.blocked ? (
-            <MenuItem onClick={props.onUnblock}>
-              <CircleSlash aria-hidden="true" />
-              {t("team-conversations.unblock")}
-            </MenuItem>
-          ) : (
-            <MenuItem variant="destructive" onClick={props.onBlock}>
-              <Ban aria-hidden="true" />
-              {t("team-conversations.block")}
-            </MenuItem>
-          )}
-        </>
-      )}
-      {props.ipBlocked === null || props.ipBlocked === undefined ? null : (
-        <>
-          <MenuSeparator />
-          {props.ipBlocked ? (
-            <MenuItem onClick={props.onUnblockIp}>
-              <CircleSlash aria-hidden="true" />
-              {t("team-conversations.unblockIp")}
-            </MenuItem>
-          ) : (
-            <MenuItem variant="destructive" onClick={props.onBlockIp}>
-              <Ban aria-hidden="true" />
-              {t("team-conversations.blockIp")}
-            </MenuItem>
-          )}
-        </>
-      )}
+      <BlockMenuItem
+        blocked={props.blocked}
+        label={
+          props.blocked
+            ? t("team-conversations.unblock")
+            : t("team-conversations.block")
+        }
+        block={props.onBlock}
+        unblock={props.onUnblock}
+      />
+      <BlockMenuItem
+        blocked={props.ipBlocked}
+        label={
+          props.ipBlocked
+            ? t("team-conversations.unblockIp")
+            : t("team-conversations.blockIp")
+        }
+        block={props.onBlockIp}
+        unblock={props.onUnblockIp}
+      />
     </>
   );
 }

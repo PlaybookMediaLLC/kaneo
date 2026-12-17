@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { CheckCheck, Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { plainText } from "../../core/plain-text";
-import { problemOf } from "../../core/problem-of";
 import { shortDate } from "../../core/short-date";
 import { useGetModerationStatus } from "../../hooks/team/use-get-moderation-status";
 import { useGetSpamFilterConfig } from "../../hooks/team/use-get-spam-filter-config";
@@ -13,7 +12,6 @@ import { teamHref } from "../../team/team-href";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
-import { SettingSwitchRow } from "../../ui/setting-switch-row";
 import {
   SettingsCard,
   SettingsEmpty,
@@ -23,7 +21,7 @@ import {
   StatusBadge,
 } from "../../ui/upstream";
 import { ReviewRow } from "./parts/review-row";
-import { SpamFilterForm } from "./parts/spam-filter-form";
+import { SpamPolicy } from "./parts/spam-policy";
 
 export interface SettingsConversationsModerationPageProps {
   workspaceId: string;
@@ -57,6 +55,7 @@ export function SettingsConversationsModerationPage({
   const updateSpam = useUpdateSpamFilterConfig(team.viewer);
   type SpamPatch = Parameters<typeof updateSpam.mutateAsync>[0]["json"];
   const saveSpam = (json: SpamPatch) => updateSpam.mutateAsync({ param, json });
+  const config = spam.data;
   const queries = [status, pending, flagged];
   const posts = pending.data?.posts ?? [];
   const comments = pending.data?.comments ?? [];
@@ -125,38 +124,7 @@ export function SettingsConversationsModerationPage({
               title={t("settings-conversations.moderation.spam")}
             >
               <TeamStateView loading={spam.isLoading} problem={spam.error}>
-                <SettingsCard>
-                  <SettingSwitchRow
-                    title={t("settings-conversations.moderation.classifier")}
-                    description={t(
-                      "settings-conversations.moderation.classifierText",
-                    )}
-                    checked={spam.data?.aiClassifier ?? false}
-                    onCheckedChange={async (aiClassifier) => {
-                      await saveSpam({ aiClassifier });
-                    }}
-                  />
-                  {spam.data?.blockedDomains && (
-                    <SpamFilterForm
-                      domains
-                      key={"blocks:" + spam.data.blockedDomains.join(",")}
-                      senders={spam.data.blockedDomains}
-                      onSubmit={(blockedDomains) =>
-                        problemOf(saveSpam({ blockedDomains }))
-                      }
-                    />
-                  )}
-                  {spam.data ? (
-                    <SpamFilterForm
-                      // The API lowercases the senders and drops invalid ones: show what it stored.
-                      key={spam.data.trustedSenders.join("\n")}
-                      senders={spam.data.trustedSenders}
-                      onSubmit={(trustedSenders) =>
-                        problemOf(saveSpam({ trustedSenders }))
-                      }
-                    />
-                  ) : null}
-                </SettingsCard>
+                {config && <SpamPolicy config={config} saveSpam={saveSpam} />}
               </TeamStateView>
             </SettingsSection>
           ) : null}

@@ -123,8 +123,13 @@ export function useConversationHeader({
     ip,
     t("team-conversations.unknown"),
   );
+  const canRun =
+    conversation?.visibility === "shared" &&
+    !locked &&
+    !team.permissionsLoading;
   return {
     t,
+    canRun,
     team,
     status,
     assign,
