@@ -1,7 +1,7 @@
 import { it, expect } from "vite-plus/test";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { press } from "../../test/actions";
-import { threadActions } from "../../test/thread-actions";
+import { threadActions } from "./thread-actions";
 import { renderComponent } from "../../test/render";
 import { mockApi } from "../../test/mock-api";
 it.each([false, true])(

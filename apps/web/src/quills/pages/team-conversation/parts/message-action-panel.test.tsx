@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from "@testing-library/react";
 import { it, expect } from "vite-plus/test";
 import { press, fill } from "../../../test/actions";
-import { threadActions } from "../../../test/thread-actions";
+import { threadActions } from "../thread-actions";
 import { renderComponent } from "../../../test/render";
 import { mockApi } from "../../../test/mock-api";
 it("edits only a nonblank note and preserves the draft on access denial", async () => {
@@ -28,6 +28,8 @@ it("focuses a note editor and returns to its trigger on Escape", async () => {
   press("Edit note");
   const input = view.getByRole("textbox");
   await waitFor(() => expect(input).toHaveFocus());
+  fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+  expect(input).toHaveFocus();
   fireEvent.keyDown(input, { key: "Escape" });
   expect(view.queryByRole("textbox")).toBeNull();
   expect(view.getByRole("button", { name: "Edit note" })).toHaveFocus();

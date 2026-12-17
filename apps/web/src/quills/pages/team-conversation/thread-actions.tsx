@@ -1,12 +1,9 @@
-import { updateConversationMessageFixture } from "../api/team/update-conversation-message.fixture";
-import { TeamRuntimeProvider } from "../team/runtime";
+import { updateConversationMessageFixture } from "../../api/team/update-conversation-message.fixture";
+import { TeamRuntimeProvider } from "../../team/runtime";
 
-import {
-  useMessageActions,
-  type ThreadMessage,
-} from "../pages/team-conversation/use-message-actions";
-import { ActionProblem } from "../pages/team-conversation/parts/action-problem";
-import { ThreadActions } from "../pages/team-conversation/parts/thread-actions";
+import { useMessageActions, type ThreadMessage } from "./use-message-actions";
+import { ActionProblem } from "./parts/action-problem";
+import { ThreadActions } from "./parts/thread-actions";
 
 export function threadActions(
   fields: Partial<ThreadMessage> = {},

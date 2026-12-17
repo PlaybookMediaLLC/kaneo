@@ -15,7 +15,9 @@ export function SavedMessages({ onNavigate }: { onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const saved = useListFlaggedMessages(
     {
-      param: { workspaceId: open ? team.workspaceId : "" },
+      param: {
+        workspaceId: open && team.permissions.read ? team.workspaceId : "",
+      },
       query: { limit: "100" },
     },
     team.viewer,

@@ -38,7 +38,11 @@ export function MessageActionPanel({
       role="group"
       ref={panel}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !actions.pending) {
+        if (
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing &&
+          !actions.pending
+        ) {
           event.stopPropagation();
           actions.clear();
           onClose();

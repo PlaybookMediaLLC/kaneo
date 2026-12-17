@@ -62,7 +62,7 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     team.viewer,
   );
   const threadItems =
-    missing && older.data?.items.length
+    missing && !older.isError && older.data?.items.length
       ? [...messages.data!.items, ...older.data.items]
       : messages.data?.items;
   const views = useListConversationViews(
@@ -157,7 +157,7 @@ function targetNotice(
   t: (key: string) => string,
 ) {
   if (older.isLoading) return t("team-conversations.threadActions.loading");
-  return older.data?.items.length
+  return !older.isError && older.data?.items.length
     ? t("team-conversations.threadActions.earlier")
     : t("team-conversations.threadActions.unavailable");
 }
