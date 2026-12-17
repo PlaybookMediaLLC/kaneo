@@ -271,8 +271,14 @@
 				"GP-07-search-notifications-realtime",
 				"GP-13-quills-portal-widget-public"
 			],
-			"positiveTests": ["tests/verification/adversarial-security.test.ts"],
+			"positiveTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts"
+			],
 			"negativeTests": [
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts",
 				"tests/verification/adversarial-security.test.ts",
 				"tests/verification/incident-regressions.test.ts"
 			],

@@ -12287,6 +12287,11 @@
             "description": "Email address the user signs in with.",
             "example": "ada@example.com"
           },
+          "twoFactorEnabled": {
+            "type": "boolean",
+            "description": "Whether the user has verified an authenticator app.",
+            "example": false
+          },
           "emailVerified": {
             "type": "boolean",
             "description": "Whether the user has confirmed their email address.",
@@ -12372,6 +12377,7 @@
           "id",
           "name",
           "email",
+          "twoFactorEnabled",
           "emailVerified",
           "isAnonymous",
           "image",
@@ -245501,6 +245507,76 @@
           },
           "404": {
             "description": "No instance webhook has this ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/users/{userId}/two-factor": {
+      "delete": {
+        "operationId": "resetAdminUserTwoFactor",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reset a user's authenticator",
+        "description": "Instance administrators can remove another user's authenticator and recovery codes. Ends all sessions, invalidates pending challenges and records the reset in the audit log.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the user.",
+              "example": "dvbh5d4ue1zvi3duyefsoqma"
+            },
+            "required": true,
+            "description": "ID of the user.",
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the required instance permission (code INSTANCE_PERMISSION_REQUIRED), the user holds instance permissions the caller lacks (code USER_HAS_MORE_PERMISSIONS), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user has this ID",
             "content": {
               "application/json": {
                 "schema": {

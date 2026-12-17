@@ -19,6 +19,13 @@
 				"GET /api/instance/status",
 				"POST /api/auth/sign-up/email",
 				"POST /api/auth/sign-in/email",
+				"POST /api/auth/passkey/verify-registration",
+				"POST /api/auth/passkey/verify-authentication",
+				"POST /api/auth/passkey/delete-passkey",
+				"POST /api/auth/two-factor/enable",
+				"POST /api/auth/two-factor/verify-totp",
+				"POST /api/auth/two-factor/verify-backup-code",
+				"DELETE /api/admin/users/:userId/two-factor",
 				"POST /api/auth/sign-out",
 				"GET /api/user/me",
 				"GET /api/user/sessions",
@@ -30,6 +37,10 @@
 			"canonicalImplementation": "apps/api/src/auth.ts",
 			"protectedFiles": [
 				"apps/api/src/auth.ts",
+				"apps/api/src/utils/account-passkeys.ts",
+				"apps/api/src/utils/delete-account-passkey.ts",
+				"apps/api/src/utils/account-two-factor.ts",
+				"apps/api/src/admin/controllers/reset-two-factor.ts",
 				"apps/api/src/utils/instance-bootstrap.ts",
 				"apps/api/src/utils/registration-policy.ts",
 				"apps/api/src/utils/check-registration-allowed.ts",
@@ -51,6 +62,8 @@
 				"session",
 				"account",
 				"verification",
+				"passkey",
+				"two_factor",
 				"user_avatar"
 			],
 			"invariants": ["INV-01", "INV-06", "INV-07", "INV-13", "INV-17"],
@@ -63,6 +76,8 @@
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
+					"tests/api-integration/account-passkeys.test.ts",
+					"tests/api-integration/account-two-factor.test.ts",
 					"tests/api-integration/auth-registration-policy.test.ts",
 					"tests/api-integration/authorization-boundaries.test.ts",
 					"tests/api-integration/account-deletion.test.ts"

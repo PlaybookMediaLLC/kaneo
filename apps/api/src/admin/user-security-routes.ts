@@ -12,6 +12,8 @@ import { requireInstancePermission } from "./roles/require-instance-permission";
 import { requireManageableUser } from "./roles/require-manageable-user";
 import { requireUserSession } from "../utils/require-user-session";
 import { adminAuditRequest } from "./audit/admin-audit-request";
+import { resetTwoFactor } from "./controllers/reset-two-factor";
+import { requireTrustedAdminOrigin } from "./roles/require-trusted-admin-origin";
 import listUserApiKeys from "./controllers/list-user-api-keys";
 import listUserSessions from "./controllers/list-user-sessions";
 import revokeUserApiKey from "./controllers/revoke-user-api-key";
@@ -139,7 +141,35 @@ const revokeApiKeyRoute = createRoute({
   },
 });
 
+const resetTwoFactorRoute = createRoute({
+  method: "delete",
+  operationId: "resetAdminUserTwoFactor",
+  path: "/users/{userId}/two-factor",
+  tags: ["Admin"],
+  summary: "Reset a user's authenticator",
+  description:
+    "Instance administrators can remove another user's authenticator and recovery codes. Ends all sessions, invalidates pending challenges and records the reset in the audit log.",
+  middleware: [
+    requireUserSession,
+    requireTrustedAdminOrigin,
+    requireInstancePermission("users:sessions"),
+    requireManageableUser,
+  ] as const,
+  request: { params: adminUserParam },
+  responses: {
+    200: jsonResponse("Revoked sessions", revokedSessionsSchema),
+    403: forbidden,
+    404: notFound,
+  },
+});
+
 export const adminUserSecurityRoutes = apiRouter()
+  .openapi(resetTwoFactorRoute, async (c) =>
+    c.json(
+      await resetTwoFactor(c.req.valid("param").userId, adminAuditRequest(c)),
+      200,
+    ),
+  )
   .openapi(listSessionsRoute, async (c) =>
     c.json(
       await listUserSessions(
