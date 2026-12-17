@@ -85678,12 +85678,12 @@
                                   "properties": {
                                     "attribute": {
                                       "type": "string",
-                                      "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                      "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                       "example": "company_plan"
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                      "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                       "example": "eq"
                                     },
                                     "value": {
@@ -85749,6 +85749,67 @@
                             ],
                             "description": "Rules of a dynamic segment. A manual segment has none (null)."
                           },
+                          "evaluationInterval": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "15m",
+                              "1h",
+                              "6h",
+                              "24h",
+                              "off",
+                              null
+                            ],
+                            "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                            "example": "1h"
+                          },
+                          "lastEvaluatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the last successful full refresh, if any.",
+                            "example": "2026-11-17T12:00:00.000Z"
+                          },
+                          "nextEvaluationAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "When the next full refresh is due, if scheduled.",
+                            "example": "2026-11-17T13:00:00.000Z"
+                          },
+                          "evaluationStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "ok",
+                              "too_large",
+                              "invalid_rules",
+                              "failed",
+                              null
+                            ],
+                            "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                            "example": "ok"
+                          },
+                          "evaluationError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 500,
+                            "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                            "example": null
+                          },
+                          "lastMemberCount": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "description": "Membership size after the last successful full refresh.",
+                            "example": 12
+                          },
                           "memberCount": {
                             "type": "number",
                             "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -85775,6 +85836,12 @@
                           "type",
                           "color",
                           "rules",
+                          "evaluationInterval",
+                          "lastEvaluatedAt",
+                          "nextEvaluationAt",
+                          "evaluationStatus",
+                          "evaluationError",
+                          "lastMemberCount",
                           "memberCount",
                           "createdAt",
                           "updatedAt"
@@ -85822,7 +85889,7 @@
           "Contacts and companies"
         ],
         "summary": "Create a segment",
-        "description": "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment has no members until it is evaluated with `POST /segments/{segmentId}/evaluate` or `POST /segments/evaluate`. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
+        "description": "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment is due on the next worker tick unless scheduling is off. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -85932,7 +85999,7 @@
                                 "is_set",
                                 "is_not_set"
                               ],
-                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                               "example": "eq"
                             },
                             "value": {
@@ -85983,7 +86050,7 @@
                                 "null"
                               ],
                               "maxLength": 64,
-                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Required for those two attributes. Not used by other attributes.",
                               "example": "seats"
                             }
                           },
@@ -86003,6 +86070,18 @@
                       "conditions"
                     ],
                     "description": "Rules of a dynamic segment. Only identified customers can match: teammates, leads and test customers never do."
+                  },
+                  "evaluationInterval": {
+                    "type": "string",
+                    "enum": [
+                      "15m",
+                      "1h",
+                      "6h",
+                      "24h",
+                      "off"
+                    ],
+                    "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                    "example": "1h"
                   }
                 },
                 "required": [
@@ -86072,12 +86151,12 @@
                             "properties": {
                               "attribute": {
                                 "type": "string",
-                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                 "example": "company_plan"
                               },
                               "operator": {
                                 "type": "string",
-                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                 "example": "eq"
                               },
                               "value": {
@@ -86143,6 +86222,67 @@
                       ],
                       "description": "Rules of a dynamic segment. A manual segment has none (null)."
                     },
+                    "evaluationInterval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "15m",
+                        "1h",
+                        "6h",
+                        "24h",
+                        "off",
+                        null
+                      ],
+                      "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                      "example": "1h"
+                    },
+                    "lastEvaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time of the last successful full refresh, if any.",
+                      "example": "2026-11-17T12:00:00.000Z"
+                    },
+                    "nextEvaluationAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the next full refresh is due, if scheduled.",
+                      "example": "2026-11-17T13:00:00.000Z"
+                    },
+                    "evaluationStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ok",
+                        "too_large",
+                        "invalid_rules",
+                        "failed",
+                        null
+                      ],
+                      "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                      "example": "ok"
+                    },
+                    "evaluationError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500,
+                      "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                      "example": null
+                    },
+                    "lastMemberCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Membership size after the last successful full refresh.",
+                      "example": 12
+                    },
                     "memberCount": {
                       "type": "number",
                       "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -86169,6 +86309,12 @@
                     "type",
                     "color",
                     "rules",
+                    "evaluationInterval",
+                    "lastEvaluatedAt",
+                    "nextEvaluationAt",
+                    "evaluationStatus",
+                    "evaluationError",
+                    "lastMemberCount",
                     "memberCount",
                     "createdAt",
                     "updatedAt"
@@ -86343,7 +86489,7 @@
           "Contacts and companies"
         ],
         "summary": "Rebuild the members of the dynamic segments",
-        "description": "Rebuilds the members of the workspace's dynamic segments from their rules, as `POST /segments/{segmentId}/evaluate` does for one: the first 25 segments that aren't deleted, in ID order. `truncated` says that more exist. A segment whose rules match more than 10000 people is skipped and keeps its members. Records one `segment.evaluated_all` event with the number of segments evaluated. Requires the `manage_settings` permission.",
+        "description": "Rebuilds the members of the workspace's dynamic segments from their rules, as `POST /segments/{segmentId}/evaluate` does for one: the first 25 segments that aren't deleted, in ID order. `truncated` says that more exist. The remaining segments are queued for a full refresh. A segment with invalid rules or more than 10000 matching people is skipped and keeps its members. Records one `segment.evaluated_all` event with the number of segments evaluated. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -86567,7 +86713,7 @@
                                 "is_set",
                                 "is_not_set"
                               ],
-                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                               "example": "eq"
                             },
                             "value": {
@@ -86618,7 +86764,7 @@
                                 "null"
                               ],
                               "maxLength": 64,
-                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Required for those two attributes. Not used by other attributes.",
                               "example": "seats"
                             }
                           },
@@ -86638,6 +86784,18 @@
                       "conditions"
                     ],
                     "description": "Rules of a dynamic segment. Only identified customers can match: teammates, leads and test customers never do."
+                  },
+                  "evaluationInterval": {
+                    "type": "string",
+                    "enum": [
+                      "15m",
+                      "1h",
+                      "6h",
+                      "24h",
+                      "off"
+                    ],
+                    "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                    "example": "1h"
                   }
                 }
               }
@@ -86703,12 +86861,12 @@
                             "properties": {
                               "attribute": {
                                 "type": "string",
-                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                 "example": "company_plan"
                               },
                               "operator": {
                                 "type": "string",
-                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                 "example": "eq"
                               },
                               "value": {
@@ -86774,6 +86932,67 @@
                       ],
                       "description": "Rules of a dynamic segment. A manual segment has none (null)."
                     },
+                    "evaluationInterval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "15m",
+                        "1h",
+                        "6h",
+                        "24h",
+                        "off",
+                        null
+                      ],
+                      "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                      "example": "1h"
+                    },
+                    "lastEvaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time of the last successful full refresh, if any.",
+                      "example": "2026-11-17T12:00:00.000Z"
+                    },
+                    "nextEvaluationAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the next full refresh is due, if scheduled.",
+                      "example": "2026-11-17T13:00:00.000Z"
+                    },
+                    "evaluationStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ok",
+                        "too_large",
+                        "invalid_rules",
+                        "failed",
+                        null
+                      ],
+                      "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                      "example": "ok"
+                    },
+                    "evaluationError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500,
+                      "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                      "example": null
+                    },
+                    "lastMemberCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Membership size after the last successful full refresh.",
+                      "example": 12
+                    },
                     "memberCount": {
                       "type": "number",
                       "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -86800,6 +87019,12 @@
                     "type",
                     "color",
                     "rules",
+                    "evaluationInterval",
+                    "lastEvaluatedAt",
+                    "nextEvaluationAt",
+                    "evaluationStatus",
+                    "evaluationError",
+                    "lastMemberCount",
                     "memberCount",
                     "createdAt",
                     "updatedAt"
@@ -87221,7 +87446,7 @@
           "Contacts and companies"
         ],
         "summary": "Rebuild the members of a dynamic segment from its rules",
-        "description": "Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Rules with no applicable condition match nobody. Fails with 409, and changes nothing, when the rules match more than 10000 people. Records a `segment.evaluated` event with the numbers added and removed. Requires the `manage_settings` permission.",
+        "description": "Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Invalid stored rules return 409 without changing membership. Also returns 409 when the rules match more than 10000 people. Records a `segment.evaluated` event with the numbers added and removed. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {

@@ -1,3 +1,4 @@
+import { segments } from "../../../database/quills/schema/segments";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { generateId } from "@kaneo/ids";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -388,6 +389,49 @@ describe.skipIf(!url)("Albus sweeps", () => {
     ).toHaveLength(1);
   });
 
+  it("discovers a quiet workspace and retries a rolled-back membership change", async () => {
+    await h.drain(h.a);
+    expect(await runnable()).not.toContain(h.a);
+    const id = await h.system(h.a, async (db) => {
+      await customer(db, "sweep@due.test");
+      const [row] = await db
+        .insert(segments)
+        .values({
+          name: "Due",
+          slug: "due",
+          type: "dynamic",
+          rules: {
+            match: "all",
+            conditions: [
+              { attribute: "email", operator: "eq", value: "sweep@due.test" },
+            ],
+          },
+          nextEvaluationAt: minutes(-1),
+        })
+        .returning({ id: segments.id });
+      return row!.id;
+    });
+    expect(await runnable()).toContain(h.a);
+    failing.add("segment.evaluated");
+    try {
+      expect(await runQuillsSweeps(h.a)).toEqual({ degraded: true });
+      expect(await runnable()).toContain(h.a);
+    } finally {
+      failing.delete("segment.evaluated");
+    }
+    await Promise.all([runQuillsSweeps(h.a), runQuillsSweeps(h.a)]);
+    expect((await systemChanges(h.a)).filter((c) => c.entityId === id)).toEqual(
+      [
+        {
+          type: "segment.evaluated",
+          entityId: id,
+          payload: { source: "schedule", added: "1", removed: "0" },
+        },
+      ],
+    );
+    await h.drain(h.a);
+    expect(await runnable()).not.toContain(h.a);
+  });
   it("lists a workspace whose only due work is a workflow run", async () => {
     await h.drain(h.a);
     expect(await runnable()).not.toContain(h.a);

@@ -46,7 +46,7 @@ const scalar = z.union([z.string().max(200), z.number(), z.boolean()]);
 const attributeDescription =
   "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`.";
 const operatorDescription =
-  "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.";
+  "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.";
 
 /** `value` holds one comparand; `values` holds the list for `in`. */
 export const conditionSchema = z
@@ -76,7 +76,7 @@ export const conditionSchema = z
       }),
     metadataKey: z.string().max(64).nullable().optional().openapi({
       description:
-        "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+        "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Required for those two attributes. Not used by other attributes.",
       example: "seats",
     }),
   })
@@ -108,7 +108,7 @@ export const rulesOutput = z
         z
           .object({
             attribute: z.string().openapi({
-              description: `${attributeDescription} Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.`,
+              description: `${attributeDescription} Rules stored before this API may hold other attributes, which pause evaluation until corrected.`,
               example: "company_plan",
             }),
             operator: z.string().openapi({
@@ -160,8 +160,15 @@ export const toStored = (rules: Rules): Stored => ({
   })),
 });
 
-export const fromStored = (rules: Stored | null) =>
-  rules && {
+export function fromStored(rules: Stored | null) {
+  if (
+    !rules ||
+    !Array.isArray(rules.conditions) ||
+    rules.conditions.length > 20 ||
+    rules.conditions.some((c) => !c || typeof c !== "object")
+  )
+    return null;
+  const output = rulesOutput.safeParse({
     match: rules.match,
     conditions: (rules.conditions ?? []).map((c) => ({
       attribute: String(c.attribute),
@@ -170,7 +177,9 @@ export const fromStored = (rules: Stored | null) =>
       values: Array.isArray(c.value) ? c.value : null,
       metadataKey: c.metadataKey ?? null,
     })),
-  };
+  });
+  return output.success ? output.data : null;
+}
 
 const compare: Record<string, string> = {
   eq: "=",
@@ -212,7 +221,7 @@ function textCondition(
   if (c.operator === "neq" && nullSafeNeq)
     return sql`(${field} IS NULL OR ${field} != ${value})`;
   if (typeof c.value === "number")
-    return sql`(${field})::numeric ${sql.raw(op)} ${c.value}`;
+    return sql`(CASE WHEN (${field})::text ~ '^[+-]?[0-9]{1,200}([.][0-9]{1,200})?$' THEN (${field})::numeric END) ${sql.raw(op)} ${c.value}`;
   return sql`${field} ${sql.raw(op)} ${value}`;
 }
 
@@ -239,7 +248,12 @@ export function conditionSql(c: SegmentCondition): SQL | null {
     case "email_verified":
       if (c.operator === "is_set") return sql`u.email_verified = true`;
       if (c.operator === "is_not_set") return sql`u.email_verified = false`;
-      return sql`u.email_verified = ${c.value === true || c.value === "true"}`;
+      if (
+        !["eq", "neq"].includes(c.operator) ||
+        !["true", "false"].includes(String(c.value))
+      )
+        return null;
+      return sql`u.email_verified = ${(c.value === true || c.value === "true") !== (c.operator === "neq")}`;
     case "created_at_days_ago": {
       const op = compare[c.operator];
       return op
@@ -296,18 +310,59 @@ export function conditionSql(c: SegmentCondition): SQL | null {
   }
 }
 
-/**
- * Identified customers that match the rules, as `SELECT p.id ...`, or null when no
- * condition is supported. Teammates, leads and test customers never match.
- */
+function validNumber(value: unknown) {
+  return (
+    typeof value !== "boolean" &&
+    Boolean(String(value).trim()) &&
+    Number.isFinite(Number(value))
+  );
+}
+function validCondition(c: SegmentCondition) {
+  if (c.operator === "is_set" || c.operator === "is_not_set")
+    return conditionSql(c) !== null;
+  if (c.operator === "in")
+    return (
+      Array.isArray(c.value) && c.value.length > 0 && conditionSql(c) !== null
+    );
+  if (c.value == null || Array.isArray(c.value)) return false;
+  if (
+    [
+      "created_at_days_ago",
+      "post_count",
+      "vote_count",
+      "comment_count",
+      "company_mrr",
+    ].includes(c.attribute)
+  ) {
+    if (!validNumber(c.value)) return false;
+    if (
+      c.attribute === "created_at_days_ago" &&
+      Math.abs(Number(c.value)) > 365000
+    )
+      return false;
+  }
+  return conditionSql(c) !== null;
+}
+
+/** Importers may have stored unsupported conditions. Never apply a partial rule. */
+export function checkRules(rules: Stored | null): rules is Stored {
+  const parsed = rulesSchema.safeParse(fromStored(rules));
+  return (
+    parsed.success && rules !== null && rules.conditions.every(validCondition)
+  );
+}
+export const validRulesSchema = rulesSchema.refine(
+  (rules) => checkRules(toStored(rules)),
+  "The rules contain a condition that cannot be evaluated",
+);
+
+/** Identified customers only. Teammates, leads and test customers never match. */
 export function matchingSql(rules: Stored | null): SQL | null {
-  const parts = (rules?.conditions ?? [])
-    .map(conditionSql)
-    .filter((part): part is SQL => part !== null);
-  if (!parts.length) return null;
+  if (!checkRules(rules)) return null;
+  const parts = rules.conditions.map((condition) => conditionSql(condition)!);
   const combined = sql.join(
     parts.map((part) => sql`(${part})`),
-    sql.raw(rules!.match === "any" ? " OR " : " AND "),
+    sql.raw(rules.match === "any" ? " OR " : " AND "),
   );
   return sql`SELECT p.id FROM quills."principal" p
     JOIN quills."customer_identity" u ON u.id = p.user_id
@@ -320,33 +375,3 @@ export function matchingSql(rules: Stored | null): SQL | null {
 
 /** The most dynamic members one evaluation may hold. */
 export const MAX_DYNAMIC_MEMBERS = 10000;
-
-/**
- * Rebuilds the dynamic members of one segment. Returns null, and writes nothing,
- * when the rules match more than MAX_DYNAMIC_MEMBERS people.
- */
-export async function evaluateSegment(
-  db: Db,
-  segmentId: string,
-  rules: Stored | null,
-  segmentUuid: string,
-) {
-  const match = matchingSql(rules) ?? sql`SELECT NULL::uuid AS id WHERE FALSE`;
-  const capped = await db.execute<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM (${match} LIMIT ${MAX_DYNAMIC_MEMBERS + 1}) m`,
-  );
-  const members = Number(capped.rows[0]?.n ?? 0);
-  if (members > MAX_DYNAMIC_MEMBERS) return null;
-  const removed = await db.execute(
-    sql`DELETE FROM quills."user_segments" WHERE segment_id = ${segmentUuid}::uuid AND added_by = 'dynamic' AND principal_id NOT IN (${match}) RETURNING principal_id`,
-  );
-  const added = await db.execute(
-    sql`INSERT INTO quills."user_segments" (principal_id, segment_id, added_by) SELECT m.id, ${segmentUuid}::uuid, 'dynamic' FROM (${match}) m ON CONFLICT DO NOTHING RETURNING principal_id`,
-  );
-  return {
-    segmentId,
-    added: added.rows.length,
-    removed: removed.rows.length,
-    members,
-  };
-}

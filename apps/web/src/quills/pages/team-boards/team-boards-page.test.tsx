@@ -28,6 +28,12 @@ const segment = {
   color: "#6b7280",
   rules: null,
   memberCount: 3,
+  evaluationInterval: null,
+  lastEvaluatedAt: null,
+  nextEvaluationAt: null,
+  evaluationStatus: null,
+  evaluationError: null,
+  lastMemberCount: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
