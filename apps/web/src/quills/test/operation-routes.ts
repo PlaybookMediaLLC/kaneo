@@ -1481,6 +1481,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/assistant/analytics/copilot",
   },
   {
+    operationId: "getQuillsCsatReport",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/support/reporting/csat",
+  },
+  {
     operationId: "getQuillsCsatSettings",
     method: "GET",
     path: "/api/quills/{workspaceId}/support/csat-settings",
@@ -2529,6 +2534,11 @@ export const quillsOperationRoutes = [
     operationId: "listQuillsConversationViews",
     method: "GET",
     path: "/api/quills/{workspaceId}/conversation-views",
+  },
+  {
+    operationId: "listQuillsCsatResponses",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/support/reporting/csat/responses",
   },
   {
     operationId: "listQuillsCustomDomains",

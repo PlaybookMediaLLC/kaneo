@@ -1,3 +1,6 @@
+import { listSettingsFixture } from "../../api/team/list-settings.fixture";
+import { getCsatReportFixture } from "../../api/team/get-csat-report.fixture";
+import { listCsatResponsesFixture } from "../../api/team/list-csat-responses.fixture";
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { getFeedbackInsightsFixture } from "../../api/team/get-feedback-insights.fixture";
@@ -17,23 +20,49 @@ describe("TeamInsightsPage", () => {
       prepare: () => {
         const api = mockApi();
         api.defer(() => undefined);
+        api.defer(() => undefined);
       },
     },
     failed: {
       prepare: () => {
         const api = mockApi();
         api.fail();
+        api.reply(listSettingsFixture.ok());
       },
     },
     ready: {
       prepare: () => {
         const api = mockApi();
         api.reply(getFeedbackInsightsFixture.ok());
+        api.reply(listSettingsFixture.ok());
       },
     },
   });
 
   describe("behavior", () => {
+    it("opens support only when enabled, without requesting settings for a viewer", async () => {
+      const api = mockApi();
+      api.reply(getFeedbackInsightsFixture.ok());
+      api.reply(
+        listSettingsFixture.ok({
+          modules: { ...listSettingsFixture.ok().modules, supportInbox: true },
+        }),
+      );
+      api.reply(getCsatReportFixture.ok());
+      api.reply(listCsatResponsesFixture.ok());
+      const view = renderPage(TeamInsightsPage, meta, {
+        permissions: { manageSettings: false },
+      });
+      fireEvent.click(await view.findByRole("button", { name: "Support" }));
+      await view.findByText(/No ratings in this period/);
+      const search = new URL(api.calls("getQuillsCsatReport")[0]!.url)
+        .searchParams;
+      expect(search.get("from")).toBe(daysAgo(29) + "T00:00:00.000Z");
+      expect(search.get("to")).toBe(daysAgo(-1) + "T00:00:00.000Z");
+      expect(api.calls("getQuillsCsatSettings")).toHaveLength(0);
+      fireEvent.click(view.getByRole("button", { name: "Feedback" }));
+      await view.findByText("No feedback in this range");
+    });
     it("shows the topics, the sentiment, the weekly trend and the top posts", async () => {
       const api = mockApi();
       api.reply(
@@ -54,6 +83,7 @@ describe("TeamInsightsPage", () => {
           ],
         }),
       );
+      api.reply(listSettingsFixture.ok());
       const view = renderPage(TeamInsightsPage, meta);
       expect(await view.findByLabelText("Billing")).toHaveAttribute(
         "value",
@@ -75,6 +105,7 @@ describe("TeamInsightsPage", () => {
     it("asks for the last 30 days, then for the chosen range", async () => {
       const api = mockApi();
       api.reply(getFeedbackInsightsFixture.ok());
+      api.reply(listSettingsFixture.ok());
       api.reply(
         getFeedbackInsightsFixture.ok({
           weeks: [{ week: "2026-11-09", posts: 1, votes: 0 }],
@@ -86,6 +117,8 @@ describe("TeamInsightsPage", () => {
       expect(
         view.queryByText("No new post has a tag in this range."),
       ).toBeNull();
+      expect(view.queryByRole("button", { name: "Support" })).toBeNull();
+      expect(api.calls("getQuillsCsatReport")).toHaveLength(0);
       press("Filters");
       expect(
         await view.findByRole("menuitemradio", { name: "Last 30 days" }),

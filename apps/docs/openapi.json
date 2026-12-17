@@ -152472,6 +152472,869 @@
         }
       }
     },
+    "/quills/{workspaceId}/support/reporting/csat": {
+      "get": {
+        "operationId": "getQuillsCsatReport",
+        "tags": [
+          "Inbox settings and channels"
+        ],
+        "summary": "Report customer satisfaction for visible conversations",
+        "description": "Summarizes first ratings submitted in the requested range. Scores of 4 or 5 count as positive and 1 or 2 as negative. The email response rate counts distinct sent requests in the same range with a rating at any time. Team and agent filters use assignment at rating time, or the assignment at upgrade for older ratings. Excludes spam, test and inaccessible conversations. Requires the read permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+              "example": "2026-02-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+              "example": "2026-03-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
+            },
+            "required": false,
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+            "name": "teamId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+              "example": "principal_01m8rxy505fewvz41crbgqs67r"
+            },
+            "required": false,
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+            "name": "agentPrincipalId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+              "example": "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76"
+            },
+            "required": false,
+            "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+            "name": "tagId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "messenger",
+                "email",
+                "github",
+                "voice",
+                "whatsapp",
+                "instagram",
+                "facebook_messenger",
+                "discord",
+                "sms"
+              ],
+              "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+              "example": "email"
+            },
+            "required": false,
+            "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+            "name": "channel",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rating totals, distribution, UTC weeks and breakdowns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "ratings": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of matching conversations.",
+                          "example": 10
+                        },
+                        "average": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Mean rating, or null when no ratings match.",
+                          "example": 3.2
+                        },
+                        "positiveRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        },
+                        "negativeRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        },
+                        "requested": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of matching conversations.",
+                          "example": 10
+                        },
+                        "responseRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        }
+                      },
+                      "required": [
+                        "ratings",
+                        "average",
+                        "positiveRate",
+                        "negativeRate",
+                        "requested",
+                        "responseRate"
+                      ]
+                    },
+                    "distribution": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5,
+                            "description": "Customer rating from one to five.",
+                            "example": 4
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "count"
+                        ]
+                      },
+                      "description": "Counts for each of the five possible scores."
+                    },
+                    "byAgent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byTeam": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byChannel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byTag": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "One or more breakdowns have additional groups.",
+                      "example": false
+                    },
+                    "weekly": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "week": {
+                            "type": "string",
+                            "description": "Monday of the UTC week.",
+                            "example": "2026-03-02"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "week",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Weeks with at least one rating, oldest first."
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "distribution",
+                    "byAgent",
+                    "byTeam",
+                    "byChannel",
+                    "byTag",
+                    "truncated",
+                    "weekly"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/support/reporting/csat/responses": {
+      "get": {
+        "operationId": "listQuillsCsatResponses",
+        "tags": [
+          "Inbox settings and channels"
+        ],
+        "summary": "List visible customer satisfaction responses",
+        "description": "Returns rated conversations and their comments in descending first-rating order, respecting current team and private mailbox visibility. Omit the cursor on the first page and reuse the same filters on later pages. A cursor outside the visible results yields an empty page. Requires the read permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+              "example": "2026-02-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+              "example": "2026-03-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
+            },
+            "required": false,
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+            "name": "teamId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+              "example": "principal_01m8rxy505fewvz41crbgqs67r"
+            },
+            "required": false,
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+            "name": "agentPrincipalId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+              "example": "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76"
+            },
+            "required": false,
+            "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+            "name": "tagId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "messenger",
+                "email",
+                "github",
+                "voice",
+                "whatsapp",
+                "instagram",
+                "facebook_messenger",
+                "discord",
+                "sms"
+              ],
+              "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+              "example": "email"
+            },
+            "required": false,
+            "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+            "name": "channel",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ],
+              "description": "Return this rating only.",
+              "example": "5"
+            },
+            "required": false,
+            "description": "Return this rating only.",
+            "name": "rating",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Filter by whether a nonblank comment was recorded.",
+              "example": "true"
+            },
+            "required": false,
+            "description": "Filter by whether a nonblank comment was recorded.",
+            "name": "withComment",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`nextCursor` from the previous page: the ID of its last conversation. Returns the conversations after it in the same sort, filters and view. A cursor that isn't a conversation the caller can see fails with 404.",
+              "example": "conversation_01m8rxv9wze05sk3mqg8q40byn"
+            },
+            "required": false,
+            "description": "`nextCursor` from the previous page: the ID of its last conversation. Returns the conversations after it in the same sort, filters and view. A cursor that isn't a conversation the caller can see fails with 404.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "description": "Maximum number of items to return, 1 to 100. Defaults to 25.",
+              "example": 25
+            },
+            "required": false,
+            "description": "Maximum number of items to return, 1 to 100. Defaults to 25.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of customer satisfaction responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "conversationId": {
+                            "type": "string",
+                            "description": "ID of the rated conversation.",
+                            "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
+                          },
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5,
+                            "description": "Customer rating from one to five.",
+                            "example": 4
+                          },
+                          "comment": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Optional customer comment.",
+                            "example": "Thanks for helping."
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the first rating.",
+                            "example": "2026-03-01T20:00:00.000Z"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Current conversation channel.",
+                            "example": "email"
+                          },
+                          "subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Conversation subject.",
+                            "example": "Billing question"
+                          },
+                          "visitorName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Visitor display name.",
+                            "example": "Ada"
+                          },
+                          "agent": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Identifier of the breakdown value.",
+                                "example": "email"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Display name.",
+                                "example": "Support"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          },
+                          "team": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Identifier of the breakdown value.",
+                                "example": "email"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Display name.",
+                                "example": "Support"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "conversationId",
+                          "rating",
+                          "comment",
+                          "submittedAt",
+                          "channel",
+                          "subject",
+                          "visitorName",
+                          "agent",
+                          "team"
+                        ]
+                      },
+                      "description": "Matching responses in descending submission order."
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Last conversation ID for the next page, or null at the end.",
+                      "example": null
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/conversations/bulk": {
       "post": {
         "operationId": "bulkQuillsUpdateConversations",

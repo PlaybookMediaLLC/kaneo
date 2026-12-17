@@ -6,6 +6,13 @@ export const meta = {
   audience: "teammate",
   mailLinked: false,
   token: "none",
-  operations: ["getQuillsFeedbackInsights"],
+  operations: [
+    "getQuillsFeedbackInsights",
+    "listQuillsSettings",
+    "getQuillsCsatReport",
+    "listQuillsCsatResponses",
+    "getQuillsCsatSettings",
+    "setQuillsCsatSettings",
+  ],
   states: ["loading", "failed", "ready"],
 } satisfies PageMeta;
