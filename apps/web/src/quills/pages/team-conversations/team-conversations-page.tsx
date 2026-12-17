@@ -6,6 +6,8 @@ import { useCreateConversationView } from "../../hooks/team/use-create-conversat
 import { useListConversationViews } from "../../hooks/team/use-list-conversation-views";
 import { useListConversations } from "../../hooks/team/use-list-conversations";
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
+import { useGetWorkspaceContext } from "../../hooks/team/use-get-workspace-context";
+import { inboxIdentity } from "../../team/inbox-identity";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { DetailLayout } from "../../ui/inbox/detail-layout";
@@ -64,6 +66,10 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     { param, query: { limit: "100" } },
     team.viewer,
   );
+  const identity = inboxIdentity(team, principals);
+  const myPrincipalId = identity.resolve(
+    useGetWorkspaceContext(identity.input, team.viewer),
+  );
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const href = (id: string) => conversationHref(workspaceId, id, context);
   const open = (id: string) => void navigate({ href: href(id) });
@@ -100,7 +106,8 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
             workspaceId={workspaceId}
             context={context}
             views={views.data?.items ?? []}
-            people={principals.data?.items ?? []}
+            people={identity.people}
+            myPrincipalId={myPrincipalId}
             headingLevel={1}
             onSearch={(q) => remember({ q })}
             onSaveView={
@@ -127,7 +134,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
                 workspaceId={workspaceId}
                 context={context}
                 items={items}
-                people={principals.data?.items ?? []}
+                people={identity.people}
                 activeId={active}
                 onOpen={open}
                 more={

@@ -10,6 +10,7 @@ export const meta = {
     "listQuillsConversationViews",
     "listQuillsConversations",
     "listQuillsPrincipals",
+    "getQuillsWorkspaceContext",
     "listQuillsUsers",
     "startQuillsAgentConversation",
     "createQuillsConversationView",

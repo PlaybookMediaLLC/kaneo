@@ -38,6 +38,7 @@ export interface ConversationListPaneProps {
   /** The saved views of the filter menu. */
   views: readonly SavedView[];
   people?: readonly Teammate[];
+  myPrincipalId?: string;
   /** 1 on the list page; 2 beside an open conversation, which has the h1. */
   headingLevel: 1 | 2;
   onSearch: (search: string) => void;
@@ -91,6 +92,10 @@ export function ConversationListPane(props: ConversationListPaneProps) {
               key={saved.id}
               view={saved}
               people={props.people ?? []}
+              isCreator={Boolean(
+                props.myPrincipalId &&
+                props.myPrincipalId === saved.createdByPrincipalId,
+              )}
               onDeleted={() => go(listHref(props.workspaceId, QUEUE))}
             />
           )}
