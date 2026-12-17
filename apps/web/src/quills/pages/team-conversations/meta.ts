@@ -13,6 +13,10 @@ export const meta = {
     "listQuillsUsers",
     "startQuillsAgentConversation",
     "createQuillsConversationView",
+    "updateQuillsConversationView",
+    "deleteQuillsConversationView",
+    "pinQuillsConversationView",
+    "unpinQuillsConversationView",
   ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

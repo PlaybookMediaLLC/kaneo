@@ -19,6 +19,7 @@ import {
   listHref,
   type ListContext,
   type SavedView,
+  type Teammate,
 } from "./conversation-list";
 import {
   chooseFilter,
@@ -28,6 +29,7 @@ import {
   savedValue,
   viewRules,
 } from "./list-filters";
+import { SavedViewMenu } from "./saved-view-menu";
 import { ChannelFilter } from "./parts/channel-filter";
 
 export interface ConversationListPaneProps {
@@ -35,6 +37,7 @@ export interface ConversationListPaneProps {
   context: ListContext;
   /** The saved views of the filter menu. */
   views: readonly SavedView[];
+  people?: readonly Teammate[];
   /** 1 on the list page; 2 beside an open conversation, which has the h1. */
   headingLevel: 1 | 2;
   onSearch: (search: string) => void;
@@ -75,57 +78,22 @@ export function ConversationListPane(props: ConversationListPaneProps) {
     props.onSearch,
   );
   const newMessage = t("team-conversations.newMessage.title");
-  const filters = (
-    <>
-      <MenuRadioGroup
-        value={filterValue(props.context)}
-        onValueChange={(value) => {
-          const next = chooseFilter(props.context, String(value));
-          if (next) go(listHref(props.workspaceId, next));
-        }}
-      >
-        {listFilters.map(({ id, labelKey, icon: Icon, group }) => (
-          <Fragment key={id}>
-            {group ? <MenuSeparator /> : null}
-            <MenuRadioItem value={id}>
-              <span className="flex items-center gap-2">
-                <Icon aria-hidden="true" />
-                {t(labelKey)}
-              </span>
-            </MenuRadioItem>
-          </Fragment>
-        ))}
-        {props.views.length ? <MenuSeparator /> : null}
-        {props.views.map((view) => (
-          <MenuRadioItem key={view.id} value={savedValue(view.id)}>
-            <span className="flex items-center gap-2">
-              <Bookmark aria-hidden="true" />
-              {view.name}
-            </span>
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
-      {props.onSaveView ? (
-        <>
-          <MenuSeparator />
-          <MenuItem
-            disabled={!viewRules(props.context)}
-            onClick={props.onSaveView}
-          >
-            <BookmarkPlus aria-hidden="true" />
-            {t("team-conversations.saveView.open")}
-          </MenuItem>
-        </>
-      ) : null}
-    </>
-  );
+  const saved = props.views.find((v) => v.id === props.context.savedView);
   return (
     <ListPane
       title={listTitle(props.context, props.views, t)}
       headingLevel={props.headingLevel}
-      filters={filters}
+      filters={filterItems(props, go, t)}
       actions={
         <>
+          {saved && (
+            <SavedViewMenu
+              key={saved.id}
+              view={saved}
+              people={props.people ?? []}
+              onDeleted={() => go(listHref(props.workspaceId, QUEUE))}
+            />
+          )}
           {/* The Queue view is the queue already. */}
           {props.context.view === "queue" ? null : (
             <Button
@@ -180,5 +148,56 @@ export function ConversationListPane(props: ConversationListPaneProps) {
       </div>
       {props.children}
     </ListPane>
+  );
+}
+
+function filterItems(
+  props: ConversationListPaneProps,
+  go: (href: string) => void,
+  t: (key: string) => string,
+) {
+  return (
+    <>
+      <MenuRadioGroup
+        value={filterValue(props.context)}
+        onValueChange={(value) => {
+          const next = chooseFilter(props.context, String(value));
+          if (next) go(listHref(props.workspaceId, next));
+        }}
+      >
+        {listFilters.map(({ id, labelKey, icon: Icon, group }) => (
+          <Fragment key={id}>
+            {group ? <MenuSeparator /> : null}
+            <MenuRadioItem value={id}>
+              <span className="flex items-center gap-2">
+                <Icon aria-hidden="true" />
+                {t(labelKey)}
+              </span>
+            </MenuRadioItem>
+          </Fragment>
+        ))}
+        {props.views.length ? <MenuSeparator /> : null}
+        {props.views.map((view) => (
+          <MenuRadioItem key={view.id} value={savedValue(view.id)}>
+            <span className="flex items-center gap-2">
+              <Bookmark aria-hidden="true" />
+              {view.name}
+            </span>
+          </MenuRadioItem>
+        ))}
+      </MenuRadioGroup>
+      {props.onSaveView ? (
+        <>
+          <MenuSeparator />
+          <MenuItem
+            disabled={!viewRules(props.context)}
+            onClick={props.onSaveView}
+          >
+            <BookmarkPlus aria-hidden="true" />
+            {t("team-conversations.saveView.open")}
+          </MenuItem>
+        </>
+      ) : null}
+    </>
   );
 }

@@ -100,6 +100,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
             workspaceId={workspaceId}
             context={context}
             views={views.data?.items ?? []}
+            people={principals.data?.items ?? []}
             headingLevel={1}
             onSearch={(q) => remember({ q })}
             onSaveView={

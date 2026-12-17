@@ -186,16 +186,22 @@ export const notSpam = or(
 /** Not archived: every inbox list and count except the archived view. */
 export const notArchived = isNull(conversations.archivedAt);
 
-function conditions(
-  db: Database,
+export function visibleList(
   actor: QuillsActor,
-  filters: Omit<ListFilters, "sort" | "cursor" | "limit">,
   allowedTeamIds?: readonly NonNullable<ListFilters["teamId"]>[] | null,
-): SQL {
-  const search = filters.search && escapeLike(filters.search);
+) {
   return and(
     realConversation,
     conversationVisibilitySql(actor.principalId),
+    allowedTeamIds
+      ? inArray(conversations.assignedTeamId, allowedTeamIds)
+      : undefined,
+  )!;
+}
+
+type Filters = Omit<ListFilters, "sort" | "cursor" | "limit">;
+function listScope(actor: QuillsActor, filters: Filters) {
+  return and(
     // An archived thread leaves every other view, spam too; only the archived view lists it.
     filters.view === "archived"
       ? isNotNull(conversations.archivedAt)
@@ -218,6 +224,10 @@ function conditions(
         : filters.assignee
           ? eq(conversations.assignedAgentPrincipalId, filters.assignee)
           : undefined,
+  );
+}
+function itemFilters(db: Database, filters: Filters) {
+  return and(
     filters.teamId
       ? eq(conversations.assignedTeamId, filters.teamId)
       : undefined,
@@ -254,6 +264,18 @@ function conditions(
             ),
         )
       : undefined,
+  );
+}
+
+export function matchesListFilters(
+  db: Database,
+  actor: QuillsActor,
+  filters: Filters,
+): SQL {
+  const search = filters.search && escapeLike(filters.search);
+  return and(
+    listScope(actor, filters),
+    itemFilters(db, filters),
     // The principal is always the caller; never a client-supplied ID.
     filters.view === "mentions"
       ? inArray(
@@ -300,9 +322,6 @@ function conditions(
           ),
         )
       : undefined,
-    allowedTeamIds
-      ? inArray(conversations.assignedTeamId, allowedTeamIds)
-      : undefined,
   )!;
 }
 
@@ -327,7 +346,8 @@ export async function listConversations(
   const rows = await selectConversations(
     db,
     and(
-      conditions(db, actor, filters, allowedTeamIds),
+      visibleList(actor, allowedTeamIds),
+      matchesListFilters(db, actor, filters),
       options?.aiOnly
         ? and(
             eq(conversations.visibility, "shared"),
