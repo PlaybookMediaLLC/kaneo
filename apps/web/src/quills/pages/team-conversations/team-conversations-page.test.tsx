@@ -86,8 +86,16 @@ describe("TeamConversationsPage", () => {
         for (let index = 0; index < 3; index += 1) api.fail();
       },
     },
-    ready: { prepare: ready },
-    done: { prepare: ready },
+    ready: {
+      prepare: () => {
+        ready();
+      },
+    },
+    done: {
+      prepare: () => {
+        ready();
+      },
+    },
   });
 
   describe("behavior", () => {

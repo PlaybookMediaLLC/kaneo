@@ -50,7 +50,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     (props.search.new === true || Boolean(draft)) && team.permissions.update;
   const fromLink = Boolean(draft);
   useEffect(() => {
-    if (!fromLink) return;
+    if (!fromLink || team.permissionsLoading) return;
     void navigate({
       to: ".",
       replace: true,
@@ -67,7 +67,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
         new: team.permissions.update || undefined,
       }),
     });
-  }, [fromLink, navigate, team.permissions.update]);
+  }, [fromLink, navigate, team.permissions.update, team.permissionsLoading]);
   const [active, setActive] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const param = { workspaceId };

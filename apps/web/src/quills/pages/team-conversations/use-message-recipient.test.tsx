@@ -37,31 +37,48 @@ const ada = {
   voteCount: 0,
 };
 
-it("does not select a partial or different delivery address", async () => {
-  const api = mockApi();
-  api.reply(
-    listUsersFixture.ok({
-      items: [{ ...ada, contactEmail: "other@example.test" }],
-      total: 1,
-    }),
-  );
-  const view = renderComponent(
-    <TeamRuntimeProvider value={team}>
-      <NewMessage
-        workspaceId={team.workspaceId}
-        onClose={() => {}}
-        onStarted={() => {}}
-        initial={{
-          to: ada.email,
-          subject: "",
-          body: "Review",
-        }}
-      />
-    </TeamRuntimeProvider>,
-  );
-  expect(
-    await view.findByRole("option", { name: /other@example.test/ }),
-  ).toBeVisible();
-  expect(view.getByRole("button", { name: "Send" })).toBeDisabled();
-  expect(api.calls("startQuillsAgentConversation")).toHaveLength(0);
-});
+it.each([
+  {
+    description: "partial or different delivery",
+    address: "other@example.test",
+    total: 1,
+    nextOffset: null,
+  },
+  {
+    description: "potentially duplicated",
+    address: ada.email,
+    total: 9,
+    nextOffset: 8,
+  },
+])(
+  "does not select a $description address",
+  async ({ address, total, nextOffset }) => {
+    const api = mockApi();
+    api.reply(
+      listUsersFixture.ok({
+        items: [{ ...ada, contactEmail: address }],
+        total,
+        nextOffset,
+      }),
+    );
+    const view = renderComponent(
+      <TeamRuntimeProvider value={team}>
+        <NewMessage
+          workspaceId={team.workspaceId}
+          onClose={() => {}}
+          onStarted={() => {}}
+          initial={{
+            to: ada.email,
+            subject: "",
+            body: "Review",
+          }}
+        />
+      </TeamRuntimeProvider>,
+    );
+    expect(
+      await view.findByRole("option", { name: /Ada Customer/ }),
+    ).toBeVisible();
+    expect(view.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(api.calls("startQuillsAgentConversation")).toHaveLength(0);
+  },
+);

@@ -48,11 +48,8 @@ export function Composer(props: ComposerProps) {
   const { t } = useTranslation("quills");
   const current =
     props.modes?.find((mode) => mode.value === props.mode) ?? props.modes?.[0];
-  const ready =
-    Boolean(props.value.trim()) &&
-    !props.sending &&
-    !props.disabled &&
-    !props.sendDisabled;
+  const blocked = props.sending || props.disabled || props.sendDisabled;
+  const ready = Boolean(props.value.trim()) && !blocked;
   const send = () => {
     if (ready) props.onSend();
   };

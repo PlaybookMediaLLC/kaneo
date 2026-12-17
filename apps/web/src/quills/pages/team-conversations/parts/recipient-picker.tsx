@@ -45,7 +45,10 @@ export function RecipientPicker({
             <span className="flex min-w-0 items-center gap-1.5 rounded-full bg-muted py-0.5 ps-1 pe-0.5">
               <PersonAvatar colored name={to.name} avatarUrl={to.image} />
               <span className="truncate">
-                {to.name} · {to.contactEmail ?? to.email}
+                {t("team-conversations.newMessage.recipient", {
+                  name: to.name,
+                  address: to.contactEmail ?? to.email,
+                })}
               </span>
               <IconButton
                 size="icon-xs"

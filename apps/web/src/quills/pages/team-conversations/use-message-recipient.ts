@@ -21,7 +21,10 @@ export function useMessageRecipient(initial?: string) {
   const found = users.data?.items ?? [];
   const to =
     chosen ??
-    (initial === query && search === query
+    (initial === query &&
+    search === query &&
+    users.data?.nextOffset === null &&
+    users.data.total === found.length
       ? composeRecipient(found, query)
       : null);
   return { to, setTo, query, setQuery, found, search, users };
