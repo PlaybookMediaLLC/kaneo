@@ -121,6 +121,41 @@ describe("TeamConversationsPage", () => {
       );
     });
 
+    it("shows live list commands even before a conversation is selected", async () => {
+      ready();
+      const ui = renderPage(inView("all"), meta);
+      await ui.findByRole("button", { name: "Filters" });
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const input = await ui.findByLabelText("Search shortcuts");
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(ui.getByText("Focus inbox search")).toBeVisible();
+      expect(ui.getByText("Open filters")).toBeVisible();
+      expect(ui.queryByText("Open conversation")).toBeNull();
+    });
+
+    it("lists Enter and both range controls after moving to a row", async () => {
+      const api = mockApi();
+      api.reply(listConversationViewsFixture.ok());
+      api.reply(listConversationsFixture.ok({ items: rows }));
+      api.reply(people);
+      const view = renderPage(inView("mine"), meta);
+      await view.findByText("Export fails");
+      fireEvent.keyDown(document.body, { key: "j" });
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const dialog = await view.findByRole("dialog");
+      expect(dialog).toHaveTextContent("Open conversation");
+      expect(dialog).toHaveTextContent("Extend selection upward");
+      expect(dialog).toHaveTextContent("Extend selection downward");
+    });
+
     it("offers Save as view only with the create permission", async () => {
       for (const create of [true, false]) {
         ready();

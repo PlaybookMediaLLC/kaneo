@@ -98,6 +98,12 @@ function useSelectedRows(
       escape: selected.size ? clear : undefined,
     },
     !pending && !menu,
+    {
+      x: "team-conversations.keys.toggle",
+      escape: "team-conversations.keys.clear",
+      "shift+arrowup": "team-conversations.keys.up",
+      "shift+arrowdown": "team-conversations.keys.down",
+    },
   );
   return {
     clear,

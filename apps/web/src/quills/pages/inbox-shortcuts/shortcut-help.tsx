@@ -38,6 +38,7 @@ export function ShortcutHelp({ dismiss }: { dismiss: () => void }) {
         </DialogHeader>
         <DialogPanel>
           <Input
+            autoFocus
             value={query}
             aria-label={t("team-conversations.keys.search")}
             placeholder={t("team-conversations.keys.search")}

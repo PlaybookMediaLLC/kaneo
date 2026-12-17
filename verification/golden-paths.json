@@ -815,6 +815,8 @@
 			],
 			"canonicalImplementation": "apps/api/src/quills/feedback/visibility.ts",
 			"protectedFiles": [
+				"apps/web/src/lib/shortcuts/registry.ts",
+				"apps/web/src/quills/ui/inbox/use-key-shortcuts.ts",
 				"apps/api/src/quills/index.ts",
 				"apps/api/src/quills/feedback/visibility.ts",
 				"apps/api/src/quills/links.ts",
@@ -838,10 +840,19 @@
 				"quills.post_tasks",
 				"quills.work_item_links"
 			],
-			"invariants": ["INV-01", "INV-02", "INV-09", "INV-10", "INV-14"],
+			"invariants": [
+				"INV-20",
+				"INV-01",
+				"INV-02",
+				"INV-09",
+				"INV-10",
+				"INV-14"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"tests": {
 				"unit": [
+					"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx",
+					"apps/web/src/lib/shortcuts/registry.test.ts",
 					"apps/api/src/quills/framework/boundaries.test.ts",
 					"tests/verification/incident-regressions.test.ts",
 					"apps/web/src/quills/ui/inbox/snooze-time.test.ts"

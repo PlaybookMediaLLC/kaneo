@@ -190,7 +190,10 @@ export function useConversationComposer(props: ConversationComposerProps) {
 
   const focus = (next: Mode) =>
     can[next] ? () => switchMode(next, true) : undefined;
-  useKeyShortcuts({ r: focus("reply"), n: focus("note") });
+  useKeyShortcuts({ r: focus("reply"), n: focus("note") }, true, {
+    r: "team-conversations.reply",
+    n: "team-conversations.note",
+  });
 
   const modes = useComposerModes(can, props.customerName);
   const people = useMemo(() => props.people ?? [], [props.people]);

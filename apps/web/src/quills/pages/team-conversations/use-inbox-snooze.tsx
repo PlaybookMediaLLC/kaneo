@@ -26,6 +26,12 @@ function useSnoozeCommand(
       },
     },
     Boolean(enabled),
+    {
+      h:
+        active?.status === "snoozed"
+          ? "team-conversations.unsnooze"
+          : "team-conversations.snooze",
+    },
   );
   useEffect(() => {
     if (!enabled) return;

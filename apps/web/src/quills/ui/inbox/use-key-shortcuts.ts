@@ -10,35 +10,36 @@ export type KeyHandlers = Record<string, (() => void) | undefined>;
  * fields, dialogs, menus, and focused controls; modifier chords (such as `mod+s` or `mod+k`)
  * remain active inside inputs so editor save and command palette work while typing.
  */
-export function useKeyShortcuts(handlers: KeyHandlers, enabled = true) {
+export function useKeyShortcuts(
+  handlers: KeyHandlers,
+  enabled = true,
+  labels?: Readonly<Record<string, string>>,
+) {
   const { t } = useTranslation("quills");
   const latest = useRef(handlers);
   useLayoutEffect(() => {
     latest.current = handlers;
   });
-  const keys = Object.keys(handlers)
-    .filter((key) => handlers[key])
-    .join(" ");
+  const bindings = JSON.stringify(
+    Object.keys(handlers)
+      .filter((key) => handlers[key])
+      .map((key) => [key, labels?.[key]]),
+  );
   useEffect(() => {
-    if (!enabled || !keys) return;
-    const titles: Record<string, string> = {
-      h: t("team-conversations.snooze"),
-      x: t("team-conversations.keys.toggle"),
-      j: t("team-conversations.keys.next"),
-      k: t("team-conversations.keys.previous"),
-    };
-    const release = keys.split(" ").map((key) => {
+    if (!enabled) return;
+    const entries: [string, string | null][] = JSON.parse(bindings);
+    const release = entries.map(([key, label]) => {
       const binding = parseBinding(key);
       const isChord = Boolean(
         binding[0]?.mod || binding[0]?.ctrl || binding[0]?.alt,
       );
       return shortcutRegistry.register({
-        ...(titles[key]
+        ...(label
           ? {
               id: "quills-inbox-" + key,
               listing: {
                 category: "inbox" as const,
-                label: titles[key],
+                label: t(label),
                 keys: [key.toUpperCase()],
               },
             }
@@ -52,5 +53,5 @@ export function useKeyShortcuts(handlers: KeyHandlers, enabled = true) {
     return () => {
       for (const unregister of release) unregister();
     };
-  }, [enabled, keys, t]);
+  }, [enabled, bindings, t]);
 }
