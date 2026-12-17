@@ -1,6 +1,8 @@
 import { useGetPublicHelpCenterScript } from "../../hooks/help-center/use-get-public-help-center-script";
 import { scriptRequest } from "../../portal/help-center-script-document";
 import { HelpCenterScript } from "../../portal/help-center-script";
+import { useEffect, useRef } from "react";
+import { useCreateTrack } from "../../hooks/help-center/use-create-track";
 import { useTranslation } from "react-i18next";
 import { portalHref } from "../../core/portal-href";
 import { useGetPublicHelpCenterArticle } from "../../hooks/help-center/use-get-public-help-center-article";
@@ -64,6 +66,21 @@ export function HelpCenterArticlePage(props: HelpCenterArticlePageProps) {
   );
   const gated = (meta.audience as string) !== "public";
   const data = article.data;
+  const { mutate: recordView } = useCreateTrack();
+  const viewed = useRef("");
+  const path = data?.canonicalPath;
+  useEffect(() => {
+    if (!workspace || !path || article.error) return;
+    const key = workspace + ":" + path;
+    if (viewed.current === key) return;
+    viewed.current = key;
+    const url = new URL(window.location.origin);
+    url.pathname = path;
+    recordView({
+      param: { workspace },
+      json: { surface: "portal", url: url.href },
+    });
+  }, [workspace, path, article.error, recordView]);
   const category = data?.categories.find(
     (item) => item.id === data.article.category.id,
   );

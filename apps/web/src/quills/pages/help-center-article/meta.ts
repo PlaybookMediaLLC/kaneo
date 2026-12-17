@@ -9,6 +9,7 @@ export const meta = {
   operations: [
     "getQuillsPublicHelpCenterScript",
     "getQuillsPublicHelpCenterArticle",
+    "createQuillsTrack",
     "recordQuillsPublicArticleFeedback",
   ],
   states: ["loading", "failed", "ready", "done"],
