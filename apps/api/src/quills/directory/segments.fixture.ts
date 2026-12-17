@@ -1,5 +1,5 @@
 import { fixture, type ContractEnv } from "../framework/contract";
-import { customer, member, segment } from "./seed.fixture";
+import { customer, member, segment, exampleRules } from "./seed.fixture";
 
 const side = async (
   env: ContractEnv,
@@ -41,13 +41,23 @@ export const listQuillsSegmentAttributeValues = fixture({
 });
 export const createQuillsSegment = fixture({
   seed: async (env) => ({ name: env.id("new-segment") }),
-  valid: ({ name }) => ({ body: { name, type: "manual" } }),
+  valid: ({ name }) => ({
+    body: {
+      name,
+      type: "dynamic",
+      rules: exampleRules,
+      evaluationInterval: "1h",
+    },
+  }),
 });
 export const evaluateQuillsAllSegments = fixture({
   seed: seed("dynamic"),
   valid: () => ({}),
 });
-export const updateQuillsSegment = bySegment(() => ({ name: "Renamed" }));
+export const updateQuillsSegment = bySegment(
+  () => ({ name: "Renamed", evaluationInterval: "6h" }),
+  "dynamic",
+);
 export const deleteQuillsSegment = bySegment(undefined);
 export const addQuillsSegmentMembers = bySegment(members);
 export const removeQuillsSegmentMembers = bySegment(members, "manual", true);

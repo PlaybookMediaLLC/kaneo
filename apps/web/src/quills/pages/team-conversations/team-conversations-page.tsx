@@ -1,11 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchPatch } from "../../core/use-search-patch";
 import { useCreateConversationView } from "../../hooks/team/use-create-conversation-view";
 import { useListConversationViews } from "../../hooks/team/use-list-conversation-views";
 import { useListConversations } from "../../hooks/team/use-list-conversations";
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
+import { useGetWorkspaceContext } from "../../hooks/team/use-get-workspace-context";
+import { inboxIdentity } from "../../team/inbox-identity";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { DetailLayout } from "../../ui/inbox/detail-layout";
@@ -19,8 +21,12 @@ import {
   readContext,
 } from "./conversation-list";
 import { ConversationListPane } from "./conversation-list-pane";
+import { InboxShortcuts } from "../inbox-shortcuts/inbox-shortcuts";
+import { useInboxSnooze } from "./use-inbox-snooze";
+import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
+import { useConversationEntry } from "./use-conversation-entry";
 import { NewMessage } from "./parts/new-message";
 import { SaveViewDialog } from "./save-view-dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -32,10 +38,6 @@ export interface TeamConversationsPageProps {
   search: Record<string, unknown>;
 }
 
-/**
- * The support inbox (design section 2): the list pane of a view, filter or saved view, and
- * an empty main pane or a new message. `next` opens the first row, as the Queue pill does.
- */
 export function TeamConversationsPage(props: TeamConversationsPageProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
@@ -43,8 +45,6 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
   const remember = useSearchPatch();
   const { workspaceId } = props;
   const context = readContext(props.search, props.params.view);
-  // The router reads "?new=true" as true.
-  const composing = props.search.new === true;
   const [active, setActive] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const param = { workspaceId };
@@ -60,11 +60,24 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     },
     team.viewer,
   );
+  const { draft, composing } = useConversationEntry({
+    search: props.search,
+    context,
+    loading: waiting || list.isLoading,
+    firstId: list.data?.pages.find((page) => page.items.length)?.items[0]?.id,
+  });
   const principals = useListPrincipals(
     { param, query: { limit: "100" } },
     team.viewer,
   );
+  const identity = inboxIdentity(team, principals);
+  const workspaceContext = useGetWorkspaceContext(identity.input, team.viewer);
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const snooze = useInboxSnooze(
+    items.find((item) => item.id === active),
+    composing || saving,
+    items,
+  );
   const href = (id: string) => conversationHref(workspaceId, id, context);
   const open = (id: string) => void navigate({ href: href(id) });
   useListNavigation({
@@ -74,15 +87,6 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     onOpen: open,
     enabled: !composing && !saving,
   });
-  const next =
-    props.search.next === true && !waiting && !list.isLoading
-      ? items[0]
-        ? href(items[0].id)
-        : listHref(workspaceId, context)
-      : null;
-  useEffect(() => {
-    if (next) void navigate({ href: next, replace: true });
-  }, [next, navigate]);
   const title = listTitle(context, views.data?.items ?? [], t);
 
   return (
@@ -92,6 +96,13 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
       variant="app"
       landmark={false}
     >
+      {!composing && !saving && (
+        <InboxShortcuts
+          key={JSON.stringify([workspaceId, team.viewer.id, active])}
+          item={items.find((item) => item.id === active)}
+          onOpen={open}
+        />
+      )}
       <DetailLayout
         listLabel={title}
         itemOpen={composing}
@@ -100,6 +111,8 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
             workspaceId={workspaceId}
             context={context}
             views={views.data?.items ?? []}
+            people={identity.people}
+            myPrincipalId={identity.resolve(workspaceContext)}
             headingLevel={1}
             onSearch={(q) => remember({ q })}
             onSaveView={
@@ -122,28 +135,38 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
                 void list.refetch();
               }}
             >
-              <ConversationRows
-                workspaceId={workspaceId}
+              {snooze.panel}
+              <ConversationBulkList
                 context={context}
                 items={items}
-                people={principals.data?.items ?? []}
-                activeId={active}
-                onOpen={open}
-                more={
-                  list.hasNextPage
-                    ? {
-                        loading: list.isFetchingNextPage,
-                        load: () => void list.fetchNextPage(),
-                      }
-                    : undefined
-                }
-              />
+                active={active}
+              >
+                <ConversationRows
+                  onSnooze={snooze.open}
+                  workspaceId={workspaceId}
+                  context={context}
+                  items={items}
+                  people={principals.data?.items ?? []}
+                  activeId={active}
+                  onOpen={open}
+                  more={
+                    list.hasNextPage
+                      ? {
+                          loading: list.isFetchingNextPage,
+                          load: () => void list.fetchNextPage(),
+                        }
+                      : undefined
+                  }
+                />
+              </ConversationBulkList>
             </TeamStateView>
           </ConversationListPane>
         }
       >
         {composing ? (
           <NewMessage
+            key={`${workspaceId}:${team.viewer.id}`}
+            initial={draft}
             workspaceId={workspaceId}
             onClose={() => remember({ new: undefined })}
             onStarted={open}

@@ -1,3 +1,4 @@
+export { writeQuillsWidgetMessage } from "./support/write.fixture";
 export * from "./challenge.fixture";
 export * from "./config.fixture";
 export {

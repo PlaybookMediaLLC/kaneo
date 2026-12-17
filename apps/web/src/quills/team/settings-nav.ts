@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
+  Ticket,
   Users,
   Wallet,
   Zap,
@@ -103,6 +104,13 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
         "supportInbox",
       ],
       [
+        "ticket-types",
+        "ticketForms.title",
+        "/conversations/ticket-types",
+        Ticket,
+        "supportInbox",
+      ],
+      [
         "operators",
         "settings.nav.operators",
         "/conversations/operators",
@@ -125,6 +133,13 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
       ],
       ["widget", "settings.nav.widget", "/conversations/widget", AppWindow],
       ["ai", "settings.nav.ai", "/conversations/ai", Sparkles, "ai"],
+      [
+        "knowledge",
+        "ai-knowledge.title",
+        "/conversations/ai/knowledge",
+        BookOpenCheck,
+        "ai",
+      ],
       [
         "skills",
         "settings.nav.skills",
@@ -223,7 +238,11 @@ export function settingsSections(
     labelKey,
     // Each section keeps at least one item that is always shown.
     items: rows
-      .filter(([item]) => item !== "workflows" || canManageSettings)
+      .filter(
+        ([item]) =>
+          !["workflows", "knowledge", "ticket-types"].includes(item) ||
+          canManageSettings,
+      )
       .filter(
         ([, , , , gate]) =>
           !gate ||

@@ -303,6 +303,50 @@ describe("widget host page", () => {
     expect(requested("POST /widget/anonymous-session")).toHaveLength(1);
   });
 
+  it("calls the write route with the visitor bearer, echoes no credentials, and never accepts an unrelated origin", async () => {
+    mount();
+    fromParent({ type: "quackback:identify", data: { ssoToken: "a.b.c" } });
+    await waitFor(() =>
+      expect(posted("quackback:identify-result")).toHaveLength(1),
+    );
+    const receipt = {
+      conversationId: "conversation_abc",
+      messageId: "conversation_msg_abc",
+      name: "Jo",
+      avatarUrl: null,
+    };
+    table["POST /widget/write"] = () => ({ body: receipt });
+    const data = {
+      id: "1",
+      body: "Hello",
+      teammateId: "principal_abc",
+      signature: "signed",
+    };
+    fromParent({ type: "quackback:write", data }, "https://other.test");
+    fromParent({ type: "quackback:write", data });
+    await waitFor(() =>
+      expect(posted("quackback:write-result")).toHaveLength(1),
+    );
+    expect(requested("POST /widget/write")).toHaveLength(1);
+    const init = requested("POST /widget/write")[0]!.init;
+    expect(init.credentials).toBe("omit");
+    expect(init.headers).toHaveProperty("authorization", "Bearer known");
+    expect(JSON.parse(String(init.body))).toEqual({
+      body: data.body,
+      teammateId: data.teammateId,
+      signature: data.signature,
+    });
+    expect(posted("quackback:write-result")[0]![0]).toEqual({
+      type: "quackback:write-result",
+      id: "1",
+      success: true,
+      preview: "Jo: Hello",
+      conversationId: receipt.conversationId,
+      messageId: receipt.messageId,
+      avatarUrl: receipt.avatarUrl,
+    });
+  });
+
   it("identifies a visitor without an anonymous session without previousToken", async () => {
     mount();
     fromParent({ type: "quackback:identify", data: { ssoToken: "a.b.c" } });

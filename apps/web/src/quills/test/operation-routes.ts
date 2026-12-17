@@ -1481,6 +1481,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/assistant/analytics/copilot",
   },
   {
+    operationId: "getQuillsCsatReport",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/support/reporting/csat",
+  },
+  {
     operationId: "getQuillsCsatSettings",
     method: "GET",
     path: "/api/quills/{workspaceId}/support/csat-settings",
@@ -1849,6 +1854,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsPublicHelpCenterCollection",
     method: "GET",
     path: "/api/quills-public/{workspace}/hc/collections/{idSlug}",
+  },
+  {
+    operationId: "getQuillsPublicHelpCenterScript",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/hc/script",
   },
   {
     operationId: "getQuillsPublicHelpCenterSitemap",
@@ -2529,6 +2539,11 @@ export const quillsOperationRoutes = [
     operationId: "listQuillsConversationViews",
     method: "GET",
     path: "/api/quills/{workspaceId}/conversation-views",
+  },
+  {
+    operationId: "listQuillsCsatResponses",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/support/reporting/csat/responses",
   },
   {
     operationId: "listQuillsCustomDomains",
@@ -5264,5 +5279,10 @@ export const quillsOperationRoutes = [
     operationId: "wipeQuillsWorkspaceData",
     method: "POST",
     path: "/api/quills/{workspaceId}/operations/wipe",
+  },
+  {
+    operationId: "writeQuillsWidgetMessage",
+    method: "POST",
+    path: "/api/quills-public/{workspace}/widget/write",
   },
 ] as const;

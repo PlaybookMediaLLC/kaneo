@@ -154,6 +154,18 @@ describe("shortcut registry", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["radio", "checkbox", "button", "submit"])(
+    "leaves native %s controls in charge of Space",
+    (type) => {
+      const target = document.createElement("input");
+      target.type = type;
+      document.body.appendChild(target);
+      const { handler } = add("space");
+      expect(press(" ", "Space", {}, target).defaultPrevented).toBe(false);
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
   it("treats Enter and Space on a shortcut surface as shortcuts", () => {
     document.body.innerHTML =
       '<div role="button" tabindex="0" data-shortcut-surface><button id="inner"></button></div>';

@@ -13,6 +13,7 @@ export const adminUserColumns = {
   id: userTable.id,
   name: userTable.name,
   email: userTable.email,
+  twoFactorEnabled: userTable.twoFactorEnabled,
   emailVerified: userTable.emailVerified,
   isAnonymous: userTable.isAnonymous,
   image: userTable.image,

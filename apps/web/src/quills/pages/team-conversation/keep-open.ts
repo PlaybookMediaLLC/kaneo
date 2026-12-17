@@ -32,23 +32,25 @@ export function keepOpen<T extends { id: string }>(
  * list: the open item leaves when the user moves on, and a new query (a search, another filter)
  * starts without it.
  */
-export function useKeptOpen<T extends { id: string }>(
+export function useKeptOpen<T extends { id: string; status?: string }>(
   pages: readonly { items: readonly T[] }[] | undefined,
   openId: string,
   fresh: T | undefined,
   query: unknown,
+  openOnly = false,
 ) {
   const key = JSON.stringify(query);
+  const pin = openOnly && fresh?.status === "snoozed" ? "" : openId;
   const last = useRef<{ key: string; rows: readonly T[] }>({ key, rows: [] });
   const kept = useMemo(
     () =>
       keepOpen(
         pages?.flatMap((page) => page.items) ?? [],
         last.current.key === key ? last.current.rows : [],
-        openId,
+        pin,
         fresh,
       ),
-    [pages, openId, fresh, key],
+    [pages, pin, fresh, key],
   );
   useEffect(() => {
     last.current = { key, rows: kept };

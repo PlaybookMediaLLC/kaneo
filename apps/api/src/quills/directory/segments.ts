@@ -1,6 +1,13 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { refreshLockedSegment } from "./segment-refresh";
+import {
+  changedSchedule,
+  intervalSchema,
+  intervalFor,
+  evaluationFields,
+} from "./segment-schedule";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { toUuid } from "@kaneo/ids";
+
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -13,11 +20,10 @@ import { segments, userSegments } from "../../database/quills/schema/segments";
 import { defineQuillsRoute } from "../framework/define-route";
 import { isCustomer, type PrincipalId } from "./customer";
 import {
-  evaluateSegment,
   fromStored,
   MAX_DYNAMIC_MEMBERS,
   rulesOutput,
-  rulesSchema,
+  validRulesSchema,
   toStored,
   type Db,
 } from "./segment-rules";
@@ -32,6 +38,12 @@ const segmentFields = {
   type: segments.type,
   color: segments.color,
   rules: segments.rules,
+  evaluationSchedule: segments.evaluationSchedule,
+  lastEvaluatedAt: segments.lastEvaluatedAt,
+  nextEvaluationAt: segments.nextEvaluationAt,
+  evaluationStatus: segments.evaluationStatus,
+  evaluationError: segments.evaluationError,
+  lastMemberCount: segments.lastMemberCount,
   memberCount,
   createdAt: segments.createdAt,
   updatedAt: segments.updatedAt,
@@ -65,6 +77,7 @@ const segment = z
       example: "#6b7280",
     }),
     rules: rulesOutput.nullable(),
+    ...evaluationFields,
     memberCount: z.number().openapi({
       description:
         "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -84,7 +97,9 @@ const segment = z
       "A segment: a named group of customers, chosen by hand (`manual`) or by rules (`dynamic`).",
   });
 type Row = Awaited<ReturnType<typeof loadSegment>>;
-const toSegment = (row: Row) => ({
+const toSegment = ({ evaluationSchedule, ...row }: Row) => ({
+  evaluationInterval:
+    row.type === "dynamic" ? intervalFor(evaluationSchedule) : null,
   ...row,
   rules: fromStored(row.rules),
   memberCount: Number(row.memberCount),
@@ -128,7 +143,6 @@ const evaluation = z.object({
     example: 42,
   }),
 });
-const tooLarge = `The rules match more than ${MAX_DYNAMIC_MEMBERS} people`;
 /** A rule on company revenue groups people by it, so it needs quills:view_revenue (#79). */
 const onRevenue = (rules?: { conditions: { attribute: string }[] }) =>
   Boolean(rules?.conditions.some((c) => c.attribute === "company_mrr"));
@@ -276,7 +290,7 @@ const createSegment = defineQuillsRoute({
   operationId: "createQuillsSegment",
   summary: "Create a segment",
   description:
-    "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment has no members until it is evaluated with `POST /segments/{segmentId}/evaluate` or `POST /segments/evaluate`. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
+    "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment is due on the next worker tick unless scheduling is off. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   callerActions: true,
   body: z
@@ -297,8 +311,13 @@ const createSegment = defineQuillsRoute({
         example: "dynamic",
       }),
       color,
-      rules: rulesSchema.optional(),
+      rules: validRulesSchema.optional(),
+      evaluationInterval: intervalSchema.optional(),
     })
+    .refine(
+      (b) => b.type === "dynamic" || !b.evaluationInterval,
+      "Only dynamic segments have schedules",
+    )
     .refine((b) => (b.type === "dynamic") === Boolean(b.rules), {
       message: "A dynamic segment needs rules; a manual segment has none",
     }),
@@ -320,6 +339,8 @@ const createSegment = defineQuillsRoute({
         type: body.type,
         color: body.color,
         rules: body.rules ? toStored(body.rules) : null,
+        ...(body.type === "dynamic" &&
+          changedSchedule(body.evaluationInterval ?? "1h", true)),
       })
       .returning({ id: segments.id });
     return toSegment(await loadSegment(db, row!.id));
@@ -349,7 +370,8 @@ const updateSegment = defineQuillsRoute({
         example: "Customers on the Enterprise plan.",
       }),
       color,
-      rules: rulesSchema.optional(),
+      rules: validRulesSchema.optional(),
+      evaluationInterval: intervalSchema.optional(),
     })
     .refine((b) => Object.keys(b).length > 0, "Send at least one field"),
   response: segment,
@@ -366,9 +388,9 @@ const updateSegment = defineQuillsRoute({
   handler: async ({ db, params, body, actions }) => {
     if (onRevenue(body.rules) && !seesRevenue(actions)) throw revenueDenied();
     const current = await loadSegment(db, params.segmentId, true);
-    if (body.rules && current.type !== "dynamic")
+    if ((body.rules || body.evaluationInterval) && current.type !== "dynamic")
       throw new HTTPException(409, {
-        message: "Rules belong to dynamic segments only",
+        message: "Rules and schedules belong to dynamic segments only",
       });
     await db
       .update(segments)
@@ -377,6 +399,11 @@ const updateSegment = defineQuillsRoute({
         description: body.description,
         color: body.color,
         rules: body.rules ? toStored(body.rules) : undefined,
+        ...((body.rules || body.evaluationInterval) &&
+          changedSchedule(
+            body.evaluationInterval ?? intervalFor(current.evaluationSchedule),
+            Boolean(body.rules),
+          )),
       })
       .where(eq(segments.id, params.segmentId));
     return toSegment(await loadSegment(db, params.segmentId));
@@ -552,38 +579,57 @@ const removeMembers = defineQuillsRoute({
   },
 });
 
+function evaluationConflict(raw: unknown) {
+  return raw &&
+    typeof raw === "object" &&
+    "conflict" in raw &&
+    raw.conflict instanceof HTTPException
+    ? raw.conflict
+    : null;
+}
+
 const evaluateOne = defineQuillsRoute({
   method: "post",
   path: "/segments/{segmentId}/evaluate",
   operationId: "evaluateQuillsSegment",
   summary: "Rebuild the members of a dynamic segment from its rules",
-  description: `Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Rules with no applicable condition match nobody. Fails with 409, and changes nothing, when the rules match more than ${MAX_DYNAMIC_MEMBERS} people. Records a \`segment.evaluated\` event with the numbers added and removed. Requires the \`manage_settings\` permission.`,
+  description: `Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Invalid stored rules return 409 without changing membership. Also returns 409 when the rules match more than ${MAX_DYNAMIC_MEMBERS} people. Records a \`segment.evaluated\` event with the numbers added and removed. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   params,
   response: evaluation,
   responseDescription: "The membership change",
   errors: {
     ...notFound,
-    409: `The segment is manual, or its rules match more than ${MAX_DYNAMIC_MEMBERS} people`,
+    409: `The segment is manual, its stored rules are invalid, or its rules match more than ${MAX_DYNAMIC_MEMBERS} people`,
   },
-  event: ({ params }, result) => ({
-    type: "segment.evaluated",
-    entityType: "segment",
-    entityId: params.segmentId,
-    payload: { added: String(result.added), removed: String(result.removed) },
-  }),
+  failure: (_called, raw) => evaluationConflict(raw),
+  event: ({ params }, result, raw) =>
+    evaluationConflict(raw)
+      ? false
+      : {
+          type: "segment.evaluated",
+          entityType: "segment",
+          entityId: params.segmentId,
+          payload: {
+            added: String(result.added),
+            removed: String(result.removed),
+          },
+        },
   handler: async ({ db, params }) => {
     const current = await loadSegment(db, params.segmentId, true);
     if (current.type !== "dynamic")
       throw new HTTPException(409, { message: "The segment is not dynamic" });
-    const result = await evaluateSegment(
-      db,
-      params.segmentId,
-      current.rules,
-      toUuid(params.segmentId),
+    const result = await refreshLockedSegment(db, current);
+    // Preserve the failed refresh status and retry time without a membership event.
+    return (
+      result.counts ?? {
+        segmentId: current.id,
+        added: 0,
+        removed: 0,
+        members: Number(current.memberCount),
+        conflict: new HTTPException(409, { message: result.error }),
+      }
     );
-    if (!result) throw new HTTPException(409, { message: tooLarge });
-    return result;
   },
 });
 
@@ -594,14 +640,14 @@ const evaluateAll = defineQuillsRoute({
   path: "/segments/evaluate",
   operationId: "evaluateQuillsAllSegments",
   summary: "Rebuild the members of the dynamic segments",
-  description: `Rebuilds the members of the workspace's dynamic segments from their rules, as \`POST /segments/{segmentId}/evaluate\` does for one: the first ${EVALUATE_ALL_LIMIT} segments that aren't deleted, in ID order. \`truncated\` says that more exist. A segment whose rules match more than ${MAX_DYNAMIC_MEMBERS} people is skipped and keeps its members. Records one \`segment.evaluated_all\` event with the number of segments evaluated. Requires the \`manage_settings\` permission.`,
+  description: `Rebuilds the members of the workspace's dynamic segments from their rules, as \`POST /segments/{segmentId}/evaluate\` does for one: the first ${EVALUATE_ALL_LIMIT} segments that aren't deleted, in ID order. \`truncated\` says that more exist. The remaining segments are queued for a full refresh. A segment with invalid rules or more than ${MAX_DYNAMIC_MEMBERS} matching people is skipped and keeps its members. Records one \`segment.evaluated_all\` event with the number of segments evaluated. Requires the \`manage_settings\` permission.`,
   action: "manage_settings",
   response: z.object({
     results: z
       .array(
         evaluation.extend({
           skipped: z.boolean().openapi({
-            description: `Whether the segment was skipped because its rules match more than ${MAX_DYNAMIC_MEMBERS} people. A skipped segment keeps its members, and its counts are 0.`,
+            description: `Whether the segment was skipped because its rules are invalid or match more than ${MAX_DYNAMIC_MEMBERS} people. A skipped segment keeps its members, and its counts are 0.`,
             example: false,
           }),
         }),
@@ -623,21 +669,20 @@ const evaluateAll = defineQuillsRoute({
   }),
   handler: async ({ db }) => {
     const rows = await db
-      .select({ id: segments.id, rules: segments.rules })
+      .select({
+        id: segments.id,
+        rules: segments.rules,
+        evaluationSchedule: segments.evaluationSchedule,
+      })
       .from(segments)
       .where(and(eq(segments.type, "dynamic"), isNull(segments.deletedAt)))
-      // ponytail: a fixed first page; add a cursor when a workspace needs more than 25 dynamic segments.
+
       .orderBy(asc(segments.id))
       .limit(EVALUATE_ALL_LIMIT + 1)
       .for("update");
     const results = [];
     for (const row of rows.slice(0, EVALUATE_ALL_LIMIT)) {
-      const result = await evaluateSegment(
-        db,
-        row.id,
-        row.rules,
-        toUuid(row.id),
-      );
+      const { counts: result } = await refreshLockedSegment(db, row);
       results.push(
         result
           ? { ...result, skipped: false }
@@ -650,6 +695,17 @@ const evaluateAll = defineQuillsRoute({
             },
       );
     }
+    if (rows.length > EVALUATE_ALL_LIMIT)
+      await db
+        .update(segments)
+        .set({ nextEvaluationAt: sql`now()`, updatedAt: segments.updatedAt })
+        .where(
+          and(
+            eq(segments.type, "dynamic"),
+            isNull(segments.deletedAt),
+            gte(segments.id, rows[EVALUATE_ALL_LIMIT]!.id),
+          ),
+        );
     return { results, truncated: rows.length > EVALUATE_ALL_LIMIT };
   },
 });

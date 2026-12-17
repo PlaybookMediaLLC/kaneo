@@ -6,7 +6,11 @@ export const meta = {
   audience: "signed-in",
   mailLinked: false,
   token: "none",
-  operations: ["getQuillsMyTickets", "createQuillsMyTicket"],
+  operations: [
+    "getQuillsMyTickets",
+    "getQuillsMyTicketForm",
+    "createQuillsMyTicket",
+  ],
   states: [
     "loading",
     "empty",

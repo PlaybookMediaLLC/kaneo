@@ -1,3 +1,4 @@
+import { evaluateDueSegments } from "./segment-refresh";
 import {
   and,
   asc,
@@ -641,6 +642,7 @@ const SWEEPS = [
   async (db: Database) => {
     await queueDueSendingDomainChecks(db);
   },
+  evaluateDueSegments,
 ];
 
 /**

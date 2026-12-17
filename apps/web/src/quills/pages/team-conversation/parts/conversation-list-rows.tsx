@@ -19,6 +19,7 @@ export interface ConversationListRowsProps {
   quiet: boolean;
   people: readonly Teammate[];
   activeId: string;
+  onSnooze?: (item: Conversation) => void;
   onOpen: (id: string) => void;
 }
 
@@ -36,6 +37,7 @@ export function ConversationListRows({
       onRetry={() => void list.refetch()}
     >
       <ConversationRows
+        onSnooze={props.onSnooze}
         workspaceId={props.workspaceId}
         context={props.context}
         items={items}

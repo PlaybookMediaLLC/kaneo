@@ -1,3 +1,4 @@
+import { usePinnedViews } from "./use-pinned-views";
 import { useLocation } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
@@ -24,7 +25,7 @@ import { TeamSidebar } from "./team-sidebar";
 
 export type TeamShellProps = Omit<
   TeamRailProps,
-  "counts" | "onNavigate" | "mode" | "section"
+  "inboxHome" | "counts" | "onNavigate" | "mode" | "section"
 > & {
   children: ReactNode;
 };
@@ -62,11 +63,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
           onFavorite: (title: string) => toggleFavorite(path, title),
         }
       : null;
-  // The 95% scale and the icon stroke in index.css match this attribute on html.
-  useLayoutEffect(() => {
-    document.documentElement.setAttribute("data-quills-shell", "");
-    return () => document.documentElement.removeAttribute("data-quills-shell");
-  }, []);
+  useShellStyle();
   // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
   const input = {
     param: { workspaceId: mode === "app" ? rail.workspaceId : "" },
@@ -78,10 +75,15 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     counts.error || !team.permissions.read || team.permissionsLoading
       ? undefined
       : counts.data;
+  const pins = usePinnedViews(
+    section === "conversations",
+    mode === "app" && settings.data?.modules?.supportInbox !== false,
+  );
   const nav = (onNavigate?: () => void) => (
     <>
       <TeamRail
         {...rail}
+        inboxHome={pins.home}
         mode={mode}
         section={section}
         counts={visibleCounts}
@@ -96,6 +98,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
         ) : (
           <TeamSidebar
             key={section}
+            pins={pins}
             workspaceId={rail.workspaceId}
             section={section}
             counts={visibleCounts}
@@ -152,4 +155,12 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
       </main>
     </div>
   );
+}
+
+function useShellStyle() {
+  // The 95% scale and the icon stroke in index.css match this attribute on html.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-quills-shell", "");
+    return () => document.documentElement.removeAttribute("data-quills-shell");
+  }, []);
 }

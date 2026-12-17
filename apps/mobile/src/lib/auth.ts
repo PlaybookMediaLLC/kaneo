@@ -35,6 +35,8 @@ export async function probe(serverUrl: string): Promise<InstanceConfig> {
   }
 }
 
+export class FactorRequired extends Error {}
+
 async function tokenFrom(response: Response): Promise<string> {
   const text = await response.text();
   let body: unknown = null;
@@ -49,6 +51,13 @@ async function tokenFrom(response: Response): Promise<string> {
       response.status,
       body,
     );
+  if (
+    body &&
+    typeof body === "object" &&
+    "twoFactorRedirect" in body &&
+    body.twoFactorRedirect === true
+  )
+    throw new FactorRequired();
   const header = response.headers.get("set-auth-token");
   const token = header ?? (body as { token?: string } | null)?.token;
   if (!token) throw new ApiError(i18n.t("mobile:errors.noSession"));
@@ -112,6 +121,21 @@ export async function signInWithOtp(
     email: email.trim(),
     otp: otp.trim(),
   });
+  await completeWithToken(serverUrl, await tokenFrom(response));
+}
+
+export async function verifyFactor(
+  serverUrl: string,
+  code: string,
+  backup: boolean,
+) {
+  const response = await postRaw(
+    serverUrl,
+    backup
+      ? "api/auth/two-factor/verify-backup-code"
+      : "api/auth/two-factor/verify-totp",
+    { code },
+  );
   await completeWithToken(serverUrl, await tokenFrom(response));
 }
 

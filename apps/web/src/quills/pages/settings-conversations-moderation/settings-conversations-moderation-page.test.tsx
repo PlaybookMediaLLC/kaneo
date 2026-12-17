@@ -92,6 +92,26 @@ describe("SettingsConversationsModerationPage", () => {
     },
   });
 
+  it("saves domain rules separately from the trusted senders", async () => {
+    ready();
+    api.reply(getSpamFilterConfigFixture.ok({ blockedDomains: ["bad.test"] }));
+    api.reply(getSpamFilterConfigFixture.ok({ blockedDomains: ["bad.test"] }));
+    const view = renderPage(SettingsConversationsModerationPage, meta);
+    fireEvent.change(await view.findByLabelText("Blocked email domains"), {
+      target: { value: "bad.test" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Save blocked domains" }));
+    await waitFor(() =>
+      expect(api.calls("updateQuillsSpamFilterConfig")).toHaveLength(1),
+    );
+    expect(await api.calls("updateQuillsSpamFilterConfig")[0]!.json()).toEqual({
+      blockedDomains: ["bad.test"],
+    });
+    expect(view.getByLabelText("Blocked email domains")).toHaveValue(
+      "bad.test",
+    );
+  });
+
   it("saves the trusted senders, one entry on each line", async () => {
     ready();
     api.reply({ trustedSenders: ["a.test", "b@c.test"], aiClassifier: false });

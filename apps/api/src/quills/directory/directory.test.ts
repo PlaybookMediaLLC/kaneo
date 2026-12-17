@@ -221,6 +221,19 @@ describe.skipIf(!url)("Albus directory", () => {
     ).toBe(200);
     const tooMany = await call("POST", `/segments/${segmentId}/evaluate`);
     expect(tooMany.status).toBe(409);
+    const manual = await inA(async (db) => {
+      const [row] = await db
+        .select()
+        .from(segments)
+        .where(eq(segments.id, segmentId as never))
+        .limit(1);
+      return row;
+    });
+    expect(manual).toMatchObject({
+      evaluationStatus: "too_large",
+      evaluationError: expect.stringMatching(/10000/),
+      nextEvaluationAt: expect.any(Date),
+    });
     const stored = await inA<number>(
       async (db) =>
         (
@@ -242,11 +255,34 @@ describe.skipIf(!url)("Albus directory", () => {
     // Evaluate-all skips the oversized segment and keeps its members.
     const big = await segment(env, env.a, "dynamic");
     await call("PUT", `/segments/${big}`, rules("ends_with", "@bulk.test"));
+    const existing = await customer(env, env.a);
+    await inA((db) =>
+      db
+        .insert(userSegments)
+        .values({ segmentId: big, principalId: existing, addedBy: "dynamic" }),
+    );
     const all = await call("POST", "/segments/evaluate");
     expect(all.status).toBe(200);
     expect(
       all.body.results.find((r: { segmentId: string }) => r.segmentId === big),
     ).toMatchObject({ skipped: true, members: 0 });
+    const kept = await inA(async (db) => {
+      const [row] = await db
+        .select({ status: segments.evaluationStatus })
+        .from(segments)
+        .where(eq(segments.id, big))
+        .limit(1);
+      const members = await db
+        .select({ id: userSegments.principalId })
+        .from(userSegments)
+        .where(eq(userSegments.segmentId, big))
+        .limit(2);
+      return { row, members };
+    });
+    expect(kept).toEqual({
+      row: { status: "too_large" },
+      members: [{ id: existing }],
+    });
     await inA(async (db) =>
       db
         .update(segments)

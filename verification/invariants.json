@@ -41,10 +41,12 @@
 				"GP-11-quills-feedback-support-links"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/verification/incident-regressions.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"
@@ -187,10 +189,12 @@
 				"GP-16-database-migrations-integrity"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/database/quills/integration.test.ts",
 				"apps/api/src/quills/framework/boundaries.test.ts"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/quills/test/query-performance.test.ts",
 				"scripts/guardrails/guardrails.test.mjs",
 				"scripts/verification/arch-and-impact.test.mjs"
@@ -269,8 +273,14 @@
 				"GP-07-search-notifications-realtime",
 				"GP-13-quills-portal-widget-public"
 			],
-			"positiveTests": ["tests/verification/adversarial-security.test.ts"],
+			"positiveTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts"
+			],
 			"negativeTests": [
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts",
 				"tests/verification/adversarial-security.test.ts",
 				"tests/verification/incident-regressions.test.ts"
 			],
@@ -400,6 +410,20 @@
 			],
 			"specifications": [],
 			"adrs": ["ADR-001", "ADR-003", "ADR-006"]
+		},
+		{
+			"id": "INV-20",
+			"title": "Inbox keyboard commands respect control focus",
+			"description": "Shortcuts must leave native control activation and text composition intact. The inbox help lists live commands for the current context.",
+			"severity": "medium",
+			"enforcementLayers": ["client"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"positiveTests": [
+				"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx"
+			],
+			"negativeTests": ["apps/web/src/lib/shortcuts/registry.test.ts"],
+			"specifications": [],
+			"adrs": ["ADR-001"]
 		}
 	]
 }

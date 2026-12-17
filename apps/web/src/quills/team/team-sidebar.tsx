@@ -1,3 +1,6 @@
+import type { usePinnedViews } from "./use-pinned-views";
+import { PinnedViews } from "./pinned-views";
+import { SavedMessages } from "./saved-messages";
 import { useState } from "react";
 import { SearchField } from "../ui/inbox/search-field";
 import { filterSettingsNav } from "./filter-settings-nav";
@@ -19,6 +22,7 @@ export interface TeamSidebarProps {
   workspaceId: string;
   /** The rail section whose views the sidebar lists. */
   section: ShellSection;
+  pins?: ReturnType<typeof usePinnedViews>;
   counts?: GetTeamCountsResponse;
   /** Workspace module flags; disabled (`false`) modules are hidden. */
   modules?: TeamModules;
@@ -35,6 +39,7 @@ export interface TeamSidebarProps {
 export function TeamSidebar({
   workspaceId,
   section,
+  pins,
   counts,
   modules,
   favorites = [],
@@ -94,6 +99,15 @@ export function TeamSidebar({
           onNavigate?.();
         }}
       />
+      {section === "conversations" && !searching && (
+        <>
+          <PinnedViews pins={pins} onNavigate={onNavigate} />
+          <SavedMessages
+            key={`${workspaceId}:${team.viewer.id}`}
+            onNavigate={onNavigate}
+          />
+        </>
+      )}
       {favorites.length && !searching ? (
         <SidebarNav
           label={t("team.favorites")}
@@ -102,17 +116,7 @@ export function TeamSidebar({
             {
               id: "favorites",
               labelKey: "team.favorites",
-              items: favorites.map((item) => ({
-                id: item.path,
-                label: item.label,
-                icon: Star,
-                // A starred address with a search matches only that search.
-                to: item.path.split("?")[0]!,
-                search: Object.fromEntries(
-                  new URLSearchParams(item.path.split("?")[1] ?? ""),
-                ),
-                exact: true,
-              })),
+              items: favoriteItems(favorites),
             },
           ]}
           onNavigate={onNavigate}
@@ -144,4 +148,18 @@ export function TeamSidebar({
       </SidebarNav>
     </div>
   );
+}
+
+function favoriteItems(favorites: readonly Favorite[]) {
+  return favorites.map((item) => ({
+    id: item.path,
+    label: item.label,
+    icon: Star,
+    // A starred address with a search matches only that search.
+    to: item.path.split("?")[0]!,
+    search: Object.fromEntries(
+      new URLSearchParams(item.path.split("?")[1] ?? ""),
+    ),
+    exact: true,
+  }));
 }

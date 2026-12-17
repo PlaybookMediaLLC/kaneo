@@ -1,3 +1,4 @@
+import { dropBlockedEmail } from "../support/email-domain-policy";
 import type {
   ConversationId,
   ConversationMessageId,
@@ -56,6 +57,12 @@ export interface CommitMailboxEmailInput {
   now?: Date;
 }
 
+type BlockedMailboxEmail = {
+  status: "blocked";
+  conversationId: null;
+  messageId: null;
+  createdConversation: false;
+};
 export interface MailboxIngestResult {
   status: "ingested" | "duplicate";
   conversationId: ConversationId;
@@ -336,7 +343,7 @@ async function persistAndFinalizeEmail(
 export async function commitMailboxRawEmail(
   db: Database,
   input: CommitMailboxEmailInput,
-): Promise<MailboxIngestResult> {
+): Promise<MailboxIngestResult | BlockedMailboxEmail> {
   const now = input.now ?? new Date();
   const { parsed } = input.prepared;
   const dup = await findExistingSyncedMessage(
@@ -354,6 +361,13 @@ export async function commitMailboxRawEmail(
     };
   }
   const ctx = classifyMessageContext(input);
+  if (!ctx.isSent && (await dropBlockedEmail(db, ctx.fromAddress, "mailbox")))
+    return {
+      status: "blocked",
+      conversationId: null,
+      messageId: null,
+      createdConversation: false,
+    };
   const { resolved, visitorPrincipalId, senderPrincipalId } =
     await resolveIngestParticipants(db, input, ctx);
   const { conversationId, createdConversation } =

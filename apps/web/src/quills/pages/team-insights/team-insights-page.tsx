@@ -1,23 +1,19 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useListSettings } from "../../hooks/team/use-list-settings";
+import { FeedbackInsights } from "./parts/feedback-insights";
+import { CsatInsights } from "./parts/csat-insights";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { calendarDate } from "../../core/calendar-date";
 import { useGetFeedbackInsights } from "../../hooks/team/use-get-feedback-insights";
 import { useTeamRuntime } from "../../team/runtime";
-import { teamHref } from "../../team/team-href";
 import { TeamStateView } from "../../team/team-state-view";
 import { ListHeader } from "../../ui/inbox/list-header";
-import { RequestRow } from "../../ui/inbox/request-row";
 import { PageFrame } from "../../ui/page-frame";
 import {
+  Button,
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
 } from "../../ui/upstream";
-import { EmptyState } from "../../ui/empty-state";
-import { InsightsArt } from "../../ui/illustrations/insights-art";
-import { MeterList } from "./parts/meter-list";
-import { WeeklyTrend } from "./parts/weekly-trend";
 
 export interface TeamInsightsPageProps {
   workspaceId: string;
@@ -27,18 +23,10 @@ export interface TeamInsightsPageProps {
 
 const DAY = 86_400_000;
 const ranges = [7, 30, 90, 180];
-const moods = {
-  positive: "insights.positive",
-  neutral: "insights.neutral",
-  negative: "insights.negative",
-} as const;
-const muted = "text-sm text-muted-foreground";
-
-/** Tags, sentiment and the weekly trend of the posts on the boards that the teammate can see. */
 export function TeamInsightsPage({ workspaceId }: TeamInsightsPageProps) {
-  const { t, i18n } = useTranslation("quills");
+  const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const navigate = useNavigate();
+
   const [days, setDays] = useState(30);
   // Whole UTC days up to today, as the API counts them.
   const from = new Date(Date.now() - (days - 1) * DAY)
@@ -49,9 +37,13 @@ export function TeamInsightsPage({ workspaceId }: TeamInsightsPageProps) {
     team.viewer,
   );
   const data = insights.data;
-  const post = (id: string) =>
-    teamHref(workspaceId, `/posts/${encodeURIComponent(id)}`);
-
+  const settings = useListSettings({ param: { workspaceId } }, team.viewer);
+  const allowed =
+    team.permissions.read &&
+    !team.permissionsLoading &&
+    settings.data?.modules.supportInbox;
+  const [support, setSupport] = useState(false);
+  const to = new Date(Date.parse(from) + days * DAY).toISOString();
   return (
     <PageFrame titleKey="insights.title" variant="app" landmark={false}>
       <ListHeader
@@ -71,76 +63,46 @@ export function TeamInsightsPage({ workspaceId }: TeamInsightsPageProps) {
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-6">
-        <TeamStateView
-          loading={insights.isLoading}
-          problem={insights.error ?? null}
-          onRetry={() => void insights.refetch()}
-        >
-          {/* Every tag, mood and top post comes from a post or vote that the weeks count. */}
-          {data && !data.weeks.some((week) => week.posts || week.votes) ? (
-            <EmptyState
-              art={<InsightsArt />}
-              title={t("empty.insights.title")}
-              description={t("empty.insights.body")}
-            />
-          ) : data ? (
-            <div className="max-w-4xl space-y-8">
-              <p className={muted}>
-                {t("insights.period", {
-                  from: calendarDate(data.from, i18n.language, true),
-                  to: calendarDate(data.to, i18n.language, true),
-                })}
-              </p>
-              <MeterList
-                titleKey="insights.topics"
-                emptyKey="insights.noTopics"
-                max={Math.max(0, ...data.tags.map((tag) => tag.count))}
-                items={data.tags.map((tag) => ({
-                  id: tag.id,
-                  label: tag.name,
-                  value: tag.count,
-                }))}
-              />
-              <MeterList
-                titleKey="insights.sentiment"
-                emptyKey="insights.noSentiment"
-                max={Object.values(data.sentiment).reduce((a, b) => a + b, 0)}
-                items={(Object.keys(moods) as (keyof typeof moods)[]).map(
-                  (mood) => ({
-                    id: mood,
-                    label: t(moods[mood]),
-                    value: data.sentiment[mood],
-                  }),
-                )}
-              />
-              <WeeklyTrend weeks={data.weeks} />
-              <section aria-labelledby="team-insights-top">
-                <h2 id="team-insights-top" className="text-base font-semibold">
-                  {t("insights.topPosts")}
-                </h2>
-                {data.topPosts.length ? (
-                  <ol className="-mx-3 mt-2 grid grid-cols-1 gap-0.5">
-                    {data.topPosts.map((item) => (
-                      <li key={item.id}>
-                        <RequestRow
-                          href={post(item.id)}
-                          onOpen={() => void navigate({ to: post(item.id) })}
-                          title={item.title}
-                          detail={t("insights.newVotes", {
-                            board: item.boardName,
-                            count: item.newVotes,
-                          })}
-                        />
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className={`mt-2 ${muted}`}>{t("insights.noTopPosts")}</p>
-                )}
-              </section>
-            </div>
-          ) : null}
-        </TeamStateView>
+        {allowed && (
+          <div
+            role="group"
+            aria-label={t("insights.csat.switch")}
+            className="mb-4 flex gap-1"
+          >
+            <Button
+              size="sm"
+              aria-pressed={!support}
+              variant={!support ? "secondary" : "ghost"}
+              onClick={() => setSupport(false)}
+            >
+              {t("insights.csat.feedback")}
+            </Button>
+            <Button
+              size="sm"
+              aria-pressed={support}
+              variant={support ? "secondary" : "ghost"}
+              onClick={() => setSupport(true)}
+            >
+              {t("insights.csat.support")}
+            </Button>
+          </div>
+        )}
+        {allowed && support ? (
+          <CsatInsights
+            key={workspaceId + from}
+            workspaceId={workspaceId}
+            from={from + "T00:00:00.000Z"}
+            to={to}
+          />
+        ) : (
+          <TeamStateView
+            loading={insights.isLoading}
+            problem={insights.error ?? null}
+            onRetry={() => void insights.refetch()}
+          >
+            {data && <FeedbackInsights workspaceId={workspaceId} data={data} />}
+          </TeamStateView>
+        )}
       </div>
     </PageFrame>
   );

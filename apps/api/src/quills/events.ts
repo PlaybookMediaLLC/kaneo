@@ -406,6 +406,7 @@ export const changeSchema = z.object({
     "integration.status_sync_disabled",
     "integration.status_mappings_updated",
     "conversation.email_received",
+    "conversation.auto_ack_sent",
     // RFC 0001 (#131), by lane: C1, G1, G2, X1, B1, M1. Lane G1 also uses "user.identified" (above).
     "assistant_connector.created",
     "assistant_connector.updated",

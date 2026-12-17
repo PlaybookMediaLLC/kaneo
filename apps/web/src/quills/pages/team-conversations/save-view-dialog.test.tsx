@@ -58,6 +58,7 @@ describe("SaveViewDialog", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith("view_test_5"));
     expect(await api.calls("createQuillsConversationView")[0]!.json()).toEqual({
       name: "My snoozed",
+      isShared: true,
       filters: {
         rules: [
           { field: "assignee", value: "me" },

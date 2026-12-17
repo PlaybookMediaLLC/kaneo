@@ -48,6 +48,12 @@ const allowedImport = (file: string, specifier: string) => {
     /^(ai|@ai-sdk\/openai-compatible)$/.test(specifier)
   )
     return true;
+  // Only the transcript route may call its local renderer, whose imports are pinned below.
+  if (
+    file === "support/conversations.ts" &&
+    specifier === "./conversation-transcript-pdf"
+  )
+    return true;
   // The PDF parser reads bytes it is given and does no IO; only the PDF helper imports it.
   if (file === "assistant/pdf-text.ts" && specifier === "unpdf") return true;
   // "./directory/index" and "./directory" name the same module.
@@ -166,6 +172,24 @@ describe("Albus module boundaries", () => {
         .map((file) => file.path)
         .filter((path) => !path.startsWith("assistant/ai/")),
     ).toEqual([]);
+  });
+
+  it("keeps PDF rendering local to the bundled font and supplied transcript", () => {
+    const renderer = feature.find(
+      (file) => file.path === "support/conversation-transcript-pdf.ts",
+    )!;
+    const imported = [
+      ...renderer.source.matchAll(
+        /from "([^"]+)"|import\("([^"]+)"\)|import\.meta\s*\.resolve\(\s*"([^"]+)"/g,
+      ),
+    ].map((match) => match[1] ?? match[2] ?? match[3]);
+    expect(imported.sort()).toEqual([
+      "@fontsource/unifont/files/unifont-latin-400-normal.woff",
+      "hono/http-exception",
+      "node:url",
+      "pdfkit",
+    ]);
+    expect(renderer.source).not.toMatch(/\b(fetch|require|eval)\s*\(/);
   });
 
   it("declares every route through defineQuillsRoute", () => {

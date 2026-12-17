@@ -1,4 +1,6 @@
+import { proactiveWrites } from "./proactive.js";
 import type {
+  WidgetWrite,
   OpenOptions,
   WidgetUser,
   EventName,
@@ -52,6 +54,7 @@ export type IdentifyResult = {
 type Theme = WidgetState["theme"];
 
 type Command =
+  | "write"
   | "init"
   | "identify"
   | "logout"
@@ -70,8 +73,10 @@ type Command =
   | "setTheme"
   | "setLocale";
 
+// Only the browser queue already requires both globals at module load.
 const hasDom = () =>
-  typeof window !== "undefined" && typeof document !== "undefined";
+  process.env.QUILLS_BROWSER_IIFE === "true" ||
+  (typeof window !== "undefined" && typeof document !== "undefined");
 
 export interface SDK {
   dispatch(command: Command, arg1?: unknown, arg2?: unknown): unknown;
@@ -87,6 +92,7 @@ export function createSDK(): SDK {
   // work (config fetch, reveal fallback, idle preload) stays valid across
   // non-destructive config updates like setLocale() or showLauncher().
   let initGeneration = 0;
+  const writes = proactiveWrites();
   let launcher: LauncherHandle | null = null;
   let panel: PanelHandle | null = null;
   let bridge: Bridge | null = null;
@@ -110,6 +116,7 @@ export function createSDK(): SDK {
     bound = null;
   }
   function settlePending(error: string): void {
+    writes.cancel();
     for (const settle of [sentResult, queuedResult])
       settle?.({ success: false, user: null, error });
     sentResult = queuedResult = null;
@@ -223,6 +230,7 @@ export function createSDK(): SDK {
 
   const send = (
     name:
+      | "write"
       | "init"
       | "identify"
       | "logout"
@@ -344,6 +352,15 @@ export function createSDK(): SDK {
         panel?.setExpanded(
           (msg as Extract<OutboundMessage, { type: "quackback:expand" }>)
             .expanded,
+        );
+        break;
+      case "write-result":
+        writes.receive(
+          msg as Extract<OutboundMessage, { type: "quackback:write-result" }>,
+          currentUser?.id,
+          baseFor(),
+          panelOpen ? null : launcher,
+          (conversationId) => dispatch("open", { conversationId }),
         );
         break;
       case "identify-result": {
@@ -544,6 +561,8 @@ export function createSDK(): SDK {
   }
 
   function sendIdentity(data: unknown): Promise<IdentifyResult> {
+    writes.cancel();
+    launcher?.announce(null);
     currentUser = null;
     // Only the latest queued identity is sent; an older queued one settles as superseded.
     queuedResult?.({ success: false, user: null, error: "Superseded" });
@@ -776,7 +795,6 @@ export function createSDK(): SDK {
 
   function dispatch(cmd: Command, a?: unknown, b?: unknown): unknown {
     if (
-      process.env.QUILLS_BROWSER_IIFE !== "true" &&
       !hasDom() &&
       cmd !== "on" &&
       cmd !== "off" &&
@@ -784,6 +802,7 @@ export function createSDK(): SDK {
       cmd !== "setPageContext" &&
       cmd !== "setNavigateHandler"
     ) {
+      if (cmd === "write") return Promise.resolve({ success: false });
       if (cmd === "identify")
         return Promise.resolve({ success: false, user: null, error: "SSR" });
       if (
@@ -862,6 +881,19 @@ export function createSDK(): SDK {
         }
         return;
       }
+      case "write":
+        if (
+          !ready ||
+          !currentUser ||
+          !bridge ||
+          identifying ||
+          loggingOut ||
+          pendingIdentifyPresent
+        )
+          return Promise.resolve({ success: false });
+        return writes.start(a as WidgetWrite, currentUser.id, (payload) =>
+          send("write", payload),
+        );
       case "identify":
         return sendIdentity(identitySchema.parse(a ?? { anonymous: true }));
       case "logout": {

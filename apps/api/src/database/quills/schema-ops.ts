@@ -9,6 +9,31 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "segments_next_evaluation_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS segments_next_evaluation_idx ON quills.segments (next_evaluation_at, workspace_id, id) WHERE type = 'dynamic' AND deleted_at IS NULL AND next_evaluation_at IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_submitted_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_submitted_idx ON quills.conversations (workspace_id, csat_submitted_at, id) WHERE csat_rating IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_agent_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_agent_idx ON quills.conversations (workspace_id, csat_agent_principal_id) WHERE csat_agent_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_team_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_team_idx ON quills.conversations (workspace_id, csat_team_id) WHERE csat_team_id IS NOT NULL",
+  },
+  {
+    name: "email_log_auto_ack_address_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_auto_ack_address_idx ON quills.email_log (workspace_id, address, created_at) WHERE email_type = 'ConversationAutoAckEmail' AND status = 'sent'",
+  },
+  {
     name: "audit_log_post_status_changed_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS audit_log_post_status_changed_idx ON quills.audit_log (workspace_id, occurred_at, target_id) WHERE event_type = 'post.status_changed' AND target_type = 'post'",

@@ -38,3 +38,18 @@ export const attributeQuillsBreakdown = fixture({
     },
   }),
 });
+
+const reportWindow = () => ({
+  query: {
+    from: new Date(Date.now() - 86400000).toISOString(),
+    to: new Date(Date.now() + 86400000).toISOString(),
+  },
+});
+export const getQuillsCsatReport = fixture({
+  seed: async () => ({}),
+  valid: reportWindow,
+});
+export const listQuillsCsatResponses = fixture({
+  seed: async () => ({}),
+  valid: reportWindow,
+});

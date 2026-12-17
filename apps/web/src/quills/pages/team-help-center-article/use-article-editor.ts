@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   useCallback,
   useEffect,
@@ -98,27 +98,44 @@ function resolvePublicArticleUrl(input: {
   });
 }
 
+function useDraftTitle(isNew: boolean) {
+  const { viewer, workspaceId } = useTeamRuntime();
+  return useLocation({
+    select: ({ state }) =>
+      isNew &&
+      "hcDraftWorkspace" in state &&
+      state.hcDraftWorkspace === workspaceId &&
+      "hcDraftViewer" in state &&
+      state.hcDraftViewer === viewer.id &&
+      "hcDraftTitle" in state &&
+      typeof state.hcDraftTitle === "string"
+        ? state.hcDraftTitle
+        : "",
+  });
+}
+
 function useArticleDraftSync(
   scopeKey: string,
   current: GetHelpCenterArticleResponse | null,
-  initialCategoryId: string,
+  { initialCategoryId, isNew }: ReturnType<typeof parseArticleSearch>,
 ) {
+  const initialTitle = useDraftTitle(isNew);
   const [draft, setDraft] = useState<ArticleDraft>(() =>
-    draftFromArticle(current, initialCategoryId),
+    draftFromArticle(current, initialCategoryId, initialTitle),
   );
   const [loadedAt, setLoadedAt] = useState<string | null>(
     current?.updatedAt ?? null,
   );
   const [dirty, setDirty] = useState(false);
-  const latest = useRef({ current, initialCategoryId });
+  const latest = useRef({ current, initialCategoryId, initialTitle });
   useLayoutEffect(() => {
-    latest.current = { current, initialCategoryId };
+    latest.current = { current, initialCategoryId, initialTitle };
   });
 
   useEffect(() => {
     void scopeKey;
     const { current: next, initialCategoryId: catId } = latest.current;
-    setDraft(draftFromArticle(next, catId));
+    setDraft(draftFromArticle(next, catId, latest.current.initialTitle));
     setLoadedAt(next?.updatedAt ?? null);
     setDirty(false);
   }, [scopeKey]);
@@ -127,15 +144,15 @@ function useArticleDraftSync(
     if (dirty) return;
     if (!current) {
       if (loadedAt !== null) {
-        setDraft(draftFromArticle(null, initialCategoryId));
+        setDraft(draftFromArticle(null, initialCategoryId, initialTitle));
         setLoadedAt(null);
       }
       return;
     }
     if (loadedAt === current.updatedAt && draft.title === current.title) return;
-    setDraft(draftFromArticle(current, initialCategoryId));
+    setDraft(draftFromArticle(current, initialCategoryId, initialTitle));
     setLoadedAt(current.updatedAt);
-  }, [current, dirty, loadedAt, draft.title, initialCategoryId]);
+  }, [current, dirty, loadedAt, draft.title, initialCategoryId, initialTitle]);
 
   const reloadRemote = () => {
     if (!current) return;
@@ -213,10 +230,11 @@ function useArticleEditorState(
   const current =
     queries.articleQuery.data ??
     matchCreatedArticle(created, workspaceId, parsed.articleId);
-  const scopeKey = `${workspaceId}:${parsed.articleId}`;
+  const { viewer } = useTeamRuntime();
+  const scopeKey = `${workspaceId}:${viewer.id}:${parsed.articleId}`;
   const [tab, setTab] = useState<"content" | "translations">(parsed.initialTab);
   const [focusLocale, setFocusLocale] = useState(parsed.initialLocale);
-  const sync = useArticleDraftSync(scopeKey, current, parsed.initialCategoryId);
+  const sync = useArticleDraftSync(scopeKey, current, parsed);
   const back = () =>
     void navigate({ to: teamHref(workspaceId, "/help-center") });
   const onSynced = (saved: GetHelpCenterArticleResponse, wasNew: boolean) => {

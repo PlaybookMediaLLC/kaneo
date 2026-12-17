@@ -1,3 +1,6 @@
+import { useGetPublicHelpCenterScript } from "../../hooks/help-center/use-get-public-help-center-script";
+import { scriptRequest } from "../../portal/help-center-script-document";
+import { HelpCenterScript } from "../../portal/help-center-script";
 import { useTranslation } from "react-i18next";
 import { portalHref } from "../../core/portal-href";
 import { useGetPublicHelpCenterCategory } from "../../hooks/help-center/use-get-public-help-center-category";
@@ -49,6 +52,10 @@ export function HelpCenterCategoryPage(props: HelpCenterCategoryPageProps) {
       param: { workspace, categorySlug },
       query: { locale },
     },
+    viewer,
+  );
+  const script = useGetPublicHelpCenterScript(
+    scriptRequest(workspace, viewer, category.isSuccess),
     viewer,
   );
   const gated = (meta.audience as string) !== "public";
@@ -139,6 +146,12 @@ export function HelpCenterCategoryPage(props: HelpCenterCategoryPageProps) {
               void category.refetch();
             }}
           >
+            {data && (
+              <HelpCenterScript
+                result={script}
+                workspaceId={props.workspaceId}
+              />
+            )}
             {data ? (
               <div className="space-y-10">
                 <section aria-labelledby="collection-articles">

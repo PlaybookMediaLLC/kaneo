@@ -1,3 +1,4 @@
+import { postWrite } from "./proactive.js";
 import { removeAvatar, squareAvatar, uploadAvatar } from "./avatar.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WidgetView } from "../ui/WidgetView.js";
@@ -247,6 +248,11 @@ export function WidgetHost({
         .finally(() =>
           bridge.current?.post({ type: "quackback:logout-complete" }),
         );
+    }
+    if (message.type === "write") {
+      void postWrite(api, message).then((receipt) =>
+        bridge.current?.post(receipt),
+      );
     }
     if (message.type === "identify") {
       if (message.identity === null) scrubIframeState(false);

@@ -30,8 +30,15 @@ export function ensureStyles(side: "left" | "right"): void {
   if (!existing) document.head.appendChild(el);
 }
 
-export const svgIcon = (size: number, d: string) =>
-  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor"><path d="${d}"/></svg>`;
+// The host only needs two icons. A single stroke describes their outlines
+// without bundling the full filled paths used inside the iframe.
+export function svgIcon(size: number, icon: "chat" | "close") {
+  const path =
+    icon === "chat"
+      ? "M45 176a96 96 0 1 1 35 35L32 224Z"
+      : "M56 56l144 144m0-144L56 200";
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
 
 export function removeStyles(): void {
   document.getElementById(STYLE_ID)?.remove();

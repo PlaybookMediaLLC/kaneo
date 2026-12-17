@@ -1,4 +1,5 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { assertQuillsItemShare } from "../framework/item-share-access";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
@@ -42,4 +43,37 @@ export function assertTeamVisible(
   if (!allowedTeamIds) return;
   if (resourceTeamId && allowedTeamIds.includes(resourceTeamId)) return;
   throw new HTTPException(404, { message: `${kind} not found` });
+}
+
+export async function assertConversationAccess(input: {
+  db: Database;
+  workspaceId: string;
+  actor: QuillsActor;
+  actions: ReadonlySet<string>;
+  conversationId: TypeId<"conversation">;
+  assignedTeamId: TypeId<"team"> | null;
+  mentionCount?: number;
+  isLimitedCollaborator?: boolean;
+}) {
+  if (input.isLimitedCollaborator) {
+    await assertQuillsItemShare(
+      input.db,
+      input.actor.userId,
+      "conversation",
+      input.conversationId,
+    );
+    if (input.mentionCount) {
+      throw new HTTPException(403, {
+        message: "Limited collaborators cannot mention workspace teammates",
+      });
+    }
+    return;
+  }
+  const allowedTeams = await resolveAllowedTeamIds(
+    input.db,
+    input.workspaceId,
+    input.actor,
+    input.actions,
+  );
+  assertTeamVisible(allowedTeams, input.assignedTeamId, "Conversation");
 }

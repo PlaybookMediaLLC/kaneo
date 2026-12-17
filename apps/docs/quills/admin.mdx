@@ -51,6 +51,24 @@ Use `GET /quills/{workspaceId}/portal/invites` to view invitations. For a pendin
 An accepted invitation cannot be canceled through this endpoint. To remove that customer's access,
 block the customer. Treat invitation links as private and never paste them into public logs or tickets.
 
+## Acknowledge a new support email
+
+In conversation settings, open **Email** and find **Email acknowledgements**.
+Enable **Confirm new email conversations**, write the message and review the
+preview before selecting **Save acknowledgement**. Choose **Insert variable**
+to add a supported value. Leave the subject empty to reply to the original
+subject. You can also save with Control+Enter or Command+Enter.
+
+The acknowledgement applies to the first customer email in a conversation.
+It skips automated mail, blocked addresses, spam and conversations a teammate
+has already answered. Choose a delay of up to ten minutes and a cooldown of
+1–168 hours per address. The default cooldown is 24 hours. To limit replies to
+messages received outside office hours, configure office hours in General first.
+
+A confirmed send adds an internal notice to the conversation. Turn off
+**Confirm new email conversations** and save to stop future acknowledgements,
+including queued replies that the worker has yet to check.
+
 ## Ask customers a survey
 
 Open **Feedback › Surveys** in the workspace to create and run in-app surveys. You need
@@ -75,6 +93,24 @@ A customer can also add a comment of up to 2,000 characters. The results page sh
 To show a survey only to some customers, send `targetSegmentIds` with
 `POST /quills/{workspaceId}/surveys` or `PATCH /quills/{workspaceId}/surveys/{surveyId}`. Only
 members of those segments then see the survey.
+
+## Keep dynamic segments up to date
+
+When choosing a segment in a board’s visibility settings, check the member count,
+the last full refresh and any warning. People who manage settings can change
+the interval there. New and edited segments with a schedule run on the next
+worker pass. The default is hourly. You can also choose 15 minutes, 6 hours,
+24 hours or **Off**.
+
+The worker rechecks a customer when their identity, profile or company changes.
+Time-based and post-count rules depend on a full refresh. A company change that
+affects more than 500 people, or a profile update affecting more than 100 segments,
+can also require a full refresh. With **Off**, use
+`POST /quills/{workspaceId}/segments/{segmentId}/evaluate` for those updates.
+
+If the rules are invalid or match more than 10,000 people, the previous membership
+stays in place. Correct the conditions or narrow the audience, then run a manual
+refresh or wait for the worker. Manually assigned memberships are preserved.
 
 ## Branding, white-label & custom sending domains
 
@@ -108,6 +144,25 @@ It counts only the boards that you can see. Sentiment counts only the posts that
 
 The API is `GET /quills/{workspaceId}/feedback/insights`. `from` and `to` are UTC days, at most
 180 days apart. The default is the last 30 days.
+
+## Read customer ratings
+
+Open **Insights** and select **Support**. Choose a date range to see customer
+satisfaction, the distribution of scores and weekly results in UTC. Ratings of
+4 or 5 are positive. Ratings of 1 or 2 are negative. Group the results by team,
+teammate, channel or tag, then select a group to see its responses. Choose
+**With comments** to read written feedback. Use **J** and **K** to move between
+responses and **Open conversation** for the original thread.
+
+The response rate counts email requests sent during the date range, including
+responses received later. Ratings appear under the assignment at the first
+rating. Historical ratings imported at upgrade use the assignment at upgrade.
+Unanswered requests use the current assignment. Use **Unassigned** to include
+ratings without a team or teammate.
+
+You only see conversations you can access. People who manage settings can
+enable or disable rating requests when an email conversation closes. This
+keeps the existing sampling, delay and cooldown settings.
 
 ## Review the feedback autopilot
 

@@ -1,5 +1,7 @@
+import { passkeyClient } from "@better-auth/passkey/client";
 import { apiKeyClient } from "@better-auth/api-key/client";
 import {
+  twoFactorClient,
   adminClient,
   anonymousClient,
   deviceAuthorizationClient,
@@ -12,6 +14,7 @@ import {
 } from "better-auth/client/plugins";
 import type { AccessControl } from "better-auth/plugins/access";
 import { createAuthClient } from "better-auth/react";
+import { fetchWithSessionRotation } from "./auth-session-rotation";
 import { ac, admin, member, owner, viewer } from "./permissions";
 import { refreshWorkspacesOnInvitationAccept } from "./refresh-workspaces-on-invitation-accept";
 
@@ -27,8 +30,11 @@ const getBaseURL = () => {
 
 export const authClient = createAuthClient({
   baseURL: getBaseURL(),
+  fetchOptions: { customFetchImpl: fetchWithSessionRotation },
   basePath: "/api/auth",
   plugins: [
+    passkeyClient(),
+    twoFactorClient(),
     anonymousClient(),
     lastLoginMethodClient(),
     magicLinkClient(),

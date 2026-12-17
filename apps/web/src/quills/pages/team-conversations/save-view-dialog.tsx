@@ -28,13 +28,17 @@ export function SaveViewDialog(props: SaveViewDialogProps) {
       <DialogPopup className="gap-4 p-6">
         <DialogTitle>{t("team-conversations.saveView.title")}</DialogTitle>
         <SaveViewForm
-          onSubmit={async ({ name }): Promise<PortalProblem | void> => {
+          onSubmit={async ({
+            name,
+            isShared,
+          }): Promise<PortalProblem | void> => {
             if (!rules) return;
             try {
               const view = await create.mutateAsync({
                 param: { workspaceId: props.workspaceId },
                 json: {
                   name,
+                  isShared,
                   filters: { rules },
                   sort: props.context.view === "queue" ? "waiting" : "recent",
                 },

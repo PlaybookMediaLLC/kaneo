@@ -1,5 +1,7 @@
 import { ThreadViewersAvatars } from "../ui/inbox/thread-viewers-avatars";
 import { ScheduledSendFooter } from "../ui/inbox/scheduled-send-footer";
+import { SnoozePicker } from "../ui/inbox/snooze-picker";
+import { SnoozeLabel } from "../ui/inbox/snooze-label";
 import { ScheduleSendMenu } from "../ui/inbox/schedule-send-menu";
 import { ReplyGuardrailBanner } from "../ui/inbox/reply-guardrail-banner";
 import { AttachmentPicker } from "../ui/attachment-picker";
@@ -52,6 +54,7 @@ import { PortalNavigation } from "../ui/portal-navigation";
 import { PortalShell } from "../ui/portal-shell";
 import { ResultCard } from "../ui/result-card";
 import { WidgetLinkPrompt } from "../ui/widget-link/widget-link-prompt";
+import { ActionProblem } from "../ui/inbox/action-problem";
 import { StateView } from "../ui/state-view";
 import { EmptyState } from "../ui/empty-state";
 import { HeroOrbit } from "../ui/illustrations/hero-orbit";
@@ -101,6 +104,8 @@ import { SystemEvent } from "../ui/inbox/system-event";
 import { CopyField } from "../ui/copy-field";
 import { SettingSwitchRow } from "../ui/setting-switch-row";
 import { NameDialog } from "../ui/name-dialog";
+import { IntakeField } from "../ui/intake-field";
+import { IntakeFields } from "../ui/intake-fields";
 import { SettingSelect } from "../ui/setting-select";
 import { TagList } from "../ui/tag-list";
 import {
@@ -156,6 +161,8 @@ export function KitGallery() {
   const [outcome, setOutcome] = useState<keyof typeof outcomes>("success");
   const [text, setText] = useState("");
   const [listWidth, setListWidth] = useState(360);
+  const [snoozing, setSnoozing] = useState(false);
+  const [wakeTime, setWakeTime] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [mode, setMode] = useState("reply");
   const [naming, setNaming] = useState(false);
@@ -237,6 +244,9 @@ export function KitGallery() {
         <div className="grid gap-8">
           <section className="grid gap-4" aria-labelledby="gallery-states">
             <h2 id="gallery-states">{t("core.gallery.states")}</h2>
+            <ActionProblem
+              problem={outcome === "failed" ? { kind: "failed" } : null}
+            />
             <StateView loading>{null}</StateView>
             <StateView empty>{null}</StateView>
             <EmptyState
@@ -354,6 +364,30 @@ export function KitGallery() {
             </SettingsCard>
             <CopyField label={demo} value="workspace_gallery_1" />
             <CopyField label={demo} value="wsec_gallery_secret_value" masked />
+            <IntakeField
+              field={{
+                key: "contact",
+                type: "text",
+                label: t("ticketForms.short"),
+                required: true,
+                options: [],
+              }}
+              raw={text}
+              change={(_key, value) => setText(String(value))}
+            />
+            <IntakeFields
+              fields={[
+                {
+                  key: "consent",
+                  type: "checkbox",
+                  label: t("ticketForms.checkbox"),
+                  required: false,
+                  options: [],
+                },
+              ]}
+              values={new Map([["consent", enabled]])}
+              change={(_key, value) => setEnabled(Boolean(value))}
+            />
             <SettingSelect
               label={demo}
               value={mode === "note" ? "note" : "reply"}
@@ -823,6 +857,17 @@ export function KitGallery() {
               onDismiss={() => setEmpty(true)}
             />
             {/* RFC 0004 revision 2: the inbox, request and thread parts. */}
+            <Button onClick={() => setSnoozing(true)}>
+              {t("team-conversations.snooze")}
+            </Button>
+            <SnoozeLabel until={wakeTime} />
+            {snoozing && (
+              <SnoozePicker
+                disabled={pending}
+                onClose={() => setSnoozing(false)}
+                onSelect={setWakeTime}
+              />
+            )}
             <ListHeader
               title={t("inbox.title")}
               headingLevel={2}

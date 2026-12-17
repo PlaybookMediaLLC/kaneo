@@ -422,6 +422,22 @@
 			"systemicPrevention": "Use the shared widget session check from INC-020 even if the header cannot yield a token. Count all scoped searches before and after the malformed and rejected requests to detect unexpected writes."
 		},
 		{
+			"id": "INC-027",
+			"title": "A retained original email could still be signed after message redaction",
+			"discoveredIn": "m9-233",
+			"severity": "high",
+			"rootCause": "The raw route trusted file cleanup without checking message redaction. Generic and inline downloads also accepted raw archives.",
+			"fixFiles": [
+				"apps/api/src/quills/mailboxes/raw-message-routes.ts",
+				"apps/api/src/quills/files/files.ts",
+				"apps/api/src/quills/support/message-email-media.ts"
+			],
+			"regressionTests": ["apps/api/src/quills/support/conversations.test.ts"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-01", "INV-02"],
+			"systemicPrevention": "Restrict original message downloads to the scoped raw route and verify parent state before signing, including when storage cleanup lags."
+		},
+		{
 			"id": "INC-025",
 			"title": "Teammate Overview linked restricted boards to a customer-only view",
 			"discoveredIn": "albus-overview-2026-12",
@@ -438,6 +454,43 @@
 			],
 			"invariants": ["INV-01", "INV-02", "INV-14"],
 			"systemicPrevention": "Open the scoped teammate list from each card. Offer an independent portal link only when the portal lists that board for the current viewer. Refresh that list on segment changes."
+		},
+		{
+			"id": "INC-026",
+			"title": "Read-only private shares could change conversation state",
+			"discoveredIn": "M9-09 timed snooze",
+			"severity": "high",
+			"rootCause": "The single-thread state handler locked a visible conversation without requiring write access to the private share.",
+			"fixFiles": [
+				"apps/api/src/quills/support/conversation-state.ts",
+				"apps/api/src/quills/support/conversation-model.ts",
+				"apps/api/src/quills/support/visibility.ts"
+			],
+			"regressionTests": ["apps/api/src/quills/support/conversations.test.ts"],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links"
+			],
+			"invariants": ["INV-01", "INV-02", "INV-10"],
+			"systemicPrevention": "Require a writable private share in the common locked state path and verify reads remain available while denied writes have no effects."
+		},
+		{
+			"id": "INC-028",
+			"title": "Inbox preview consumed Space on native form controls",
+			"discoveredIn": "M9-44 inbox keyboard shortcuts",
+			"severity": "medium",
+			"rootCause": "The registry excluded native checkbox, radio and button inputs from both text editing and activation controls.",
+			"fixFiles": [
+				"apps/web/src/lib/shortcuts/registry.ts",
+				"apps/web/src/quills/ui/inbox/use-key-shortcuts.ts"
+			],
+			"regressionTests": [
+				"apps/web/src/lib/shortcuts/registry.test.ts",
+				"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx"
+			],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-20"],
+			"systemicPrevention": "Keep native controls in charge of activation and list only enabled contextual commands in the shortcut registry."
 		}
 	]
 }

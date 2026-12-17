@@ -676,6 +676,10 @@ export async function recordCsat(
       .update(conversations)
       .set({
         csatRating: effectiveRating,
+        ...(firstRating && {
+          csatAgentPrincipalId: conversation.assignedAgentPrincipalId,
+          csatTeamId: conversation.assignedTeamId,
+        }),
         csatSubmittedAt: conversation.csatSubmittedAt ?? now,
         ...(firstComment && { csatComment: text }),
         updatedAt: now,

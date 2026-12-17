@@ -24,7 +24,9 @@ describe("HelpCenterArticlePage", () => {
     },
     ready: {
       prepare: () => {
-        mockApi().reply(getPublicHelpCenterArticleFixture.ok());
+        const api = mockApi();
+        api.reply(getPublicHelpCenterArticleFixture.ok());
+        api.reply({});
         return options;
       },
       assert: async (view) => {
@@ -40,6 +42,7 @@ describe("HelpCenterArticlePage", () => {
       prepare: () => {
         const api = mockApi();
         api.reply(getPublicHelpCenterArticleFixture.ok());
+        api.reply({});
         api.reply(recordPublicArticleFeedbackFixture.ok({ helpful: true }));
         // The vote refetches the article.
         api.reply(getPublicHelpCenterArticleFixture.ok());
@@ -53,6 +56,18 @@ describe("HelpCenterArticlePage", () => {
     },
   });
   describe("behavior", () => {
+    it("tracks one canonical article path without the browser query or fragment", async () => {
+      const api = mockApi();
+      api.reply(getPublicHelpCenterArticleFixture.ok());
+      api.reply({});
+      const view = renderPage(HelpCenterArticlePage, meta, options);
+      await view.findByText("Example author");
+      expect(api.calls("createQuillsTrack")).toHaveLength(1);
+      expect(await api.calls("createQuillsTrack")[0]!.json()).toEqual({
+        surface: "portal",
+        url: window.location.origin + "/hc/en/articles/1-getting-started",
+      });
+    });
     it("does not distinguish inaccessible and deleted articles", async () => {
       const api = mockApi();
       api.reply({ message: "Article not found" }, 404);
@@ -63,6 +78,7 @@ describe("HelpCenterArticlePage", () => {
         /could not be found/i,
       );
       expect(api.calls("getQuillsPublicHelpCenterArticle")).toHaveLength(1);
+      expect(api.calls("createQuillsTrack")).toHaveLength(0);
     });
   });
 });

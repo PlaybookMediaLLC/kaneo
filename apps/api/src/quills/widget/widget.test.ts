@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -18,6 +19,7 @@ import {
   startContract,
   stopContract,
 } from "../framework/contract";
+import { signedWrite, writeVisitor } from "./support/write.fixture";
 import { resolveLocale } from "./config";
 import { enableWidget, pairingCode, signIdentity } from "./seed.fixture";
 
@@ -498,5 +500,61 @@ describe.skipIf(!url)("Albus widget identity", () => {
     expect(httpsAvatar.body.user.avatarUrl).toBe(
       "https://cdn.example.test/avatar.png",
     );
+  });
+  it("delivers a write once, keeps attribution on follow-ups, and limits the visitor", async () => {
+    const ids = await writeVisitor(contractEnv());
+    const input = signedWrite(ids);
+    // Load the real signer like the browser adapter in host.test.ts, outside the API compilation root.
+    const signer = fileURLToPath(
+      new URL(
+        "../../../../../packages/widget/src/server/index.ts",
+        import.meta.url,
+      ),
+    );
+    const { signQuillsWrite } = await import(/* @vite-ignore */ signer);
+    input.body.signature = await signQuillsWrite(
+      {
+        workspaceId: ids.claims.workspaceId,
+        visitorSub: ids.claims.visitorSub,
+        teammateId: ids.claims.teammateId,
+        body: ids.body,
+      },
+      ids.secret,
+    );
+    const post = (options: typeof input) =>
+      call("POST", "/widget/write", options);
+    expect(
+      (await post({ ...input, body: { ...input.body, signature: "bad" } }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await post({ ...input, body: { ...input.body, body: "Forged" } }))
+        .status,
+    ).toBe(403);
+    const outcomes = await Promise.all([post(input), post(input)]);
+    expect(outcomes.map((r) => r.status).sort()).toEqual([200, 409]);
+    const first = outcomes.find((r) => r.status === 200)!.body;
+    expect(first.created).toBe(true);
+    const next = () => post(signedWrite(ids, { jti: crypto.randomUUID() }));
+    const second = await next();
+    expect(second.body).toMatchObject({
+      conversationId: first.conversationId,
+      created: false,
+    });
+    const result = await call(
+      "GET",
+      "/widget/conversations/" + first.conversationId,
+      { bearer: ids.visitor.token },
+    );
+    expect(result.body.messages).toHaveLength(2);
+    expect(result.body.messages[0]).toMatchObject({
+      id: first.messageId,
+      content: ids.body,
+      senderType: "agent",
+      fromVisitor: false,
+      author: { name: first.name },
+    });
+    const rest = await Promise.all([next(), next(), next(), next()]);
+    expect(rest.map((r) => r.status).sort()).toEqual([200, 200, 200, 429]);
   });
 });

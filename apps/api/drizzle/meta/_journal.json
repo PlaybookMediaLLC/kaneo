@@ -603,6 +603,20 @@
       "when": 1797268987277,
       "tag": "0085_billing_ai_reply_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797529655609,
+      "tag": "0086_account_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797530343225,
+      "tag": "0087_account_passkeys",
+      "breakpoints": true
     }
   ]
 }

@@ -69,6 +69,7 @@ export async function loadMessageEmailMedia(
           .from(files)
           .where(
             and(
+              eq(files.kind, "attachment"),
               inArray(files.id, inlineIds),
               inArray(files.messageId, messageIds),
               isNull(files.deletedAt),

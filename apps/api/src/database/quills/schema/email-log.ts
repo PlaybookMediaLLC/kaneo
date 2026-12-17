@@ -31,6 +31,11 @@ export const emailLog = quillsSchema
     (t) => [
       index("email_log_created_idx").on(t.createdAt),
       index("email_log_conversation_idx").on(t.conversationId),
+      index("email_log_auto_ack_address_idx")
+        .on(t.workspaceId, t.address, t.createdAt)
+        .where(
+          sql`"email_type" = 'ConversationAutoAckEmail' AND "status" = 'sent'`,
+        ),
       index("email_log_month_billable_idx")
         .on(t.createdAt)
         .where(

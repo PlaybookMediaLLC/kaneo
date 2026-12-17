@@ -12287,6 +12287,11 @@
             "description": "Email address the user signs in with.",
             "example": "ada@example.com"
           },
+          "twoFactorEnabled": {
+            "type": "boolean",
+            "description": "Whether the user has verified an authenticator app.",
+            "example": false
+          },
           "emailVerified": {
             "type": "boolean",
             "description": "Whether the user has confirmed their email address.",
@@ -12372,6 +12377,7 @@
           "id",
           "name",
           "email",
+          "twoFactorEnabled",
           "emailVerified",
           "isAnonymous",
           "image",
@@ -16868,6 +16874,16 @@
                       ],
                       "description": "ID of the stored conversation message (TypeID). Null unless `status` is `received` and the mail became a message.",
                       "example": "conversation_msg_01m8rz8mp3eshrhd2yvprvnnzq"
+                    },
+                    "opened": {
+                      "type": "boolean",
+                      "description": "Whether this mail opened a new conversation.",
+                      "example": true
+                    },
+                    "automated": {
+                      "type": "boolean",
+                      "description": "Whether the receiving service suppressed an automatic reply.",
+                      "example": false
                     },
                     "commentId": {
                       "type": [
@@ -36317,6 +36333,91 @@
         }
       }
     },
+    "/quills-public/{workspace}/hc/script": {
+      "get": {
+        "operationId": "getQuillsPublicHelpCenterScript",
+        "tags": [
+          "Customer portal (public)"
+        ],
+        "summary": "Read the verified Help Center host's sandboxed script",
+        "description": "Returns a public script only on its matching verified Help Center domain, over an anonymous request without credentials or tracking opt-outs, while the portal and Help Center are publicly readable. The script is bound to the verification under which it was saved. Never run this as application code.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restricted Help Center script or null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "script": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "domain": {
+                          "type": "string",
+                          "description": "The only authorized HTTPS hostname for this script.",
+                          "example": "help.acme.org"
+                        },
+                        "code": {
+                          "type": "string",
+                          "description": "UTF-8 JavaScript to run only inside the restricted, opaque sandbox.",
+                          "example": "document.title='Ready'"
+                        },
+                        "collector": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "HTTPS analytics origin for connect-src, or null to block fetches. The sandboxed frame can still navigate itself.",
+                          "example": null
+                        }
+                      },
+                      "required": [
+                        "domain",
+                        "code",
+                        "collector"
+                      ],
+                      "description": "Empty when this request cannot run the script."
+                    }
+                  },
+                  "required": [
+                    "script"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The Help Center is unavailable to an anonymous visitor; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quills-public/{workspace}/hc/search": {
       "post": {
         "operationId": "searchQuillsPublicHelpCenter",
@@ -44786,6 +44887,169 @@
           },
           "409": {
             "description": "The caller changed during the request; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quills-public/{workspace}/widget/write": {
+      "post": {
+        "operationId": "writeQuillsWidgetMessage",
+        "tags": [
+          "Widget (public)"
+        ],
+        "summary": "Deliver a signed teammate message",
+        "description": "Requires the identified visitor's widget bearer and a fresh, single-use HS256 authorization from the host server. Posts as a current teammate with reply access in the visitor's open shared messenger thread, or starts one. Records conversation.created or message.created. Limited to five messages per visitor and 120 attempts per client IP per workspace every ten minutes.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Exact plain text signed by the host application.",
+                    "example": "Can I help you get started?"
+                  },
+                  "teammateId": {
+                    "type": "string",
+                    "description": "The signed author's teammate principal in this workspace.",
+                    "example": "principal_01m8rxfrbhfzr9r84aes8ej5z4"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "A single-use HS256 token from the host server, issued for this workspace, visitor, author and message.",
+                    "example": "signed-widget-write"
+                  }
+                },
+                "required": [
+                  "body",
+                  "teammateId",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The posted message and its visible author",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationId": {
+                      "type": "string",
+                      "description": "The visitor's messenger thread.",
+                      "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
+                    },
+                    "messageId": {
+                      "type": "string",
+                      "description": "ID of the posted message.",
+                      "example": "conversation_msg_01m8rzbs0tfk1asn07n6kkzr8g"
+                    },
+                    "created": {
+                      "type": "boolean",
+                      "description": "Whether the call opened a new thread.",
+                      "example": true
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Teammate display name.",
+                      "example": "Sam Lee"
+                    },
+                    "avatarUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Public teammate avatar.",
+                      "example": "https://cdn.example.com/sam.png"
+                    }
+                  },
+                  "required": [
+                    "conversationId",
+                    "messageId",
+                    "created",
+                    "name",
+                    "avatarUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid signature, visitor or author",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Messenger disabled; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Write already used or caller changed; The caller changed during the request; retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -85668,12 +85932,12 @@
                                   "properties": {
                                     "attribute": {
                                       "type": "string",
-                                      "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                      "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                       "example": "company_plan"
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                      "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                       "example": "eq"
                                     },
                                     "value": {
@@ -85739,6 +86003,67 @@
                             ],
                             "description": "Rules of a dynamic segment. A manual segment has none (null)."
                           },
+                          "evaluationInterval": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "15m",
+                              "1h",
+                              "6h",
+                              "24h",
+                              "off",
+                              null
+                            ],
+                            "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                            "example": "1h"
+                          },
+                          "lastEvaluatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the last successful full refresh, if any.",
+                            "example": "2026-11-17T12:00:00.000Z"
+                          },
+                          "nextEvaluationAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "When the next full refresh is due, if scheduled.",
+                            "example": "2026-11-17T13:00:00.000Z"
+                          },
+                          "evaluationStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "ok",
+                              "too_large",
+                              "invalid_rules",
+                              "failed",
+                              null
+                            ],
+                            "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                            "example": "ok"
+                          },
+                          "evaluationError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 500,
+                            "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                            "example": null
+                          },
+                          "lastMemberCount": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "description": "Membership size after the last successful full refresh.",
+                            "example": 12
+                          },
                           "memberCount": {
                             "type": "number",
                             "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -85765,6 +86090,12 @@
                           "type",
                           "color",
                           "rules",
+                          "evaluationInterval",
+                          "lastEvaluatedAt",
+                          "nextEvaluationAt",
+                          "evaluationStatus",
+                          "evaluationError",
+                          "lastMemberCount",
                           "memberCount",
                           "createdAt",
                           "updatedAt"
@@ -85812,7 +86143,7 @@
           "Contacts and companies"
         ],
         "summary": "Create a segment",
-        "description": "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment has no members until it is evaluated with `POST /segments/{segmentId}/evaluate` or `POST /segments/evaluate`. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
+        "description": "Creates a segment. Its slug is made from the name, with a number added when taken. A dynamic segment needs `rules` and a manual segment must not have them (400 otherwise). A new dynamic segment is due on the next worker tick unless scheduling is off. A rule on `company_mrr` requires the `view_revenue` permission (403 otherwise). Records a `segment.created` event. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -85922,7 +86253,7 @@
                                 "is_set",
                                 "is_not_set"
                               ],
-                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                               "example": "eq"
                             },
                             "value": {
@@ -85973,7 +86304,7 @@
                                 "null"
                               ],
                               "maxLength": 64,
-                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Required for those two attributes. Not used by other attributes.",
                               "example": "seats"
                             }
                           },
@@ -85993,6 +86324,18 @@
                       "conditions"
                     ],
                     "description": "Rules of a dynamic segment. Only identified customers can match: teammates, leads and test customers never do."
+                  },
+                  "evaluationInterval": {
+                    "type": "string",
+                    "enum": [
+                      "15m",
+                      "1h",
+                      "6h",
+                      "24h",
+                      "off"
+                    ],
+                    "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                    "example": "1h"
                   }
                 },
                 "required": [
@@ -86062,12 +86405,12 @@
                             "properties": {
                               "attribute": {
                                 "type": "string",
-                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                 "example": "company_plan"
                               },
                               "operator": {
                                 "type": "string",
-                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                 "example": "eq"
                               },
                               "value": {
@@ -86133,6 +86476,67 @@
                       ],
                       "description": "Rules of a dynamic segment. A manual segment has none (null)."
                     },
+                    "evaluationInterval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "15m",
+                        "1h",
+                        "6h",
+                        "24h",
+                        "off",
+                        null
+                      ],
+                      "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                      "example": "1h"
+                    },
+                    "lastEvaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time of the last successful full refresh, if any.",
+                      "example": "2026-11-17T12:00:00.000Z"
+                    },
+                    "nextEvaluationAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the next full refresh is due, if scheduled.",
+                      "example": "2026-11-17T13:00:00.000Z"
+                    },
+                    "evaluationStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ok",
+                        "too_large",
+                        "invalid_rules",
+                        "failed",
+                        null
+                      ],
+                      "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                      "example": "ok"
+                    },
+                    "evaluationError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500,
+                      "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                      "example": null
+                    },
+                    "lastMemberCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Membership size after the last successful full refresh.",
+                      "example": 12
+                    },
                     "memberCount": {
                       "type": "number",
                       "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -86159,6 +86563,12 @@
                     "type",
                     "color",
                     "rules",
+                    "evaluationInterval",
+                    "lastEvaluatedAt",
+                    "nextEvaluationAt",
+                    "evaluationStatus",
+                    "evaluationError",
+                    "lastMemberCount",
                     "memberCount",
                     "createdAt",
                     "updatedAt"
@@ -86333,7 +86743,7 @@
           "Contacts and companies"
         ],
         "summary": "Rebuild the members of the dynamic segments",
-        "description": "Rebuilds the members of the workspace's dynamic segments from their rules, as `POST /segments/{segmentId}/evaluate` does for one: the first 25 segments that aren't deleted, in ID order. `truncated` says that more exist. A segment whose rules match more than 10000 people is skipped and keeps its members. Records one `segment.evaluated_all` event with the number of segments evaluated. Requires the `manage_settings` permission.",
+        "description": "Rebuilds the members of the workspace's dynamic segments from their rules, as `POST /segments/{segmentId}/evaluate` does for one: the first 25 segments that aren't deleted, in ID order. `truncated` says that more exist. The remaining segments are queued for a full refresh. A segment with invalid rules or more than 10000 matching people is skipped and keeps its members. Records one `segment.evaluated_all` event with the number of segments evaluated. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -86384,7 +86794,7 @@
                           },
                           "skipped": {
                             "type": "boolean",
-                            "description": "Whether the segment was skipped because its rules match more than 10000 people. A skipped segment keeps its members, and its counts are 0.",
+                            "description": "Whether the segment was skipped because its rules are invalid or match more than 10000 people. A skipped segment keeps its members, and its counts are 0.",
                             "example": false
                           }
                         },
@@ -86557,7 +86967,7 @@
                                 "is_set",
                                 "is_not_set"
                               ],
-                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                              "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                               "example": "eq"
                             },
                             "value": {
@@ -86608,7 +87018,7 @@
                                 "null"
                               ],
                               "maxLength": 64,
-                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Without it, a condition on those attributes is ignored. Not used by other attributes.",
+                              "description": "Attribute key, up to 64 characters, for `metadata_key` (a customer attribute) and `company_attr` (a company custom attribute). Required for those two attributes. Not used by other attributes.",
                               "example": "seats"
                             }
                           },
@@ -86628,6 +87038,18 @@
                       "conditions"
                     ],
                     "description": "Rules of a dynamic segment. Only identified customers can match: teammates, leads and test customers never do."
+                  },
+                  "evaluationInterval": {
+                    "type": "string",
+                    "enum": [
+                      "15m",
+                      "1h",
+                      "6h",
+                      "24h",
+                      "off"
+                    ],
+                    "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                    "example": "1h"
                   }
                 }
               }
@@ -86693,12 +87115,12 @@
                             "properties": {
                               "attribute": {
                                 "type": "string",
-                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which are ignored when the segment is evaluated.",
+                                "description": "Customer property the condition tests. `email`, `name`, `locale`, `country`: the customer's profile fields (email compared ignoring case, country as an uppercase code). `email_verified`: whether the email is verified. `created_at_days_ago`: days since the customer joined the workspace. `post_count`, `vote_count`, `comment_count`: the customer's feedback posts, votes and comments (deleted posts and comments not counted). `plan`: the `plan` key of the customer's attributes. `metadata_key`: the customer attribute named by `metadataKey`. `principal_type`: `user` or `anonymous` (only identified `user` customers ever match a rule). `company_plan`, `company_size`, `company_industry`: fields of the customer's company. `company_mrr`: the company's monthly revenue in major units; a rule on it needs the `view_revenue` permission. `company_attr`: the company custom attribute named by `metadataKey`. Rules stored before this API may hold other attributes, which pause evaluation until corrected.",
                                 "example": "company_plan"
                               },
                               "operator": {
                                 "type": "string",
-                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator doesn't apply to its attribute is ignored when the segment is evaluated.",
+                                "description": "Comparison. `eq`, `neq`, `lt`, `lte`, `gt`, `gte`: compare with `value` (numerically when `value` is a number). `contains`, `starts_with`, `ends_with`: text match ignoring case. `in`: equals one of `values`. `is_set`, `is_not_set`: whether the property has a value (for `email_verified`, whether the email is verified; for counts, whether the count is above zero). A condition whose operator does not apply to its attribute is rejected.",
                                 "example": "eq"
                               },
                               "value": {
@@ -86764,6 +87186,67 @@
                       ],
                       "description": "Rules of a dynamic segment. A manual segment has none (null)."
                     },
+                    "evaluationInterval": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "15m",
+                        "1h",
+                        "6h",
+                        "24h",
+                        "off",
+                        null
+                      ],
+                      "description": "Periodic refresh for a dynamic segment. Defaults to hourly. Off still allows a manual refresh and individual updates.",
+                      "example": "1h"
+                    },
+                    "lastEvaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time of the last successful full refresh, if any.",
+                      "example": "2026-11-17T12:00:00.000Z"
+                    },
+                    "nextEvaluationAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the next full refresh is due, if scheduled.",
+                      "example": "2026-11-17T13:00:00.000Z"
+                    },
+                    "evaluationStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ok",
+                        "too_large",
+                        "invalid_rules",
+                        "failed",
+                        null
+                      ],
+                      "description": "Outcome of the last refresh attempt, or null before the first attempt.",
+                      "example": "ok"
+                    },
+                    "evaluationError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500,
+                      "description": "Short explanation of an unsuccessful refresh, without SQL or provider details.",
+                      "example": null
+                    },
+                    "lastMemberCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Membership size after the last successful full refresh.",
+                      "example": 12
+                    },
                     "memberCount": {
                       "type": "number",
                       "description": "Number of customers in the segment. For a dynamic segment, as of its last evaluation.",
@@ -86790,6 +87273,12 @@
                     "type",
                     "color",
                     "rules",
+                    "evaluationInterval",
+                    "lastEvaluatedAt",
+                    "nextEvaluationAt",
+                    "evaluationStatus",
+                    "evaluationError",
+                    "lastMemberCount",
                     "memberCount",
                     "createdAt",
                     "updatedAt"
@@ -87211,7 +87700,7 @@
           "Contacts and companies"
         ],
         "summary": "Rebuild the members of a dynamic segment from its rules",
-        "description": "Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Rules with no applicable condition match nobody. Fails with 409, and changes nothing, when the rules match more than 10000 people. Records a `segment.evaluated` event with the numbers added and removed. Requires the `manage_settings` permission.",
+        "description": "Rebuilds the members of a dynamic segment from its current rules: adds the identified customers who match and removes the members who no longer do. Invalid stored rules return 409 without changing membership. Also returns 409 when the rules match more than 10000 people. Records a `segment.evaluated` event with the numbers added and removed. Requires the `manage_settings` permission.",
         "parameters": [
           {
             "schema": {
@@ -87308,7 +87797,7 @@
             }
           },
           "409": {
-            "description": "The segment is manual, or its rules match more than 10000 people",
+            "description": "The segment is manual, its stored rules are invalid, or its rules match more than 10000 people",
             "content": {
               "application/json": {
                 "schema": {
@@ -89341,6 +89830,27 @@
                       },
                       "description": "The portal theme: the preset, the theme mode and the light and dark token values"
                     },
+                    "scriptHost": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Currently verified isolated Help Center host eligible to run scripts. Null when unavailable.",
+                      "example": null
+                    },
+                    "customJs": {
+                      "type": "string",
+                      "description": "Admin only. Script for a verified, isolated public Help Center domain. Empty when absent.",
+                      "example": ""
+                    },
+                    "customJsDomain": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The domain bound when the script was saved. A replaced or revoked domain does not serve it.",
+                      "example": null
+                    },
                     "customCss": {
                       "type": "string",
                       "description": "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
@@ -89362,6 +89872,9 @@
                   },
                   "required": [
                     "theme",
+                    "scriptHost",
+                    "customJs",
+                    "customJsDomain",
                     "customCss",
                     "headerDisplayMode",
                     "headerDisplayName"
@@ -89423,6 +89936,18 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "customJs": {
+                    "type": "string",
+                    "maxLength": 10240,
+                    "description": "JavaScript for the verified custom Help Center only, maximum 10 KiB UTF-8. Empty clears it. Excluded from undo receipts.",
+                    "example": ""
+                  },
+                  "customJsDomain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The verified hostname shown in the editor, required with nonempty customJs to prevent cross-domain saves.",
+                    "example": "help.acme.org"
+                  },
                   "theme": {
                     "type": "object",
                     "properties": {
@@ -90584,6 +91109,27 @@
                       },
                       "description": "The portal theme: the preset, the theme mode and the light and dark token values"
                     },
+                    "scriptHost": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Currently verified isolated Help Center host eligible to run scripts. Null when unavailable.",
+                      "example": null
+                    },
+                    "customJs": {
+                      "type": "string",
+                      "description": "Admin only. Script for a verified, isolated public Help Center domain. Empty when absent.",
+                      "example": ""
+                    },
+                    "customJsDomain": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The domain bound when the script was saved. A replaced or revoked domain does not serve it.",
+                      "example": null
+                    },
                     "customCss": {
                       "type": "string",
                       "description": "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
@@ -90613,6 +91159,9 @@
                   },
                   "required": [
                     "theme",
+                    "scriptHost",
+                    "customJs",
+                    "customJsDomain",
                     "customCss",
                     "headerDisplayMode",
                     "headerDisplayName",
@@ -90634,6 +91183,16 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Help Center script binding changed or the settings cannot safely be updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -107549,6 +108108,496 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "availableEvents": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "board.project_linked",
+                          "board.project_unlinked",
+                          "post.task_linked",
+                          "post.task_unlinked",
+                          "post.task_create_failed",
+                          "post.update_sent",
+                          "team.bound",
+                          "team.unbound",
+                          "workspace.imported",
+                          "user.created",
+                          "user.identified",
+                          "user.contact_email_code_requested",
+                          "user.updated",
+                          "user.deleted",
+                          "user.lead_merged",
+                          "user.merged",
+                          "user.merge_undone",
+                          "contact_identity.added",
+                          "contact_identity.removed",
+                          "user.tagged",
+                          "user.untagged",
+                          "user.blocked",
+                          "conversation.ip_blocked",
+                          "conversation.ip_unblocked",
+                          "spam_block.created",
+                          "spam_block.deleted",
+                          "conversation.requester_changed",
+                          "conversation.breach_update_sent",
+                          "conversation.solution_offered",
+                          "request_link.revoked",
+                          "settings.reopen_policy_updated",
+                          "settings.csat_updated",
+                          "settings.notification_defaults_updated",
+                          "csat.low",
+                          "webhook.failing",
+                          "webhook.replay_requested",
+                          "brand.created",
+                          "brand.updated",
+                          "brand.deleted",
+                          "email_template.updated",
+                          "notification.digest_sent",
+                          "user.unblocked",
+                          "user.company_set",
+                          "user.company_removed",
+                          "company.created",
+                          "company.updated",
+                          "company.deleted",
+                          "company.imported",
+                          "user_attribute.created",
+                          "user_attribute.updated",
+                          "user_attribute.deleted",
+                          "company_attribute.created",
+                          "company_attribute.updated",
+                          "company_attribute.deleted",
+                          "segment.created",
+                          "segment.updated",
+                          "segment.deleted",
+                          "segment.members_added",
+                          "segment.members_removed",
+                          "segment.evaluated",
+                          "segment.evaluated_all",
+                          "team.updated",
+                          "team.deleted",
+                          "settings.portal_updated",
+                          "settings.branding_updated",
+                          "settings.widget_updated",
+                          "settings.widget_secret_rotated",
+                          "settings.widget_install_code_minted",
+                          "settings.developer_updated",
+                          "settings.labs_updated",
+                          "file.created",
+                          "file.deleted",
+                          "settings.logo_updated",
+                          "settings.logo_removed",
+                          "settings.favicon_updated",
+                          "settings.favicon_removed",
+                          "settings.header_logo_updated",
+                          "settings.header_logo_removed",
+                          "board.created",
+                          "board.updated",
+                          "board.deleted",
+                          "post.created",
+                          "post.updated",
+                          "post.status_changed",
+                          "post.moved",
+                          "post.owner_changed",
+                          "post.tags_changed",
+                          "post.deleted",
+                          "post.restored",
+                          "post.voted",
+                          "post.unvoted",
+                          "comment.created",
+                          "comment.updated",
+                          "comment.deleted",
+                          "comment.restored",
+                          "comment.pinned",
+                          "comment.unpinned",
+                          "comment.reacted",
+                          "comment.unreacted",
+                          "webhook.created",
+                          "webhook.updated",
+                          "webhook.deleted",
+                          "webhook.secret_rotated",
+                          "post.subscription_changed",
+                          "changelog.subscription_changed",
+                          "changelog.subscribers_imported",
+                          "tag.created",
+                          "tag.updated",
+                          "tag.deleted",
+                          "status.created",
+                          "status.updated",
+                          "status.deleted",
+                          "status.reordered",
+                          "roadmap.created",
+                          "roadmap.updated",
+                          "roadmap.deleted",
+                          "roadmap.reordered",
+                          "roadmap.column_created",
+                          "roadmap.column_updated",
+                          "roadmap.column_deleted",
+                          "changelog.created",
+                          "changelog.updated",
+                          "changelog.published",
+                          "changelog.deleted",
+                          "changelog.translation_saved",
+                          "changelog.translation_deleted",
+                          "changelog.category_created",
+                          "changelog.category_updated",
+                          "changelog.category_deleted",
+                          "changelog.category_reordered",
+                          "settings.changelog_updated",
+                          "settings.moderation_updated",
+                          "post.approved",
+                          "post.rejected",
+                          "comment.approved",
+                          "comment.rejected",
+                          "post.merged",
+                          "post.unmerged",
+                          "post_view.created",
+                          "post_view.deleted",
+                          "settings.portal_access_updated",
+                          "settings.portal_sign_in_updated",
+                          "settings.widget_install_code_redeemed",
+                          "portal.access_denied",
+                          "customer.profile_updated",
+                          "customer.profile_unlinked",
+                          "help_center.category_created",
+                          "help_center.category_updated",
+                          "help_center.category_deleted",
+                          "help_center.category_restored",
+                          "help_center.categories_reordered",
+                          "help_center.category_translation_saved",
+                          "help_center.category_translation_deleted",
+                          "help_center.article_created",
+                          "help_center.article_updated",
+                          "help_center.article_published",
+                          "help_center.article_unpublished",
+                          "help_center.article_deleted",
+                          "help_center.article_restored",
+                          "help_center.articles_reordered",
+                          "help_center.article_feedback_recorded",
+                          "help_center.article_feedback_reason_added",
+                          "help_center.article_translation_saved",
+                          "help_center.article_translation_status_changed",
+                          "help_center.article_translation_deleted",
+                          "help_center.redirect_rule_created",
+                          "help_center.redirect_rule_deleted",
+                          "settings.help_center_updated",
+                          "settings.status_updated",
+                          "status.component_created",
+                          "status.component_updated",
+                          "status.component_changed",
+                          "status.component_deleted",
+                          "status.components_reordered",
+                          "status.group_created",
+                          "status.group_updated",
+                          "status.group_deleted",
+                          "status.groups_reordered",
+                          "status.history_cleared",
+                          "status.incident_published",
+                          "status.incident_created",
+                          "status.incident_updated",
+                          "status.incident_update_posted",
+                          "status.incident_resolved",
+                          "status.incident_deleted",
+                          "status.maintenance_started",
+                          "status.template_created",
+                          "status.template_updated",
+                          "status.template_deleted",
+                          "status.subscriber_added",
+                          "status.subscribers_imported",
+                          "status.subscriber_removed",
+                          "status.subscribed",
+                          "status.unsubscribed",
+                          "integration.connected",
+                          "integration.updated",
+                          "integration.deleted",
+                          "integration.channel_added",
+                          "integration.channel_updated",
+                          "integration.channel_removed",
+                          "integration_sync.recovered",
+                          "post.integration_sync_requested",
+                          "custom_domain.set",
+                          "custom_domain.removed",
+                          "custom_domain.verification_requested",
+                          "settings.powered_by_updated",
+                          "custom_domain.checked",
+                          "workspace.wipe_requested",
+                          "workspace.wiped",
+                          "ticket.created",
+                          "ticket.status_changed",
+                          "ticket.priority_changed",
+                          "ticket.assigned",
+                          "ticket.bulk_updated",
+                          "ticket.note_added",
+                          "ticket.replied",
+                          "ticket.watcher_added",
+                          "ticket.watcher_removed",
+                          "ticket.tracker_linked",
+                          "ticket.tracker_unlinked",
+                          "ticket.conversation_linked",
+                          "ticket.external_linked",
+                          "ticket.external_unlinked",
+                          "ticket.issue_requested",
+                          "ticket_status.created",
+                          "ticket_status.updated",
+                          "ticket_status.deleted",
+                          "ticket_status.reordered",
+                          "ticket_type.created",
+                          "ticket_type.updated",
+                          "ticket_type.archived",
+                          "ticket_type.restored",
+                          "macro.created",
+                          "macro.updated",
+                          "macro.deleted",
+                          "macro.applied",
+                          "reply_follow_ups.updated",
+                          "sla_policy.created",
+                          "sla_policy.updated",
+                          "sla_policy.archived",
+                          "sla_policy.restored",
+                          "settings.ticket_stage_labels_updated",
+                          "settings.default_sla_policy_updated",
+                          "settings.office_hours_updated",
+                          "settings.conversation_routing_updated",
+                          "settings.email_auto_ack_updated",
+                          "settings.away_reply_updated",
+                          "settings.spam_filter_updated",
+                          "settings.undo_send_updated",
+                          "channel_account.inbound_updated",
+                          "channel_account.sending_address_saved",
+                          "channel_account.smtp_updated",
+                          "channel_account.deleted",
+                          "sending_domain.created",
+                          "sending_domain.checked",
+                          "sending_domain.deleted",
+                          "sending_domain.checks_restarted",
+                          "conversation.status_changed",
+                          "conversation.assigned",
+                          "conversation.priority_changed",
+                          "conversation.attribute_changed",
+                          "conversation.tags_changed",
+                          "conversation.read",
+                          "conversation.updated",
+                          "conversation.participant_added",
+                          "conversation.participant_removed",
+                          "conversation.bulk_updated",
+                          "conversation.merged",
+                          "conversation.merge_undone",
+                          "conversation.deleted",
+                          "ticket.merged",
+                          "ticket.merge_undone",
+                          "message.created",
+                          "message.send_scheduled",
+                          "message.send_recalled",
+                          "message.note_created",
+                          "message.updated",
+                          "message.note_updated",
+                          "message.deleted",
+                          "message.note_deleted",
+                          "message.reacted",
+                          "message.unreacted",
+                          "conversation_tag.created",
+                          "conversation_tag.updated",
+                          "conversation_tag.archived",
+                          "conversation_tag.restored",
+                          "conversation_tag.deleted",
+                          "conversation_attribute.created",
+                          "conversation_attribute.updated",
+                          "conversation_attribute.archived",
+                          "conversation_attribute.restored",
+                          "conversation_view.created",
+                          "conversation_view.updated",
+                          "conversation_view.deleted",
+                          "agent.availability_changed",
+                          "portal.invite_sent",
+                          "portal.invite_resent",
+                          "portal.invite_canceled",
+                          "portal.invite_link_created",
+                          "portal.invite_accepted",
+                          "settings.widget_hero_image_updated",
+                          "settings.widget_hero_image_removed",
+                          "settings.widget_icon_updated",
+                          "settings.widget_icon_removed",
+                          "export.requested",
+                          "export.finished",
+                          "import.requested",
+                          "import.finished",
+                          "workflow.created",
+                          "workflow.updated",
+                          "workflow.deleted",
+                          "workflow.reordered",
+                          "workflow.published",
+                          "workflow.paused",
+                          "workflow.version_restored",
+                          "workflow.run_requested",
+                          "settings.workflow_abandoned_auto_close_updated",
+                          "settings.workflow_close_spam_updated",
+                          "settings.assistant_updated",
+                          "assistant_guidance.created",
+                          "assistant_guidance.updated",
+                          "assistant_guidance.deleted",
+                          "assistant_guidance.reordered",
+                          "assistant_snippet.created",
+                          "assistant_snippet.updated",
+                          "assistant_snippet.deleted",
+                          "assistant_skill.created",
+                          "assistant_skill.updated",
+                          "assistant_skill.deleted",
+                          "assistant_web_source.added",
+                          "assistant_web_source.updated",
+                          "assistant_web_source.deleted",
+                          "assistant_web_source.fetched",
+                          "assistant_document.created",
+                          "assistant_document.deleted",
+                          "assistant_connector.deleted",
+                          "assistant_run.requested",
+                          "assistant_run.completed",
+                          "assistant_action.proposed",
+                          "assistant_action.approved",
+                          "assistant_action.rejected",
+                          "assistant_action.completed",
+                          "assistant.embeddings_requested",
+                          "merge_suggestion.dismissed",
+                          "merge_suggestion.restored",
+                          "knowledge_suggestion.created",
+                          "knowledge_suggestion.attached",
+                          "knowledge_suggestion.answered",
+                          "knowledge_suggestion.drafted",
+                          "knowledge_suggestion.updated",
+                          "knowledge_suggestion.approved",
+                          "knowledge_suggestion.dismissed",
+                          "post.merge_check_requested",
+                          "post.sentiment_requested",
+                          "post.tags_backfill_requested",
+                          "conversation.summary_requested",
+                          "conversation.summarized",
+                          "conversation.post_unlinked",
+                          "ticket.summary_requested",
+                          "ticket.summarized",
+                          "help_center.article_translation_requested",
+                          "conversation.created",
+                          "conversation.csat_submitted",
+                          "integration.platform_credentials_saved",
+                          "integration.platform_credentials_deleted",
+                          "integration.status_sync_enabled",
+                          "integration.status_sync_disabled",
+                          "integration.status_mappings_updated",
+                          "conversation.email_received",
+                          "conversation.auto_ack_sent",
+                          "assistant_connector.created",
+                          "assistant_connector.updated",
+                          "assistant_connector.refreshed",
+                          "assistant_connector.connected",
+                          "slack_agent.settings_updated",
+                          "github_inbox.settings_updated",
+                          "github_inbox.message_retried",
+                          "integration.hook_received",
+                          "conversation.agent_started",
+                          "app.post_linked",
+                          "app.post_unlinked",
+                          "app.post_created",
+                          "app.registered",
+                          "app.updated",
+                          "branding.auto_started",
+                          "branding.offer_accepted",
+                          "branding.offer_declined",
+                          "branding.auto_undone",
+                          "settings.undone",
+                          "conversation.test_deleted",
+                          "signal.created",
+                          "signal.accepted",
+                          "signal.dismissed",
+                          "signal.restored",
+                          "survey.created",
+                          "survey.updated",
+                          "survey.closed",
+                          "survey.responded",
+                          "post.scored",
+                          "settings.scoring_updated",
+                          "post.vote_importance_set",
+                          "changelog.reacted",
+                          "changelog.unreacted",
+                          "board.settings_updated",
+                          "survey.deleted",
+                          "settings.ai_budget_updated",
+                          "settings.ai_provider_keys_updated",
+                          "assistant.resolution_feedback_recorded",
+                          "help_center.article_freshness_updated",
+                          "help_center.article_reviewed",
+                          "help_center.article_stale_flagged",
+                          "help_center.search_synonym_created",
+                          "help_center.search_synonym_deleted",
+                          "export_schedule.updated",
+                          "export_schedule.deleted",
+                          "settings.preset_applied",
+                          "settings.setup_state_updated",
+                          "privacy.customer_erased",
+                          "privacy.access_requested",
+                          "privacy.access_completed",
+                          "privacy.retention_updated",
+                          "message.redacted",
+                          "assistant_decline_topic.created",
+                          "assistant_decline_topic.updated",
+                          "assistant_decline_topic.deleted",
+                          "assistant_eval.recorded",
+                          "assistant_draft.created",
+                          "assistant_draft.sent",
+                          "assistant_draft.dismissed",
+                          "conversation.handed_off",
+                          "release.verified",
+                          "release.shipped",
+                          "ticket.post_linked",
+                          "item_share.created",
+                          "item_share.revoked",
+                          "post.visibility_changed",
+                          "export.downloaded",
+                          "privacy.export_downloaded",
+                          "status.subscribers_exported",
+                          "conversation.transcript_exported",
+                          "settings.widget_secret_viewed",
+                          "agent_intake.config_updated",
+                          "agent_intake.run_recorded",
+                          "agent_intake.triggered",
+                          "agent_intake.canceled",
+                          "link.created",
+                          "link.deleted",
+                          "link.state_changed",
+                          "project_status_map.updated",
+                          "mailbox.connected",
+                          "mailbox.updated",
+                          "mailbox.disconnected",
+                          "mailbox.sync_stalled",
+                          "mailbox.no_inbound_alert",
+                          "mailbox.auth_error",
+                          "conversation.message_synced",
+                          "conversation.share_added",
+                          "conversation.share_revoked",
+                          "conversation.draft_updated",
+                          "conversation.draft_deleted",
+                          "conversation.message_reprocessed",
+                          "conversation.starred",
+                          "conversation.moved",
+                          "qa_scorecard.created",
+                          "qa_scorecard.updated",
+                          "qa_scorecard.deleted",
+                          "qa_evaluation.created",
+                          "qa_evaluation.updated",
+                          "assistant_release.created",
+                          "assistant_release.promoted",
+                          "assistant_release.rolled_back",
+                          "operator_thread.created",
+                          "operator_proposal.created",
+                          "operator_proposal.applied",
+                          "operator_proposal.rejected",
+                          "voice_call.started",
+                          "voice_call.updated",
+                          "voice_call.ended",
+                          "channel_account.updated"
+                        ],
+                        "description": "An event type that a webhook can subscribe to.",
+                        "example": "conversation.created"
+                      },
+                      "description": "Current subscribable event names, excluding internal-only events."
+                    },
                     "webhooks": {
                       "type": "array",
                       "items": {
@@ -107558,6 +108607,7 @@
                     }
                   },
                   "required": [
+                    "availableEvents",
                     "webhooks"
                   ]
                 }
@@ -107998,6 +109048,7 @@
                         "integration.status_sync_disabled",
                         "integration.status_mappings_updated",
                         "conversation.email_received",
+                        "conversation.auto_ack_sent",
                         "assistant_connector.created",
                         "assistant_connector.updated",
                         "assistant_connector.refreshed",
@@ -108721,6 +109772,7 @@
                         "integration.status_sync_disabled",
                         "integration.status_mappings_updated",
                         "conversation.email_received",
+                        "conversation.auto_ack_sent",
                         "assistant_connector.created",
                         "assistant_connector.updated",
                         "assistant_connector.refreshed",
@@ -120559,11 +121611,11 @@
               "minimum": 1,
               "maximum": 366,
               "default": 30,
-              "description": "Length of the trailing window in days, counted back from now",
+              "description": "Trailing days counted back from now, capped by log retention",
               "example": 30
             },
             "required": false,
-            "description": "Length of the trailing window in days, counted back from now",
+            "description": "Trailing days counted back from now, capped by log retention",
             "name": "days",
             "in": "query"
           },
@@ -122359,6 +123411,19 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 365,
+              "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+              "example": 30
+            },
+            "required": false,
+            "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
               "maximum": 100,
               "default": 50,
               "description": "Maximum number of rows to return",
@@ -122459,7 +123524,7 @@
           "Help center"
         ],
         "summary": "Rank live articles by views with their feedback counts",
-        "description": "Lists live articles in every publish state, sorted by view count, then helpful votes, then ID, all descending, up to `limit`. There is no paging. Requires the `quills:read` permission.",
+        "description": "Lists live articles in every publish state, sorted by view count (most or least first), then helpful votes and ID descending, up to `limit`. With `days` use retained portal page views and current votes first recorded during the window. View history starts when collection is enabled. There is no paging. Requires the `quills:read` permission.",
         "parameters": [
           {
             "schema": {
@@ -122473,6 +123538,33 @@
             "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+              "example": 30
+            },
+            "required": false,
+            "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "most",
+                "least"
+              ],
+              "description": "Order by most (default) or least views before limiting."
+            },
+            "required": false,
+            "description": "Order by most (default) or least views before limiting.",
+            "name": "order",
+            "in": "query"
           },
           {
             "schema": {
@@ -122533,7 +123625,7 @@
                           },
                           "viewCount": {
                             "type": "number",
-                            "description": "Stored view count of the article",
+                            "description": "Retained portal views during the requested window, or the stored lifetime total if days is omitted",
                             "example": 318
                           },
                           "helpfulCount": {
@@ -122628,6 +123720,20 @@
             "required": false,
             "description": "Length of the trailing window in days, counted back from now. Capped at the search log retention period.",
             "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Only include terms with at least one zero-result search, before ranking and limiting."
+            },
+            "required": false,
+            "description": "Only include terms with at least one zero-result search, before ranking and limiting.",
+            "name": "noResults",
             "in": "query"
           },
           {
@@ -147225,6 +148331,36 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "onlyOutsideOfficeHours": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Send only when the opening email arrived outside configured office hours.",
+                      "example": false
+                    },
+                    "cooldownHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 168,
+                      "default": 24,
+                      "description": "Hours between acknowledgements to the same workspace address.",
+                      "example": 24
+                    },
+                    "subject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 200,
+                      "default": null,
+                      "description": "Custom subject, or null to reply to the original subject.",
+                      "example": "Received {{conversation.reference}}"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "Plain-text template. Omit to keep existing copy.",
+                      "example": "Hello {{customer.name}}, we received your message."
+                    },
                     "enabled": {
                       "type": "boolean",
                       "default": false,
@@ -147264,7 +148400,7 @@
                       "minimum": 1,
                       "maximum": 5,
                       "default": 3,
-                      "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Defaults to 3.",
+                      "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                       "example": 3
                     },
                     "customMessage": {
@@ -147272,8 +148408,33 @@
                       "maxLength": 1000,
                       "description": "Opening text of the email, up to 1,000 characters after trimming. Absent or blank: a standard thank-you line that names the workspace.",
                       "example": "Thanks for contacting Acme Support. We've got your message and will get back to you soon."
+                    },
+                    "variables": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Supported template variable names.",
+                      "example": [
+                        "workspace.name"
+                      ]
+                    },
+                    "nextOpening": {
+                      "type": "string",
+                      "description": "Local next opening time for template previews. Empty if unavailable.",
+                      "example": "Monday 09:00 (Europe/Paris)"
+                    },
+                    "officeHoursEnabled": {
+                      "type": "boolean",
+                      "description": "Whether this workspace has enabled office hours.",
+                      "example": false
                     }
-                  }
+                  },
+                  "required": [
+                    "variables",
+                    "nextOpening",
+                    "officeHoursEnabled"
+                  ]
                 }
               }
             }
@@ -147309,7 +148470,7 @@
           "Inbox settings and channels"
         ],
         "summary": "Set the email auto-acknowledgement setting",
-        "description": "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. While on, each customer email in an open email conversation queues an acknowledgement email that goes out after `delaySeconds`, unless by then a teammate has replied, the median first-response time is under `skipIfMedianUnderMinutes`, the conversation already got `maxPerConversation` acknowledgements in 30 days, or the customer got 10 in the last hour. Automated or forwarded mail, spam and closed conversations get none. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
+        "description": "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. Only an opening customer email can trigger delivery, subject to office hours, staff replies, suppression and the address cooldown. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
         "parameters": [
           {
             "schema": {
@@ -147331,6 +148492,27 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "onlyOutsideOfficeHours": {
+                    "type": "boolean"
+                  },
+                  "cooldownHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168
+                  },
+                  "subject": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Plain-text template. Omit to keep existing copy.",
+                    "example": "Hello {{customer.name}}, we received your message."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "Whether email auto-acknowledgement is on. Required.",
@@ -147364,7 +148546,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Omit to keep the current value.",
+                    "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                     "example": 2
                   },
                   "customMessage": {
@@ -147389,6 +148571,36 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "onlyOutsideOfficeHours": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Send only when the opening email arrived outside configured office hours.",
+                      "example": false
+                    },
+                    "cooldownHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 168,
+                      "default": 24,
+                      "description": "Hours between acknowledgements to the same workspace address.",
+                      "example": 24
+                    },
+                    "subject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 200,
+                      "default": null,
+                      "description": "Custom subject, or null to reply to the original subject.",
+                      "example": "Received {{conversation.reference}}"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "Plain-text template. Omit to keep existing copy.",
+                      "example": "Hello {{customer.name}}, we received your message."
+                    },
                     "enabled": {
                       "type": "boolean",
                       "default": false,
@@ -147428,7 +148640,7 @@
                       "minimum": 1,
                       "maximum": 5,
                       "default": 3,
-                      "description": "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Defaults to 3.",
+                      "description": "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
                       "example": 3
                     },
                     "customMessage": {
@@ -147454,6 +148666,16 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid template variables, empty active body or outside-hours mode without office hours.",
             "content": {
               "application/json": {
                 "schema": {
@@ -147680,6 +148902,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "blockedDomains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 500,
+                      "description": "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+                      "example": [
+                        "spam.example"
+                      ]
+                    },
                     "trustedSenders": {
                       "type": "array",
                       "items": {
@@ -147698,6 +148931,7 @@
                     }
                   },
                   "required": [
+                    "blockedDomains",
                     "trustedSenders",
                     "aiClassifier"
                   ]
@@ -147758,6 +148992,26 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "blockedDomains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "maxItems": 500,
+                    "description": "Replace blocked email domains, including subdomains. Empty clears all blocks.",
+                    "example": [
+                      "spam.example"
+                    ]
+                  },
+                  "blockDomain": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "Add a single email domain without replacing other domains. Mutually exclusive with blockedDomains.",
+                    "example": "spam.example"
+                  },
                   "trustedSenders": {
                     "type": "array",
                     "items": {
@@ -147789,6 +149043,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "blockedDomains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 500,
+                      "description": "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+                      "example": [
+                        "spam.example"
+                      ]
+                    },
                     "trustedSenders": {
                       "type": "array",
                       "items": {
@@ -147807,6 +149072,7 @@
                     }
                   },
                   "required": [
+                    "blockedDomains",
                     "trustedSenders",
                     "aiClassifier"
                   ]
@@ -152131,6 +153397,869 @@
         }
       }
     },
+    "/quills/{workspaceId}/support/reporting/csat": {
+      "get": {
+        "operationId": "getQuillsCsatReport",
+        "tags": [
+          "Inbox settings and channels"
+        ],
+        "summary": "Report customer satisfaction for visible conversations",
+        "description": "Summarizes first ratings submitted in the requested range. Scores of 4 or 5 count as positive and 1 or 2 as negative. The email response rate counts distinct sent requests in the same range with a rating at any time. Team and agent filters use assignment at rating time, or the assignment at upgrade for older ratings. Excludes spam, test and inaccessible conversations. Requires the read permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+              "example": "2026-02-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+              "example": "2026-03-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
+            },
+            "required": false,
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+            "name": "teamId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+              "example": "principal_01m8rxy505fewvz41crbgqs67r"
+            },
+            "required": false,
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+            "name": "agentPrincipalId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+              "example": "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76"
+            },
+            "required": false,
+            "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+            "name": "tagId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "messenger",
+                "email",
+                "github",
+                "voice",
+                "whatsapp",
+                "instagram",
+                "facebook_messenger",
+                "discord",
+                "sms"
+              ],
+              "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+              "example": "email"
+            },
+            "required": false,
+            "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+            "name": "channel",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rating totals, distribution, UTC weeks and breakdowns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "ratings": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of matching conversations.",
+                          "example": 10
+                        },
+                        "average": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Mean rating, or null when no ratings match.",
+                          "example": 3.2
+                        },
+                        "positiveRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        },
+                        "negativeRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        },
+                        "requested": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of matching conversations.",
+                          "example": 10
+                        },
+                        "responseRate": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Fraction of the cohort, or null when the denominator is zero.",
+                          "example": 0.5
+                        }
+                      },
+                      "required": [
+                        "ratings",
+                        "average",
+                        "positiveRate",
+                        "negativeRate",
+                        "requested",
+                        "responseRate"
+                      ]
+                    },
+                    "distribution": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5,
+                            "description": "Customer rating from one to five.",
+                            "example": 4
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "count"
+                        ]
+                      },
+                      "description": "Counts for each of the five possible scores."
+                    },
+                    "byAgent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byTeam": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byChannel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "byTag": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Identifier of the breakdown value.",
+                            "example": "email"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "Display name.",
+                            "example": "Support"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Up to 50 groups in descending rating volume."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "One or more breakdowns have additional groups.",
+                      "example": false
+                    },
+                    "weekly": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "week": {
+                            "type": "string",
+                            "description": "Monday of the UTC week.",
+                            "example": "2026-03-02"
+                          },
+                          "ratings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Number of matching conversations.",
+                            "example": 10
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Mean rating, or null when no ratings match.",
+                            "example": 3.2
+                          },
+                          "positiveRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Fraction of the cohort, or null when the denominator is zero.",
+                            "example": 0.5
+                          }
+                        },
+                        "required": [
+                          "week",
+                          "ratings",
+                          "average",
+                          "positiveRate"
+                        ]
+                      },
+                      "description": "Weeks with at least one rating, oldest first."
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "distribution",
+                    "byAgent",
+                    "byTeam",
+                    "byChannel",
+                    "byTag",
+                    "truncated",
+                    "weekly"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/support/reporting/csat/responses": {
+      "get": {
+        "operationId": "listQuillsCsatResponses",
+        "tags": [
+          "Inbox settings and channels"
+        ],
+        "summary": "List visible customer satisfaction responses",
+        "description": "Returns rated conversations and their comments in descending first-rating order, respecting current team and private mailbox visibility. Omit the cursor on the first page and reuse the same filters on later pages. A cursor outside the visible results yields an empty page. Requires the read permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+              "example": "2026-02-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "date-time",
+              "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+              "example": "2026-03-01T00:00:00Z"
+            },
+            "required": true,
+            "description": "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
+            },
+            "required": false,
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+            "name": "teamId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+              "example": "principal_01m8rxy505fewvz41crbgqs67r"
+            },
+            "required": false,
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+            "name": "agentPrincipalId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+              "example": "conversation_tag_01m8rxv9wze05sk3nrfb1dvz76"
+            },
+            "required": false,
+            "description": "Only conversations that carry this tag. Accepts the TypeID or its UUID.",
+            "name": "tagId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "messenger",
+                "email",
+                "github",
+                "voice",
+                "whatsapp",
+                "instagram",
+                "facebook_messenger",
+                "discord",
+                "sms"
+              ],
+              "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+              "example": "email"
+            },
+            "required": false,
+            "description": "Only conversations currently on this channel: `messenger` (in-app chat), `email` or `github`.",
+            "name": "channel",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ],
+              "description": "Return this rating only.",
+              "example": "5"
+            },
+            "required": false,
+            "description": "Return this rating only.",
+            "name": "rating",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Filter by whether a nonblank comment was recorded.",
+              "example": "true"
+            },
+            "required": false,
+            "description": "Filter by whether a nonblank comment was recorded.",
+            "name": "withComment",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`nextCursor` from the previous page: the ID of its last conversation. Returns the conversations after it in the same sort, filters and view. A cursor that isn't a conversation the caller can see fails with 404.",
+              "example": "conversation_01m8rxv9wze05sk3mqg8q40byn"
+            },
+            "required": false,
+            "description": "`nextCursor` from the previous page: the ID of its last conversation. Returns the conversations after it in the same sort, filters and view. A cursor that isn't a conversation the caller can see fails with 404.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "description": "Maximum number of items to return, 1 to 100. Defaults to 25.",
+              "example": 25
+            },
+            "required": false,
+            "description": "Maximum number of items to return, 1 to 100. Defaults to 25.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of customer satisfaction responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "conversationId": {
+                            "type": "string",
+                            "description": "ID of the rated conversation.",
+                            "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
+                          },
+                          "rating": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5,
+                            "description": "Customer rating from one to five.",
+                            "example": 4
+                          },
+                          "comment": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Optional customer comment.",
+                            "example": "Thanks for helping."
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the first rating.",
+                            "example": "2026-03-01T20:00:00.000Z"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Current conversation channel.",
+                            "example": "email"
+                          },
+                          "subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Conversation subject.",
+                            "example": "Billing question"
+                          },
+                          "visitorName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Visitor display name.",
+                            "example": "Ada"
+                          },
+                          "agent": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Identifier of the breakdown value.",
+                                "example": "email"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Display name.",
+                                "example": "Support"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          },
+                          "team": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Identifier of the breakdown value.",
+                                "example": "email"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "Display name.",
+                                "example": "Support"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "conversationId",
+                          "rating",
+                          "comment",
+                          "submittedAt",
+                          "channel",
+                          "subject",
+                          "visitorName",
+                          "agent",
+                          "team"
+                        ]
+                      },
+                      "description": "Matching responses in descending submission order."
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Last conversation ID for the next page, or null at the end.",
+                      "example": null
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/conversations/bulk": {
       "post": {
         "operationId": "bulkQuillsUpdateConversations",
@@ -152138,7 +154267,7 @@
           "Conversations"
         ],
         "summary": "Apply one action to many conversations",
-        "description": "Applies one action to up to 100 conversations in one transaction. All or nothing: a missing conversation, a missing assignee, team or tag, a close blocked by an empty attribute marked required to close, or `restore_spam` on a conversation that wasn't ended as spam fails the request with 404 or 409 and changes nothing. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
+        "description": "Applies one action to up to 100 conversations in one transaction. Missing or inaccessible conversations and unknown targets always fail the entire batch. By default, a blocked close or a non-spam restore also fails the entire batch. With `allowPartial` those two business conflicts are skipped and reported in `failures`. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
         "parameters": [
           {
             "schema": {
@@ -152379,6 +154508,11 @@
                       }
                     ],
                     "description": "The action to apply to every conversation, chosen by `type`."
+                  },
+                  "allowPartial": {
+                    "type": "boolean",
+                    "description": "Skip only blocked closes and non-spam restores after authorizing all IDs. Defaults to false.",
+                    "example": true
                   }
                 },
                 "required": [
@@ -152404,13 +154538,39 @@
                     },
                     "firstId": {
                       "type": "string",
-                      "description": "First conversation ID of the request, as sent. The recorded event names it.",
+                      "description": "First requested ID. In partial mode the event names a changed conversation.",
                       "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
                     },
                     "count": {
                       "type": "number",
                       "description": "Number of conversations in the request.",
                       "example": 2
+                    },
+                    "failures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "ID of an authorized conversation skipped before mutation."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "required_attributes",
+                              "not_spam"
+                            ],
+                            "description": "Business condition that prevents this requested change."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ]
+                      },
+                      "maxItems": 100,
+                      "description": "Present only with allowPartial. IDs absent from both failures and changedIds were already in the requested state."
                     },
                     "changedIds": {
                       "type": "array",
@@ -152486,7 +154646,7 @@
           "Conversations"
         ],
         "summary": "Delete spam-ended conversations for good",
-        "description": "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires the `delete` permission. Records one `conversation.deleted` event with the number of deleted conversations.",
+        "description": "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires `delete` and `manage_settings` permissions. Records one `conversation.deleted` event with the number of deleted conversations.",
         "parameters": [
           {
             "schema": {
@@ -154676,7 +156836,7 @@
           "Conversations"
         ],
         "summary": "Start a conversation with a customer",
-        "description": "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The subject is the start of the message, cut to 140 characters. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
+        "description": "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The optional subject defaults to the first 140 characters of the message. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
         "parameters": [
           {
             "schema": {
@@ -154702,6 +156862,14 @@
                     "type": "string",
                     "description": "Principal ID of the customer to write to. Must be an identified, unblocked customer of this workspace with a real email address. Accepts the TypeID or its UUID.",
                     "example": "principal_01m8rxv9wze05sk3mrfwrkfn67"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "pattern": "^[^\\r\\n]*$",
+                    "description": "A single-line email subject. Defaults to the start of the message.",
+                    "example": "Your export is ready"
                   },
                   "content": {
                     "type": "string",
@@ -155113,7 +157281,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -156091,7 +158259,7 @@
           "Conversations"
         ],
         "summary": "Export a conversation transcript",
-        "description": "Exports the conversation as a Markdown document: a header with the conversation ID, subject, status, channel and creation time, then every sent, undeleted message oldest first with its author, role (visitor or agent) and time in UTC to the minute. Internal notes are included and marked `internal note`; system notices show as `System`. At most 5000 messages; `truncated` is true when more exist. Writes nothing. Requires the `read` permission. A caller without the `update` permission who belongs to one or more teams sees only conversations assigned to those teams; any other conversation returns 404.",
+        "description": "Exports the oldest 5000 sent, undeleted messages with author, time in UTC and internal note labels. Markdown is the default. PDF content is base64-encoded. Both formats include a truncation notice when more messages exist. The read is audited. Requires read permission, team access and visibility to the conversation.",
         "parameters": [
           {
             "schema": {
@@ -156116,11 +158284,27 @@
             "description": "Conversation ID. Accepts the TypeID or its UUID.",
             "name": "conversationId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "pdf"
+              ],
+              "default": "markdown",
+              "description": "Document format. Defaults to Markdown.",
+              "example": "pdf"
+            },
+            "required": false,
+            "description": "Document format. Defaults to Markdown.",
+            "name": "format",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "The transcript as a Markdown document",
+            "description": "The transcript as Markdown or PDF",
             "content": {
               "application/json": {
                 "schema": {
@@ -156128,20 +158312,21 @@
                   "properties": {
                     "filename": {
                       "type": "string",
-                      "description": "Suggested file name: `conversation-<conversation ID>.md`.",
+                      "description": "Suggested file name ending in .md or .pdf.",
                       "example": "conversation-conversation_01m8rxv9wze05sk3mc2x5ss7d8.md"
                     },
                     "mimeType": {
                       "type": "string",
                       "enum": [
-                        "text/markdown"
+                        "text/markdown",
+                        "application/pdf"
                       ],
-                      "description": "Media type of `content`. Always `text/markdown`.",
+                      "description": "Media type of the decoded file.",
                       "example": "text/markdown"
                     },
                     "content": {
                       "type": "string",
-                      "description": "The transcript as Markdown.",
+                      "description": "Markdown text or a base64-encoded PDF file.",
                       "example": "# Conversation conversation_01m8rxv9wze05sk3mc2x5ss7d8\n\n- Subject: Can't sign in\n- Status: open\n- Channel: messenger\n- Created: 2026-03-14 08:02 UTC\n\n**Dana Whitfield (visitor)** · 2026-03-14 08:02 UTC\n\nI can't sign in after resetting my password.\n"
                     },
                     "truncated": {
@@ -156191,7 +158376,7 @@
             }
           },
           "409": {
-            "description": "Not returned by this route",
+            "description": "PDF rendering exceeds the safe size limit. Request Markdown instead.",
             "content": {
               "application/json": {
                 "schema": {
@@ -156603,6 +158788,17 @@
           {
             "schema": {
               "type": "string",
+              "description": "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+              "example": "conversation_msg_01m8rxy505fewvz412bd547egh"
+            },
+            "required": false,
+            "description": "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+            "name": "messageId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "description": "Cursor: ID of a message of this conversation. Only messages older than it are returned. Pass the previous page's `nextCursor`; it still works if that message was deleted since. A message of another conversation answers 404. Accepts the TypeID or its UUID. Omit for the newest page.",
               "example": "conversation_msg_01m8rxy505fewvz412bd547egh"
             },
@@ -156690,7 +158886,7 @@
                               "string",
                               "null"
                             ],
-                            "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                            "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                             "example": "assigned"
                           },
                           "systemActorPrincipalId": {
@@ -157110,7 +159306,7 @@
             }
           },
           "404": {
-            "description": "Conversation not found or not visible to the caller's teams, or `before` is not a message of this conversation",
+            "description": "Conversation not found or not visible to the caller's teams, or the cursor or requested message is unavailable in this conversation",
             "content": {
               "application/json": {
                 "schema": {
@@ -157498,7 +159694,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -158404,7 +160600,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -159096,7 +161292,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                      "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                       "example": "assigned"
                     },
                     "systemActorPrincipalId": {
@@ -172373,6 +174569,12 @@
                             ],
                             "description": "Principal ID (TypeID) of the teammate who created the view. Null when unknown.",
                             "example": "principal_01m8rzdgxqecrb4117p85yxmdw"
+                          },
+                          "conversationCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "For a pinned view, the conversation count visible to the caller using its supported inbox filters.",
+                            "example": 4
                           }
                         },
                         "required": [
@@ -205789,6 +207991,7 @@
                             "integration.status_sync_disabled",
                             "integration.status_mappings_updated",
                             "conversation.email_received",
+                            "conversation.auto_ack_sent",
                             "assistant_connector.created",
                             "assistant_connector.updated",
                             "assistant_connector.refreshed",
@@ -207002,6 +209205,7 @@
                             "integration.status_sync_disabled",
                             "integration.status_mappings_updated",
                             "conversation.email_received",
+                            "conversation.auto_ack_sent",
                             "assistant_connector.created",
                             "assistant_connector.updated",
                             "assistant_connector.refreshed",
@@ -222499,7 +224703,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+                          "description": "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
                           "example": "assigned"
                         },
                         "systemActorPrincipalId": {
@@ -245254,6 +247458,76 @@
           },
           "404": {
             "description": "No instance webhook has this ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/admin/users/{userId}/two-factor": {
+      "delete": {
+        "operationId": "resetAdminUserTwoFactor",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reset a user's authenticator",
+        "description": "Instance administrators can remove another user's authenticator and recovery codes. Ends all sessions, invalidates pending challenges and records the reset in the audit log.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the user.",
+              "example": "dvbh5d4ue1zvi3duyefsoqma"
+            },
+            "required": true,
+            "description": "ID of the user.",
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the required instance permission (code INSTANCE_PERMISSION_REQUIRED), the user holds instance permissions the caller lacks (code USER_HAS_MORE_PERMISSIONS), or the request used an API key instead of a user session (code SESSION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No user has this ID",
             "content": {
               "application/json": {
                 "schema": {

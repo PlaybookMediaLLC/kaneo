@@ -1,3 +1,6 @@
+import { useGetPublicHelpCenterScript } from "../../hooks/help-center/use-get-public-help-center-script";
+import { scriptRequest } from "../../portal/help-center-script-document";
+import { HelpCenterScript } from "../../portal/help-center-script";
 import { portalHref } from "../../core/portal-href";
 import { useGetPublicHelpCenter } from "../../hooks/help-center/use-get-public-help-center";
 import { useSearchPublicHelpCenter } from "../../hooks/help-center/use-search-public-help-center";
@@ -54,6 +57,10 @@ export function HelpCenterLocalePage(props: HelpCenterLocalePageProps) {
     viewer,
   );
   const problem = home.error ?? (searchQuery ? results.error : null) ?? null;
+  const script = useGetPublicHelpCenterScript(
+    scriptRequest(workspace, viewer, home.isSuccess),
+    viewer,
+  );
   const gated = (meta.audience as string) !== "public";
 
   return (
@@ -98,6 +105,12 @@ export function HelpCenterLocalePage(props: HelpCenterLocalePageProps) {
               if (searchQuery) void results.refetch();
             }}
           >
+            {home.data && (
+              <HelpCenterScript
+                result={script}
+                workspaceId={props.workspaceId}
+              />
+            )}
             {home.data ? (
               <HelpCenterHome
                 workspaceId={props.workspaceId}

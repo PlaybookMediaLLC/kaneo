@@ -124,13 +124,18 @@ describe("password recovery", () => {
       reset: vi.fn(),
     } satisfies AuthCaptcha;
     const { rerender } = render(
-      <PasswordSignInForm captcha={captcha} onSuccess={vi.fn()} />,
+      <PasswordSignInForm
+        onChallenge={vi.fn()}
+        captcha={captcha}
+        onSuccess={vi.fn()}
+      />,
     );
     expect(
       screen.queryByRole("link", { name: "auth:passwordReset.forgotPassword" }),
     ).toBeNull();
     rerender(
       <PasswordSignInForm
+        onChallenge={vi.fn()}
         captcha={captcha}
         onSuccess={vi.fn()}
         canResetPassword

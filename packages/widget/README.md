@@ -80,6 +80,7 @@ The script reads the instance URL and the workspace (ID or slug) from its own UR
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | `Quills.init(options)`                     | Create launcher + iframe. `options.instanceUrl` and `options.workspace` required. |
 | `Quills.identify(identity?)`               | Attribute activity to a user. Omit for anonymous. Returns a promise of `{ success, user, error? }`. |
+| `Quills.write({ body, teammateId, signature })` | Deliver one server-authorized teammate message to the identified visitor. |
 | `Quills.logout()`                          | Revoke the active widget session on the server, scrub host & iframe state (device id, unread badge, announcements, surveys), close floating panels, and resolve within 500ms. |
 | `Quills.open(options?)`                    | Open the panel; optional deep-link payload (see below).                        |
 | `Quills.close()`                           | Close the panel.                                                               |
@@ -150,6 +151,34 @@ onAnalyticsConsent((granted) => Quills.tracking(granted))
 DNT (`doNotTrack === "1"`) and Global Privacy Control block device-ID access, creation, storage, and sending as well as pageview tracking. Browser signals are checked again when sending analytics. A host withdrawal survives destroy/re-init unless the host explicitly opts in again.
 
 The launcher and panel work either way; only pageview tracking waits for consent. Withdrawing with `tracking(false)` stops future pageviews and removes the stored device id; visits the instance already recorded stay in its analytics.
+
+### Signed teammate messages
+
+Choose the copy and the sender on your host server. Derive `visitorSub` from the current authenticated account using the same ID as the signed identity token. Use the canonical workspace ID even if the launcher uses its slug. Never accept a sender, recipient or message supplied by the browser for signing.
+
+```ts
+import { signQuillsWrite } from '@quills/widget/server'
+
+const message = { teammateId: supportPrincipalId, body: 'Can we help with setup?' }
+const signature = await signQuillsWrite(
+  { ...message, visitorSub: currentUser.id, workspaceId },
+  widgetSecret,
+)
+return Response.json({ ...message, signature }, { headers: { 'Cache-Control': 'no-store' } })
+```
+
+In your web app, wait for successful identification before writing.
+
+```ts
+const visitor = await Quills.identify({ ssoToken })
+if (visitor.success && visitor.user) {
+  const message = await fetch('/support/welcome').then(r => r.json())
+  const result = await Quills.write(message)
+  if (result.success) console.log(result.conversationId)
+}
+```
+
+The signature expires after two minutes and works once. Send up to five messages per visitor in ten minutes. The server checks the messenger setting, visitor, message text (1–2,000 characters) and active teammate reply permissions. It continues the latest open, shared widget messenger conversation without an assigned team or starts one. A closed launcher shows the first preview for that visitor in a browser session. Opening it goes directly to the conversation. The API never needs the host signing secret from the browser.
 
 ### `identify` shapes
 

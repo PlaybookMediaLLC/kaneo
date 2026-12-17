@@ -1,3 +1,4 @@
+import { windowStart } from "./performance-window";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -44,7 +45,7 @@ const searchInsights = defineQuillsRoute({
   query: z.object({
     days: pagingNumber(1, 366, 30).openapi({
       description:
-        "Length of the trailing window in days, counted back from now",
+        "Trailing days counted back from now, capped by log retention",
       example: 30,
     }),
     limit: pagingNumber(1, 100, 25).openapi({
@@ -144,7 +145,7 @@ const searchInsights = defineQuillsRoute({
   }),
   responseDescription: "Help-center search analytics",
   handler: async ({ db, query }) => {
-    const since = new Date(Date.now() - query.days * 86_400_000);
+    const since = windowStart(query.days);
     const [totals] = await db
       .select({
         total: sql<number>`count(*)::int`,

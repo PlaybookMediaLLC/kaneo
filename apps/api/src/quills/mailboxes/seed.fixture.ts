@@ -155,7 +155,7 @@ async function seedMessageAndDraft(
         .values({
           conversationId: opts.conversationId,
           principalId: actor.principalId,
-          senderType: "agent",
+          senderType: "visitor",
           content: "Original body",
           mailboxId: opts.mailboxId,
           externalMessageId: `ext-${opts.tag}`,

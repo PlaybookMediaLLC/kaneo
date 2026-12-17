@@ -157,10 +157,14 @@ export async function assertCurrentActorCanViewConversation(
   db: Database,
   conversation: ConversationVisibilityTarget,
   kind: "Conversation" | "File" | "Message" = "Conversation",
+  requireReply = false,
 ): Promise<void> {
   const actor = currentQuillsActor();
   if (!actor) return;
-  await assertConversationVisible(db, conversation, actor, { kind });
+  await assertConversationVisible(db, conversation, actor, {
+    kind,
+    requireReply,
+  });
 }
 
 /**
