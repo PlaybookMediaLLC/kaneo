@@ -1,3 +1,6 @@
+import type { GetEmailAutoAckResponse } from "../../api/team/get-email-auto-ack";
+import { useGetEmailAutoAck } from "../../hooks/team/use-get-email-auto-ack";
+import { AutoAckSection } from "./parts/auto-ack-section";
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -71,6 +74,7 @@ function renderAdminEmailSections(opts: {
   status?: GetEmailChannelStatusResponse;
   config?: GetEmailChannelConfigResponse;
   log?: ListRecentEmailLogResponse;
+  autoAck?: GetEmailAutoAckResponse;
   offboarding?: ListOffboardingMailboxesResponse;
 }) {
   const { workspaceId, fromSetup, t, status, config, log, offboarding } = opts;
@@ -88,6 +92,13 @@ function renderAdminEmailSections(opts: {
           fromSetup={fromSetup}
         />
       </div>
+      {opts.autoAck && (
+        <AutoAckSection
+          key={workspaceId}
+          workspaceId={workspaceId}
+          settings={opts.autoAck}
+        />
+      )}
       <SendingSection
         workspaceId={workspaceId}
         addresses={config?.sendingAddresses ?? []}
@@ -118,15 +129,20 @@ export function SettingsConversationsEmailPage({
   const log = useListRecentEmailLog(adminInput, team.viewer);
   const mailboxes = useListMailboxes({ param: { workspaceId } }, team.viewer);
   const offboarding = useListOffboardingMailboxes(adminInput, team.viewer);
+  const autoAck = useGetEmailAutoAck(adminInput, team.viewer);
   const queries = manage
-    ? [status, config, log, mailboxes, offboarding]
+    ? [status, config, log, mailboxes, offboarding, autoAck]
     : [mailboxes];
   const ready = !queries.some((query) => query.isPending);
   const scrolledRef = useRef<string | null>(null);
   const hashTarget = (routerHash || window.location.hash).replace(/^#/, "");
 
   useEffect(() => {
-    if (hashTarget !== "inbound" && hashTarget !== "domains") {
+    if (
+      hashTarget !== "inbound" &&
+      hashTarget !== "domains" &&
+      hashTarget !== "auto-ack"
+    ) {
       scrolledRef.current = null;
       return;
     }
@@ -149,6 +165,9 @@ export function SettingsConversationsEmailPage({
       >
         <TeamStateView
           loading={!ready}
+          onRetry={() => {
+            void Promise.all(queries.map((q) => q.refetch()));
+          }}
           problem={queries.find((query) => query.error)?.error}
         >
           <ConnectedMailboxesSection
@@ -165,6 +184,7 @@ export function SettingsConversationsEmailPage({
                 config: config.data,
                 log: log.data,
                 offboarding: offboarding.data,
+                autoAck: autoAck.data,
               })
             : null}
         </TeamStateView>
