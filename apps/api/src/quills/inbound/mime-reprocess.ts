@@ -210,8 +210,15 @@ export async function commitMessageReprocess(
       principalId: conversationMessages.principalId,
     })
     .from(conversationMessages)
-    .where(eq(conversationMessages.id, messageId))
-    .limit(1);
+    .where(
+      and(
+        eq(conversationMessages.id, messageId),
+        isNull(conversationMessages.deletedAt),
+        eq(conversationMessages.sendStatus, "sent"),
+      ),
+    )
+    .limit(1)
+    .for("update");
   if (!msg) throw new HTTPException(404, { message: "Message not found" });
   if (msg.redactedAt) {
     throw new HTTPException(409, {

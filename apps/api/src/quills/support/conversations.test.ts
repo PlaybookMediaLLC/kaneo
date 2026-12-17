@@ -3,7 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createId, toUuid } from "@kaneo/ids";
-import { verifyLocalStorageToken } from "../../storage/local-driver";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { localStorageRoutes, putLocalObject } from "../../storage/local-driver";
 import { boards } from "../../database/quills/schema/boards";
 import {
   conversationMessages,
@@ -736,9 +740,17 @@ describe.skipIf(!url)("Support conversations", () => {
   }) => {
     vi.stubEnv("STORAGE_DRIVER", "local");
     vi.stubEnv("BETTER_AUTH_SECRET", "quills-disposable-storage-test-secret");
-    onTestFinished(() => {
+    const root = await mkdtemp(join(tmpdir(), "quills-eml-"));
+    vi.stubEnv("LOCAL_STORAGE_DIR", root);
+    onTestFinished(async () => {
       vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
     });
+    const storageKey = `quills/${world.a}/${unique("original")}.eml`;
+    const original = Buffer.from(
+      "From: sender@example.test\r\nTo: support@example.test\r\nSubject: Help\r\nMessage-ID: <one@example.test>\r\nX-Trace: abc\r\n\r\nCan you help?\r\n",
+    );
+    await putLocalObject(storageKey, original, "message/rfc822");
     const { visitorMessageId, agentMessageId } = await world.scoped(
       world.a,
       world.users.owner,
@@ -758,9 +770,9 @@ describe.skipIf(!url)("Support conversations", () => {
           name: "message.eml",
           contentType: "message/rfc822",
           family: "other",
-          size: 400,
-          sha256: "0".repeat(64),
-          storageKey: `quills/${world.a}/${unique("original")}.eml`,
+          size: original.length,
+          sha256: createHash("sha256").update(original).digest("hex"),
+          storageKey,
           kind: "raw_eml",
           source: "email",
           messageId: visitorMessageId,
@@ -779,16 +791,15 @@ describe.skipIf(!url)("Support conversations", () => {
       fileId: file!.id,
       filename: "message.eml",
       contentType: "message/rfc822",
-      size: 400,
+      size: original.length,
     });
     const token = new URL(result.body.downloadUrl).pathname.split("/").at(-1)!;
-    expect(verifyLocalStorageToken(token)).toMatchObject({
-      op: "download",
-      contentType: "message/rfc822",
-      disposition: expect.stringContaining(
-        'attachment; filename="message.eml"',
-      ),
-    });
+    const download = await localStorageRoutes.request(`/object/${token}`);
+    expect(download.headers.get("content-type")).toBe("message/rfc822");
+    expect(download.headers.get("content-disposition")).toContain(
+      'attachment; filename="message.eml"',
+    );
+    expect(Buffer.from(await download.arrayBuffer())).toEqual(original);
     expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
     expect(Date.parse(result.body.downloadExpiresAt)).toBeGreaterThan(
       Date.now(),

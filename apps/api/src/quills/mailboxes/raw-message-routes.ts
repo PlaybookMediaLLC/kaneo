@@ -9,7 +9,7 @@ import {
   commitMessageReprocess,
   prepareMessageReprocess,
 } from "../framework/mailbox-bridge";
-import { messageParams } from "../support/conversation-model";
+import { findConversation, messageParams } from "../support/conversation-model";
 import { findMessage } from "../support/message-model";
 import { rawMessageDownloadSchema } from "./schemas";
 
@@ -161,7 +161,17 @@ export const reprocessMessageRawEml = defineQuillsRoute({
       existingAttachmentKeys: new Set(prepared.existingKeys),
     }),
   }),
-  handler: async ({ db, params, called }) => {
+  handler: async ({ db, actor, params, called }) => {
+    // Redaction takes the same parent lock. Recheck access after the storage read.
+    const parent = await findConversation(db, called.conversationId, true);
+    if (
+      parent.visibility === "private" &&
+      parent.ownerPrincipalId !== actor.principalId
+    ) {
+      throw new HTTPException(403, {
+        message: "Only the conversation owner can reprocess this message.",
+      });
+    }
     const res = await commitMessageReprocess(
       db,
       params.messageId,
@@ -171,7 +181,7 @@ export const reprocessMessageRawEml = defineQuillsRoute({
       reprocessed: true,
       attachmentCount: res.attachmentCount,
       conversationId: called.conversationId,
-      visibility: called.visibility,
+      visibility: parent.visibility,
     };
   },
 });
