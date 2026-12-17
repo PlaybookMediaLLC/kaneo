@@ -272,6 +272,7 @@ const uk: Catalog = {
   AI: "ШІ",
   "That helped": "Це допомогло",
   "Handed off to the team": "Передано команді",
+  "AI is preparing a reply": "ШІ готує відповідь",
   Assistant: "Асистент",
   "Submit request": "Надіслати запит",
   "Request submitted": "Запит надіслано",

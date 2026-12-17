@@ -570,6 +570,12 @@
 .qb-widget .qb-handoff-button:not(:disabled):hover { background: var(--qb-hover); color: var(--qb-ink); }
 
 
+.qb-assistant-typing { display: flex; align-items: center; gap: 9px; width: fit-content; margin-top: 16px; padding: 10px 14px; background: var(--qb-card); color: var(--qb-muted); border-radius: 16px; }
+.qb-typing-dots { display: flex; gap: 4px; }
+.qb-typing-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: qb-typing 1.2s ease-in-out infinite; }
+.qb-typing-dots i:nth-child(2) { animation-delay: .14s; }
+.qb-typing-dots i:nth-child(3) { animation-delay: .28s; }
+@keyframes qb-typing { 0%, 50%, 100% { opacity: .5; transform: translateY(0); } 25% { opacity: 1; transform: translateY(-3px); } }
 .qb-agent-label, .qb-answer-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .qb-agent-label .qb-avatar { width: 20px; height: 20px; }
 .qb-ai { border: 1px solid var(--qb-line); border-radius: 5px; padding: 0 4px; font-size: 11px; }

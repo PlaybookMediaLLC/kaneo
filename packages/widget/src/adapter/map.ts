@@ -62,6 +62,7 @@ export interface ApiArticle {
 }
 export interface ApiConversation {
   handedOff?: boolean;
+  assistantPending?: boolean;
   id: string;
   subject: string | null;
   preview: string | null;
@@ -225,6 +226,7 @@ export function toConversation(
   return {
     id: conversation.id,
     ...(conversation.handedOff && { handedOff: true }),
+    ...(conversation.assistantPending && { assistantPending: true }),
     title: conversation.subject ?? conversation.preview ?? "Conversation",
     unreadCount: conversation.unreadCount,
     messages: messages.map(toMessage),

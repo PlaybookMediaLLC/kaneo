@@ -48,7 +48,7 @@ import {
   type ConversationId,
   type PrincipalId,
 } from "../conversation-model";
-import { assistantStatus } from "../assistant-buckets";
+import { assistantInvolvements as involvement } from "../../../database/quills/schema/assistant";
 import { embedsOf, type MessageId } from "../message-model";
 import { reopenLinkedTicketsForConversation } from "../../integrations/work-item-graph";
 import { projectCustomerStatus } from "../office-hours-calc";
@@ -297,6 +297,11 @@ export const customerConversationSchema = z
         "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
       example: "open",
     }),
+    assistantPending: z.boolean().optional().openapi({
+      description:
+        "Whether the AI assistant has a reply queued or in progress for this conversation.",
+      example: false,
+    }),
     handedOff: z.boolean().optional().openapi({
       description: "A teammate has taken over this conversation.",
       example: false,
@@ -428,35 +433,34 @@ export async function toConversations(
   me: PrincipalId,
   rows: ConversationRow[],
 ) {
-  const unread = rows.length
-    ? await unreadByConversation(
-        db,
-        me,
-        rows.map((row) => row.id),
-      )
-    : new Map<string, number>();
-  const handedOff = new Set(
-    rows.length
-      ? (
-          await db
-            .select({ id: conversations.id })
-            .from(conversations)
-            .where(
-              and(
-                inArray(
-                  conversations.id,
-                  rows.map((row) => row.id),
-                ),
-                eq(conversations.visitorPrincipalId, me),
-                sql`${assistantStatus} = 'handed_off'`,
-              ),
-            )
-        ).map((item) => item.id)
-      : [],
-  );
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.id);
+  const unread = await unreadByConversation(db, me, ids);
+  const states = await db
+    .selectDistinctOn([involvement.conversationId], {
+      id: involvement.conversationId,
+      status: involvement.status,
+      pending: sql<boolean>`${involvement.status} = 'active' and ${involvement.pendingMessageId} is not null`,
+    })
+    .from(involvement)
+    .innerJoin(conversations, eq(conversations.id, involvement.conversationId))
+    .where(
+      and(
+        inArray(conversations.id, ids),
+        eq(conversations.visitorPrincipalId, me),
+        eq(conversations.visibility, "shared"),
+      ),
+    )
+    .orderBy(
+      involvement.conversationId,
+      desc(involvement.createdAt),
+      desc(involvement.id),
+    );
+  const assistant = new Map(states.map((state) => [state.id, state]));
   return rows.map((row) => ({
     id: row.id,
-    handedOff: handedOff.has(row.id),
+    handedOff: assistant.get(row.id)?.status === "handed_off",
+    assistantPending: assistant.get(row.id)?.pending ?? false,
     status: row.status,
     customerStatus: projectCustomerStatus(row),
     isReadOnly: row.status === "closed",

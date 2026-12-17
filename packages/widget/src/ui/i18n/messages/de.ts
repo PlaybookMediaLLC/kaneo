@@ -268,6 +268,7 @@ const de: Catalog = {
   AI: "KI",
   "That helped": "Das hat geholfen",
   "Handed off to the team": "An das Team übergeben",
+  "AI is preparing a reply": "Die KI bereitet eine Antwort vor",
   Assistant: "Assistent",
   "Submit request": "Anfrage senden",
   "Request submitted": "Anfrage gesendet",

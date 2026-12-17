@@ -267,6 +267,7 @@ const ar: Catalog = {
   AI: "ذكاء اصطناعي",
   "That helped": "أفادني ذلك",
   "Handed off to the team": "تم تحويل المحادثة إلى الفريق",
+  "AI is preparing a reply": "يُعدّ الذكاء الاصطناعي ردًا",
   Assistant: "المساعد",
   "Submit request": "إرسال الطلب",
   "Request submitted": "تم إرسال الطلب",

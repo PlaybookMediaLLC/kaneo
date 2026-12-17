@@ -274,6 +274,7 @@ const pl: Catalog = {
   AI: "AI",
   "That helped": "To pomogło",
   "Handed off to the team": "Przekazano zespołowi",
+  "AI is preparing a reply": "AI przygotowuje odpowiedź",
   Assistant: "Asystent",
   "Submit request": "Wyślij prośbę",
   "Request submitted": "Prośba wysłana",

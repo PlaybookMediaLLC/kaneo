@@ -158,6 +158,8 @@ export type AnswerVote = { rating: 1 | 5 } | { resolved: true };
 
 export interface Conversation {
   handedOff?: boolean;
+  /** The server has queued or started an AI reply to this visitor. */
+  assistantPending?: boolean;
   id: string;
   title: string;
   unreadCount?: number;

@@ -265,6 +265,7 @@ const pt_BR: Catalog = {
   AI: "IA",
   "That helped": "Isso ajudou",
   "Handed off to the team": "Encaminhado à equipe",
+  "AI is preparing a reply": "A IA está preparando uma resposta",
   Assistant: "Assistente",
   "Submit request": "Enviar solicitação",
   "Request submitted": "Solicitação enviada",

@@ -259,6 +259,7 @@ export const en = {
   AI: "AI",
   "That helped": "That helped",
   "Handed off to the team": "Handed off to the team",
+  "AI is preparing a reply": "AI is preparing a reply",
   Assistant: "Assistant",
   "Submit request": "Submit request",
   "Request submitted": "Request submitted",

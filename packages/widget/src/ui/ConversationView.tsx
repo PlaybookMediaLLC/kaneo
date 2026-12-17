@@ -1,3 +1,4 @@
+import { conversationActivity } from "./conversation-activity.js";
 import { HandoffButton } from "./HandoffButton.js";
 import { Fragment, useEffect, useRef, type RefObject } from "react";
 import { useConversationScroll } from "./useConversationScroll.js";
@@ -59,9 +60,8 @@ export function ConversationView({
   const t = useT();
   const locale = useLocale();
   const scroll = useConversationScroll(conversation, scrollContainer);
-  const handedOff =
-    conversation.handedOff ??
-    conversation.messages.some((message) => message.assistantHandoff);
+  const { handedOff, lastReply, assistantTyping } =
+    conversationActivity(conversation);
   const acknowledged = useRef(false);
   useEffect(() => {
     // Capture and position the opening unread boundary before a host can clear it.
@@ -70,10 +70,6 @@ export function ConversationView({
       onRead?.();
     }
   }, [onRead]);
-  const lastReply = conversation.messages.reduce(
-    (last, message, index) => (message.system ? last : index),
-    -1,
-  );
   const stamps = conversation.messages.map((message) =>
     messageTime(message.sentAt, locale),
   );
@@ -191,6 +187,19 @@ export function ConversationView({
             </Fragment>
           );
         })}
+        {assistantTyping && !offline && (
+          <div className="qb-assistant-typing">
+            <span className="qb-sr-only">{t("AI is preparing a reply")}</span>
+            <span className="qb-ai" aria-hidden="true">
+              {t("AI")}
+            </span>
+            <span className="qb-typing-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
       </div>
       {scroll.away && (
         <button

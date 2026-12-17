@@ -270,6 +270,7 @@ const ru: Catalog = {
   AI: "ИИ",
   "That helped": "Это помогло",
   "Handed off to the team": "Передано команде",
+  "AI is preparing a reply": "ИИ готовит ответ",
   Assistant: "Ассистент",
   "Submit request": "Отправить запрос",
   "Request submitted": "Запрос отправлен",

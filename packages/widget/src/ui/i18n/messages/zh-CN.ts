@@ -243,6 +243,7 @@ const zh_CN: Catalog = {
   AI: "AI",
   "That helped": "有帮助",
   "Handed off to the team": "已转交团队",
+  "AI is preparing a reply": "AI 正在准备回复",
   Assistant: "助手",
   "Submit request": "提交请求",
   "Request submitted": "请求已提交",

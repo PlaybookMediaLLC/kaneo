@@ -266,6 +266,7 @@ const nl: Catalog = {
   AI: "AI",
   "That helped": "Dit hielp",
   "Handed off to the team": "Overgedragen aan het team",
+  "AI is preparing a reply": "AI bereidt een antwoord voor",
   Assistant: "Assistent",
   "Submit request": "Verzoek indienen",
   "Request submitted": "Verzoek ingediend",

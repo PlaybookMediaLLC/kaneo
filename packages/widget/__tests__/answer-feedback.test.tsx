@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { ConversationView } from "../src/ui/ConversationView.js";
 import { emptyDraft } from "../src/ui/useDrafts.js";
-import { toMessage } from "../src/adapter/map.js";
+import { toConversation, toMessage } from "../src/adapter/map.js";
 import { MessagesView } from "../src/ui/MessagesView.js";
 
 afterEach(cleanup);
@@ -149,4 +149,45 @@ it("keeps human help accessible, blocks duplicate or offline requests and shows 
       .hasAttribute("disabled"),
   ).toBe(true);
   expect(screen.queryByRole("button", { name: "That helped" })).toBeNull();
+});
+
+it("shows three dots only while an AI response to the last visitor message is pending", () => {
+  const pending = toConversation(
+    {
+      id: "c",
+      subject: "Export",
+      preview: null,
+      unreadCount: 0,
+      assistantPending: true,
+    },
+    [
+      {
+        id: "q",
+        content: "Export?",
+        fromVisitor: true,
+        author: null,
+        createdAt: "2026-11-01T09:59:00Z",
+      },
+    ],
+  );
+  const status = () => screen.queryByText("AI is preparing a reply");
+  const view = render(<ConversationView {...props} conversation={pending} />);
+  expect(status()).toBeTruthy();
+  expect(
+    screen.getByRole("log").querySelectorAll(".qb-typing-dots i"),
+  ).toHaveLength(3);
+  view.rerender(<ConversationView {...props} conversation={pending} offline />);
+  expect(status()).toBeNull();
+  for (const conversation of [
+    { ...pending, assistantPending: false },
+    { ...pending, handedOff: true },
+    { ...pending, messages: [...pending.messages, answer] },
+    {
+      ...pending,
+      messages: [...pending.messages, { ...answer, fromAssistant: false }],
+    },
+  ]) {
+    view.rerender(<ConversationView {...props} conversation={conversation} />);
+    expect(status()).toBeNull();
+  }
 });

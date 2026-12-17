@@ -16,6 +16,7 @@ const message = (id: string, at: string, fromVisitor: boolean) => ({
 it("shows a team reply that arrives after the visitor read the thread", async () => {
   // A small in-memory server: one conversation, team messages count as unread after the read mark.
   const thread = [message("m1", "2026-11-01T00:00:00.000Z", true)];
+  let pending = true;
   let readThrough = "";
   const unread = () =>
     thread.filter((item) => !item.fromVisitor && item.createdAt > readThrough)
@@ -23,6 +24,7 @@ it("shows a team reply that arrives after the visitor read the thread", async ()
   const summary = () => ({
     id: "c1",
     subject: "Billing",
+    assistantPending: pending,
     preview: null,
     unreadCount: unread(),
     lastMessageAt: thread[thread.length - 1]!.createdAt,
@@ -66,6 +68,14 @@ it("shows a team reply that arrives after the visitor read the thread", async ()
   const ids = () =>
     result.current.conversations?.[0]?.messages.map((m) => m.id);
   await waitFor(() => expect(ids()).toEqual(["m1"]));
+
+  // A stopped turn has no new message and leaves the unread count unchanged.
+  expect(result.current.conversations?.[0]?.assistantPending).toBe(true);
+  pending = false;
+  await waitFor(() =>
+    expect(result.current.conversations?.[0]?.assistantPending).toBeFalsy(),
+  );
+  expect(ids()).toEqual(["m1"]);
 
   thread.push(message("r1", "2026-11-01T00:01:00.000Z", false));
   await waitFor(() => expect(ids()).toEqual(["m1", "r1"]));

@@ -111,6 +111,7 @@ async function send(id?: string, content = "published") {
   return {
     id: String(res.body.conversation.id),
     messageId: String(res.body.message.id),
+    assistantPending: res.body.conversation.assistantPending,
   };
 }
 const eventsFor = async (id: string) =>
@@ -267,6 +268,7 @@ describe.skipIf(!url)("widget AI agent", () => {
     expect((await configure({ agentMaxTurns: 0 })).status).toBe(400);
     await configure({ agentEnabled: false });
     const off = await send();
+    expect(off.assistantPending).toBe(false);
     expect(await eventsFor(off.id)).toHaveLength(0);
     const created = await pool.query(
       "SELECT event_id FROM quills.events WHERE type='conversation.created' AND entity_id=$1",
@@ -289,7 +291,9 @@ describe.skipIf(!url)("widget AI agent", () => {
   });
 
   it("uses a system actor, fences a lost lease, delivers once, and scopes ratings and counts", async () => {
-    const { id } = await send();
+    const { id, assistantPending } = await send();
+    expect(assistantPending).toBe(true);
+    expect((await thread(id)).conversation.assistantPending).toBe(true);
     const event = await eventFor(id);
     expect(await activity(id)).toMatchObject({
       outcome: "active",
@@ -307,7 +311,8 @@ describe.skipIf(!url)("widget AI agent", () => {
     expect(retry.attempts).toBe(2);
     await runAiJob(workspace, retry);
     await deliver(id);
-    const { messages } = await thread(id);
+    const { messages, conversation } = await thread(id);
+    expect(conversation.assistantPending).toBe(false);
     expect(messages).toHaveLength(2);
     expect(messages[1]).toMatchObject({
       author: { name: "Ava" },
@@ -373,6 +378,7 @@ describe.skipIf(!url)("widget AI agent", () => {
       ).rows,
     ).toEqual([{ status: "failed", attempts: 1 }]);
     expect(provider.requests).toHaveLength(0);
+    expect((await thread(id)).conversation.assistantPending).toBe(false);
     expect((await activity(id)).answering).toBe(false);
   });
 
@@ -431,7 +437,11 @@ describe.skipIf(!url)("widget AI agent", () => {
   it("coalesces follow-ups and does not publish stale text", async () => {
     const { id } = await send();
     const pending = await answerCustomer(workspace, await eventFor(id));
-    await Promise.all([send(id), send(id)]);
+    const followUps = await Promise.all([send(id), send(id)]);
+    expect(followUps.map((result) => result.assistantPending)).toEqual([
+      true,
+      true,
+    ]);
     expect(await eventsFor(id)).toHaveLength(1);
     await withQuillsSystemWorkspace(workspace, pending);
     expect(await eventsFor(id)).toHaveLength(2);
@@ -494,6 +504,7 @@ describe.skipIf(!url)("widget AI agent", () => {
       expect(notes.rows[0].content).toContain("published");
       const visible = await thread(id);
       expect(visible.conversation.handedOff).toBe(true);
+      expect(visible.conversation.assistantPending).toBe(false);
       expect(JSON.stringify(visible)).not.toContain(notes.rows[0].content);
       expect(JSON.stringify(visible)).not.toContain("Never show this");
       const before = await eventsFor(id);

@@ -157,13 +157,15 @@ export function conversationRoutes(audience: Customer) {
       eq(conversationMessages.id, messageId),
     );
     if (!row) throw notFound("Message");
+    // Read the customer state after reserving the turn so the send response includes it.
+    const dispatch = claimed
+      ? await widgetDispatch(db, conversation, messageId)
+      : undefined;
     return {
       message: toMessages([row])[0]!,
       conversation: (await toConversations(db, me, [conversation]))[0]!,
       replayed,
-      dispatch: claimed
-        ? await widgetDispatch(db, conversation, messageId)
-        : undefined,
+      dispatch,
     };
   }
 

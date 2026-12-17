@@ -39407,6 +39407,11 @@
                             "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                             "example": "open"
                           },
+                          "assistantPending": {
+                            "type": "boolean",
+                            "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                            "example": false
+                          },
                           "handedOff": {
                             "type": "boolean",
                             "description": "A teammate has taken over this conversation.",
@@ -39908,6 +39913,11 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
                         "handedOff": {
                           "type": "boolean",
                           "description": "A teammate has taken over this conversation.",
@@ -40218,6 +40228,11 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
                         },
                         "handedOff": {
                           "type": "boolean",
@@ -41373,6 +41388,11 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
                         "handedOff": {
                           "type": "boolean",
                           "description": "A teammate has taken over this conversation.",
@@ -41736,6 +41756,11 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
                         },
                         "handedOff": {
                           "type": "boolean",
@@ -45156,6 +45181,11 @@
                             "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                             "example": "open"
                           },
+                          "assistantPending": {
+                            "type": "boolean",
+                            "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                            "example": false
+                          },
                           "handedOff": {
                             "type": "boolean",
                             "description": "A teammate has taken over this conversation.",
@@ -45724,6 +45754,11 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
                         "handedOff": {
                           "type": "boolean",
                           "description": "A teammate has taken over this conversation.",
@@ -46034,6 +46069,11 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
                         },
                         "handedOff": {
                           "type": "boolean",
@@ -47197,6 +47237,11 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
                         "handedOff": {
                           "type": "boolean",
                           "description": "A teammate has taken over this conversation.",
@@ -47560,6 +47605,11 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
                         },
                         "handedOff": {
                           "type": "boolean",
