@@ -51,6 +51,24 @@ Use `GET /quills/{workspaceId}/portal/invites` to view invitations. For a pendin
 An accepted invitation cannot be canceled through this endpoint. To remove that customer's access,
 block the customer. Treat invitation links as private and never paste them into public logs or tickets.
 
+## Acknowledge a new support email
+
+In conversation settings, open **Email** and find **Email acknowledgements**.
+Enable **Confirm new email conversations**, write the message and review the
+preview before selecting **Save acknowledgement**. Choose **Insert variable**
+to add a supported value. Leave the subject empty to reply to the original
+subject. You can also save with Control+Enter or Command+Enter.
+
+The acknowledgement applies to the first customer email in a conversation.
+It skips automated mail, blocked addresses, spam and conversations a teammate
+has already answered. Choose a delay of up to ten minutes and a cooldown of
+1–168 hours per address. The default cooldown is 24 hours. To limit replies to
+messages received outside office hours, configure office hours in General first.
+
+A confirmed send adds an internal notice to the conversation. Turn off
+**Confirm new email conversations** and save to stop future acknowledgements,
+including queued replies that the worker has yet to check.
+
 ## Ask customers a survey
 
 Open **Feedback › Surveys** in the workspace to create and run in-app surveys. You need
