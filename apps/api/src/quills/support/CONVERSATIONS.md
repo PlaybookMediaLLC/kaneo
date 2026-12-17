@@ -139,11 +139,9 @@ Differences from the source, on purpose:
 | operationId | Route | Action | Tables | Event | Tests |
 |---|---|---|---|---|---|
 | `bulkQuillsUpdateConversations` | `POST /conversations/bulk` (≤ 100 IDs; assign, assign_team, priority, snooze, tag, close, reopen, restore_spam) | update | as the single routes | `conversation.bulk_updated` | contract, rollback, batch |
-| `bulkQuillsDeleteConversations` | `POST /conversations/bulk-delete` (≤ 100 spam-ended IDs, hard delete) | delete | `conversations` and its cascades | `conversation.deleted` | contract, rollback, batch |
+| `bulkQuillsDeleteConversations` | `POST /conversations/bulk-delete` (≤ 100 spam-ended IDs, hard delete) | delete and manage_settings | `conversations` and its cascades | `conversation.deleted` | contract, rollback, batch |
 
-Merged: 1 (`bulkQuillsUpdateConversations`, split by action: `delete_forever` needs the delete
-action). All or nothing: one missing ID, one blocked close or one invalid assignee returns 404 or 409
-and changes nothing. The `macro` action belongs to the macros slice.
+The default batch is atomic. The optional `allowPartial` mode reports missing required close attributes or invalid spam restores in `failures`. Unchanged rows are successful. Every ID must pass workspace, visibility and write checks before any mutation. Missing targets, denied access and unexpected failures roll back all writes and notices. Permanent deletion always stays atomic.
 
 ## Test conversations (RFC 0001, lane M1)
 
