@@ -14,7 +14,7 @@ import { MacroSuggestions } from "./macro-suggestions";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { MacroActionChips } from "../../settings-conversations-macros/macro-action-chips";
 import { MacroPickerButton } from "./macro-picker-button";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { RecipientChipInput } from "./recipient-chip-input";
 
 export interface ConversationComposerProps {

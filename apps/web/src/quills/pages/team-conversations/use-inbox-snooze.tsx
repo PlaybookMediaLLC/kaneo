@@ -6,7 +6,7 @@ import { useTeamRuntime } from "../../team/runtime";
 import { useKeyShortcuts } from "../../ui/inbox/use-key-shortcuts";
 import { SnoozePicker } from "../../ui/inbox/snooze-picker";
 import { useCommandPaletteStore } from "../../ui/upstream";
-import { ActionProblem } from "../team-conversation/parts/action-problem";
+import { ActionProblem } from "../../ui/inbox/action-problem";
 import type { Conversation } from "./conversation-list";
 
 function useSnoozeCommand(

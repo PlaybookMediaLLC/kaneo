@@ -1,6 +1,5 @@
-import { bulkOutcome } from "./bulk-outcome-schema";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { blockedChanges } from "./bulk-outcomes";
+import { blockedChanges, bulkOutcome } from "./bulk-outcomes";
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
