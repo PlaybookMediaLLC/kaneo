@@ -1,3 +1,4 @@
+import { isNull } from "drizzle-orm";
 import { columnTable, projectTable } from "../../database/schema";
 import { postStatuses } from "../../database/quills/schema/statuses";
 import { ticketStatuses } from "../../database/quills/schema/tickets";
@@ -25,6 +26,7 @@ async function seedSide(env: ContractEnv, workspaceId: string) {
     const [ticketStatus] = await db
       .select({ id: ticketStatuses.id })
       .from(ticketStatuses)
+      .where(isNull(ticketStatuses.deletedAt))
       .limit(1);
     return {
       projectId,
