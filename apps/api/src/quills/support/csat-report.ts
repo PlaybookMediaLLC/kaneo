@@ -11,6 +11,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -38,6 +39,38 @@ type Scope = {
   isLimitedCollaborator?: boolean;
   query: CsatFilters;
 };
+
+// The rating snapshot is authoritative even if it was unassigned. Only
+// unanswered email requests use the current conversation assignment.
+function attribution(snapshot: SQL, current: SQL) {
+  return or(
+    and(isNotNull(c.csatRating), snapshot),
+    and(isNull(c.csatRating), current),
+  );
+}
+
+function assignment({ teamId, agentPrincipalId: agent }: CsatFilters) {
+  return and(
+    teamId &&
+      attribution(
+        teamId === "unassigned"
+          ? isNull(c.csatTeamId)
+          : eq(c.csatTeamId, teamId),
+        teamId === "unassigned"
+          ? isNull(c.assignedTeamId)
+          : eq(c.assignedTeamId, teamId),
+      ),
+    agent &&
+      attribution(
+        agent === "unassigned"
+          ? isNull(c.csatAgentPrincipalId)
+          : eq(c.csatAgentPrincipalId, agent),
+        agent === "unassigned"
+          ? isNull(c.assignedAgentPrincipalId)
+          : eq(c.assignedAgentPrincipalId, agent),
+      ),
+  );
+}
 
 async function visible({
   db,
@@ -69,10 +102,7 @@ async function visible({
     notTestConversation,
     conversationVisibilitySql(actor.principalId),
     scope,
-    query.teamId ? eq(c.csatTeamId, query.teamId) : undefined,
-    query.agentPrincipalId
-      ? eq(c.csatAgentPrincipalId, query.agentPrincipalId)
-      : undefined,
+    assignment(query),
     query.channel ? eq(c.channel, query.channel) : undefined,
     query.tagId
       ? exists(
@@ -147,12 +177,19 @@ async function summary(
 
 const agentName = sql<string>`coalesce(${principal.displayName},'Former teammate')`;
 const teamName = sql<string>`coalesce(${teams.name},'Former team')`;
+function groupName<T extends { id: string | null; name: string }>(row: T) {
+  return {
+    ...row,
+    id: row.id ?? "unassigned",
+    name: row.id ? row.name : "Unassigned",
+  };
+}
 async function groups(db: Database, where: SQL) {
   const agents = await db
     .select({ id: c.csatAgentPrincipalId, name: agentName, ...metrics })
     .from(c)
     .leftJoin(principal, eq(c.csatAgentPrincipalId, principal.id))
-    .where(and(where, isNotNull(c.csatAgentPrincipalId)))
+    .where(where)
     .groupBy(c.csatAgentPrincipalId, principal.displayName)
     .orderBy(desc(count()), c.csatAgentPrincipalId)
     .limit(51);
@@ -160,7 +197,7 @@ async function groups(db: Database, where: SQL) {
     .select({ id: c.csatTeamId, name: teamName, ...metrics })
     .from(c)
     .leftJoin(teams, eq(c.csatTeamId, teams.id))
-    .where(and(where, isNotNull(c.csatTeamId)))
+    .where(where)
     .groupBy(c.csatTeamId, teams.name)
     .orderBy(desc(count()), c.csatTeamId)
     .limit(51);
@@ -181,8 +218,8 @@ async function groups(db: Database, where: SQL) {
     .orderBy(desc(count()), tags.id)
     .limit(51);
   return {
-    byAgent: agents.slice(0, 50).map((row) => ({ ...row, id: row.id! })),
-    byTeam: teamRows.slice(0, 50).map((row) => ({ ...row, id: row.id! })),
+    byAgent: agents.slice(0, 50).map(groupName),
+    byTeam: teamRows.slice(0, 50).map(groupName),
     byTag: tagRows.slice(0, 50),
     byChannel: channels.slice(0, 50),
     truncated: [agents, teamRows, channels, tagRows].some(

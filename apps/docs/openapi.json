@@ -152309,23 +152309,47 @@
           },
           {
             "schema": {
-              "type": "string",
-              "description": "Only items assigned to this team. Accepts the TypeID or its UUID.",
-              "example": "team_01m8rxv9wze05sk3nqtd18s18g"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
             },
             "required": false,
-            "description": "Only items assigned to this team. Accepts the TypeID or its UUID.",
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
             "name": "teamId",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string",
-              "description": "Teammate assigned when the first rating was recorded.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
               "example": "principal_01m8rxy505fewvz41crbgqs67r"
             },
             "required": false,
-            "description": "Teammate assigned when the first rating was recorded.",
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
             "name": "agentPrincipalId",
             "in": "query"
           },
@@ -152800,23 +152824,47 @@
           },
           {
             "schema": {
-              "type": "string",
-              "description": "Only items assigned to this team. Accepts the TypeID or its UUID.",
-              "example": "team_01m8rxv9wze05sk3nqtd18s18g"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `team` prefix. Requests also accept the bare UUID.",
+                  "example": "team_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+              "example": "unassigned"
             },
             "required": false,
-            "description": "Only items assigned to this team. Accepts the TypeID or its UUID.",
+            "description": "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
             "name": "teamId",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string",
-              "description": "Teammate assigned when the first rating was recorded.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "TypeID with the `principal` prefix. Requests also accept the bare UUID.",
+                  "example": "principal_01h455vb4pex5vsknk084sn02q"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "unassigned"
+                  ]
+                }
+              ],
+              "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
               "example": "principal_01m8rxy505fewvz41crbgqs67r"
             },
             "required": false,
-            "description": "Teammate assigned when the first rating was recorded.",
+            "description": "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
             "name": "agentPrincipalId",
             "in": "query"
           },

@@ -6,11 +6,22 @@ import { reportDates, withinRange, rangeMessage } from "./report-dates";
 
 const filters = z.object({
   ...reportDates,
-  teamId: listFilters.shape.teamId,
-  agentPrincipalId: flexibleToTypeIdSchema("principal").optional().openapi({
-    description: "Teammate assigned when the first rating was recorded.",
-    example: "principal_01m8rxy505fewvz41crbgqs67r",
-  }),
+  teamId: flexibleToTypeIdSchema("team")
+    .or(z.literal("unassigned"))
+    .optional()
+    .openapi({
+      description:
+        "Team at first rating, or the current team while unanswered. Use unassigned to select no team.",
+      example: "unassigned",
+    }),
+  agentPrincipalId: flexibleToTypeIdSchema("principal")
+    .or(z.literal("unassigned"))
+    .optional()
+    .openapi({
+      description:
+        "Teammate at first rating, or the current teammate while unanswered. Use unassigned to select no teammate.",
+      example: "principal_01m8rxy505fewvz41crbgqs67r",
+    }),
   tagId: listFilters.shape.tagId,
   channel: listFilters.shape.channel,
 });

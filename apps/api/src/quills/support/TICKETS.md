@@ -250,7 +250,7 @@ They need the portal/widget audience framework or signed inbound email.
 
 ## Customer satisfaction
 
-Both reports apply current conversation visibility and team access before counting or paging. Agent and team filters use the assignment captured at the first rating. Current tags and channel remain live. Unrated requests have no rating-time attribution, so filtering by a credited agent or team excludes them. The email response rate uses the request date and counts ratings received later. Email log retention limits historical request coverage.
+Both reports apply current conversation visibility and team access before counting or paging. Agent and team filters use the assignment captured at the first rating. Current tags and channel remain live. Unanswered email requests use the current assignment until the first rating arrives. A rating submitted without an agent or team stays in the Unassigned group after reassignment. Use the value `unassigned` in either assignment filter to drill into that group. The email response rate uses the request date and counts ratings received later. Email log retention limits historical request coverage.
 
 Migration 0078 copies each existing rating's assignment at upgrade in batches of 5,000 per workspace. This historical attribution is approximate. Schedule a maintenance window for large installations because the transaction retains its table locks until commit. Retain a verified backup for rollback. The three optional lookup indexes are built concurrently by startup and support interrupted-build recovery.
 
