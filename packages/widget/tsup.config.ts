@@ -93,7 +93,16 @@ export default defineConfig([
         },
       },
     ],
-    minify: true,
+    // Keep the host facade within the published 15 KiB gzip budget.
+    minify: "terser",
+    terserOptions: {
+      ecma: 2022,
+      compress: { passes: 3 },
+      format: { ascii_only: true, comments: /^!/ },
+    },
+    esbuildOptions: (options) => {
+      options.minifySyntax = true;
+    },
     banner: { js: BANNER },
     sourcemap: false,
     target: "es2022",

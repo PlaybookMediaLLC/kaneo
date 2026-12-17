@@ -5265,4 +5265,9 @@ export const quillsOperationRoutes = [
     method: "POST",
     path: "/api/quills/{workspaceId}/operations/wipe",
   },
+  {
+    operationId: "writeQuillsWidgetMessage",
+    method: "POST",
+    path: "/api/quills-public/{workspace}/widget/write",
+  },
 ] as const;

@@ -44823,6 +44823,169 @@
         }
       }
     },
+    "/quills-public/{workspace}/widget/write": {
+      "post": {
+        "operationId": "writeQuillsWidgetMessage",
+        "tags": [
+          "Widget (public)"
+        ],
+        "summary": "Deliver a signed teammate message",
+        "description": "Requires the identified visitor's widget bearer and a fresh, single-use HS256 authorization from the host server. Posts as a current teammate with reply access in the visitor's open shared messenger thread, or starts one. Records conversation.created or message.created. Limited to five messages per visitor and 120 attempts per client IP per workspace every ten minutes.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Exact plain text signed by the host application.",
+                    "example": "Can I help you get started?"
+                  },
+                  "teammateId": {
+                    "type": "string",
+                    "description": "The signed author's teammate principal in this workspace.",
+                    "example": "principal_01m8rxfrbhfzr9r84aes8ej5z4"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "description": "A single-use HS256 token from the host server, issued for this workspace, visitor, author and message.",
+                    "example": "signed-widget-write"
+                  }
+                },
+                "required": [
+                  "body",
+                  "teammateId",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The posted message and its visible author",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationId": {
+                      "type": "string",
+                      "description": "The visitor's messenger thread.",
+                      "example": "conversation_01m8rxv9wze05sk3mc2x5ss7d8"
+                    },
+                    "messageId": {
+                      "type": "string",
+                      "description": "ID of the posted message.",
+                      "example": "conversation_msg_01m8rzbs0tfk1asn07n6kkzr8g"
+                    },
+                    "created": {
+                      "type": "boolean",
+                      "description": "Whether the call opened a new thread.",
+                      "example": true
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Teammate display name.",
+                      "example": "Sam Lee"
+                    },
+                    "avatarUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Public teammate avatar.",
+                      "example": "https://cdn.example.com/sam.png"
+                    }
+                  },
+                  "required": [
+                    "conversationId",
+                    "messageId",
+                    "created",
+                    "name",
+                    "avatarUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid widget session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid signature, visitor or author",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Messenger disabled; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Write already used or caller changed; The caller changed during the request; retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quills-public/{workspace}/widget/team-avatars": {
       "get": {
         "operationId": "listQuillsWidgetTeamAvatars",

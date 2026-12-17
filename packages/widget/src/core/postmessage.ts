@@ -2,6 +2,7 @@ import { outboundMessageSchema, type OutboundMessage } from "./protocol.js";
 export type { OutboundMessage } from "./protocol.js";
 
 export type InboundMessage =
+  | { type: "quackback:write"; data: unknown }
   | { type: "quackback:init"; data?: unknown }
   | { type: "quackback:identify"; data: unknown }
   | {

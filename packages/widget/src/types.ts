@@ -172,6 +172,15 @@ export type OpenOptions =
   | { articleId: string }
   | { conversationId: string };
 
+export interface WidgetWrite {
+  body: string;
+  teammateId: string;
+  signature: string;
+}
+export type WriteResult =
+  | { success: false }
+  | { success: true; conversationId: string; messageId: string };
+
 export interface DestroyOptions {
   /**
    * When true, revokes the active widget bearer session on the server, scrubs host and iframe

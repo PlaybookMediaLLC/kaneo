@@ -189,10 +189,12 @@
 				"GP-16-database-migrations-integrity"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/database/quills/integration.test.ts",
 				"apps/api/src/quills/framework/boundaries.test.ts"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/quills/test/query-performance.test.ts",
 				"scripts/guardrails/guardrails.test.mjs",
 				"scripts/verification/arch-and-impact.test.mjs"

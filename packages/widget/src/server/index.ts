@@ -108,6 +108,59 @@ export async function signQuillsIdentityToken(
   secret: string,
   options?: SignQuillsTokenOptions,
 ): Promise<string> {
+  return signWidgetPayload(buildPayload(claims, options), secret);
+}
+
+/** Sign only trusted server-side message copy and teammate choices for the authenticated subject. */
+export async function signQuillsWrite(
+  {
+    workspaceId,
+    visitorSub,
+    teammateId,
+    body,
+  }: {
+    workspaceId: string;
+    visitorSub: string;
+    teammateId: string;
+    body: string;
+  },
+  secret: string,
+): Promise<string> {
+  if (
+    !workspaceId ||
+    !visitorSub ||
+    !teammateId ||
+    !body.trim() ||
+    body.length > 2000
+  )
+    throw new Error("Invalid widget write");
+  const bytes = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(body),
+  );
+  const bodyHash = Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  const iat = Math.floor(Date.now() / 1000);
+  return signWidgetPayload(
+    {
+      aud: "quills.widget.write",
+      workspaceId,
+      visitorSub,
+      teammateId,
+      bodyHash,
+      iat,
+      exp: iat + 120,
+      jti: globalThis.crypto.randomUUID(),
+    },
+    secret,
+  );
+}
+
+async function signWidgetPayload(
+  payload: Record<string, unknown>,
+  secret: string,
+) {
   if (!secret || typeof secret !== "string") {
     throw new Error("Quills: widget signing secret is required");
   }
@@ -116,7 +169,7 @@ export async function signQuillsIdentityToken(
     throw new Error("Quills: Web Crypto (crypto.subtle) is required");
   }
   const header = encodeJson({ alg: "HS256", typ: "JWT" });
-  const body = encodeJson(buildPayload(claims, options));
+  const body = encodeJson(payload);
   const unsigned = `${header}.${body}`;
   const enc = new TextEncoder();
   const key = await subtle.importKey(

@@ -344,6 +344,94 @@ describe("sdk", () => {
     expect(sdk.isIdentified()).toBe(false);
   });
 
+  it("shows one signed reply bubble and opens the confirmed thread", async () => {
+    const { postMessage } = stubIframe();
+    sdk = createSDK();
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: WORKSPACE,
+      preload: "idle",
+    });
+    fireReady();
+    const fire = (data: unknown) =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: ORIGIN,
+          source: document.querySelector<HTMLIFrameElement>(
+            "iframe.quackback-widget-iframe",
+          )?.contentWindow,
+          data,
+        }),
+      );
+    fire({
+      type: "quackback:identify-result",
+      success: true,
+      user: { id: "write-user", name: "Ada", email: "a@b.c" },
+    });
+    const input = {
+      body: "Can we help?",
+      teammateId: "principal_abc",
+      signature: "signed",
+    };
+    const sent = sdk.dispatch("write", input);
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: "quackback:write", data: { ...input, id: "1" } },
+      ORIGIN,
+    );
+    const receipt = {
+      type: "quackback:write-result",
+      success: true,
+      preview: "Jo: Can we help?",
+      avatarUrl: "https://example.test/jo.png",
+      conversationId: "conversation_abc",
+      messageId: "conversation_msg_abc",
+    };
+    fire({ ...receipt, id: "1" });
+    expect(await sent).toMatchObject({
+      success: true,
+      conversationId: receipt.conversationId,
+    });
+    const bubble = document.querySelector<HTMLElement>(".quackback-bubble")!;
+    expect(bubble.textContent).toContain("Jo: Can we help?");
+    expect(bubble.querySelector("img")?.src).toBe(receipt.avatarUrl);
+    bubble.querySelector("button")!.click();
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: "quackback:open",
+        data: { conversationId: receipt.conversationId },
+      },
+      ORIGIN,
+    );
+    sdk.dispatch("close");
+    const again = sdk.dispatch("write", input);
+    fire({ ...receipt, id: "2" });
+    expect(await again).toMatchObject({ success: true });
+    expect(bubble.style.display).toBe("none");
+    const pending = sdk.dispatch("write", input);
+    sdk.dispatch("logout");
+    fire({ ...receipt, id: "3" });
+    expect(await pending).toEqual({ success: false });
+    expect(bubble.style.display).toBe("none");
+    sdk.dispatch("destroy");
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: "second",
+      preload: "idle",
+    });
+    fireReady();
+    fire({
+      type: "quackback:identify-result",
+      success: true,
+      user: { id: "write-user", name: "Ada", email: "a@b.c" },
+    });
+    const second = sdk.dispatch("write", input);
+    fire({ ...receipt, id: "4" });
+    expect(await second).toMatchObject({ success: true });
+    expect(
+      document.querySelector<HTMLElement>(".quackback-bubble")!.style.display,
+    ).not.toBe("none");
+  });
+
   it("open emits an open event with view context", () => {
     stubIframe();
     sdk = createSDK();
