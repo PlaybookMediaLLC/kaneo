@@ -108482,6 +108482,7 @@
                           "integration.status_sync_disabled",
                           "integration.status_mappings_updated",
                           "conversation.email_received",
+                          "conversation.auto_ack_sent",
                           "assistant_connector.created",
                           "assistant_connector.updated",
                           "assistant_connector.refreshed",
