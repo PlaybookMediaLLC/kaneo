@@ -41,12 +41,15 @@ const ada = {
   voteCount: 0,
 };
 
-function renderNewMessage() {
+function renderNewMessage(
+  initial?: React.ComponentProps<typeof NewMessage>["initial"],
+) {
   const onStarted = vi.fn();
   const onClose = vi.fn();
   const view = renderComponent(
     <TeamRuntimeProvider value={team}>
       <NewMessage
+        initial={initial}
         workspaceId="workspace_test_1"
         onClose={onClose}
         onStarted={onStarted}
@@ -57,6 +60,34 @@ function renderNewMessage() {
 }
 
 describe("NewMessage", () => {
+  it("focuses the linked body, requires an explicit send and includes the reviewed subject", async () => {
+    const api = mockApi();
+    api.reply(listUsersFixture.ok({ items: [ada], total: 1 }));
+    const { view } = renderNewMessage({
+      to: "ADA@example.test",
+      subject: "Reviewed",
+      body: "Draft",
+    });
+    const body = view.getByLabelText("Write a message…");
+    expect(body).toHaveFocus();
+    expect(body).toHaveValue("Draft");
+    expect(
+      await view.findByRole("button", { name: "Remove Ada Customer" }),
+    ).toBeVisible();
+    fireEvent.keyDown(body, { key: "Enter" });
+    expect(api.calls("startQuillsAgentConversation")).toHaveLength(0);
+    fill("Subject", "New subject");
+    api.reply(startAgentConversationFixture.ok());
+    press("Send");
+    await waitFor(() =>
+      expect(api.calls("startQuillsAgentConversation")).toHaveLength(1),
+    );
+    expect(await api.calls("startQuillsAgentConversation")[0]!.json()).toEqual({
+      targetPrincipalId: ada.principalId,
+      subject: "New subject",
+      content: "Draft",
+    });
+  });
   it("finds a customer, then sends the first message and opens the conversation", async () => {
     const api = mockApi();
     api.reply(listUsersFixture.ok({ items: [ada], total: 1 }));

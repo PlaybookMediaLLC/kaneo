@@ -31,7 +31,11 @@ const withInvolvement = async (env: ContractEnv, caller: string) => {
 export const startQuillsAgentConversation = fixture({
   seed,
   valid: (ids: Ids) => ({
-    body: { targetPrincipalId: ids.a.visitorId, content: "Hello from us" },
+    body: {
+      targetPrincipalId: ids.a.visitorId,
+      subject: "A quick update",
+      content: "Hello from us",
+    },
   }),
   foreign: (ids: Ids) => ({ targetPrincipalId: ids.b.visitorId }),
 });

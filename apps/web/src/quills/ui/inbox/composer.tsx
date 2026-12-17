@@ -26,6 +26,8 @@ export interface ComposerProps {
   onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   sending?: boolean;
   disabled?: boolean;
+  sendDisabled?: boolean;
+  sendOnEnter?: boolean;
   /** Keyboard navigation stays on the textarea while its suggestions are open. */
   suggestions?: ReactNode;
   onDismissSuggestions?: () => void;
@@ -47,7 +49,10 @@ export function Composer(props: ComposerProps) {
   const current =
     props.modes?.find((mode) => mode.value === props.mode) ?? props.modes?.[0];
   const ready =
-    Boolean(props.value.trim()) && !props.sending && !props.disabled;
+    Boolean(props.value.trim()) &&
+    !props.sending &&
+    !props.disabled &&
+    !props.sendDisabled;
   const send = () => {
     if (ready) props.onSend();
   };
@@ -146,6 +151,7 @@ export function Composer(props: ComposerProps) {
           onKeyDown={(event) => {
             props.inputProps?.onKeyDown?.(event);
             if (
+              props.sendOnEnter === false ||
               event.defaultPrevented ||
               event.key !== "Enter" ||
               event.shiftKey ||

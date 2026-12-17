@@ -21,6 +21,7 @@ import {
 import { ConversationListPane } from "./conversation-list-pane";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
+import { composeLink } from "./compose-link";
 import { NewMessage } from "./parts/new-message";
 import { SaveViewDialog } from "./save-view-dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -44,7 +45,29 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
   const { workspaceId } = props;
   const context = readContext(props.search, props.params.view);
   // The router reads "?new=true" as true.
-  const composing = props.search.new === true;
+  const draft = composeLink(props.search);
+  const composing =
+    (props.search.new === true || Boolean(draft)) && team.permissions.update;
+  const fromLink = Boolean(draft);
+  useEffect(() => {
+    if (!fromLink) return;
+    void navigate({
+      to: ".",
+      replace: true,
+      resetScroll: false,
+      search: (previous: Record<string, unknown>) => ({
+        ...previous,
+        compose: undefined,
+        to: undefined,
+        cc: undefined,
+        bcc: undefined,
+        subject: undefined,
+        body: undefined,
+        next: undefined,
+        new: team.permissions.update || undefined,
+      }),
+    });
+  }, [fromLink, navigate, team.permissions.update]);
   const [active, setActive] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const param = { workspaceId };
@@ -75,7 +98,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     enabled: !composing && !saving,
   });
   const next =
-    props.search.next === true && !waiting && !list.isLoading
+    props.search.next === true && !fromLink && !waiting && !list.isLoading
       ? items[0]
         ? href(items[0].id)
         : listHref(workspaceId, context)
@@ -144,6 +167,8 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
       >
         {composing ? (
           <NewMessage
+            key={`${workspaceId}:${team.viewer.id}`}
+            initial={draft}
             workspaceId={workspaceId}
             onClose={() => remember({ new: undefined })}
             onStarted={open}

@@ -55,7 +55,7 @@ const start = defineQuillsRoute({
   operationId: "startQuillsAgentConversation",
   summary: "Start a conversation with a customer",
   description:
-    "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The subject is the start of the message, cut to 140 characters. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
+    "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The optional subject defaults to the first 140 characters of the message. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
   action: "update",
   body: z.object({
     targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
@@ -63,6 +63,19 @@ const start = defineQuillsRoute({
         "Principal ID of the customer to write to. Must be an identified, unblocked customer of this workspace with a real email address. Accepts the TypeID or its UUID.",
       example: "principal_01m8rxv9wze05sk3mrfwrkfn67",
     }),
+    subject: z
+      .string()
+      .max(140)
+      .regex(/^[^\r\n]*$/)
+      .refine((v) => !v.includes("\0"), "Invalid subject")
+      .trim()
+      .min(1)
+      .optional()
+      .openapi({
+        description:
+          "A single-line email subject. Defaults to the start of the message.",
+        example: "Your export is ready",
+      }),
     content: messageText,
   }),
   response: z.object({
@@ -112,7 +125,7 @@ const start = defineQuillsRoute({
         // The composer owns the thread from the start.
         assignedAgentPrincipalId: actor.principalId,
         status: "open",
-        subject: preview(body.content),
+        subject: body.subject ?? preview(body.content),
       })
       .returning();
     const messageId = await insertReply(db, actor, created!, body.content);

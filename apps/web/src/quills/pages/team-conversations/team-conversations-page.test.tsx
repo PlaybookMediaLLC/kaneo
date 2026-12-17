@@ -69,6 +69,7 @@ const ready = () => {
   api.reply(listConversationViewsFixture.ok());
   api.reply(listConversationsFixture.ok());
   api.reply(listPrincipalsFixture.ok());
+  return api;
 };
 
 describe("TeamConversationsPage", () => {
@@ -179,6 +180,25 @@ describe("TeamConversationsPage", () => {
       });
     });
 
+    it("consumes compose params with history replacement and never sends on navigation", async () => {
+      const api = ready();
+      const view = renderPage(inView("all"), meta, {
+        search: {
+          compose: true,
+          subject: "Status",
+          body: "<strong>Update</strong>",
+        },
+      });
+      expect(await view.findByLabelText("Subject")).toHaveValue("Status");
+      expect(view.getByLabelText("Write a message…")).toHaveValue("Update");
+      await waitFor(() =>
+        expect(view.router.latestLocation.search).toMatchObject({ new: true }),
+      );
+      expect(view.router.latestLocation.href).not.toMatch(
+        /compose|body|subject/,
+      );
+      expect(api.calls("startQuillsAgentConversation")).toHaveLength(0);
+    });
     it("shows a new message in the main pane", async () => {
       ready();
       const view = renderPage(inView("all"), meta, { search: { new: true } });
