@@ -3,6 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createId, toUuid } from "@kaneo/ids";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { localStorageRoutes, putLocalObject } from "../../storage/local-driver";
 import { boards } from "../../database/quills/schema/boards";
 import {
   conversationMessages,
@@ -728,6 +733,85 @@ describe.skipIf(!url)("Support conversations", () => {
     );
     expect((await row(c))!.archivedAt).toBeNull();
     expect(await listed("view=archived")).toEqual([]);
+  });
+
+  it("only signs original email for a live, visible, unredacted message", async ({
+    onTestFinished,
+  }) => {
+    vi.stubEnv("STORAGE_DRIVER", "local");
+    vi.stubEnv("BETTER_AUTH_SECRET", "quills-disposable-storage-test-secret");
+    const root = await mkdtemp(join(tmpdir(), "quills-eml-"));
+    vi.stubEnv("LOCAL_STORAGE_DIR", root);
+    onTestFinished(async () => {
+      vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
+    });
+    const storageKey = `quills/${world.a}/${unique("original")}.eml`;
+    const original = Buffer.from(
+      "From: sender@example.test\r\nTo: support@example.test\r\nSubject: Help\r\nMessage-ID: <one@example.test>\r\nX-Trace: abc\r\n\r\nCan you help?\r\n",
+    );
+    await putLocalObject(storageKey, original, "message/rfc822");
+    const { visitorMessageId, agentMessageId } = await world.scoped(
+      world.a,
+      world.users.owner,
+      (db) =>
+        conversation(db, ids.ownerId, ids.visitor, {
+          channel: "email",
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        }),
+    );
+    const raw = (id: string) => `/conversation-messages/${id}/raw`;
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    const [file] = await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .insert(files)
+        .values({
+          name: "message.eml",
+          contentType: "message/rfc822",
+          family: "other",
+          size: original.length,
+          sha256: createHash("sha256").update(original).digest("hex"),
+          storageKey,
+          kind: "raw_eml",
+          source: "email",
+          messageId: visitorMessageId,
+          previewStatus: "none",
+        })
+        .returning({ id: files.id }),
+    );
+    expect((await member("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", raw(foreign.visitorMessageId))).status).toBe(
+      404,
+    );
+    expect((await owner("GET", raw(agentMessageId))).status).toBe(404);
+    const result = await owner("GET", raw(visitorMessageId));
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      fileId: file!.id,
+      filename: "message.eml",
+      contentType: "message/rfc822",
+      size: original.length,
+    });
+    const token = new URL(result.body.downloadUrl).pathname.split("/").at(-1)!;
+    const download = await localStorageRoutes.request(`/object/${token}`);
+    expect(download.headers.get("content-type")).toBe("message/rfc822");
+    expect(download.headers.get("content-disposition")).toContain(
+      'attachment; filename="message.eml"',
+    );
+    expect(Buffer.from(await download.arrayBuffer())).toEqual(original);
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
+    expect(Date.parse(result.body.downloadExpiresAt)).toBeGreaterThan(
+      Date.now(),
+    );
+    await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .update(conversationMessages)
+        .set({ redactedAt: new Date() })
+        .where(eq(conversationMessages.id, visitorMessageId)),
+    );
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
   });
 
   it("attaches only the caller's own unattached uploads to a reply, or nothing", async () => {

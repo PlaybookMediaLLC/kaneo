@@ -14,7 +14,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import type { FileId, PrincipalId, TeamId } from "@kaneo/ids";
+import type { FileId, PrincipalId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -38,7 +38,7 @@ import {
   type QuillsChange,
   type QuillsActor,
 } from "../framework/define-route";
-import { assertQuillsItemShare } from "../framework/item-share-access";
+
 import { queueMailboxDraftDelete } from "../framework/mailbox-bridge";
 import { memberUserIds } from "../framework/platform-reads";
 import {
@@ -78,7 +78,7 @@ import {
   releaseScheduledMessage,
   resolveScheduledSendAt,
 } from "./scheduled-send-ops";
-import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import { assertConversationAccess, resolveAllowedTeamIds } from "./team-scope";
 
 async function assertMessageConversationVisible(
   db: Database,
@@ -374,39 +374,6 @@ const reply = defineQuillsRoute({
     };
   },
 });
-
-async function assertConversationAccess(input: {
-  db: Database;
-  workspaceId: string;
-  actor: QuillsActor;
-  actions: ReadonlySet<string>;
-  conversationId: ConversationId;
-  assignedTeamId: TeamId | null;
-  mentionCount?: number;
-  isLimitedCollaborator?: boolean;
-}) {
-  if (input.isLimitedCollaborator) {
-    await assertQuillsItemShare(
-      input.db,
-      input.actor.userId,
-      "conversation",
-      input.conversationId,
-    );
-    if (input.mentionCount) {
-      throw new HTTPException(403, {
-        message: "Limited collaborators cannot mention workspace teammates",
-      });
-    }
-    return;
-  }
-  const allowedTeams = await resolveAllowedTeamIds(
-    input.db,
-    input.workspaceId,
-    input.actor,
-    input.actions,
-  );
-  assertTeamVisible(allowedTeams, input.assignedTeamId, "Conversation");
-}
 
 async function persistConversationNote(input: {
   db: Database;
