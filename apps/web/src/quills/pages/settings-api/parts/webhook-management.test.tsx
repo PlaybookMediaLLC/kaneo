@@ -41,3 +41,19 @@ it("allows cancellation and deletes only after confirmation", async () => {
     "/api/quills/w1/webhooks/" + hook.id,
   );
 });
+
+it("documents the delivery wire headers separately from the verification sample", async () => {
+  const api = mockApi();
+  api.reply(list);
+  const view = renderComponent(
+    teamElement(<WebhookManagement workspaceId="w1" />, {}, "w1"),
+  );
+  fireEvent.click(await view.findByText("How to verify a delivery"));
+  const instructions = view.getByText(/Pass the x-kaneo-timestamp/);
+  expect(instructions).toBeVisible();
+  expect(instructions).toHaveTextContent("x-kaneo-signature");
+  expect(instructions).toHaveTextContent("x-kaneo-delivery");
+  expect(view.getByText(/function verify/)).toHaveTextContent(
+    "verify(ts, signature, rawBody, secret)",
+  );
+});
