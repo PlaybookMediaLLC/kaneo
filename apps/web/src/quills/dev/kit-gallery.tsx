@@ -104,6 +104,8 @@ import { SystemEvent } from "../ui/inbox/system-event";
 import { CopyField } from "../ui/copy-field";
 import { SettingSwitchRow } from "../ui/setting-switch-row";
 import { NameDialog } from "../ui/name-dialog";
+import { IntakeField } from "../ui/intake-field";
+import { IntakeFields } from "../ui/intake-fields";
 import { SettingSelect } from "../ui/setting-select";
 import { TagList } from "../ui/tag-list";
 import {
@@ -359,6 +361,30 @@ export function KitGallery() {
             </SettingsCard>
             <CopyField label={demo} value="workspace_gallery_1" />
             <CopyField label={demo} value="wsec_gallery_secret_value" masked />
+            <IntakeField
+              field={{
+                key: "contact",
+                type: "text",
+                label: t("ticketForms.short"),
+                required: true,
+                options: [],
+              }}
+              raw={text}
+              change={(_key, value) => setText(String(value))}
+            />
+            <IntakeFields
+              fields={[
+                {
+                  key: "consent",
+                  type: "checkbox",
+                  label: t("ticketForms.checkbox"),
+                  required: false,
+                  options: [],
+                },
+              ]}
+              values={new Map([["consent", enabled]])}
+              change={(_key, value) => setEnabled(Boolean(value))}
+            />
             <SettingSelect
               label={demo}
               value={mode === "note" ? "note" : "reply"}
