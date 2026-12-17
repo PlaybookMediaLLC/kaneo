@@ -1,3 +1,4 @@
+import { skipAck } from "./handlers/ack-decision";
 import { refreshPersonSegments } from "./handlers/segment-events";
 import {
   and,
@@ -94,7 +95,7 @@ export type DeliveryEvent = Pick<
   | "payload"
   | "context"
   | "occurredAt"
->;
+> & { workspaceId?: string; resolvedConversationId?: string | null };
 export type NotificationContent = {
   /** Preference matrix key, for example `post_status_changed`. */
   type: string;
@@ -556,6 +557,7 @@ export async function loadEvent(db: Database, eventId: string) {
   const [event] = await db
     .select({
       eventId: events.eventId,
+      workspaceId: events.workspaceId,
       type: events.type,
       entityType: events.entityType,
       entityId: events.entityId,
@@ -651,14 +653,14 @@ export async function fanOut(workspaceId: string, eventId: string) {
           event.type === "message.created" ||
           event.type === "conversation.email_received")
       ) {
-        if (conv?.endReason === "spam") return undefined;
+        if (conv?.endReason === "spam") return skipAck(event, "spam", convId);
         if (conv?.visitorPrincipalId) {
           const [visitor] = await db
             .select({ blockedAt: principal.blockedAt })
             .from(principal)
             .where(eq(principal.id, conv.visitorPrincipalId))
             .limit(1);
-          if (visitor?.blockedAt) return undefined;
+          if (visitor?.blockedAt) return skipAck(event, "blocked", convId);
         }
         if (conv && (conv.visitorPrincipalId || conv.visitorEmail)) {
           const { isSpamBlocked } = await import("../framework/anti-spam");
@@ -666,7 +668,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
             principalId: conv.visitorPrincipalId,
             email: conv.visitorEmail,
           });
-          if (blocked.blocked) return undefined;
+          if (blocked.blocked) return skipAck(event, "blocked", convId);
         }
       }
     }
@@ -799,7 +801,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
       : [];
     const direct =
       typeof entry?.direct === "function"
-        ? await entry.direct(db, event)
+        ? await entry.direct(db, { ...event, resolvedConversationId: convId })
         : Boolean(entry?.direct);
     return {
       hooks: hooks.map((hook) => hook.id),

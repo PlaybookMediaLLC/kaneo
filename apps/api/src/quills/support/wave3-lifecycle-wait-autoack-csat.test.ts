@@ -480,7 +480,7 @@ describe.skipIf(!url)(
         email: string,
       ) =>
         withQuillsSystemWorkspace(workspace, (db) =>
-          reserveAck(db, id, side.visitorId, email, 24),
+          reserveAck(db, id, side.visitorId, email, { hours: 24 }),
         );
       const other = await withQuillsSystemWorkspace(wsA, async (db) => {
         const [created] = await db
@@ -518,6 +518,35 @@ describe.skipIf(!url)(
       );
     });
 
+    it("can turn off outside-hours acknowledgements after hours have been removed", async () => {
+      const hours = (enabled: boolean) =>
+        send("PUT", `/quills/${wsA}/support/office-hours`, {
+          user: adminUserId,
+          body: {
+            enabled,
+            timezone: "UTC",
+            intervals: [{ day: 1, start: "09:00", end: "17:00" }],
+            holidays: [],
+          },
+        });
+      const ack = (enabled: boolean, onlyOutsideOfficeHours = true) =>
+        send("PUT", `/quills/${wsA}/support/email-auto-ack`, {
+          user: adminUserId,
+          body: { enabled, onlyOutsideOfficeHours },
+        });
+      expect((await hours(true)).status).toBe(200);
+      expect((await ack(true)).status).toBe(200);
+      expect((await hours(false)).status).toBe(200);
+      expect((await ack(true)).status).toBe(422);
+      const disabled = await ack(false);
+      expect(disabled.status).toBe(200);
+      expect(await disabled.json()).toMatchObject({
+        enabled: false,
+        onlyOutsideOfficeHours: true,
+      });
+      expect((await ack(false, false)).status).toBe(200);
+      expect((await hours(true)).status).toBe(200);
+    });
     it("#331 smart email auto-ack respects automated skip, fast reply skip, KB suggestions & headers", async () => {
       // Enable smart auto-ack with skipIfMedianUnderMinutes = 0 so our 30m median qualifies
       const cfgRes = await send(

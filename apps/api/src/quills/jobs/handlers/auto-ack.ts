@@ -52,6 +52,32 @@ export async function releaseAck(
     );
 }
 
+async function recentAck(
+  db: Database,
+  conversationId: ConversationId,
+  normalized: string,
+  hours: number,
+) {
+  const [sent] = await db
+    .select({ id: emailLog.id, conversationId: emailLog.conversationId })
+    .from(emailLog)
+    .where(
+      and(
+        eq(emailLog.emailType, "ConversationAutoAckEmail"),
+        eq(emailLog.status, "sent"),
+        or(
+          eq(emailLog.conversationId, conversationId),
+          and(
+            eq(emailLog.address, normalized),
+            gt(emailLog.createdAt, sql`now()-${hours}*interval '1 hour'`),
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return sent;
+}
+
 // Claim a recipient before leaving the transaction. The durable delivery ledger still
 // owns retries for the same conversation. Uncertain sends keep their reservation.
 export async function reserveAck(
@@ -59,15 +85,25 @@ export async function reserveAck(
   conversationId: ConversationId,
   principalId: PrincipalId,
   address: string,
-  hours: number,
+  {
+    hours,
+    skipped,
+  }: {
+    hours: number;
+    skipped?: (
+      reason: "no_reply_address" | "cooldown" | "already_sent",
+    ) => void;
+  },
 ) {
   const normalized = address.trim().toLowerCase();
   if (
     /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?)([+._-].*)?@/.test(
       normalized,
     )
-  )
+  ) {
+    skipped?.("no_reply_address");
     return false;
+  }
   const key = ackKey(normalized);
   const [claim] = await db
     .insert(kvStore)
@@ -88,25 +124,17 @@ export async function reserveAck(
       setWhere: sql`${kvStore.expiresAt}<=now() or ${kvStore.value}->>'conversationId'=${conversationId}`,
     })
     .returning({ key: kvStore.key });
-  if (!claim) return false;
-  const [sent] = await db
-    .select({ id: emailLog.id })
-    .from(emailLog)
-    .where(
-      and(
-        eq(emailLog.emailType, "ConversationAutoAckEmail"),
-        eq(emailLog.status, "sent"),
-        or(
-          eq(emailLog.conversationId, conversationId),
-          and(
-            eq(emailLog.address, normalized),
-            gt(emailLog.createdAt, sql`now()-${hours}*interval '1 hour'`),
-          ),
-        ),
-      ),
-    )
-    .limit(1);
-  if (sent) await releaseAck(db, conversationId, address);
+  if (!claim) {
+    skipped?.("cooldown");
+    return false;
+  }
+  const sent = await recentAck(db, conversationId, normalized, hours);
+  if (sent) {
+    await releaseAck(db, conversationId, address);
+    skipped?.(
+      sent.conversationId === conversationId ? "already_sent" : "cooldown",
+    );
+  }
   return !sent;
 }
 

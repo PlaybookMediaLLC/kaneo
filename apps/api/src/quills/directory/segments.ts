@@ -579,6 +579,15 @@ const removeMembers = defineQuillsRoute({
   },
 });
 
+function evaluationConflict(raw: unknown) {
+  return raw &&
+    typeof raw === "object" &&
+    "conflict" in raw &&
+    raw.conflict instanceof HTTPException
+    ? raw.conflict
+    : null;
+}
+
 const evaluateOne = defineQuillsRoute({
   method: "post",
   path: "/segments/{segmentId}/evaluate",
@@ -591,21 +600,36 @@ const evaluateOne = defineQuillsRoute({
   responseDescription: "The membership change",
   errors: {
     ...notFound,
-    409: `The segment is manual, or its rules match more than ${MAX_DYNAMIC_MEMBERS} people`,
+    409: `The segment is manual, its stored rules are invalid, or its rules match more than ${MAX_DYNAMIC_MEMBERS} people`,
   },
-  event: ({ params }, result) => ({
-    type: "segment.evaluated",
-    entityType: "segment",
-    entityId: params.segmentId,
-    payload: { added: String(result.added), removed: String(result.removed) },
-  }),
+  failure: (_called, raw) => evaluationConflict(raw),
+  event: ({ params }, result, raw) =>
+    evaluationConflict(raw)
+      ? false
+      : {
+          type: "segment.evaluated",
+          entityType: "segment",
+          entityId: params.segmentId,
+          payload: {
+            added: String(result.added),
+            removed: String(result.removed),
+          },
+        },
   handler: async ({ db, params }) => {
     const current = await loadSegment(db, params.segmentId, true);
     if (current.type !== "dynamic")
       throw new HTTPException(409, { message: "The segment is not dynamic" });
     const result = await refreshLockedSegment(db, current);
-    if (!result.counts) throw new HTTPException(409, { message: result.error });
-    return result.counts;
+    // Preserve the failed refresh status and retry time without a membership event.
+    return (
+      result.counts ?? {
+        segmentId: current.id,
+        added: 0,
+        removed: 0,
+        members: Number(current.memberCount),
+        conflict: new HTTPException(409, { message: result.error }),
+      }
+    );
   },
 });
 
@@ -623,7 +647,7 @@ const evaluateAll = defineQuillsRoute({
       .array(
         evaluation.extend({
           skipped: z.boolean().openapi({
-            description: `Whether the segment was skipped because its rules match more than ${MAX_DYNAMIC_MEMBERS} people. A skipped segment keeps its members, and its counts are 0.`,
+            description: `Whether the segment was skipped because its rules are invalid or match more than ${MAX_DYNAMIC_MEMBERS} people. A skipped segment keeps its members, and its counts are 0.`,
             example: false,
           }),
         }),
