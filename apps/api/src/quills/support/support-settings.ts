@@ -376,6 +376,30 @@ export const autoAckUpdateSchema = z.object({
   }),
 });
 
+function mergeAckSettings(
+  stored: unknown,
+  patch: z.output<typeof autoAckUpdateSchema>,
+) {
+  const current = parseAutoAck(stored);
+  return autoAckSchema.parse({
+    enabled: patch.enabled ?? current.enabled,
+    delaySeconds: patch.delaySeconds ?? current.delaySeconds,
+    skipIfMedianUnderMinutes:
+      patch.skipIfMedianUnderMinutes ?? current.skipIfMedianUnderMinutes,
+    includeWaitEstimate:
+      patch.includeWaitEstimate ?? current.includeWaitEstimate,
+    includeKbSuggestions:
+      patch.includeKbSuggestions ?? current.includeKbSuggestions,
+    maxPerConversation: patch.maxPerConversation ?? current.maxPerConversation,
+    customMessage: patch.customMessage ?? current.customMessage,
+    onlyOutsideOfficeHours:
+      patch.onlyOutsideOfficeHours ?? current.onlyOutsideOfficeHours,
+    cooldownHours: patch.cooldownHours ?? current.cooldownHours,
+    body: patch.body ?? current.body,
+    subject: patch.subject === undefined ? current.subject : patch.subject,
+  });
+}
+
 const setAutoAck = defineQuillsRoute({
   method: "put",
   path: "/support/email-auto-ack",
@@ -398,7 +422,7 @@ const setAutoAck = defineQuillsRoute({
   handler: async ({ db, body }) => {
     const hours = await officeHoursEnabled(db);
     return writeSettingsKey(db, "metadata", "emailAutoAck", (stored) => {
-      const merged = autoAckSchema.parse({ ...parseAutoAck(stored), ...body });
+      const merged = mergeAckSettings(stored, body);
       validateAckTemplate(merged.subject ?? "");
       if (merged.subject && /[\r\n]/.test(merged.subject))
         throw new HTTPException(422, {
