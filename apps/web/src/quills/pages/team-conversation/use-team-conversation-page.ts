@@ -126,6 +126,8 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     waiting,
     list,
     people,
+    myPrincipalId:
+      people.find((person) => person.userId === team.viewer.id)?.id ?? null,
     viewers,
     data,
     items,

@@ -1,19 +1,14 @@
 import { InboxShortcuts } from "../inbox-shortcuts/inbox-shortcuts";
 import { useInboxSnooze } from "../team-conversations/use-inbox-snooze";
 import { useTeamConversationPage } from "./use-team-conversation-page";
-
 import { TeamStateView } from "../../team/team-state-view";
 import { DetailLayout } from "../../ui/inbox/detail-layout";
-
 import { PageFrame } from "../../ui/page-frame";
-
 import { ConversationListPane } from "../team-conversations/conversation-list-pane";
 import { ConversationAiPendingPanel } from "../team-pending-actions/conversation-ai-pending-panel";
-
 import { ConversationComposer } from "./parts/conversation-composer";
 import { ConversationHeader } from "./parts/conversation-header";
 import { emailSecurityOf } from "./email-security";
-
 import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationListRows } from "./parts/conversation-list-rows";
 import { ConversationProperties } from "./parts/conversation-properties";
@@ -49,6 +44,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     waiting,
     list,
     people,
+    myPrincipalId,
     viewers,
     data,
     items,
@@ -124,10 +120,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           conversation={data}
           people={people}
           viewers={viewers}
-          myPrincipalId={
-            people.find((person) => person.userId === team.viewer.id)?.id ??
-            null
-          }
+          myPrincipalId={myPrincipalId}
           onBack={back}
           onPrevious={nav.previous}
           onNext={nav.next}
