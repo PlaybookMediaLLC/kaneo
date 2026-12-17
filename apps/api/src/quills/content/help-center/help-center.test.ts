@@ -20,7 +20,7 @@ import {
   startContract,
   stopContract,
 } from "../../framework/contract";
-import { call } from "../../feedback/taxonomy-harness.fixture";
+import { call, testCustomer } from "../../feedback/taxonomy-harness.fixture";
 import { germanEnabled, helpCenterIn } from "./seed.fixture";
 
 let pool: Pool;
@@ -584,6 +584,7 @@ describe.skipIf(!url)("Albus help center", () => {
   it("ranks dated portal views across locales and counts feedback separately under RLS", async () => {
     const env = contractEnv();
     const ids = await helpCenterIn(env, env.a);
+    const tester = await testCustomer(env);
     const old = new Date(Date.now() - 86400000 - 1000);
     const path = "/hc/en/articles/" + ids.articleUrlId + "-example";
     const base = {
@@ -600,9 +601,16 @@ describe.skipIf(!url)("Albus help center", () => {
           { ...base, path: "/portal/" + env.a + path.replace("/en/", "/fr/") },
           { ...base, occurredAt: old },
           { ...base, surface: "widget" },
+          { ...base, principalId: tester },
         ]);
       await db.insert(helpCenterArticleFeedback).values([
         { articleId: ids.articleId, helpful: true },
+        {
+          articleId: ids.articleId,
+          principalId: tester,
+          helpful: false,
+          reason: "Test customer",
+        },
         {
           articleId: ids.articleId,
           helpful: false,
