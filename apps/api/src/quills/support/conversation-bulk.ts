@@ -1,4 +1,6 @@
+import { bulkOutcome } from "./bulk-outcome-schema";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { blockedChanges } from "./bulk-outcomes";
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -20,7 +22,6 @@ import {
   assignTeam,
   attachTag,
   endConversation,
-  requireClosable,
   resolveAssignee,
   resolveLiveTag,
   resolveTeam,
@@ -34,9 +35,7 @@ import {
   conversationVisibilitySql,
 } from "./visibility";
 
-// All or nothing: the request is one transaction, so a missing ID, a blocked close or an
-// invalid target throws and rolls back every conversation of the batch.
-
+// Authorization failures reject the entire batch, including in partial mode.
 const ids = z
   .array(flexibleToTypeIdSchema("conversation"))
   .min(1)
@@ -174,37 +173,24 @@ const action = z
     description: "The action to apply to every conversation, chosen by `type`.",
   });
 
-const result = z.object({
-  action: z.string().openapi({
-    description: "The action that was applied: `action.type` from the request.",
-    example: "close",
-  }),
-  firstId: z.string().openapi({
-    description:
-      "First conversation ID of the request, as sent. The recorded event names it.",
-    example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
-  }),
-  count: z.number().openapi({
-    description: "Number of conversations in the request.",
-    example: 2,
-  }),
-  changedIds: z.array(z.string()).openapi({
-    description:
-      "IDs of the conversations the action changed, in ascending ID order. Conversations already in the target state are left out.",
-    example: ["conversation_01m8rxv9wze05sk3mc2x5ss7d8"],
-  }),
-});
-
 const bulkUpdate = defineQuillsRoute({
   method: "post",
   path: "/conversations/bulk",
   operationId: "bulkQuillsUpdateConversations",
   summary: "Apply one action to many conversations",
   description:
-    "Applies one action to up to 100 conversations in one transaction. All or nothing: a missing conversation, a missing assignee, team or tag, a close blocked by an empty attribute marked required to close, or `restore_spam` on a conversation that wasn't ended as spam fails the request with 404 or 409 and changes nothing. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
+    "Applies one action to up to 100 conversations in one transaction. Missing or inaccessible conversations and unknown targets always fail the entire batch. By default, a blocked close or a non-spam restore also fails the entire batch. With `allowPartial` those two business conflicts are skipped and reported in `failures`. Each conversation gets the same changes, transcript notices and snooze wake-ups as the matching single-conversation operation. Conversations already in the target state stay unchanged and are left out of `changedIds`. Requires the `update` permission. Records one `conversation.bulk_updated` event with the action and the number of changed conversations when at least one changed.",
   action: "update",
-  body: z.object({ conversationIds: ids, action }),
-  response: result,
+  body: z.object({
+    conversationIds: ids,
+    action,
+    allowPartial: z.boolean().optional().openapi({
+      description:
+        "Skip only blocked closes and non-spam restores after authorizing all IDs. Defaults to false.",
+      example: true,
+    }),
+  }),
+  response: bulkOutcome,
   responseDescription: "The applied action and the conversations it changed",
   errors: {
     404: "A conversation, the assignee (`assign`), the team (`assign_team`) or the live tag (`tag`) doesn't exist in this workspace",
@@ -214,7 +200,7 @@ const bulkUpdate = defineQuillsRoute({
     result.changedIds.length > 0 && {
       type: "conversation.bulk_updated",
       entityType: "conversation",
-      entityId: result.firstId,
+      entityId: result.failures ? result.changedIds[0]! : result.firstId,
       payload: {
         action: result.action,
         count: String(result.changedIds.length),
@@ -255,10 +241,7 @@ const bulkUpdate = defineQuillsRoute({
         break;
       }
       case "close":
-        apply = async (c) => {
-          if (c.status !== "closed") await requireClosable(db, c);
-          return setStatus(db, c, "closed", actor);
-        };
+        apply = (c) => setStatus(db, c, "closed", actor);
         break;
       case "reopen":
         apply = (c) => setStatus(db, c, "open", actor);
@@ -308,18 +291,25 @@ const bulkUpdate = defineQuillsRoute({
         };
         break;
     }
-    const changedIds: string[] = [];
-    for (const conversation of await lockAll(
+    const rows = await lockAll(db, body.conversationIds, actor.principalId);
+    const failures = await blockedChanges(
       db,
-      body.conversationIds,
-      actor.principalId,
-    ))
+      rows,
+      step.type,
+      Boolean(body.allowPartial),
+    );
+    const blocked = new Set<string>(failures.map((f) => f.id));
+    const changedIds: string[] = [];
+    for (const conversation of rows) {
+      if (blocked.has(conversation.id)) continue;
       if (await apply(conversation)) changedIds.push(conversation.id);
+    }
     return {
       action: step.type,
       firstId: body.conversationIds[0]!,
       count: body.conversationIds.length,
       changedIds,
+      ...(body.allowPartial ? { failures } : {}),
     };
   },
 });
@@ -330,8 +320,9 @@ const bulkDelete = defineQuillsRoute({
   operationId: "bulkQuillsDeleteConversations",
   summary: "Delete spam-ended conversations for good",
   description:
-    "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires the `delete` permission. Records one `conversation.deleted` event with the number of deleted conversations.",
+    "Permanently deletes up to 100 conversations that were ended as spam (closed with the end reason `spam`), in one transaction. If any of them wasn't, nothing is deleted (409). Their messages, tags, participants and summaries are deleted with them, and their stored attachments are queued for cleanup. This can't be undone. Requires `delete` and `manage_settings` permissions. Records one `conversation.deleted` event with the number of deleted conversations.",
   action: "delete",
+  alsoRequires: ["manage_settings"],
   body: z.object({ conversationIds: ids }),
   response: z.object({
     firstId: z.string().openapi({
