@@ -132,6 +132,8 @@ export type MailContent = {
    * mail uncertain and never sent again.
    */
   prepare?: () => Promise<void>;
+  /** Run for known outcomes in the settlement transaction. An ambiguous send retains reservations. */
+  onSettled?: (db: Database, sent: boolean) => Promise<void>;
   /** Uses only values read before it is returned, never the transaction. */
   send: (to: string) => Promise<EmailResult>;
 };

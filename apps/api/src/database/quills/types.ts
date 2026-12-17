@@ -1033,6 +1033,7 @@ export type ConversationSystemEventKind =
   | "priority_changed"
   | "snoozed"
   | "csat_submitted"
+  | "auto_ack_sent"
   | "away_reply";
 
 export interface ConversationSystemEvent {

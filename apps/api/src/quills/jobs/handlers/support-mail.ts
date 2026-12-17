@@ -3,7 +3,6 @@ import {
   desc,
   eq,
   gt,
-  gte,
   inArray,
   isNotNull,
   isNull,
@@ -83,7 +82,17 @@ import {
   helpCenterArticles,
   helpCenterCategories,
 } from "../../../database/quills/schema/kb";
-import { rateBucket } from "../../../database/quills/schema/kv";
+import {
+  openingMailId,
+  reserveAck,
+  releaseAck,
+  ackVariablesFor,
+} from "./auto-ack";
+import { formatAckTemplate } from "../../support/auto-ack-template";
+import { readSettingsKey } from "../../feedback/settings-json";
+import { withinOfficeHours } from "../../support/presence";
+import { systemNotice } from "../../support/conversation-notices";
+import { recordQuillsChange } from "../../events";
 import { portalPaths } from "../../portal/paths";
 import { portalOn } from "../../settings/area";
 import { requireSurface } from "../../support/customer/model";
@@ -1272,11 +1281,8 @@ async function autoAckCandidate(
   event: DeliveryEvent,
   options?: { atSendTime?: boolean },
 ) {
-  if (
-    event.type !== "conversation.email_received" ||
-    event.entityType !== "conversation_message"
-  )
-    return undefined;
+  const opening = openingMailId(event);
+  if (!opening) return undefined;
   const cfg = await readEmailAutoAck(db);
   if (!cfg.enabled) return undefined;
 
@@ -1292,7 +1298,7 @@ async function autoAckCandidate(
     .from(conversationMessages)
     .where(
       and(
-        eq(conversationMessages.id, event.entityId as MessageId),
+        eq(conversationMessages.id, opening as MessageId),
         eq(conversationMessages.senderType, "visitor"),
         isNull(conversationMessages.deletedAt),
       ),
@@ -1303,6 +1309,14 @@ async function autoAckCandidate(
   const meta = (message.metadata ?? {}) as Record<string, unknown>;
   if (meta.automated === true || meta.forwardedByEmail) return undefined;
 
+  if (
+    cfg.onlyOutsideOfficeHours &&
+    withinOfficeHours(
+      await readSettingsKey(db, "metadata", "officeHours"),
+      message.createdAt,
+    )
+  )
+    return undefined;
   const [conversation] = await db
     .select()
     .from(conversations)
@@ -1310,6 +1324,9 @@ async function autoAckCandidate(
     .limit(1);
   if (
     !conversation ||
+    conversation.visibility !== "shared" ||
+    (event.entityType === "conversation" &&
+      event.entityId !== conversation.id) ||
     conversation.channel !== "email" ||
     conversation.status === "closed" ||
     conversation.endReason === "spam" ||
@@ -1329,7 +1346,6 @@ async function autoAckCandidate(
           eq(conversationMessages.isInternal, false),
           eq(conversationMessages.sendStatus, "sent"),
           isNull(conversationMessages.deletedAt),
-          gte(conversationMessages.createdAt, message.createdAt),
         ),
       )
       .limit(1);
@@ -1357,67 +1373,26 @@ async function autoAckCandidate(
     )
       return undefined;
 
-    // Skip re-incrementing caps when retrying a transiently failed auto-ack send for this exact message.
-    const [failedRetry] = await db
-      .select({ jobId: hookDeliveries.jobId })
-      .from(hookDeliveries)
-      .where(
-        and(
-          eq(hookDeliveries.jobId, `mail:auto-ack:${message.id}`),
-          eq(hookDeliveries.outcome, "failed"),
-        ),
-      )
-      .limit(1);
+    if (
+      !(await reserveAck(
+        db,
+        conversation.id,
+        conversation.visitorPrincipalId,
+        to,
+        cfg.cooldownHours,
+      ))
+    )
+      return undefined;
 
-    if (!failedRetry) {
-      // Atomic per-conversation cap (`maxPerConversation`) via rate_bucket.
-      const [convBucket] = await db
-        .insert(rateBucket)
-        .values({
-          workspaceKey: "_",
-          key: `auto-ack:conv:${conversation.id}`,
-          count: 1,
-          windowExpiresAt: sql`now() + interval '30 days'`,
-        })
-        .onConflictDoUpdate({
-          target: [
-            rateBucket.workspaceId,
-            rateBucket.workspaceKey,
-            rateBucket.key,
-          ],
-          set: {
-            count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
-            windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
-          },
-        })
-        .returning({ count: rateBucket.count });
-      if ((convBucket?.count ?? 0) > cfg.maxPerConversation) return undefined;
-
-      // Per-customer hourly cap (max 10/hour) via rate_bucket.
-      const [bucket] = await db
-        .insert(rateBucket)
-        .values({
-          workspaceKey: "_",
-          key: `auto-ack:customer:${conversation.visitorPrincipalId}`,
-          count: 1,
-          windowExpiresAt: sql`now() + interval '1 hour'`,
-        })
-        .onConflictDoUpdate({
-          target: [
-            rateBucket.workspaceId,
-            rateBucket.workspaceKey,
-            rateBucket.key,
-          ],
-          set: {
-            count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
-            windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
-          },
-        })
-        .returning({ count: rateBucket.count });
-      if ((bucket?.count ?? 0) > 10) return undefined;
-    }
-
-    return { message, conversation, cfg, waitEstimate, workspace, to, from };
+    return {
+      message,
+      conversation,
+      cfg,
+      waitEstimate,
+      workspace,
+      to: to.trim().toLowerCase(),
+      from,
+    };
   }
 
   return {
@@ -1429,6 +1404,45 @@ async function autoAckCandidate(
     to: undefined,
     from: undefined,
   };
+}
+
+type AckCandidate = NonNullable<Awaited<ReturnType<typeof autoAckCandidate>>>;
+async function ackCopy(
+  db: Database,
+  candidate: AckCandidate,
+  workspace: { id: string; name: string },
+) {
+  const { conversation, cfg, message, waitEstimate } = candidate;
+  const vars = await ackVariablesFor(
+    db,
+    conversation,
+    workspace,
+    message.createdAt,
+  );
+  const customSubject = cfg.subject
+    ? formatAckTemplate(cfg.subject, vars, true)
+    : undefined;
+  const parts: string[] = [
+    (cfg.body && formatAckTemplate(cfg.body, vars)) ||
+      cfg.customMessage?.trim() ||
+      `Thanks for reaching out to ${workspace.name}. We've received your message and a teammate will reply as soon as possible.`,
+  ];
+  if (cfg.includeWaitEstimate && waitEstimate?.label) {
+    parts.push(`Estimated response time: ${waitEstimate.label}.`);
+  }
+  if (cfg.includeKbSuggestions && vars["helpCenter.url"]) {
+    const articles = await suggestPublicKbArticles(
+      db,
+      workspace.id,
+      `${conversation.subject ?? ""} ${message.content.slice(0, 300)}`,
+    );
+    if (articles.length > 0) {
+      parts.push(
+        `While you wait, these help articles might answer your question:\n${articles.map((a) => `- ${a.title}: ${a.url}`).join("\n")}`,
+      );
+    }
+  }
+  return { customSubject, body: parts.join("\n\n") };
 }
 
 /** Support entries for jobs/fanout.ts#subscribers. */
@@ -1572,8 +1586,7 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
     mail: async (db, event) => {
       const candidate = await autoAckCandidate(db, event, { atSendTime: true });
       if (!candidate?.workspace || !candidate.to) return undefined;
-      const { message, conversation, cfg, waitEstimate, workspace, to, from } =
-        candidate;
+      const { message, conversation, workspace, to, from } = candidate;
       const [mailCtx, thread] = await Promise.all([
         resolveWorkspaceMailContext(db, workspace.id, "support", conversation),
         threading(db, workspace, conversation.id),
@@ -1581,38 +1594,35 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
       const ctaUrl =
         (await customerConversationLink(db, workspace.id, conversation)) ??
         (await mintConversationMagicLink(db, workspace.id, conversation));
-      const parts: string[] = [
-        cfg.customMessage?.trim() ||
-          `Thanks for reaching out to ${workspace.name}. We've received your message and a teammate will reply as soon as possible.`,
-      ];
-      if (cfg.includeWaitEstimate && waitEstimate?.label) {
-        parts.push(`Estimated response time: ${waitEstimate.label}.`);
-      }
-      if (cfg.includeKbSuggestions) {
-        const articles = await suggestPublicKbArticles(
-          db,
-          workspace.id,
-          `${conversation.subject ?? ""} ${message.content.slice(0, 300)}`,
-        );
-        if (articles.length > 0) {
-          parts.push(
-            `While you wait, these help articles might answer your question:\n${articles.map((a) => `- ${a.title}: ${a.url}`).join("\n")}`,
-          );
-        }
-      }
+      const { customSubject, body } = await ackCopy(db, candidate, workspace);
+      const original = message.metadata?.emailMessageId;
       const brandName = mailCtx.brandName || workspace.name;
       return {
         type: "email_auto_ack",
         emailType: "ConversationAutoAckEmail",
         to,
         conversationId: conversation.id,
-        ledgerKey: `mail:auto-ack:${message.id}`,
+        ledgerKey: `mail:auto-ack:${conversation.id}`,
+        onSettled: async (tx, sent) => {
+          await releaseAck(tx, conversation.id, to);
+          if (!sent) return;
+          await systemNotice(tx, conversation.id, "Auto-acknowledgement sent", {
+            internal: true,
+            event: { kind: "auto_ack_sent" },
+          });
+          await recordQuillsChange(tx, null, {
+            type: "conversation.auto_ack_sent",
+            entityType: "conversation",
+            entityId: conversation.id,
+            context: { private: true },
+          });
+        },
         send: (address) =>
           sendConversationMessageEmail({
             to: address as SealedEmail,
             direction: "agent_reply",
             senderName: brandName,
-            messagePreview: parts.join("\n\n"),
+            messagePreview: body,
             ctaUrl,
             workspaceName: brandName,
             logoUrl: mailCtx.logoUrl,
@@ -1622,8 +1632,12 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
             conversationSubject: conversation.subject,
             conversationId: conversation.id,
             from,
+            autoAcknowledgement: { subject: customSubject },
             extraHeaders: AUTO_ACK_HEADERS,
             ...thread,
+            ...(typeof original === "string" && original
+              ? { inReplyTo: original, references: [original] }
+              : {}),
           }),
       };
     },

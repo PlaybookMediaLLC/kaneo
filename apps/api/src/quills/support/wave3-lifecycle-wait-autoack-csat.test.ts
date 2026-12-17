@@ -32,6 +32,7 @@ import {
   notifyPromisedReplyBreaches,
   processSolutionConfirmations,
 } from "../jobs/handlers/sweeps";
+import { reserveAck, releaseAck } from "../jobs/handlers/auto-ack";
 import { supportSubscribers } from "../jobs/handlers/support-mail";
 import { seed as seedConversation } from "./conversation-seed.fixture";
 
@@ -469,6 +470,54 @@ describe.skipIf(!url)(
       expect(report.conversations.reopenRatePercent).toBeGreaterThan(0);
     });
 
+    it("serializes competing address reservations and scopes them to a workspace", async () => {
+      const env = contractEnv();
+      const address = "Ada.Ack@example.test";
+      const reserve = (
+        workspace: string,
+        side: typeof ids.a,
+        id: typeof ids.a.conversationId,
+        email: string,
+      ) =>
+        withQuillsSystemWorkspace(workspace, (db) =>
+          reserveAck(db, id, side.visitorId, email, 24),
+        );
+      const other = await withQuillsSystemWorkspace(wsA, async (db) => {
+        const [created] = await db
+          .insert(conversations)
+          .values({
+            visitorPrincipalId: ids.a.visitorId,
+            channel: "email",
+            source: "email",
+            status: "open",
+          })
+          .returning({ id: conversations.id });
+        return created!.id;
+      });
+      const claims = await Promise.all([
+        reserve(wsA, ids.a, ids.a.conversationId, address),
+        reserve(wsA, ids.a, other, address.toLowerCase()),
+      ]);
+      expect(claims.filter(Boolean)).toHaveLength(1);
+      expect(await reserve(env.b, ids.b, ids.b.conversationId, address)).toBe(
+        true,
+      );
+      expect(
+        await reserve(
+          wsA,
+          ids.a,
+          ids.a.conversationId,
+          "no-reply@example.test",
+        ),
+      ).toBe(false);
+      await withQuillsSystemWorkspace(wsA, (db) =>
+        releaseAck(db, claims[0] ? ids.a.conversationId : other, address),
+      );
+      expect(await reserve(wsA, ids.a, ids.a.conversationId, address)).toBe(
+        true,
+      );
+    });
+
     it("#331 smart email auto-ack respects automated skip, fast reply skip, KB suggestions & headers", async () => {
       // Enable smart auto-ack with skipIfMedianUnderMinutes = 0 so our 30m median qualifies
       const cfgRes = await send(
@@ -487,6 +536,25 @@ describe.skipIf(!url)(
         },
       );
       expect(cfgRes.status).toBe(200);
+      const update = (body: Record<string, unknown>) =>
+        send("PUT", `/quills/${wsA}/support/email-auto-ack`, {
+          user: adminUserId,
+          body: { enabled: true, ...body },
+        });
+      expect((await update({ body: "{{unknown}}" })).status).toBe(422);
+      expect(
+        (
+          await update({
+            body: "Thanks {{customer.name}}",
+            subject: "Ticket {{conversation.reference}}",
+          })
+        ).status,
+      ).toBe(200);
+      expect(await (await update({})).json()).toMatchObject({
+        body: "Thanks {{customer.name}}",
+        subject: "Ticket {{conversation.reference}}",
+        cooldownHours: 24,
+      });
 
       // Seed a published public KB article about invoice refunds
       await withQuillsSystemWorkspace(wsA, async (db) => {
@@ -561,7 +629,7 @@ describe.skipIf(!url)(
           entityId: automatedMsgId,
           actorId: null,
           actorType: "system",
-          payload: {},
+          payload: { opened: "true" },
           context: {},
           occurredAt: new Date(),
         } as never;
@@ -582,7 +650,7 @@ describe.skipIf(!url)(
           entityId: emailMsgId,
           actorId: null,
           actorType: "system",
-          payload: {},
+          payload: { opened: "true" },
           context: {},
           occurredAt: new Date(),
         } as never;
@@ -592,12 +660,45 @@ describe.skipIf(!url)(
             fakeEvent,
           ),
         ).toBe(true);
+        expect(
+          await (sub.direct as Exclude<typeof sub.direct, true | undefined>)(
+            db,
+            {
+              ...(fakeEvent as object),
+              payload: { opened: "false" },
+            } as never,
+          ),
+        ).toBe(false);
         const delay = await sub.directDelay!(db, fakeEvent);
         expect(delay).toBe(30);
         const mail = await sub.mail!(db, fakeEvent, null);
         expect(mail).toBeDefined();
         expect(mail?.emailType).toBe("ConversationAutoAckEmail");
         expect(mail?.to).toBe("autoack@example.com");
+        const notices = () =>
+          db
+            .select({
+              internal: conversationMessages.isInternal,
+              metadata: conversationMessages.metadata,
+            })
+            .from(conversationMessages)
+            .where(
+              and(
+                eq(conversationMessages.conversationId, emailConvId as never),
+                eq(conversationMessages.senderType, "system"),
+              ),
+            )
+            .limit(2);
+        await mail!.onSettled!(db, false);
+        expect(await notices()).toEqual([]);
+        const retry = await sub.mail!(db, fakeEvent, null);
+        await retry!.onSettled!(db, true);
+        expect(await notices()).toEqual([
+          {
+            internal: true,
+            metadata: { systemEvent: { kind: "auto_ack_sent" } },
+          },
+        ]);
       });
 
       // Once a teammate replies, auto-ack skips at send time
@@ -616,7 +717,7 @@ describe.skipIf(!url)(
           entityId: emailMsgId,
           actorId: null,
           actorType: "system",
-          payload: {},
+          payload: { opened: "true" },
           context: {},
           occurredAt: new Date(),
         } as never;

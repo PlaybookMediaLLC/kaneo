@@ -181,6 +181,8 @@ export async function runMailJob(workspaceId: string, job: JobQueueRow) {
         outcome === "completed" ? (result?.sent ? "sent" : "skipped") : outcome,
       error: uncertain ? UNCERTAIN : (failure?.error ?? null),
     });
+    if (!uncertain)
+      await prepared.content.onSettled?.(db, result?.sent === true);
   });
   if (uncertain) return finish(UNCERTAIN, true);
   return finish(failure?.error, failure?.permanent);

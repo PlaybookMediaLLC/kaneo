@@ -120,22 +120,23 @@ export async function attachMessageFiles(
     );
 }
 
+type SyncedConversation = {
+  mailbox: MailboxIngestTarget & { ownerPrincipalId: PrincipalId | null };
+  folderRole: MailboxFolderRole;
+  isSnoozed: boolean;
+  isStarred: boolean;
+  isSent: boolean;
+  automated: { isAutomated: boolean; suppressAutoAck: boolean };
+  date: Date | null;
+  bodyPreviewSource: string;
+  conversationId: ConversationId;
+  createdConversation: boolean;
+  message: { id: ConversationMessageId; createdAt: Date };
+  now: Date;
+};
 export async function finalizeSyncedConversation(
   db: Database,
-  args: {
-    mailbox: MailboxIngestTarget & { ownerPrincipalId: PrincipalId | null };
-    folderRole: MailboxFolderRole;
-    isSnoozed: boolean;
-    isStarred: boolean;
-    isSent: boolean;
-    automated: { isAutomated: boolean; suppressAutoAck: boolean };
-    date: Date | null;
-    bodyPreviewSource: string;
-    conversationId: ConversationId;
-    createdConversation: boolean;
-    message: { id: ConversationMessageId; createdAt: Date };
-    now: Date;
-  },
+  args: SyncedConversation,
 ) {
   if (!args.createdConversation) {
     await updateExistingConversation(db, {
@@ -172,6 +173,7 @@ export async function finalizeSyncedConversation(
       ...(args.mailbox.ownerPrincipalId
         ? { ownerPrincipalId: args.mailbox.ownerPrincipalId }
         : {}),
+      opened: String(args.createdConversation),
       syncedFromProvider: "true",
       folderRole: args.folderRole,
     },

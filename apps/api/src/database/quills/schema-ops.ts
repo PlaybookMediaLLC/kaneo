@@ -9,6 +9,11 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "email_log_auto_ack_address_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_auto_ack_address_idx ON quills.email_log (workspace_id, address, created_at) WHERE email_type = 'ConversationAutoAckEmail' AND status = 'sent'",
+  },
+  {
     name: "audit_log_post_status_changed_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS audit_log_post_status_changed_idx ON quills.audit_log (workspace_id, occurred_at, target_id) WHERE event_type = 'post.status_changed' AND target_type = 'post'",
