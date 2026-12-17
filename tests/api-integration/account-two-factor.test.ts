@@ -2,6 +2,15 @@ import * as mail from "@kaneo/email";
 import { drainSignInEmails } from "../../apps/api/src/utils/sign-in-email-tasks";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  mintGrant,
+  PORTAL_TOKEN_PROVIDER,
+  portalTokenAccountId,
+} from "../../apps/api/src/quills/framework/portal-sign-in";
+import {
+  newPortalBrowser,
+  portalBrowserCookie,
+} from "../../apps/api/src/utils/quills-portal-browser";
 import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
 import { createApp } from "../../apps/api/src/index";
@@ -197,6 +206,115 @@ describe("Account second factor", () => {
       otp.mockRestore();
       magic.mockRestore();
     }
+  });
+  it("redirects OAuth callbacks to the challenge before issuing a session", async () => {
+    const { app, post, user } = await enroll();
+    const github = (await auth.$context).socialProviders.find(
+      (provider) => provider.id === "github",
+    )!;
+    const accountId = "9191888";
+    await db.insert(schema.accountTable).values({
+      id: "github-link",
+      providerId: "github",
+      accountId,
+      userId: user.userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const authorize = vi
+      .spyOn(github, "createAuthorizationURL")
+      .mockImplementation(({ state }) => {
+        const url = new URL("https://local.invalid/authorize");
+        url.searchParams.set("state", state);
+        return Promise.resolve(url);
+      });
+    const exchange = vi
+      .spyOn(github, "validateAuthorizationCode")
+      .mockResolvedValue({ accessToken: "local" });
+    const profile = vi.spyOn(github, "getUserInfo").mockResolvedValue({
+      user: { id: accountId, name: "Teammate", email, emailVerified: true },
+      data: { id: accountId },
+    });
+    try {
+      const start = await post("sign-in/social", {
+        provider: "github",
+        callbackURL: origin + "/dashboard",
+        disableRedirect: true,
+      });
+      expect(start.status).toBe(200);
+      const { url } = (await start.json()) as { url: string };
+      const state = new URL(url).searchParams.get("state")!;
+      const response = await app.request(
+        "/api/auth/callback/github?code=local&state=" +
+          encodeURIComponent(state),
+        {
+          headers: { cookie: cookie(start) },
+        },
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toContain(
+        "/auth/sign-in?challenge=totp",
+      );
+      expect(response.headers.has("set-auth-token")).toBe(false);
+      expect(
+        await auth.api.getSession({
+          headers: new Headers({ cookie: cookie(response) }),
+        }),
+      ).toBeNull();
+    } finally {
+      authorize.mockRestore();
+      exchange.mockRestore();
+      profile.mockRestore();
+    }
+  });
+  it("requires a challenge when a returning portal account uses a signed grant", async () => {
+    const { app, post, user, code } = await enroll();
+    const workspaceId = "portal-workspace";
+    const customerId = "portal-customer";
+    const { browser, state } = newPortalBrowser(workspaceId);
+    await db.insert(schema.accountTable).values({
+      id: "portal-link",
+      providerId: PORTAL_TOKEN_PROVIDER,
+      accountId: portalTokenAccountId(workspaceId, customerId),
+      userId: user.userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const grant = mintGrant("session", {
+      workspaceId,
+      customerId,
+      name: "Teammate",
+      email,
+      state,
+      next: "/boards/demo",
+    });
+    const redirect = await app.request(
+      "/api/auth/quills/portal-session?grant=" + grant,
+      {
+        headers: { cookie: portalBrowserCookie(false) + "=" + browser },
+      },
+    );
+    expect(redirect.status).toBe(302);
+    const target = new URL(redirect.headers.get("location")!, origin);
+    expect(target.pathname).toBe("/auth/sign-in");
+    expect(target.searchParams.get("challenge")).toBe("totp");
+    expect(target.searchParams.get("redirect")).toContain("/boards/demo");
+    expect(redirect.headers.has("set-auth-token")).toBe(false);
+    const challenge = cookie(redirect);
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: challenge }),
+      }),
+    ).toBeNull();
+    const signed = await post("two-factor/verify-totp", { code }, challenge);
+    expect(signed.status).toBe(200);
+    expect(
+      (
+        await auth.api.getSession({
+          headers: new Headers({ cookie: cookie(signed) }),
+        })
+      )?.user.id,
+    ).toBe(user.userId);
   });
   it("consumes recovery codes once and restricts reset to a different administrator", async () => {
     const { app, post, user, admin, backup } = await enroll();

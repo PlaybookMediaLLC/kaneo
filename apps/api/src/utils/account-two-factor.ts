@@ -3,6 +3,7 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api";
+import { QUILLS_PORTAL_SESSION_PATH } from "./quills-portal-session";
 import { twoFactor } from "better-auth/plugins";
 import { getInstanceSettings } from "../instance-settings/get-instance-settings";
 
@@ -10,6 +11,7 @@ import { getInstanceSettings } from "../instance-settings/get-instance-settings"
 // for a device authorized by an existing session are not first-factor sign-ins.
 function primarySignIn(path: string) {
   return (
+    path === QUILLS_PORTAL_SESSION_PATH ||
     path.startsWith("/sign-in/") ||
     path.startsWith("/callback/") ||
     path.startsWith("/oauth2/callback/") ||
