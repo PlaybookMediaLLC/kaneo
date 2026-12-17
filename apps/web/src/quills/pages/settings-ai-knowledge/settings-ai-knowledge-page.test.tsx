@@ -5,6 +5,8 @@ import { renderPage } from "../../test/render";
 import { describePageContract } from "../../test/contracts";
 import { addWebSourceFixture } from "../../api/team/add-web-source.fixture";
 import { getAssistantSettingsFixture } from "../../api/team/get-assistant-settings.fixture";
+import { getQuinnPerformanceFixture } from "../../api/team/get-quinn-performance.fixture";
+import { getCopilotUsageMetricsFixture } from "../../api/team/get-copilot-usage-metrics.fixture";
 import { meta } from "./meta";
 import { SettingsAiKnowledgePage } from "./settings-ai-knowledge-page";
 
@@ -131,4 +133,50 @@ describe("AI knowledge", () => {
       },
     );
   });
+  it("renders seeded involvement, tool and copilot metrics", async () => {
+    prepare();
+    api.reply(
+      getQuinnPerformanceFixture.ok({
+        involvements: 20,
+        resolutionRate: 0.65,
+        confirmedResolutions: 8,
+        assumedResolutions: 5,
+      }),
+    );
+    api.reply({
+      items: [
+        {
+          toolName: "pricing_lookup",
+          total: 7,
+          succeeded: 5,
+          failed: 1,
+          denied: 1,
+          averageLatencyMs: 25,
+        },
+      ],
+    });
+    api.reply(
+      getCopilotUsageMetricsFixture.ok({
+        calls: [{ step: "copilot", calls: 14, failed: 2, totalTokens: 275 }],
+      }),
+    );
+    const view = renderPage(SettingsAiKnowledgePage, meta);
+    await view.findByText(/published help articles/);
+    fireEvent.click(view.getByRole("tab", { name: "Performance" }));
+    expect(await view.findByText("65%")).toBeInTheDocument();
+    expect(view.getByText("pricing_lookup")).toBeInTheDocument();
+    expect(view.getByText(/14 calls/)).toHaveTextContent("275 tokens");
+  });
+});
+
+it("loads the shared rules and their statistics only on the guidance tab", async () => {
+  prepare();
+  api.reply({ items: [] });
+  api.reply({ items: [] });
+  const view = renderPage(SettingsAiKnowledgePage, meta);
+  await view.findByText(/published help articles/);
+  expect(api.calls("listQuillsGuidanceRules")).toHaveLength(0);
+  fireEvent.click(view.getByRole("tab", { name: "Guidance" }));
+  expect(await view.findByText("No guidance rules")).toBeVisible();
+  expect(api.calls("getQuillsGuidanceRuleStats")).toHaveLength(1);
 });

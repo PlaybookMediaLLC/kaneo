@@ -104,4 +104,18 @@ describe("guardrails-helpers", () => {
       swapGuidanceRuleIds([r1, r2, r3], [r1, r3], "missing", "up"),
     ).toBeNull();
   });
+  it("swaps dropped rules while leaving the hidden agent positions alone", () => {
+    const rules = ["one", "hidden", "two", "three"].map((id) =>
+      createGuidanceRuleFixture.ok({ id }),
+    );
+    const visible = rules.filter((item) => item.id !== "hidden");
+    expect(swapGuidanceRuleIds(rules, visible, "one", 2)).toEqual([
+      "three",
+      "hidden",
+      "two",
+      "one",
+    ]);
+    expect(swapGuidanceRuleIds(rules, visible, "one", 0)).toBeNull();
+    expect(swapGuidanceRuleIds(rules, visible, "foreign", 1)).toBeNull();
+  });
 });

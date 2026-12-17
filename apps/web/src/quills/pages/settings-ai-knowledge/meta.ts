@@ -7,6 +7,9 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "getQuillsQuinnPerformance",
+    "getQuillsQuinnToolMetrics",
+    "getQuillsCopilotUsageMetrics",
     "listQuillsWebSources",
     "addQuillsWebSource",
     "refreshQuillsWebSource",
