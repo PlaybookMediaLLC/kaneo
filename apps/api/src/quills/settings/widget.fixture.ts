@@ -1,4 +1,5 @@
 import { empty, fixture } from "../framework/contract";
+import { preserveAssistantSettings } from "../assistant/seed.fixture";
 
 export const getQuillsWidgetSettings = empty;
 export const updateQuillsWidgetSettings = fixture({
@@ -9,6 +10,7 @@ export const getQuillsWidgetSecret = empty;
 export const rotateQuillsWidgetSecret = empty;
 export const mintQuillsWidgetInstallCode = empty;
 export const quickSetupQuillsWidget = fixture({
+  setup: preserveAssistantSettings,
   seed: async () => ({}),
   valid: () => ({
     body: {
