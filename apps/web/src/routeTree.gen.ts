@@ -179,6 +179,7 @@ import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTop
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/index'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/index'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin.$pluginId.$viewId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -1281,6 +1282,14 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskId
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport.update(
+    {
+      id: '/settings/conversations/ai/knowledge/',
+      path: '/settings/conversations/ai/knowledge/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRouteImport.update(
     {
@@ -1460,6 +1469,7 @@ export interface FileRoutesByFullPath {
   '/feedback/$workspaceId/settings/conversations/widget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
   '/feedback/$workspaceId/settings/conversations/workflows/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/feedback/$workspaceId/settings/conversations/ai/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRoutesByTo {
@@ -1625,6 +1635,7 @@ export interface FileRoutesByTo {
   '/feedback/$workspaceId/settings/conversations/widget': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
   '/feedback/$workspaceId/settings/conversations/workflows': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/feedback/$workspaceId/settings/conversations/ai/knowledge': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRoutesById {
@@ -1799,6 +1810,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRouteTypes {
@@ -1972,6 +1984,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/settings/conversations/widget/'
     | '/feedback/$workspaceId/settings/conversations/workflows/'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
+    | '/feedback/$workspaceId/settings/conversations/ai/knowledge/'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -2137,6 +2150,7 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/settings/conversations/widget'
     | '/feedback/$workspaceId/settings/conversations/workflows'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
+    | '/feedback/$workspaceId/settings/conversations/ai/knowledge'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   id:
     | '__root__'
@@ -2310,6 +2324,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   fileRoutesById: FileRoutesById
 }
@@ -3520,6 +3535,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/'
+      path: '/settings/conversations/ai/knowledge'
+      fullPath: '/feedback/$workspaceId/settings/conversations/ai/knowledge/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
       path: '/project/$projectId/plugin/$pluginId/$viewId'
@@ -3836,6 +3858,7 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
 }
 
 const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren =
@@ -3976,6 +3999,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute,
   }
 
 const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteWithChildren =

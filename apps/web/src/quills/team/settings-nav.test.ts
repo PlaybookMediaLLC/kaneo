@@ -21,6 +21,12 @@ describe("settingsSections", () => {
     expect(
       ids(settingsSections("workspace_1", {}, false, false)),
     ).not.toContain("ticket-types");
+    expect(
+      ids(settingsSections("workspace_1", {}, false, false)),
+    ).not.toContain("knowledge");
+    expect(items.find((item) => item.id === "knowledge")?.to).toBe(
+      "/feedback/workspace_1/settings/conversations/ai/knowledge",
+    );
     expect(items.find((item) => item.id === "ticket-types")?.to).toBe(
       "/feedback/workspace_1/settings/conversations/ticket-types",
     );
@@ -43,7 +49,7 @@ describe("settingsSections", () => {
       "connections",
     ]);
     const items = sections.flatMap((section) => section.items);
-    expect(items).toHaveLength(31);
+    expect(items).toHaveLength(32);
     expect(new Set(ids(sections)).size).toBe(items.length);
     for (const key of [
       ...sections.map((section) => section.labelKey),
@@ -82,6 +88,7 @@ describe("settingsSections", () => {
     }
     for (const id of [
       "ai",
+      "knowledge",
       "skills",
       "guardrails",
       "evals",

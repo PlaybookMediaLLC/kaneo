@@ -67,14 +67,19 @@ export function swapGuidanceRuleIds(
   allRules: readonly GuidanceRuleItem[],
   visibleRules: readonly GuidanceRuleItem[],
   ruleId: string,
-  direction: "up" | "down",
+  direction: "up" | "down" | number,
 ): string[] | null {
   const index = visibleRules.findIndex((rule) => rule.id === ruleId);
-  const swapIndex = direction === "up" ? index - 1 : index + 1;
+  const swapIndex =
+    typeof direction === "number"
+      ? direction
+      : direction === "up"
+        ? index - 1
+        : index + 1;
   if (index < 0 || swapIndex < 0 || swapIndex >= visibleRules.length)
     return null;
   const targetId = visibleRules[swapIndex]?.id;
-  if (!targetId) return null;
+  if (!targetId || targetId === ruleId) return null;
   const ids = allRules.map((rule) => rule.id);
   const posA = ids.indexOf(ruleId);
   const posB = ids.indexOf(targetId);

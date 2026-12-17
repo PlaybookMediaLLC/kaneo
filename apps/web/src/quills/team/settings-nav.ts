@@ -134,6 +134,13 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
       ["widget", "settings.nav.widget", "/conversations/widget", AppWindow],
       ["ai", "settings.nav.ai", "/conversations/ai", Sparkles, "ai"],
       [
+        "knowledge",
+        "ai-knowledge.title",
+        "/conversations/ai/knowledge",
+        BookOpenCheck,
+        "ai",
+      ],
+      [
         "skills",
         "settings.nav.skills",
         "/conversations/skills",
@@ -233,7 +240,7 @@ export function settingsSections(
     items: rows
       .filter(
         ([item]) =>
-          (item !== "workflows" && item !== "ticket-types") ||
+          !["workflows", "knowledge", "ticket-types"].includes(item) ||
           canManageSettings,
       )
       .filter(
