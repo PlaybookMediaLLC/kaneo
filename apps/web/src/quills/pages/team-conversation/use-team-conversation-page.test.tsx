@@ -1,4 +1,5 @@
-import { waitFor } from "@testing-library/react";
+import { getReplyFollowUpsFixture } from "../../api/team/get-reply-follow-ups.fixture";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { expect, it } from "vite-plus/test";
 import { getConversationFixture } from "../../api/team/get-conversation.fixture";
 import { getConversationTicketLinkFixture } from "../../api/team/get-conversation-ticket-link.fixture";
@@ -30,6 +31,7 @@ const conversation = getConversationFixture.ok({
 });
 const row = (id: string) => ({ ...conversation, id, subject: id });
 const reads = (overrides: Record<string, unknown> = {}) => ({
+  getQuillsReplyFollowUps: getReplyFollowUpsFixture.ok(),
   getQuillsConversation: conversation,
   listQuillsConversationMessages: listConversationMessagesFixture.ok(),
   listQuillsConversations: listConversationsFixture.ok({
@@ -96,4 +98,40 @@ it("does not mark the conversation read without the update permission", async ()
     expect(api.calls("listQuillsConversationMessages")).toHaveLength(1),
   );
   expect(api.calls("markQuillsConversationRead")).toHaveLength(0);
+});
+
+it("restores a recalled scheduled message to the open composer without sending it", async () => {
+  const api = mockApi();
+  const message = {
+    ...replyConversationFixture.ok().message,
+    id: "conversation_msg_scheduled",
+    conversationId: conversation.id,
+    content: "Delayed delivery",
+    sendStatus: "scheduled" as const,
+    scheduledSendAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  answer(
+    api,
+    reads({
+      listQuillsConversationMessages: listConversationMessagesFixture.ok({
+        items: [message],
+      }),
+      recallQuillsScheduledMessage: {
+        recalled: true,
+        changed: true,
+        messageId: message.id,
+        conversationId: conversation.id,
+        ticketId: null,
+        content: "Restored text",
+        attachmentIds: [],
+      },
+    }),
+  );
+  const view = renderPage(TeamConversationPage, meta, options);
+  fireEvent.click(await view.findByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(view.getByLabelText("Reply to Grace…")).toHaveValue("Restored text"),
+  );
+  expect(api.calls("recallQuillsScheduledMessage")).toHaveLength(1);
+  expect(api.calls("replyQuillsConversation")).toHaveLength(0);
 });
