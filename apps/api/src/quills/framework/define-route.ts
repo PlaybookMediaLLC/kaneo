@@ -222,10 +222,10 @@ export type QuillsRouteDeclaration<
    */
   revert?: (called: C) => Promise<void>;
   /**
-   * Teammate: the provider failure to answer after the handler's transaction commits, for example
-   * when a refreshed token must be kept although the call after the refresh failed.
+   * Teammate: answer an expected failure after committing a provider receipt or refresh status.
+   * As for `event`, `raw` is the private handler result before the response schema parsed it.
    */
-  failure?: (called: C) => HTTPException | null | undefined;
+  failure?: (called: C, raw: unknown) => HTTPException | null | undefined;
   /** Default true. Widget help accepts no token or a valid one. Identity handoffs verify their own credentials. */
   signIn?: boolean | "if-present";
   /** Portal: create the caller's customer profile and principal when missing. */
@@ -1388,7 +1388,7 @@ export function buildQuillsRoute<
     }
     let teammateRecordedEvents = false;
     const reqCtx = requestAuditContext(c);
-    const result = await withQuillsRequest(c, access, async (db, actor) => {
+    const outcome = await withQuillsRequest(c, access, async (db, actor) => {
       const appId = await gate(db);
       const raw = await actorStorage.run(actor, () =>
         handle({
@@ -1410,14 +1410,17 @@ export function buildQuillsRoute<
       const changes = [change || []].flat();
       // Every change that an app request records names the app.
       const attributed = appId
-        ? changes.map((one) => ({ ...one, payload: { ...one.payload, appId } }))
+        ? changes.map((one) => ({
+            ...one,
+            payload: { ...one.payload, appId },
+          }))
         : changes;
       if (attributed.length === 1)
         await recordQuillsChange(db, actor, attributed[0]!, reqCtx);
       else if (attributed.length)
         await recordQuillsChanges(db, actor, attributed, reqCtx);
       if (changes.length) teammateRecordedEvents = true;
-      return result;
+      return { result, raw: d.failure ? raw : undefined };
     }).catch(async (error) => {
       // The call's effect outside the database must not outlive a failed handler transaction.
       await d
@@ -1428,7 +1431,8 @@ export function buildQuillsRoute<
       throw error;
     });
     if (teammateRecordedEvents) wakeQuillsWorkspace(input.workspaceId);
-    const failed = d.failure?.(called);
+    const { result, raw } = outcome;
+    const failed = d.failure?.(called, raw);
     if (failed) throw failed;
     const body = d.after
       ? d.response.parse(

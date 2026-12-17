@@ -209,16 +209,28 @@ describe.skipIf(!url)("automatic segment refresh", () => {
         })
         .where(eq(segments.id, row.id)),
     );
-    await due();
     const manual = await call("POST", "/segments/" + row.id + "/evaluate");
     expect(manual.status).toBe(409);
     const snapshot = await stats(row.id);
     expect(snapshot.members).toHaveLength(1);
     expect(snapshot.row).toMatchObject({
       evaluationStatus: "invalid_rules",
+      evaluationError: expect.stringMatching(/condition/),
       lastMemberCount: 1,
     });
     expect(snapshot.emitted).toHaveLength(1);
+    expect(snapshot.row?.nextEvaluationAt?.getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    await makeDue(row.id);
+    await due();
+    const scheduled = await stats(row.id);
+    expect(scheduled.row?.evaluationStatus).toBe("invalid_rules");
+    expect(scheduled.row?.nextEvaluationAt?.getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    expect(scheduled.members).toEqual(snapshot.members);
+    expect(scheduled.emitted).toHaveLength(1);
     const changed = await call("PUT", "/segments/" + row.id, {
       rules: {
         match: "all",
