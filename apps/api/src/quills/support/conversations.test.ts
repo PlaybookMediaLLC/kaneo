@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createId, toUuid } from "@kaneo/ids";
+import { verifyLocalStorageToken } from "../../storage/local-driver";
 import { boards } from "../../database/quills/schema/boards";
 import {
   conversationMessages,
@@ -728,6 +729,78 @@ describe.skipIf(!url)("Support conversations", () => {
     );
     expect((await row(c))!.archivedAt).toBeNull();
     expect(await listed("view=archived")).toEqual([]);
+  });
+
+  it("only signs original email for a live, visible, unredacted message", async ({
+    onTestFinished,
+  }) => {
+    vi.stubEnv("STORAGE_DRIVER", "local");
+    vi.stubEnv("BETTER_AUTH_SECRET", "quills-disposable-storage-test-secret");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { visitorMessageId, agentMessageId } = await world.scoped(
+      world.a,
+      world.users.owner,
+      (db) =>
+        conversation(db, ids.ownerId, ids.visitor, {
+          channel: "email",
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        }),
+    );
+    const raw = (id: string) => `/conversation-messages/${id}/raw`;
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    const [file] = await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .insert(files)
+        .values({
+          name: "message.eml",
+          contentType: "message/rfc822",
+          family: "other",
+          size: 400,
+          sha256: "0".repeat(64),
+          storageKey: `quills/${world.a}/${unique("original")}.eml`,
+          kind: "raw_eml",
+          source: "email",
+          messageId: visitorMessageId,
+          previewStatus: "none",
+        })
+        .returning({ id: files.id }),
+    );
+    expect((await member("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", raw(foreign.visitorMessageId))).status).toBe(
+      404,
+    );
+    expect((await owner("GET", raw(agentMessageId))).status).toBe(404);
+    const result = await owner("GET", raw(visitorMessageId));
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      fileId: file!.id,
+      filename: "message.eml",
+      contentType: "message/rfc822",
+      size: 400,
+    });
+    const token = new URL(result.body.downloadUrl).pathname.split("/").at(-1)!;
+    expect(verifyLocalStorageToken(token)).toMatchObject({
+      op: "download",
+      contentType: "message/rfc822",
+      disposition: expect.stringContaining(
+        'attachment; filename="message.eml"',
+      ),
+    });
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
+    expect(Date.parse(result.body.downloadExpiresAt)).toBeGreaterThan(
+      Date.now(),
+    );
+    await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .update(conversationMessages)
+        .set({ redactedAt: new Date() })
+        .where(eq(conversationMessages.id, visitorMessageId)),
+    );
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
   });
 
   it("attaches only the caller's own unattached uploads to a reply, or nothing", async () => {

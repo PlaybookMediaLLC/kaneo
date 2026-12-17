@@ -66,7 +66,12 @@ const notFound = {
   404: "No live file has this ID, or the caller's teams cannot see it",
 };
 const live = (fileId: z.output<typeof fileParams>["fileId"]) =>
-  and(eq(files.id, fileId), isNull(files.deletedAt));
+  // Raw mail can only be signed through the original message route.
+  and(
+    eq(files.id, fileId),
+    eq(files.kind, "attachment"),
+    isNull(files.deletedAt),
+  );
 
 /** The family names the source's preview pipeline uses, from the stored content type. */
 const family = (type: string) =>

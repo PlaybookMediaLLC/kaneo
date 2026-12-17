@@ -1,4 +1,6 @@
-import { Download, RefreshCw, ShieldAlert } from "lucide-react";
+import { IconButton } from "../../../ui/inbox/icon-button";
+import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../../../ui/upstream";
+import { Ellipsis, Download, RefreshCw, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getConversationMessageRaw } from "../../../api/team/get-conversation-message-raw";
@@ -52,6 +54,7 @@ function renderRecipientHeader(
 function renderEmailMetaActions(opts: {
   message: MessageItem;
   canUpdate: boolean;
+  inbound: boolean;
   downloading: boolean;
   reprocessing: boolean;
   t: (k: string) => string;
@@ -67,18 +70,29 @@ function renderEmailMetaActions(opts: {
           {t("team-conversations.mailbox.unverifiedSender")}
         </StatusBadge>
       ) : null}
-      {message.hasRawEml && !message.redactedAt ? (
-        <button
-          type="button"
-          disabled={downloading}
-          onClick={opts.onDownload}
-          className="inline-flex min-h-6 items-center gap-1 py-0.5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
-        >
-          <Download className="size-3" aria-hidden="true" />
-          {t("team-conversations.mailbox.downloadEml")}
-        </button>
-      ) : null}
-      {message.hasRawEml && !message.redactedAt && canUpdate ? (
+      {opts.inbound && (
+        <Menu>
+          <MenuTrigger
+            render={
+              <IconButton
+                label={t("team-conversations.mailbox.originalActions")}
+                disabled={downloading}
+              />
+            }
+          >
+            <Ellipsis aria-hidden="true" />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem disabled={!message.hasRawEml} onClick={opts.onDownload}>
+              <Download aria-hidden="true" />
+              {message.hasRawEml
+                ? t("team-conversations.mailbox.downloadEml")
+                : t("team-conversations.mailbox.originalUnavailable")}
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      )}
+      {message.hasRawEml && canUpdate ? (
         <button
           type="button"
           disabled={reprocessing}
@@ -93,6 +107,26 @@ function renderEmailMetaActions(opts: {
   );
 }
 
+function emailState(message: MessageItem) {
+  const hasRecipients = Boolean(
+    message.emailTo?.length ||
+    message.emailCc?.length ||
+    message.emailBcc?.length,
+  );
+  const failed = message.channelDelivery?.status === "failed";
+  const inbound =
+    message.senderType === "visitor" &&
+    !message.isInternal &&
+    message.sendStatus === "sent" &&
+    Boolean(
+      message.hasRawEml ||
+      hasRecipients ||
+      message.emailAuth ||
+      message.unverifiedSender,
+    );
+  return { inbound, hasRecipients, failed };
+}
+
 /** Email header metadata, unverified-sender badge, failed-delivery retry, .eml download, and reprocess controls. */
 export function MessageEmailBar({
   workspaceId,
@@ -105,14 +139,16 @@ export function MessageEmailBar({
   const reprocess = useReprocessConversationMessage(team.viewer);
   const [downloading, setDownloading] = useState(false);
 
-  const hasRecipients = Boolean(
-    message.emailTo?.length ||
-    message.emailCc?.length ||
-    message.emailBcc?.length,
-  );
-  const failed = message.channelDelivery?.status === "failed";
+  const { inbound, hasRecipients, failed } = emailState(message);
   if (
-    !(hasRecipients || message.unverifiedSender || failed || message.hasRawEml)
+    message.redactedAt ||
+    !(
+      inbound ||
+      hasRecipients ||
+      message.unverifiedSender ||
+      failed ||
+      message.hasRawEml
+    )
   ) {
     return null;
   }
@@ -140,6 +176,7 @@ export function MessageEmailBar({
         message,
         canUpdate: team.permissions.update,
         downloading,
+        inbound,
         reprocessing: reprocess.isPending,
         t,
         onDownload: () => void downloadRaw(),

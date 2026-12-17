@@ -169,6 +169,7 @@ const failDelivery = (
     await db
       .update(conversationMessages)
       .set({
+        senderType: "agent",
         metadata: {
           to: ["vip@client.test"],
           channelDelivery: {

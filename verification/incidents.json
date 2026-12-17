@@ -422,6 +422,22 @@
 			"systemicPrevention": "Use the shared widget session check from INC-020 even if the header cannot yield a token. Count all scoped searches before and after the malformed and rejected requests to detect unexpected writes."
 		},
 		{
+			"id": "INC-027",
+			"title": "A retained original email could still be signed after message redaction",
+			"discoveredIn": "m9-233",
+			"severity": "high",
+			"rootCause": "The raw route trusted file cleanup without checking message redaction. Generic and inline downloads also accepted raw archives.",
+			"fixFiles": [
+				"apps/api/src/quills/mailboxes/raw-message-routes.ts",
+				"apps/api/src/quills/files/files.ts",
+				"apps/api/src/quills/support/message-email-media.ts"
+			],
+			"regressionTests": ["apps/api/src/quills/support/conversations.test.ts"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"invariants": ["INV-01", "INV-02"],
+			"systemicPrevention": "Restrict original message downloads to the scoped raw route and verify parent state before signing, including when storage cleanup lags."
+		},
+		{
 			"id": "INC-025",
 			"title": "Teammate Overview linked restricted boards to a customer-only view",
 			"discoveredIn": "albus-overview-2026-12",

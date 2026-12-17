@@ -204,6 +204,8 @@ export async function findMessage(db: Database, id: MessageId) {
       scheduledSendAt: conversationMessages.scheduledSendAt,
       createdAt: conversationMessages.createdAt,
       metadata: conversationMessages.metadata,
+      redactedAt: conversationMessages.redactedAt,
+      assignedTeamId: conversations.assignedTeamId,
       visibility: conversations.visibility,
       ownerPrincipalId: conversations.ownerPrincipalId,
     })

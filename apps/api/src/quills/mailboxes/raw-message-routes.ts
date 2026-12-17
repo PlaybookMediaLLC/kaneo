@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z } from "../../openapi";
-import { conversationMessages } from "../../database/quills/schema/conversation";
+import { assertConversationAccess } from "../support/team-scope";
 import { files } from "../../database/quills/schema/files";
 import { defineQuillsRoute } from "../framework/define-route";
 import { createDownload } from "../framework/files";
@@ -21,12 +21,37 @@ export const getMessageRawEml = defineQuillsRoute({
   description:
     "Returns JSON { fileId, downloadUrl, downloadExpiresAt, filename, size } matching getQuillsFile so web and Tauri desktop downloads work consistently. Enforces private visibility.",
   action: "read",
+  callerActions: true,
   params: messageParams,
   response: rawMessageDownloadSchema,
   responseDescription: "Signed raw .eml download descriptor",
   errors: { 404: "Message or raw .eml not found" },
-  handler: async ({ db, params }) => {
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    isLimitedCollaborator,
+    params,
+  }) => {
     const msg = await findMessage(db, params.messageId);
+    await assertConversationAccess({
+      db,
+      workspaceId,
+      actor,
+      actions,
+      isLimitedCollaborator,
+      conversationId: msg.conversationId,
+      assignedTeamId: msg.assignedTeamId,
+    });
+    if (
+      msg.redactedAt ||
+      msg.senderType !== "visitor" ||
+      msg.isInternal ||
+      msg.sendStatus !== "sent"
+    ) {
+      throw new HTTPException(404, { message: "Raw email archive not found" });
+    }
     const [raw] = await db
       .select({
         id: files.id,
@@ -100,12 +125,7 @@ export const reprocessMessageRawEml = defineQuillsRoute({
         message: "Only the conversation owner can reprocess this message.",
       });
     }
-    const [row] = await db
-      .select({ redactedAt: conversationMessages.redactedAt })
-      .from(conversationMessages)
-      .where(eq(conversationMessages.id, msg.id))
-      .limit(1);
-    if (row?.redactedAt) {
+    if (msg.redactedAt) {
       throw new HTTPException(409, {
         message: "Cannot reprocess a redacted message.",
       });
