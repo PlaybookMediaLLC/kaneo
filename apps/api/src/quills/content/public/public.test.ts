@@ -177,6 +177,7 @@ describe.skipIf(!url)(
         expect(await (await read("shared.acme.org")).json()).toEqual({
           script: null,
         });
+        await openPublic(env, env.b);
         expect(await (await read(domain, {}, env.b)).json()).toEqual({
           script: null,
         });
@@ -263,12 +264,30 @@ describe.skipIf(!url)(
       await setSettings({ portalConfig: JSON.stringify({ enabled: false }) });
       expect((await call("GET", "/hc")).status).toBe(404);
       expect((await call("GET", "/hc/sitemap.xml")).status).toBe(404);
+      const blocked: Record<string, string>[] = [
+        {},
+        { host: "private@help.acme.org" },
+        { host: "help.acme.org", dnt: "1" },
+        { host: "help.acme.org", cookie: "secret=true" },
+        { host: "help.acme.org" },
+      ];
+      for (const headers of blocked) {
+        const response = await app.request(
+          `/quills-public/${env.a}/hc/script`,
+          {
+            headers,
+          },
+        );
+        expect(response.status).toBe(404);
+        expect(await response.json()).not.toHaveProperty("script");
+      }
       await setSettings({ portalConfig: JSON.stringify({ enabled: true }) });
 
       await setSettings({
         featureFlags: JSON.stringify({ helpCenter: false }),
       });
       expect((await call("GET", "/hc")).status).toBe(404);
+      expect((await call("GET", "/hc/script")).status).toBe(404);
       // The widget has its own switch but needs the module too.
       expect((await call("GET", "/widget/help/categories")).status).toBe(404);
       await openPublic(env);
@@ -287,6 +306,9 @@ describe.skipIf(!url)(
         }),
       });
       expect((await call("GET", "/hc")).status).toBe(404);
+      expect(
+        (await call("GET", "/hc/script", { user: env.owner })).status,
+      ).toBe(404);
       // A member passes the private-portal team grant and still reads as a visitor.
       const member = await call("GET", "/hc", { user: env.owner });
       expect(member.status).toBe(200);

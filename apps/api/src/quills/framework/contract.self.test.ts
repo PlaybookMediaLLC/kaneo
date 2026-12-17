@@ -394,6 +394,7 @@ const publicMeta = defineQuillsRoute({
   summary: "Reports the request metadata a public handler gets",
   action: "read",
   response: z.object({
+    anonymousHost: z.string().nullable(),
     present: z.boolean(),
     ip: z.string().nullable(),
     userAgent: z.string().nullable(),
@@ -407,6 +408,7 @@ const publicMeta = defineQuillsRoute({
     return {
       present: Object.isFrozen(request),
       ...request,
+      anonymousHost: request.anonymousHost ?? null,
       keys: Object.keys(request).sort(),
     };
   },
@@ -1022,17 +1024,26 @@ describe.skipIf(!url)("Albus route contract self-test", () => {
           "cf-ipcountry": "de",
           dnt: "1",
           "x-kaneo-client-ip": "203.0.113.9",
+          host: "docs.acme.org",
           cookie: "secret=1",
         },
       },
     );
     expect(await meta.json()).toEqual({
       present: true,
+      anonymousHost: null,
       ip: "203.0.113.9",
       userAgent: "x".repeat(512),
       country: "DE",
       doNotTrack: true,
-      keys: ["challenge", "country", "doNotTrack", "ip", "userAgent"],
+      keys: [
+        "anonymousHost",
+        "challenge",
+        "country",
+        "doNotTrack",
+        "ip",
+        "userAgent",
+      ],
     });
     const unknown = await app.request(
       `/quills-public/${env.a}/probe/request-meta`,
@@ -1065,6 +1076,55 @@ describe.skipIf(!url)("Albus route contract self-test", () => {
       303,
       "https://web.example.test/result?present=true",
     ]);
+  });
+  it("passes only a normalized, credential-free rendering host to public handlers", async () => {
+    const env = contractEnv();
+    const probe = async (headers: Record<string, string>) => {
+      const response = await app.request(
+        `/quills-public/${env.a}/probe/request-meta`,
+        { headers },
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const host = "help.acme.org";
+    const metadata = await probe({
+      host: "HELP.ACME.ORG",
+      "x-forwarded-host": "other.acme.org",
+    });
+    expect(metadata).toEqual({
+      present: true,
+      anonymousHost: host,
+      ip: null,
+      userAgent: null,
+      country: null,
+      doNotTrack: false,
+      keys: [
+        "anonymousHost",
+        "challenge",
+        "country",
+        "doNotTrack",
+        "ip",
+        "userAgent",
+      ],
+    });
+    const split = { host: "api.acme.org", origin: "https://" + host };
+    expect(await probe(split)).toEqual(metadata);
+    const rejected: Record<string, string>[] = [
+      { ...split, cookie: "test=private" },
+      { ...split, authorization: "Bearer private" },
+      { ...split, "x-api-key": "private" },
+      { host, origin: "http://" + host },
+      { host, origin: "null" },
+      { host, origin: "https://private@" + host },
+      { host: "private@" + host },
+      { "x-forwarded-host": host },
+    ];
+    for (const headers of rejected)
+      expect(await probe(headers)).toEqual({
+        ...metadata,
+        anonymousHost: null,
+      });
   });
   it("reports an internal route without the token check", async () => {
     const previous = process.env.QUILLS_INTERNAL_TOKEN;

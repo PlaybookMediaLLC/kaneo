@@ -44,11 +44,11 @@ const script = defineQuillsRoute({
   responseDescription: "Restricted Help Center script or null",
   errors: { 404: "The Help Center is unavailable to an anonymous visitor" },
   handler: async ({ db, caller, request }) => {
+    await openHelpCenter(db, caller, "portal", undefined, { anonymous: true });
     if (!request.anonymousHost || request.doNotTrack) return { script: null };
     const binding = await verifiedHelpCenter(db);
     if (!binding || binding.domain !== request.anonymousHost)
       return { script: null };
-    await openHelpCenter(db, caller, "portal", undefined, { anonymous: true });
     const [row] = await db
       .select({ metadata: settings.metadata })
       .from(settings)
