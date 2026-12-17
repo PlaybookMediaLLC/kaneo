@@ -34,10 +34,6 @@ export interface TeamConversationsPageProps {
   search: Record<string, unknown>;
 }
 
-/**
- * The support inbox (design section 2): the list pane of a view, filter or saved view, and
- * an empty main pane or a new message. `next` opens the first row, as the Queue pill does.
- */
 export function TeamConversationsPage(props: TeamConversationsPageProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
@@ -67,9 +63,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     team.viewer,
   );
   const identity = inboxIdentity(team, principals);
-  const myPrincipalId = identity.resolve(
-    useGetWorkspaceContext(identity.input, team.viewer),
-  );
+  const workspaceContext = useGetWorkspaceContext(identity.input, team.viewer);
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const href = (id: string) => conversationHref(workspaceId, id, context);
   const open = (id: string) => void navigate({ href: href(id) });
@@ -107,7 +101,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
             context={context}
             views={views.data?.items ?? []}
             people={identity.people}
-            myPrincipalId={myPrincipalId}
+            myPrincipalId={identity.resolve(workspaceContext)}
             headingLevel={1}
             onSearch={(q) => remember({ q })}
             onSaveView={
@@ -134,7 +128,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
                 workspaceId={workspaceId}
                 context={context}
                 items={items}
-                people={identity.people}
+                people={principals.data?.items ?? []}
                 activeId={active}
                 onOpen={open}
                 more={
