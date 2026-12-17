@@ -2,7 +2,7 @@ import type { UpdateSpamFilterConfigResponse } from "./update-spam-filter-config
 export const updateSpamFilterConfigFixture = {
   ok: (overrides: Partial<UpdateSpamFilterConfigResponse> = {}) =>
     ({
-      ...{ trustedSenders: [], aiClassifier: false },
+      ...{ trustedSenders: [], blockedDomains: [], aiClassifier: false },
       ...overrides,
     }) satisfies UpdateSpamFilterConfigResponse,
   problem: (status: 401 | 403 | 429) => ({

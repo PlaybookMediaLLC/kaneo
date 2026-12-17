@@ -60,6 +60,8 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     reset,
     spam,
     canMoveInbox,
+    domain,
+    canRun,
     blocked,
     ipBlocked,
     name,
@@ -68,10 +70,6 @@ export function ConversationHeader(props: ConversationHeaderProps) {
   const snooze = useInboxSnooze(conversation, headerLocked);
   const locked = headerLocked || snooze.pending;
   const scope = [workspaceId, team.viewer.id, conversation?.id];
-  const canRun =
-    conversation?.visibility === "shared" &&
-    !locked &&
-    !team.permissionsLoading;
   const run = (fn: () => void) => () => {
     reset();
     fn();
@@ -122,6 +120,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               />
               <ConversationMenu
                 key={JSON.stringify(scope)}
+                domain={domain}
                 ruleConversationId={canRun ? conversation.id : undefined}
                 status={conversation.status}
                 spam={spam}

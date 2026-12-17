@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { SelectionContext } from "../inbox-bulk/selection-context";
 import { SelectRow } from "../inbox-bulk/select-row";
 import { useTranslation } from "react-i18next";
+import { SpamDomainAction } from "./spam-domain-action";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
 import {
   Button,
@@ -76,6 +77,10 @@ export function ConversationRows(props: ConversationRowsProps) {
                   {...rowData(item, people, labels)}
                 />
               </SelectRow>
+              {props.context.status === "spam" &&
+                item.visitorEmail?.includes("@") && (
+                  <SpamDomainAction domain={item.visitorEmail.split("@")[1]!} />
+                )}
             </li>
           );
           const selected = selection?.selected.has(item.id);

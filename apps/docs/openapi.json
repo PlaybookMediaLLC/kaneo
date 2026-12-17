@@ -147680,6 +147680,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "blockedDomains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 500,
+                      "description": "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+                      "example": [
+                        "spam.example"
+                      ]
+                    },
                     "trustedSenders": {
                       "type": "array",
                       "items": {
@@ -147698,6 +147709,7 @@
                     }
                   },
                   "required": [
+                    "blockedDomains",
                     "trustedSenders",
                     "aiClassifier"
                   ]
@@ -147758,6 +147770,26 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "blockedDomains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "maxItems": 500,
+                    "description": "Replace blocked email domains, including subdomains. Empty clears all blocks.",
+                    "example": [
+                      "spam.example"
+                    ]
+                  },
+                  "blockDomain": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "Add a single email domain without replacing other domains. Mutually exclusive with blockedDomains.",
+                    "example": "spam.example"
+                  },
                   "trustedSenders": {
                     "type": "array",
                     "items": {
@@ -147789,6 +147821,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "blockedDomains": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 500,
+                      "description": "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+                      "example": [
+                        "spam.example"
+                      ]
+                    },
                     "trustedSenders": {
                       "type": "array",
                       "items": {
@@ -147807,6 +147850,7 @@
                     }
                   },
                   "required": [
+                    "blockedDomains",
                     "trustedSenders",
                     "aiClassifier"
                   ]

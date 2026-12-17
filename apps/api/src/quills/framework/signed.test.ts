@@ -625,6 +625,54 @@ describe.skipIf(!url)("signed audience with PostgreSQL", () => {
       )
     ).rows.map((r) => r.conversation_id as string);
 
+  it("drops blocked subdomains before opening a thread and logs only in the receiving workspace", async () => {
+    const env = contractEnv();
+    const address = `mail-${randomUUID()}@nest.blocked.test`;
+    const msg = `<${randomUUID()}@blocked.test>`;
+    const old = (
+      await pool.query(
+        "select spam_filter_config from quills.settings where workspace_id=$1",
+        [env.a],
+      )
+    ).rows[0].spam_filter_config;
+    const store = (config: string | null) =>
+      pool.query(
+        "update quills.settings set spam_filter_config=$2 where workspace_id=$1",
+        [env.a, config],
+      );
+    try {
+      await store(JSON.stringify({ blockedDomains: ["Blocked.TEST"] }));
+      expect(await (await mail(env.a, address, msg)).json()).toMatchObject({
+        status: "blocked",
+      });
+      expect(await messagesOf(msg)).toEqual([]);
+      expect(
+        (
+          await pool.query(
+            "select workspace_id,status,conversation_id from quills.email_log where address=$1",
+            [address],
+          )
+        ).rows,
+      ).toEqual([
+        { workspace_id: env.a, status: "blocked", conversation_id: null },
+      ]);
+      expect(
+        await (
+          await mail(
+            env.a,
+            "lookalike@notblocked.test",
+            `<${randomUUID()}@notblocked.test>`,
+          )
+        ).json(),
+      ).toMatchObject({ status: "received" });
+    } finally {
+      await store(old);
+    }
+    expect(await (await mail(env.a, address, msg)).json()).toMatchObject({
+      status: "received",
+    });
+  });
+
   it("appends a reply from the same sender and refuses one from another sender", async () => {
     const env = contractEnv();
     const sender = `ada-${randomUUID()}@customer.test`;
