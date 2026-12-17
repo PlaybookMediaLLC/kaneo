@@ -315,6 +315,15 @@ Manual evaluation of an invalid or oversized segment returns HTTP 409.
 The evaluate-all route processes up to 25 segments immediately and queues the
 remaining segments once, including any with periodic refresh disabled.
 
+The event worker rechecks individual customers after identify, profile and
+company membership changes. A change to a company rechecks up to 500 people
+against company-based rules. Larger companies and any segments beyond the
+first 100 are queued for a full refresh. These one-time checks also run when
+periodic refresh is off. The worker locks the same segment rows as scheduled
+refreshes and writes only dynamic memberships. Up to 20 membership changes
+produce individual events. Larger sets produce one workspace summary.
+Replaying the event with unchanged customer data produces no membership event.
+
 The existing scheduler drains `quills.event` every ten seconds. Mutations record
 audit, event and job rows atomically. Workers use `SKIP LOCKED`, five-minute fencing
 leases, three attempts and bounded backoff. Missing jobs are recovered from the

@@ -9,6 +9,7 @@ export const meta = {
   operations: [
     "listQuillsBoards",
     "listQuillsSegments",
+    "updateQuillsSegment",
     "getQuillsBoardSettings",
     "listQuillsStatuses",
     "updateQuillsBoard",
