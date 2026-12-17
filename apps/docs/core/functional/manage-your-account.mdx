@@ -70,3 +70,11 @@ Deleting your account cannot be undone.
 <Note>
   On Kaneo Cloud, a free trial is tied to your email address. Deleting your account and signing up again does not start a new trial.
 </Note>
+
+### Sign in with a passkey
+
+After signing in, open **Settings → Account → Security** in a supported browser and choose **Add a passkey**. Give it a name and follow your device's verification prompt. Add a second passkey for a spare device if you like. Instances with outgoing mail configured send a notification after registration.
+
+Use **Sign in with a passkey** on the web sign-in page. If you also use two-factor authentication, enter your authenticator or backup code next. Under Security, use the menu beside a key to rename or remove it. Keep another usable sign-in method before removing the last key.
+
+Administrators should set `KANEO_CLIENT_URL` to the exact browser origin, including a non-default port. The web hostname is the relying party for passkeys, even when the API is on another host. Use HTTPS outside localhost and configure cookies for the deployment. Changing the web hostname can make registered passkeys unusable. SSO-only instances with the local login form disabled do not expose passkey sign-in.

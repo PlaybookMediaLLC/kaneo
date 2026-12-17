@@ -24,6 +24,7 @@ import { AutoLoginRedirect } from "@/components/auth/auto-login-redirect";
 import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { InvitationNotice } from "@/components/auth/invitation-notice";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
+import { PasskeySignIn } from "@/components/auth/passkey-sign-in";
 import { PasswordSignInForm } from "@/components/auth/password-sign-in-form";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { SignInFooterLine } from "@/components/auth/sign-in-footer-line";
@@ -213,6 +214,18 @@ function SignIn() {
             onSuccess={() => navigate({ to: destination })}
           />
         ) : null}
+        {emailMethod && (
+          <PasskeySignIn
+            disabled={busy}
+            onChallenge={() =>
+              void navigate({
+                to: "/auth/sign-in",
+                search: { challenge: "totp", redirect: destination },
+              })
+            }
+            onSuccess={() => void navigate({ to: destination })}
+          />
+        )}
         {emailMethod && providers.length > 0 ? <AuthDivider /> : null}
         {!emailMethod && captcha.siteKey ? (
           <div className="pb-3">

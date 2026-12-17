@@ -63,6 +63,27 @@ export const userTable = pgTable("user", {
     .notNull(),
 });
 
+export const passkeyTable = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    credentialID: text("credential_id").notNull().unique(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at").notNull().default(utcNow),
+    lastUsedAt: timestamp("last_used_at"),
+    aaguid: text("aaguid"),
+  },
+  (table) => [index("passkey_user_id_idx").on(table.userId)],
+);
+
 export const twoFactorTable = pgTable("two_factor", {
   id: text("id").primaryKey(),
   userId: text("user_id")
