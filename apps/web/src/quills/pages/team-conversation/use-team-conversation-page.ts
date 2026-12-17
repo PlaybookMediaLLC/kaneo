@@ -72,7 +72,13 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     replyingThreadId === conversationId ? "replying" : "viewing",
   );
   const data = conversation.data;
-  const items = useKeptOpen(list.data?.pages, conversationId, data, query);
+  const items = useKeptOpen(
+    list.data?.pages,
+    conversationId,
+    data,
+    query,
+    query.status === "open",
+  );
   const { mutate: markRead } = useMarkConversationRead(team.viewer);
 
   // An open conversation is read: one request each time it gets unread messages.

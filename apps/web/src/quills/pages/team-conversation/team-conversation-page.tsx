@@ -1,3 +1,4 @@
+import { useInboxSnooze } from "../team-conversations/use-inbox-snooze";
 import { useTeamConversationPage } from "./use-team-conversation-page";
 
 import { TeamStateView } from "../../team/team-state-view";
@@ -57,6 +58,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     title,
   } = useTeamConversationPage(props);
 
+  const rowSnooze = useInboxSnooze(undefined, false, items);
   return (
     <PageFrame
       titleKey="team-conversations.conversation"
@@ -77,7 +79,9 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
               team.permissions.create ? () => setSaving(true) : undefined
             }
           >
+            {rowSnooze.panel}
             <ConversationListRows
+              onSnooze={rowSnooze.open}
               workspaceId={workspaceId}
               context={context}
               items={items}

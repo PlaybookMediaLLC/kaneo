@@ -3,6 +3,7 @@ import { create } from "zustand";
 type CommandPaletteState = {
   open: boolean;
   openedCount: number;
+  conversationAction?: { value: string; label: string; onRun: () => void };
   insertSavedReply?: () => void;
   openedWorkspaces: Record<string, true>;
   setOpen: (open: boolean, workspaceId?: string) => void;

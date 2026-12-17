@@ -1,3 +1,5 @@
+import { useInboxSnooze } from "../../team-conversations/use-inbox-snooze";
+import { ConversationTitle } from "./conversation-title";
 import { useConversationHeader } from "../use-conversation-header";
 import type { GetConversationResponse } from "../../../api/team/get-conversation";
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
@@ -54,7 +56,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     changes,
     sender,
     param,
-    locked,
+    locked: headerLocked,
     reset,
     spam,
     canMoveInbox,
@@ -63,6 +65,8 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     name,
   } = useConversationHeader(props);
 
+  const snooze = useInboxSnooze(conversation, headerLocked);
+  const locked = headerLocked || snooze.pending;
   const scope = [workspaceId, team.viewer.id, conversation?.id];
   const canRun =
     conversation?.visibility === "shared" &&
@@ -137,9 +141,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
                     : undefined
                 }
                 onOfferSolution={run(() => offerSolution.mutate())}
-                onSnooze={run(() =>
-                  status.mutate({ param, json: { status: "snoozed" } }),
-                )}
+                onSnooze={run(() => snooze.open?.(conversation))}
                 onUnsnooze={run(() =>
                   status.mutate({ param, json: { status: "open" } }),
                 )}
@@ -166,26 +168,10 @@ export function ConversationHeader(props: ConversationHeaderProps) {
             className="size-8 text-xs"
           />
         ) : null}
-        <div className="min-w-0">
-          <h1 tabIndex={-1} className="truncate font-semibold outline-none">
-            {conversation ? name : t("team-conversations.conversation")}
-          </h1>
-          {conversation?.tags.length ? (
-            <p
-              className="truncate text-xs text-muted-foreground"
-              aria-label={t("team-conversations.properties.tags")}
-            >
-              {conversation.tags.map((tag) => tag.name).join(" · ")}
-            </p>
-          ) : null}
-          {conversation?.subject ? (
-            <p className="truncate text-xs text-muted-foreground">
-              {conversation.subject}
-            </p>
-          ) : null}
-        </div>
+        <ConversationTitle conversation={conversation} name={name} />
       </DetailHeader>
       <div className="px-4 empty:hidden">
+        {snooze.panel}
         <ActionProblem
           problem={changes.find((change) => change.error)?.error ?? null}
         />

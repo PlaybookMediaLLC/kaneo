@@ -87,6 +87,14 @@ Reply and note take plain text (≤ 10000). Rich content and attachments are not
 
 ## Conversation state
 
+The authenticated workspace actor needs `update` and write access to the locked
+`quills.conversations` row. Private threads require ownership or a direct or team
+share with `can_reply`. The state routes check this in the scoped transaction
+before changing state, notices or the audit and job outbox. Timed snooze uses an
+absolute wake instant. The existing Snoozed filter shows these threads separately
+and All shows them alongside active threads. Open excludes them until a customer
+reply, manual wake or the scheduled sweep.
+
 | operationId | Route | Action | Tables | Event | Tests |
 |---|---|---|---|---|---|
 | `setQuillsConversationStatus` | `POST /conversations/{conversationId}/status` (close checks required attributes: 409) | update | `conversations`, `conversation_messages`, attribute definitions | `conversation.status_changed` | contract, rollback |

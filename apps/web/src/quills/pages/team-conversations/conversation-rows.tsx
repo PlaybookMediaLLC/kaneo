@@ -1,6 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
-import { Button } from "../../ui/upstream";
+import {
+  Button,
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "../../ui/upstream";
 import { channelBadgeLabel } from "./channel-options";
 import {
   conversationHref,
@@ -12,6 +18,7 @@ import {
 } from "./conversation-list";
 
 export interface ConversationRowsProps {
+  onSnooze?: (item: Conversation) => void;
   workspaceId: string;
   /** The list that the rows belong to; each row link keeps it. */
   context: ListContext;
@@ -36,19 +43,41 @@ export function ConversationRows(props: ConversationRowsProps) {
   return (
     <>
       <ul className="grid grid-cols-1 gap-0.5">
-        {props.items.map((item) => (
-          <li key={item.id}>
-            <ConversationRow
-              href={conversationHref(props.workspaceId, item.id, props.context)}
-              onOpen={() => props.onOpen(item.id)}
-              selected={item.id === props.activeId}
-              isPrivate={item.visibility === "private"}
-              starred={item.isStarred}
-              channelLabel={channelBadgeLabel(item.channel, item.source, t)}
-              {...rowData(item, people, labels)}
-            />
-          </li>
-        ))}
+        {props.items.map((item) => {
+          const row = (
+            <li key={item.id}>
+              <ConversationRow
+                href={conversationHref(
+                  props.workspaceId,
+                  item.id,
+                  props.context,
+                )}
+                onOpen={() => props.onOpen(item.id)}
+                selected={item.id === props.activeId}
+                isPrivate={item.visibility === "private"}
+                starred={item.isStarred}
+                snoozedUntil={
+                  item.status === "snoozed" ? item.snoozedUntil : undefined
+                }
+                channelLabel={channelBadgeLabel(item.channel, item.source, t)}
+                {...rowData(item, people, labels)}
+              />
+            </li>
+          );
+          if (!props.onSnooze || item.status === "closed") return row;
+          return (
+            <ContextMenu key={item.id}>
+              <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+              <ContextMenuContent>
+                <ContextMenuItem onClick={() => props.onSnooze?.(item)}>
+                  {item.status === "open"
+                    ? t("team-conversations.snooze")
+                    : t("team-conversations.unsnooze")}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          );
+        })}
       </ul>
       {props.more ? (
         <Button

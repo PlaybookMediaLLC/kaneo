@@ -168,6 +168,19 @@
 	},
 	"search": "Search conversations…",
 	"snooze": "Snooze",
+	"wake": {
+		"later": "Later today",
+		"tomorrow": "Tomorrow morning",
+		"monday": "Next Monday",
+		"week": "Next week",
+		"type": "Try “mon 9am” or “in 3 days”",
+		"pick": "Pick a date and time",
+		"confirm": "Snooze until {{time}}",
+		"invalid": "Enter a valid time in the future.",
+		"reply": "Until they reply",
+		"waiting": "Snoozed until they reply",
+		"until": "Snoozed until {{time}}"
+	},
 	"status": {
 		"closed": "Resolved"
 	},

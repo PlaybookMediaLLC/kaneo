@@ -19,6 +19,7 @@ import {
   readContext,
 } from "./conversation-list";
 import { ConversationListPane } from "./conversation-list-pane";
+import { useInboxSnooze } from "./use-inbox-snooze";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
 import { NewMessage } from "./parts/new-message";
@@ -65,6 +66,11 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     team.viewer,
   );
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const snooze = useInboxSnooze(
+    items.find((item) => item.id === active),
+    composing || saving,
+    items,
+  );
   const href = (id: string) => conversationHref(workspaceId, id, context);
   const open = (id: string) => void navigate({ href: href(id) });
   useListNavigation({
@@ -122,7 +128,9 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
                 void list.refetch();
               }}
             >
+              {snooze.panel}
               <ConversationRows
+                onSnooze={snooze.open}
                 workspaceId={workspaceId}
                 context={context}
                 items={items}

@@ -4,6 +4,7 @@ import { compactTime, shortDate } from "../../core/short-date";
 import { PersonAvatar } from "../person-avatar";
 import { cn } from "../upstream";
 import type { InboxBadge, InboxPerson } from "./inbox-types";
+import { SnoozeLabel } from "./snooze-label";
 import { RowBadge } from "./row-badge";
 import { useRowLink } from "./use-row-link";
 
@@ -31,6 +32,7 @@ export interface ConversationRowProps {
   unread?: boolean;
   isPrivate?: boolean;
   starred?: boolean;
+  snoozedUntil?: string | null;
 }
 
 /** A conversation or ticket row: avatar, name, date, preview, assignee and status badge. */
@@ -41,7 +43,8 @@ export function ConversationRow(props: ConversationRowProps) {
     <a
       href={props.href}
       {...link}
-      className="relative flex min-w-0 gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/6"
+      data-snoozed={props.snoozedUntil !== undefined}
+      className="data-[snoozed=true]:text-muted-foreground relative flex min-w-0 gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/6"
     >
       <PersonAvatar
         colored
@@ -50,6 +53,9 @@ export function ConversationRow(props: ConversationRowProps) {
         className="size-9 text-xs"
       />
       <span className="min-w-0 flex-1">
+        {props.snoozedUntil !== undefined && (
+          <SnoozeLabel until={props.snoozedUntil} />
+        )}
         <span className="flex items-baseline gap-2">
           <span
             className={cn(

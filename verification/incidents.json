@@ -438,6 +438,25 @@
 			],
 			"invariants": ["INV-01", "INV-02", "INV-14"],
 			"systemicPrevention": "Open the scoped teammate list from each card. Offer an independent portal link only when the portal lists that board for the current viewer. Refresh that list on segment changes."
+		},
+		{
+			"id": "INC-026",
+			"title": "Read-only private shares could change conversation state",
+			"discoveredIn": "M9-09 timed snooze",
+			"severity": "high",
+			"rootCause": "The single-thread state handler locked a visible conversation without requiring write access to the private share.",
+			"fixFiles": [
+				"apps/api/src/quills/support/conversation-state.ts",
+				"apps/api/src/quills/support/conversation-model.ts",
+				"apps/api/src/quills/support/visibility.ts"
+			],
+			"regressionTests": ["apps/api/src/quills/support/conversations.test.ts"],
+			"goldenPaths": [
+				"GP-10-quills-rls-and-outbox",
+				"GP-11-quills-feedback-support-links"
+			],
+			"invariants": ["INV-01", "INV-02", "INV-10"],
+			"systemicPrevention": "Require a writable private share in the common locked state path and verify reads remain available while denied writes have no effects."
 		}
 	]
 }
