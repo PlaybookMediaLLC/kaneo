@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { ConversationMessageId, FileId, PrincipalId } from "@kaneo/ids";
+import type {
+  ConversationId,
+  ConversationMessageId,
+  FileId,
+  PrincipalId,
+} from "@kaneo/ids";
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { Database } from "../../database/quills/client";
@@ -199,6 +204,7 @@ function mergeReprocessedMetadata(
 export async function commitMessageReprocess(
   db: Database,
   messageId: ConversationMessageId,
+  conversationId: ConversationId,
   prepared: ReprocessPrepared,
 ) {
   const [msg] = await db
@@ -213,6 +219,7 @@ export async function commitMessageReprocess(
     .where(
       and(
         eq(conversationMessages.id, messageId),
+        eq(conversationMessages.conversationId, conversationId),
         isNull(conversationMessages.deletedAt),
         eq(conversationMessages.sendStatus, "sent"),
       ),

@@ -175,6 +175,7 @@ export const reprocessMessageRawEml = defineQuillsRoute({
     const res = await commitMessageReprocess(
       db,
       params.messageId,
+      parent.id,
       called.reprocess,
     );
     return {
