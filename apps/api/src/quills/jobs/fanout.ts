@@ -1,4 +1,5 @@
 import { skipAck } from "./handlers/ack-decision";
+import { refreshPersonSegments } from "./handlers/segment-events";
 import {
   and,
   arrayContains,
@@ -709,6 +710,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
         `${eventId}:crm-note`,
         5,
       );
+    await refreshPersonSegments(db, event);
     await enqueueWorkflowRuns(db, event);
     // RFC 0005: a teammate's status change can create a Kaneo task or comment on the linked tasks.
     await taskRuleDue(db, event);

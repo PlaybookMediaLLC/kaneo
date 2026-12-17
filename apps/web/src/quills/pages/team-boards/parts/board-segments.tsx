@@ -1,3 +1,4 @@
+import { SegmentRefresh, type SegmentRefreshProps } from "./segment-refresh";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { Checkbox, Label } from "../../../ui/upstream";
 
 export interface BoardSegmentsProps {
   board: { name: string; visibleSegmentIds: string[] | null };
-  segments: { id: string; name: string }[];
+  segments: SegmentRefreshProps["segment"][];
   /** Absent for a teammate without manage_settings: the choice shows, the save does not. */
   onSubmit?: (segmentIds: string[]) => Promise<PortalProblem | void>;
 }
@@ -37,20 +38,25 @@ export function BoardSegments({
         {chosen.length ? t("boards.segments.some") : t("boards.segments.all")}
       </p>
       {segments.map((segment) => (
-        <Label key={segment.id}>
-          <Checkbox
-            checked={chosen.includes(segment.id)}
-            disabled={!change}
-            onCheckedChange={(checked) =>
-              change?.(
-                checked
-                  ? [...chosen, segment.id]
-                  : chosen.filter((id) => id !== segment.id),
-              )
-            }
-          />
-          {segment.name}
-        </Label>
+        <div key={segment.id} className="grid gap-1">
+          <Label>
+            <Checkbox
+              checked={chosen.includes(segment.id)}
+              disabled={!change}
+              onCheckedChange={(checked) =>
+                change?.(
+                  checked
+                    ? [...chosen, segment.id]
+                    : chosen.filter((id) => id !== segment.id),
+                )
+              }
+            />
+            {segment.name}
+          </Label>
+          {segment.evaluationInterval && (
+            <SegmentRefresh editable={Boolean(change)} segment={segment} />
+          )}
+        </div>
       ))}
     </div>
   );

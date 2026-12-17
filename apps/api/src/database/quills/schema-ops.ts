@@ -9,6 +9,11 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "segments_next_evaluation_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS segments_next_evaluation_idx ON quills.segments (next_evaluation_at, workspace_id, id) WHERE type = 'dynamic' AND deleted_at IS NULL AND next_evaluation_at IS NOT NULL",
+  },
+  {
     name: "conversations_csat_submitted_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_submitted_idx ON quills.conversations (workspace_id, csat_submitted_at, id) WHERE csat_rating IS NOT NULL",

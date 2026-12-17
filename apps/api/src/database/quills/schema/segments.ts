@@ -12,6 +12,7 @@ import { foreignKey, primaryKey } from "drizzle-orm/pg-core";
  */
 import {
   text,
+  integer,
   timestamp,
   index,
   uniqueIndex,
@@ -149,10 +150,17 @@ export const segments = quillsSchema
       color: text("color").default("#6b7280").notNull(),
       /** Rule definition for dynamic segments (null for manual) */
       rules: jsonb("rules").$type<SegmentRules | null>(),
-      /** Auto-evaluation schedule for dynamic segments (null = manual only) */
+      /** Automatic refresh schedule. Imported dynamic segments without a preset refresh hourly. */
       evaluationSchedule: jsonb(
         "evaluation_schedule",
       ).$type<EvaluationSchedule | null>(),
+      nextEvaluationAt: timestamp("next_evaluation_at", { withTimezone: true }),
+      lastEvaluatedAt: timestamp("last_evaluated_at", { withTimezone: true }),
+      evaluationStatus: text("evaluation_status", {
+        enum: ["ok", "too_large", "invalid_rules", "failed"],
+      }),
+      evaluationError: text("evaluation_error"),
+      lastMemberCount: integer("last_member_count"),
       /** Weighting config for segment-level analytics (e.g. weight by MRR) */
       weightConfig: jsonb("weight_config").$type<SegmentWeightConfig | null>(),
       createdAt: timestamp("created_at", { withTimezone: true })
@@ -165,6 +173,11 @@ export const segments = quillsSchema
       deletedAt: timestamp("deleted_at", { withTimezone: true }),
     },
     (table) => [
+      index("segments_next_evaluation_idx")
+        .on(table.nextEvaluationAt, table.workspaceId, table.id)
+        .where(
+          sql`type = 'dynamic' AND deleted_at IS NULL AND next_evaluation_at IS NOT NULL`,
+        ),
       index("segments_type_idx").on(table.type),
       index("segments_deleted_at_idx").on(table.deletedAt),
       uniqueIndex("segments_slug_unique")
