@@ -301,6 +301,20 @@ requests can complete during a concurrent role or project-grant change.
 
 ## Jobs and retention
 
+Dynamic audience segments default to an hourly refresh. The segment API accepts
+15 minutes, 1 hour, 6 hours, 24 hours or off. A new or edited scheduled segment
+is due on the next worker tick. Migration `0079_segment_refresh` marks existing
+live dynamic segments due unless their stored schedule explicitly disables it.
+The scheduler lists workspaces with due segments in `quills.runnable_workspaces`.
+Each sweep locks up to three rows, skipping rows locked by another worker.
+The worker and manual evaluation share a single bounded membership calculation.
+Unsupported stored rules and more than 10,000 matches preserve the previous
+members. A scheduled run records the problem in the segment fields and retries
+at its next interval. It emits `segment.evaluated` only on membership changes.
+Manual evaluation of an invalid or oversized segment returns HTTP 409.
+The evaluate-all route processes up to 25 segments immediately and queues the
+remaining segments once, including any with periodic refresh disabled.
+
 The existing scheduler drains `quills.event` every ten seconds. Mutations record
 audit, event and job rows atomically. Workers use `SKIP LOCKED`, five-minute fencing
 leases, three attempts and bounded backoff. Missing jobs are recovered from the
