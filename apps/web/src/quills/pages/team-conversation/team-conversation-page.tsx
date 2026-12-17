@@ -1,3 +1,4 @@
+import { InboxShortcuts } from "../inbox-shortcuts/inbox-shortcuts";
 import { useInboxSnooze } from "../team-conversations/use-inbox-snooze";
 import { useTeamConversationPage } from "./use-team-conversation-page";
 
@@ -67,6 +68,11 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
       variant="app"
       landmark={false}
     >
+      <InboxShortcuts
+        key={JSON.stringify([workspaceId, team.viewer.id, conversationId])}
+        item={data}
+        onOpen={go}
+      />
       <DetailLayout
         listLabel={title}
         list={

@@ -11,6 +11,7 @@ export type BulkMenu =
   | "team"
   | "priority"
   | "tag"
+  | "conversation-status"
   | "status"
   | "snooze"
   | "delete";

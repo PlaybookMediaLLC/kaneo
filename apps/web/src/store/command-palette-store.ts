@@ -3,6 +3,12 @@ import { create } from "zustand";
 type CommandPaletteState = {
   open: boolean;
   openedCount: number;
+  inboxCommands?: {
+    value: string;
+    label: string;
+    onRun: () => void;
+    shortcut: string;
+  }[];
   bulkAction?: { value: string; label: string; onRun: () => void };
   conversationAction?: { value: string; label: string; onRun: () => void };
   insertSavedReply?: () => void;
