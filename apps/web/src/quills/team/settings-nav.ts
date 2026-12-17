@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
+  Ticket,
   Users,
   Wallet,
   Zap,
@@ -100,6 +101,13 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
         "settings.nav.general",
         "/conversations/general",
         MessagesSquare,
+        "supportInbox",
+      ],
+      [
+        "ticket-types",
+        "ticketForms.title",
+        "/conversations/ticket-types",
+        Ticket,
         "supportInbox",
       ],
       [
@@ -223,7 +231,11 @@ export function settingsSections(
     labelKey,
     // Each section keeps at least one item that is always shown.
     items: rows
-      .filter(([item]) => item !== "workflows" || canManageSettings)
+      .filter(
+        ([item]) =>
+          (item !== "workflows" && item !== "ticket-types") ||
+          canManageSettings,
+      )
       .filter(
         ([, , , , gate]) =>
           !gate ||

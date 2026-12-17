@@ -1629,6 +1629,105 @@ describe.skipIf(!url)("Albus customer support routes and delivery", () => {
     await openPublic(env);
   });
 
+  it("enforces a required intake dropdown in the portal and widget and preserves tickets across archive", async () => {
+    const env = contractEnv();
+    const admin = { teammate: true, user: env.owner };
+    const widget = await env.widgetVisitor(env.a);
+    const field = {
+      key: "service",
+      label: "Service",
+      type: "select",
+      options: ["Cloud", "Local"],
+      required: true,
+      visibleToCustomer: true,
+      order: 0,
+    };
+    const body = {
+      name: "Deployment",
+      category: "customer",
+      intakeVisible: true,
+      fields: [field],
+    };
+    expect(
+      (
+        await call("POST", "/ticket-types", {
+          teammate: true,
+          user: env.customerA,
+          body,
+        })
+      ).status,
+    ).toBe(404);
+    const type = await call("POST", "/ticket-types", { ...admin, body });
+    expect(type.status).toBe(200);
+    const ticketTypeId = type.body.id;
+    const portal = { user: env.customerA };
+    const form = () => call("GET", "/support/ticket-form", portal);
+    expect((await form()).body.types).toContainEqual(
+      expect.objectContaining({
+        id: ticketTypeId,
+        fields: [
+          expect.objectContaining({
+            key: "service",
+            options: field.options,
+            required: true,
+          }),
+        ],
+      }),
+    );
+    const submit = (fieldValues: object) =>
+      call("POST", "/support/tickets", {
+        ...portal,
+        body: { title: "New order", ticketTypeId, fieldValues },
+      });
+    expect((await submit({})).status).toBe(400);
+    expect((await submit({ service: "Private" })).status).toBe(400);
+    expect(
+      (
+        await call("POST", "/widget/tickets", {
+          bearer: widget.token,
+          body: { title: "New order", ticketTypeId },
+        })
+      ).status,
+    ).toBe(400);
+    const created = await submit({ service: "Cloud" });
+    expect(created.status).toBe(200);
+    expect(
+      (await call("POST", `/ticket-types/${ticketTypeId}/archive`, admin))
+        .status,
+    ).toBe(200);
+    expect((await submit({ service: "Cloud" })).status).toBe(404);
+    expect(
+      (await call("GET", "/support/tickets", portal)).body.items,
+    ).toContainEqual(expect.objectContaining({ id: created.body.id }));
+    expect(
+      (await call("POST", `/ticket-types/${ticketTypeId}/restore`, admin))
+        .status,
+    ).toBe(200);
+    expect((await form()).body.types).toContainEqual(
+      expect.objectContaining({ id: ticketTypeId }),
+    );
+    const before = (await call("GET", "/ticket-stage-labels", admin)).body;
+    try {
+      expect(
+        (
+          await call("PUT", "/ticket-stage-labels", {
+            ...admin,
+            body: { received: "Queued" },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await call("GET", "/widget/ticket-stage-labels", {
+            bearer: widget.token,
+          })
+        ).body.received,
+      ).toBe("Queued");
+    } finally {
+      await call("PUT", "/ticket-stage-labels", { ...admin, body: before });
+    }
+  });
+
   it("shows customers only the customer intake types and fields, and refuses a back-office type", async () => {
     const env = contractEnv();
     const a = await env.widgetVisitor(env.a);
