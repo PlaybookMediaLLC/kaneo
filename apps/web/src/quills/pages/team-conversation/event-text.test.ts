@@ -13,3 +13,14 @@ it("keeps event text for unknown actors and identifies self and teammates", () =
   expect(eventText(message, "b", people, translate)).toBe("Lee");
   expect(eventText(message, "b", new Map(), translate)).toBe("Resolved");
 });
+
+it("localizes an acknowledgement without a human actor", () => {
+  const message = updateConversationMessageFixture.ok({
+    systemKind: "auto_ack_sent",
+    systemActorPrincipalId: null,
+    content: "Acknowledged",
+  });
+  expect(eventText(message, undefined, new Map(), (key) => key)).toBe(
+    "team-conversations.events.ackSent",
+  );
+});

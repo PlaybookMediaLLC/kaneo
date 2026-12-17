@@ -39,6 +39,12 @@ describe("AutomationSection", () => {
     api.reply({ enabled: true, strategy: "auto_assign_active" });
     api.reply({ enabled: true, strategy: "auto_assign_active" });
     const view = render();
+    expect(
+      view.getByRole("link", { name: "Configure email acknowledgements" }),
+    ).toHaveAttribute(
+      "href",
+      "/feedback/workspace_1/settings/conversations/email#auto-ack",
+    );
     fireEvent.click(
       view.getByRole("switch", { name: "Assign new conversations" }),
     );

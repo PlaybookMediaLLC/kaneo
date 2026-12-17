@@ -311,6 +311,15 @@ const inbound = defineQuillsRoute({
         "ID of the stored conversation message (TypeID). Null unless `status` is `received` and the mail became a message.",
       example: "conversation_msg_01m8rz8mp3eshrhd2yvprvnnzq",
     }),
+    opened: z.boolean().optional().openapi({
+      description: "Whether this mail opened a new conversation.",
+      example: true,
+    }),
+    automated: z.boolean().optional().openapi({
+      description:
+        "Whether the receiving service suppressed an automatic reply.",
+      example: false,
+    }),
     commentId: z.string().nullable().optional().openapi({
       description:
         "ID of the feedback comment that a reply to a post notification became (TypeID). Present only in that case.",
@@ -451,6 +460,10 @@ const inbound = defineQuillsRoute({
           type: "conversation.email_received",
           entityType: "conversation_message",
           entityId: result.messageId,
+          payload: {
+            opened: String(Boolean(result.opened)),
+            ...(result.automated ? { automated: "true" } : {}),
+          },
         }),
   handler: async ({ db, body, called, workspaceId }) => {
     const answer = (
@@ -995,7 +1008,12 @@ const inbound = defineQuillsRoute({
     if (!shouldStayClosed) {
       await reopenLinkedTicketsForConversation(db, conversation.id, senderId);
     }
-    return { status: "received" as const, messageId: message.id };
+    return {
+      status: "received" as const,
+      messageId: message.id,
+      opened: !activeThread,
+      automated: automated.isAutomated || automated.suppressAutoAck,
+    };
   },
 });
 

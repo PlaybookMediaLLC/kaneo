@@ -17,6 +17,8 @@ export function eventText(
   peopleById: ReadonlyMap<string, { name: string | null }>,
   t: (key: string, opts?: { name: string }) => string,
 ) {
+  if (message.systemKind === "auto_ack_sent")
+    return t("team-conversations.events.ackSent");
   const keys = actorKeys[message.systemKind ?? ""];
   const actor = message.systemActorPrincipalId;
   if (!keys || !actor) return message.content;

@@ -4,6 +4,9 @@ export const setEmailAutoAckFixture = {
     ({
       ...{
         enabled: false,
+        onlyOutsideOfficeHours: false,
+        cooldownHours: 24,
+        subject: null,
         delaySeconds: 0,
         skipIfMedianUnderMinutes: 0,
         includeWaitEstimate: false,
