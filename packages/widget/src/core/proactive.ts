@@ -47,6 +47,7 @@ export function proactiveWrites() {
     receive(
       receipt: Receipt,
       visitor: string | undefined,
+      scope: string,
       launcher: LauncherHandle | null,
       open: (id: string) => void,
     ) {
@@ -55,7 +56,7 @@ export function proactiveWrites() {
         return settle();
       const { conversationId, messageId, preview, avatarUrl } = receipt;
       settle({ success: true, conversationId, messageId });
-      if (!launcher || !first(visitor, seen)) return;
+      if (!launcher || !first(scope + ":" + visitor, seen)) return;
       launcher.announce(preview, () => open(conversationId), avatarUrl);
     },
   };

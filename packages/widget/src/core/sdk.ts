@@ -356,6 +356,7 @@ export function createSDK(): SDK {
         writes.receive(
           msg as Extract<OutboundMessage, { type: "quackback:write-result" }>,
           currentUser?.id,
+          baseFor(),
           panelOpen ? null : launcher,
           (conversationId) => dispatch("open", { conversationId }),
         );

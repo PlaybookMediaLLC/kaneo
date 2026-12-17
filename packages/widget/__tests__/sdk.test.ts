@@ -412,6 +412,24 @@ describe("sdk", () => {
     fire({ ...receipt, id: "3" });
     expect(await pending).toEqual({ success: false });
     expect(bubble.style.display).toBe("none");
+    sdk.dispatch("destroy");
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: "second",
+      preload: "idle",
+    });
+    fireReady();
+    fire({
+      type: "quackback:identify-result",
+      success: true,
+      user: { id: "write-user", name: "Ada", email: "a@b.c" },
+    });
+    const second = sdk.dispatch("write", input);
+    fire({ ...receipt, id: "4" });
+    expect(await second).toMatchObject({ success: true });
+    expect(
+      document.querySelector<HTMLElement>(".quackback-bubble")!.style.display,
+    ).not.toBe("none");
   });
 
   it("open emits an open event with view context", () => {
