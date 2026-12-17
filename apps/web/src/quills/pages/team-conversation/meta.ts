@@ -12,6 +12,7 @@ export const meta = {
     "listQuillsConversationMessages",
     "listQuillsConversations",
     "listQuillsRunnableWorkflows",
+    "exportQuillsConversationTranscript",
     "runQuillsWorkflowManually",
     "listQuillsPrincipals",
     "listQuillsConversationViews",

@@ -9,6 +9,7 @@ import { principal } from "../../database/quills/schema/auth";
 import { conversationMessages } from "../../database/quills/schema/conversation";
 import { defineQuillsRoute } from "../framework/define-route";
 import { assertQuillsItemShare } from "../framework/item-share-access";
+import { renderTranscriptPdf } from "./conversation-transcript-pdf";
 import { listConversations, listFilters } from "./conversation-list";
 import {
   conversationDetail,
@@ -111,21 +112,27 @@ const transcriptRoute = defineQuillsRoute({
   path: "/conversations/{conversationId}/transcript",
   operationId: "exportQuillsConversationTranscript",
   summary: "Export a conversation transcript",
-  description: `Exports the conversation as a Markdown document: a header with the conversation ID, subject, status, channel and creation time, then every sent, undeleted message oldest first with its author, role (visitor or agent) and time in UTC to the minute. Internal notes are included and marked \`internal note\`; system notices show as \`System\`. At most ${TRANSCRIPT_MAX} messages; \`truncated\` is true when more exist. Writes nothing. Requires the \`read\` permission. A caller without the \`update\` permission who belongs to one or more teams sees only conversations assigned to those teams; any other conversation returns 404.`,
+  description: `Exports the oldest ${TRANSCRIPT_MAX} sent, undeleted messages with author, time in UTC and internal note labels. Markdown is the default. PDF content is base64-encoded. Both formats include a truncation notice when more messages exist. The read is audited. Requires read permission, team access and visibility to the conversation.`,
   action: "read",
   callerActions: true,
   params: conversationParams,
+  query: z.object({
+    format: z.enum(["markdown", "pdf"]).default("markdown").openapi({
+      description: "Document format. Defaults to Markdown.",
+      example: "pdf",
+    }),
+  }),
   response: z.object({
     filename: z.string().openapi({
-      description: "Suggested file name: `conversation-<conversation ID>.md`.",
+      description: "Suggested file name ending in .md or .pdf.",
       example: "conversation-conversation_01m8rxv9wze05sk3mc2x5ss7d8.md",
     }),
-    mimeType: z.literal("text/markdown").openapi({
-      description: "Media type of `content`. Always `text/markdown`.",
+    mimeType: z.enum(["text/markdown", "application/pdf"]).openapi({
+      description: "Media type of the decoded file.",
       example: "text/markdown",
     }),
     content: z.string().openapi({
-      description: "The transcript as Markdown.",
+      description: "Markdown text or a base64-encoded PDF file.",
       example:
         "# Conversation conversation_01m8rxv9wze05sk3mc2x5ss7d8\n\n- Subject: Can't sign in\n- Status: open\n- Channel: messenger\n- Created: 2026-03-14 08:02 UTC\n\n**Dana Whitfield (visitor)** · 2026-03-14 08:02 UTC\n\nI can't sign in after resetting my password.\n",
     }),
@@ -134,18 +141,18 @@ const transcriptRoute = defineQuillsRoute({
       example: false,
     }),
   }),
-  responseDescription: "The transcript as a Markdown document",
+  responseDescription: "The transcript as Markdown or PDF",
   errors: {
     404: "The conversation doesn't exist in this workspace or isn't visible to the caller",
-    409: "Not returned by this route",
+    409: "PDF rendering exceeds the safe size limit. Request Markdown instead.",
   },
-  auditRead: ({ params }) => ({
+  auditRead: ({ params, query }) => ({
     type: "conversation.transcript_exported",
     entityType: "conversation",
     entityId: params.conversationId,
-    payload: { format: "markdown" },
+    payload: { format: query.format },
   }),
-  handler: async ({ db, workspaceId, actor, actions, params }) => {
+  handler: async ({ db, workspaceId, actor, actions, params, query }) => {
     const allowedTeams = await resolveAllowedTeamIds(
       db,
       workspaceId,
@@ -186,28 +193,44 @@ const transcriptRoute = defineQuillsRoute({
       row.senderType === "system"
         ? "System"
         : `${row.author ?? (row.senderType === "visitor" ? "Visitor" : "Agent")} (${row.senderType === "visitor" ? "visitor" : "agent"})${row.isInternal ? " · internal note" : ""}`;
-    const lines = [
-      `# Conversation ${conversation.id}`,
-      "",
-      ...(conversation.subject ? [`- Subject: ${conversation.subject}`] : []),
-      `- Status: ${conversation.status}`,
-      `- Channel: ${conversation.channel}`,
-      `- Created: ${utc(conversation.createdAt)}`,
-      "",
-      ...rows
-        .slice(0, TRANSCRIPT_MAX)
-        .flatMap((row) => [
-          `**${speaker(row)}** · ${utc(row.createdAt)}`,
-          "",
-          row.content,
-          "",
-        ]),
+    const title = `Conversation ${conversation.id}`;
+    const details = [
+      ...(conversation.subject ? [`Subject: ${conversation.subject}`] : []),
+      `Status: ${conversation.status}`,
+      `Channel: ${conversation.channel}`,
+      `Created: ${utc(conversation.createdAt)}`,
     ];
+    const messages = rows.slice(0, TRANSCRIPT_MAX).map((row) => ({
+      label: speaker(row),
+      timestamp: utc(row.createdAt),
+      content: row.content,
+      internal: row.isInternal,
+    }));
+    const truncated = rows.length > TRANSCRIPT_MAX;
+    const footer = truncated
+      ? `Transcript truncated. Only the first ${TRANSCRIPT_MAX} messages are included.`
+      : "";
+    const pdf = query.format === "pdf";
+    const content = pdf
+      ? await renderTranscriptPdf(title, details, messages, footer)
+      : [
+          `# ${title}`,
+          "",
+          ...details.map((detail) => `- ${detail}`),
+          "",
+          ...messages.flatMap((message) => [
+            `**${message.label}** · ${message.timestamp}`,
+            "",
+            message.content,
+            "",
+          ]),
+          ...(footer ? [footer, ""] : []),
+        ].join("\n");
     return {
-      filename: `conversation-${conversation.id}.md`,
-      mimeType: "text/markdown" as const,
-      content: lines.join("\n"),
-      truncated: rows.length > TRANSCRIPT_MAX,
+      filename: `conversation-${conversation.id}.${pdf ? "pdf" : "md"}`,
+      mimeType: pdf ? ("application/pdf" as const) : ("text/markdown" as const),
+      content,
+      truncated,
     };
   },
 });

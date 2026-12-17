@@ -41,10 +41,12 @@
 				"GP-11-quills-feedback-support-links"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/verification/incident-regressions.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"

@@ -126,6 +126,18 @@ export function useConversationHeader({
   return {
     t,
     team,
+    menuAccess: {
+      transcriptSource:
+        team.permissions.read && !team.permissionsLoading && conversation
+          ? param
+          : undefined,
+      ruleConversationId:
+        conversation?.visibility === "shared" &&
+        !locked &&
+        !team.permissionsLoading
+          ? conversation.id
+          : undefined,
+    },
     status,
     assign,
     end,

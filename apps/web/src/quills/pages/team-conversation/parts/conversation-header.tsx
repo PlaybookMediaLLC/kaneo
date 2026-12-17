@@ -37,6 +37,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
   const {
     t,
     team,
+    menuAccess,
     status,
     assign,
     end,
@@ -64,10 +65,6 @@ export function ConversationHeader(props: ConversationHeaderProps) {
   } = useConversationHeader(props);
 
   const scope = [workspaceId, team.viewer.id, conversation?.id];
-  const canRun =
-    conversation?.visibility === "shared" &&
-    !locked &&
-    !team.permissionsLoading;
   const run = (fn: () => void) => () => {
     reset();
     fn();
@@ -118,7 +115,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               />
               <ConversationMenu
                 key={JSON.stringify(scope)}
-                ruleConversationId={canRun ? conversation.id : undefined}
+                {...menuAccess}
                 status={conversation.status}
                 spam={spam}
                 archived={Boolean(conversation.archivedAt)}

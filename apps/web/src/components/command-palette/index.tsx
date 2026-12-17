@@ -158,6 +158,9 @@ function CommandPalette() {
     ];
   }, [plugins, pluginWorkspaceId, pluginLabel, pluginProjectId, navigate, t]);
 
+  const transcriptActions = useCommandPaletteStore(
+    (state) => state.transcriptActions,
+  );
   const groupedItems = useMemo<PaletteGroup[]>(
     () => [
       {
@@ -173,6 +176,7 @@ function CommandPalette() {
                 },
               ]
             : []),
+          ...(transcriptActions ?? []),
           {
             value: "projects",
             label: t("navigation:commandPalette.projects"),
@@ -267,6 +271,7 @@ function CommandPalette() {
       setTheme,
       t,
       workspace?.id,
+      transcriptActions,
       setupWorkspaceId,
       canManageQuills,
       canCreateWorkspace,
