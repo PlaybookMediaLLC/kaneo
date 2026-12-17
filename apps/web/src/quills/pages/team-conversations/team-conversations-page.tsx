@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchPatch } from "../../core/use-search-patch";
 import { useCreateConversationView } from "../../hooks/team/use-create-conversation-view";
@@ -21,7 +21,7 @@ import {
 import { ConversationListPane } from "./conversation-list-pane";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
-import { composeLink } from "./compose-link";
+import { useConversationEntry } from "./use-conversation-entry";
 import { NewMessage } from "./parts/new-message";
 import { SaveViewDialog } from "./save-view-dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -44,30 +44,6 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
   const remember = useSearchPatch();
   const { workspaceId } = props;
   const context = readContext(props.search, props.params.view);
-  // The router reads "?new=true" as true.
-  const draft = composeLink(props.search);
-  const composing =
-    (props.search.new === true || Boolean(draft)) && team.permissions.update;
-  const fromLink = Boolean(draft);
-  useEffect(() => {
-    if (!fromLink || team.permissionsLoading) return;
-    void navigate({
-      to: ".",
-      replace: true,
-      resetScroll: false,
-      search: (previous: Record<string, unknown>) => ({
-        ...previous,
-        compose: undefined,
-        to: undefined,
-        cc: undefined,
-        bcc: undefined,
-        subject: undefined,
-        body: undefined,
-        next: undefined,
-        new: team.permissions.update || undefined,
-      }),
-    });
-  }, [fromLink, navigate, team.permissions.update, team.permissionsLoading]);
   const [active, setActive] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const param = { workspaceId };
@@ -83,6 +59,12 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     },
     team.viewer,
   );
+  const { draft, composing } = useConversationEntry({
+    search: props.search,
+    context,
+    loading: waiting || list.isLoading,
+    firstId: list.data?.pages.find((page) => page.items.length)?.items[0]?.id,
+  });
   const principals = useListPrincipals(
     { param, query: { limit: "100" } },
     team.viewer,
@@ -97,15 +79,6 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     onOpen: open,
     enabled: !composing && !saving,
   });
-  const next =
-    props.search.next === true && !fromLink && !waiting && !list.isLoading
-      ? items[0]
-        ? href(items[0].id)
-        : listHref(workspaceId, context)
-      : null;
-  useEffect(() => {
-    if (next) void navigate({ href: next, replace: true });
-  }, [next, navigate]);
   const title = listTitle(context, views.data?.items ?? [], t);
 
   return (
