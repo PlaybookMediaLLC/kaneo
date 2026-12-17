@@ -7,6 +7,8 @@ import { useListConversationMessages } from "../../hooks/team/use-list-conversat
 import { useListConversationViews } from "../../hooks/team/use-list-conversation-views";
 import { useListConversations } from "../../hooks/team/use-list-conversations";
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
+import { useGetWorkspaceContext } from "../../hooks/team/use-get-workspace-context";
+import { inboxIdentity } from "../../team/inbox-identity";
 import { useMarkConversationRead } from "../../hooks/team/use-mark-conversation-read";
 import { useThreadPresence } from "../../hooks/team/use-thread-presence";
 import { useTeamRuntime } from "../../team/runtime";
@@ -80,7 +82,11 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     { param: { workspaceId }, query: { limit: "100" } },
     team.viewer,
   );
-  const people = principals.data?.items ?? [];
+  const identity = inboxIdentity(team, principals);
+  const { people } = identity;
+  const myPrincipalId = identity.resolve(
+    useGetWorkspaceContext(identity.input, team.viewer),
+  );
   const viewers = useThreadPresence(
     "conversation",
     workspaceId,
@@ -151,6 +157,7 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
             customerName: customer,
             customerAvatarUrl: data.visitorAvatarUrl,
             people,
+            myPrincipalId,
             onRestoreDraft: (text: string) =>
               setRestoredDraft((previous) => ({
                 conversationId,
@@ -164,8 +171,7 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     waiting,
     list,
     people,
-    myPrincipalId:
-      people.find((person) => person.userId === team.viewer.id)?.id ?? null,
+    myPrincipalId,
     viewers,
     data,
     items,

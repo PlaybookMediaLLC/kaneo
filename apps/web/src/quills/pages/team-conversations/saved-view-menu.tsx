@@ -23,10 +23,16 @@ import { SavedFilterForm } from "./saved-filter-form";
 interface SavedViewMenuProps {
   view: SavedView;
   people: readonly Teammate[];
+  isCreator?: boolean;
   onDeleted: () => void;
 }
 
-export function SavedViewMenu({ view, people, onDeleted }: SavedViewMenuProps) {
+export function SavedViewMenu({
+  view,
+  people,
+  isCreator = false,
+  onDeleted,
+}: SavedViewMenuProps) {
   const { t } = useTranslation("quills");
   const { viewer, workspaceId, permissions } = useTeamRuntime();
   const [mode, setMode] = useState<"name" | "filters" | "delete" | null>(null);
@@ -94,9 +100,6 @@ export function SavedViewMenu({ view, people, onDeleted }: SavedViewMenuProps) {
       return error as PortalProblem;
     }
   }
-  const mine = people.some(
-    (p) => p.id === view.createdByPrincipalId && p.userId === viewer.id,
-  );
   return (
     <>
       <RowActionsMenu
@@ -113,7 +116,11 @@ export function SavedViewMenu({ view, people, onDeleted }: SavedViewMenuProps) {
         <DialogPopup className="max-h-[90dvh] gap-4 overflow-auto p-6">
           <DialogTitle>{mode === "name" ? rename : filters}</DialogTitle>
           {mode === "name" && (
-            <SaveViewForm initial={view} allowSharing={mine} onSubmit={save} />
+            <SaveViewForm
+              initial={view}
+              allowSharing={isCreator}
+              onSubmit={save}
+            />
           )}
           {mode === "filters" && (
             <SavedFilterForm view={view} people={people} save={save} />

@@ -79,6 +79,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
             context={context}
             views={views.data?.items ?? []}
             people={people}
+            myPrincipalId={myPrincipalId}
             headingLevel={2}
             onSearch={(q) => remember({ q })}
             onSaveView={
@@ -123,7 +124,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           conversation={data}
           people={people}
           viewers={viewers}
-          myPrincipalId={myPrincipalId}
+          myPrincipalId={myPrincipalId ?? null}
           onBack={back}
           onPrevious={nav.previous}
           onNext={nav.next}
