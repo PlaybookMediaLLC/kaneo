@@ -1,6 +1,6 @@
 import { eventText } from "../event-text";
 import { ThreadActions } from "./thread-actions";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { useMessageActions } from "../use-message-actions";
 import { useRecallScheduledMessage } from "../../../hooks/team/use-recall-scheduled-message";
 import { useSendScheduledMessageNow } from "../../../hooks/team/use-send-scheduled-message-now";

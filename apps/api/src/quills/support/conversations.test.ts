@@ -1005,6 +1005,59 @@ describe.skipIf(!url)("Support conversations", () => {
     }
   });
 
+  it("counts only the caller's pins with the same visibility and rules as the inbox", async () => {
+    const saved = await owner("POST", "/conversation-views", {
+      name: unique("Pinned"),
+      filters: { rules: [{ field: "status", value: "open" }] },
+    });
+    const path = `/conversation-views/${saved.body.id}`;
+    expect((await owner("PUT", `${path}/pin`)).status).toBe(200);
+    const pinned = await owner("GET", "/conversation-views");
+    const list = await owner("GET", "/conversations?status=open&limit=100");
+    expect(list.body.items.length).toBeGreaterThan(0);
+    expect(pinned.body.items).toContainEqual(
+      expect.objectContaining({
+        id: saved.body.id,
+        isPinned: true,
+        conversationCount: list.body.items.length,
+      }),
+    );
+    const other = await member("GET", "/conversation-views");
+    expect(
+      other.body.items.find(
+        (item: { id: string }) => item.id === saved.body.id,
+      ),
+    ).not.toHaveProperty("conversationCount");
+    expect(
+      (
+        await owner("PATCH", path, {
+          filters: {
+            rules: [
+              { field: "assignee", value: "me" },
+              { field: "unread", value: true },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(200);
+    const mine = await owner(
+      "GET",
+      "/conversations?assignee=mine&unreadOnly=true&limit=100",
+    );
+    expect(
+      (await owner("GET", "/conversation-views")).body.items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id: saved.body.id,
+        conversationCount: mine.body.items.length,
+      }),
+    );
+    expect((await owner("DELETE", path)).status).toBe(200);
+    expect(
+      (await owner("GET", "/conversation-views")).body.items,
+    ).not.toContainEqual(expect.objectContaining({ id: saved.body.id }));
+  });
+
   it("keeps a private view to its creator", async () => {
     const created = await member("POST", "/conversation-views", {
       name: "Mine only",

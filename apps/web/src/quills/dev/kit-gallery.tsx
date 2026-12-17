@@ -52,6 +52,7 @@ import { PortalNavigation } from "../ui/portal-navigation";
 import { PortalShell } from "../ui/portal-shell";
 import { ResultCard } from "../ui/result-card";
 import { WidgetLinkPrompt } from "../ui/widget-link/widget-link-prompt";
+import { ActionProblem } from "../ui/inbox/action-problem";
 import { StateView } from "../ui/state-view";
 import { EmptyState } from "../ui/empty-state";
 import { HeroOrbit } from "../ui/illustrations/hero-orbit";
@@ -237,6 +238,9 @@ export function KitGallery() {
         <div className="grid gap-8">
           <section className="grid gap-4" aria-labelledby="gallery-states">
             <h2 id="gallery-states">{t("core.gallery.states")}</h2>
+            <ActionProblem
+              problem={outcome === "failed" ? { kind: "failed" } : null}
+            />
             <StateView loading>{null}</StateView>
             <StateView empty>{null}</StateView>
             <EmptyState

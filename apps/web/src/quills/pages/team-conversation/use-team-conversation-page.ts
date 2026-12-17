@@ -133,14 +133,33 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     context,
     saving,
     setSaving,
-    replyingThreadId,
-    setReplyingThreadId,
-    restoredDraft,
-    setRestoredDraft,
+    onReplyingChange: (replying: boolean) =>
+      setReplyingThreadId(replying ? conversationId : null),
+    restoredDraft:
+      restoredDraft?.conversationId === conversationId ? restoredDraft : null,
+    onRestoredDraftConsumed: () => setRestoredDraft(null),
     conversation,
     messages,
-    target,
-    threadItems,
+    messageList:
+      data && threadItems
+        ? {
+            workspaceId,
+            conversationId,
+            closed: data.status === "closed",
+            messages: threadItems,
+            target,
+            customerName: customer,
+            customerAvatarUrl: data.visitorAvatarUrl,
+            people,
+            myPrincipalId,
+            onRestoreDraft: (text: string) =>
+              setRestoredDraft((previous) => ({
+                conversationId,
+                text,
+                seq: (previous?.seq ?? 0) + 1,
+              })),
+          }
+        : null,
     targetStatus: missing ? targetNotice(older, t) : null,
     views,
     waiting,

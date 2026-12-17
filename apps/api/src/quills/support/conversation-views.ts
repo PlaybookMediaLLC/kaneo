@@ -27,6 +27,7 @@ import {
   type Database,
   type QuillsActor,
 } from "../framework/define-route";
+import { countPinnedViews } from "./view-counts";
 import { notFound, priorities, statuses } from "./conversation-model";
 
 // Saved inbox views: workspace-shared by default, or private to their creator. Pins are personal.
@@ -462,17 +463,43 @@ const listViews = defineQuillsRoute({
   description:
     "Lists the saved inbox views the caller can see: every shared view and the caller's own private ones. Views the caller pinned come first, then the rest, each group ordered by name. At most 500, with no pagination. Requires the `read` permission.",
   action: "read",
+  callerActions: true,
   response: z.object({
-    items: z.array(view).openapi({
-      description: "Visible views, pinned first, then by name.",
-    }),
+    items: z
+      .array(
+        view.extend({
+          conversationCount: z.number().int().nonnegative().optional().openapi({
+            description:
+              "For a pinned view, the conversation count visible to the caller using its supported inbox filters.",
+            example: 4,
+          }),
+        }),
+      )
+      .openapi({
+        description: "Visible views, pinned first, then by name.",
+      }),
   }),
   responseDescription: "The saved views the caller can see",
   errors: {
     404: "Not returned by this route",
     409: "Not returned by this route",
   },
-  handler: async ({ db, actor }) => ({ items: await loadViews(db, actor) }),
+  handler: async ({ db, actor, workspaceId, actions }) => {
+    const items = await loadViews(db, actor);
+    const counts = await countPinnedViews(
+      db,
+      actor,
+      workspaceId,
+      actions,
+      items,
+    );
+    return {
+      items: items.map((item) => ({
+        ...item,
+        conversationCount: counts.get(item.id),
+      })),
+    };
+  },
 });
 
 const createView = defineQuillsRoute({

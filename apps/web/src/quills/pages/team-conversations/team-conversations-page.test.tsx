@@ -138,6 +138,59 @@ describe("TeamConversationsPage", () => {
       }
     });
 
+    it("lets a saved view creator outside the first roster page change sharing", async () => {
+      const api = mockApi();
+      const actor = {
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+        principalId: "principal_me",
+      };
+      const own = { ...saved, createdByPrincipalId: actor.principalId };
+      api.reply(listConversationViewsFixture.ok({ items: [own] }));
+      api.reply({ ...people, nextOffset: 100 });
+      for (let i = 0; i < 2; i++) {
+        api.defer(({ resolve }) => {
+          const request = api.calls().at(-1)!;
+          resolve(
+            api.calls("getQuillsWorkspaceContext").includes(request)
+              ? { actor }
+              : listConversationsFixture.ok(),
+          );
+        });
+      }
+      const view = renderPage(inView("all"), meta, {
+        search: { savedView: own.id },
+      });
+      fireEvent.click(
+        await view.findByRole("button", {
+          name: "Actions for Waiting billing",
+        }),
+      );
+      fireEvent.click(
+        await view.findByRole("menuitem", { name: "Rename view" }),
+      );
+      const sharing = await view.findByRole("checkbox", {
+        name: "Share with the workspace",
+      });
+      expect(sharing).toBeChecked();
+      fireEvent.click(sharing);
+      const updated = { ...own, isShared: false };
+      api.reply(updated);
+      api.reply(listConversationViewsFixture.ok({ items: [updated] }));
+      press("Save view");
+      await waitFor(() =>
+        expect(api.calls("updateQuillsConversationView")).toHaveLength(1),
+      );
+      expect(
+        await api.calls("updateQuillsConversationView")[0]!.json(),
+      ).toEqual({
+        name: own.name,
+        isShared: false,
+      });
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
+    });
+
     it("waits for a saved view in the address before it loads the list", async () => {
       const api = mockApi();
       api.reply(listConversationViewsFixture.ok({ items: [saved] }));
