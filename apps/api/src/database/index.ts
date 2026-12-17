@@ -78,6 +78,7 @@ import {
   pluginStorageTable,
   projectTable,
   sessionTable,
+  passkeyTable,
   twoFactorTable,
   taskRelationTable,
   taskReminderSentTable,
@@ -107,6 +108,7 @@ import {
 config();
 
 export const schema = {
+  passkeyTable,
   dataMigrationTable,
   storageCleanupTable,
   accountTable,

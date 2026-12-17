@@ -604,6 +604,25 @@
 			"useCode": "Use an authenticator code",
 			"useRecovery": "Use a backup code",
 			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {

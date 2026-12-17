@@ -10,6 +10,7 @@ const localSignInPaths = new Set([
 export function isLocalSignInPath(path: string) {
   return (
     localSignInPaths.has(path) ||
+    path.startsWith("/passkey/") ||
     path.startsWith("/email-otp/") ||
     path.startsWith("/reset-password/")
   );

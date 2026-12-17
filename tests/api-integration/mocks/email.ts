@@ -74,3 +74,7 @@ export async function verifySmtpConnection(
 export function setBrandNameResolver(
   _resolver: () => Promise<string | null | undefined>,
 ): void {}
+
+export async function sendNotificationEmail() {
+  return { success: true };
+}

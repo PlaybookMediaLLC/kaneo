@@ -1,3 +1,4 @@
+import { accountPasskeys } from "./utils/account-passkeys";
 import { accountTwoFactor, factorPolicy } from "./utils/account-two-factor";
 import { syncWorkspaceSeats } from "./billing/controllers/sync-seats";
 import { readClientIp } from "./utils/client-ip";
@@ -295,6 +296,7 @@ export const auth = betterAuth({
     schema: {
       ...schema,
       user: schema.userTable,
+      passkey: schema.passkeyTable,
       twoFactor: schema.twoFactorTable,
       account: schema.accountTable,
       session: schema.sessionTable,
@@ -392,6 +394,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    accountPasskeys(clientUrl, isEmailCodeSignInAvailable),
     ...accountTwoFactor(clientUrl),
     lockedSessionRevocation,
     quillsPortalSession,

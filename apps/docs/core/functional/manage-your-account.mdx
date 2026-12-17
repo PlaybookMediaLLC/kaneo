@@ -35,6 +35,14 @@ After you sign in with a password, email code, or magic link, enter the code fro
 
 You can replace backup codes or disable two-factor authentication under **Security** with a current authenticator code and your password if you have one. Replacing codes invalidates the previous set. If you lose both the authenticator and your codes, ask another instance administrator to reset the authenticator under **Users → Security**. This signs you out on every device and records the reset in the audit log.
 
+## Sign in with a passkey
+
+Open **Settings → Account → Security** in a supported browser and choose **Add a passkey**. Name it and follow your device's verification prompt. You can register a second passkey on a spare device. If the instance sends email, you'll receive a notification after registration.
+
+Choose **Sign in with a passkey** on the web sign-in page. If you use two-factor authentication, enter your authenticator or backup code next. To rename or remove a passkey, open its menu under **Security**. Keep another sign-in method available before removing your last passkey.
+
+If you host the instance, set the [client URL](/core/installation/environment-variables#general-urls) to the exact web origin, including any non-default port. Passkeys use the web hostname as the relying party ID, even if the API runs on another host. Use HTTPS outside localhost and configure cookies for your deployment. Changing the web hostname can make existing passkeys unusable. SSO-only instances with the local login form disabled do not offer passkey sign-in.
+
 ## Review where you're signed in
 
 **Settings → Account → Security** also lists your active sessions: the browser and device, IP address, when you signed in, and when the session was last active. The session you're using is marked **This device**. Sessions refresh about once a day while in use, so "last active" is approximate.
