@@ -9,7 +9,7 @@ import { teamHref } from "../../../team/team-href";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { PropertyRow } from "../../../ui/inbox/property-row";
 import { Button } from "../../../ui/upstream";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { LinkRequestPalette } from "./link-request-palette";
 import { NewRequestDialog } from "./new-request-dialog";
 

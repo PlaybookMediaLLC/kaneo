@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { renderComponent } from "../../../test/render";
+import { renderComponent } from "../../test/render";
 import { ActionProblem } from "./action-problem";
 
 describe("ActionProblem", () => {
