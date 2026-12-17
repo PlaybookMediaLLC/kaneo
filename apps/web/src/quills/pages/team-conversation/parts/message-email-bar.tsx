@@ -1,3 +1,4 @@
+import { emailState } from "../email-state";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../../../ui/upstream";
 import { Ellipsis, Download, RefreshCw, ShieldAlert } from "lucide-react";
@@ -105,26 +106,6 @@ function renderEmailMetaActions(opts: {
       ) : null}
     </div>
   );
-}
-
-function emailState(message: MessageItem) {
-  const hasRecipients = Boolean(
-    message.emailTo?.length ||
-    message.emailCc?.length ||
-    message.emailBcc?.length,
-  );
-  const failed = message.channelDelivery?.status === "failed";
-  const inbound =
-    message.senderType === "visitor" &&
-    !message.isInternal &&
-    message.sendStatus === "sent" &&
-    Boolean(
-      message.hasRawEml ||
-      hasRecipients ||
-      message.emailAuth ||
-      message.unverifiedSender,
-    );
-  return { inbound, hasRecipients, failed };
 }
 
 /** Email header metadata, unverified-sender badge, failed-delivery retry, .eml download, and reprocess controls. */

@@ -68,7 +68,6 @@ export const meta = {
     "starQuillsConversation",
     "retryQuillsConversationMessageSend",
     "reprocessQuillsConversationMessage",
-    "getQuillsConversationMessageRaw",
   ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;
