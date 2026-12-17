@@ -107,7 +107,10 @@ function useGuidanceMutations(
   const reorderRules = useReorderGuidanceRules(viewer);
   const { save, toggleRule } = useGuidanceSaveAndToggle(workspaceId);
 
-  const moveRule = async (ruleId: string, direction: "up" | "down") => {
+  const moveRule = async (
+    ruleId: string,
+    direction: "up" | "down" | number,
+  ) => {
     const nextIds = swapGuidanceRuleIds(allRules, items, ruleId, direction);
     if (!nextIds) return;
     try {

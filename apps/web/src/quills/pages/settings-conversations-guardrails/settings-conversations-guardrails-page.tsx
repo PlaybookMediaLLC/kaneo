@@ -10,7 +10,7 @@ import {
 } from "../../ui/upstream";
 import { ChannelRolloutSection } from "./parts/channel-rollout-section";
 import { DeclineTopicsSection } from "./parts/decline-topics-section";
-import { GuidanceSection } from "./parts/guidance-section";
+import { GuidanceSection } from "./guidance-section";
 
 export interface SettingsConversationsGuardrailsPageProps {
   workspaceId: string;
