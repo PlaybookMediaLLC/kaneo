@@ -1,3 +1,4 @@
+import { useGetMyTicketForm } from "../../hooks/support/use-get-my-ticket-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PortalProblem } from "../../core/types";
@@ -34,6 +35,7 @@ export function TicketsPage(props: TicketsPageProps) {
     { param: { workspace }, query: { limit: "20" } },
     portal.viewer,
   );
+  const form = useGetMyTicketForm({ param: { workspace } }, portal.viewer);
   const create = useCreateMyTicket(portal.viewer);
   const [created, setCreated] = useState<{
     conversationId: string | null;
@@ -97,7 +99,21 @@ export function TicketsPage(props: TicketsPageProps) {
             ) : (
               <>
                 <h2>{t("tickets.newTicket")}</h2>
-                <NewTicketForm onSubmit={submit} />
+                <StateView
+                  loading={form.isLoading}
+                  problem={form.error}
+                  onRetry={() => void form.refetch()}
+                >
+                  <NewTicketForm
+                    key={JSON.stringify([
+                      workspace,
+                      portal.viewer,
+                      form.data?.types.map((item) => item.id),
+                    ])}
+                    types={form.data?.types}
+                    onSubmit={submit}
+                  />
+                </StateView>
               </>
             )}
             {items.length ? (
