@@ -126,6 +126,10 @@ export const conversations = quillsSchema
       agentLastReadAt: timestamp("agent_last_read_at", { withTimezone: true }),
       // Post-conversation CSAT rating (1-5), submitted by the visitor.
       csatRating: integer("csat_rating"),
+      csatAgentPrincipalId: typeIdColumnNullable("principal")(
+        "csat_agent_principal_id",
+      ),
+      csatTeamId: typeIdColumnNullable("team")("csat_team_id"),
       csatComment: text("csat_comment"),
       csatSubmittedAt: timestamp("csat_submitted_at", { withTimezone: true }),
       // When the conversation was resolved/closed (set on close, cleared on
@@ -258,6 +262,25 @@ export const conversations = quillsSchema
         columns: [table.workspaceId, table.channelAccountId],
         foreignColumns: [channelAccounts.workspaceId, channelAccounts.id],
       }).onDelete("set null"),
+      foreignKey({
+        name: "conversations_csat_agent_fkey",
+        columns: [table.workspaceId, table.csatAgentPrincipalId],
+        foreignColumns: [principal.workspaceId, principal.id],
+      }).onDelete("set null"),
+      foreignKey({
+        name: "conversations_csat_team_fkey",
+        columns: [table.workspaceId, table.csatTeamId],
+        foreignColumns: [teams.workspaceId, teams.id],
+      }).onDelete("set null"),
+      index("conversations_csat_submitted_idx")
+        .on(table.workspaceId, table.csatSubmittedAt, table.id)
+        .where(sql`csat_rating is not null`),
+      index("conversations_csat_agent_idx")
+        .on(table.workspaceId, table.csatAgentPrincipalId)
+        .where(sql`csat_agent_principal_id is not null`),
+      index("conversations_csat_team_idx")
+        .on(table.workspaceId, table.csatTeamId)
+        .where(sql`csat_team_id is not null`),
       index("conversations_channel_account_id_idx").on(table.channelAccountId),
       // Inbox feed: list by status, newest activity first.
       index("conversations_status_last_message_idx").on(

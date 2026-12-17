@@ -216,6 +216,8 @@ The SMTP user, IMAP settings, poll cursor, signing keys and delivery errors are 
 
 | operationId | Route | Action | Tables | Event |
 |---|---|---|---|---|
+| `getQuillsCsatReport` | `GET /support/reporting/csat` | read | Ratings, weekly scores, distribution and sent email request cohort | - |
+| `listQuillsCsatResponses` | `GET /support/reporting/csat/responses` | read | Visible conversation ratings and comments, newest first | - |
 | `getQuillsSupportReporting` | `GET /support/reporting?from&to` (≤ 400 days) | read | `sla_events`, `sla_policies` | - |
 
 Merged: 1 (`supportQuillsReporting`). Test customers' conversations and tickets are left out.
@@ -236,7 +238,6 @@ Total: 71 routes for 82 source capabilities.
 | Workflow effectiveness inside `supportQuillsReporting` | Workflows are not ported. The route returns the four SLA parts only. |
 | `readQuillsTogether` | Built in RFC 0001 lane S1 (`CONVERSATIONS.md`) as `POST /read-batch`. |
 | `getQuillsConversationTicketLink`, `assignQuillsConversationTeam` | Inbox and conversation slices. |
-| CSAT settings or reporting for teammates | The source has no teammate CSAT read; its CSAT rows are portal and public routes. |
 
 ## Deferred rows (not teammate audience)
 
@@ -246,6 +247,12 @@ the nine `widgetQuills*` ticket rows, `widgetQuillsSubmitCsat`, `submitQuillsCsa
 `validateQuillsCsatEmailToken`, `createQuillsChatEmailInbound`, `createQuillsChatEmailEvents`,
 `confirmQuillsEmailChange`, `getQuillsEmailChangeState`, `requestQuillsEmailChange`, `sendQuillsCurrentAddressCode`.
 They need the portal/widget audience framework or signed inbound email.
+
+## Customer satisfaction
+
+Both reports apply current conversation visibility and team access before counting or paging. Agent and team filters use the assignment captured at the first rating. Current tags and channel remain live. Unrated requests have no rating-time attribution, so filtering by a credited agent or team excludes them. The email response rate uses the request date and counts ratings received later. Email log retention limits historical request coverage.
+
+Migration 0078 copies each existing rating's assignment at upgrade in batches of 5,000 per workspace. This historical attribution is approximate. Schedule a maintenance window for large installations because the transaction retains its table locks until commit. Retain a verified backup for rollback. The three optional lookup indexes are built concurrently by startup and support interrupted-build recovery.
 
 ## Required migrations
 

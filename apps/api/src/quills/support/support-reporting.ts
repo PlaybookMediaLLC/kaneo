@@ -1,3 +1,15 @@
+import {
+  reportDates as dates,
+  withinRange,
+  rangeMessage,
+} from "./report-dates";
+import { csatReport, csatResponses } from "./csat-report";
+import {
+  reportQuery,
+  responseQuery,
+  reportSchema,
+  responsesSchema,
+} from "./csat-report-schema";
 import { and, count, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { conversations } from "../../database/quills/schema/conversation";
@@ -18,7 +30,6 @@ const CLOCKS = [
   ["timeToResolve", "time_to_resolve"],
 ] as const;
 type Clock = (typeof CLOCKS)[number][0];
-const DAY = 86400000;
 
 // Test customers' records stay out of reports (database/quills/test-data.ts has the same rule).
 const realConversation = sql`not exists (
@@ -34,23 +45,6 @@ const realTicket = sql`not exists (
       join quills."principal" tp on tp.id = tc.visitor_principal_id and tp.workspace_id = tc.workspace_id
       where tl.ticket_id = tt.id and tl.workspace_id = tt.workspace_id and tp.test_owner_principal_id is not null)))`;
 
-const dates = {
-  from: z.iso.datetime({ offset: true }).max(64).openapi({
-    description:
-      "Start of the date range, inclusive. ISO 8601 date-time with a UTC offset.",
-    example: "2026-02-01T00:00:00Z",
-  }),
-  to: z.iso.datetime({ offset: true }).max(64).openapi({
-    description:
-      "End of the date range, exclusive. ISO 8601 date-time with a UTC offset. Must be after `from` and at most 400 days later (400 otherwise).",
-    example: "2026-03-01T00:00:00Z",
-  }),
-};
-const withinRange = (q: { from: string; to: string }) => {
-  const span = Date.parse(q.to) - Date.parse(q.from);
-  return span > 0 && span <= 400 * DAY;
-};
-const rangeMessage = "`to` must be after `from` and at most 400 days later";
 const BUCKETS = 100;
 
 function fold(rows: { kind: string; n: number }[]) {
@@ -313,7 +307,38 @@ const breakdown = defineQuillsRoute({
   },
 });
 
+const ratings = defineQuillsRoute({
+  method: "get",
+  path: "/support/reporting/csat",
+  operationId: "getQuillsCsatReport",
+  action: "read",
+  callerActions: true,
+  summary: "Report customer satisfaction for visible conversations",
+  description:
+    "Summarizes first ratings submitted in the requested range. Scores of 4 or 5 count as positive and 1 or 2 as negative. The email response rate counts distinct sent requests in the same range with a rating at any time. Team and agent filters use assignment at rating time, or the assignment at upgrade for older ratings. Excludes spam, test and inaccessible conversations. Requires the read permission.",
+  query: reportQuery,
+  response: reportSchema,
+  responseDescription: "Rating totals, distribution, UTC weeks and breakdowns",
+  handler: (input) => csatReport(input),
+});
+const responses = defineQuillsRoute({
+  method: "get",
+  path: "/support/reporting/csat/responses",
+  operationId: "listQuillsCsatResponses",
+  action: "read",
+  callerActions: true,
+  summary: "List visible customer satisfaction responses",
+  description:
+    "Returns rated conversations and their comments in descending first-rating order, respecting current team and private mailbox visibility. Omit the cursor on the first page and reuse the same filters on later pages. A cursor outside the visible results yields an empty page. Requires the read permission.",
+  query: responseQuery,
+  response: responsesSchema,
+  responseDescription: "A page of customer satisfaction responses",
+  handler: (input) => csatResponses(input),
+});
+
 /** Teammate support reporting. */
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...reporting)
-  .openapi(...breakdown);
+  .openapi(...breakdown)
+  .openapi(...ratings)
+  .openapi(...responses);
