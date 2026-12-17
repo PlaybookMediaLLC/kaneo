@@ -123,7 +123,16 @@ Merged: 11. `listQuillsSegments`, `fetchQuillsSegmentAttributeValues`, `createQu
 `createQuillsSegmentsMembers` (v1); `removeQuillsUsersFromSegment`,
 `deleteQuillsSegmentsMembers` (v1); `evaluateQuillsSegment`; `evaluateQuillsAllSegments`.
 The v1 member routes used the segment slug; this route set uses the segment ID.
-Evaluation bounds: ≤ 20 conditions, ≤ 100 `in` values, ≤ 10000 matches (more: 409 and no change).
+A rule set supports up to 20 conditions, 100 `in` values per condition and
+10,000 matches. Invalid or oversized rules keep the prior members. A manual
+evaluation records the warning and retry time before returning 409.
+
+Dynamic segments default to an hourly refresh. Set `evaluationInterval` to
+`15m`, `1h`, `6h`, `24h` or `off`. New and edited scheduled segments become
+due immediately. The worker locks and refreshes up to three due segments per
+sweep. Identity and company events recheck affected customers separately.
+The list includes the last successful full evaluation, the current member
+count, the next run and any warning.
 
 ## Teammates, mentions, audit log and teams
 
@@ -226,7 +235,7 @@ Merged: `routes/api/v1/settings/receipts.$receiptId.undo.ts#POST`.
 | `getQuillsSettings`, `updateQuillsSettings` | part | Areas `office_hours`, `messenger`, `modules`, `changelog` belong to later phases. No ETag, If-Match or dry run. |
 | `getQuillsUser` | part | No `engagedPosts` list. |
 | `listQuillsUsers` | part | No count, email-domain or custom-attribute filters; no last-seen sort (sessions are Kaneo's). |
-| `createQuillsSegment`, `updateQuillsSegment` | part | No evaluation schedule (needs the scheduler) and no weight config. Rules on `last_active_days_ago` and `signup_source` are refused (Kaneo owns sessions and accounts). |
+| `createQuillsSegment`, `updateQuillsSegment` | part | Preset evaluation intervals are supported. No weight config. Rules on `last_active_days_ago` and `signup_source` are refused (Kaneo owns sessions and accounts). |
 | `updateQuillsPortalConfig` | part | No welcome card (needs the TipTap sanitizer). |
 | `updateQuillsWidgetConfig` | part | Messenger settings and translations are kept as stored; the messenger area owns them. |
 | `fetchQuillsWidgetSecret` | changed | The read does not create a secret; `POST /settings/widget/secret` does. |

@@ -76,6 +76,24 @@ To show a survey only to some customers, send `targetSegmentIds` with
 `POST /quills/{workspaceId}/surveys` or `PATCH /quills/{workspaceId}/surveys/{surveyId}`. Only
 members of those segments then see the survey.
 
+## Keep dynamic segments up to date
+
+When choosing a segment in a board’s visibility settings, check the member count,
+the last full refresh and any warning. People who manage settings can change
+the interval there. New and edited segments with a schedule run on the next
+worker pass. The default is hourly. You can also choose 15 minutes, 6 hours,
+24 hours or **Off**.
+
+The worker rechecks a customer when their identity, profile or company changes.
+Time-based and post-count rules depend on a full refresh. A company change that
+affects more than 500 people, or a profile update affecting more than 100 segments,
+can also require a full refresh. With **Off**, use
+`POST /quills/{workspaceId}/segments/{segmentId}/evaluate` for those updates.
+
+If the rules are invalid or match more than 10,000 people, the previous membership
+stays in place. Correct the conditions or narrow the audience, then run a manual
+refresh or wait for the worker. Manually assigned memberships are preserved.
+
 ## Branding, white-label & custom sending domains
 
 The portal uses the workspace's uploaded logo, header logo, favicon, theme colors (automatically clamped for WCAG AA contrast), and header display name from **Settings › Branding**. The portal does not apply `customCss`.

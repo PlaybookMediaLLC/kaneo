@@ -3,11 +3,24 @@
 	"none": "No boards yet.",
 	"segments": {
 		"all": "No segment is selected, so every customer that the board allows can see it.",
+		"day": "Daily",
+		"failed": "Refresh failed. Existing members are unchanged.",
+		"frequency": "Refresh schedule for {{name}}",
+		"hour": "Hourly",
+		"invalidRules": "Check the segment rules. Existing members are unchanged.",
 		"legend": "Segments that can see {{board}}",
+		"members_one": "{{count}} member",
+		"members_other": "{{count}} members",
 		"none": "Create a segment to limit who can see a board.",
+		"notEvaluated": "Not evaluated yet",
+		"off": "Periodic refresh off",
+		"quarterHour": "Every 15 minutes",
 		"save": "Save visibility",
 		"saved": "The visibility is saved.",
-		"some": "Only signed-in customers in a selected segment can see this board."
+		"sixHours": "Every 6 hours",
+		"some": "Only signed-in customers in a selected segment can see this board.",
+		"tooLarge": "More than 10,000 customers match. Narrow the segment rules.",
+		"updated": "Updated {{time}}"
 	},
 	"title": "Boards",
 	"visibility": "Who can see the board"

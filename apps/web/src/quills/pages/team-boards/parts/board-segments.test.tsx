@@ -4,9 +4,15 @@ import { press } from "../../../test/actions";
 import { renderComponent } from "../../../test/render";
 import { BoardSegments } from "./board-segments";
 
+const manual = {
+  memberCount: 0,
+  evaluationInterval: null,
+  evaluationStatus: null,
+  lastEvaluatedAt: null,
+};
 const segments = [
-  { id: "segment_test_1", name: "Enterprise" },
-  { id: "segment_test_2", name: "Beta" },
+  { ...manual, id: "segment_test_1", name: "Enterprise" },
+  { ...manual, id: "segment_test_2", name: "Beta" },
 ];
 
 describe("BoardSegments", () => {
