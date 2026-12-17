@@ -37,7 +37,7 @@ describe("settingsSections", () => {
       "connections",
     ]);
     const items = sections.flatMap((section) => section.items);
-    expect(items).toHaveLength(30);
+    expect(items).toHaveLength(31);
     expect(new Set(ids(sections)).size).toBe(items.length);
     for (const key of [
       ...sections.map((section) => section.labelKey),
@@ -76,6 +76,7 @@ describe("settingsSections", () => {
     }
     for (const id of [
       "ai",
+      "knowledge",
       "skills",
       "guardrails",
       "evals",

@@ -1,0 +1,28 @@
+import type { PageMeta } from "../../core/types";
+export const meta = {
+  id: "settings-ai-knowledge",
+  feature: "settings-conversations",
+  route: "/feedback/$workspaceId/settings/conversations/ai/knowledge",
+  audience: "teammate",
+  mailLinked: false,
+  token: "none",
+  operations: [
+    "listQuillsWebSources",
+    "addQuillsWebSource",
+    "refreshQuillsWebSource",
+    "setQuillsWebSourceEnabled",
+    "deleteQuillsWebSource",
+    "listQuillsAssistantDocuments",
+    "uploadQuillsAssistantDocument",
+    "createQuillsUpload",
+    "uploadQuillsAssistantPdfDocument",
+    "deleteQuillsAssistantDocument",
+    "listQuillsSnippets",
+    "createQuillsSnippet",
+    "updateQuillsSnippet",
+    "deleteQuillsSnippet",
+    "getQuillsAssistantSettings",
+    "requestQuillsEmbeddingBackfill",
+  ],
+  states: ["loading", "failed", "empty", "ready", "done"],
+} satisfies PageMeta;
