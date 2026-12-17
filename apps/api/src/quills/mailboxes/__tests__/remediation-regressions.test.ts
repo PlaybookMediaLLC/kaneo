@@ -461,6 +461,10 @@ describe.skipIf(!hasDb)("M10 Remediation DB Regressions", () => {
         trustedAuthIds: ["mx.google.com"],
       }),
     );
+    if (res.status !== "ingested")
+      throw new Error(
+        `Expected spoofed mail to be ingested, got ${res.status}`,
+      );
     const [msg] = await withQuillsSystemWorkspace(wsId, (tx) =>
       tx
         .select({
