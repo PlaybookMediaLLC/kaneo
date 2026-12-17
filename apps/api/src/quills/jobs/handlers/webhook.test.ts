@@ -182,6 +182,7 @@ describe.skipIf(!url)("Albus webhook delivery", () => {
     const { availableEvents, webhooks: rows } = await response.json();
     expect(availableEvents).toContain("post.created");
     expect(availableEvents).toContain("conversation.created");
+    expect(availableEvents).toContain("conversation.auto_ack_sent");
     for (const type of [
       "webhook.failing",
       "webhook.replay_requested",

@@ -16,7 +16,11 @@ export const setQuillsConversationRouting = body({
   strategy: "auto_assign_active",
 });
 export const getQuillsEmailAutoAck = empty;
-export const setQuillsEmailAutoAck = body({ enabled: true });
+export const setQuillsEmailAutoAck = body({
+  enabled: true,
+  body: "Thanks, {{customer.name}}!",
+  cooldownHours: 24,
+});
 export const getQuillsAwayReply = empty;
 export const setQuillsAwayReply = body({
   enabled: true,
