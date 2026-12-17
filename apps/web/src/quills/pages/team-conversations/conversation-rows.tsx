@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { SelectionContext } from "../inbox-bulk/selection-context";
+import { SelectRow } from "../inbox-bulk/select-row";
 import { useTranslation } from "react-i18next";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
 import {
@@ -34,6 +37,7 @@ export interface ConversationRowsProps {
 /** The rows of a conversation list and the "Load more" button. */
 export function ConversationRows(props: ConversationRowsProps) {
   const { t } = useTranslation("quills");
+  const selection = useContext(SelectionContext);
   const people = peopleById(props.people);
   const labels = {
     unknown: t("team-conversations.unknown"),
@@ -46,34 +50,52 @@ export function ConversationRows(props: ConversationRowsProps) {
         {props.items.map((item) => {
           const row = (
             <li key={item.id}>
-              <ConversationRow
-                href={conversationHref(
-                  props.workspaceId,
-                  item.id,
-                  props.context,
-                )}
-                onOpen={() => props.onOpen(item.id)}
-                selected={item.id === props.activeId}
-                isPrivate={item.visibility === "private"}
-                starred={item.isStarred}
-                snoozedUntil={
-                  item.status === "snoozed" ? item.snoozedUntil : undefined
+              <SelectRow
+                id={item.id}
+                name={
+                  item.subject ||
+                  item.visitorName ||
+                  item.visitorEmail ||
+                  labels.unknown
                 }
-                channelLabel={channelBadgeLabel(item.channel, item.source, t)}
-                {...rowData(item, people, labels)}
-              />
+              >
+                <ConversationRow
+                  href={conversationHref(
+                    props.workspaceId,
+                    item.id,
+                    props.context,
+                  )}
+                  onOpen={() => props.onOpen(item.id)}
+                  selected={item.id === props.activeId}
+                  isPrivate={item.visibility === "private"}
+                  starred={item.isStarred}
+                  snoozedUntil={
+                    item.status === "snoozed" ? item.snoozedUntil : undefined
+                  }
+                  channelLabel={channelBadgeLabel(item.channel, item.source, t)}
+                  {...rowData(item, people, labels)}
+                />
+              </SelectRow>
             </li>
           );
-          if (!props.onSnooze || item.status === "closed") return row;
+          const selected = selection?.selected.has(item.id);
+          if (!selected && (!props.onSnooze || item.status === "closed"))
+            return row;
           return (
             <ContextMenu key={item.id}>
               <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
               <ContextMenuContent>
-                <ContextMenuItem onClick={() => props.onSnooze?.(item)}>
-                  {item.status === "open"
-                    ? t("team-conversations.snooze")
-                    : t("team-conversations.unsnooze")}
-                </ContextMenuItem>
+                {selected ? (
+                  <ContextMenuItem onClick={selection?.show}>
+                    {t("team-conversations.bulk.actions")}
+                  </ContextMenuItem>
+                ) : (
+                  <ContextMenuItem onClick={() => props.onSnooze?.(item)}>
+                    {item.status === "open"
+                      ? t("team-conversations.snooze")
+                      : t("team-conversations.unsnooze")}
+                  </ContextMenuItem>
+                )}
               </ContextMenuContent>
             </ContextMenu>
           );

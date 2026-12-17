@@ -20,6 +20,7 @@ import {
 } from "./conversation-list";
 import { ConversationListPane } from "./conversation-list-pane";
 import { useInboxSnooze } from "./use-inbox-snooze";
+import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
 import { NewMessage } from "./parts/new-message";
@@ -129,23 +130,29 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
               }}
             >
               {snooze.panel}
-              <ConversationRows
-                onSnooze={snooze.open}
-                workspaceId={workspaceId}
+              <ConversationBulkList
                 context={context}
                 items={items}
-                people={principals.data?.items ?? []}
-                activeId={active}
-                onOpen={open}
-                more={
-                  list.hasNextPage
-                    ? {
-                        loading: list.isFetchingNextPage,
-                        load: () => void list.fetchNextPage(),
-                      }
-                    : undefined
-                }
-              />
+                active={active}
+              >
+                <ConversationRows
+                  onSnooze={snooze.open}
+                  workspaceId={workspaceId}
+                  context={context}
+                  items={items}
+                  people={principals.data?.items ?? []}
+                  activeId={active}
+                  onOpen={open}
+                  more={
+                    list.hasNextPage
+                      ? {
+                          loading: list.isFetchingNextPage,
+                          load: () => void list.fetchNextPage(),
+                        }
+                      : undefined
+                  }
+                />
+              </ConversationBulkList>
             </TeamStateView>
           </ConversationListPane>
         }
