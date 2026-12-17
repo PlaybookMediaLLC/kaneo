@@ -60,19 +60,35 @@ export function GuidanceSection({ workspaceId }: GuidanceSectionProps) {
       >
         <SettingsCard>
           {state.items.map((rule, index) => (
-            <GuidanceRuleRow
+            <div
               key={rule.id}
-              rule={rule}
-              appliedCount={state.statsById.get(rule.id) ?? 0}
-              canManage={state.canManage}
-              canMoveUp={index > 0}
-              canMoveDown={index < state.items.length - 1}
-              reordering={state.reordering}
-              onMove={(id, dir) => void state.moveRule(id, dir)}
-              onToggle={state.toggleRule}
-              onEdit={state.openEditor}
-              onDelete={state.setToDelete}
-            />
+              draggable={state.canManage && !state.reordering}
+              onDragStart={(e) =>
+                e.dataTransfer.setData("application/x-kaneo-rule", rule.id)
+              }
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const source = e.dataTransfer.getData(
+                  "application/x-kaneo-rule",
+                );
+                if (source && state.canManage && !state.reordering)
+                  void state.moveRule(source, index);
+              }}
+            >
+              <GuidanceRuleRow
+                rule={rule}
+                appliedCount={state.statsById.get(rule.id) ?? 0}
+                canManage={state.canManage}
+                canMoveUp={index > 0}
+                canMoveDown={index < state.items.length - 1}
+                reordering={state.reordering}
+                onMove={(id, dir) => void state.moveRule(id, dir)}
+                onToggle={state.toggleRule}
+                onEdit={state.openEditor}
+                onDelete={state.setToDelete}
+              />
+            </div>
           ))}
         </SettingsCard>
       </TeamStateView>
