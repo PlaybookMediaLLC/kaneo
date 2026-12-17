@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { PortalForm } from "../portal-form";
 import {
   Button,
   Dialog,
@@ -11,21 +13,24 @@ import {
 } from "../upstream";
 import { parseWakeTime, snoozeOptions, wakeLabel } from "./snooze-time";
 
+const wakeSchema = z.object({ text: z.string(), date: z.string() });
+
+export interface SnoozePickerProps {
+  onClose: () => void;
+  onSelect: (until: string | null) => void;
+  disabled: boolean;
+}
+
 export function SnoozePicker({
   onClose,
   onSelect,
   disabled,
-}: {
-  onClose: () => void;
-  onSelect: (until: string | null) => void;
-  disabled: boolean;
-}) {
+}: SnoozePickerProps) {
   const { t, i18n } = useTranslation("quills");
   const [now, setNow] = useState(() => new Date());
-  const [text, setText] = useState("");
-  const [date, setDate] = useState("");
   const field = useRef<HTMLInputElement>(null);
-  const target = parseWakeTime(text || date, now);
+  const readTime = ({ text, date }: z.infer<typeof wakeSchema>) =>
+    parseWakeTime(text || date, now);
   const choose = (when: Date | null) => {
     if (disabled) return;
     if (when && when.getTime() <= Date.now()) {
@@ -47,48 +52,62 @@ export function SnoozePicker({
           <DialogTitle>{t("team-conversations.snooze")}</DialogTitle>
         </DialogHeader>
         <DialogPanel className="space-y-3">
-          <form
-            className="space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
+          <PortalForm
+            className="gap-2 py-0"
+            schema={wakeSchema}
+            defaultValues={{ text: "", date: "" }}
+            submitKey="team-conversations.wake.confirm"
+            submitParams={(form) => {
+              const target = readTime(form.watch());
+              return target && !disabled
+                ? { time: wakeLabel(target, i18n.language) }
+                : null;
+            }}
+            onSubmit={async (values) => {
+              const target = readTime(values);
               if (target) choose(target);
             }}
           >
-            <Input
-              ref={field}
-              aria-label={t("team-conversations.wake.type")}
-              placeholder={t("team-conversations.wake.type")}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setDate("");
-              }}
-            />
-            <label className="grid gap-1 text-sm">
-              {t("team-conversations.wake.pick")}
-              <Input
-                type="datetime-local"
-                value={date}
-                onChange={(e) => {
-                  setDate(e.target.value);
-                  setText("");
-                }}
-              />
-            </label>
-            {text || date ? (
-              target ? (
-                <Button type="submit" className="w-full" disabled={disabled}>
-                  {t("team-conversations.wake.confirm", {
-                    time: wakeLabel(target, i18n.language),
-                  })}
-                </Button>
-              ) : (
-                <p role="alert" className="text-sm text-destructive">
-                  {t("team-conversations.wake.invalid")}
-                </p>
-              )
-            ) : null}
-          </form>
+            {(form) => {
+              const values = form.watch();
+              const invalid =
+                Boolean(values.text || values.date) && !readTime(values);
+              return (
+                <div className="space-y-2">
+                  <Input
+                    ref={field}
+                    disabled={disabled}
+                    aria-label={t("team-conversations.wake.type")}
+                    aria-invalid={invalid && Boolean(values.text)}
+                    placeholder={t("team-conversations.wake.type")}
+                    value={values.text}
+                    onChange={(event) => {
+                      form.setValue("text", event.target.value);
+                      form.setValue("date", "");
+                    }}
+                  />
+                  <label className="grid gap-1 text-sm">
+                    {t("team-conversations.wake.pick")}
+                    <Input
+                      type="datetime-local"
+                      disabled={disabled}
+                      aria-invalid={invalid && Boolean(values.date)}
+                      value={values.date}
+                      onChange={(event) => {
+                        form.setValue("date", event.target.value);
+                        form.setValue("text", "");
+                      }}
+                    />
+                  </label>
+                  {invalid && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t("team-conversations.wake.invalid")}
+                    </p>
+                  )}
+                </div>
+              );
+            }}
+          </PortalForm>
           <div className="grid border-t pt-2">
             {snoozeOptions(now).map(([key, when]) => (
               <Button
