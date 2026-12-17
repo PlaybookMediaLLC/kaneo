@@ -2,6 +2,7 @@ import { Lock, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { compactTime, shortDate } from "../../core/short-date";
 import { PersonAvatar } from "../person-avatar";
+import { cn } from "../upstream";
 import type { InboxBadge, InboxPerson } from "./inbox-types";
 import { SnoozeLabel } from "./snooze-label";
 import { RowBadge } from "./row-badge";
@@ -58,8 +59,9 @@ export function ConversationRow(props: ConversationRowProps) {
         )}
         <span className="flex items-baseline gap-2">
           <span
-            data-unread={props.unread}
-            className="min-w-0 flex-1 truncate font-medium data-[unread=true]:font-semibold"
+            className={cn("min-w-0 flex-1 truncate font-medium", {
+              "font-semibold": props.unread,
+            })}
           >
             {props.person.name}
           </span>
