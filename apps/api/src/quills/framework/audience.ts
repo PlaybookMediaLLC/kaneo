@@ -26,6 +26,7 @@ import { segments, userSegments } from "../../database/quills/schema/segments";
 import { readClientIp } from "../../utils/client-ip";
 import type { ChangeActor } from "../events";
 import {
+  memberQuillsActions,
   isMemberOfNamedWorkspace,
   tokenCustomerOfNamedWorkspace,
 } from "./platform-reads";
@@ -34,8 +35,8 @@ import { readPortalSignIn } from "./portal-sign-in";
 // One resolver per audience that is not a teammate. A resolver reads the caller's credential
 // from the request, then, inside the scoped transaction, returns the customer principal (or
 // none) that the handler acts for. A teammate on a portal route is a customer here: this module
-// never reads Kaneo roles or permissions and never creates a teammate principal. Membership is
-// read once, only for the private-portal team grant.
+// never creates a teammate principal or gives the visitor teammate access. The signed write
+// author check validates only the proposed sender, outside the audience transaction.
 
 export type QuillsAudience = "portal" | "widget" | "public";
 
@@ -563,29 +564,11 @@ export async function enforceRateLimit(
   }
   const hit = await withQuillsAudience({ workspace }, async (db) => {
     for (const bucket of buckets) {
-      const [row] = await db
-        .insert(rateBucket)
-        .values({
-          workspaceKey: "_",
-          key: bucket.key,
-          count: 1,
-          windowExpiresAt: sql`now() + make_interval(secs => ${rule.windowSeconds})`,
-        })
-        .onConflictDoUpdate({
-          target: [
-            rateBucket.workspaceId,
-            rateBucket.workspaceKey,
-            rateBucket.key,
-          ],
-          set: {
-            count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
-            windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
-          },
-        })
-        .returning({
-          count: rateBucket.count,
-          expiresAt: rateBucket.windowExpiresAt,
-        });
+      const row = await countAudienceAttempt(
+        db,
+        bucket.key,
+        rule.windowSeconds,
+      );
       if (row && row.count > bucket.limit) {
         const retryAfter = Math.max(
           1,
@@ -690,4 +673,43 @@ export async function evaluatePortalAccess(
     if (invite) return { granted: true, reason: "invite" };
   }
   return { granted: false, reason: "unauthorized" };
+}
+
+/** A scoped quota. A successful mutation spends budget in its own transaction. */
+export async function countAudienceAttempt(
+  db: Database,
+  key: string,
+  windowSeconds: number,
+) {
+  const [row] = await db
+    .insert(rateBucket)
+    .values({
+      workspaceKey: "_",
+      key: key,
+      count: 1,
+      windowExpiresAt: sql`now() + make_interval(secs => ${windowSeconds})`,
+    })
+    .onConflictDoUpdate({
+      target: [rateBucket.workspaceId, rateBucket.workspaceKey, rateBucket.key],
+      set: {
+        count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
+        windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
+      },
+    })
+    .returning({
+      count: rateBucket.count,
+      expiresAt: rateBucket.windowExpiresAt,
+    });
+  return row;
+}
+
+/** The visitor never acts as a member. Re-check the signed author between scoped transactions. */
+export async function confirmWidgetAuthor(
+  userId: string,
+  { workspaceId }: { workspaceId: string },
+) {
+  const allowed = await memberQuillsActions(workspaceId, userId);
+  if (!allowed.includes("read") || !allowed.includes("update"))
+    throw new HTTPException(403, { message: "Invalid widget write" });
+  return userId;
 }

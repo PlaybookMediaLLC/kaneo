@@ -935,6 +935,7 @@
 			"entryPoints": [
 				"GET /api/quills-public/:workspace/portal/config",
 				"POST /api/quills-public/:workspace/widget/identify",
+				"POST /api/quills-public/:workspace/widget/write",
 				"GET /api/auth/quills/portal-session"
 			],
 			"canonicalImplementation": "apps/api/src/quills/public.ts",
@@ -943,11 +944,15 @@
 				"apps/api/src/quills/framework/audience.ts",
 				"apps/api/src/quills/framework/signed.ts",
 				"apps/api/src/quills/widget/host.ts",
+				"apps/api/src/quills/widget/support/write.ts",
+				"apps/api/src/quills/widget/support/write-auth.ts",
 				"apps/api/src/utils/quills-portal-session.ts"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/utils/instance-admin-role.ts",
-				"packages/widget/src/index.ts"
+				"packages/widget/src/index.ts",
+				"packages/widget/src/server/index.ts",
+				"packages/widget/src/core/proactive.ts"
 			],
 			"databaseModels": [
 				"quills.settings",
@@ -960,6 +965,8 @@
 			"tests": {
 				"unit": [
 					"apps/api/src/quills/widget/host.test.ts",
+					"packages/widget/__tests__/sdk.test.ts",
+					"packages/widget/__tests__/adapter-host.test.tsx",
 					"tests/verification/adversarial-security.test.ts",
 					"tests/verification/incident-regressions.test.ts"
 				],

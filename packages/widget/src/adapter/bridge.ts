@@ -7,6 +7,13 @@ const viewSchema = z.enum(WIDGET_VIEWS);
 /** What the iframe accepts from the SDK. Other inbound types (device, mobile) have no route yet. */
 export type ParentMessage =
   | {
+      type: "write";
+      id: string;
+      body: string;
+      signature: string;
+      teammateId: string;
+    }
+  | {
       type: "identify";
       identity: RuntimeIdentity | null | "invalid";
     }
@@ -66,6 +73,17 @@ const openSchema = z.object({
 
 const PARENT_DECODERS: Record<string, (data: unknown) => ParentMessage | null> =
   {
+    "quackback:write": (data) => {
+      const parsed = z
+        .object({
+          id: ref,
+          body: text(2000),
+          signature: text(4096),
+          teammateId: ref,
+        })
+        .safeParse(data);
+      return parsed.success ? { type: "write", ...parsed.data } : null;
+    },
     "quackback:identify": (data) => {
       const parsed = identitySchema.safeParse(data);
       return {

@@ -115,6 +115,16 @@ type EventMessage = {
   | "presence"];
 
 export type OutboundMessage =
+  | { type: "quackback:write-result"; id: string; success: false }
+  | {
+      type: "quackback:write-result";
+      id: string;
+      success: true;
+      conversationId: string;
+      messageId: string;
+      preview: string;
+      avatarUrl: string | null;
+    }
   | { type: "quackback:ready" }
   | { type: "quackback:close" }
   | { type: "quackback:navigate"; url: string }
@@ -304,6 +314,34 @@ export const outboundMessageSchema = {
         return isBool(raw.expanded)
           ? ok({ type, expanded: raw.expanded } as OutboundMessage)
           : NO;
+      case "write-result": {
+        if (!isStr(raw.id) || !SAFE_ID.test(raw.id)) return NO;
+        if (raw.success === false)
+          return ok({
+            type: "quackback:write-result",
+            id: raw.id,
+            success: false,
+          });
+        if (
+          raw.success !== true ||
+          !isStr(raw.preview) ||
+          raw.preview.length > 202 ||
+          !isStr(raw.conversationId) ||
+          !SAFE_ID.test(raw.conversationId) ||
+          !isStr(raw.messageId) ||
+          !SAFE_ID.test(raw.messageId)
+        )
+          return NO;
+        return ok({
+          type: "quackback:write-result",
+          id: raw.id,
+          success: true,
+          conversationId: raw.conversationId,
+          messageId: raw.messageId,
+          preview: raw.preview,
+          avatarUrl: isStr(raw.avatarUrl) ? raw.avatarUrl : null,
+        });
+      }
       case "identify-result": {
         const base = parseIdentifyFields(raw, false);
         return base ? ok({ type, ...base } as OutboundMessage) : NO;
