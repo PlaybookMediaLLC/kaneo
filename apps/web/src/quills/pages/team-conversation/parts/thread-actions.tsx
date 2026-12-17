@@ -39,7 +39,12 @@ export function ThreadActions({
   const { t } = useTranslation("quills");
   const toolbar = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<"edit" | "delete" | "react" | null>(null);
-  if (message.redactedAt || message.sendStatus !== "sent") return children;
+  if (
+    message.senderType === "system" ||
+    message.redactedAt ||
+    message.sendStatus !== "sent"
+  )
+    return children;
   const { quick, options } = messageOptions(
     { message, mine, actions },
     permissions,

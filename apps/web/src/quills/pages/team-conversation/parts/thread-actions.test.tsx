@@ -5,6 +5,17 @@ import { threadActions } from "../thread-actions";
 import { renderComponent } from "../../../test/render";
 import { mockApi } from "../../../test/mock-api";
 describe("Thread actions", () => {
+  it("shows the handoff note without message actions", () => {
+    const view = renderComponent(
+      threadActions({ senderType: "system", systemKind: "assistant_handoff" }),
+    );
+    const note = view.getByText("Private note");
+    expect(note).toBeVisible();
+    expect(view.queryAllByRole("button")).toHaveLength(0);
+    fireEvent.contextMenu(note);
+    expect(view.queryByRole("menu")).toBeNull();
+  });
+
   it("confirms team-only delete from the context menu before calling the API", async () => {
     const api = mockApi();
     const view = renderComponent(

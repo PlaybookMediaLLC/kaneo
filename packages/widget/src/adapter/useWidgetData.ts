@@ -1,3 +1,4 @@
+import { mergeConversations } from "./merge-conversations.js";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type Api } from "./api.js";
 import {
@@ -341,35 +342,23 @@ export function useWidgetData({
       .catch(() => null);
     if (page?.items.length && !signal.aborted) merge(page.items);
   };
-  /** One poll: reads the unread count, then the threads only when it changed since the last read. */
+  /** Pending turns can end without a new unread message, for instance on provider failure. */
   const poll = async (signal: AbortSignal) => {
     const before = unread.current;
     if ((await reportUnread(signal)) !== before) stale.current = true;
-    if (loaded.current && stale.current) {
-      const threads = await syncConversations(
-        api,
-        data.current.conversations,
-        signal,
-      );
-      // Keep what the visitor sent while the sync ran: merge, never replace.
+    const current = data.current.conversations;
+    if (
+      loaded.current &&
+      (stale.current || current.some((thread) => thread.assistantPending))
+    ) {
+      const threads = await syncConversations(api, current, signal);
       patch(signal, (value) => ({
         ...value,
-        conversations: [
-          ...threads.map((thread) => {
-            const now = value.conversations.find(
-              (item) => item.id === thread.id,
-            );
-            return now
-              ? {
-                  ...thread,
-                  messages: mergeMessages(now.messages, thread.messages),
-                }
-              : thread;
-          }),
-          ...value.conversations.filter(
-            (item) => !threads.some((thread) => thread.id === item.id),
-          ),
-        ],
+        conversations: mergeConversations(
+          current,
+          value.conversations,
+          threads,
+        ),
       }));
       stale.current = false;
     }
@@ -679,8 +668,8 @@ export function useWidgetData({
             postMetadata(page.current, navigator.userAgent),
             await uploadFiles(options, signal),
           );
-          const id = sent(signal, result);
-          if (!result.replayed) {
+          const merged = sent(signal, result);
+          if (!signal.aborted && !result.replayed) {
             events.current.event("conversation:started", {
               conversationId: result.conversation.id,
               messageId: result.message.id,
@@ -690,7 +679,8 @@ export function useWidgetData({
               messageId: result.message.id,
             });
           }
-          return id;
+          await merged;
+          return { openConversationId: result.conversation.id };
         }),
       onReplyMessage: (
         conversationId: string,
@@ -706,14 +696,14 @@ export function useWidgetData({
             postMetadata(page.current, navigator.userAgent),
             await uploadFiles(options, signal),
           );
-          const id = sent(signal, result);
-          if (!result.replayed) {
+          const merged = sent(signal, result);
+          if (!signal.aborted && !result.replayed) {
             events.current.event("message:sent", {
               conversationId,
               messageId: result.message.id,
             });
           }
-          return id;
+          return merged;
         }),
       onOpenFile: (conversationId: string, fileId: string) =>
         run((signal) => send.fileUrl(conversationId, fileId, signal)),
@@ -767,6 +757,34 @@ export function useWidgetData({
               });
             }),
         }),
+      onAnswerFeedback: (
+        conversationId: string,
+        messageId: string,
+        vote: import("../ui/types.js").AnswerVote,
+      ) =>
+        run(async (signal) => {
+          await send.answerFeedback(conversationId, messageId, vote, signal);
+          patch(signal, (value) => ({
+            ...value,
+            conversations: value.conversations.map((thread) =>
+              thread.id === conversationId
+                ? {
+                    ...thread,
+                    messages: thread.messages.map((message) =>
+                      message.id === messageId
+                        ? {
+                            ...message,
+                            ...("rating" in vote
+                              ? { assistantRating: vote.rating }
+                              : { assistantResolved: true }),
+                          }
+                        : message,
+                    ),
+                  }
+                : thread,
+            ),
+          }));
+        }),
       onHandoffConversation: (conversationId: string) =>
         run(async (signal) => {
           const result = await send.handoffConversation(conversationId, signal);
@@ -776,6 +794,8 @@ export function useWidgetData({
               item.id === conversationId
                 ? {
                     ...item,
+                    handedOff: true,
+                    assistantPending: false,
                     messages: mergeMessages(item.messages, [
                       toMessage(result.message),
                     ]),

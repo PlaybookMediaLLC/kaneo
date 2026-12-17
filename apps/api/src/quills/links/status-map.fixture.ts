@@ -22,6 +22,7 @@ async function seedSide(env: ContractEnv, workspaceId: string) {
     const [postStatus] = await db
       .select({ id: postStatuses.id })
       .from(postStatuses)
+      .where(isNull(postStatuses.deletedAt))
       .limit(1);
     const [ticketStatus] = await db
       .select({ id: ticketStatuses.id })

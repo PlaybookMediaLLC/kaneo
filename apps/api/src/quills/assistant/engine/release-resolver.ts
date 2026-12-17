@@ -3,7 +3,7 @@ import {
   type ReleaseBundleSelection,
 } from "@quills/ai/releases";
 import { inArray } from "drizzle-orm";
-import type { Database } from "../../../database/quills/client";
+import type { Database } from "../../framework/define-route";
 import {
   assistantReleaseBundles,
   type AssistantReleaseBundle,

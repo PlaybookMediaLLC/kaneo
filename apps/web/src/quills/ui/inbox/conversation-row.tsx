@@ -2,7 +2,6 @@ import { Lock, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { compactTime, shortDate } from "../../core/short-date";
 import { PersonAvatar } from "../person-avatar";
-import { cn } from "../upstream";
 import type { InboxBadge, InboxPerson } from "./inbox-types";
 import { SnoozeLabel } from "./snooze-label";
 import { RowBadge } from "./row-badge";
@@ -29,6 +28,7 @@ export interface ConversationRowProps {
   badge?: InboxBadge | null;
   /** Concise omni-channel source/channel pill label, such as "Voice" or "WhatsApp". */
   channelLabel?: string | null;
+  assistantLabel?: string;
   unread?: boolean;
   isPrivate?: boolean;
   starred?: boolean;
@@ -58,10 +58,8 @@ export function ConversationRow(props: ConversationRowProps) {
         )}
         <span className="flex items-baseline gap-2">
           <span
-            className={cn(
-              "min-w-0 flex-1 truncate",
-              props.unread ? "font-semibold" : "font-medium",
-            )}
+            data-unread={props.unread}
+            className="min-w-0 flex-1 truncate font-medium data-[unread=true]:font-semibold"
           >
             {props.person.name}
           </span>
@@ -108,6 +106,11 @@ export function ConversationRow(props: ConversationRowProps) {
             ) : null}
             {props.preview}
           </span>
+          {props.assistantLabel ? (
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {props.assistantLabel}
+            </span>
+          ) : null}
           {props.assignee ? (
             <span className="flex shrink-0" title={props.assignee.name ?? ""}>
               <PersonAvatar

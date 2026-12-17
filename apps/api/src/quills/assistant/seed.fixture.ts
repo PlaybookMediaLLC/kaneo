@@ -12,6 +12,7 @@ import {
 import { assistantGuidanceRules } from "../../database/quills/schema/assistant-guidance";
 import { assistantPendingActions } from "../../database/quills/schema/assistant-pending-actions";
 import { assistantWebSources } from "../../database/quills/schema/assistant-web-sources";
+import { settings } from "../../database/quills/schema/auth";
 import { connectors } from "../../database/quills/schema/connectors";
 import { conversationAttributeDefinitions } from "../../database/quills/schema/conversation-attributes";
 import {
@@ -29,6 +30,23 @@ import { createRun } from "./runs";
 
 // Seed helpers for the assistant fixtures and feature tests. Not fixtures themselves. Each
 // fixture seeds only the rows its route reads: every seed runs several times per route.
+
+/** Quick setup and BYOK must not enable agent turns or redirect later requests off the test server. */
+export async function preserveAssistantSettings(env: ContractEnv) {
+  const [before] = await env.scoped(env.a, (db) =>
+    db
+      .select({
+        assistantConfig: settings.assistantConfig,
+        assistantConfigRevision: settings.assistantConfigRevision,
+        assistantProviderSecrets: settings.assistantProviderSecrets,
+        widgetConfig: settings.widgetConfig,
+        widgetSecret: settings.widgetSecret,
+      })
+      .from(settings),
+  );
+  if (!before) throw new Error("Missing contract workspace settings");
+  return () => env.scoped(env.a, (db) => db.update(settings).set(before));
+}
 
 type Db = Parameters<Parameters<ContractEnv["scoped"]>[1]>[0];
 type Actor = { principalId: string };

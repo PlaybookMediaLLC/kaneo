@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { TypeId } from "@kaneo/ids";
+import { assistantInvolvements } from "../../database/quills/schema/assistant";
 import { principal } from "../../database/quills/schema/auth";
 import {
   conversationMessages,
@@ -678,6 +679,10 @@ describe.skipIf(!url)("Support tickets", () => {
           status: "open",
         })
         .returning({ id: conversations.id });
+      await db.insert(assistantInvolvements).values({
+        conversationId: row!.id,
+        triggeredBy: "first_touch",
+      });
       await db.insert(ticketConversations).values({
         ticketId: paired.id,
         conversationId: row!.id,
@@ -729,6 +734,13 @@ describe.skipIf(!url)("Support tickets", () => {
     expect(
       messenger.body.items.every((item: Item) => item.kind === "conversation"),
     ).toBe(true);
+
+    const pending = await page("assistant=pending");
+    expect(pending.status).toBe(200);
+    expect(pending.body.items.map(idOf)).toEqual([pair]);
+    const ticketsOnly = await page("assistant=pending&kind=ticket");
+    expect(ticketsOnly.status).toBe(200);
+    expect(ticketsOnly.body.items).toEqual([]);
 
     // Small pages follow both branch cursors: the same items in the same order, once each.
     for (const sort of ["recent", "oldest", "created", "priority"]) {

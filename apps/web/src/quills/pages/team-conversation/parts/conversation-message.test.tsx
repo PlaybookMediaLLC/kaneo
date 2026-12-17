@@ -45,3 +45,22 @@ it("renders an internal note and requests redaction for its exact message", () =
   fireEvent.click(view.getByRole("button", { name: /redact/i }));
   expect(redact).toHaveBeenCalledWith(message.id);
 });
+
+it("keeps a system handoff visible without offering redaction", () => {
+  const view = render(
+    <ConversationMessage
+      workspaceId="w1"
+      message={{
+        ...replyConversationFixture.ok().message,
+        isInternal: true,
+        senderType: "system",
+        systemKind: "assistant_handoff",
+        content: "Handoff details",
+      }}
+      customerName="Ada"
+      onRedact={vi.fn()}
+    />,
+  );
+  expect(view.getByText("Handoff details")).toBeVisible();
+  expect(view.queryByRole("button", { name: /redact/i })).toBeNull();
+});

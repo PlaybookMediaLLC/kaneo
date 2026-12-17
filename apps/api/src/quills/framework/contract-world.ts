@@ -76,6 +76,8 @@ export type ContractEnv = {
   ) => Promise<WidgetVisitor>;
 };
 export type Fixture<T = any> = {
+  /** Capture shared state once per route and return its cleanup, even if a check fails. */
+  setup?: (env: ContractEnv) => Promise<() => Promise<unknown>>;
   /** Fresh rows for one request. Called once per stateful check, with the user who sends that check's main request. */
   seed: (env: ContractEnv, caller: string) => Promise<T>;
   /** A request in workspace A that succeeds for an authorized caller. */

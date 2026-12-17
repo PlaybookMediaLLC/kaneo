@@ -396,5 +396,37 @@
 		"showQuoted": "Show quoted email",
 		"hideQuoted": "Hide quoted email",
 		"htmlEmailTitle": "Email message content"
+	},
+	"agent": {
+		"all": "Handled by AI",
+		"pending": "AI active",
+		"escalated": "Handed off",
+		"resolved": "Resolved by AI",
+		"badge": "AI",
+		"answering": "Answering…",
+		"waiting": "Waiting for customer",
+		"review": "Awaiting review",
+		"ended": "Ended",
+		"title": "AI agent activity",
+		"fromAgent": "From the AI agent",
+		"sources": "Sources",
+		"rating": "Customer rating · {{rating}}/5",
+		"reason": "Handoff reason · {{reason}}",
+		"noCounts": "Counts unavailable",
+		"reasons": {
+			"customer_requested": "Customer request",
+			"explicit_request": "Customer request",
+			"low_confidence": "Low confidence",
+			"repetition": "Repeated question",
+			"frustration": "Customer frustration",
+			"capability_limit": "Agent limit reached",
+			"safety": "Safety check",
+			"system_error": "Agent unavailable",
+			"rate_limit": "Usage limit reached",
+			"restricted_topic": "Restricted topic",
+			"cannot_answer": "No supported answer",
+			"awaiting_confirmation": "Awaiting confirmation",
+			"other": "Team assistance needed"
+		}
 	}
 }
