@@ -77,6 +77,22 @@ function answer(api: Api, answers: Record<string, unknown> = reads()) {
       const id = Object.keys(answers).find((operation) =>
         api.calls(operation).includes(request),
       );
+      const messageId = new URL(request.url).searchParams.get("messageId");
+      if (id === "listQuillsConversationMessages" && messageId) {
+        if (messageId === "conversation_msg_missing")
+          return resolve({ message: "Not found" }, 404);
+        return resolve(
+          listConversationMessagesFixture.ok({
+            items: [
+              {
+                ...replyConversationFixture.ok().message,
+                id: messageId,
+                content: `Saved text ${messageId}`,
+              },
+            ],
+          }),
+        );
+      }
       resolve(id ? answers[id] : { message: "Unexpected" }, id ? 200 : 500);
     });
 }
@@ -113,6 +129,25 @@ describe("TeamConversationPage", () => {
   });
 
   describe("behavior", () => {
+    it("loads an older saved message on hash changes and reports a missing target", async () => {
+      const api = mockApi();
+      answer(api);
+      const view = renderPage(TeamConversationPage, meta, options);
+      await view.findByRole("heading", { name: "Grace" });
+      await view.router.navigate({ to: ".", hash: "conversation_msg_first" });
+      expect(
+        await view.findByText("Saved text conversation_msg_first"),
+      ).toBeVisible();
+      await view.router.navigate({ to: ".", hash: "conversation_msg_second" });
+      expect(
+        await view.findByText("Saved text conversation_msg_second"),
+      ).toBeVisible();
+      expect(view.queryByText("Saved text conversation_msg_first")).toBeNull();
+      await view.router.navigate({ to: ".", hash: "conversation_msg_missing" });
+      expect(
+        await view.findByText("This saved message is no longer available."),
+      ).toBeVisible();
+    });
     it("shows the customer, the thread and the right panel, and reads an unread conversation once", async () => {
       const api = mockApi();
       answer(

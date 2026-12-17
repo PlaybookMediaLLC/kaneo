@@ -5,7 +5,7 @@ import {
   SmilePlus,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { IconButton } from "../../../ui/inbox/icon-button";
@@ -37,6 +37,7 @@ export function ThreadActions({
 }: ThreadActionsProps) {
   const { permissions } = useTeamRuntime();
   const { t } = useTranslation("quills");
+  const toolbar = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<"edit" | "delete" | "react" | null>(null);
   if (message.redactedAt || message.sendStatus !== "sent") return children;
   const { quick, options } = messageOptions(
@@ -69,10 +70,14 @@ export function ThreadActions({
           </span>
         ))}
         {options.length > 0 && (
-          <div className="flex items-center rounded-md bg-background text-foreground [@media(hover:hover)]:opacity-0 group-hover/thread:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+          <div
+            ref={toolbar}
+            className="flex items-center rounded-md bg-background text-foreground [@media(hover:hover)]:opacity-0 group-hover/thread:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"
+          >
             {quick.map(({ id, label, icon: Icon, onSelect }) => (
               <IconButton
                 key={id}
+                data-action={id}
                 label={label}
                 disabled={actions.pending}
                 onClick={onSelect}
@@ -115,7 +120,14 @@ export function ThreadActions({
           mode={panel}
           actions={actions}
           message={message}
-          onClose={() => setPanel(null)}
+          onClose={() => {
+            setPanel(null);
+            toolbar.current
+              ?.querySelector<HTMLButtonElement>(
+                `button[data-action="${panel}"],button:last-child`,
+              )
+              ?.focus();
+          }}
         />
       )}
     </>

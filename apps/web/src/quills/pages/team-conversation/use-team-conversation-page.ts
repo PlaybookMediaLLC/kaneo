@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchPatch } from "../../core/use-search-patch";
@@ -43,11 +43,28 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
   } | null>(null);
   const param = { workspaceId, conversationId };
   const conversation = useGetConversation({ param }, team.viewer);
-  // ponytail: the newest 100 messages only; page with `before` when longer threads matter.
+  const target = useLocation({
+    select: (l) => (l.hash.startsWith("conversation_msg_") ? l.hash : ""),
+  });
   const messages = useListConversationMessages(
     { param, query: { includeInternal: "true", limit: "100" } },
     team.viewer,
   );
+  const missing =
+    target &&
+    messages.data &&
+    !messages.data.items.some((m) => m.id === target);
+  const older = useListConversationMessages(
+    {
+      param: { workspaceId, conversationId: missing ? conversationId : "" },
+      query: { messageId: target, includeInternal: "true", limit: "1" },
+    },
+    team.viewer,
+  );
+  const threadItems =
+    missing && older.data?.items.length
+      ? [...messages.data!.items, ...older.data.items]
+      : messages.data?.items;
   const views = useListConversationViews(
     { param: { workspaceId } },
     team.viewer,
@@ -116,6 +133,9 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     setRestoredDraft,
     conversation,
     messages,
+    target,
+    threadItems,
+    targetStatus: missing ? targetNotice(older, t) : null,
     views,
     waiting,
     list,
@@ -130,4 +150,14 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     problem,
     title,
   };
+}
+
+function targetNotice(
+  older: ReturnType<typeof useListConversationMessages>,
+  t: (key: string) => string,
+) {
+  if (older.isLoading) return t("team-conversations.threadActions.loading");
+  return older.data?.items.length
+    ? t("team-conversations.threadActions.earlier")
+    : t("team-conversations.threadActions.unavailable");
 }

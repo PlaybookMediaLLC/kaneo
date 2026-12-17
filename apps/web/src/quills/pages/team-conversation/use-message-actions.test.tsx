@@ -1,14 +1,19 @@
 import { it, expect } from "vite-plus/test";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { press } from "../../test/actions";
-import { renderActions } from "./parts/thread-actions.fixture";
+import { threadActions } from "../../test/thread-actions";
+import { renderComponent } from "../../test/render";
+import { mockApi } from "../../test/mock-api";
 it.each([false, true])(
   "toggles only the viewer's reaction and bookmark, active=%s",
   async (active) => {
-    const { view, api } = renderActions({
-      reactions: [{ emoji: "👍", count: 2, reacted: active }],
-      flaggedAt: active ? "2026-01-01T00:00:00Z" : null,
-    });
+    const api = mockApi();
+    const view = renderComponent(
+      threadActions({
+        reactions: [{ emoji: "👍", count: 2, reacted: active }],
+        flaggedAt: active ? "2026-01-01T00:00:00Z" : null,
+      }),
+    );
     press("React");
     const option = view.getByRole("button", { name: /👍/ });
     expect(option).toHaveAttribute("aria-pressed", String(active));

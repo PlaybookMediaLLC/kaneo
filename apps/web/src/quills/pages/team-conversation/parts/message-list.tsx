@@ -32,6 +32,7 @@ export interface MessageListProps {
   workspaceId: string;
   conversationId: string;
   closed?: boolean;
+  target?: string;
   /** Newest first, as the API returns them. */
   messages: readonly Message[];
   customerName: string;
@@ -65,13 +66,16 @@ export function MessageList(props: MessageListProps) {
     team.viewer,
   );
   const end = useRef<HTMLParagraphElement>(null);
-  const newest = props.messages[0]?.id;
+  const target = props.target;
+  const anchor = target
+    ? props.messages.find((m) => m.id === target)?.id
+    : props.messages[0]?.id;
   useEffect(() => {
-    const saved = document.getElementById(window.location.hash.slice(1));
-    if (saved && end.current?.parentElement?.contains(saved))
-      saved.scrollIntoView?.({ block: "center" });
-    else if (newest) end.current?.scrollIntoView?.({ block: "end" });
-  }, [newest]);
+    if (!anchor) return;
+    if (target)
+      document.getElementById(target)?.scrollIntoView?.({ block: "center" });
+    else end.current?.scrollIntoView?.({ block: "end" });
+  }, [anchor, target]);
   const messages = [...props.messages].reverse();
   const arrived = useArrived(
     messages.map((message) => message.id),

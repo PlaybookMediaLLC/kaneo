@@ -16,6 +16,8 @@
 		"empty": "No saved messages yet",
 		"loading": "Loading saved messages…",
 		"more": "Message actions",
+		"unavailable": "This saved message is no longer available.",
+		"earlier": "Showing the saved message and the latest messages. Some messages in between are omitted.",
 		"noteText": "Note text",
 		"react": "React",
 		"retry": "Try again",

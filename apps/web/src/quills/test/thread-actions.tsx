@@ -1,17 +1,18 @@
-import { updateConversationMessageFixture } from "../../../api/team/update-conversation-message.fixture";
-import { TeamRuntimeProvider } from "../../../team/runtime";
-import { mockApi } from "../../../test/mock-api";
-import { renderComponent } from "../../../test/render";
-import { useMessageActions, type ThreadMessage } from "../use-message-actions";
-import { ActionProblem } from "./action-problem";
-import { ThreadActions } from "./thread-actions";
+import { updateConversationMessageFixture } from "../api/team/update-conversation-message.fixture";
+import { TeamRuntimeProvider } from "../team/runtime";
 
-export function renderActions(
+import {
+  useMessageActions,
+  type ThreadMessage,
+} from "../pages/team-conversation/use-message-actions";
+import { ActionProblem } from "../pages/team-conversation/parts/action-problem";
+import { ThreadActions } from "../pages/team-conversation/parts/thread-actions";
+
+export function threadActions(
   fields: Partial<ThreadMessage> = {},
   mine = true,
   write = true,
 ) {
-  const api = mockApi();
   const message = updateConversationMessageFixture.ok({
     senderType: "agent",
     isInternal: true,
@@ -29,7 +30,7 @@ export function renderActions(
       </>
     );
   }
-  const view = renderComponent(
+  return (
     <TeamRuntimeProvider
       value={{
         workspaceId: "ws1",
@@ -44,7 +45,6 @@ export function renderActions(
       }}
     >
       <Thread />
-    </TeamRuntimeProvider>,
+    </TeamRuntimeProvider>
   );
-  return { api, view };
 }

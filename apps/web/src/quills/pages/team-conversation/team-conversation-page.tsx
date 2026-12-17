@@ -42,6 +42,9 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     setRestoredDraft,
     conversation,
     messages,
+    target,
+    threadItems,
+    targetStatus,
     views,
     waiting,
     list,
@@ -124,13 +127,20 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
               void messages.refetch();
             }}
           >
-            {data && messages.data ? (
+            <p
+              role="status"
+              className="text-xs text-muted-foreground empty:hidden"
+            >
+              {targetStatus}
+            </p>
+            {data && threadItems ? (
               <MessageList
                 key={`${workspaceId}:${team.viewer.id}:${conversationId}`}
                 workspaceId={workspaceId}
                 conversationId={conversationId}
                 closed={data.status === "closed"}
-                messages={messages.data.items}
+                messages={threadItems}
+                target={target}
                 customerName={customer}
                 customerAvatarUrl={data.visitorAvatarUrl}
                 people={people}

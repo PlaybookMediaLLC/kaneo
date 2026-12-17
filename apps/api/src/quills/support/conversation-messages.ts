@@ -112,6 +112,11 @@ const listMessages = defineQuillsRoute({
           "Whether to include internal notes and team-only system notices. `true` or `false`. Defaults to `false`.",
         example: "true",
       }),
+    messageId: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
+      description:
+        "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+      example: "conversation_msg_01m8rxy505fewvz412bd547egh",
+    }),
     before: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
       description:
         "Cursor: ID of a message of this conversation. Only messages older than it are returned. Pass the previous page's `nextCursor`; it still works if that message was deleted since. A message of another conversation answers 404. Accepts the TypeID or its UUID. Omit for the newest page.",
@@ -138,7 +143,7 @@ const listMessages = defineQuillsRoute({
   }),
   responseDescription: "One page of messages",
   errors: {
-    404: "Conversation not found or not visible to the caller's teams, or `before` is not a message of this conversation",
+    404: "Conversation not found or not visible to the caller's teams, or the cursor or requested message is unavailable in this conversation",
     409: "Not returned by this route",
   },
   handler: async ({
@@ -162,19 +167,7 @@ const listMessages = defineQuillsRoute({
       assignedTeamId: conversation.assignedTeamId,
       isLimitedCollaborator,
     });
-    // The cursor may have been deleted since the last page; it must still belong to this conversation.
-    if (query.before) {
-      const [cursor] = await db
-        .select({ id: conversationMessages.id })
-        .from(conversationMessages)
-        .where(
-          and(
-            eq(conversationMessages.id, query.before),
-            eq(conversationMessages.conversationId, conversation.id),
-          ),
-        );
-      if (!cursor) throw notFound("Message");
-    }
+    await validateMessageCursor(db, conversation.id, query.before);
     const keys = sql`${conversationMessages.createdAt}, ${conversationMessages.id}`;
     const rows = await selectMessages(
       db,
@@ -182,6 +175,9 @@ const listMessages = defineQuillsRoute({
         eq(conversationMessages.conversationId, conversation.id),
         isNull(conversationMessages.deletedAt),
         ne(conversationMessages.sendStatus, "recalled"),
+        query.messageId
+          ? eq(conversationMessages.id, query.messageId)
+          : undefined,
         query.includeInternal
           ? undefined
           : eq(conversationMessages.isInternal, false),
@@ -195,11 +191,32 @@ const listMessages = defineQuillsRoute({
         desc(conversationMessages.id),
       )
       .limit(query.limit + 1);
+    if (query.messageId && !rows.length) throw notFound("Message");
     const hasMore = rows.length > query.limit;
     const items = await toMessages(db, actor, rows.slice(0, query.limit));
     return { items, nextCursor: hasMore ? items.at(-1)!.id : null, hasMore };
   },
 });
+
+async function validateMessageCursor(
+  db: Database,
+  conversationId: ConversationId,
+  before?: MessageId,
+) {
+  // The cursor may have been deleted since the last page; it must still belong to this conversation.
+  if (before) {
+    const [cursor] = await db
+      .select({ id: conversationMessages.id })
+      .from(conversationMessages)
+      .where(
+        and(
+          eq(conversationMessages.id, before),
+          eq(conversationMessages.conversationId, conversationId),
+        ),
+      );
+    if (!cursor) throw notFound("Message");
+  }
+}
 
 const delaySecondsSchema = z
   .number()

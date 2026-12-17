@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Textarea } from "../../../ui/upstream";
 import {
@@ -20,11 +20,30 @@ export function MessageActionPanel({
   onClose,
 }: MessageActionPanelProps) {
   const { t } = useTranslation("quills");
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      panel.current
+        ?.querySelector<HTMLElement>(
+          mode === "delete" ? "button:last-child" : "textarea,button",
+        )
+        ?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
   const [draft, setDraft] = useState(message.content);
   return (
     <div
       className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 text-sm"
       role="group"
+      ref={panel}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !actions.pending) {
+          event.stopPropagation();
+          actions.clear();
+          onClose();
+        }
+      }}
       aria-label={t("team-conversations.threadActions.more")}
     >
       {mode === "edit" && (
