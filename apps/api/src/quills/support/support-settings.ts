@@ -431,11 +431,7 @@ const setAutoAck = defineQuillsRoute({
       if (merged.body !== undefined) validateAckTemplate(merged.body);
       if (merged.enabled && merged.body === "")
         throw new HTTPException(422, { message: "Enter a message" });
-      if (
-        merged.onlyOutsideOfficeHours &&
-        !hours &&
-        (merged.enabled || body.onlyOutsideOfficeHours)
-      )
+      if (merged.onlyOutsideOfficeHours && !hours && merged.enabled)
         throw new HTTPException(422, { message: "Enable office hours first" });
       return merged;
     });

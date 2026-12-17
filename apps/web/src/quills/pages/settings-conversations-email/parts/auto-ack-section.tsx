@@ -104,6 +104,7 @@ export function AutoAckSection({ workspaceId, settings }: AutoAckSectionProps) {
                   className="grid min-w-0 gap-4"
                   onKeyDown={(event) => {
                     if (
+                      !event.nativeEvent.isComposing &&
                       (event.metaKey || event.ctrlKey) &&
                       event.key === "Enter"
                     ) {

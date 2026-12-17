@@ -1,3 +1,4 @@
+import { skipAck } from "./ack-decision";
 import {
   and,
   desc,
@@ -1282,9 +1283,15 @@ async function autoAckCandidate(
   options?: { atSendTime?: boolean },
 ) {
   const opening = openingMailId(event);
-  if (!opening) return undefined;
+  if (!opening) {
+    const automated = (event.payload as Record<string, unknown>).automated;
+    return skipAck(
+      event,
+      automated === "bulk" ? "bulk" : automated ? "automated" : "not_first",
+    );
+  }
   const cfg = await readEmailAutoAck(db);
-  if (!cfg.enabled) return undefined;
+  if (!cfg.enabled) return skipAck(event, "disabled");
 
   const [message] = await db
     .select({
@@ -1304,10 +1311,11 @@ async function autoAckCandidate(
       ),
     )
     .limit(1);
-  if (!message?.conversationId) return undefined;
+  if (!message?.conversationId) return skipAck(event, "ineligible");
 
   const meta = (message.metadata ?? {}) as Record<string, unknown>;
-  if (meta.automated === true || meta.forwardedByEmail) return undefined;
+  if (meta.automated === true || meta.forwardedByEmail)
+    return skipAck(event, "automated", message.conversationId);
 
   if (
     cfg.onlyOutsideOfficeHours &&
@@ -1316,7 +1324,7 @@ async function autoAckCandidate(
       message.createdAt,
     )
   )
-    return undefined;
+    return skipAck(event, "office_hours", message.conversationId);
   const [conversation] = await db
     .select()
     .from(conversations)
@@ -1332,7 +1340,11 @@ async function autoAckCandidate(
     conversation.endReason === "spam" ||
     conversation.forwardParseFailed
   )
-    return undefined;
+    return skipAck(
+      event,
+      conversation?.endReason === "spam" ? "spam" : "ineligible",
+      message.conversationId,
+    );
 
   if (options?.atSendTime) {
     // Skip if any teammate has already sent a customer-visible reply after this email.
@@ -1349,11 +1361,11 @@ async function autoAckCandidate(
         ),
       )
       .limit(1);
-    if (replied) return undefined;
+    if (replied) return skipAck(event, "agent_replied", conversation.id);
 
     const workspace = await workspaceOf(db);
     const to = await visitorAddress(db, conversation);
-    if (!workspace || !to) return undefined;
+    if (!workspace || !to) return skipAck(event, "blocked", conversation.id);
 
     const mailCtx = await resolveWorkspaceMailContext(
       db,
@@ -1362,7 +1374,8 @@ async function autoAckCandidate(
       conversation,
     );
     const from = mailCtx.from;
-    if (await isOwnSupportAddress(db, to, from)) return undefined;
+    if (await isOwnSupportAddress(db, to, from))
+      return skipAck(event, "no_reply_address", conversation.id);
 
     // Skip if median response time is already fast enough that auto-ack is noise.
     const waitEstimate = await getWaitTimeEstimate(db);
@@ -1371,7 +1384,7 @@ async function autoAckCandidate(
       waitEstimate !== null &&
       waitEstimate.medianMinutes < cfg.skipIfMedianUnderMinutes
     )
-      return undefined;
+      return skipAck(event, "fast_replies", conversation.id);
 
     if (
       !(await reserveAck(
@@ -1379,7 +1392,10 @@ async function autoAckCandidate(
         conversation.id,
         conversation.visitorPrincipalId,
         to,
-        cfg.cooldownHours,
+        {
+          hours: cfg.cooldownHours,
+          skipped: (reason) => skipAck(event, reason, conversation.id),
+        },
       ))
     )
       return undefined;
