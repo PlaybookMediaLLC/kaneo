@@ -25,6 +25,7 @@ import { portalInvites } from "../../database/quills/schema/portal-invites";
 import { segments, userSegments } from "../../database/quills/schema/segments";
 import { readClientIp } from "../../utils/client-ip";
 import type { ChangeActor } from "../events";
+import { normalizeDomain } from "../operations/normalize-domain";
 import {
   isMemberOfNamedWorkspace,
   tokenCustomerOfNamedWorkspace,
@@ -391,9 +392,11 @@ function anonymousHost(headers: Headers) {
     return null;
   // Split-host deployments send Origin, same-origin GETs usually only send Host.
   const origin = headers.get("origin");
-  return origin === null
-    ? (headers.get("host")?.toLowerCase() ?? null)
-    : (/^https:\/\/([a-z0-9.-]+)$/.exec(origin)?.[1] ?? null);
+  const host =
+    origin === null
+      ? (headers.get("host")?.toLowerCase() ?? null)
+      : (/^https:\/\/([a-z0-9.-]+)$/.exec(origin)?.[1] ?? null);
+  return host && normalizeDomain(host) === host ? host : null;
 }
 
 export function requestMeta(headers: Headers): RequestMeta {
