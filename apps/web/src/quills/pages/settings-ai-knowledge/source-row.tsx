@@ -44,20 +44,19 @@ export function SourceRow({
               <p className="break-all">{source.data.url}</p>
               <span>{t(status[source.data.status])}</span>
               {source.data.status === "ready" && (
-                <span> · {date(source.data.fetchedAt)}</span>
+                <span className="ms-1">{date(source.data.fetchedAt)}</span>
               )}
             </>
           )}
           {source.kind === "file" && (
             <p>
-              {t("ai-knowledge.stored", { count: source.data.characters })} ·{" "}
+              {t("ai-knowledge.stored", { count: source.data.characters })}{" "}
               {date(source.data.createdAt)}
             </p>
           )}
           {source.kind === "snippet" && (
             <p>
-              {t(audience[source.data.audience])} ·{" "}
-              {date(source.data.updatedAt)}
+              {t(audience[source.data.audience])} {date(source.data.updatedAt)}
             </p>
           )}
         </div>
