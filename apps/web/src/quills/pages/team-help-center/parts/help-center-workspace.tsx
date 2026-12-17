@@ -56,6 +56,7 @@ export interface HelpCenterWorkspaceProps {
   onPeek: (id: string) => void;
   onOpenArticle: (id: string) => void;
   onCreateArticle: () => void;
+  onDraft?: (term: string) => void;
   onLoadMore: () => void;
   onBulkPublish: () => void;
   onBulkUnpublish: () => void;
@@ -123,6 +124,7 @@ export function HelpCenterWorkspace(props: HelpCenterWorkspaceProps) {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {props.activeTab !== "articles" ? (
             <HelpCenterSecondaryPanel
+              onDraft={props.onDraft}
               workspaceId={props.workspaceId}
               activeTab={props.activeTab}
               articles={props.articles}

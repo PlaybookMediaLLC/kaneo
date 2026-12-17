@@ -8,6 +8,7 @@ export const meta = {
   token: "none",
   operations: [
     "getQuillsPublicHelpCenterArticle",
+    "createQuillsTrack",
     "recordQuillsPublicArticleFeedback",
   ],
   states: ["loading", "failed", "ready", "done"],

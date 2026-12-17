@@ -24,9 +24,10 @@ export interface ArticleDraftError {
 export function draftFromArticle(
   article: GetHelpCenterArticleResponse | null,
   fallbackCategoryId = "",
+  initialTitle = "",
 ): ArticleDraft {
   return {
-    title: article?.title ?? "",
+    title: article?.title ?? initialTitle,
     slug: article?.slug ?? "",
     description: article?.description ?? "",
     categoryId: article?.category.id ?? fallbackCategoryId,

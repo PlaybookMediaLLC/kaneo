@@ -26,7 +26,6 @@
 			"colArticle": "Article",
 			"colViews": "Views",
 			"colHelpful": "Feedback",
-			"helpfulRatio": "{{helpful}} / {{notHelpful}}",
 			"synonymsTitle": "Search synonyms",
 			"termLabel": "Term",
 			"termPlaceholder": "invoice",
