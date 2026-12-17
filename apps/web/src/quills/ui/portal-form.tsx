@@ -24,6 +24,8 @@ export interface PortalFormProps<T extends FieldValues> {
    */
   values?: T;
   submitKey: string;
+  /** Interpolate the current values in the confirmation, or return null until submission is available. */
+  submitParams?: (form: UseFormReturn<T>) => Record<string, string> | null;
   resetOnSuccess?: boolean;
   onSubmit: (values: T) => Promise<PortalProblem | void>;
   children: (form: UseFormReturn<T>) => ReactNode;
@@ -66,8 +68,9 @@ export function PortalForm<T extends FieldValues>(props: PortalFormProps<T>) {
     problem && problem.kind !== "invalid" && problem.kind !== "conflict",
   );
   const running = useRef(false);
+  const params = props.submitParams?.(form);
   const submit = form.handleSubmit(async (values) => {
-    if (running.current || blocked) return;
+    if (params === null || running.current || blocked) return;
     setProblem(null);
     if (isFramed()) {
       form.setError("root", { message: t("core.frameBlocked") });
@@ -115,19 +118,20 @@ export function PortalForm<T extends FieldValues>(props: PortalFormProps<T>) {
       running.current = false;
     }
   });
-  const submitButton = (
-    <Button
-      type="submit"
-      variant={props.submitVariant}
-      size={props.submitIcon ? "icon-sm" : undefined}
-      className={props.submitIcon ? "ms-auto rounded-full" : undefined}
-      aria-label={props.submitIcon ? t(props.submitKey) : undefined}
-      disabled={form.formState.isSubmitting || blocked}
-      loading={form.formState.isSubmitting}
-    >
-      {props.submitIcon ?? t(props.submitKey)}
-    </Button>
-  );
+  const submitButton =
+    params === null ? null : (
+      <Button
+        type="submit"
+        variant={props.submitVariant}
+        size={props.submitIcon ? "icon-sm" : undefined}
+        className={props.submitIcon ? "ms-auto rounded-full" : undefined}
+        aria-label={props.submitIcon ? t(props.submitKey, params) : undefined}
+        disabled={form.formState.isSubmitting || blocked}
+        loading={form.formState.isSubmitting}
+      >
+        {props.submitIcon ?? t(props.submitKey, params)}
+      </Button>
+    );
   return (
     <form
       className={cn(

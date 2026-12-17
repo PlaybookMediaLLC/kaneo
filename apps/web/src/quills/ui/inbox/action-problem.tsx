@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { PortalProblem } from "../../../core/types";
+import type { PortalProblem } from "../../core/types";
 
 export interface ActionProblemProps {
   /** The error of the last change, or null. */
