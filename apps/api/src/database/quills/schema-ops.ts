@@ -9,6 +9,21 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "conversations_csat_submitted_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_submitted_idx ON quills.conversations (workspace_id, csat_submitted_at, id) WHERE csat_rating IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_agent_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_agent_idx ON quills.conversations (workspace_id, csat_agent_principal_id) WHERE csat_agent_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_team_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_team_idx ON quills.conversations (workspace_id, csat_team_id) WHERE csat_team_id IS NOT NULL",
+  },
+  {
     name: "email_log_auto_ack_address_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_auto_ack_address_idx ON quills.email_log (workspace_id, address, created_at) WHERE email_type = 'ConversationAutoAckEmail' AND status = 'sent'",

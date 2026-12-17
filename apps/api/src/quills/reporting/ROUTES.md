@@ -138,7 +138,7 @@ replaces `listQuillsExportRunsRuns` (`routes/api/export/runs.ts`), and `listQuil
 | Source | Reason |
 |---|---|
 | Workspace archive export and import runs | The archive holds integration credentials and rows on boards the caller cannot see. `db:transfer:quills` stays the operator path. |
-| Analytics support metrics (CSAT, first response, time to close, teammate performance, conversation volume) and contributors, followers, leads, verified rate, signups by source | Not ported. SLA reporting is `getQuillsSupportReporting`. |
+| Analytics support metrics (first response, time to close, teammate performance, conversation volume) and contributors, followers, leads, verified rate, signups by source | Not ported. SLA reporting is `getQuillsSupportReporting`. Rating reports and comments use `getQuillsCsatReport` and `listQuillsCsatResponses`. |
 | Import dry run, auto-created boards, statuses and tags, vote counts and voters, update on reimport | Not ported. Unknown values are row errors; a reimport skips rows by `source_id`. |
 | Download audit events | A read route records no event in the framework. |
 | An export by an instance administrator who is not a member | The job reads as the initiator and requires a current Quills reader, so the run fails with a clear message. |
