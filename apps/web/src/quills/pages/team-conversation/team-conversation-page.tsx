@@ -126,6 +126,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           >
             {data && messages.data ? (
               <MessageList
+                key={`${workspaceId}:${team.viewer.id}:${conversationId}`}
                 workspaceId={workspaceId}
                 conversationId={conversationId}
                 closed={data.status === "closed"}

@@ -1,3 +1,7 @@
+import { eventText } from "../event-text";
+import { ThreadActions } from "./thread-actions";
+import { ActionProblem } from "./action-problem";
+import { useMessageActions } from "../use-message-actions";
 import { useRecallScheduledMessage } from "../../../hooks/team/use-recall-scheduled-message";
 import { useSendScheduledMessageNow } from "../../../hooks/team/use-send-scheduled-message-now";
 import { ScheduledMessageActions } from "./scheduled-message-actions";
@@ -38,18 +42,6 @@ export interface MessageListProps {
   onRestoreDraft?: (content: string) => void;
 }
 
-// Resolve and reopen notices name the teammate who acted: "You resolved this conversation".
-const actorKeys: Record<string, { you: string; named: string }> = {
-  chat_ended: {
-    you: "team-conversations.events.resolvedByYou",
-    named: "team-conversations.events.resolvedBy",
-  },
-  chat_reopened: {
-    you: "team-conversations.events.reopenedByYou",
-    named: "team-conversations.events.reopenedBy",
-  },
-};
-
 const day = (iso: string) => new Date(iso).toDateString();
 
 /** The thread (design section 2): day separators, customer messages left, team replies and notes
@@ -57,6 +49,7 @@ const day = (iso: string) => new Date(iso).toDateString();
 export function MessageList(props: MessageListProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
+  const actions = useMessageActions();
   const queryClient = useQueryClient();
   const recall = useRecallScheduledMessage(team.viewer);
   const sendNow = useSendScheduledMessageNow(team.viewer);
@@ -74,7 +67,10 @@ export function MessageList(props: MessageListProps) {
   const end = useRef<HTMLParagraphElement>(null);
   const newest = props.messages[0]?.id;
   useEffect(() => {
-    if (newest) end.current?.scrollIntoView?.({ block: "end" });
+    const saved = document.getElementById(window.location.hash.slice(1));
+    if (saved && end.current?.parentElement?.contains(saved))
+      saved.scrollIntoView?.({ block: "center" });
+    else if (newest) end.current?.scrollIntoView?.({ block: "end" });
   }, [newest]);
   const messages = [...props.messages].reverse();
   const arrived = useArrived(
@@ -85,15 +81,6 @@ export function MessageList(props: MessageListProps) {
   const avatar = (id: string | null) =>
     id ? peopleById.get(id)?.avatarUrl : undefined;
   const me = props.people.find((person) => person.userId === team.viewer.id);
-  // An unknown teammate, automation and older rows keep the stored text.
-  const eventText = (message: Message) => {
-    const keys = actorKeys[message.systemKind ?? ""];
-    const actor = message.systemActorPrincipalId;
-    if (!keys || !actor) return message.content;
-    if (actor === me?.id) return t(keys.you);
-    const name = peopleById.get(actor)?.name;
-    return name ? t(keys.named, { name }) : message.content;
-  };
   const confirmRedact = async () => {
     if (!redactTarget) return;
     setRedacting(true);
@@ -130,7 +117,11 @@ export function MessageList(props: MessageListProps) {
         {messages.map((message, index) => (
           <li
             key={message.id}
-            className={cn("grid gap-3", arrived(message.id) && arrivedClass)}
+            id={message.id}
+            className={cn(
+              "grid gap-3 target:rounded-md target:ring-2 target:ring-ring",
+              arrived(message.id) && arrivedClass,
+            )}
           >
             {index === 0 ||
             day(messages[index - 1]!.createdAt) !== day(message.createdAt) ? (
@@ -141,32 +132,39 @@ export function MessageList(props: MessageListProps) {
                 icon={eventIcons[message.systemKind ?? ""]}
                 time={message.createdAt}
               >
-                {eventText(message)}
+                {eventText(message, me?.id, peopleById, t)}
               </SystemEvent>
             ) : (
-              <ConversationMessage
+              <ThreadActions
+                actions={actions}
+                mine={Boolean(me && me.id === message.authorPrincipalId)}
                 message={message}
-                workspaceId={props.workspaceId}
-                conversationId={props.conversationId}
-                customerName={props.customerName}
-                customerAvatarUrl={props.customerAvatarUrl}
-                authorAvatarUrl={avatar(message.authorPrincipalId)}
-                footer={
-                  <ScheduledMessageActions
-                    message={message}
-                    workspaceId={props.workspaceId}
-                    myPrincipalId={me?.id}
-                    onRestoreDraft={props.onRestoreDraft}
-                    recall={recall}
-                    sendNow={sendNow}
-                  />
-                }
-                onRedact={setRedactTarget}
-              />
+              >
+                <ConversationMessage
+                  message={message}
+                  workspaceId={props.workspaceId}
+                  conversationId={props.conversationId}
+                  customerName={props.customerName}
+                  customerAvatarUrl={props.customerAvatarUrl}
+                  authorAvatarUrl={avatar(message.authorPrincipalId)}
+                  footer={
+                    <ScheduledMessageActions
+                      message={message}
+                      workspaceId={props.workspaceId}
+                      myPrincipalId={me?.id}
+                      onRestoreDraft={props.onRestoreDraft}
+                      recall={recall}
+                      sendNow={sendNow}
+                    />
+                  }
+                  onRedact={setRedactTarget}
+                />
+              </ThreadActions>
             )}
           </li>
         ))}
       </ol>
+      <ActionProblem problem={actions.problem} />
       <p
         ref={end}
         role="status"
