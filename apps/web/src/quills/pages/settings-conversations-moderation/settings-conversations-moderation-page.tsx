@@ -136,6 +136,16 @@ export function SettingsConversationsModerationPage({
                       await saveSpam({ aiClassifier });
                     }}
                   />
+                  {spam.data?.blockedDomains && (
+                    <SpamFilterForm
+                      domains
+                      key={"blocks:" + spam.data.blockedDomains.join(",")}
+                      senders={spam.data.blockedDomains}
+                      onSubmit={(blockedDomains) =>
+                        problemOf(saveSpam({ blockedDomains }))
+                      }
+                    />
+                  )}
                   {spam.data ? (
                     <SpamFilterForm
                       // The API lowercases the senders and drops invalid ones: show what it stored.

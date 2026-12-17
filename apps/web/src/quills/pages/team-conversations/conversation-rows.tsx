@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { SpamDomainAction } from "./spam-domain-action";
 import { ConversationRow } from "../../ui/inbox/conversation-row";
 import { Button } from "../../ui/upstream";
 import { channelBadgeLabel } from "./channel-options";
@@ -47,6 +48,10 @@ export function ConversationRows(props: ConversationRowsProps) {
               channelLabel={channelBadgeLabel(item.channel, item.source, t)}
               {...rowData(item, people, labels)}
             />
+            {props.context.status === "spam" &&
+              item.visitorEmail?.includes("@") && (
+                <SpamDomainAction domain={item.visitorEmail.split("@")[1]!} />
+              )}
           </li>
         ))}
       </ul>

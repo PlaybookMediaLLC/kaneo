@@ -58,6 +58,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
     reset,
     spam,
     canMoveInbox,
+    domain,
     blocked,
     ipBlocked,
     name,
@@ -118,6 +119,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
               />
               <ConversationMenu
                 key={JSON.stringify(scope)}
+                domain={domain}
                 ruleConversationId={canRun ? conversation.id : undefined}
                 status={conversation.status}
                 spam={spam}

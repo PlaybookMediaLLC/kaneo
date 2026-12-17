@@ -2,7 +2,7 @@ import type { GetSpamFilterConfigResponse } from "./get-spam-filter-config";
 export const getSpamFilterConfigFixture = {
   ok: (overrides: Partial<GetSpamFilterConfigResponse> = {}) =>
     ({
-      ...{ trustedSenders: [], aiClassifier: false },
+      ...{ trustedSenders: [], blockedDomains: [], aiClassifier: false },
       ...overrides,
     }) satisfies GetSpamFilterConfigResponse,
   problem: (status: 401 | 403 | 429) => ({

@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { BlockDomainDialog } from "../../team-conversations/block-domain-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useKeyShortcuts } from "../../../ui/inbox/use-key-shortcuts";
@@ -28,6 +29,7 @@ import {
 import type { ConversationStatus } from "../../team-conversations/conversation-list";
 
 export interface ConversationMenuProps {
+  domain?: string;
   ruleConversationId?: string;
   status: ConversationStatus;
   /** Ended as spam. */
@@ -57,9 +59,16 @@ export interface ConversationMenuProps {
 function renderBlockMenuItems(
   props: ConversationMenuProps,
   t: (k: string) => string,
+  onBlockDomain: () => void,
 ) {
   return (
     <>
+      {props.domain && (
+        <MenuItem variant="destructive" onClick={onBlockDomain}>
+          <Ban aria-hidden="true" />
+          {t("settings-conversations.moderation.blockDomain")}
+        </MenuItem>
+      )}
       {props.blocked === null ? null : (
         <>
           <MenuSeparator />
@@ -102,12 +111,16 @@ function renderBlockMenuItems(
  */
 export function ConversationMenu(props: ConversationMenuProps) {
   const { t } = useTranslation("quills");
-  const [open, setOpen] = useState(false);
+  const [rule, setRule] = useState<string>();
+  const [block, setBlock] = useState<string>();
   const SpamIcon = props.spam ? ShieldCheck : ShieldAlert;
   const ArchiveIcon = props.archived ? ArchiveRestore : Archive;
-  const runRule = () => setOpen(true);
-  const runnableId = props.disabled ? undefined : props.ruleConversationId;
-  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !open);
+  const runRule = () => setRule(props.ruleConversationId);
+  const runnableId = props.ruleConversationId;
+  useKeyShortcuts(
+    { "shift+r": runRule },
+    Boolean(runnableId) && !rule && !props.disabled,
+  );
   return (
     <>
       <Menu>
@@ -144,13 +157,16 @@ export function ConversationMenu(props: ConversationMenuProps) {
               ? t("team-conversations.unarchive")
               : t("team-conversations.archive")}
           </MenuItem>
-          {renderBlockMenuItems(props, t)}
+          {renderBlockMenuItems(props, t, () => setBlock(props.domain))}
         </MenuPopup>
       </Menu>
-      {open && props.ruleConversationId && (
+      {block && (
+        <BlockDomainDialog domain={block} onClose={() => setBlock(undefined)} />
+      )}
+      {rule && (
         <RunRulePalette
-          conversationId={props.ruleConversationId}
-          onClose={() => setOpen(false)}
+          conversationId={rule}
+          onClose={() => setRule(undefined)}
         />
       )}
     </>

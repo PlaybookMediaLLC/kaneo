@@ -1,3 +1,6 @@
+import { settings } from "../../../database/quills/schema/auth";
+import { emailLog } from "../../../database/quills/schema/email-log";
+import { updateDomains } from "../../support/email-domain-policy";
 import { buildRawMimeMessage } from "@kaneo/email/quills";
 import { eq } from "drizzle-orm";
 import {
@@ -287,6 +290,49 @@ describe.skipIf(!hasDb)("M10-05 (#301) 11 Evidence Regression Tests", () => {
       providerConfig: {},
     };
 
+    const blocked = await prepareMailboxRawEmail(
+      wsId,
+      buildTestEml({
+        from: "a@sub.bad.test",
+        to: ["support@acme.test"],
+        subject: "Spam",
+        messageId: "example@sub.bad.test",
+        text: "Spam",
+      }),
+    );
+    await withQuillsSystemWorkspace(wsId, async (tx) => {
+      await expect(
+        updateDomains(tx, [], { blockDomain: "acme.test" }),
+      ).rejects.toMatchObject({ status: 400 });
+      const blockedDomains = await updateDomains(tx, [], {
+        blockedDomains: ["BAD.test", "@bad.test"],
+      });
+      expect(blockedDomains).toEqual(["bad.test"]);
+      await tx
+        .update(settings)
+        .set({ spamFilterConfig: JSON.stringify({ blockedDomains }) })
+        .where(eq(settings.workspaceId, wsId));
+      const result = await commitMailboxRawEmail(tx, {
+        mailbox: target,
+        prepared: blocked,
+        externalMessageId: "blocked-1",
+        folderRole: "inbox",
+        trustedAuthIds: [],
+      });
+      expect(result).toMatchObject({
+        status: "blocked",
+        conversationId: null,
+        messageId: null,
+        createdConversation: false,
+      });
+      expect(
+        await tx
+          .select({ status: emailLog.status })
+          .from(emailLog)
+          .where(eq(emailLog.address, "a@sub.bad.test"))
+          .limit(1),
+      ).toEqual([{ status: "blocked" }]);
+    });
     const eml1 = buildTestEml({
       from: "alice@acme-client.test",
       to: ["support@acme.test"],
@@ -367,10 +413,12 @@ describe.skipIf(!hasDb)("M10-05 (#301) 11 Evidence Regression Tests", () => {
       });
       expect(r4.conversationId).toBe(r1.conversationId);
 
+      if (r3.status === "blocked") throw new Error("Unexpected domain block");
       const [m3] = await tx
         .select({ metadata: conversationMessages.metadata })
         .from(conversationMessages)
         .where(eq(conversationMessages.id, r3.messageId));
+      if (r4.status === "blocked") throw new Error("Unexpected domain block");
       const [m4] = await tx
         .select({ metadata: conversationMessages.metadata })
         .from(conversationMessages)
@@ -553,6 +601,7 @@ describe.skipIf(!hasDb)("M10-05 (#301) 11 Evidence Regression Tests", () => {
         folderRole: "sent",
         trustedAuthIds: ["mx.google.com"],
       });
+      if (res.status === "blocked") throw new Error("Unexpected domain block");
       const [msg] = await tx
         .select({ metadata: conversationMessages.metadata })
         .from(conversationMessages)

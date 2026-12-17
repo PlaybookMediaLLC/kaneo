@@ -148,6 +148,9 @@ export function useConversationHeader({
     locked,
     reset,
     spam,
+    domain: team.permissions.manageSettings
+      ? conversation?.visitorEmail?.split("@")[1]
+      : undefined,
     canMoveInbox,
     blocked,
     ipBlocked,
