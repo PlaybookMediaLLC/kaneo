@@ -35,13 +35,12 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     context,
     saving,
     setSaving,
-    setReplyingThreadId,
+    onReplyingChange,
     restoredDraft,
-    setRestoredDraft,
+    onRestoredDraftConsumed,
     conversation,
     messages,
-    target,
-    threadItems,
+    messageList,
     targetStatus,
     views,
     waiting,
@@ -144,24 +143,10 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
             >
               {targetStatus}
             </p>
-            {data && threadItems ? (
+            {messageList ? (
               <MessageList
                 key={`${workspaceId}:${team.viewer.id}:${conversationId}`}
-                workspaceId={workspaceId}
-                conversationId={conversationId}
-                closed={data.status === "closed"}
-                messages={threadItems}
-                target={target}
-                customerName={customer}
-                customerAvatarUrl={data.visitorAvatarUrl}
-                people={people}
-                onRestoreDraft={(text) =>
-                  setRestoredDraft((prev) => ({
-                    conversationId,
-                    text,
-                    seq: (prev?.seq ?? 0) + 1,
-                  }))
-                }
+                {...messageList}
               />
             ) : null}
           </TeamStateView>
@@ -182,15 +167,9 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
               defaultTo={composerDefaultTo(data.visitorEmail)}
               people={people}
               viewers={viewers}
-              onReplyingChange={(isReplying) =>
-                setReplyingThreadId(isReplying ? conversationId : null)
-              }
-              restoredDraft={
-                restoredDraft?.conversationId === conversationId
-                  ? restoredDraft
-                  : null
-              }
-              onRestoredDraftConsumed={() => setRestoredDraft(null)}
+              onReplyingChange={onReplyingChange}
+              restoredDraft={restoredDraft}
+              onRestoredDraftConsumed={onRestoredDraftConsumed}
             />
           </>
         ) : null}

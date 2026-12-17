@@ -2,7 +2,7 @@ import { updateConversationMessageFixture } from "../../api/team/update-conversa
 import { TeamRuntimeProvider } from "../../team/runtime";
 
 import { useMessageActions, type ThreadMessage } from "./use-message-actions";
-import { ActionProblem } from "./parts/action-problem";
+import { ActionProblem } from "../../ui/inbox/action-problem";
 import { ThreadActions } from "./parts/thread-actions";
 
 export function threadActions(
