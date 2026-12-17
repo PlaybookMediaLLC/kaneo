@@ -49,6 +49,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     waiting,
     list,
     people,
+    myPrincipalId,
     viewers,
     data,
     items,
@@ -110,10 +111,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           conversation={data}
           people={people}
           viewers={viewers}
-          myPrincipalId={
-            people.find((person) => person.userId === team.viewer.id)?.id ??
-            null
-          }
+          myPrincipalId={myPrincipalId ?? null}
           onBack={back}
           onPrevious={nav.previous}
           onNext={nav.next}
@@ -144,6 +142,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
                 customerName={customer}
                 customerAvatarUrl={data.visitorAvatarUrl}
                 people={people}
+                myPrincipalId={myPrincipalId}
                 onRestoreDraft={(text) =>
                   setRestoredDraft((prev) => ({
                     conversationId,

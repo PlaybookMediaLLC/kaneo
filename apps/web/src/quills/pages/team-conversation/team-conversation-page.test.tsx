@@ -1,3 +1,4 @@
+import { updateConversationMessageFixture } from "../../api/team/update-conversation-message.fixture";
 import { getReplyFollowUpsFixture } from "../../api/team/get-reply-follow-ups.fixture";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
@@ -129,6 +130,39 @@ describe("TeamConversationPage", () => {
   });
 
   describe("behavior", () => {
+    it("lets the 101st teammate edit only their own internal note", async () => {
+      const api = mockApi();
+      const actor = {
+        principalId: "principal_me",
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+      };
+      const note = (id: string) =>
+        updateConversationMessageFixture.ok({
+          id,
+          conversationId: conversation.id,
+          senderType: "agent",
+          authorPrincipalId: id,
+          isInternal: true,
+          content: id === actor.principalId ? "My private note" : "Other note",
+        });
+      answer(
+        api,
+        reads({
+          getQuillsWorkspaceContext: { actor },
+          listQuillsPrincipals: listPrincipalsFixture.ok({ nextOffset: 100 }),
+          listQuillsConversationMessages: listConversationMessagesFixture.ok({
+            items: [note(actor.principalId), note("principal_other")],
+          }),
+        }),
+      );
+      const view = renderPage(TeamConversationPage, meta, options);
+      const edit = await view.findByRole("button", { name: "Edit note" });
+      fireEvent.click(edit);
+      expect(await view.findByDisplayValue("My private note")).toBeVisible();
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
+    });
     it("loads an older saved message on hash changes and reports a missing target", async () => {
       const api = mockApi();
       answer(api);

@@ -39,6 +39,7 @@ export interface MessageListProps {
   customerAvatarUrl?: string | null;
   /** The teammates, for the avatars of team replies. */
   people: readonly Teammate[];
+  myPrincipalId?: string;
   /** Called when a scheduled/undo-send reply is recalled so its text returns to the composer. */
   onRestoreDraft?: (content: string) => void;
 }
@@ -84,7 +85,7 @@ export function MessageList(props: MessageListProps) {
   const peopleById = new Map(props.people.map((person) => [person.id, person]));
   const avatar = (id: string | null) =>
     id ? peopleById.get(id)?.avatarUrl : undefined;
-  const me = props.people.find((person) => person.userId === team.viewer.id);
+  const { myPrincipalId } = props;
   const confirmRedact = async () => {
     if (!redactTarget) return;
     setRedacting(true);
@@ -136,12 +137,14 @@ export function MessageList(props: MessageListProps) {
                 icon={eventIcons[message.systemKind ?? ""]}
                 time={message.createdAt}
               >
-                {eventText(message, me?.id, peopleById, t)}
+                {eventText(message, myPrincipalId, peopleById, t)}
               </SystemEvent>
             ) : (
               <ThreadActions
                 actions={actions}
-                mine={Boolean(me && me.id === message.authorPrincipalId)}
+                mine={Boolean(
+                  myPrincipalId && myPrincipalId === message.authorPrincipalId,
+                )}
                 message={message}
               >
                 <ConversationMessage
@@ -155,7 +158,7 @@ export function MessageList(props: MessageListProps) {
                     <ScheduledMessageActions
                       message={message}
                       workspaceId={props.workspaceId}
-                      myPrincipalId={me?.id}
+                      myPrincipalId={myPrincipalId}
                       onRestoreDraft={props.onRestoreDraft}
                       recall={recall}
                       sendNow={sendNow}
