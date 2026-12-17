@@ -40,6 +40,7 @@
 				"apps/api/src/utils/account-passkeys.ts",
 				"apps/api/src/utils/delete-account-passkey.ts",
 				"apps/api/src/utils/account-two-factor.ts",
+				"apps/web/src/lib/auth-session-rotation.ts",
 				"apps/api/src/admin/controllers/reset-two-factor.ts",
 				"apps/api/src/utils/instance-bootstrap.ts",
 				"apps/api/src/utils/registration-policy.ts",
@@ -71,6 +72,7 @@
 			"tests": {
 				"unit": [
 					"apps/api/src/utils/unified-identity-rbac.test.ts",
+					"apps/web/src/lib/auth-session-rotation.test.ts",
 					"tests/verification/adversarial-security.test.ts",
 					"tests/verification/incident-regressions.test.ts"
 				],
