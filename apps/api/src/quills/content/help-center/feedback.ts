@@ -4,7 +4,7 @@ import {
   windowDays,
   windowStart,
 } from "./performance-window";
-import { notTestPrincipal } from "../../../database/quills/test-data";
+import { notTest } from "../../feedback/visibility";
 import {
   and,
   asc,
@@ -190,7 +190,7 @@ const listReasons = defineQuillsRoute({
             ? gte(helpCenterArticleFeedback.createdAt, windowStart(query.days))
             : undefined,
           query.days
-            ? notTestPrincipal(helpCenterArticleFeedback.principalId)
+            ? notTest(helpCenterArticleFeedback.principalId)
             : undefined,
         ),
       )

@@ -6,7 +6,7 @@ import {
   helpCenterCategories as categories,
 } from "../../../database/quills/schema/kb";
 import { pageViews } from "../../../database/quills/schema/visitor-analytics";
-import { notTestPrincipal } from "../../../database/quills/test-data";
+import { notTest } from "../../feedback/visibility";
 import type { Database } from "../../framework/define-route";
 
 export function windowDays(requested: number) {
@@ -41,7 +41,7 @@ export function performanceWithin(
         gte(pageViews.occurredAt, since),
         eq(pageViews.surface, "portal"),
         sql`${pageViews.path} like '%/hc/%/articles/%'`,
-        notTestPrincipal(pageViews.principalId),
+        notTest(pageViews.principalId),
       ),
     )
     .groupBy(urlId)
@@ -99,12 +99,7 @@ function feedbackWithin(db: Database, since: Date) {
         ),
     })
     .from(feedback)
-    .where(
-      and(
-        gte(feedback.createdAt, since),
-        notTestPrincipal(feedback.principalId),
-      ),
-    )
+    .where(and(gte(feedback.createdAt, since), notTest(feedback.principalId)))
     .groupBy(feedback.articleId)
     .as("vote_totals");
 }
