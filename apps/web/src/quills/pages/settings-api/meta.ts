@@ -6,6 +6,16 @@ export const meta = {
   audience: "teammate",
   mailLinked: false,
   token: "none",
-  operations: ["getQuillsDeveloperSettings", "updateQuillsDeveloperSettings"],
+  operations: [
+    "listQuillsWebhooks",
+    "getQuillsWebhook",
+    "createQuillsWebhook",
+    "rotateQuillsWebhookSecret",
+    "updateQuillsWebhook",
+    "deleteQuillsWebhook",
+    "listQuillsBoards",
+    "getQuillsDeveloperSettings",
+    "updateQuillsDeveloperSettings",
+  ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;
