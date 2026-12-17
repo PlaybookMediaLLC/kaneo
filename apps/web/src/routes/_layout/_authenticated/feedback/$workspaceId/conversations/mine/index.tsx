@@ -1,7 +1,9 @@
+import { composeSearchFields } from "@/quills/pages/team-conversations/compose-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { TeamConversationsPage } from "@/quills/pages/team-conversations/team-conversations-page";
 const searchSchema = z.object({
+  ...composeSearchFields,
   status: z.string().max(20).optional(),
   savedView: z.string().max(200).optional(),
   channel: z.string().max(32).optional(),
