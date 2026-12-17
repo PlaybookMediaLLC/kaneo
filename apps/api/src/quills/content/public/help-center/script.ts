@@ -32,7 +32,7 @@ const script = defineQuillsRoute({
         }),
         collector: z.string().nullable().openapi({
           description:
-            "One deployment-approved HTTPS analytics origin, or null for no network.",
+            "HTTPS analytics origin for connect-src, or null to block fetches. The sandboxed frame can still navigate itself.",
           example: null,
         }),
       })

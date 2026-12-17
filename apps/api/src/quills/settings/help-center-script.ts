@@ -94,7 +94,7 @@ export async function scriptMetadata(
   return JSON.stringify(bag);
 }
 
-// Only a deployment-provided, isolated HTTPS collector may receive analytics requests.
+// Restrict connect-src to one operator-approved origin. This cannot block frame navigation.
 export function scriptCollector() {
   const value = process.env.QUILLS_HELP_CENTER_SCRIPT_COLLECTOR;
   if (!value) return null;

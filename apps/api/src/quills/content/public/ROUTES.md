@@ -121,7 +121,10 @@ Do Not Track receive no executable frame. The frame cannot access the parent DOM
 cookies or storage. Set `QUILLS_HELP_CENTER_SCRIPT_COLLECTOR` to one isolated
 HTTPS origin to permit analytics fetches. The collector must accept anonymous
 requests from an opaque origin. Without that setting the frame's CSP blocks
-network fetches. Scripts cannot load external libraries or render over the page.
+fetch and similar connections via `connect-src`. This is not a network isolation
+guarantee. A script can navigate its own frame to an external URL and include
+information in that request. It cannot navigate the parent. Only publish
+reviewed code and never include secrets or private data.
 
 ## Widget help (widget session optional, except the vote)
 

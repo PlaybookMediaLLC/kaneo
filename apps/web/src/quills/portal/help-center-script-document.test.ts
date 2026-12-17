@@ -6,7 +6,7 @@ const script = {
   collector: null,
 };
 const render = (url: string) => scriptDocument(script, new URL(url), "ws");
-it("pins one script and denies network or access to the page URL", () => {
+it("pins one script and blocks fetches without a collector", () => {
   const html = render(
     "https://docs.acme.org/portal/ws/hc/en/articles/1-billing?token=private",
   );
