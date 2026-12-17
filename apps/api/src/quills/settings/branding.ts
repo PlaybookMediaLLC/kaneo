@@ -1,3 +1,9 @@
+import {
+  scriptMetadata,
+  savedScript,
+  scriptCode,
+  verifiedHelpCenter,
+} from "./help-center-script";
 import { z } from "../../openapi";
 import { parseJson, record, settingsArea, str } from "./area";
 
@@ -134,6 +140,21 @@ export default settingsArea({
       description:
         "The portal theme: the preset, the theme mode and the light and dark token values",
     }),
+    scriptHost: z.string().nullable().openapi({
+      description:
+        "Currently verified isolated Help Center host eligible to run scripts. Null when unavailable.",
+      example: null,
+    }),
+    customJs: z.string().openapi({
+      description:
+        "Admin only. Script for a verified, isolated public Help Center domain. Empty when absent.",
+      example: "",
+    }),
+    customJsDomain: z.string().nullable().openapi({
+      description:
+        "The domain bound when the script was saved. A replaced or revoked domain does not serve it.",
+      example: null,
+    }),
     customCss: z.string().openapi({
       description:
         "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
@@ -150,9 +171,11 @@ export default settingsArea({
       example: "Acme Feedback",
     }),
   }),
-  read: (row) => {
+  read: async (row, db) => {
     const config = parseJson(row.brandingConfig);
     const mode = config.themeMode;
+    const script = savedScript(row.metadata);
+    const binding = await verifiedHelpCenter(db);
     return {
       theme: {
         preset: str(config.preset),
@@ -163,12 +186,25 @@ export default settingsArea({
         light: config.light ? readColors(config.light) : undefined,
         dark: config.dark ? readColors(config.dark) : undefined,
       },
+      scriptHost: binding?.domain ?? null,
+      customJs: script?.code ?? "",
+      customJsDomain: script?.domain ?? null,
       customCss: row.customCss ?? "",
       headerDisplayMode: row.headerDisplayMode ?? "logo_and_name",
       headerDisplayName: row.headerDisplayName,
     };
   },
   patch: z.object({
+    customJs: scriptCode.optional().openapi({
+      description:
+        "JavaScript for the verified custom Help Center only, maximum 10 KiB UTF-8. Empty clears it. Excluded from undo receipts.",
+      example: "",
+    }),
+    customJsDomain: z.string().max(200).optional().openapi({
+      description:
+        "The verified hostname shown in the editor, required with nonempty customJs to prevent cross-domain saves.",
+      example: "help.acme.org",
+    }),
     /** Replaces the whole theme. */
     theme: theme.optional().openapi({
       description:
@@ -201,7 +237,13 @@ export default settingsArea({
       }),
   }),
   receipt: brandingReceipt,
-  apply: (_row, patch) => ({
+  apply: async (row, patch, db) => ({
+    metadata: await scriptMetadata(
+      db,
+      row.metadata,
+      patch.customJs,
+      patch.customJsDomain,
+    ),
     brandingConfig: patch.theme && JSON.stringify(patch.theme),
     customCss: patch.customCss,
     headerDisplayMode: patch.headerDisplayMode,

@@ -1,0 +1,11 @@
+{
+	"title": "Help Center JavaScript",
+	"warning": "Only anonymous visitors on {{domain}} can run this public code. It runs in an isolated frame without page, cookie or account access. Fetch requests are restricted to the configured analytics collector. The frame can still send data by navigating to another site. Only use reviewed code. Never enter secrets.",
+	"changed": "Saved for {{domain}}. The script is inactive after a domain change. Review the code before saving it for another domain.",
+	"disabled": "Verify a dedicated Help Center domain to enable JavaScript. It must be separate from the app and API sites.",
+	"preview": "Preview Help Center without scripts",
+	"save": "Save script",
+	"reset": "Clear editor",
+	"clear": "Remove saved script",
+	"limit": "Use at most 10 KB of UTF-8 JavaScript without null characters."
+}

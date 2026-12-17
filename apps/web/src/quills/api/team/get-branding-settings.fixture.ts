@@ -5,6 +5,9 @@ export const getBrandingSettingsFixture = {
       ...{
         theme: {},
         customCss: "value",
+        customJs: "",
+        scriptHost: null,
+        customJsDomain: null,
         headerDisplayMode: "value",
         headerDisplayName: null,
       },

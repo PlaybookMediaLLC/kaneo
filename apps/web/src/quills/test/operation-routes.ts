@@ -1856,6 +1856,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/{workspace}/hc/collections/{idSlug}",
   },
   {
+    operationId: "getQuillsPublicHelpCenterScript",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/hc/script",
+  },
+  {
     operationId: "getQuillsPublicHelpCenterSitemap",
     method: "GET",
     path: "/api/quills-public/{workspace}/hc/sitemap.xml",
