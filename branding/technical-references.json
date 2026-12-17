@@ -8534,5 +8534,20 @@
 		"value": "kaneo login",
 		"term": "kaneo",
 		"reason": "Matches the existing kaneo CLI binary command in error hints so dev invocations can rewrite it."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-timestamp",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for timestamp validation."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-signature",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for HMAC verification."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-delivery",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for retry deduplication."
 	}
 ]

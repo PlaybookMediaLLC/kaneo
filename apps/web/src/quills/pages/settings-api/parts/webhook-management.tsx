@@ -19,9 +19,8 @@ import { WebhookRow } from "./webhook-row";
 import { useWebhookManagement } from "../use-webhook-management";
 
 const verify = `import { createHmac, timingSafeEqual } from "node:crypto";
-function verify(headers, rawBody, secret) {
-  const ts = headers.get("x-kaneo-timestamp");
-  const signature = headers.get("x-kaneo-signature") ?? "";
+function verify(ts, signature, rawBody, secret) {
+  if (typeof ts !== "string" || typeof signature !== "string") return false;
   if (!/^\\d{10}$/.test(ts) ||
       Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
   const digest = createHmac("sha256", secret)
@@ -70,7 +69,13 @@ export function WebhookManagement({ workspaceId }: WebhookManagementProps) {
           <summary className="cursor-pointer text-sm">
             {t("hooks.signature")}
           </summary>
-          <p className="py-2 text-sm">{t("hooks.verify")}</p>
+          <p className="py-2 text-sm">
+            {t("hooks.verify", {
+              timestampHeader: "x-kaneo-timestamp",
+              signatureHeader: "x-kaneo-signature",
+              deliveryHeader: "x-kaneo-delivery",
+            })}
+          </p>
           <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
             {verify}
           </pre>

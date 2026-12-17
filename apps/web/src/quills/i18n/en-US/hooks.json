@@ -12,7 +12,7 @@
 	"rotateWarning": "The current secret stops working immediately. Update the receiver with the new secret.",
 	"deleteWarning": "Deliveries will stop. Deleting a webhook is permanent.",
 	"signature": "How to verify a delivery",
-	"verify": "Use the exact request bytes. The x-kaneo-signature header is sha256= followed by a hex HMAC of the timestamp, a dot and the request body. Reject stale timestamps and deduplicate x-kaneo-delivery before processing.",
+	"verify": "Pass the {{timestampHeader}} and {{signatureHeader}} headers to verify, followed by the exact request bytes and your secret. The signature uses sha256= followed by the hex HMAC of the timestamp, a dot and the body. Reject stale timestamps and deduplicate {{deliveryHeader}} before processing.",
 	"secret": "Signing secret",
 	"once": "Copy this secret now. You will only see it once.",
 	"done": "Done",
