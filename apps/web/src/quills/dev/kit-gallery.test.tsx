@@ -24,3 +24,16 @@ describe("KitGallery", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+it("previews the picked snooze time without a conversation or API call", async () => {
+  const view = renderComponent(<KitGallery />);
+  expect(view.getByText("Snoozed until they reply")).toBeVisible();
+  press("Snooze");
+  fireEvent.click(
+    await view.findByRole("button", { name: /Tomorrow morning/ }),
+  );
+  expect(view.getByText(/Snoozed until/).closest("time")).toHaveAttribute(
+    "datetime",
+  );
+  expect(view.queryByRole("dialog")).toBeNull();
+});

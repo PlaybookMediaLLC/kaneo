@@ -7,7 +7,7 @@ import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { AssigneePicker } from "../assignee-picker";
 import { ConversationMenu } from "./conversation-menu";
 import { MailboxThreadActions } from "./mailbox-thread-actions";
