@@ -6,6 +6,9 @@ export const meta = {
   audience: "portal",
   mailLinked: true,
   token: "none",
-  operations: ["getQuillsPublicHelpCenterCategory"],
+  operations: [
+    "getQuillsPublicHelpCenterScript",
+    "getQuillsPublicHelpCenterCategory",
+  ],
   states: ["loading", "failed", "ready"],
 } satisfies PageMeta;

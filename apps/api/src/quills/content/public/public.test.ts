@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { PrincipalId, SegmentId } from "@kaneo/ids";
 import * as kaneo from "../../../database/schema";
+import { customDomains } from "../../../database/quills/schema/custom-domains";
 import { settings } from "../../../database/quills/schema/auth";
 import {
   helpCenterArticleFeedback,
@@ -106,6 +107,112 @@ describe.skipIf(!url)(
       await startContract(pool, url!);
     }, 120000);
     afterAll(() => stopContract());
+
+    it("binds public scripts to one isolated verification, keeps scripts out of receipts and clears them after revocation", async () => {
+      const env = contractEnv();
+      const domain = "guide.acme.org";
+      vi.stubEnv("KANEO_CLIENT_URL", "https://app.kaneo.com");
+      vi.stubEnv("KANEO_API_URL", "https://api.kaneo.com");
+      await openPublic(env);
+      const write = (
+        customJs: string | undefined,
+        customJsDomain = domain,
+        user = env.owner,
+      ) =>
+        app.request(`/quills/${env.a}/settings/branding`, {
+          method: "PUT",
+          headers: { "content-type": "application/json", "x-test-user": user },
+          body: JSON.stringify({ customJs, customJsDomain }),
+        });
+      const read = (
+        host = domain,
+        headers: Record<string, string> = {},
+        workspace = env.a,
+      ) =>
+        app.request(`/quills-public/${workspace}/hc/script`, {
+          headers: { host, ...headers },
+        });
+      const code = 'document.title="script"';
+      try {
+        expect((await write(undefined)).status).toBe(400);
+        expect((await write(code)).status).toBe(409);
+        expect([403, 404]).toContain(
+          (await write(code, domain, env.outsider)).status,
+        );
+        await env.scoped(env.a, (db) =>
+          db.insert(customDomains).values({
+            workspaceId: env.a,
+            kind: "help_center",
+            domain,
+            verifiedAt: new Date(),
+            verificationValue: "claim-a",
+          }),
+        );
+        expect((await write(code, "other.acme.org")).status).toBe(409);
+        expect((await write("é".repeat(5121))).status).toBe(400);
+        expect((await write("é".repeat(5120))).status).toBe(200);
+        const response = await write(code);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          customJs: code,
+          customJsDomain: domain,
+          receiptId: null,
+        });
+        expect(
+          await (
+            await read("api.kaneo.com", { origin: "https://" + domain })
+          ).json(),
+        ).toMatchObject({ script: { code, domain } });
+        expect(
+          await (
+            await read(domain, { origin: "https://app.kaneo.com" })
+          ).json(),
+        ).toEqual({ script: null });
+        expect(await (await read(domain, { origin: "null" })).json()).toEqual({
+          script: null,
+        });
+        const active = await read();
+        expect(active.headers.get("cache-control")).toContain("no-store");
+        expect(await active.json()).toMatchObject({ script: { code, domain } });
+        expect(await (await read("shared.acme.org")).json()).toEqual({
+          script: null,
+        });
+        expect(await (await read(domain, {}, env.b)).json()).toEqual({
+          script: null,
+        });
+        expect(
+          await (await read(domain, { cookie: "private=true" })).json(),
+        ).toEqual({ script: null });
+        expect(await (await read(domain, { "sec-gpc": "1" })).json()).toEqual({
+          script: null,
+        });
+        expect(
+          await (
+            await read(domain, { authorization: "Bearer invalid" })
+          ).json(),
+        ).toEqual({ script: null });
+        vi.stubEnv("KANEO_CLIENT_URL", "https://app.acme.org");
+        expect(await (await read()).json()).toEqual({ script: null });
+        expect((await write(code)).status).toBe(409);
+        vi.stubEnv("KANEO_CLIENT_URL", "https://app.kaneo.com");
+        await env.scoped(env.a, (db) =>
+          db.update(customDomains).set({ verifiedAt: null }),
+        );
+        expect(await (await read()).json()).toEqual({ script: null });
+        await env.scoped(env.a, (db) =>
+          db
+            .update(customDomains)
+            .set({ verifiedAt: new Date(Date.now() + 1_000) }),
+        );
+        expect(await (await read()).json()).toEqual({ script: null });
+        expect((await write(code)).status).toBe(200);
+        await env.scoped(env.a, (db) => db.delete(customDomains));
+        expect((await write("")).status).toBe(200);
+        expect(await (await read()).json()).toEqual({ script: null });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
 
     it("allows anonymous widget help but refuses foreign or expired sessions before a help search", async () => {
       const env = contractEnv();

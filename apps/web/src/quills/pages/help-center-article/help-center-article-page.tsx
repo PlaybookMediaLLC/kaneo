@@ -1,3 +1,6 @@
+import { useGetPublicHelpCenterScript } from "../../hooks/help-center/use-get-public-help-center-script";
+import { scriptRequest } from "../../portal/help-center-script-document";
+import { HelpCenterScript } from "../../portal/help-center-script";
 import { useTranslation } from "react-i18next";
 import { portalHref } from "../../core/portal-href";
 import { useGetPublicHelpCenterArticle } from "../../hooks/help-center/use-get-public-help-center-article";
@@ -53,6 +56,10 @@ export function HelpCenterArticlePage(props: HelpCenterArticlePageProps) {
       },
       query: { locale },
     },
+    viewer,
+  );
+  const script = useGetPublicHelpCenterScript(
+    scriptRequest(workspace, viewer, article.isSuccess),
     viewer,
   );
   const gated = (meta.audience as string) !== "public";
@@ -121,6 +128,12 @@ export function HelpCenterArticlePage(props: HelpCenterArticlePageProps) {
               void article.refetch();
             }}
           >
+            {data && (
+              <HelpCenterScript
+                result={script}
+                workspaceId={props.workspaceId}
+              />
+            )}
             {data ? (
               <article>
                 <p className="-mt-4 mb-8 flex items-center gap-2.5 text-sm">

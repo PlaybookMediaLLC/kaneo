@@ -361,6 +361,8 @@ export type RequestChallengeHeaders = Readonly<{
  * or cookies. Teammate handlers do not get it.
  */
 export type RequestMeta = Readonly<{
+  /** A request host is a rendering constraint only. Never use it to choose a workspace. */
+  anonymousHost?: string | null;
   /** The client IP through the trusted-proxy rules, or null. */
   ip: string | null;
   userAgent: string | null;
@@ -380,6 +382,20 @@ const COUNTRY_HEADERS = [
   "x-country-code",
 ];
 
+function anonymousHost(headers: Headers) {
+  if (
+    headers.has("cookie") ||
+    headers.has("authorization") ||
+    headers.has("x-api-key")
+  )
+    return null;
+  // Split-host deployments send Origin, same-origin GETs usually only send Host.
+  const origin = headers.get("origin");
+  return origin === null
+    ? (headers.get("host")?.toLowerCase() ?? null)
+    : (/^https:\/\/([a-z0-9.-]+)$/.exec(origin)?.[1] ?? null);
+}
+
 export function requestMeta(headers: Headers): RequestMeta {
   const country = COUNTRY_HEADERS.map((name) =>
     headers.get(name)?.trim().toUpperCase(),
@@ -390,6 +406,7 @@ export function requestMeta(headers: Headers): RequestMeta {
   const token = headers.get("x-quills-challenge-token")?.trim();
   const nonce = headers.get("x-quills-challenge-nonce")?.trim();
   return Object.freeze({
+    anonymousHost: anonymousHost(headers),
     ip: readClientIp(headers) ?? null,
     userAgent: headers.get("user-agent")?.slice(0, 512) || null,
     country: country ?? null,

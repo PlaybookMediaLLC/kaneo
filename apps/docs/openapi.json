@@ -36317,6 +36317,91 @@
         }
       }
     },
+    "/quills-public/{workspace}/hc/script": {
+      "get": {
+        "operationId": "getQuillsPublicHelpCenterScript",
+        "tags": [
+          "Customer portal (public)"
+        ],
+        "summary": "Read the verified Help Center host's sandboxed script",
+        "description": "Returns a public script only on its matching verified Help Center domain, over an anonymous request without credentials or tracking opt-outs, while the portal and Help Center are publicly readable. The script is bound to the verification under which it was saved. Never run this as application code.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workspace's ID or its slug.",
+              "example": "acme"
+            },
+            "required": true,
+            "description": "The workspace's ID or its slug.",
+            "name": "workspace",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restricted Help Center script or null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "script": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "domain": {
+                          "type": "string",
+                          "description": "The only authorized HTTPS hostname for this script.",
+                          "example": "help.acme.org"
+                        },
+                        "code": {
+                          "type": "string",
+                          "description": "UTF-8 JavaScript to run only inside the restricted, opaque sandbox.",
+                          "example": "document.title='Ready'"
+                        },
+                        "collector": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "One deployment-approved HTTPS analytics origin, or null for no network.",
+                          "example": null
+                        }
+                      },
+                      "required": [
+                        "domain",
+                        "code",
+                        "collector"
+                      ],
+                      "description": "Empty when this request cannot run the script."
+                    }
+                  },
+                  "required": [
+                    "script"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The Help Center is unavailable to an anonymous visitor; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quills-public/{workspace}/hc/search": {
       "post": {
         "operationId": "searchQuillsPublicHelpCenter",
@@ -89341,6 +89426,27 @@
                       },
                       "description": "The portal theme: the preset, the theme mode and the light and dark token values"
                     },
+                    "scriptHost": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Currently verified isolated Help Center host eligible to run scripts. Null when unavailable.",
+                      "example": null
+                    },
+                    "customJs": {
+                      "type": "string",
+                      "description": "Admin only. Script for a verified, isolated public Help Center domain. Empty when absent.",
+                      "example": ""
+                    },
+                    "customJsDomain": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The domain bound when the script was saved. A replaced or revoked domain does not serve it.",
+                      "example": null
+                    },
                     "customCss": {
                       "type": "string",
                       "description": "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
@@ -89362,6 +89468,9 @@
                   },
                   "required": [
                     "theme",
+                    "scriptHost",
+                    "customJs",
+                    "customJsDomain",
                     "customCss",
                     "headerDisplayMode",
                     "headerDisplayName"
@@ -89423,6 +89532,18 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "customJs": {
+                    "type": "string",
+                    "maxLength": 10240,
+                    "description": "JavaScript for the verified custom Help Center only, maximum 10 KiB UTF-8. Empty clears it. Excluded from undo receipts.",
+                    "example": ""
+                  },
+                  "customJsDomain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The verified hostname shown in the editor, required with nonempty customJs to prevent cross-domain saves.",
+                    "example": "help.acme.org"
+                  },
                   "theme": {
                     "type": "object",
                     "properties": {
@@ -90584,6 +90705,27 @@
                       },
                       "description": "The portal theme: the preset, the theme mode and the light and dark token values"
                     },
+                    "scriptHost": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Currently verified isolated Help Center host eligible to run scripts. Null when unavailable.",
+                      "example": null
+                    },
+                    "customJs": {
+                      "type": "string",
+                      "description": "Admin only. Script for a verified, isolated public Help Center domain. Empty when absent.",
+                      "example": ""
+                    },
+                    "customJsDomain": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The domain bound when the script was saved. A replaced or revoked domain does not serve it.",
+                      "example": null
+                    },
                     "customCss": {
                       "type": "string",
                       "description": "Custom CSS for the portal, applied after the theme styles. Empty when none is set.",
@@ -90613,6 +90755,9 @@
                   },
                   "required": [
                     "theme",
+                    "scriptHost",
+                    "customJs",
+                    "customJsDomain",
                     "customCss",
                     "headerDisplayMode",
                     "headerDisplayName",
@@ -90634,6 +90779,16 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Help Center script binding changed or the settings cannot safely be updated",
             "content": {
               "application/json": {
                 "schema": {

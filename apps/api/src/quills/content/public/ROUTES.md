@@ -11,7 +11,8 @@ and the gates below authorize. The source rows are in `docs/quills-port/ledger/p
 
 ```
 Tables and owning schema:      quills: settings (portal_config, feature_flags,
-                               help_center_config, widget_config, metadata.statusSettings;
+                               help_center_config, widget_config, metadata.statusSettings,
+                               metadata.helpCenterScript), custom_domains (verified hosts
                                read only), kb_categories, kb_articles,
                                kb_article_translations, kb_category_translations,
                                hc_redirect_rules (read), kb_article_feedback,
@@ -86,6 +87,7 @@ Completion checks:             tenant/object access, mutation, read/search (evid
 | `searchQuillsPublicHelpCenter` | `POST /hc/search` (60 per minute per client) | portal | read | `kb_*`, `kb_search_queries` | none (analytics row) | contract, feature |
 | `recordQuillsPublicArticleFeedback` | `POST /hc/articles/{articleId}/feedback` (30 per 10 min) | portal | create | `kb_article_feedback`, `kb_articles` | `help_center.article_feedback_recorded` | contract, rollback, feature |
 | `submitQuillsPublicArticleFeedbackReason` | `POST /hc/feedback/{feedbackId}/reason` (10 per 10 min) | portal | create | `kb_article_feedback` | `help_center.article_feedback_reason_added` | contract, rollback, feature |
+| `getQuillsPublicHelpCenterScript` | `GET /hc/script` | public, anonymous only | read | `settings`, `custom_domains` | - | contract, feature |
 | `getQuillsPublicHelpCenterSitemap` | `GET /hc/sitemap.xml` (sitemap XML with hreflang alternates, ≤ 50,000 URLs) | portal (anonymous view) | read | `settings`, `kb_*` | - | contract, feature |
 
 Merged: `listPublicCategoriesFn`, `listPopularPublicArticlesFn` and the config into `GET /hc`;
@@ -96,6 +98,30 @@ its sibling list); `listPublicArticlesForCategoryFn`; `listPublicCategoryEditors
 `submitArticleFeedbackReasonFn`; `routes/hc/sitemap[.]xml.ts`. Localized routes (`/hc/{locale}/...`)
 are the `locale` query on each read; the canonical paths in responses keep the source URL form
 `/hc/{locale}/articles/{urlId}-{slug}` and `/hc/{locale}/collections/{urlId}-{slug}`.
+
+### Custom Help Center scripts
+
+Publish the web app's `/portal/{workspaceId}/hc` path and its descendants on the
+verified HTTPS Help Center hostname. Forward the original Host header when
+proxying same-origin API requests. For a separate API, configure its normal
+cross-origin policy for that exact HTTPS origin. Set `KANEO_CLIENT_URL` and,
+for a separate API, `KANEO_API_URL`. For isolation the final two hostname
+labels must differ from both configured sites.
+
+In Branding, save plain JavaScript without script tags. A save binds it to the
+current verified claim. A replacement or fresh DNS verification requires
+reviewing and saving again. Clearing the script or revoking the domain
+immediately stops new responses. An open foreground page checks every ten seconds.
+Script changes are excluded from undo receipts.
+
+An anonymous reader must use a browser with credentialless iframe support.
+The sandbox exposes the public path through `document.body.dataset.page`.
+Preview links, embedded pages, logged-in readers and browsers sending GPC or
+Do Not Track receive no executable frame. The frame cannot access the parent DOM,
+cookies or storage. Set `QUILLS_HELP_CENTER_SCRIPT_COLLECTOR` to one isolated
+HTTPS origin to permit analytics fetches. The collector must accept anonymous
+requests from an opaque origin. Without that setting the frame's CSP blocks
+network fetches. Scripts cannot load external libraries or render over the page.
 
 ## Widget help (widget session optional, except the vote)
 

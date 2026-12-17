@@ -7,6 +7,7 @@ export const meta = {
   mailLinked: true,
   token: "none",
   operations: [
+    "getQuillsPublicHelpCenterScript",
     "getQuillsPublicHelpCenterArticle",
     "recordQuillsPublicArticleFeedback",
   ],

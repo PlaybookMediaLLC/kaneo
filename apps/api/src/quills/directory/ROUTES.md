@@ -149,7 +149,7 @@ Merged: 11. `listQuillsPrincipals` (v1), `listQuillsAssignableTeammates`; `getQu
 |---|---|---|---|---|
 | `listQuillsSettings` | `GET /settings` (name, slug, modules; no secrets) | read | `settings` | - |
 | `getQuillsPortalSettings`, `updateQuillsPortalSettings` | `GET`, `PUT /settings/portal` | manage_settings | `portal_config` | `settings.portal_updated` |
-| `getQuillsBrandingSettings`, `updateQuillsBrandingSettings` | `GET`, `PUT /settings/branding` (theme, custom CSS ≤ 50 KB, header mode and name) | manage_settings | `branding_config`, `custom_css`, `header_display_*` | `settings.branding_updated` |
+| `getQuillsBrandingSettings`, `updateQuillsBrandingSettings` | `GET`, `PUT /settings/branding` (theme, custom CSS ≤ 50 KB, header mode and name, isolated Help Center script ≤ 10 KiB) | manage_settings | `branding_config`, `custom_css`, `header_display_*`, `metadata.helpCenterScript` | `settings.branding_updated` |
 | `getQuillsWidgetSettings`, `updateQuillsWidgetSettings` | `GET`, `PUT /settings/widget` | manage_settings | `widget_config` | `settings.widget_updated` |
 | `getQuillsWidgetSecret` | `GET /settings/widget/secret` | manage_settings | `widget_secret` | - |
 | `rotateQuillsWidgetSecret` | `POST /settings/widget/secret` | manage_settings | `widget_secret` | `settings.widget_secret_rotated` |
