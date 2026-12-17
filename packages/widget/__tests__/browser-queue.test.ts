@@ -369,6 +369,7 @@ describe("browser-queue", () => {
         isOpen: () => true,
         getUser: () => ({ id: "u1", name: "Ada", email: "a@x.test" }),
         isIdentified: () => true,
+        getState: () => ({ open: true, identified: true }),
       }),
     }));
     await import("../src/browser-queue");
@@ -376,6 +377,7 @@ describe("browser-queue", () => {
       ...args: unknown[]
     ) => unknown) & {
       isOpen: () => boolean;
+      getState: () => unknown;
     };
     expect(quills("isOpen")).toBe(true);
     expect(quills("isIdentified")).toBe(true);
@@ -385,6 +387,10 @@ describe("browser-queue", () => {
       email: "a@x.test",
     });
     expect(quills.isOpen()).toBe(true);
+    expect(quills.getState()).toEqual({ open: true, identified: true });
+    expect(quills("getState")).toEqual(quills.getState());
+    expect(quills("constructor")).toBeUndefined();
+    expect(quills).not.toHaveProperty("dispatch");
   });
 
   it("reads data-instance-url and data-workspace from a script tag even when currentScript is null", async () => {

@@ -73,8 +73,10 @@ type Command =
   | "setTheme"
   | "setLocale";
 
+// Only the browser queue already requires both globals at module load.
 const hasDom = () =>
-  typeof window !== "undefined" && typeof document !== "undefined";
+  process.env.QUILLS_BROWSER_IIFE === "true" ||
+  (typeof window !== "undefined" && typeof document !== "undefined");
 
 export interface SDK {
   dispatch(command: Command, arg1?: unknown, arg2?: unknown): unknown;
@@ -793,7 +795,6 @@ export function createSDK(): SDK {
 
   function dispatch(cmd: Command, a?: unknown, b?: unknown): unknown {
     if (
-      process.env.QUILLS_BROWSER_IIFE !== "true" &&
       !hasDom() &&
       cmd !== "on" &&
       cmd !== "off" &&
