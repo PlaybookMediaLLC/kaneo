@@ -14,6 +14,7 @@ import {
 import { channelBadgeLabel } from "./channel-options";
 import {
   conversationHref,
+  conversationLabel,
   peopleById,
   rowData,
   type Conversation,
@@ -53,12 +54,7 @@ export function ConversationRows(props: ConversationRowsProps) {
             <li key={item.id}>
               <SelectRow
                 id={item.id}
-                name={
-                  item.subject ||
-                  item.visitorName ||
-                  item.visitorEmail ||
-                  labels.unknown
-                }
+                name={conversationLabel(item, labels.unknown)}
               >
                 <ConversationRow
                   href={conversationHref(
@@ -68,6 +64,11 @@ export function ConversationRows(props: ConversationRowsProps) {
                   )}
                   onOpen={() => props.onOpen(item.id)}
                   selected={item.id === props.activeId}
+                  assistantLabel={
+                    item.assistantStatus
+                      ? t("team-conversations.agent.badge")
+                      : undefined
+                  }
                   isPrivate={item.visibility === "private"}
                   starred={item.isStarred}
                   snoozedUntil={
@@ -77,7 +78,8 @@ export function ConversationRows(props: ConversationRowsProps) {
                   {...rowData(item, people, labels)}
                 />
               </SelectRow>
-              {props.context.status === "spam" &&
+              {!props.context.savedView &&
+                props.context.status === "spam" &&
                 item.visitorEmail?.includes("@") && (
                   <SpamDomainAction domain={item.visitorEmail.split("@")[1]!} />
                 )}

@@ -33,11 +33,20 @@ import {
   toItems,
   unreadByTeam,
 } from "./conversation-model";
+import { inAssistantBucket } from "./assistant-buckets";
 import { conversationVisibilitySql } from "./visibility";
 
 // The teammate inbox list: filters, five sorts and a keyset cursor re-read from the database.
 
 export const listFilters = z.object({
+  assistant: z
+    .enum(["all", "pending", "escalated", "resolved"])
+    .optional()
+    .openapi({
+      description:
+        "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+      example: "pending",
+    }),
   status: z.enum(statuses).optional().openapi({
     description:
       "Only conversations with this status. `open`: active; `snoozed`: set aside until a wake time or the customer's reply; `closed`: ended. Omit for every status.",
@@ -228,6 +237,7 @@ function listScope(actor: QuillsActor, filters: Filters) {
 }
 function itemFilters(db: Database, filters: Filters) {
   return and(
+    filters.assistant ? inAssistantBucket(db, filters.assistant) : undefined,
     filters.teamId
       ? eq(conversations.assignedTeamId, filters.teamId)
       : undefined,

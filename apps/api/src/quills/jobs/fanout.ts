@@ -680,7 +680,14 @@ export async function fanOut(workspaceId: string, eventId: string) {
       }
       return undefined;
     }
-    const queue = eventQueues[event.type];
+    // Widget writes request a turn transactionally. The ordinary events still feed workflows and delivery.
+    const customerEvent =
+      event.type === "conversation.created" || event.type === "message.created";
+    const source = payloadOf(event).source;
+    const queue =
+      customerEvent && (source === "widget" || source === "assistant")
+        ? undefined
+        : eventQueues[event.type];
     if (queue) await enqueueQuillsJob(db, queue, { eventId }, eventId, 3);
     // A reply on a GitHub conversation, or its retry, becomes an issue comment.
     if (await githubCommentDue(db, event))

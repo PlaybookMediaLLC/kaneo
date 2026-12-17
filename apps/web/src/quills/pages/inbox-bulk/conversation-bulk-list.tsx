@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  Conversation,
-  ListContext,
+import {
+  conversationLabel,
+  type Conversation,
+  type ListContext,
 } from "../team-conversations/conversation-list";
 import { BulkList } from "./bulk-list";
 export function ConversationBulkList({
@@ -19,18 +20,18 @@ export function ConversationBulkList({
   const { t } = useTranslation("quills");
   const rows = items.map((item) => ({
     id: item.id,
-    label:
-      item.subject ||
-      item.visitorName ||
-      item.visitorEmail ||
-      t("team-conversations.unknown"),
+    label: conversationLabel(item, t("team-conversations.unknown")),
   }));
   return (
     <BulkList
       rows={rows}
       scope={JSON.stringify(context)}
       active={active}
-      kind={context.status === "spam" ? "spam" : "conversations"}
+      kind={
+        !context.savedView && context.status === "spam"
+          ? "spam"
+          : "conversations"
+      }
     >
       {children}
     </BulkList>

@@ -36,7 +36,20 @@
 			"balanced": "Balanced",
 			"formal": "Formal",
 			"friendly": "Friendly"
-		}
+		},
+		"widgetChannel": "Widget conversations",
+		"widgetChannelText": "Allow the agent to answer visitors in the messenger.",
+		"routing": "Schedule and handoff",
+		"schedule": "When to answer",
+		"always": "Always",
+		"outside": "Outside office hours",
+		"outsideHelp": "Set office hours first. Without a schedule the team is considered available all day.",
+		"limit": "Maximum answers per conversation",
+		"limitHelp": "Choose 1 to 50. The next question goes to your team.",
+		"team": "Handoff team",
+		"automatic": "Use the routed or default team",
+		"saveRouting": "Save schedule and handoff",
+		"missingTeam": "Team unavailable"
 	},
 	"email": {
 		"actions": "Actions for {{name}}",

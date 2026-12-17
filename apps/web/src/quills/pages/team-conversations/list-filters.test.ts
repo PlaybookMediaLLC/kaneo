@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SavedView } from "./conversation-list";
+import { listQuery, readContext, type SavedView } from "./conversation-list";
 import {
   chooseFilter,
   filterValue,
@@ -20,6 +20,21 @@ const view: SavedView = {
 const label = (key: string) => key;
 
 describe("list filters", () => {
+  it.each([
+    ["ai", "all"],
+    ["ai-pending", "pending"],
+    ["ai-resolved", "resolved"],
+    ["ai-escalated", "escalated"],
+  ])(
+    "applies the %s delegate filter without a conversation status",
+    (id, bucket) => {
+      const context = chooseFilter({ view: "open", status: "open" }, id)!;
+      expect(filterValue(context)).toBe(id);
+      expect(listQuery(context)).toMatchObject({ assistant: bucket });
+      expect(listQuery(context).status).toBeUndefined();
+      expect(viewRules(context)).toBeNull();
+    },
+  );
   it("checks the filter or the saved view of a list", () => {
     expect(filterValue({ view: "open", status: "open" })).toBe("open");
     expect(filterValue({ view: "all", status: "closed" })).toBe("resolved");
@@ -49,6 +64,28 @@ describe("list filters", () => {
     });
     expect(chooseFilter(context, "unknown")).toBeNull();
   });
+
+  it.each(["ai", "ai-pending", "spam"] as const)(
+    "clears %s when opening a saved view from All or its address",
+    (status) => {
+      const context = {
+        view: "all",
+        status,
+        search: "refund",
+        channel: "email",
+      } as const;
+      const saved = { ...context, status: "any", savedView: view.id };
+      expect(chooseFilter(context, savedValue(view.id))).toEqual(saved);
+      expect(
+        readContext({
+          status,
+          savedView: view.id,
+          q: "refund",
+          channel: "email",
+        }),
+      ).toEqual(saved);
+    },
+  );
 
   it("titles a list by its saved view, its filter or its view", () => {
     expect(

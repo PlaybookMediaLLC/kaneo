@@ -38268,7 +38268,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -38542,7 +38543,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -39506,6 +39508,16 @@
                             "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                             "example": "open"
                           },
+                          "assistantPending": {
+                            "type": "boolean",
+                            "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                            "example": false
+                          },
+                          "handedOff": {
+                            "type": "boolean",
+                            "description": "A teammate has taken over this conversation.",
+                            "example": false
+                          },
                           "customerStatus": {
                             "type": "string",
                             "enum": [
@@ -39874,6 +39886,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -39958,6 +39988,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -39980,6 +40013,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -40287,6 +40330,16 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
+                        },
                         "customerStatus": {
                           "type": "string",
                           "enum": [
@@ -40531,6 +40584,24 @@
                             "description": "Whether the AI assistant wrote the message.",
                             "example": false
                           },
+                          "assistantHandoff": {
+                            "type": "boolean",
+                            "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                            "example": false
+                          },
+                          "assistantRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                            "example": 5
+                          },
+                          "assistantResolved": {
+                            "type": "boolean",
+                            "description": "Whether the visitor marked this answer helpful.",
+                            "example": false
+                          },
                           "feedbackCard": {
                             "type": [
                               "object",
@@ -40615,6 +40686,9 @@
                           "createdAt",
                           "editedAt",
                           "fromAssistant",
+                          "assistantHandoff",
+                          "assistantRating",
+                          "assistantResolved",
                           "feedbackCard",
                           "citations"
                         ],
@@ -40900,6 +40974,24 @@
                             "description": "Whether the AI assistant wrote the message.",
                             "example": false
                           },
+                          "assistantHandoff": {
+                            "type": "boolean",
+                            "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                            "example": false
+                          },
+                          "assistantRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                            "example": 5
+                          },
+                          "assistantResolved": {
+                            "type": "boolean",
+                            "description": "Whether the visitor marked this answer helpful.",
+                            "example": false
+                          },
                           "feedbackCard": {
                             "type": [
                               "object",
@@ -40984,6 +41076,9 @@
                           "createdAt",
                           "editedAt",
                           "fromAssistant",
+                          "assistantHandoff",
+                          "assistantRating",
+                          "assistantResolved",
                           "feedbackCard",
                           "citations"
                         ],
@@ -41266,6 +41361,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -41350,6 +41463,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -41372,6 +41488,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -41731,6 +41857,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -42452,6 +42588,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -42536,6 +42690,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -42609,7 +42766,7 @@
           "Customer portal (public)"
         ],
         "summary": "Confirm whether the assistant resolved a conversation of the signed-in customer",
-        "description": "Records whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. `resolved: true` marks it `resolved_confirmed`. `resolved: false` marks it `handed_off`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an `assistant.resolution_feedback_recorded` event. Limited to 30 attempts per 10 minutes per client IP address, failed ones included (429). Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked. Writes from a blocked IP address also get 403. Creates the caller's customer profile on first use.",
+        "description": "Rate the latest AI answer with a message ID and rating, or record whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. `resolved: true` marks it `resolved_confirmed`. `resolved: false` marks it `handed_off`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an `assistant.resolution_feedback_recorded` event. Limited to 30 attempts per 10 minutes per client IP address, failed ones included (429). Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked. Writes from a blocked IP address also get 403. Creates the caller's customer profile on first use.",
         "security": [],
         "parameters": [
           {
@@ -42643,15 +42800,35 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "description": "Target the latest answer. Required for ratings.",
+                    "example": "conversation_msg_01m8rxv9wze05sk3mrfwrkfn67"
+                  },
+                  "rating": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          5
+                        ]
+                      }
+                    ],
+                    "description": "Thumbs down (1) or thumbs up (5). Leaves resolution unchanged when sent alone.",
+                    "example": 5
+                  },
                   "resolved": {
                     "type": "boolean",
                     "description": "Whether the assistant's answer solved the caller's problem. False asks for a teammate.",
                     "example": true
                   }
-                },
-                "required": [
-                  "resolved"
-                ]
+                }
               }
             }
           }
@@ -42678,7 +42855,7 @@
                         "resolved_assumed",
                         "abandoned"
                       ],
-                      "description": "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. Other values (`active`, `resolved_assumed`, `abandoned`) aren't returned by this route.",
+                      "description": "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. A rating alone preserves the current status.",
                       "example": "resolved_confirmed"
                     }
                   },
@@ -42720,6 +42897,16 @@
               }
             }
           },
+          "409": {
+            "description": "The conversation is no longer waiting for feedback on this answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many attempts",
             "content": {
@@ -42740,7 +42927,7 @@
           "Customer portal (public)"
         ],
         "summary": "Hand off a conversation to a human teammate",
-        "description": "Hands one of the caller's conversations from the AI assistant to the team, for a customer who asks for a person. Makes no AI model call. Ends the assistant's active involvement so it stops replying, adds an internal handoff summary note for teammates, posts the confirmation reply \"I've connected you with our team.\", and sets the conversation open and waiting for the team. Not idempotent: each call adds a note and a reply. Records a `conversation.handed_off` event. Limited to 20 attempts per 15 minutes per client IP address and per signed-in account, failed ones included (429). Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked. Writes from a blocked IP address also get 403.",
+        "description": "Hands one of the caller's conversations from the AI assistant to the team, for a customer who asks for a person. Makes no AI model call. Ends the assistant's active involvement so it stops replying, adds an internal handoff summary note for teammates, posts the confirmation reply \"I've connected you with our team.\", and sets the conversation open and waiting for the team. Already handed-off, merged and spam conversations return 409. Records a `conversation.handed_off` event. Limited to 20 attempts per 15 minutes per client IP address and per signed-in account, failed ones included (429). Called by a customer signed in to the portal with their session (401 when signed out). 404 while the portal or its support is off; 403 when a private portal doesn't admit the caller or the customer is blocked. Writes from a blocked IP address also get 403.",
         "security": [],
         "parameters": [
           {
@@ -42927,6 +43114,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -43011,6 +43216,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -43047,6 +43255,16 @@
           },
           "404": {
             "description": "Conversation not found or not the caller's, or the portal or its support is off; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already handed off, merged or marked as spam",
             "content": {
               "application/json": {
                 "schema": {
@@ -45227,6 +45445,16 @@
                             "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                             "example": "open"
                           },
+                          "assistantPending": {
+                            "type": "boolean",
+                            "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                            "example": false
+                          },
+                          "handedOff": {
+                            "type": "boolean",
+                            "description": "A teammate has taken over this conversation.",
+                            "example": false
+                          },
                           "customerStatus": {
                             "type": "string",
                             "enum": [
@@ -45662,6 +45890,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -45746,6 +45992,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -45768,6 +46017,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -46075,6 +46334,16 @@
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
                         },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
+                        },
                         "customerStatus": {
                           "type": "string",
                           "enum": [
@@ -46319,6 +46588,24 @@
                             "description": "Whether the AI assistant wrote the message.",
                             "example": false
                           },
+                          "assistantHandoff": {
+                            "type": "boolean",
+                            "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                            "example": false
+                          },
+                          "assistantRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                            "example": 5
+                          },
+                          "assistantResolved": {
+                            "type": "boolean",
+                            "description": "Whether the visitor marked this answer helpful.",
+                            "example": false
+                          },
                           "feedbackCard": {
                             "type": [
                               "object",
@@ -46403,6 +46690,9 @@
                           "createdAt",
                           "editedAt",
                           "fromAssistant",
+                          "assistantHandoff",
+                          "assistantRating",
+                          "assistantResolved",
                           "feedbackCard",
                           "citations"
                         ],
@@ -46688,6 +46978,24 @@
                             "description": "Whether the AI assistant wrote the message.",
                             "example": false
                           },
+                          "assistantHandoff": {
+                            "type": "boolean",
+                            "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                            "example": false
+                          },
+                          "assistantRating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                            "example": 5
+                          },
+                          "assistantResolved": {
+                            "type": "boolean",
+                            "description": "Whether the visitor marked this answer helpful.",
+                            "example": false
+                          },
                           "feedbackCard": {
                             "type": [
                               "object",
@@ -46772,6 +47080,9 @@
                           "createdAt",
                           "editedAt",
                           "fromAssistant",
+                          "assistantHandoff",
+                          "assistantRating",
+                          "assistantResolved",
                           "feedbackCard",
                           "citations"
                         ],
@@ -47062,6 +47373,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -47146,6 +47475,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -47168,6 +47500,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -47527,6 +47869,16 @@
                           ],
                           "description": "Status of the conversation. `open`: active; `snoozed`: a teammate set it aside until later; `closed`: ended.",
                           "example": "open"
+                        },
+                        "assistantPending": {
+                          "type": "boolean",
+                          "description": "Whether the AI assistant has a reply queued or in progress for this conversation.",
+                          "example": false
+                        },
+                        "handedOff": {
+                          "type": "boolean",
+                          "description": "A teammate has taken over this conversation.",
+                          "example": false
                         },
                         "customerStatus": {
                           "type": "string",
@@ -48248,6 +48600,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -48332,6 +48702,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -48405,7 +48778,7 @@
           "Widget (public)"
         ],
         "summary": "Confirm whether the assistant resolved a conversation of the widget visitor",
-        "description": "Records whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. `resolved: true` marks it `resolved_confirmed`. `resolved: false` marks it `handed_off`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an `assistant.resolution_feedback_recorded` event. Limited to 30 attempts per 10 minutes per client IP address, failed ones included (429). Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow. Writes from a blocked IP address also get 403.",
+        "description": "Rate the latest AI answer with a message ID and rating, or record whether the AI assistant resolved one of the caller's conversations, on the conversation's latest assistant involvement. `resolved: true` marks it `resolved_confirmed`. `resolved: false` marks it `handed_off`, counts it as reopened after a resolution, and puts the conversation back in the team's queue as open and waiting, unless it ended as spam. Records an `assistant.resolution_feedback_recorded` event. Limited to 30 attempts per 10 minutes per client IP address, failed ones included (429). Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow. Writes from a blocked IP address also get 403.",
         "security": [],
         "parameters": [
           {
@@ -48439,15 +48812,35 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "description": "Target the latest answer. Required for ratings.",
+                    "example": "conversation_msg_01m8rxv9wze05sk3mrfwrkfn67"
+                  },
+                  "rating": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          5
+                        ]
+                      }
+                    ],
+                    "description": "Thumbs down (1) or thumbs up (5). Leaves resolution unchanged when sent alone.",
+                    "example": 5
+                  },
                   "resolved": {
                     "type": "boolean",
                     "description": "Whether the assistant's answer solved the caller's problem. False asks for a teammate.",
                     "example": true
                   }
-                },
-                "required": [
-                  "resolved"
-                ]
+                }
               }
             }
           }
@@ -48474,7 +48867,7 @@
                         "resolved_assumed",
                         "abandoned"
                       ],
-                      "description": "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. Other values (`active`, `resolved_assumed`, `abandoned`) aren't returned by this route.",
+                      "description": "Status of the involvement after the change: `resolved_confirmed` when the caller confirmed, `handed_off` when they didn't. A rating alone preserves the current status.",
                       "example": "resolved_confirmed"
                     }
                   },
@@ -48516,6 +48909,16 @@
               }
             }
           },
+          "409": {
+            "description": "The conversation is no longer waiting for feedback on this answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many attempts",
             "content": {
@@ -48536,7 +48939,7 @@
           "Widget (public)"
         ],
         "summary": "Hand off a conversation to a human teammate",
-        "description": "Hands one of the caller's conversations from the AI assistant to the team, for a customer who asks for a person. Makes no AI model call. Ends the assistant's active involvement so it stops replying, adds an internal handoff summary note for teammates, posts the confirmation reply \"I've connected you with our team.\", and sets the conversation open and waiting for the team. Not idempotent: each call adds a note and a reply. Records a `conversation.handed_off` event. Limited to 20 attempts per 15 minutes per client IP address, failed ones included (429). Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow. Writes from a blocked IP address also get 403.",
+        "description": "Hands one of the caller's conversations from the AI assistant to the team, for a customer who asks for a person. Makes no AI model call. Ends the assistant's active involvement so it stops replying, adds an internal handoff summary note for teammates, posts the confirmation reply \"I've connected you with our team.\", and sets the conversation open and waiting for the team. Already handed-off, merged and spam conversations return 409. Records a `conversation.handed_off` event. Limited to 20 attempts per 15 minutes per client IP address, failed ones included (429). Called by the embedded widget with its visitor session as a Bearer token (401 without a live session). 404 while the widget's messenger tab is off. 403 for a blocked visitor or a host origin that the widget doesn't allow. Writes from a blocked IP address also get 403.",
         "security": [],
         "parameters": [
           {
@@ -48723,6 +49126,24 @@
                           "description": "Whether the AI assistant wrote the message.",
                           "example": false
                         },
+                        "assistantHandoff": {
+                          "type": "boolean",
+                          "description": "Whether this is a handoff confirmation rather than a rateable answer.",
+                          "example": false
+                        },
+                        "assistantRating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Thumbs down (1), thumbs up (5), or null for an unrated reply.",
+                          "example": 5
+                        },
+                        "assistantResolved": {
+                          "type": "boolean",
+                          "description": "Whether the visitor marked this answer helpful.",
+                          "example": false
+                        },
                         "feedbackCard": {
                           "type": [
                             "object",
@@ -48807,6 +49228,9 @@
                         "createdAt",
                         "editedAt",
                         "fromAssistant",
+                        "assistantHandoff",
+                        "assistantRating",
+                        "assistantResolved",
                         "feedbackCard",
                         "citations"
                       ],
@@ -48843,6 +49267,16 @@
           },
           "404": {
             "description": "Conversation not found or not the caller's, or the widget's messenger tab is off; Workspace not found or archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already handed off, merged or marked as spam",
             "content": {
               "application/json": {
                 "schema": {
@@ -108449,6 +108883,8 @@
                           "assistant_document.created",
                           "assistant_document.deleted",
                           "assistant_connector.deleted",
+                          "assistant.turn_failed",
+                          "assistant.turn_requested",
                           "assistant_run.requested",
                           "assistant_run.completed",
                           "assistant_action.proposed",
@@ -109015,6 +109451,8 @@
                         "assistant_document.created",
                         "assistant_document.deleted",
                         "assistant_connector.deleted",
+                        "assistant.turn_failed",
+                        "assistant.turn_requested",
                         "assistant_run.requested",
                         "assistant_run.completed",
                         "assistant_action.proposed",
@@ -109739,6 +110177,8 @@
                         "assistant_document.created",
                         "assistant_document.deleted",
                         "assistant_connector.deleted",
+                        "assistant.turn_failed",
+                        "assistant.turn_requested",
                         "assistant_run.requested",
                         "assistant_run.completed",
                         "assistant_action.proposed",
@@ -156178,6 +156618,23 @@
             "schema": {
               "type": "string",
               "enum": [
+                "all",
+                "pending",
+                "escalated",
+                "resolved"
+              ],
+              "description": "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+              "example": "pending"
+            },
+            "required": false,
+            "description": "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+            "name": "assistant",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "open",
                 "snoozed",
                 "closed"
@@ -156432,6 +156889,22 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "assistantStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "active",
+                              "handed_off",
+                              "resolved_confirmed",
+                              "resolved_assumed",
+                              "abandoned",
+                              null
+                            ],
+                            "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                            "example": "active"
+                          },
                           "id": {
                             "type": "string",
                             "description": "Conversation ID.",
@@ -156898,6 +157371,22 @@
                     "conversation": {
                       "type": "object",
                       "properties": {
+                        "assistantStatus": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "active",
+                            "handed_off",
+                            "resolved_confirmed",
+                            "resolved_assumed",
+                            "abandoned",
+                            null
+                          ],
+                          "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                          "example": "active"
+                        },
                         "id": {
                           "type": "string",
                           "description": "Conversation ID.",
@@ -157275,6 +157764,37 @@
                           "type": "string",
                           "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                           "example": "Thanks for the details. I've reset your invite, so please try the link again."
+                        },
+                        "fromAssistant": {
+                          "type": "boolean",
+                          "description": "True for a reply written by the AI agent.",
+                          "example": true
+                        },
+                        "citations": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "description": "Cited source title.",
+                                "example": "Getting started"
+                              },
+                              "url": {
+                                "type": "string",
+                                "description": "Public source URL when available.",
+                                "example": "https://example.org/help"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "url"
+                            ]
+                          },
+                          "description": "Verified references attached to an agent reply."
                         },
                         "systemKind": {
                           "type": [
@@ -157752,6 +158272,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -158881,6 +159417,37 @@
                             "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                             "example": "Thanks for the details. I've reset your invite, so please try the link again."
                           },
+                          "fromAssistant": {
+                            "type": "boolean",
+                            "description": "True for a reply written by the AI agent.",
+                            "example": true
+                          },
+                          "citations": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "description": "Cited source title.",
+                                  "example": "Getting started"
+                                },
+                                "url": {
+                                  "type": "string",
+                                  "description": "Public source URL when available.",
+                                  "example": "https://example.org/help"
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "url"
+                              ]
+                            },
+                            "description": "Verified references attached to an agent reply."
+                          },
                           "systemKind": {
                             "type": [
                               "string",
@@ -159689,6 +160256,37 @@
                           "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                           "example": "Thanks for the details. I've reset your invite, so please try the link again."
                         },
+                        "fromAssistant": {
+                          "type": "boolean",
+                          "description": "True for a reply written by the AI agent.",
+                          "example": true
+                        },
+                        "citations": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "description": "Cited source title.",
+                                "example": "Getting started"
+                              },
+                              "url": {
+                                "type": "string",
+                                "description": "Public source URL when available.",
+                                "example": "https://example.org/help"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "url"
+                            ]
+                          },
+                          "description": "Verified references attached to an agent reply."
+                        },
                         "systemKind": {
                           "type": [
                             "string",
@@ -160071,6 +160669,22 @@
                     "conversation": {
                       "type": "object",
                       "properties": {
+                        "assistantStatus": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "active",
+                            "handed_off",
+                            "resolved_confirmed",
+                            "resolved_assumed",
+                            "abandoned",
+                            null
+                          ],
+                          "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                          "example": "active"
+                        },
                         "id": {
                           "type": "string",
                           "description": "Conversation ID.",
@@ -160594,6 +161208,37 @@
                           "type": "string",
                           "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                           "example": "Thanks for the details. I've reset your invite, so please try the link again."
+                        },
+                        "fromAssistant": {
+                          "type": "boolean",
+                          "description": "True for a reply written by the AI agent.",
+                          "example": true
+                        },
+                        "citations": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "description": "Cited source title.",
+                                "example": "Getting started"
+                              },
+                              "url": {
+                                "type": "string",
+                                "description": "Public source URL when available.",
+                                "example": "https://example.org/help"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "url"
+                            ]
+                          },
+                          "description": "Verified references attached to an agent reply."
                         },
                         "systemKind": {
                           "type": [
@@ -161286,6 +161931,37 @@
                       "type": "string",
                       "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                       "example": "Thanks for the details. I've reset your invite, so please try the link again."
+                    },
+                    "fromAssistant": {
+                      "type": "boolean",
+                      "description": "True for a reply written by the AI agent.",
+                      "example": true
+                    },
+                    "citations": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "description": "Cited source title.",
+                            "example": "Getting started"
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "Public source URL when available.",
+                            "example": "https://example.org/help"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "url"
+                        ]
+                      },
+                      "description": "Verified references attached to an agent reply."
                     },
                     "systemKind": {
                       "type": [
@@ -162967,6 +163643,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -163539,6 +164231,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -164120,6 +164828,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -164668,6 +165392,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -165216,6 +165956,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -165764,6 +166520,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -166338,6 +167110,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -166920,6 +167708,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -167490,6 +168294,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -168059,6 +168879,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -168626,6 +169462,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -169174,6 +170026,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -169859,6 +170727,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -170426,6 +171310,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "assistantStatus": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "active",
+                        "handed_off",
+                        "resolved_confirmed",
+                        "resolved_assumed",
+                        "abandoned",
+                        null
+                      ],
+                      "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                      "example": "active"
+                    },
                     "id": {
                       "type": "string",
                       "description": "Conversation ID.",
@@ -176447,7 +177347,7 @@
           "Inbox and views"
         ],
         "summary": "List the inbox: conversations and tickets",
-        "description": "Lists conversations and tickets in one page, merged in the requested sort (by default newest activity first: a conversation's last message, a ticket's last change). `facet` maps to a conversation status (`waiting` = `snoozed`) and a ticket status category (`waiting` = `pending`). A customer ticket with a linked conversation lists once, as that conversation. Test customers' conversations and tickets are left out, and conversations follow `view` (by default no spam-ended or archived ones). A conversation-only filter (`visitorPrincipalId`, `tagId`, `channel`, `source`, `waitingOnly`, `unreadOnly`, or a `view` other than `all`) lists conversations only. `updatedSince` filters conversations only; tickets aren't filtered by it. For tickets, `search` matches the title or the ticket number (`123` or `#123`). Each page holds up to `limit` items; pass `nextCursor` as `cursor` for the next page with the same filters and sort (an unreadable cursor returns 400). Requires the `read` permission; a caller without the `update` permission who belongs to teams sees only items assigned to those teams.",
+        "description": "Lists conversations and tickets in one page, merged in the requested sort (by default newest activity first: a conversation's last message, a ticket's last change). `facet` maps to a conversation status (`waiting` = `snoozed`) and a ticket status category (`waiting` = `pending`). A customer ticket with a linked conversation lists once, as that conversation. Test customers' conversations and tickets are left out, and conversations follow `view` (by default no spam-ended or archived ones). A conversation-only filter (`assistant`, `visitorPrincipalId`, `tagId`, `channel`, `source`, `waitingOnly`, `unreadOnly`, or a `view` other than `all`) lists conversations only. `updatedSince` filters conversations only; tickets aren't filtered by it. For tickets, `search` matches the title or the ticket number (`123` or `#123`). Each page holds up to `limit` items; pass `nextCursor` as `cursor` for the next page with the same filters and sort (an unreadable cursor returns 400). Requires the `read` permission; a caller without the `update` permission who belongs to teams sees only items assigned to those teams.",
         "parameters": [
           {
             "schema": {
@@ -176461,6 +177361,23 @@
             "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "pending",
+                "escalated",
+                "resolved"
+              ],
+              "description": "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+              "example": "pending"
+            },
+            "required": false,
+            "description": "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+            "name": "assistant",
+            "in": "query"
           },
           {
             "schema": {
@@ -176750,6 +177667,22 @@
                           "conversation": {
                             "type": "object",
                             "properties": {
+                              "assistantStatus": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "active",
+                                  "handed_off",
+                                  "resolved_confirmed",
+                                  "resolved_assumed",
+                                  "abandoned",
+                                  null
+                                ],
+                                "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                                "example": "active"
+                              },
                               "id": {
                                 "type": "string",
                                 "description": "Conversation ID.",
@@ -180199,7 +181132,7 @@
           "Conversations"
         ],
         "summary": "Get the customer agent's activity on a conversation",
-        "description": "Returns the customer agent's latest involvement in the conversation (the most recently created): its outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. Any conversation of the workspace can be read. A cited post that the caller couldn't see in a post list (deleted, or on a board hidden from the caller) is left out, as is a malformed stored source; then at most 50 sources are returned. Requires the `read` permission.",
+        "description": "Returns the customer agent's latest involvement in the conversation (the most recently created): its outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. The inbox mailbox and team scope apply. A cited post that the caller couldn't see in a post list (deleted, or on a board hidden from the caller) is left out, as is a malformed stored source; then at most 50 sources are returned. Requires the `read` permission.",
         "parameters": [
           {
             "schema": {
@@ -180240,6 +181173,11 @@
                         "null"
                       ],
                       "properties": {
+                        "answering": {
+                          "type": "boolean",
+                          "description": "A visitor message is queued or currently being answered.",
+                          "example": true
+                        },
                         "outcome": {
                           "type": "string",
                           "enum": [
@@ -180314,6 +181252,7 @@
                         }
                       },
                       "required": [
+                        "answering",
                         "outcome",
                         "handoffReason",
                         "sources",
@@ -197149,6 +198088,44 @@
                           "description": "The customer agent answers widget and portal conversations",
                           "example": true
                         },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "widget"
+                            ]
+                          },
+                          "maxItems": 1,
+                          "description": "Channels enabled for the customer agent. An empty list pauses widget replies. Explicit channel modes and release restrictions still apply.",
+                          "example": [
+                            "widget"
+                          ]
+                        },
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "always",
+                            "outside_office_hours"
+                          ],
+                          "description": "When the agent can answer widget visitors, using the workspace office hours and timezone.",
+                          "example": "always"
+                        },
+                        "maxTurns": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50,
+                          "description": "Maximum AI answers in a conversation before routing the next question to the team.",
+                          "example": 5
+                        },
+                        "handoffTeamId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Configured escalation team ID or null for automatic routing.",
+                          "example": null
+                        },
                         "productDescription": {
                           "type": "string",
                           "description": "Short description of the product, added to the customer agent's prompt. Empty string: none.",
@@ -197275,6 +198252,10 @@
                       },
                       "required": [
                         "enabled",
+                        "channels",
+                        "schedule",
+                        "maxTurns",
+                        "handoffTeamId",
                         "productDescription",
                         "voice",
                         "knowledge",
@@ -197481,6 +198462,44 @@
                     "type": "boolean",
                     "description": "Turns the customer agent on or off for widget and portal conversations. Omit to keep.",
                     "example": true
+                  },
+                  "agentChannels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "widget"
+                      ]
+                    },
+                    "maxItems": 1,
+                    "description": "Channels enabled for the customer agent. An empty list pauses widget replies. Explicit channel modes and release restrictions still apply.",
+                    "example": [
+                      "widget"
+                    ]
+                  },
+                  "agentSchedule": {
+                    "type": "string",
+                    "enum": [
+                      "always",
+                      "outside_office_hours"
+                    ],
+                    "description": "When the agent can answer widget visitors, using the workspace office hours and timezone.",
+                    "example": "always"
+                  },
+                  "agentMaxTurns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Maximum AI answers in a conversation before routing the next question to the team.",
+                    "example": 5
+                  },
+                  "agentHandoffTeamId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Live team to receive escalations. Null keeps the routed team or uses the default team.",
+                    "example": null
                   },
                   "agentProductDescription": {
                     "type": "string",
@@ -197763,6 +198782,44 @@
                           "description": "The customer agent answers widget and portal conversations",
                           "example": true
                         },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "widget"
+                            ]
+                          },
+                          "maxItems": 1,
+                          "description": "Channels enabled for the customer agent. An empty list pauses widget replies. Explicit channel modes and release restrictions still apply.",
+                          "example": [
+                            "widget"
+                          ]
+                        },
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "always",
+                            "outside_office_hours"
+                          ],
+                          "description": "When the agent can answer widget visitors, using the workspace office hours and timezone.",
+                          "example": "always"
+                        },
+                        "maxTurns": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 50,
+                          "description": "Maximum AI answers in a conversation before routing the next question to the team.",
+                          "example": 5
+                        },
+                        "handoffTeamId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Configured escalation team ID or null for automatic routing.",
+                          "example": null
+                        },
                         "productDescription": {
                           "type": "string",
                           "description": "Short description of the product, added to the customer agent's prompt. Empty string: none.",
@@ -197889,6 +198946,10 @@
                       },
                       "required": [
                         "enabled",
+                        "channels",
+                        "schedule",
+                        "maxTurns",
+                        "handoffTeamId",
                         "productDescription",
                         "voice",
                         "knowledge",
@@ -198036,6 +199097,16 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The selected handoff team does not exist in this workspace",
             "content": {
               "application/json": {
                 "schema": {
@@ -206000,7 +207071,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -206266,7 +207338,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -207958,6 +209031,8 @@
                             "assistant_document.created",
                             "assistant_document.deleted",
                             "assistant_connector.deleted",
+                            "assistant.turn_failed",
+                            "assistant.turn_requested",
                             "assistant_run.requested",
                             "assistant_run.completed",
                             "assistant_action.proposed",
@@ -209172,6 +210247,8 @@
                             "assistant_document.created",
                             "assistant_document.deleted",
                             "assistant_connector.deleted",
+                            "assistant.turn_failed",
+                            "assistant.turn_requested",
                             "assistant_run.requested",
                             "assistant_run.completed",
                             "assistant_action.proposed",
@@ -211590,7 +212667,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -211855,7 +212933,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -212264,7 +213343,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -212529,7 +213609,8 @@
                                   "snippet",
                                   "document",
                                   "webpage",
-                                  "post"
+                                  "post",
+                                  "changelog"
                                 ],
                                 "description": "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
                                 "example": "article"
@@ -214961,7 +216042,7 @@
           "AI assistant"
         ],
         "summary": "Approve and send an AI draft reply to the customer",
-        "description": "Posts the reply text as a message from the approving teammate in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
+        "description": "Posts the reply text as a message from the assistant for widget turns, or from the approving teammate for other drafts, in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
         "parameters": [
           {
             "schema": {
@@ -224698,6 +225779,37 @@
                           "description": "Plain-text body. Empty for a message that only embeds a card, such as a shared feedback post. After a text redaction it holds the replacement text, `[Redacted]` by default.",
                           "example": "Thanks for the details. I've reset your invite, so please try the link again."
                         },
+                        "fromAssistant": {
+                          "type": "boolean",
+                          "description": "True for a reply written by the AI agent.",
+                          "example": true
+                        },
+                        "citations": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "description": "Cited source title.",
+                                "example": "Getting started"
+                              },
+                              "url": {
+                                "type": "string",
+                                "description": "Public source URL when available.",
+                                "example": "https://example.org/help"
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "url"
+                            ]
+                          },
+                          "description": "Verified references attached to an agent reply."
+                        },
                         "systemKind": {
                           "type": [
                             "string",
@@ -231561,6 +232673,22 @@
                     "conversation": {
                       "type": "object",
                       "properties": {
+                        "assistantStatus": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "active",
+                            "handed_off",
+                            "resolved_confirmed",
+                            "resolved_assumed",
+                            "abandoned",
+                            null
+                          ],
+                          "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                          "example": "active"
+                        },
                         "id": {
                           "type": "string",
                           "description": "Conversation ID.",
@@ -231994,6 +233122,22 @@
                     "conversation": {
                       "type": "object",
                       "properties": {
+                        "assistantStatus": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "active",
+                            "handed_off",
+                            "resolved_confirmed",
+                            "resolved_assumed",
+                            "abandoned",
+                            null
+                          ],
+                          "description": "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+                          "example": "active"
+                        },
                         "id": {
                           "type": "string",
                           "description": "Conversation ID.",

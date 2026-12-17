@@ -1,6 +1,6 @@
 export type GroundedSource = {
   id: string;
-  type: "article" | "snippet" | "document" | "webpage";
+  type: "article" | "snippet" | "document" | "webpage" | "post" | "changelog";
   title: string;
   excerpt: string;
   url: string;

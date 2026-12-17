@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   Inbox,
   type LucideIcon,
   Map as MapIcon,
@@ -171,7 +172,20 @@ export function teamSections(
       labelKey: "team.sections.conversations",
       items: conversationViews
         .filter((item) => moduleEnabled(modules, item.module))
-        .map(view),
+        .flatMap((item) => {
+          const link = view(item);
+          if (item.id !== "all") return [link];
+          return [
+            link,
+            {
+              id: "handled-by-ai",
+              icon: Bot,
+              to: link.to,
+              search: { status: "ai" },
+              labelKey: "team-conversations.agent.all",
+            },
+          ];
+        }),
     },
     {
       id: "requests",

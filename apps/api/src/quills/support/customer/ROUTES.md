@@ -7,6 +7,42 @@ teammate routes stay under `/quills/{workspaceId}`. Every route uses `defineQuil
 fixture in `index.fixture.ts`, so `framework/contract.test.ts` checks it. Feature tests:
 `customer.test.ts` (real PostgreSQL, workspaces A and B, a loopback SMTP sink).
 
+## Widget AI replies
+
+A workspace admin with `quills:manage_settings` can enable **Answer customers** and
+**Widget conversations** in Conversations → AI. Configure the workspace provider or
+the instance's `QUILLS_AI_API_KEY`, `QUILLS_AI_BASE_URL` and `QUILLS_AI_MODEL` first.
+The embedding model is optional. Enable the relevant knowledge sources and publish
+the articles visitors should be able to see. The default schedule is always on.
+Outside office hours uses the workspace timezone, holidays and opening times.
+Explicit channel and release restrictions still apply, including draft review.
+
+A new widget conversation or a follow-up records `assistant.turn_requested` in the
+same transaction as the visitor message when eligible. The worker coalesces messages
+into one outstanding turn per conversation. It calls the provider outside the
+transaction and checks the lease, latest message, settings and source visibility
+again before publishing. The assistant acts as a workspace service principal.
+The widget polls for new replies. Signed-in portal customers receive conversation
+invalidations through the customer stream. Internal notes and teammate actions stay private. A human reply stops automatic replies.
+
+The default limit is five answers per conversation, adjustable from 1 to 50.
+The workspace can reserve up to 1,000 widget turns per UTC day, including retries.
+Existing customer and workspace budget limits also apply. When a handoff is
+needed, the conversation retains its human routing or goes to the selected
+handoff team or default team. The team gets a private summary. The customer
+can also request this directly with `POST /widget/conversations/{conversationId}/handoff`.
+
+`POST /widget/conversations/{conversationId}/resolution-feedback` accepts the
+latest AI answer's `messageId` and a `rating` of 1 or 5. Rating alone leaves the
+conversation open. **That helped** sends `resolved: true`. The inactivity sweep
+checks for an unanswered AI reply at least 24 hours old before assuming resolution.
+Readers with `quills:read` can inspect the activity, rating and citations in the
+conversation sidebar. The **Handled by AI** view filters the existing inbox by
+`assistant=all`, `pending`, `escalated` or `resolved`.
+
+See `../../widget/widget-agent.test.ts` for the worker, customer and workspace
+isolation cases. The widget SDK renders only the latest answer's rating controls.
+
 ## Boundary map
 
 ```

@@ -27,6 +27,10 @@ export type ConversationStatus = (typeof conversationStatuses)[number];
  */
 export const listStatuses = [
   ...conversationStatuses,
+  "ai",
+  "ai-pending",
+  "ai-escalated",
+  "ai-resolved",
   "spam",
   "archived",
   "unread",
@@ -68,6 +72,18 @@ export interface ListContext {
   channel?: ChannelFilter;
 }
 
+/** Saved rules replace the status tab but keep the current assignee scope. */
+export function withSavedView(
+  context: ListContext,
+  savedView: string,
+): ListContext {
+  return {
+    ...context,
+    status: context.view === "all" ? "any" : context.status,
+    savedView,
+  };
+}
+
 const pick = <T extends string>(values: readonly T[], value: unknown, or: T) =>
   values.includes(value as T) ? (value as T) : or;
 // The router reads "?q=42" as a number, so a number is search text too.
@@ -86,13 +102,14 @@ export function readContext(
 ): ListContext {
   const inbox = pick(inboxViews, view ?? values.view, "all");
   const channel = isChannelFilter(values.channel) ? values.channel : undefined;
-  return {
+  const context: ListContext = {
     view: inbox,
     status: pick(listStatuses, values.status, inbox === "all" ? "any" : "open"),
-    savedView: text(values.savedView, 200),
     search: text(values.q, 200),
     ...(channel ? { channel } : {}),
   };
+  const savedView = text(values.savedView, 200);
+  return savedView ? withSavedView(context, savedView) : context;
 }
 
 // ponytail: a saved view's attribute, kind and ticket rules have no list filter; add them
@@ -110,6 +127,10 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
 };
 
 const STATUS_QUERY: Partial<Record<ListStatus, Partial<Query>>> = {
+  ai: { assistant: "all" },
+  "ai-pending": { assistant: "pending" },
+  "ai-escalated": { assistant: "escalated" },
+  "ai-resolved": { assistant: "resolved" },
   spam: { view: "spam" },
   archived: { view: "archived" },
   unread: { unreadOnly: "true" },
@@ -149,6 +170,11 @@ export function listQuery(context: ListContext, saved?: SavedView): Query {
       status: context.status as ConversationStatus,
     }),
   };
+}
+
+/** Row selection and bulk actions must identify a conversation by the same name. */
+export function conversationLabel(item: Conversation, unknown: string) {
+  return item.subject || item.visitorName || item.visitorEmail || unknown;
 }
 
 /** The data of one ConversationRow: the subject, then the last message as plain text. */

@@ -6,6 +6,7 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
 import { MessageBubble } from "../../../ui/inbox/message-bubble";
 import { PageContext } from "../../../ui/page-context";
+import { AssistantSources } from "./assistant-sources";
 import { AttachmentLink } from "./attachment-link";
 import { EmailHtmlBody } from "./email-html-body";
 import { MessageEmailBar } from "./message-email-bar";
@@ -20,33 +21,52 @@ export interface ConversationMessageProps {
   footer?: ReactNode;
   onRedact: (id: string) => void;
 }
+function messageKind(message: ConversationMessageProps["message"]) {
+  if (message.isInternal) return "note";
+  return message.senderType === "agent" ? "self" : "other";
+}
+
+function messageAuthor(
+  {
+    message,
+    customerName,
+    customerAvatarUrl,
+    authorAvatarUrl,
+  }: ConversationMessageProps,
+  teammate: string,
+  agent: string,
+) {
+  if (message.senderType === "visitor")
+    return { name: customerName, avatarUrl: customerAvatarUrl };
+  return {
+    name:
+      message.systemKind === "assistant_handoff"
+        ? agent
+        : (message.authorName ?? teammate),
+    avatarUrl: authorAvatarUrl,
+  };
+}
+
 export function ConversationMessage(props: ConversationMessageProps) {
-  const { message, authorAvatarUrl, onRedact } = props;
+  const { message, onRedact } = props;
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   return (
     <MessageBubble
-      kind={
-        message.isInternal
-          ? "note"
-          : message.senderType === "agent"
-            ? "self"
-            : "other"
-      }
-      author={
-        message.senderType === "visitor"
-          ? {
-              name: props.customerName,
-              avatarUrl: props.customerAvatarUrl,
-            }
-          : {
-              name: message.authorName ?? t("team-conversations.teammate"),
-              avatarUrl: authorAvatarUrl,
-            }
-      }
+      kind={messageKind(message)}
+      author={messageAuthor(
+        props,
+        t("team-conversations.teammate"),
+        t("team-conversations.agent.fromAgent"),
+      )}
       time={message.createdAt}
       footer={props.footer}
     >
+      {message.fromAssistant && (
+        <span className="inline-block rounded border px-1.5 text-xs font-medium">
+          {t("team-conversations.agent.badge")}
+        </span>
+      )}
       {props.conversationId ? (
         <MessageEmailBar
           workspaceId={props.workspaceId}
@@ -62,6 +82,14 @@ export function ConversationMessage(props: ConversationMessageProps) {
         />
       ) : message.content ? (
         <p className="whitespace-pre-wrap">{message.content}</p>
+      ) : null}
+      {message.fromAssistant && message.citations?.length ? (
+        <details className="mt-1 text-xs">
+          <summary className="cursor-pointer">
+            {t("team-conversations.agent.sources")}
+          </summary>
+          <AssistantSources sources={message.citations} />
+        </details>
       ) : null}
       {/* A request shared from the right panel is an embed with no text. */}
       {message.embeds
@@ -91,7 +119,7 @@ export function ConversationMessage(props: ConversationMessageProps) {
             date: new Date(message.redactedAt).toLocaleDateString(),
           })}
         </p>
-      ) : team.permissions.update ? (
+      ) : team.permissions.update && message.senderType !== "system" ? (
         <div className="mt-1 flex justify-end">
           <button
             type="button"

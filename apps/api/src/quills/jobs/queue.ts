@@ -91,6 +91,31 @@ export async function enqueueQuillsEvent(db: Database, eventId: string) {
   const payload = eventPayloadSchema.parse({ eventId });
   return enqueueQuillsJob(db, "quills.event", payload, payload.eventId, 3);
 }
+async function reapExpired(
+  db: Database,
+  queueList: ReturnType<typeof sql.join>,
+) {
+  const expired = await db.execute<{ event_id: string }>(sql`
+        WITH expired AS (
+          UPDATE quills.job_queue
+          SET status=CASE WHEN attempts<max_attempts THEN 'pending' ELSE 'failed' END,
+              run_at=now(),finished_at=CASE WHEN attempts>=max_attempts THEN now() ELSE NULL END,
+              lease_token=NULL,locked_until=NULL,locked_by=NULL,last_error='Worker lease expired',updated_at=now()
+          WHERE queue IN (${queueList}) AND status='running' AND locked_until<=now()
+          RETURNING queue, status, dedupe_key
+        )
+        SELECT dedupe_key AS event_id FROM expired
+        WHERE status='failed' AND queue IN ('quills.event','quills.ai') AND dedupe_key IS NOT NULL
+      `);
+  if (expired.rows.length) {
+    const { failTerminalTurns } = await import("./terminal-turns");
+    await failTerminalTurns(
+      db,
+      expired.rows.map((row) => row.event_id),
+    );
+  }
+}
+
 /** A claimer for the next due job of `queues`, in list order. */
 export const claimFrom =
   (queues: readonly QuillsQueue[], options: { reapExpired?: boolean } = {}) =>
@@ -101,9 +126,7 @@ export const claimFrom =
       sql`,`,
     );
     if (options.reapExpired !== false) {
-      await db.execute(
-        sql`UPDATE quills.job_queue SET status=CASE WHEN attempts<max_attempts THEN 'pending' ELSE 'failed' END,run_at=now(),finished_at=CASE WHEN attempts>=max_attempts THEN now() ELSE NULL END,lease_token=NULL,locked_until=NULL,locked_by=NULL,last_error='Worker lease expired',updated_at=now() WHERE queue IN (${queueList}) AND status='running' AND locked_until<=now()`,
-      );
+      await reapExpired(db, queueList);
     }
     // Single round-trip priority claim using LATERAL + unnest WITH ORDINALITY so PostgreSQL
     // drives an O(1) index scan per queue on job_queue_claim_idx without sorting the backlog.
@@ -141,6 +164,17 @@ export const claimFrom =
   };
 /** Claims the next due job of every executed queue. */
 export const claimQuillsJob = claimFrom(QUILLS_QUEUES);
+function backoff(job: typeof jobQueue.$inferSelect) {
+  // 10-attempt ~24h schedule for reliable webhooks (#330); compact backoff for other jobs.
+  const LONG_BACKOFF = [
+    10, 30, 120, 600, 1800, 3600, 7200, 14400, 28800, 28800,
+  ];
+  return job.maxAttempts >= 8
+    ? (LONG_BACKOFF[Math.min(job.attempts - 1, LONG_BACKOFF.length - 1)] ??
+        28800)
+    : Math.min(3600, 2 ** job.attempts * 10);
+}
+
 export async function finishQuillsJob(
   db: Database,
   jobId: bigint,
@@ -162,15 +196,7 @@ export async function finishQuillsJob(
     .for("update");
   if (!job) throw new Error("Albus job lease lost");
   const retry = Boolean(error && !permanent && job.attempts < job.maxAttempts);
-  // 10-attempt ~24h schedule for reliable webhooks (#330); compact backoff for other jobs.
-  const LONG_BACKOFF = [
-    10, 30, 120, 600, 1800, 3600, 7200, 14400, 28800, 28800,
-  ];
-  const delaySeconds =
-    job.maxAttempts >= 8
-      ? (LONG_BACKOFF[Math.min(job.attempts - 1, LONG_BACKOFF.length - 1)] ??
-        28800)
-      : Math.min(3600, 2 ** job.attempts * 10);
+  const delaySeconds = backoff(job);
   await db
     .update(jobQueue)
     .set({
@@ -184,4 +210,13 @@ export async function finishQuillsJob(
       updatedAt: new Date(),
     })
     .where(eq(jobQueue.id, jobId));
+  if (
+    error &&
+    !retry &&
+    job.dedupeKey &&
+    ["quills.ai", "quills.event"].includes(job.queue)
+  ) {
+    const { failTerminalTurns } = await import("./terminal-turns");
+    await failTerminalTurns(db, [job.dedupeKey]);
+  }
 }

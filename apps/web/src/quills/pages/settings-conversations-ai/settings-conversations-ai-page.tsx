@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import type { UpdateAssistantSettingsRequest } from "../../api/team/update-assistant-settings";
 import { problemOf } from "../../core/problem-of";
 import type { PortalProblem } from "../../core/types";
 import { useGetAssistantSettings } from "../../hooks/team/use-get-assistant-settings";
@@ -15,6 +14,7 @@ import {
   SettingsPage,
   SettingsSection,
 } from "../../ui/upstream";
+import { WidgetRouting, type Patch } from "./parts/widget-routing";
 import { VoiceForm } from "./parts/voice-form";
 
 export interface SettingsConversationsAiPageProps {
@@ -23,7 +23,6 @@ export interface SettingsConversationsAiPageProps {
   search: Record<string, unknown>;
 }
 
-type Patch = Omit<UpdateAssistantSettingsRequest["json"], "revision">;
 type Source = "helpCenter" | "posts" | "changelog" | "documents" | "status";
 const sources: readonly [Source, string][] = [
   ["helpCenter", "settings-conversations.ai.sources.helpCenter"],
@@ -84,14 +83,11 @@ export function SettingsConversationsAiPage({
                 description={t("settings-conversations.ai.assistantText")}
               >
                 <SettingsCard>
-                  <SettingSwitchRow
-                    title={t("settings-conversations.ai.answerCustomers")}
-                    description={t(
-                      "settings-conversations.ai.answerCustomersText",
-                    )}
-                    checked={data.agent.enabled}
+                  <WidgetRouting
+                    agent={data.agent}
                     disabled={locked || !data.aiConfigured}
-                    onCheckedChange={(agentEnabled) => save({ agentEnabled })}
+
+                    save={save}
                   />
                 </SettingsCard>
                 <SettingsCard>

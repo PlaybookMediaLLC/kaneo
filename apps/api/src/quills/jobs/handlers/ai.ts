@@ -28,7 +28,12 @@ export async function runAiJob(workspaceId: string, job: JobQueueRow) {
   try {
     write ??= await work!(workspaceId, event);
   } catch (error) {
-    if (!(error instanceof AiError && error.code.endsWith("not_configured")))
+    if (!(error instanceof AiError)) throw error;
+    if (
+      !error.code.endsWith("not_configured") &&
+      (event.type !== "assistant.turn_requested" ||
+        job.attempts < job.maxAttempts)
+    )
       throw error;
     failure = error.message;
   }

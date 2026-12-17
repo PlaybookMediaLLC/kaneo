@@ -134,7 +134,7 @@ export const assistantDraftReplies = quillsSchema
         typeIdColumnNullable("conversation_msg")("trigger_message_id"),
       content: text("content").notNull(),
       citations: jsonb("citations")
-        .$type<ConversationMessageCitation[]>()
+        .$type<(ConversationMessageCitation & { excerptDigest?: string })[]>()
         .notNull()
         .default([]),
       confidence: real("confidence").notNull().default(0),

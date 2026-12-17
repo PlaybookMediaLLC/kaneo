@@ -7,6 +7,7 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "fetchQuillsAssistantInboxCounts",
     "listQuillsConversationViews",
     "listQuillsConversations",
     "listQuillsPrincipals",

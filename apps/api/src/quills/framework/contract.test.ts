@@ -41,6 +41,7 @@ import * as voiceChannelFixtures from "../channels/voice.fixture";
 import {
   checkRoute,
   contractApp,
+  contractEnv,
   contractSession,
   startContract,
   stopContract,
@@ -170,7 +171,13 @@ describe.skipIf(!url)("Albus route contract", () => {
   it.each(routes.map((d) => [d.operationId, d] as const))(
     "%s passes every contract check",
     async (operationId, d) => {
-      expect(await checkRoute(app, d, fixtures[operationId])).toEqual([]);
+      const fixture = fixtures[operationId];
+      const cleanup = await fixture?.setup?.(contractEnv());
+      try {
+        expect(await checkRoute(app, d, fixture)).toEqual([]);
+      } finally {
+        await cleanup?.();
+      }
     },
     60000,
   );

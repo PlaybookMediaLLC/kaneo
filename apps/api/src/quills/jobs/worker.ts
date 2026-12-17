@@ -411,6 +411,19 @@ export async function assignWorkspaceEventSeq(
   });
 }
 
+// Enqueue before broadcast so a WebSocket or Redis outage cannot lose deliveries.
+// Both fan-outs deduplicate by event ID if delivery needs to retry.
+async function enqueueDeliveries(
+  workspaceId: string,
+  event: Pick<typeof events.$inferSelect, "eventId" | "type">,
+) {
+  await fanOut(workspaceId, event.eventId);
+  // The turn job is committed. Wake the existing background queue without blocking delivery.
+  if (autoWakeEnabled && event.type === "assistant.turn_requested")
+    drainBackgroundQueue("quills.ai", [workspaceId]);
+  await fanOutIntegrations(workspaceId, event.eventId);
+}
+
 export async function drainQuillsWorkspace(
   workspaceId: string,
   deliver = deliverQuillsChange,
@@ -505,10 +518,7 @@ export async function drainQuillsWorkspace(
           actorInfo,
         );
         await maybeRevokeItemShareEvent(workspaceId, event);
-        // Before the broadcast, so a websocket or Redis outage cannot lose deliveries.
-        // Enqueue is deduplicated, so a rerun after a failure below adds no second delivery.
-        await fanOut(workspaceId, payload.eventId);
-        await fanOutIntegrations(workspaceId, payload.eventId);
+        await enqueueDeliveries(workspaceId, event);
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([

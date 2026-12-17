@@ -1,4 +1,5 @@
 import { assertConversationVisible } from "./visibility";
+import { stopCustomerAgent } from "./assistant-involvement";
 import { pendingReplyActions } from "../../database/quills/schema/reply-follow-ups";
 import {
   releaseReplyActions,
@@ -220,6 +221,7 @@ export async function releaseScheduledMessage(
         updatedAt: now,
       })
       .where(eq(conversations.id, conversation.id));
+    await stopCustomerAgent(db, conversation.id);
     followUp = await releaseReplyActions(
       db,
       row.id,
@@ -312,11 +314,7 @@ export async function releaseScheduledMessage(
   };
 }
 
-/**
- * Recalls a scheduled reply before it sends (#323). Locks the message row `FOR UPDATE` so it
- * cannot race with the worker. Returns the recalled content & attachment IDs so the composer
- * can restore the draft.
- */
+/** Lock against worker release before returning the draft and its attachment IDs. */
 export async function recallScheduledMessage(
   db: Database,
   actor: QuillsActor,

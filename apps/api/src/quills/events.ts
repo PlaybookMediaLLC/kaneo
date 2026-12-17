@@ -372,6 +372,8 @@ export const changeSchema = z.object({
     "assistant_document.created",
     "assistant_document.deleted",
     "assistant_connector.deleted",
+    "assistant.turn_failed",
+    "assistant.turn_requested",
     "assistant_run.requested",
     "assistant_run.completed",
     "assistant_action.proposed",

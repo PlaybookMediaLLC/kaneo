@@ -61,12 +61,15 @@ export interface ApiArticle {
   helpful?: boolean | null;
 }
 export interface ApiConversation {
+  handedOff?: boolean;
+  assistantPending?: boolean;
   id: string;
   subject: string | null;
   preview: string | null;
   unreadCount: number;
 }
 export interface ApiMessage {
+  senderType?: "system" | "agent" | "visitor";
   id: string;
   fromVisitor: boolean;
   author: Person | null;
@@ -75,10 +78,13 @@ export interface ApiMessage {
   /** A file with a fileId downloads through the conversation file route. */
   attachments?: ReadonlyArray<{ fileId: string | null; name: string }>;
   fromAssistant?: boolean;
+  assistantHandoff?: boolean;
+  assistantRating?: 1 | 5 | null;
+  assistantResolved?: boolean;
   citations?: ReadonlyArray<{
     title: string;
     url: string;
-    sourceType: "article" | "web";
+    sourceType: import("../ui/types.js").MessageCitation["sourceType"];
   }>;
   feedbackCard?: {
     title: string;
@@ -190,11 +196,18 @@ export function toMessage(
   return {
     id: message.id,
     body: message.content,
+    ...(message.senderType === "system" && { system: true }),
     author: message.fromVisitor ? "You" : (message.author?.name ?? "Team"),
     sentAt: message.createdAt,
     fromVisitor: message.fromVisitor,
     ...(files.length ? { files } : {}),
-    ...(message.fromAssistant && { fromAssistant: true }),
+    ...(message.fromAssistant && {
+      fromAssistant: true,
+      author: message.author?.name ?? "",
+      assistantHandoff: message.assistantHandoff,
+      assistantRating: message.assistantRating ?? undefined,
+      assistantResolved: message.assistantResolved,
+    }),
     ...(message.citations?.length ? { citations: message.citations } : {}),
     ...(message.feedbackCard && {
       feedbackCard: {
@@ -212,6 +225,8 @@ export function toConversation(
 ): Conversation {
   return {
     id: conversation.id,
+    ...(conversation.handedOff && { handedOff: true }),
+    ...(conversation.assistantPending && { assistantPending: true }),
     title: conversation.subject ?? conversation.preview ?? "Conversation",
     unreadCount: conversation.unreadCount,
     messages: messages.map(toMessage),
