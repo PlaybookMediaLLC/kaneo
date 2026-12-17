@@ -167,6 +167,26 @@
 		"title": "Save as view"
 	},
 	"search": "Search conversations…",
+	"bulk": {
+		"select": "Select {{name}}",
+		"all": "Select up to {{count}} loaded items",
+		"selected": "{{count}} selected",
+		"actions": "Bulk actions",
+		"clear": "Clear",
+		"find": "Find an action or value",
+		"assign": "Assign to teammate",
+		"team": "Assign to team",
+		"priority": "Set priority",
+		"status": "Change ticket status",
+		"tag": "Add tag",
+		"close": "Close",
+		"reopen": "Reopen",
+		"restore": "Restore from spam",
+		"delete": "Delete forever",
+		"confirm": "Permanently delete {{count}} spam conversations? This cannot be undone.",
+		"summary": "{{done}} succeeded, {{failed}} failed",
+		"error": "Could not update the selection. Check access and try again."
+	},
 	"snooze": "Snooze",
 	"wake": {
 		"later": "Later today",

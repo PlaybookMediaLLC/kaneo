@@ -88,6 +88,7 @@ function CommandPalette() {
     isAdmin || (config !== undefined && !config.disableWorkspaceCreation);
   const open = useCommandPaletteStore((s) => s.open);
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  const bulkAction = useCommandPaletteStore((s) => s.bulkAction);
   const conversationAction = useCommandPaletteStore(
     (s) => s.conversationAction,
   );
@@ -167,6 +168,7 @@ function CommandPalette() {
         value: "suggestions",
         label: t("navigation:commandPalette.suggestions"),
         items: [
+          ...(bulkAction ? [bulkAction] : []),
           ...(conversationAction ? [conversationAction] : []),
           ...(insertSavedReply
             ? [
@@ -275,6 +277,7 @@ function CommandPalette() {
       canManageQuills,
       canCreateWorkspace,
       openShortcutsPanel,
+      bulkAction,
       conversationAction,
       insertSavedReply,
       pluginGroups,

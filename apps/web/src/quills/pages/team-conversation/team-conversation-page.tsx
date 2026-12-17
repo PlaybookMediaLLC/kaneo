@@ -13,6 +13,7 @@ import { ConversationComposer } from "./parts/conversation-composer";
 import { ConversationHeader } from "./parts/conversation-header";
 import { emailSecurityOf } from "./email-security";
 
+import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationListRows } from "./parts/conversation-list-rows";
 import { ConversationProperties } from "./parts/conversation-properties";
 import { MessageList } from "./parts/message-list";
@@ -80,18 +81,24 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
             }
           >
             {rowSnooze.panel}
-            <ConversationListRows
-              onSnooze={rowSnooze.open}
-              workspaceId={workspaceId}
+            <ConversationBulkList
               context={context}
               items={items}
-              list={list}
-              loading={waiting || list.isLoading}
-              quiet={Boolean(problem)}
-              people={people}
-              activeId={conversationId}
-              onOpen={go}
-            />
+              active={conversationId}
+            >
+              <ConversationListRows
+                onSnooze={rowSnooze.open}
+                workspaceId={workspaceId}
+                context={context}
+                items={items}
+                list={list}
+                loading={waiting || list.isLoading}
+                quiet={Boolean(problem)}
+                people={people}
+                activeId={conversationId}
+                onOpen={go}
+              />
+            </ConversationBulkList>
           </ConversationListPane>
         }
         propertiesLabel={t("team-conversations.properties.panel")}
