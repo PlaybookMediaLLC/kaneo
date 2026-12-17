@@ -1,3 +1,4 @@
+// Route-module helper: framework/boundaries.test.ts applies the same import restrictions as ../framework/define-route.
 import { computeOfficeHoursStatus } from "./office-hours-calc";
 import { HTTPException } from "hono/http-exception";
 
