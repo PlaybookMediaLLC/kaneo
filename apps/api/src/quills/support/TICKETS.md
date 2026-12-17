@@ -191,6 +191,14 @@ Merged: 17 (`listQuillsSlaPolicies`, `listQuillsSlaPolicyOptions`, `getQuillsSla
 `CHANNEL_ACCOUNT_MANAGE`) is a configuration key, so reads and writes need manage_settings; the ledger's
 `read`/`update` proposals for office hours and auto-ack are replaced. Policy options keep `CONVERSATION_VIEW` → read.
 
+## Email acknowledgements
+
+Both email acknowledgement settings routes require `manage_settings`. The
+update requires `enabled` and preserves omitted fields. The read route lists
+available template variables and reports whether office hours are configured.
+See [the inbound delivery rules](../inbound/ROUTES.md#opening-email-acknowledgement)
+for suppression, cooldown and retry behavior.
+
 ## Email channel configuration
 
 | operationId | Route | Action | Tables | Event |

@@ -7,6 +7,8 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "getQuillsEmailAutoAck",
+    "setQuillsEmailAutoAck",
     "getQuillsEmailChannelStatus",
     "getQuillsEmailChannelConfig",
     "listQuillsRecentEmailLog",
