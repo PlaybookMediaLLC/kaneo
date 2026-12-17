@@ -1284,6 +1284,28 @@ describe.skipIf(!url)("Support conversations", () => {
     ).toBe(open.body.items.length);
   });
 
+  it("looks up a saved message without exposing other conversations, workspaces, or hidden notes", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => conversation(db, actor.principalId, ids.visitor),
+    );
+    const read = (id: string, internal = false) =>
+      owner(
+        "GET",
+        `/conversations/${thread.conversationId}/messages?messageId=${id}&includeInternal=${internal}`,
+      );
+    expect((await read(thread.visitorMessageId)).body.items).toMatchObject([
+      { id: thread.visitorMessageId },
+    ]);
+    expect((await read(thread.noteId)).status).toBe(404);
+    expect((await read(thread.noteId, true)).body.items).toMatchObject([
+      { id: thread.noteId },
+    ]);
+    expect((await read(ids.open.visitorMessageId, true)).status).toBe(404);
+    expect((await read(foreign.visitorMessageId, true)).status).toBe(404);
+  });
+
   it("pages messages past a cursor that was deleted", async () => {
     const path = `/conversations/${ids.mine.conversationId}/messages`;
     const first = await owner("GET", `${path}?limit=1`);

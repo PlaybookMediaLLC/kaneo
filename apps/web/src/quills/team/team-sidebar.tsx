@@ -1,3 +1,4 @@
+import { SavedMessages } from "./saved-messages";
 import { useState } from "react";
 import { SearchField } from "../ui/inbox/search-field";
 import { filterSettingsNav } from "./filter-settings-nav";
@@ -94,6 +95,12 @@ export function TeamSidebar({
           onNavigate?.();
         }}
       />
+      {section === "conversations" && !searching && (
+        <SavedMessages
+          key={`${workspaceId}:${team.viewer.id}`}
+          onNavigate={onNavigate}
+        />
+      )}
       {favorites.length && !searching ? (
         <SidebarNav
           label={t("team.favorites")}

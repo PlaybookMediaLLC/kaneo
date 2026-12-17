@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchPatch } from "../../core/use-search-patch";
@@ -7,6 +7,8 @@ import { useListConversationMessages } from "../../hooks/team/use-list-conversat
 import { useListConversationViews } from "../../hooks/team/use-list-conversation-views";
 import { useListConversations } from "../../hooks/team/use-list-conversations";
 import { useListPrincipals } from "../../hooks/team/use-list-principals";
+import { useGetWorkspaceContext } from "../../hooks/team/use-get-workspace-context";
+import { inboxIdentity } from "../../team/inbox-identity";
 import { useMarkConversationRead } from "../../hooks/team/use-mark-conversation-read";
 import { useThreadPresence } from "../../hooks/team/use-thread-presence";
 import { useTeamRuntime } from "../../team/runtime";
@@ -43,11 +45,28 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
   } | null>(null);
   const param = { workspaceId, conversationId };
   const conversation = useGetConversation({ param }, team.viewer);
-  // ponytail: the newest 100 messages only; page with `before` when longer threads matter.
+  const target = useLocation({
+    select: (l) => (l.hash.startsWith("conversation_msg_") ? l.hash : ""),
+  });
   const messages = useListConversationMessages(
     { param, query: { includeInternal: "true", limit: "100" } },
     team.viewer,
   );
+  const missing =
+    target &&
+    messages.data &&
+    !messages.data.items.some((m) => m.id === target);
+  const older = useListConversationMessages(
+    {
+      param: { workspaceId, conversationId: missing ? conversationId : "" },
+      query: { messageId: target, includeInternal: "true", limit: "1" },
+    },
+    team.viewer,
+  );
+  const threadItems =
+    missing && !older.isError && older.data?.items.length
+      ? [...messages.data!.items, ...older.data.items]
+      : messages.data?.items;
   const views = useListConversationViews(
     { param: { workspaceId } },
     team.viewer,
@@ -63,7 +82,11 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     { param: { workspaceId }, query: { limit: "100" } },
     team.viewer,
   );
-  const people = principals.data?.items ?? [];
+  const identity = inboxIdentity(team, principals);
+  const { people } = identity;
+  const myPrincipalId = identity.resolve(
+    useGetWorkspaceContext(identity.input, team.viewer),
+  );
   const viewers = useThreadPresence(
     "conversation",
     workspaceId,
@@ -116,10 +139,14 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     setRestoredDraft,
     conversation,
     messages,
+    target,
+    threadItems,
+    targetStatus: missing ? targetNotice(older, t) : null,
     views,
     waiting,
     list,
     people,
+    myPrincipalId,
     viewers,
     data,
     items,
@@ -130,4 +157,14 @@ export function useTeamConversationPage(props: TeamConversationPageProps) {
     problem,
     title,
   };
+}
+
+function targetNotice(
+  older: ReturnType<typeof useListConversationMessages>,
+  t: (key: string) => string,
+) {
+  if (older.isLoading) return t("team-conversations.threadActions.loading");
+  return !older.isError && older.data?.items.length
+    ? t("team-conversations.threadActions.earlier")
+    : t("team-conversations.threadActions.unavailable");
 }

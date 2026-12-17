@@ -156731,6 +156731,17 @@
           {
             "schema": {
               "type": "string",
+              "description": "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+              "example": "conversation_msg_01m8rxy505fewvz412bd547egh"
+            },
+            "required": false,
+            "description": "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+            "name": "messageId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "description": "Cursor: ID of a message of this conversation. Only messages older than it are returned. Pass the previous page's `nextCursor`; it still works if that message was deleted since. A message of another conversation answers 404. Accepts the TypeID or its UUID. Omit for the newest page.",
               "example": "conversation_msg_01m8rxy505fewvz412bd547egh"
             },
@@ -157238,7 +157249,7 @@
             }
           },
           "404": {
-            "description": "Conversation not found or not visible to the caller's teams, or `before` is not a message of this conversation",
+            "description": "Conversation not found or not visible to the caller's teams, or the cursor or requested message is unavailable in this conversation",
             "content": {
               "application/json": {
                 "schema": {

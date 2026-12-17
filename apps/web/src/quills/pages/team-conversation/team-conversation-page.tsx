@@ -42,10 +42,14 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
     setRestoredDraft,
     conversation,
     messages,
+    target,
+    threadItems,
+    targetStatus,
     views,
     waiting,
     list,
     people,
+    myPrincipalId,
     viewers,
     data,
     items,
@@ -107,10 +111,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
           conversation={data}
           people={people}
           viewers={viewers}
-          myPrincipalId={
-            people.find((person) => person.userId === team.viewer.id)?.id ??
-            null
-          }
+          myPrincipalId={myPrincipalId ?? null}
           onBack={back}
           onPrevious={nav.previous}
           onNext={nav.next}
@@ -124,15 +125,24 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
               void messages.refetch();
             }}
           >
-            {data && messages.data ? (
+            <p
+              role="status"
+              className="text-xs text-muted-foreground empty:hidden"
+            >
+              {targetStatus}
+            </p>
+            {data && threadItems ? (
               <MessageList
+                key={`${workspaceId}:${team.viewer.id}:${conversationId}`}
                 workspaceId={workspaceId}
                 conversationId={conversationId}
                 closed={data.status === "closed"}
-                messages={messages.data.items}
+                messages={threadItems}
+                target={target}
                 customerName={customer}
                 customerAvatarUrl={data.visitorAvatarUrl}
                 people={people}
+                myPrincipalId={myPrincipalId}
                 onRestoreDraft={(text) =>
                   setRestoredDraft((prev) => ({
                     conversationId,
