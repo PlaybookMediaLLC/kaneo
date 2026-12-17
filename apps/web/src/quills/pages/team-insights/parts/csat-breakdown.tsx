@@ -39,7 +39,11 @@ export function CsatBreakdown({ report, onFilter }: CsatBreakdownProps) {
           id: row.week,
           name: calendarDate(row.week, i18n.language, true),
         }))
-      : report[group];
+      : report[group].map((row) =>
+          row.id === "unassigned"
+            ? { ...row, name: t("insights.csat.unassigned") }
+            : row,
+        );
   const rate = new Intl.NumberFormat(i18n.language, {
     style: "percent",
     maximumFractionDigits: 1,

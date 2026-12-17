@@ -5,7 +5,7 @@
 		"channel": "Channel",
 		"clear": "Clear filter · {{name}}",
 		"comments": "All responses",
-		"definition": "Positive ratings are 4 or 5. Negative ratings are 1 or 2. The response rate counts email requests only, including later replies. Earlier ratings may use the assignment at upgrade.",
+		"definition": "Positive ratings are 4 or 5. Negative ratings are 1 or 2. The response rate counts only email requests, including later replies. Unanswered requests use the current assignment. Ratings use assignment at the first rating or, for older ratings, at upgrade.",
 		"distribution": "Rating distribution",
 		"enable": "Ask for a rating when an email conversation closes",
 		"enableText": "Use the current survey sampling, delay and cooldown. Customers who have already received a request won’t receive another.",
@@ -29,6 +29,7 @@
 		"team": "Team",
 		"title": "Customer satisfaction",
 		"truncated": "Only the 50 most rated groups are shown in each breakdown.",
+		"unassigned": "Unassigned",
 		"weekly": "Week of (UTC)",
 		"withComment": "With comments",
 		"withoutComment": "Without comments"
