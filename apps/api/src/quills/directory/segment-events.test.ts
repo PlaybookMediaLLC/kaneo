@@ -261,6 +261,17 @@ describe.skipIf(!url)("incremental segment refresh", () => {
     expect((await stats(row.id)).members).toHaveLength(0);
     await call("POST", "/segments/" + row.id + "/evaluate");
     const before = (await stats(row.id)).row!.nextEvaluationAt!;
+    const paused = await create(
+      "Manual checks only",
+      "company_plan",
+      "eq",
+      "enterprise",
+    );
+    const updated = await call("PUT", "/segments/" + paused.id, {
+      evaluationInterval: "off",
+    });
+    expect(updated.status).toBe(200);
+    expect((await stats(paused.id)).row?.nextEvaluationAt).toBeNull();
     await pool.query(
       `INSERT INTO quills.principal (workspace_id,id,role,type,company_id,created_at)
  SELECT $1,gen_random_uuid(),'user','anonymous',$2::uuid,now() FROM generate_series(1,500)`,
@@ -273,5 +284,6 @@ describe.skipIf(!url)("incremental segment refresh", () => {
       before.getTime(),
     );
     expect(deferred.emitted).toHaveLength(2);
+    expect((await stats(paused.id)).row?.nextEvaluationAt).toBeNull();
   }, 60000);
 });

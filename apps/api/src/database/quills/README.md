@@ -309,17 +309,19 @@ The scheduler lists workspaces with due segments in `quills.runnable_workspaces`
 Each sweep locks up to three rows, skipping rows locked by another worker.
 The worker and manual evaluation share a single bounded membership calculation.
 Unsupported stored rules and more than 10,000 matches preserve the previous
-members. A scheduled run records the problem in the segment fields and retries
-at its next interval. It emits `segment.evaluated` only on membership changes.
-Manual evaluation of an invalid or oversized segment returns HTTP 409.
+members. Both manual and scheduled runs record the problem and next retry
+time, if enabled. Scheduled runs emit `segment.evaluated` only on membership
+changes. A failed manual check commits its status before returning HTTP 409
+and emits no membership event.
 The evaluate-all route processes up to 25 segments immediately and queues the
 remaining segments once, including any with periodic refresh disabled.
 
 The event worker rechecks individual customers after identify, profile and
 company membership changes. A change to a company rechecks up to 500 people
 against company-based rules. Larger companies and any segments beyond the
-first 100 are queued for a full refresh. These one-time checks also run when
-periodic refresh is off. The worker locks the same segment rows as scheduled
+first 100 are queued for a full refresh if periodic refresh is enabled.
+If it is off, use a manual refresh for those larger updates. The worker still
+rechecks individual profiles and locks the same segment rows as scheduled
 refreshes and writes only dynamic memberships. Up to 20 membership changes
 produce individual events. Larger sets produce one workspace summary.
 Replaying the event with unchanged customer data produces no membership event.

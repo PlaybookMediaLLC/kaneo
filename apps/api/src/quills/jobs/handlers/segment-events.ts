@@ -33,6 +33,8 @@ const live = and(
   isNull(segments.deletedAt),
   sql`${segments.evaluationStatus} IS DISTINCT FROM 'invalid_rules'`,
 );
+// A deferred refresh must never re-enable a disabled periodic schedule.
+const scheduled = sql`${segments.evaluationSchedule}->'enabled' IS DISTINCT FROM 'false'::jsonb`;
 const companyDependent = sql`jsonb_path_exists(${segments.rules}, '$.conditions[*] ? (@.attribute starts with "company_")')`;
 
 async function people(db: Database, event: DeliveryEvent) {
@@ -63,6 +65,7 @@ function due(db: Database, condition: SQL) {
     .where(
       and(
         live,
+        scheduled,
         condition,
         sql`(${segments.nextEvaluationAt} IS NULL OR ${segments.nextEvaluationAt}>now())`,
       ),
@@ -93,7 +96,7 @@ async function updateBatch(db: Database, rows: Candidate[], ids: string[]) {
  SELECT j.segment_id FROM joining j GROUP BY j.segment_id
  HAVING count(*)+(SELECT count(*) FROM quills.user_segments s WHERE s.segment_id=j.segment_id)>${MAX_DYNAMIC_MEMBERS}
  ), defer AS (
- UPDATE quills.segments SET next_evaluation_at=now() WHERE id IN (SELECT segment_id FROM overflow)
+ UPDATE quills.segments SET next_evaluation_at=now() WHERE id IN (SELECT segment_id FROM overflow) AND ${scheduled}
  ), added AS (
  INSERT INTO quills.user_segments (segment_id,principal_id,added_by)
  SELECT segment_id,principal_id,'dynamic' FROM joining WHERE segment_id NOT IN (SELECT segment_id FROM overflow)
