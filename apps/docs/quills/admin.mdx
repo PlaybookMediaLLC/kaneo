@@ -127,6 +127,25 @@ It counts only the boards that you can see. Sentiment counts only the posts that
 The API is `GET /quills/{workspaceId}/feedback/insights`. `from` and `to` are UTC days, at most
 180 days apart. The default is the last 30 days.
 
+## Read customer ratings
+
+Open **Insights** and select **Support**. Choose a date range to see customer
+satisfaction, the distribution of scores and weekly results in UTC. Ratings of
+4 or 5 are positive. Ratings of 1 or 2 are negative. Group the results by team,
+teammate, channel or tag, then select a group to see its responses. Choose
+**With comments** to read written feedback. Use **J** and **K** to move between
+responses and **Open conversation** for the original thread.
+
+The response rate counts email requests sent during the date range, including
+responses received later. Ratings appear under the assignment at the first
+rating. Historical ratings imported at upgrade use the assignment at upgrade.
+Unanswered requests use the current assignment. Use **Unassigned** to include
+ratings without a team or teammate.
+
+You only see conversations you can access. People who manage settings can
+enable or disable rating requests when an email conversation closes. This
+keeps the existing sampling, delay and cooldown settings.
+
 ## Review the feedback autopilot
 
 When a conversation closes or a ticket is resolved, the assistant reads the customer's messages and
