@@ -22,5 +22,9 @@
 	"events": "Events",
 	"limits": "Select 1 to 50 events and up to 50 boards.",
 	"save": "Save webhook",
-	"refused": "Could not save. Use a public HTTPS address without credentials or a fragment and check your permissions."
+	"refused": "Could not save. Use a public HTTPS address without credentials or a fragment and check your permissions.",
+	"boardCount": "{{count}} boards selected",
+	"clearBoards": "Clear board filters",
+	"next": "Next boards",
+	"previous": "Previous boards"
 }

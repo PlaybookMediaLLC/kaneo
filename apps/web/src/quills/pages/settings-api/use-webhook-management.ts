@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ListWebhooksResponse } from "../../../api/team/list-webhooks";
-import type { CreateWebhookRequest } from "../../../api/team/create-webhook";
-import { useTeamRuntime } from "../../../team/runtime";
-import { toast } from "../../../ui/upstream";
-import { useCreateWebhook } from "../../../hooks/team/use-create-webhook";
-import { useUpdateWebhook } from "../../../hooks/team/use-update-webhook";
-import { useDeleteWebhook } from "../../../hooks/team/use-delete-webhook";
-import { useRotateWebhookSecret } from "../../../hooks/team/use-rotate-webhook-secret";
+import type { ListWebhooksResponse } from "../../api/team/list-webhooks";
+import type { CreateWebhookRequest } from "../../api/team/create-webhook";
+import { useTeamRuntime } from "../../team/runtime";
+import { toast } from "../../ui/upstream";
+import { useCreateWebhook } from "../../hooks/team/use-create-webhook";
+import { useUpdateWebhook } from "../../hooks/team/use-update-webhook";
+import { useDeleteWebhook } from "../../hooks/team/use-delete-webhook";
+import { useRotateWebhookSecret } from "../../hooks/team/use-rotate-webhook-secret";
 type Hook = ListWebhooksResponse["webhooks"][number];
 
 export function useWebhookManagement() {

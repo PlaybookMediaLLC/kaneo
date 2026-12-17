@@ -16,7 +16,7 @@ import {
 import { CopyField } from "../../../ui/copy-field";
 import { WebhookEditor } from "./webhook-editor";
 import { WebhookRow } from "./webhook-row";
-import { useWebhookManagement } from "./use-webhook-management";
+import { useWebhookManagement } from "../use-webhook-management";
 
 const verify = `import { createHmac, timingSafeEqual } from "node:crypto";
 function verify(headers, rawBody, secret) {
@@ -32,9 +32,12 @@ function verify(headers, rawBody, secret) {
     timingSafeEqual(supplied, expected);
 }`;
 
-export function WebhookManagement() {
+export interface WebhookManagementProps {
+  workspaceId: string;
+}
+export function WebhookManagement({ workspaceId }: WebhookManagementProps) {
   const { t } = useTranslation("quills");
-  const { viewer, workspaceId } = useTeamRuntime();
+  const { viewer } = useTeamRuntime();
   const list = useListWebhooks({ param: { workspaceId } }, viewer);
   const state = useWebhookManagement();
   const rows = list.data?.webhooks ?? [];

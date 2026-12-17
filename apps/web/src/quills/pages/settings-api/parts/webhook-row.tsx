@@ -2,15 +2,13 @@ import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { Button } from "../../../ui/upstream";
 import type { ListWebhooksResponse } from "../../../api/team/list-webhooks";
-import type { useWebhookManagement } from "./use-webhook-management";
+import type { useWebhookManagement } from "../use-webhook-management";
 import { WebhookDeliveriesPanel } from "./webhook-deliveries-panel";
-export function WebhookRow({
-  hook,
-  state,
-}: {
+export interface WebhookRowProps {
   hook: ListWebhooksResponse["webhooks"][number];
   state: ReturnType<typeof useWebhookManagement>;
-}) {
+}
+export function WebhookRow({ hook, state }: WebhookRowProps) {
   const { t, i18n } = useTranslation("quills");
   const { workspaceId } = useTeamRuntime();
   return (
@@ -21,7 +19,7 @@ export function WebhookRow({
           {hook.status === "active" ? t("hooks.active") : t("hooks.paused")}
         </span>
         <span className="text-muted-foreground">
-          {t("hooks.count", { count: hook.events.length })} ·{" "}
+          {t("hooks.count", { count: hook.events.length })}{" "}
           {hook.lastTriggeredAt
             ? new Date(hook.lastTriggeredAt).toLocaleString(i18n.language)
             : t("hooks.never")}
