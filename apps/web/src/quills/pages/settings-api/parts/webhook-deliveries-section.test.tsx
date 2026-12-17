@@ -14,16 +14,12 @@ it("scopes the list to the current workspace and respects disabled controls", as
       "w1",
     ),
   );
-  expect(
-    view.getByRole("button", { name: "Inspect webhook deliveries" }),
-  ).toBeDisabled();
+  expect(view.getByRole("button", { name: "Manage webhooks" })).toBeDisabled();
   expect(api.calls()).toHaveLength(0);
   view.rerender(
     teamElement(<WebhookDeliveriesSection workspaceId="w1" />, {}, "w1"),
   );
-  fireEvent.click(
-    view.getByRole("button", { name: "Inspect webhook deliveries" }),
-  );
+  fireEvent.click(view.getByRole("button", { name: "Manage webhooks" }));
   expect(
     await view.findByText("No webhooks configured for this workspace."),
   ).toBeVisible();
@@ -39,7 +35,8 @@ it("hides the section from members and never loads endpoints", () => {
       "w1",
     ),
   );
-  expect(view.queryByText("Inspect webhook deliveries")).toBeNull();
+  expect(view.queryByRole("heading", { name: "Webhooks" })).toBeNull();
+  expect(view.queryByText("Manage webhooks")).toBeNull();
   expect(api.calls()).toHaveLength(0);
 });
 
@@ -61,9 +58,15 @@ it("creates and rotates without retaining the one-time secret after dismissal", 
   const view = renderComponent(
     teamElement(<WebhookDeliveriesSection workspaceId="w1" />, {}, "w1"),
   );
-  fireEvent.click(
-    view.getByRole("button", { name: "Inspect webhook deliveries" }),
-  );
+  expect(
+    view.getByRole("heading", { level: 2, name: "Webhooks" }),
+  ).toBeVisible();
+  expect(
+    view.getByText(
+      "Add endpoints, choose which events to send, and review signed deliveries.",
+    ),
+  ).toBeVisible();
+  fireEvent.click(view.getByRole("button", { name: "Manage webhooks" }));
   fireEvent.click(await view.findByRole("button", { name: "New webhook" }));
   fireEvent.change(await view.findByLabelText("Endpoint URL"), {
     target: { value: row.url },

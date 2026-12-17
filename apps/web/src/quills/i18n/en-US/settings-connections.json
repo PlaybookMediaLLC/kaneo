@@ -16,13 +16,13 @@
 		"webhooks": {
 			"empty": "No webhooks configured for this workspace.",
 			"emptyDeliveries": "No delivery attempts recorded yet.",
-			"load": "Inspect webhook deliveries",
+			"load": "Manage webhooks",
 			"refresh": "Refresh deliveries",
 			"replay": "Replay",
 			"replayFailed": "Replay failed",
 			"sendTest": "Send test",
-			"text": "Inspect recent webhook attempts, send a signed test event, or replay failed deliveries.",
-			"title": "Webhook deliveries",
+			"text": "Add endpoints, choose which events to send, and review signed deliveries.",
+			"title": "Webhooks",
 			"viewDeliveries": "View deliveries",
 			"deliveryStatus": "· {{status}}"
 		}
