@@ -88,7 +88,7 @@ type Env = {
 type RouteEnv<A> = [A] extends ["teammate" | "app"]
   ? Env
   : { Variables: BaseVariables };
-type Errors = Partial<Record<400 | 403 | 404 | 409 | 502, string>>;
+type Errors = Partial<Record<400 | 403 | 404 | 409 | 422 | 502, string>>;
 /**
  * "app": a sidebar app, the owner of an API key that an active app of the workspace holds (framework/app.ts).
  * "signed": a machine caller that a verifier in signed.ts checks. "internal": the instance's own job waker.

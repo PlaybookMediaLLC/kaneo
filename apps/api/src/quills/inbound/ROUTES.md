@@ -86,6 +86,10 @@ reaches the trusted job path. It answers `{ degraded }`.
 | SES SNS delivery events | Only Resend (Svix) events are received; see "Delivery events". |
 | Cloudflare raw-MIME inbound bridge | A second transport with its own credential and a MIME parser; Resend covers inbound. |
 | Plus-address ticket routing (`+t`) | Conversation reply addresses are built ("Reply routing"); ticket replies by email are not. |
-| Cold-inbound rate limit, spam filter, DMARC and ARC checks, auto-reply detection, attachments, quoted-reply stripping, auto-acknowledgement, the email log row | Large source modules that this slice does not port; the conversation records the mail as received. |
+| Cold-inbound rate limit, spam filter, DMARC and ARC checks, auto-reply detection, attachments, quoted-reply stripping, the email log row | Large source modules that this slice does not port; the conversation records the mail as received. |
 | Ticket replies by email | Need signed ticket reply addresses. |
 | Job wake `workspaceKey`, `jobIds`, `abort` | The source wakes a fleet worker for one workspace; Kaneo runs one shared loop. |
+
+## Opening email acknowledgement
+
+Only an opening human email can schedule an acknowledgement. Both signed inbound mail and mailbox sync record the opening signal. Missing signals, automated replies, forwarded copies and subsequent replies are ineligible. The support mail worker rechecks the workspace policy, opening time, address cooldown and staff replies at delivery. The legacy repeat cap remains readable but cannot trigger a second send. A confirmed send records an internal timeline notice. An ambiguous provider timeout retains the address reservation and prevents a retry of that conversation.

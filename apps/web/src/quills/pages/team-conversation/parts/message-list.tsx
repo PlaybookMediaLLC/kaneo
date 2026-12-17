@@ -87,6 +87,8 @@ export function MessageList(props: MessageListProps) {
   const me = props.people.find((person) => person.userId === team.viewer.id);
   // An unknown teammate, automation and older rows keep the stored text.
   const eventText = (message: Message) => {
+    if (message.systemKind === "auto_ack_sent")
+      return t("team-conversations.events.ackSent");
     const keys = actorKeys[message.systemKind ?? ""];
     const actor = message.systemActorPrincipalId;
     if (!keys || !actor) return message.content;
