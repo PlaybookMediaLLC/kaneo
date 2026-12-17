@@ -159,6 +159,15 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it.each(["getCsatReport", "listCsatResponses"])(
+    "refreshes %s for new ratings in the same workspace only",
+    (operation) => {
+      const key = ["quills", "ws1", "u1", "team", operation, null];
+      const entities = new Set(["conversation"]);
+      expect(matchesQuillsEntityChange(key, "ws1", "u1", entities)).toBe(true);
+      expect(matchesQuillsEntityChange(key, "ws2", "u1", entities)).toBe(false);
+    },
+  );
   it("scopes conversation events without invalidating unrelated feedback or settings queries", () => {
     const entities = new Set<string | null>(["conversation_message"]);
     expect(
