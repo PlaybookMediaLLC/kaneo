@@ -2,7 +2,6 @@ import { ThreadViewersAvatars } from "../ui/inbox/thread-viewers-avatars";
 import { ScheduledSendFooter } from "../ui/inbox/scheduled-send-footer";
 import { SnoozePicker } from "../ui/inbox/snooze-picker";
 import { SnoozeLabel } from "../ui/inbox/snooze-label";
-import { ActionProblem } from "../ui/inbox/action-problem";
 import { ScheduleSendMenu } from "../ui/inbox/schedule-send-menu";
 import { ReplyGuardrailBanner } from "../ui/inbox/reply-guardrail-banner";
 import { AttachmentPicker } from "../ui/attachment-picker";
@@ -55,6 +54,7 @@ import { PortalNavigation } from "../ui/portal-navigation";
 import { PortalShell } from "../ui/portal-shell";
 import { ResultCard } from "../ui/result-card";
 import { WidgetLinkPrompt } from "../ui/widget-link/widget-link-prompt";
+import { ActionProblem } from "../ui/inbox/action-problem";
 import { StateView } from "../ui/state-view";
 import { EmptyState } from "../ui/empty-state";
 import { HeroOrbit } from "../ui/illustrations/hero-orbit";
@@ -242,6 +242,9 @@ export function KitGallery() {
         <div className="grid gap-8">
           <section className="grid gap-4" aria-labelledby="gallery-states">
             <h2 id="gallery-states">{t("core.gallery.states")}</h2>
+            <ActionProblem
+              problem={outcome === "failed" ? { kind: "failed" } : null}
+            />
             <StateView loading>{null}</StateView>
             <StateView empty>{null}</StateView>
             <EmptyState
@@ -832,9 +835,6 @@ export function KitGallery() {
               {t("team-conversations.snooze")}
             </Button>
             <SnoozeLabel until={wakeTime} />
-            <ActionProblem
-              problem={outcome === "failed" ? { kind: "failed" } : null}
-            />
             {snoozing && (
               <SnoozePicker
                 disabled={pending}
