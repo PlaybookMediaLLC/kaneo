@@ -221,6 +221,19 @@ describe.skipIf(!url)("Albus directory", () => {
     ).toBe(200);
     const tooMany = await call("POST", `/segments/${segmentId}/evaluate`);
     expect(tooMany.status).toBe(409);
+    const manual = await inA(async (db) => {
+      const [row] = await db
+        .select()
+        .from(segments)
+        .where(eq(segments.id, segmentId as never))
+        .limit(1);
+      return row;
+    });
+    expect(manual).toMatchObject({
+      evaluationStatus: "too_large",
+      evaluationError: expect.stringMatching(/10000/),
+      nextEvaluationAt: expect.any(Date),
+    });
     const stored = await inA<number>(
       async (db) =>
         (

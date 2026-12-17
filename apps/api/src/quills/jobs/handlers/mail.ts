@@ -1,3 +1,4 @@
+import { recordAckDecision } from "./ack-decision";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { createId } from "@kaneo/ids";
@@ -184,6 +185,13 @@ export async function runMailJob(workspaceId: string, job: JobQueueRow) {
     if (!uncertain)
       await prepared.content.onSettled?.(db, result?.sent === true);
   });
+  if (outcome === "completed" && prepared.content.type === "email_auto_ack") {
+    recordAckDecision(
+      workspaceId,
+      prepared.content.conversationId,
+      result?.sent ? "sent" : "provider_skipped",
+    );
+  }
   if (uncertain) return finish(UNCERTAIN, true);
   return finish(failure?.error, failure?.permanent);
 }

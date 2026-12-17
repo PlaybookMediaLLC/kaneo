@@ -86540,7 +86540,7 @@
                           },
                           "skipped": {
                             "type": "boolean",
-                            "description": "Whether the segment was skipped because its rules match more than 10000 people. A skipped segment keeps its members, and its counts are 0.",
+                            "description": "Whether the segment was skipped because its rules are invalid or match more than 10000 people. A skipped segment keeps its members, and its counts are 0.",
                             "example": false
                           }
                         },
@@ -87543,7 +87543,7 @@
             }
           },
           "409": {
-            "description": "The segment is manual, or its rules match more than 10000 people",
+            "description": "The segment is manual, its stored rules are invalid, or its rules match more than 10000 people",
             "content": {
               "application/json": {
                 "schema": {
