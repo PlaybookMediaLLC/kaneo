@@ -97,12 +97,8 @@ export async function setStatus(
   return true;
 }
 
-/** A teammate close needs every required attribute filled (409 names the missing ones). */
-export async function requireClosable(
-  db: Database,
-  conversation: Conversation,
-) {
-  const required = await db
+export function requiredCloseAttributes(db: Database) {
+  return db
     .select({
       key: conversationAttributeDefinitions.key,
       label: conversationAttributeDefinitions.label,
@@ -114,6 +110,11 @@ export async function requireClosable(
         isNull(conversationAttributeDefinitions.archivedAt),
       ),
     );
+}
+export function missingCloseAttributes(
+  conversation: Conversation,
+  required: readonly { key: string; label: string }[],
+) {
   const filled = new Set(
     attributeEntries(conversation.customAttributes)
       .filter(({ value }) =>
@@ -123,7 +124,17 @@ export async function requireClosable(
       )
       .map(({ key }) => key),
   );
-  const missing = required.filter((attribute) => !filled.has(attribute.key));
+  return required.filter((attr) => !filled.has(attr.key));
+}
+/** A teammate close needs every required attribute filled (409 names the missing ones). */
+export async function requireClosable(
+  db: Database,
+  conversation: Conversation,
+) {
+  const missing = missingCloseAttributes(
+    conversation,
+    await requiredCloseAttributes(db),
+  );
   if (missing.length)
     throw conflict(
       `Missing required attributes: ${missing.map((a) => a.label).join(", ")}`,

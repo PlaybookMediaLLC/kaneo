@@ -1,3 +1,4 @@
+import { dropBlockedEmail } from "../support/email-domain-policy";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { apiRouter, z } from "../../openapi";
@@ -480,7 +481,10 @@ const inbound = defineQuillsRoute({
     const sender = mailbox(data.from);
     if (!sender) return answer("rejected");
     // Email-domain blocklist (#320) runs before creating any customer row or conversation.
-    if ((await isSpamBlocked(db, { email: sender.address })).blocked) {
+    if (
+      (await dropBlockedEmail(db, sender.address, "resend")) ||
+      (await isSpamBlocked(db, { email: sender.address })).blocked
+    ) {
       return answer("blocked");
     }
 
@@ -656,7 +660,9 @@ const inbound = defineQuillsRoute({
         : sender;
     if (
       effectiveRequester.address !== sender.address &&
-      (await isSpamBlocked(db, { email: effectiveRequester.address })).blocked
+      ((await dropBlockedEmail(db, effectiveRequester.address, "resend")) ||
+        (await isSpamBlocked(db, { email: effectiveRequester.address }))
+          .blocked)
     ) {
       return answer("blocked");
     }

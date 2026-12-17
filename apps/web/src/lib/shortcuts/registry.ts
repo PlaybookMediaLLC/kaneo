@@ -15,7 +15,7 @@ const MODIFIER_KEYS = new Set(["Shift", "Meta", "Control", "Alt", "CapsLock"]);
 const EDITABLE =
   "textarea, select, [contenteditable=''], [contenteditable='true'], .ProseMirror, input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit'])";
 const CONTROL =
-  "button, a[href], select, summary, [role='button'], [role='link'], [role='menuitem'], [role='option'], [role='checkbox'], [role='switch'], [role='tab']";
+  "button, input, a[href], select, summary, [role='button'], [role='link'], [role='menuitem'], [role='option'], [role='checkbox'], [role='switch'], [role='tab']";
 const CONTROL_KEYS = new Set(["enter", "space"]);
 const POPUP =
   "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";

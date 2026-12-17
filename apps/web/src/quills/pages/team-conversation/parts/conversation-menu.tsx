@@ -1,26 +1,28 @@
+import { ConversationMailboxItems } from "./conversation-mailbox-items";
+import { BlockMenuItem } from "./block-menu-item";
 import {
-  AlarmClock,
-  AlarmClockOff,
-  Archive,
-  ArchiveRestore,
   Ban,
-  CheckCircle2,
-  CircleSlash,
   EllipsisVertical,
-  Inbox,
-  MailOpen,
+  Copy,
+  FileDown,
+  FileText,
   Play,
-  ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
+import { BlockDomainDialog } from "../../team-conversations/block-domain-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useKeyShortcuts } from "../../../ui/inbox/use-key-shortcuts";
+import {
+  useTranscriptActions,
+  type TranscriptSource,
+} from "../use-transcript-actions";
 import { RunRulePalette } from "./run-rule-palette";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import {
   Menu,
   MenuItem,
+  MenuGroup,
+  MenuGroupLabel,
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
@@ -28,7 +30,9 @@ import {
 import type { ConversationStatus } from "../../team-conversations/conversation-list";
 
 export interface ConversationMenuProps {
+  domain?: string;
   ruleConversationId?: string;
+  transcriptSource?: TranscriptSource;
   status: ConversationStatus;
   /** Ended as spam. */
   spam: boolean;
@@ -57,41 +61,36 @@ export interface ConversationMenuProps {
 function renderBlockMenuItems(
   props: ConversationMenuProps,
   t: (k: string) => string,
+  onBlockDomain: () => void,
 ) {
   return (
     <>
-      {props.blocked === null ? null : (
-        <>
-          <MenuSeparator />
-          {props.blocked ? (
-            <MenuItem onClick={props.onUnblock}>
-              <CircleSlash aria-hidden="true" />
-              {t("team-conversations.unblock")}
-            </MenuItem>
-          ) : (
-            <MenuItem variant="destructive" onClick={props.onBlock}>
-              <Ban aria-hidden="true" />
-              {t("team-conversations.block")}
-            </MenuItem>
-          )}
-        </>
+      {props.domain && (
+        <MenuItem variant="destructive" onClick={onBlockDomain}>
+          <Ban aria-hidden />
+          {t("settings-conversations.moderation.blockDomain")}
+        </MenuItem>
       )}
-      {props.ipBlocked === null || props.ipBlocked === undefined ? null : (
-        <>
-          <MenuSeparator />
-          {props.ipBlocked ? (
-            <MenuItem onClick={props.onUnblockIp}>
-              <CircleSlash aria-hidden="true" />
-              {t("team-conversations.unblockIp")}
-            </MenuItem>
-          ) : (
-            <MenuItem variant="destructive" onClick={props.onBlockIp}>
-              <Ban aria-hidden="true" />
-              {t("team-conversations.blockIp")}
-            </MenuItem>
-          )}
-        </>
-      )}
+      <BlockMenuItem
+        blocked={props.blocked}
+        label={
+          props.blocked
+            ? t("team-conversations.unblock")
+            : t("team-conversations.block")
+        }
+        block={props.onBlock}
+        unblock={props.onUnblock}
+      />
+      <BlockMenuItem
+        blocked={props.ipBlocked}
+        label={
+          props.ipBlocked
+            ? t("team-conversations.unblockIp")
+            : t("team-conversations.blockIp")
+        }
+        block={props.onBlockIp}
+        unblock={props.onUnblockIp}
+      />
     </>
   );
 }
@@ -102,19 +101,21 @@ function renderBlockMenuItems(
  */
 export function ConversationMenu(props: ConversationMenuProps) {
   const { t } = useTranslation("quills");
-  const [open, setOpen] = useState(false);
-  const SpamIcon = props.spam ? ShieldCheck : ShieldAlert;
-  const ArchiveIcon = props.archived ? ArchiveRestore : Archive;
-  const runRule = () => setOpen(true);
+  const { actions, isPending } = useTranscriptActions(props.transcriptSource);
+  const [rule, setRule] = useState<string>();
+  const [block, setBlock] = useState<string>();
+  const runRule = () => setRule(props.ruleConversationId);
   const runnableId = props.disabled ? undefined : props.ruleConversationId;
-  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !open);
+  useKeyShortcuts({ "shift+r": runRule }, Boolean(runnableId) && !rule, {
+    "shift+r": "team-conversations.keys.rule",
+  });
   return (
     <>
       <Menu>
         <MenuTrigger
           render={
             <IconButton
-              disabled={props.disabled}
+              disabled={props.disabled && !actions.length}
               label={t("team-conversations.more")}
             />
           }
@@ -122,77 +123,58 @@ export function ConversationMenu(props: ConversationMenuProps) {
           <EllipsisVertical aria-hidden="true" />
         </MenuTrigger>
         <MenuPopup align="end">
-          {props.ruleConversationId && (
-            <MenuItem onClick={runRule}>
-              <Play aria-hidden="true" />
-              {t("automation.runRule")}
-              <kbd className="ms-auto text-xs">{t("automation.runKey")}</kbd>
-            </MenuItem>
+          {!props.disabled && (
+            <>
+              {props.ruleConversationId && (
+                <MenuItem onClick={runRule}>
+                  <Play aria-hidden="true" />
+                  {t("automation.runRule")}
+                  <kbd className="ms-auto text-xs">
+                    {t("automation.runKey")}
+                  </kbd>
+                </MenuItem>
+              )}
+              <ConversationMailboxItems {...props} />
+              {renderBlockMenuItems(props, t, () => setBlock(props.domain))}
+            </>
           )}
-          {renderMailboxItems(props, t)}
-          <MenuItem onClick={props.spam ? props.onNotSpam : props.onSpam}>
-            <SpamIcon aria-hidden="true" />
-            {props.spam
-              ? t("team-conversations.notSpam")
-              : t("team-conversations.markSpam")}
-          </MenuItem>
-          <MenuItem
-            onClick={props.archived ? props.onUnarchive : props.onArchive}
-          >
-            <ArchiveIcon aria-hidden="true" />
-            {props.archived
-              ? t("team-conversations.unarchive")
-              : t("team-conversations.archive")}
-          </MenuItem>
-          {renderBlockMenuItems(props, t)}
+          {actions.length > 0 && (
+            <MenuGroup>
+              {!props.disabled && <MenuSeparator />}
+              <MenuGroupLabel>
+                {t("team-conversations.transcript.notes")}
+              </MenuGroupLabel>
+              {actions.map((action) => {
+                const Icon =
+                  action.value === "export-pdf"
+                    ? FileDown
+                    : action.value === "copy-markdown"
+                      ? Copy
+                      : FileText;
+                return (
+                  <MenuItem
+                    key={action.value}
+                    disabled={isPending}
+                    onClick={action.onRun}
+                  >
+                    <Icon aria-hidden="true" />
+                    {action.label}
+                  </MenuItem>
+                );
+              })}
+            </MenuGroup>
+          )}
         </MenuPopup>
       </Menu>
-      {open && props.ruleConversationId && (
+      {block && (
+        <BlockDomainDialog domain={block} onClose={() => setBlock(undefined)} />
+      )}
+      {rule && (
         <RunRulePalette
-          conversationId={props.ruleConversationId}
-          onClose={() => setOpen(false)}
+          conversationId={rule}
+          onClose={() => setRule(undefined)}
         />
       )}
-    </>
-  );
-}
-
-function renderMailboxItems(
-  props: ConversationMenuProps,
-  t: (key: string) => string,
-) {
-  return (
-    <>
-      {props.onMarkUnread ? (
-        <MenuItem onClick={props.onMarkUnread}>
-          <MailOpen aria-hidden="true" />
-          {t("team-conversations.mailbox.markUnread")}
-        </MenuItem>
-      ) : null}
-      {props.onMoveInbox ? (
-        <MenuItem onClick={props.onMoveInbox}>
-          <Inbox aria-hidden="true" />
-          {t("team-conversations.mailbox.moveInbox")}
-        </MenuItem>
-      ) : null}
-      {props.status === "open" && props.onOfferSolution ? (
-        <MenuItem onClick={props.onOfferSolution}>
-          <CheckCircle2 aria-hidden="true" />
-          {t("team-conversations.offerSolution")}
-        </MenuItem>
-      ) : null}
-      {props.status === "open" ? (
-        <MenuItem onClick={props.onSnooze}>
-          <AlarmClock aria-hidden="true" />
-          {t("team-conversations.snooze")}
-        </MenuItem>
-      ) : null}
-      {props.status === "snoozed" ? (
-        <MenuItem onClick={props.onUnsnooze}>
-          <AlarmClockOff aria-hidden="true" />
-          {t("team-conversations.unsnooze")}
-        </MenuItem>
-      ) : null}
     </>
   );
 }

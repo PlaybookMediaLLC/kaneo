@@ -16,6 +16,7 @@ import {
   conversationTags,
 } from "../../database/quills/schema/conversation";
 import { conversationAttributeDefinitions } from "../../database/quills/schema/conversation-attributes";
+import { conversationShares } from "../../database/quills/schema/email-mailboxes";
 import { events } from "../../database/quills/schema/events";
 import { files } from "../../database/quills/schema/files";
 import { boardProjects } from "../../database/quills/schema/platform-links";
@@ -337,6 +338,121 @@ describe.skipIf(!url)("Support conversations", () => {
     });
   });
 
+  it("exports matching Markdown and PDF transcripts, with ordered notes and Unicode across pages", async () => {
+    const thread = await world.scoped(world.a, world.users.owner, (db) =>
+      conversation(db, ids.ownerId, ids.visitor, { subject: "Héllo 世界" }),
+    );
+    const c = thread.conversationId;
+    const transcript = `/conversations/${c}/transcript`;
+    const note = await owner("POST", `/conversations/${c}/note`, {
+      content: "Καλημέρα\n" + "Another line\n".repeat(100) + "Final note",
+    });
+    expect(note.status).toBe(200);
+    const deleted = await owner("POST", `/conversations/${c}/reply`, {
+      content: "Do not share",
+    });
+    await owner("DELETE", `/conversation-messages/${deleted.body.message.id}`);
+    const markdown = await owner("GET", transcript);
+    expect(markdown.body).toMatchObject({
+      filename: `conversation-${c}.md`,
+      mimeType: "text/markdown",
+      truncated: false,
+    });
+    const pdf = await owner("GET", transcript + "?format=pdf");
+    expect(pdf.status).toBe(200);
+    expect(pdf.body).toMatchObject({
+      filename: `conversation-${c}.pdf`,
+      mimeType: "application/pdf",
+      truncated: false,
+    });
+    const bytes = Buffer.from(pdf.body.content, "base64");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const { extractText } = await import("unpdf");
+    const { text, totalPages } = await extractText(Uint8Array.from(bytes), {
+      mergePages: true,
+    });
+    expect(totalPages).toBeGreaterThan(1);
+    for (const result of [text, markdown.body.content]) {
+      expect(result).toContain("Héllo 世界");
+      expect(result).toContain("Support Customer (visitor)");
+      expect(result).toContain("internal note");
+      expect(result).toContain("UTC");
+      expect(result).toContain("Καλημέρα");
+      expect(result).toContain("Final note");
+      expect(result.indexOf("Help")).toBeLessThan(result.indexOf("Final note"));
+      expect(result).not.toContain("Do not share");
+    }
+    expect(await eventCount("conversation.transcript_exported", c)).toBe(2);
+    expect((await owner("GET", transcript + "?format=html")).status).toBe(400);
+  });
+
+  it("hides private transcripts and refuses unsafe PDF pagination without losing Markdown", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db) => {
+        const result = await conversation(db, ids.ownerId, ids.visitor, {
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        });
+        await db.insert(conversationMessages).values(
+          [1, 2].map(() => ({
+            conversationId: result.conversationId,
+            senderType: "visitor" as const,
+            principalId: ids.visitor,
+            content: "first" + "\n".repeat(5500) + "last",
+          })),
+        );
+        return result;
+      },
+    );
+    const path = `/conversations/${thread.conversationId}/transcript`;
+    for (const format of ["markdown", "pdf"]) {
+      expect((await member("GET", path + "?format=" + format)).status).toBe(
+        404,
+      );
+    }
+    expect((await owner("GET", path + "?format=pdf")).status).toBe(409);
+    expect(
+      (await owner("GET", path + "?format=markdown")).body.content,
+    ).toContain("last");
+  });
+
+  it("shows the transcript cap in both documents and omits later messages", async () => {
+    const c = await world.scoped(world.a, world.users.owner, async (db) => {
+      const { conversationId } = await conversation(
+        db,
+        ids.ownerId,
+        ids.visitor,
+      );
+      await db.insert(conversationMessages).values(
+        Array.from({ length: 4998 }, (_, i) => ({
+          conversationId,
+          principalId: ids.visitor,
+          senderType: "visitor" as const,
+          createdAt: new Date(Date.now() + 1000 + i),
+          content: `part-${i}`,
+        })),
+      );
+      return conversationId;
+    });
+    const path = `/conversations/${c}/transcript`;
+    const markdown = await owner("GET", path);
+    const pdf = await owner("GET", path + "?format=pdf");
+    expect(markdown.body.truncated).toBe(true);
+    expect(pdf.body.truncated).toBe(true);
+    const { extractText } = await import("unpdf");
+    const { text } = await extractText(
+      Uint8Array.from(Buffer.from(pdf.body.content, "base64")),
+      { mergePages: true },
+    );
+    for (const output of [text, markdown.body.content]) {
+      expect(output).toContain("part-4996");
+      expect(output).not.toContain("part-4997");
+      expect(output).toContain("Transcript truncated");
+    }
+  }, 60000);
+
   it("keeps notes out of the preview, and deleted text leaves it", async () => {
     const thread = await world.scoped(world.a, world.users.owner, (db) =>
       conversation(db, ids.ownerId, ids.visitor),
@@ -435,6 +551,126 @@ describe.skipIf(!url)("Support conversations", () => {
         ),
     );
     expect(notes).toHaveLength(1);
+  });
+
+  it("prevents read-only shares from snoozing, reopening or closing a private conversation", async () => {
+    const id = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => {
+        const { conversationId } = await conversation(
+          db,
+          actor.principalId,
+          ids.visitor,
+          { visibility: "private", ownerPrincipalId: actor.principalId },
+        );
+        await db.insert(conversationShares).values({
+          conversationId,
+          sharedByPrincipalId: actor.principalId,
+          sharedWithPrincipalId: ids.memberId,
+          canReply: false,
+        });
+        return conversationId;
+      },
+    );
+    const path = `/conversations/` + id;
+    expect((await member("GET", path)).status).toBe(200);
+    const before = await eventCount("conversation.status_changed", id);
+    expect(
+      (
+        await member("POST", path + "/snooze", {
+          until: new Date(Date.now() + 60000).toISOString(),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await member("POST", path + "/status", { status: "snoozed" })).status,
+    ).toBe(403);
+    expect(
+      (await member("POST", path + "/status", { status: "closed" })).status,
+    ).toBe(403);
+    expect((await row(id))!.status).toBe("open");
+    expect(await eventCount("conversation.status_changed", id)).toBe(before);
+    expect(
+      (await owner("POST", path + "/snooze", { until: null })).status,
+    ).toBe(200);
+    expect(
+      (await member("POST", path + "/status", { status: "open" })).status,
+    ).toBe(403);
+  });
+
+  it("allows business conflicts only after authorizing every row and reports no-ops separately", async () => {
+    const ids20 = await world.scoped(world.a, world.users.owner, async (db) =>
+      (
+        await db
+          .insert(conversations)
+          .values(
+            Array.from({ length: 20 }, (_, i) => ({
+              visitorPrincipalId: ids.visitor,
+              channel: "messenger" as const,
+              subject: "Bulk " + i,
+            })),
+          )
+          .returning({ id: conversations.id })
+      ).map((r) => r.id),
+    );
+    const bulk = (conversationIds: string[]) =>
+      owner("POST", "/conversations/bulk", {
+        conversationIds,
+        allowPartial: true,
+        action: { type: "close" },
+      });
+    const before = await eventCount("conversation.bulk_updated");
+    const first = ids20[0]!;
+    expect((await bulk([])).status).toBe(400);
+    expect((await bulk([first, first])).status).toBe(400);
+    expect(
+      (await bulk(Array.from({ length: 101 }, () => createId("conversation"))))
+        .status,
+    ).toBe(400);
+    expect(
+      (await bulk(Array.from({ length: 100 }, () => createId("conversation"))))
+        .status,
+    ).toBe(404);
+    expect((await bulk([first, foreign.conversationId])).status).toBe(404);
+    expect((await row(first))!.status).toBe("open");
+    const requirement = await requiredAttribute();
+    try {
+      const ready = ids20.slice(0, 18);
+      await world.scoped(world.a, world.users.owner, async (db) => {
+        await db
+          .update(conversations)
+          .set({
+            customAttributes: {
+              [requirement.key]: {
+                v: "Done",
+                src: "agent",
+                at: new Date().toISOString(),
+              },
+            },
+          })
+          .where(inArray(conversations.id, ready));
+      });
+      const response = await bulk(ids20);
+      expect(response.status).toBe(200);
+      expect(response.body.changedIds).toEqual([...ready].sort());
+      expect(response.body.failures).toEqual(
+        ids20
+          .slice(18)
+          .sort()
+          .map((id) => ({ id, reason: "required_attributes" })),
+      );
+      expect((await row(first))!.status).toBe("closed");
+      expect((await row(ids20[19]!))!.status).toBe("open");
+      expect((await bulk([first])).body).toMatchObject({
+        changedIds: [],
+        failures: [],
+      });
+      expect((await bulk(ids20)).body.changedIds).toEqual([]);
+      expect(await eventCount("conversation.bulk_updated")).toBe(before + 1);
+    } finally {
+      await archive(requirement.id);
+    }
   });
 
   it("applies a bulk update to every conversation or to none", async () => {

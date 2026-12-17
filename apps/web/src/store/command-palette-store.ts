@@ -3,10 +3,19 @@ import { create } from "zustand";
 type CommandPaletteState = {
   open: boolean;
   openedCount: number;
+  inboxCommands?: {
+    value: string;
+    label: string;
+    onRun: () => void;
+    shortcut: string;
+  }[];
+  bulkAction?: { value: string; label: string; onRun: () => void };
+  conversationAction?: { value: string; label: string; onRun: () => void };
   insertSavedReply?: () => void;
   openedWorkspaces: Record<string, true>;
   setOpen: (open: boolean, workspaceId?: string) => void;
   toggle: (workspaceId?: string) => void;
+  transcriptActions?: { value: string; label: string; onRun: () => void }[];
   openPalette: (workspaceId?: string) => void;
 };
 

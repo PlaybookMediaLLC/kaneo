@@ -126,6 +126,7 @@ export function useConversationHeader({
   return {
     t,
     team,
+    menuAccess: menuAccess(team, conversation, locked, param),
     status,
     assign,
     end,
@@ -152,5 +153,24 @@ export function useConversationHeader({
     blocked,
     ipBlocked,
     name,
+  };
+}
+
+function menuAccess(
+  team: ReturnType<typeof useTeamRuntime>,
+  conversation: ConversationHeaderProps["conversation"],
+  locked: boolean,
+  param: { workspaceId: string; conversationId: string },
+) {
+  if (!conversation || team.permissionsLoading) return {};
+  return {
+    transcriptSource: team.permissions.read ? param : undefined,
+    ruleConversationId:
+      conversation.visibility === "shared" && !locked
+        ? conversation.id
+        : undefined,
+    domain: team.permissions.manageSettings
+      ? conversation.visitorEmail?.split("@")[1]
+      : undefined,
   };
 }

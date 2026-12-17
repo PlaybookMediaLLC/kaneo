@@ -14,6 +14,8 @@ import {
 } from "../feedback/settings-json";
 import { defineQuillsRoute } from "../framework/define-route";
 import { resendInbound } from "../framework/signed";
+import { normalizeEmailDomain } from "../framework/anti-spam";
+import { readBlockedDomains, updateDomains } from "./email-domain-policy";
 import { awayReplySchema, readAwayReply } from "./away-reply";
 
 // Support settings stored in the workspace settings row: office hours, routing, email auto-ack and
@@ -490,7 +492,24 @@ const normalize = (entries: unknown[]) =>
   [
     ...new Set(entries.map(trusted).filter((e): e is string => e !== null)),
   ].slice(0, MAX_TRUSTED);
+const domainEntry = z
+  .string()
+  .trim()
+  .min(1)
+  .max(253)
+  .refine(
+    (value) => Boolean(normalizeEmailDomain(value)),
+    "Enter a valid domain",
+  );
 const spamSchema = z.object({
+  blockedDomains: z
+    .array(z.string())
+    .max(500)
+    .openapi({
+      description:
+        "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+      example: ["spam.example"],
+    }),
   trustedSenders: z.array(z.string()).openapi({
     description:
       "Trusted senders, up to 500: lower-case email addresses (`jane@example.com`) or domains (`example.com`). A new conversation from a trusted sender skips the spam check.",
@@ -505,6 +524,7 @@ const spamSchema = z.object({
 const readSpam = (text: string | null) => {
   const bag = parseBag(text) ?? {};
   return {
+    blockedDomains: readBlockedDomains(bag.blockedDomains),
     trustedSenders: Array.isArray(bag.trustedSenders)
       ? normalize(bag.trustedSenders)
       : [],
@@ -541,6 +561,20 @@ const setSpam = defineQuillsRoute({
   action: "manage_settings",
   body: z
     .object({
+      blockedDomains: z
+        .array(domainEntry)
+        .max(500)
+        .optional()
+        .openapi({
+          description:
+            "Replace blocked email domains, including subdomains. Empty clears all blocks.",
+          example: ["spam.example"],
+        }),
+      blockDomain: domainEntry.optional().openapi({
+        description:
+          "Add a single email domain without replacing other domains. Mutually exclusive with blockedDomains.",
+        example: "spam.example",
+      }),
       trustedSenders: z
         .array(z.string().max(320))
         .max(MAX_TRUSTED)
@@ -559,6 +593,10 @@ const setSpam = defineQuillsRoute({
     .refine(
       (b) => Object.values(b).some((v) => v !== undefined),
       "Send at least one field",
+    )
+    .refine(
+      (b) => !b.blockedDomains || !b.blockDomain,
+      "Choose one domain update",
     ),
   response: spamSchema,
   responseDescription: "The spam filter settings",
@@ -575,6 +613,7 @@ const setSpam = defineQuillsRoute({
     if (!row) throw new Error("Albus workspace was not initialized");
     const current = readSpam(row.text);
     const next = {
+      blockedDomains: await updateDomains(db, current.blockedDomains, body),
       trustedSenders: body.trustedSenders
         ? normalize(body.trustedSenders)
         : current.trustedSenders,

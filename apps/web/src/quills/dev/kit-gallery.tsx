@@ -1,5 +1,8 @@
 import { ThreadViewersAvatars } from "../ui/inbox/thread-viewers-avatars";
 import { ScheduledSendFooter } from "../ui/inbox/scheduled-send-footer";
+import { SnoozePicker } from "../ui/inbox/snooze-picker";
+import { SnoozeLabel } from "../ui/inbox/snooze-label";
+import { ActionProblem } from "../ui/inbox/action-problem";
 import { ScheduleSendMenu } from "../ui/inbox/schedule-send-menu";
 import { ReplyGuardrailBanner } from "../ui/inbox/reply-guardrail-banner";
 import { AttachmentPicker } from "../ui/attachment-picker";
@@ -156,6 +159,8 @@ export function KitGallery() {
   const [outcome, setOutcome] = useState<keyof typeof outcomes>("success");
   const [text, setText] = useState("");
   const [listWidth, setListWidth] = useState(360);
+  const [snoozing, setSnoozing] = useState(false);
+  const [wakeTime, setWakeTime] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [mode, setMode] = useState("reply");
   const [naming, setNaming] = useState(false);
@@ -823,6 +828,20 @@ export function KitGallery() {
               onDismiss={() => setEmpty(true)}
             />
             {/* RFC 0004 revision 2: the inbox, request and thread parts. */}
+            <Button onClick={() => setSnoozing(true)}>
+              {t("team-conversations.snooze")}
+            </Button>
+            <SnoozeLabel until={wakeTime} />
+            <ActionProblem
+              problem={outcome === "failed" ? { kind: "failed" } : null}
+            />
+            {snoozing && (
+              <SnoozePicker
+                disabled={pending}
+                onClose={() => setSnoozing(false)}
+                onSelect={setWakeTime}
+              />
+            )}
             <ListHeader
               title={t("inbox.title")}
               headingLevel={2}

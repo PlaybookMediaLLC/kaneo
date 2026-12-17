@@ -19,6 +19,9 @@ import {
   readContext,
 } from "./conversation-list";
 import { ConversationListPane } from "./conversation-list-pane";
+import { InboxShortcuts } from "../inbox-shortcuts/inbox-shortcuts";
+import { useInboxSnooze } from "./use-inbox-snooze";
+import { ConversationBulkList } from "../inbox-bulk/conversation-bulk-list";
 import { ConversationRows } from "./conversation-rows";
 import { listTitle } from "./list-filters";
 import { NewMessage } from "./parts/new-message";
@@ -65,6 +68,11 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
     team.viewer,
   );
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const snooze = useInboxSnooze(
+    items.find((item) => item.id === active),
+    composing || saving,
+    items,
+  );
   const href = (id: string) => conversationHref(workspaceId, id, context);
   const open = (id: string) => void navigate({ href: href(id) });
   useListNavigation({
@@ -92,6 +100,13 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
       variant="app"
       landmark={false}
     >
+      {!composing && !saving && (
+        <InboxShortcuts
+          key={JSON.stringify([workspaceId, team.viewer.id, active])}
+          item={items.find((item) => item.id === active)}
+          onOpen={open}
+        />
+      )}
       <DetailLayout
         listLabel={title}
         itemOpen={composing}
@@ -123,22 +138,30 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
                 void list.refetch();
               }}
             >
-              <ConversationRows
-                workspaceId={workspaceId}
+              {snooze.panel}
+              <ConversationBulkList
                 context={context}
                 items={items}
-                people={principals.data?.items ?? []}
-                activeId={active}
-                onOpen={open}
-                more={
-                  list.hasNextPage
-                    ? {
-                        loading: list.isFetchingNextPage,
-                        load: () => void list.fetchNextPage(),
-                      }
-                    : undefined
-                }
-              />
+                active={active}
+              >
+                <ConversationRows
+                  onSnooze={snooze.open}
+                  workspaceId={workspaceId}
+                  context={context}
+                  items={items}
+                  people={principals.data?.items ?? []}
+                  activeId={active}
+                  onOpen={open}
+                  more={
+                    list.hasNextPage
+                      ? {
+                          loading: list.isFetchingNextPage,
+                          load: () => void list.fetchNextPage(),
+                        }
+                      : undefined
+                  }
+                />
+              </ConversationBulkList>
             </TeamStateView>
           </ConversationListPane>
         }
