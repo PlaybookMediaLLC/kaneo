@@ -1,17 +1,17 @@
 import { Plus, ScrollText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { TeamStateView } from "../../../team/team-state-view";
+import { TeamStateView } from "../../team/team-state-view";
 import {
   Button,
   ConfirmDialog,
   SettingsCard,
   SettingsEmpty,
   SettingsSection,
-} from "../../../ui/upstream";
-import { useGuidanceSectionState } from "../use-guidance-section-state";
-import { GuidanceFilterToggle } from "./guidance-filter-toggle";
-import { GuidanceRuleDialog } from "./guidance-rule-dialog";
-import { GuidanceRuleRow } from "./guidance-rule-row";
+} from "../../ui/upstream";
+import { useGuidanceSectionState } from "./use-guidance-section-state";
+import { GuidanceFilterToggle } from "./parts/guidance-filter-toggle";
+import { GuidanceRuleDialog } from "./parts/guidance-rule-dialog";
+import { GuidanceRuleRow } from "./parts/guidance-rule-row";
 
 export interface GuidanceSectionProps {
   workspaceId: string;
@@ -64,13 +64,13 @@ export function GuidanceSection({ workspaceId }: GuidanceSectionProps) {
               key={rule.id}
               draggable={state.canManage && !state.reordering}
               onDragStart={(e) =>
-                e.dataTransfer.setData("application/x-kaneo-rule", rule.id)
+                e.dataTransfer.setData("application/x-guidance-rule", rule.id)
               }
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
                 const source = e.dataTransfer.getData(
-                  "application/x-kaneo-rule",
+                  "application/x-guidance-rule",
                 );
                 if (source && state.canManage && !state.reordering)
                   void state.moveRule(source, index);

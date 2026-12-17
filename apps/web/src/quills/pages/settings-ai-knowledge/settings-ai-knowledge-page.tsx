@@ -1,5 +1,5 @@
 import { Performance } from "./performance";
-import { GuidanceSection } from "../settings-conversations-guardrails/parts/guidance-section";
+import { GuidanceSection } from "../settings-conversations-guardrails/guidance-section";
 import { SkillsPanel } from "../settings-conversations-skills/skills-panel";
 import { ConnectorsPanel } from "../settings-conversations-connectors/connectors-panel";
 import { useTranslation } from "react-i18next";

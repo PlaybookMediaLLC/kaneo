@@ -168,3 +168,15 @@ describe("AI knowledge", () => {
     expect(view.getByText(/14 calls/)).toHaveTextContent("275 tokens");
   });
 });
+
+it("loads the shared rules and their statistics only on the guidance tab", async () => {
+  prepare();
+  api.reply({ items: [] });
+  api.reply({ items: [] });
+  const view = renderPage(SettingsAiKnowledgePage, meta);
+  await view.findByText(/published help articles/);
+  expect(api.calls("listQuillsGuidanceRules")).toHaveLength(0);
+  fireEvent.click(view.getByRole("tab", { name: "Guidance" }));
+  expect(await view.findByText("No guidance rules")).toBeVisible();
+  expect(api.calls("getQuillsGuidanceRuleStats")).toHaveLength(1);
+});
