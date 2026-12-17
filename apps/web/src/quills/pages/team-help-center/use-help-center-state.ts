@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useArticleRoutes } from "./use-article-routes";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListHelpCenterCategoriesResponse } from "../../api/team/list-help-center-categories";
@@ -8,7 +8,7 @@ import { useListCustomDomains } from "../../hooks/team/use-list-custom-domains";
 import { useListHelpCenterArticlesInfinite } from "../../hooks/team/use-list-help-center-articles-infinite";
 import { useListHelpCenterCategories } from "../../hooks/team/use-list-help-center-categories";
 import { useTeamRuntime } from "../../team/runtime";
-import { teamHref } from "../../team/team-href";
+
 import { useKeyShortcuts } from "../../ui/inbox/use-key-shortcuts";
 import { useListNavigation } from "../../ui/inbox/use-list-navigation";
 import { toast, useDebouncedValue } from "../../ui/upstream";
@@ -287,21 +287,6 @@ function useHelpCenterFilters(
     activeId,
     setActiveId,
     ...views,
-  };
-}
-
-function useArticleRoutes(workspaceId: string, categoryId: string | undefined) {
-  const navigate = useNavigate();
-  const articleHref = (id: string) =>
-    teamHref(workspaceId, `/help-center/${id}`);
-  return {
-    articleHref,
-    openArticle: (id: string) => void navigate({ to: articleHref(id) }),
-    newArticle: () =>
-      void navigate({
-        to: articleHref("new"),
-        search: categoryId ? { categoryId } : undefined,
-      }),
   };
 }
 

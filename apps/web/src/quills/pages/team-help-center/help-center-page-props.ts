@@ -100,6 +100,7 @@ function buildWorkspaceCallbacks(s: State, nav: NavCallbacks) {
     onPeek: s.setPeekId,
     onOpenArticle: s.openArticle,
     onCreateArticle: s.newArticle,
+    onDraft: s.draftFromSearch,
     onLoadMore: () => void s.articles.fetchNextPage(),
     onBulkPublish: () => s.actions.bulkPublish(ids, s.selection.clear),
     onBulkUnpublish: () => s.actions.bulkUnpublish(ids, s.selection.clear),

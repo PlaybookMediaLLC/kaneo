@@ -1,3 +1,4 @@
+import { pageViews } from "../../../database/quills/schema/visitor-analytics";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -5,6 +6,7 @@ import { Pool } from "pg";
 import * as kaneo from "../../../database/schema";
 import { settings } from "../../../database/quills/schema/auth";
 import {
+  helpCenterArticleFeedback,
   helpCenterArticles,
   helpCenterCategories,
   helpCenterRedirectRules,
@@ -579,6 +581,83 @@ describe.skipIf(!url)("Albus help center", () => {
     ]);
   });
 
+  it("ranks dated portal views across locales and counts feedback separately under RLS", async () => {
+    const env = contractEnv();
+    const ids = await helpCenterIn(env, env.a);
+    const old = new Date(Date.now() - 86400000 - 1000);
+    const path = "/hc/en/articles/" + ids.articleUrlId + "-example";
+    const base = {
+      siteOrigin: "https://kb.example.test",
+      surface: "portal" as const,
+      path,
+      visitorHash: "test-hash",
+    };
+    await env.scoped(env.a, async (db) => {
+      await db
+        .insert(pageViews)
+        .values([
+          base,
+          { ...base, path: "/portal/" + env.a + path.replace("/en/", "/fr/") },
+          { ...base, occurredAt: old },
+          { ...base, surface: "widget" },
+        ]);
+      await db.insert(helpCenterArticleFeedback).values([
+        { articleId: ids.articleId, helpful: true },
+        {
+          articleId: ids.articleId,
+          helpful: false,
+          reason: "Old vote",
+          createdAt: old,
+        },
+      ]);
+    });
+    await env.scoped(env.b, (db) => db.insert(pageViews).values(base));
+    const rank = (query: string) =>
+      send("GET", "/help-center/analytics/articles?limit=1&" + query);
+    const day = await rank("days=1");
+    expect(day.status).toBe(200);
+    expect(day.body.articles[0]).toMatchObject({
+      id: ids.articleId,
+      viewCount: 2,
+      helpfulCount: 1,
+      notHelpfulCount: 1,
+    });
+    expect((await rank("days=7")).body.articles[0]).toMatchObject({
+      id: ids.articleId,
+      viewCount: 3,
+      helpfulCount: 1,
+      notHelpfulCount: 2,
+    });
+    expect((await rank("days=7&order=least")).body.articles[0].viewCount).toBe(
+      0,
+    );
+    expect((await rank("days=0")).status).toBe(400);
+    const reasons =
+      "/help-center/articles/" + ids.articleId + "/feedback-reasons?days=";
+    expect((await send("GET", reasons + "1")).body.reasons).toHaveLength(1);
+    expect((await send("GET", reasons + "7")).body.reasons).toHaveLength(2);
+  });
+  it("filters unanswered searches before ranking and preserves total counts", async () => {
+    const env = contractEnv();
+    const missing = env.id("missing");
+    const most = env.id("most");
+    await env.scoped(env.a, (db) =>
+      db.insert(helpCenterSearchQueries).values(
+        Array.from({ length: 9 }, (_, i) => ({
+          query: i < 5 ? most : missing,
+          normalizedQuery: i < 5 ? most : missing,
+          locale: "en",
+          resultsCount: i === 8 ? 0 : 3,
+        })),
+      ),
+    );
+    const route = "/help-center/analytics/search-terms?limit=1&days=7";
+    expect((await send("GET", route)).body.terms[0].term).toBe(most);
+    expect(
+      (await send("GET", route + "&noResults=true")).body.terms[0],
+    ).toMatchObject({ term: missing, searches: 4, zeroResultSearches: 1 });
+    expect((await send("GET", route + "&noResults=0")).status).toBe(400);
+  });
   it("bounds the search terms window to the search log retention", async () => {
     const env = contractEnv();
     const term = env.id("term");

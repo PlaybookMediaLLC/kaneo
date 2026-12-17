@@ -13,6 +13,7 @@ export interface HelpCenterSecondaryPanelProps {
   articles: readonly ListedArticle[];
   categories: readonly Category[];
   canManage: boolean;
+  onDraft?: (term: string) => void;
 }
 
 /** Renders secondary Help Center sections (Redirect rules, Insights, Freshness, Settings). */
@@ -22,6 +23,7 @@ export function HelpCenterSecondaryPanel({
   articles,
   categories,
   canManage,
+  onDraft,
 }: HelpCenterSecondaryPanelProps) {
   if (activeTab === "redirects") {
     return (
@@ -36,7 +38,11 @@ export function HelpCenterSecondaryPanel({
   if (activeTab === "insights") {
     return (
       <div className="p-4">
-        <HcInsightsTab workspaceId={workspaceId} />
+        <HcInsightsTab
+          key={workspaceId}
+          workspaceId={workspaceId}
+          onDraft={onDraft}
+        />
       </div>
     );
   }

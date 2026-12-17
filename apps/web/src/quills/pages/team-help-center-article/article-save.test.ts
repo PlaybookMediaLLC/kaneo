@@ -8,6 +8,20 @@ import {
 } from "./article-save";
 
 describe("article-save", () => {
+  it("uses the unmet query only for a new article and keeps the selected category", () => {
+    expect(draftFromArticle(null, "cat", "How to reset")).toMatchObject({
+      title: "How to reset",
+      categoryId: "cat",
+      content: "",
+    });
+    expect(
+      draftFromArticle(
+        getHelpCenterArticleFixture.ok({ title: "Existing" }),
+        "cat",
+        "How to reset",
+      ).title,
+    ).toBe("Existing");
+  });
   it("rejects empty title, empty content, and malformed slugs", () => {
     expect(
       validateArticleDraft({

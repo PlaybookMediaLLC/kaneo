@@ -120559,11 +120559,11 @@
               "minimum": 1,
               "maximum": 366,
               "default": 30,
-              "description": "Length of the trailing window in days, counted back from now",
+              "description": "Trailing days counted back from now, capped by log retention",
               "example": 30
             },
             "required": false,
-            "description": "Length of the trailing window in days, counted back from now",
+            "description": "Trailing days counted back from now, capped by log retention",
             "name": "days",
             "in": "query"
           },
@@ -122359,6 +122359,19 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 365,
+              "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+              "example": 30
+            },
+            "required": false,
+            "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
               "maximum": 100,
               "default": 50,
               "description": "Maximum number of rows to return",
@@ -122459,7 +122472,7 @@
           "Help center"
         ],
         "summary": "Rank live articles by views with their feedback counts",
-        "description": "Lists live articles in every publish state, sorted by view count, then helpful votes, then ID, all descending, up to `limit`. There is no paging. Requires the `quills:read` permission.",
+        "description": "Lists live articles in every publish state, sorted by view count (most or least first), then helpful votes and ID descending, up to `limit`. With `days` use retained portal page views and current votes first recorded during the window. View history starts when collection is enabled. There is no paging. Requires the `quills:read` permission.",
         "parameters": [
           {
             "schema": {
@@ -122473,6 +122486,33 @@
             "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+              "example": 30
+            },
+            "required": false,
+            "description": "Trailing days, capped by log retention. Omit for lifetime totals.",
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "most",
+                "least"
+              ],
+              "description": "Order by most (default) or least views before limiting."
+            },
+            "required": false,
+            "description": "Order by most (default) or least views before limiting.",
+            "name": "order",
+            "in": "query"
           },
           {
             "schema": {
@@ -122533,7 +122573,7 @@
                           },
                           "viewCount": {
                             "type": "number",
-                            "description": "Stored view count of the article",
+                            "description": "Retained portal views during the requested window, or the stored lifetime total if days is omitted",
                             "example": 318
                           },
                           "helpfulCount": {
@@ -122628,6 +122668,20 @@
             "required": false,
             "description": "Length of the trailing window in days, counted back from now. Capped at the search log retention period.",
             "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Only include terms with at least one zero-result search, before ranking and limiting."
+            },
+            "required": false,
+            "description": "Only include terms with at least one zero-result search, before ranking and limiting.",
+            "name": "noResults",
             "in": "query"
           },
           {

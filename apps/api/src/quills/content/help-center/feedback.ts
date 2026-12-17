@@ -1,5 +1,13 @@
 import {
+  daysFilter,
+  performanceWithin,
+  windowDays,
+  windowStart,
+} from "./performance-window";
+import { notTestPrincipal } from "../../../database/quills/test-data";
+import {
   and,
+  asc,
   desc,
   eq,
   gte,
@@ -136,7 +144,7 @@ const listReasons = defineQuillsRoute({
     "Lists the written reasons on the article's not-helpful votes, newest vote first, up to `limit`. Votes without a reason are left out. Works for deleted articles too. Requires the `quills:read` permission.",
   action: "read",
   params: articleParams,
-  query: z.object({ limit: limit(50) }),
+  query: z.object({ days: daysFilter, limit: limit(50) }),
   response: z.object({
     reasons: z
       .array(
@@ -178,6 +186,12 @@ const listReasons = defineQuillsRoute({
           eq(helpCenterArticleFeedback.articleId, articleId),
           eq(helpCenterArticleFeedback.helpful, false),
           isNotNull(helpCenterArticleFeedback.reason),
+          query.days
+            ? gte(helpCenterArticleFeedback.createdAt, windowStart(query.days))
+            : undefined,
+          query.days
+            ? notTestPrincipal(helpCenterArticleFeedback.principalId)
+            : undefined,
         ),
       )
       .orderBy(desc(helpCenterArticleFeedback.createdAt))
@@ -194,9 +208,15 @@ const listPerformance = defineQuillsRoute({
   operationId: "listQuillsHelpCenterArticlePerformance",
   summary: "Rank live articles by views with their feedback counts",
   description:
-    "Lists live articles in every publish state, sorted by view count, then helpful votes, then ID, all descending, up to `limit`. There is no paging. Requires the `quills:read` permission.",
+    "Lists live articles in every publish state, sorted by view count (most or least first), then helpful votes and ID descending, up to `limit`. With `days` use retained portal page views and current votes first recorded during the window. View history starts when collection is enabled. There is no paging. Requires the `quills:read` permission.",
   action: "read",
-  query: z.object({ limit: limit(100) }),
+  query: z.object({
+    days: daysFilter,
+    order: z.enum(["most", "least"]).optional().openapi({
+      description: "Order by most (default) or least views before limiting.",
+    }),
+    limit: limit(100),
+  }),
   response: z.object({
     articles: z
       .array(
@@ -222,7 +242,8 @@ const listPerformance = defineQuillsRoute({
             example: "Account",
           }),
           viewCount: z.number().openapi({
-            description: "Stored view count of the article",
+            description:
+              "Retained portal views during the requested window, or the stored lifetime total if days is omitted",
             example: 318,
           }),
           helpfulCount: z.number().openapi({
@@ -239,29 +260,38 @@ const listPerformance = defineQuillsRoute({
   }),
   responseDescription: "Articles by view count",
   handler: async ({ db, query }) => {
-    const rows = await db
-      .select({
-        id: helpCenterArticles.id,
-        slug: helpCenterArticles.slug,
-        title: helpCenterArticles.title,
-        publishedAt: helpCenterArticles.publishedAt,
-        categoryName: helpCenterCategories.name,
-        viewCount: helpCenterArticles.viewCount,
-        helpfulCount: helpCenterArticles.helpfulCount,
-        notHelpfulCount: helpCenterArticles.notHelpfulCount,
-      })
-      .from(helpCenterArticles)
-      .innerJoin(
-        helpCenterCategories,
-        eq(helpCenterCategories.id, helpCenterArticles.categoryId),
-      )
-      .where(isNull(helpCenterArticles.deletedAt))
-      .orderBy(
-        desc(helpCenterArticles.viewCount),
-        desc(helpCenterArticles.helpfulCount),
-        desc(helpCenterArticles.id),
-      )
-      .limit(query.limit);
+    const rows = query.days
+      ? await performanceWithin(
+          db,
+          query.days,
+          query.limit,
+          query.order === "least",
+        )
+      : await db
+          .select({
+            id: helpCenterArticles.id,
+            slug: helpCenterArticles.slug,
+            title: helpCenterArticles.title,
+            publishedAt: helpCenterArticles.publishedAt,
+            categoryName: helpCenterCategories.name,
+            viewCount: helpCenterArticles.viewCount,
+            helpfulCount: helpCenterArticles.helpfulCount,
+            notHelpfulCount: helpCenterArticles.notHelpfulCount,
+          })
+          .from(helpCenterArticles)
+          .innerJoin(
+            helpCenterCategories,
+            eq(helpCenterCategories.id, helpCenterArticles.categoryId),
+          )
+          .where(isNull(helpCenterArticles.deletedAt))
+          .orderBy(
+            query.order === "least"
+              ? asc(helpCenterArticles.viewCount)
+              : desc(helpCenterArticles.viewCount),
+            desc(helpCenterArticles.helpfulCount),
+            desc(helpCenterArticles.id),
+          )
+          .limit(query.limit);
     return {
       articles: rows.map(({ publishedAt, ...row }) => ({
         ...row,
@@ -270,15 +300,6 @@ const listPerformance = defineQuillsRoute({
     };
   },
 });
-
-/**
- * The days of search log that retention keeps: QUILLS_LOG_RETENTION_DAYS, as jobs/retention.ts
- * reads it (default 90). A longer window would read nothing more.
- */
-function retainedDays() {
-  const days = Number(process.env.QUILLS_LOG_RETENTION_DAYS ?? 90);
-  return Number.isInteger(days) && days >= 1 && days <= 3650 ? days : 90;
-}
 
 const listSearchTerms = defineQuillsRoute({
   method: "get",
@@ -293,6 +314,10 @@ const listSearchTerms = defineQuillsRoute({
       description:
         "Length of the trailing window in days, counted back from now. Capped at the search log retention period.",
       example: 30,
+    }),
+    noResults: z.enum(["true", "false"]).optional().openapi({
+      description:
+        "Only include terms with at least one zero-result search, before ranking and limiting.",
     }),
     limit: limit(50),
   }),
@@ -334,7 +359,7 @@ const listSearchTerms = defineQuillsRoute({
   responseDescription: "Terms by search count",
   handler: async ({ db, query }) => {
     const q = helpCenterSearchQueries;
-    const days = Math.min(query.days, retainedDays());
+    const days = windowDays(query.days);
     const rows = await db
       .select({
         term: sql<string>`(array_agg(${q.query} order by ${q.createdAt} desc))[1]`,
@@ -348,6 +373,11 @@ const listSearchTerms = defineQuillsRoute({
         gte(q.createdAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000)),
       )
       .groupBy(q.normalizedQuery)
+      .having(
+        query.noResults === "true"
+          ? sql`count(*) filter (where ${q.resultsCount} = 0)>0`
+          : undefined,
+      )
       .orderBy(
         sql`count(*) desc, max(${q.createdAt}) desc, ${q.normalizedQuery}`,
       )
@@ -362,7 +392,6 @@ const listSearchTerms = defineQuillsRoute({
   },
 });
 
-// Static analytics paths do not collide with /help-center/articles/{articleId}.
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...recordFeedback)
   .openapi(...listReasons)
