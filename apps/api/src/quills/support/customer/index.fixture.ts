@@ -174,21 +174,29 @@ export const [
       const w = await world(env, audience);
       const { assistantInvolvements } =
         await import("../../../database/quills/schema/assistant");
-      await env.scoped(env.a, (db) =>
-        db.insert(assistantInvolvements).values({
+      await env.scoped(env.a, async (db) => {
+        await db
+          .update(conversationMessages)
+          .set({ metadata: { assistantReply: true } })
+          .where(eq(conversationMessages.id, w.mine.replyId));
+        await db.insert(assistantInvolvements).values({
           conversationId: w.mine.conversationId,
           triggeredBy: "first_touch",
           status: "active",
-        }),
-      );
+          lastAssistantAnswerAt: new Date(),
+        });
+      });
       return w;
     },
     valid: (w) => ({
       bearer: w.bearer,
       params: { conversationId: w.mine.conversationId },
-      body: { resolved: true },
+      body: { resolved: true, rating: 5, messageId: w.mine.replyId },
     }),
-    foreign: (w) => ({ conversationId: w.foreign.conversationId }),
+    foreign: (w) => ({
+      conversationId: w.foreign.conversationId,
+      messageId: w.foreign.replyId,
+    }),
     hidden,
     ...(audience === "portal" && {
       own,

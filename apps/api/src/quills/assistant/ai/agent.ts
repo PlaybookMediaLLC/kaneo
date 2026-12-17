@@ -60,6 +60,7 @@ export async function runToolLoop(input: {
   messages: Message[];
   tools: LoopTool[];
   maxSteps: number;
+  stopWhen?: () => boolean;
   maxCallsPerStep: number;
   maxOutputTokens: number;
   timeoutMs: number;
@@ -111,7 +112,10 @@ export async function runToolLoop(input: {
       ...(input.tools.length && { tools }),
       ...(input.json && { output: Output.json() }),
       // A handler error ends the loop before the next model call sees it.
-      stopWhen: [stepCountIs(input.maxSteps), () => failure !== undefined],
+      stopWhen: [
+        stepCountIs(input.maxSteps),
+        () => failure !== undefined || !!input.stopWhen?.(),
+      ],
       toolCallConcurrency: input.toolCallConcurrency ?? 1,
       prepareStep: ({ stepNumber, messages }) => {
         if (failure !== undefined) throw failure;

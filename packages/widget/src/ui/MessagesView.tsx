@@ -36,35 +36,41 @@ export function MessagesView({
           />
         )}
       {conversations.length ? (
-        conversations.map((conversation) => (
-          <button
-            type="button"
-            key={conversation.id}
-            className="qb-conversation"
-            onClick={() => onOpen(conversation.id)}
-          >
-            <span className="qb-avatar">
-              <Icon name="messages" />
-            </span>
-            <span>
-              <strong>{conversation.title}</strong>
-              <small>
-                {conversation.messages[conversation.messages.length - 1]?.body}
-              </small>
-            </span>
-            {(conversation.unreadCount ?? 0) > 0 && (
-              <span
-                className="qb-unread-count"
-                aria-label={t("{count} unread replies", {
-                  count: conversation.unreadCount ?? 0,
-                })}
-              >
-                {conversation.unreadCount}
+        conversations.map((conversation) => {
+          const last = conversation.messages[conversation.messages.length - 1];
+          return (
+            <button
+              type="button"
+              key={conversation.id}
+              className="qb-conversation"
+              onClick={() => onOpen(conversation.id)}
+            >
+              <span className="qb-avatar">
+                {last?.fromAssistant ? t("AI") : <Icon name="messages" />}
               </span>
-            )}
-            <Icon name="chevron" />
-          </button>
-        ))
+              <span>
+                <strong>{conversation.title}</strong>
+                <small>
+                  {last?.fromAssistant && (
+                    <b>{last.author || t("Assistant")} · </b>
+                  )}
+                  {last?.body}
+                </small>
+              </span>
+              {(conversation.unreadCount ?? 0) > 0 && (
+                <span
+                  className="qb-unread-count"
+                  aria-label={t("{count} unread replies", {
+                    count: conversation.unreadCount ?? 0,
+                  })}
+                >
+                  {conversation.unreadCount}
+                </span>
+              )}
+              <Icon name="chevron" />
+            </button>
+          );
+        })
       ) : (
         <>
           <div className="qb-message-illustration" aria-hidden="true">

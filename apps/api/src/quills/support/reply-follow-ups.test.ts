@@ -7,6 +7,7 @@ import {
   conversationMessages,
   conversations,
 } from "../../database/quills/schema/conversation";
+import { assistantInvolvements } from "../../database/quills/schema/assistant";
 import { events } from "../../database/quills/schema/events";
 import { jobQueue } from "../../database/quills/schema/job-queue";
 import * as kaneo from "../../database/schema";
@@ -389,7 +390,7 @@ describe.skipIf(!url)("Personal inbox follow-ups", () => {
     expect((await state(a.conversationId)).priority).toBe("high");
   });
 
-  it("releases the snapshotted default once through the scheduled worker", async () => {
+  it("applies the saved follow-up and stops the assistant only when the scheduled reply is released", async () => {
     const env = contractEnv();
     const { a } = await fresh();
     const version = (await settings("GET")).body.version;
@@ -398,7 +399,27 @@ describe.skipIf(!url)("Personal inbox follow-ups", () => {
       defaultName: preset.name,
       presets: [preset],
     });
+    await env.scoped(env.a, (db) =>
+      db.insert(assistantInvolvements).values({
+        conversationId: a.conversationId,
+        triggeredBy: "first_touch",
+        status: "active",
+      }),
+    );
+    const involvement = async () => {
+      const [row] = await env.scoped(env.a, (db) =>
+        db
+          .select()
+          .from(assistantInvolvements)
+          .where(eq(assistantInvolvements.conversationId, a.conversationId)),
+      );
+      return row;
+    };
     const scheduled = await reply(a.conversationId, { delaySeconds: 15 });
+    expect(await involvement()).toMatchObject({
+      status: "active",
+      endedAt: null,
+    });
     expect(scheduled.body.message.sendStatus).toBe("scheduled");
     const id = scheduled.body.message.id;
     await settings("PUT", {
@@ -414,6 +435,10 @@ describe.skipIf(!url)("Personal inbox follow-ups", () => {
     );
     await drainQuillsWorkspace(env.a, async () => {}, ["quills.workflow"]);
     expect((await state(a.conversationId)).priority).toBe("high");
+    expect(await involvement()).toMatchObject({
+      status: "handed_off",
+      endedAt: expect.any(Date),
+    });
     expect((await release(id)).body.released).toBe(false);
   });
 });

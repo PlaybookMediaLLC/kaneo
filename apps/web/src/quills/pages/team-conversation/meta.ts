@@ -8,6 +8,7 @@ export const meta = {
   mailLinked: true,
   token: "none",
   operations: [
+    "getQuillsConversationAssistantActivity",
     "getQuillsConversation",
     "listQuillsConversationMessages",
     "listQuillsConversations",

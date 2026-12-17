@@ -61,6 +61,10 @@ export interface StoredAssistantConfig {
     agent: {
       /** The customer agent answers widget and portal conversations (Quills gap G-31). */
       enabled?: boolean;
+      enabledChannels?: "widget"[];
+      schedule?: "always" | "outside_office_hours";
+      maxTurns?: number;
+      handoffTeamId?: string | null;
       /** What the product does, for the customer agent's answers. */
       productDescription?: string;
       voice: StoredAssistantVoice;
@@ -692,7 +696,8 @@ export type IdentityProviderTestCaptureV2 = IdentityProviderTestCapture & {
  */
 export type ServiceMetadata =
   | { kind: "integration"; integrationType: string; integrationId?: string }
-  | { kind: "api_key"; apiKeyId: string };
+  | { kind: "api_key"; apiKeyId: string }
+  | { kind: "assistant" };
 
 /**
  * Principal table - Unified identity for all actor types

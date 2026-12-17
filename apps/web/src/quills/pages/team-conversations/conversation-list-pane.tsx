@@ -28,6 +28,7 @@ import {
   savedValue,
   viewRules,
 } from "./list-filters";
+import { AssistantCount } from "./parts/assistant-count";
 import { ChannelFilter } from "./parts/channel-filter";
 
 export interface ConversationListPaneProps {
@@ -91,6 +92,9 @@ export function ConversationListPane(props: ConversationListPaneProps) {
               <span className="flex items-center gap-2">
                 <Icon aria-hidden="true" />
                 {t(labelKey)}
+                {id.startsWith("ai-") && (
+                  <AssistantCount workspaceId={props.workspaceId} filter={id} />
+                )}
               </span>
             </MenuRadioItem>
           </Fragment>

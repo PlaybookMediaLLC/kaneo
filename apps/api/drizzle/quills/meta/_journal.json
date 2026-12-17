@@ -540,6 +540,20 @@
 			"when": 1797457162560,
 			"tag": "0076_reply_follow_ups",
 			"breakpoints": true
+		},
+		{
+			"idx": 77,
+			"version": "7",
+			"when": 1797528347243,
+			"tag": "0077_widget_agent_turns",
+			"breakpoints": true
+		},
+		{
+			"idx": 78,
+			"version": "7",
+			"when": 1797528350272,
+			"tag": "0078_widget_pending_reference",
+			"breakpoints": true
 		}
 	]
 }

@@ -16,7 +16,7 @@ import {
   typeIdColumn,
   typeIdColumnNullable,
 } from "@kaneo/ids/drizzle";
-import { conversations } from "./conversation";
+import { conversationMessages, conversations } from "./conversation";
 import { principal } from "./auth";
 
 /**
@@ -69,6 +69,10 @@ export const ASSISTANT_HANDOFF_REASONS = [
   ...ASSISTANT_MODEL_HANDOFF_REASONS,
   "system_error",
   "awaiting_confirmation",
+  "customer_requested",
+  "restricted_topic",
+  "rate_limit",
+  "cannot_answer",
 ] as const;
 
 export type AssistantInvolvementTrigger =
@@ -114,6 +118,10 @@ export const assistantInvolvements = quillsSchema
         .notNull()
         .default([]),
       rating: integer("rating"),
+      // Identifies the single outstanding outbox request, including while its lease is reclaimed.
+      pendingMessageId:
+        typeIdColumnNullable("conversation_msg")("pending_message_id"),
+      turnCount: integer("turn_count").notNull().default(0),
       // When Quinn made its single escalation offer. Its presence is the
       // "already offered" flag: the engine escalates straight to hand-off on a
       // repeat rather than offering a human twice.
@@ -143,6 +151,17 @@ export const assistantInvolvements = quillsSchema
         .where(sql`${t.status} = 'active'`),
       // Drives the Quinn performance dashboard's date-range scan.
       index("assistant_involvements_created_at_idx").on(t.createdAt),
+      index("assistant_involvements_pending_message_idx")
+        .on(t.workspaceId, t.pendingMessageId)
+        .where(sql`${t.pendingMessageId} is not null`),
+      foreignKey({
+        name: "assistant_involvements_pending_message_fk",
+        columns: [t.workspaceId, t.pendingMessageId],
+        foreignColumns: [
+          conversationMessages.workspaceId,
+          conversationMessages.id,
+        ],
+      }).onDelete("set null"),
       primaryKey({ columns: [t.workspaceId, t.id] }),
       foreignKey({
         columns: [t.workspaceId, t.conversationId],

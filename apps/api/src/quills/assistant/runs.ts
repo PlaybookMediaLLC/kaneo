@@ -24,11 +24,13 @@ const RUN_TTL_MS = 24 * 60 * 60 * 1000;
 const key = (id: string) => `assistant:run:${id}`;
 
 const citation = z.object({
-  type: z.enum(["article", "snippet", "document", "webpage", "post"]).openapi({
-    description:
-      "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
-    example: "article",
-  }),
+  type: z
+    .enum(["article", "snippet", "document", "webpage", "post", "changelog"])
+    .openapi({
+      description:
+        "The source's kind: a help center article, an assistant snippet, an assistant document, a web source page or a feedback post",
+      example: "article",
+    }),
   id: z.string().openapi({
     description: "The source's ID",
     example: "article_01m8rxfrbhfzr9r837k90wcggm",

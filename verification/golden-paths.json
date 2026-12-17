@@ -750,7 +750,9 @@
 				"apps/api/src/quills/events.ts",
 				"apps/api/src/quills/jobs/queue.ts",
 				"apps/api/src/quills/jobs/ledger.ts",
-				"apps/api/src/quills/jobs/worker.ts"
+				"apps/api/src/quills/jobs/worker.ts",
+				"apps/api/src/quills/jobs/terminal-turns.ts",
+				"apps/api/src/quills/jobs/handlers/ai.ts"
 			],
 			"transitiveDependencies": [
 				"packages/permissions/src/index.ts",
@@ -776,7 +778,8 @@
 				"integration": [
 					"apps/api/src/database/quills/integration.test.ts",
 					"apps/api/src/database/quills/completion.test.ts",
-					"apps/api/src/quills/test/query-performance.test.ts"
+					"apps/api/src/quills/test/query-performance.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/founder-loop.test.mjs"]
@@ -818,7 +821,12 @@
 				"apps/api/src/quills/links.ts",
 				"apps/api/src/quills/links/service.ts",
 				"apps/api/src/quills/teams.ts",
-				"apps/api/src/quills/shares.ts"
+				"apps/api/src/quills/shares.ts",
+				"apps/api/src/quills/support/conversation-assistant.ts",
+				"apps/api/src/quills/support/assistant-handoff.ts",
+				"apps/api/src/quills/support/assistant-involvement.ts",
+				"apps/api/src/quills/support/assistant-buckets.ts",
+				"apps/api/src/quills/support/customer/assistant-feedback.ts"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/quills/framework/define-route.ts",
@@ -841,7 +849,10 @@
 					"tests/verification/incident-regressions.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
-				"integration": ["apps/api/src/quills/links/work-item-links.test.ts"],
+				"integration": [
+					"apps/api/src/quills/links/work-item-links.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts"
+				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/founder-loop.test.mjs"]
 			},
@@ -935,7 +946,11 @@
 			"entryPoints": [
 				"GET /api/quills-public/:workspace/portal/config",
 				"POST /api/quills-public/:workspace/widget/identify",
-				"GET /api/auth/quills/portal-session"
+				"GET /api/auth/quills/portal-session",
+				"POST /api/quills-public/:workspace/widget/conversations",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/messages",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/handoff",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/resolution-feedback"
 			],
 			"canonicalImplementation": "apps/api/src/quills/public.ts",
 			"protectedFiles": [
@@ -943,37 +958,66 @@
 				"apps/api/src/quills/framework/audience.ts",
 				"apps/api/src/quills/framework/signed.ts",
 				"apps/api/src/quills/widget/host.ts",
-				"apps/api/src/utils/quills-portal-session.ts"
+				"apps/api/src/utils/quills-portal-session.ts",
+				"apps/api/src/quills/assistant/settings.ts",
+				"apps/api/src/quills/assistant/engine/widget-turn.ts",
+				"apps/api/src/quills/assistant/engine/customer-agent.ts",
+				"apps/api/src/quills/assistant/engine/customer-policy.ts",
+				"apps/api/src/quills/assistant/engine/customer-outcome.ts",
+				"apps/api/src/quills/assistant/engine/draft-review.ts",
+				"apps/api/src/quills/assistant/engine/customer-context.ts",
+				"apps/api/src/quills/assistant/engine/retrieval.ts",
+				"apps/api/src/quills/support/customer/conversations.ts",
+				"apps/api/src/quills/support/customer/handoff.ts",
+				"apps/api/src/quills/support/customer/magic-link.ts"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/utils/instance-admin-role.ts",
-				"packages/widget/src/index.ts"
+				"packages/widget/src/index.ts",
+				"packages/widget/src/adapter/writes.ts",
+				"packages/widget/src/ui/ConversationView.tsx",
+				"apps/web/src/quills/pages/settings-conversations-ai/settings-conversations-ai-page.tsx"
 			],
 			"databaseModels": [
 				"quills.settings",
 				"quills.customer_identity",
 				"quills.kv_store",
-				"user"
+				"user",
+				"quills.conversations",
+				"quills.conversation_messages",
+				"quills.assistant_involvements",
+				"quills.ai_usage_log",
+				"quills.job_queue"
 			],
-			"invariants": ["INV-01", "INV-09", "INV-13"],
+			"invariants": [
+				"INV-01",
+				"INV-09",
+				"INV-13",
+				"INV-10",
+				"INV-11",
+				"INV-14"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"tests": {
 				"unit": [
 					"apps/api/src/quills/widget/host.test.ts",
 					"tests/verification/adversarial-security.test.ts",
-					"tests/verification/incident-regressions.test.ts"
+					"tests/verification/incident-regressions.test.ts",
+					"packages/widget/__tests__/answer-feedback.test.tsx"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
 					"apps/api/src/quills/portal/customer.test.ts",
-					"apps/api/src/quills/widget/widget.test.ts"
+					"apps/api/src/quills/widget/widget.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/m6-whitelabel-and-roles.test.mjs"]
 			},
 			"securityRequirements": [
 				"Portal-only token sign-in rejects any multi-role instance admin via canonical hasInstanceAdminRole",
-				"Widget browser bundle remains <= 15 KB gzipped"
+				"Widget browser bundle remains <= 15 KB gzipped",
+				"Widget assistant turns use workspace-scoped public knowledge, a dedicated service identity and a fenced outbox write. Customers may only rate their own latest answer."
 			],
 			"performanceRequirements": {
 				"bundleBudgetKey": "widget"

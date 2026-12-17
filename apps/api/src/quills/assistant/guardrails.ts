@@ -35,6 +35,12 @@ import {
   conversations,
 } from "../../database/quills/schema/conversation";
 import { defineQuillsRoute } from "../framework/define-route";
+import {
+  assertTeamVisible,
+  resolveAllowedTeamIds,
+} from "../support/team-scope";
+import { reviewDraft } from "./engine/draft-review";
+import { assistantReplyEvent } from "../support/assistant-handoff";
 import { digest } from "../framework/signed";
 import { findConversation, preview } from "../support/conversation-model";
 
@@ -843,6 +849,7 @@ const listConversationDrafts = defineQuillsRoute({
   method: "get",
   path: "/conversations/{conversationId}/assistant-drafts",
   operationId: "listQuillsConversationAssistantDrafts",
+  callerActions: true,
   summary: "List the customer agent's draft replies for a conversation",
   description:
     "Lists the 20 most recent draft replies that the customer agent wrote for a conversation in `draft` mode (or under the AI budget's draft mode), newest first, in any status. Drafts are stored apart from the conversation's messages, so customers never see them. Requires the `read` permission.",
@@ -860,8 +867,13 @@ const listConversationDrafts = defineQuillsRoute({
   }),
   responseDescription: "AI draft replies awaiting teammate review",
   errors: { 404: "No conversation with this ID exists in the workspace" },
-  handler: async ({ db, params }) => {
+  handler: async ({ db, params, actor, actions, workspaceId }) => {
     const conv = await findConversation(db, params.conversationId);
+    assertTeamVisible(
+      await resolveAllowedTeamIds(db, workspaceId, actor, actions),
+      conv.assignedTeamId,
+      "Conversation",
+    );
     const rows = await db
       .select()
       .from(assistantDraftReplies)
@@ -876,9 +888,10 @@ const approveDraft = defineQuillsRoute({
   method: "post",
   path: "/assistant-drafts/{draftId}/approve",
   operationId: "approveQuillsAssistantDraft",
+  callerActions: true,
   summary: "Approve and send an AI draft reply to the customer",
   description:
-    "Posts the reply text as a message from the approving teammate in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
+    "Posts the reply text as a message from the assistant for widget turns, or from the approving teammate for other drafts, in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
   action: "update",
   params: z.object({
     draftId: flexibleToTypeIdSchema("assistant_draft_reply").openapi({
@@ -906,15 +919,20 @@ const approveDraft = defineQuillsRoute({
     404: "No draft reply with this ID exists in the workspace",
     409: "The draft was already sent or dismissed",
   },
-  event: (_input, result) => ({
-    type: "assistant_draft.sent",
-    entityType: "assistant_draft_reply",
-    entityId: result.draft.id,
-    payload: {
-      conversationId: result.draft.conversationId,
-      messageId: result.messageId,
+  event: (_input, result, raw) => [
+    {
+      type: "assistant_draft.sent",
+      entityType: "assistant_draft_reply",
+      entityId: result.draft.id,
+      payload: {
+        conversationId: result.draft.conversationId,
+        messageId: result.messageId,
+      },
     },
-  }),
+    ...((raw as { widget: boolean }).widget
+      ? [assistantReplyEvent(result.draft.conversationId, result.messageId)]
+      : []),
+  ],
   handler: async ({ db, actor, params, body }) => {
     const [draft] = await db
       .select()
@@ -925,15 +943,23 @@ const approveDraft = defineQuillsRoute({
     if (draft.status !== "pending") {
       throw new HTTPException(409, { message: "Draft was already reviewed" });
     }
+    const author = await reviewDraft(db, draft, true);
     const content = body.content;
     const [message] = await db
       .insert(conversationMessages)
       .values({
         conversationId: draft.conversationId,
-        principalId: actor.principalId,
+        principalId: author ?? actor.principalId,
         senderType: "agent",
         content,
-        citations: draft.citations.length ? draft.citations : null,
+        citations: draft.citations.length
+          ? draft.citations.map(({ id, type, url, title }) => ({
+              id,
+              type,
+              url,
+              title,
+            }))
+          : null,
         metadata: { assistantReply: true },
       })
       .returning({
@@ -945,6 +971,7 @@ const approveDraft = defineQuillsRoute({
       .set({
         lastMessageAt: message!.createdAt,
         lastMessagePreview: preview(content),
+        ...(author && { waitingSince: null, promisedReplyAt: null }),
         updatedAt: message!.createdAt,
       })
       .where(eq(conversations.id, draft.conversationId));
@@ -959,7 +986,7 @@ const approveDraft = defineQuillsRoute({
       })
       .where(eq(assistantDraftReplies.id, draft.id))
       .returning();
-    return { draft: updated!, messageId: message!.id };
+    return { draft: updated!, messageId: message!.id, widget: Boolean(author) };
   },
 });
 
@@ -967,6 +994,7 @@ const dismissDraft = defineQuillsRoute({
   method: "post",
   path: "/assistant-drafts/{draftId}/dismiss",
   operationId: "dismissQuillsAssistantDraft",
+  callerActions: true,
   summary: "Dismiss an AI draft reply without sending it to the customer",
   description:
     "Marks a pending draft `dismissed`; nothing is posted to the conversation. Records an `assistant_draft.dismissed` event. Requires the `update` permission.",
@@ -999,6 +1027,7 @@ const dismissDraft = defineQuillsRoute({
     if (draft.status !== "pending") {
       throw new HTTPException(409, { message: "Draft was already reviewed" });
     }
+    await reviewDraft(db, draft, false);
     const [updated] = await db
       .update(assistantDraftReplies)
       .set({

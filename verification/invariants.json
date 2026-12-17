@@ -188,12 +188,14 @@
 			],
 			"positiveTests": [
 				"apps/api/src/database/quills/integration.test.ts",
-				"apps/api/src/quills/framework/boundaries.test.ts"
+				"apps/api/src/quills/framework/boundaries.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"negativeTests": [
 				"apps/api/src/quills/test/query-performance.test.ts",
 				"scripts/guardrails/guardrails.test.mjs",
-				"scripts/verification/arch-and-impact.test.mjs"
+				"scripts/verification/arch-and-impact.test.mjs",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-002", "ADR-005", "ADR-007"]
@@ -206,10 +208,17 @@
 			"enforcementLayers": ["domain", "database"],
 			"goldenPaths": [
 				"GP-10-quills-rls-and-outbox",
-				"GP-12-quills-releases-privacy-transfer"
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-13-quills-portal-widget-public"
 			],
-			"positiveTests": ["apps/api/src/database/quills/completion.test.ts"],
-			"negativeTests": ["apps/api/src/database/quills/completion.test.ts"],
+			"positiveTests": [
+				"apps/api/src/database/quills/completion.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
+			],
+			"negativeTests": [
+				"apps/api/src/database/quills/completion.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-006"]
 		},
@@ -223,16 +232,19 @@
 				"GP-10-quills-rls-and-outbox",
 				"GP-12-quills-releases-privacy-transfer",
 				"GP-14-forge-integrations-webhooks-sync",
-				"GP-15-imports-storage-scheduler-plugins"
+				"GP-15-imports-storage-scheduler-plugins",
+				"GP-13-quills-portal-widget-public"
 			],
 			"positiveTests": [
 				"tests/api-integration/project-storage-cleanup.test.ts",
 				"tests/verification/spec-conformance.test.ts",
-				"tests/verification/concurrency-and-resilience.test.ts"
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"negativeTests": [
 				"tests/verification/spec-conformance.test.ts",
-				"tests/verification/concurrency-and-resilience.test.ts"
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-006"]
@@ -285,14 +297,19 @@
 			"enforcementLayers": ["domain", "database"],
 			"goldenPaths": [
 				"GP-11-quills-feedback-support-links",
-				"GP-12-quills-releases-privacy-transfer"
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-13-quills-portal-widget-public"
 			],
 			"positiveTests": [
 				"apps/api/src/quills/links/work-item-links.test.ts",
 				"apps/api/src/quills/privacy/privacy.test.ts",
-				"tests/verification/incident-regressions.test.ts"
+				"tests/verification/incident-regressions.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
-			"negativeTests": ["tests/verification/incident-regressions.test.ts"],
+			"negativeTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-001", "ADR-005"]
 		},

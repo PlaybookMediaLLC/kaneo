@@ -149,7 +149,7 @@ export type ToolResult = {
   content: string;
   summary: string;
   sources?: {
-    type: "article" | "snippet" | "document" | "webpage";
+    type: "article" | "snippet" | "document" | "webpage" | "post" | "changelog";
     id: string;
     title: string;
     excerpt: string;

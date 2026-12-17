@@ -27,6 +27,10 @@ export type ConversationStatus = (typeof conversationStatuses)[number];
  */
 export const listStatuses = [
   ...conversationStatuses,
+  "ai",
+  "ai-pending",
+  "ai-escalated",
+  "ai-resolved",
   "spam",
   "archived",
   "unread",
@@ -110,6 +114,10 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
 };
 
 const STATUS_QUERY: Partial<Record<ListStatus, Partial<Query>>> = {
+  ai: { assistant: "all" },
+  "ai-pending": { assistant: "pending" },
+  "ai-escalated": { assistant: "escalated" },
+  "ai-resolved": { assistant: "resolved" },
   spam: { view: "spam" },
   archived: { view: "archived" },
   unread: { unreadOnly: "true" },

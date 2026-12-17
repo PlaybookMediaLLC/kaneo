@@ -723,6 +723,13 @@ describe("widget host page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("The team is away and replies soon.");
+    expect(
+      screen.getByRole("button", { name: "Talk to a person" }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(
+      screen.getByRole("button", { name: "New conversation" }),
+    ).toBeTruthy();
   });
 
   it("announces a new update to the SDK once, after the server records it", async () => {

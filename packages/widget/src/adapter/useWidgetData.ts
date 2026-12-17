@@ -679,8 +679,8 @@ export function useWidgetData({
             postMetadata(page.current, navigator.userAgent),
             await uploadFiles(options, signal),
           );
-          const id = sent(signal, result);
-          if (!result.replayed) {
+          const merged = sent(signal, result);
+          if (!signal.aborted && !result.replayed) {
             events.current.event("conversation:started", {
               conversationId: result.conversation.id,
               messageId: result.message.id,
@@ -690,7 +690,8 @@ export function useWidgetData({
               messageId: result.message.id,
             });
           }
-          return id;
+          await merged;
+          return { openConversationId: result.conversation.id };
         }),
       onReplyMessage: (
         conversationId: string,
@@ -706,14 +707,14 @@ export function useWidgetData({
             postMetadata(page.current, navigator.userAgent),
             await uploadFiles(options, signal),
           );
-          const id = sent(signal, result);
-          if (!result.replayed) {
+          const merged = sent(signal, result);
+          if (!signal.aborted && !result.replayed) {
             events.current.event("message:sent", {
               conversationId,
               messageId: result.message.id,
             });
           }
-          return id;
+          return merged;
         }),
       onOpenFile: (conversationId: string, fileId: string) =>
         run((signal) => send.fileUrl(conversationId, fileId, signal)),
@@ -766,6 +767,34 @@ export function useWidgetData({
                 statusId: created.status?.id ?? null,
               });
             }),
+        }),
+      onAnswerFeedback: (
+        conversationId: string,
+        messageId: string,
+        vote: import("../ui/types.js").AnswerVote,
+      ) =>
+        run(async (signal) => {
+          await send.answerFeedback(conversationId, messageId, vote, signal);
+          patch(signal, (value) => ({
+            ...value,
+            conversations: value.conversations.map((thread) =>
+              thread.id === conversationId
+                ? {
+                    ...thread,
+                    messages: thread.messages.map((message) =>
+                      message.id === messageId
+                        ? {
+                            ...message,
+                            ...("rating" in vote
+                              ? { assistantRating: vote.rating }
+                              : { assistantResolved: true }),
+                          }
+                        : message,
+                    ),
+                  }
+                : thread,
+            ),
+          }));
         }),
       onHandoffConversation: (conversationId: string) =>
         run(async (signal) => {

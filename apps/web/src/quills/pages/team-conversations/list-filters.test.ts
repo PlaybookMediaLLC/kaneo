@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SavedView } from "./conversation-list";
+import { listQuery, type SavedView } from "./conversation-list";
 import {
   chooseFilter,
   filterValue,
@@ -20,6 +20,21 @@ const view: SavedView = {
 const label = (key: string) => key;
 
 describe("list filters", () => {
+  it.each([
+    ["ai", "all"],
+    ["ai-pending", "pending"],
+    ["ai-resolved", "resolved"],
+    ["ai-escalated", "escalated"],
+  ])(
+    "applies the %s delegate filter without a conversation status",
+    (id, bucket) => {
+      const context = chooseFilter({ view: "open", status: "open" }, id)!;
+      expect(filterValue(context)).toBe(id);
+      expect(listQuery(context)).toMatchObject({ assistant: bucket });
+      expect(listQuery(context).status).toBeUndefined();
+      expect(viewRules(context)).toBeNull();
+    },
+  );
   it("checks the filter or the saved view of a list", () => {
     expect(filterValue({ view: "open", status: "open" })).toBe("open");
     expect(filterValue({ view: "all", status: "closed" })).toBe("resolved");
