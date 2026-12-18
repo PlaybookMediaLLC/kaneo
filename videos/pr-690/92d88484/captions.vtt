@@ -1,0 +1,52 @@
+WEBVTT
+
+00:00:03.067 --> 00:00:08.234
+For Milestone M10, we fixed the workflows customers complain about most
+
+00:00:08.234 --> 00:00:13.692
+across support lifecycle, anti-spam, branded email templates, and workspace
+
+00:00:13.692 --> 00:00:19.150
+portability. Let's sign into the isolated demo stack and open Conversations
+
+00:00:19.150 --> 00:00:20.387
+General settings.
+
+00:00:25.742 --> 00:00:31.270
+Next, in Conversations Moderation, we'll verify M10 anti-spam blocklists.
+
+00:00:31.270 --> 00:00:36.722
+Notice the Block button stays disabled while empty, then entering a spam
+
+00:00:36.722 --> 00:00:40.887
+domain saves to Postgres and lets us remove it cleanly.
+
+00:00:45.977 --> 00:00:51.416
+Now under Workspace Branding, let's test the M10 branded email template
+
+00:00:51.416 --> 00:00:56.625
+editor. Clicking Update preview calls the live template renderer and
+
+00:00:56.625 --> 00:01:01.297
+displays the sanitized HTML output inside a sandboxed iframe.
+
+00:01:06.421 --> 00:01:11.420
+Next, on the Data settings page, we'll verify M10 workspace portability.
+
+00:01:11.420 --> 00:01:16.627
+Saving a backup schedule without credentials shows an error on each missing
+
+00:01:16.627 --> 00:01:21.764
+field and sends nothing, and clicking Download .zip builds a full portable
+
+00:01:21.764 --> 00:01:24.541
+archive directly from the live database.
+
+00:01:32.531 --> 00:01:37.628
+Finally, opening the customer-facing Quills portal confirms the shared
+
+00:01:37.628 --> 00:01:42.507
+workspace loads cleanly with zero uncaught browser errors. All five
+
+00:01:42.507 --> 00:01:46.876
+acceptance criteria and every automated quality gate passed.
