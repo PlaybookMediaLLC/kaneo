@@ -37,10 +37,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     >
       <SidebarHeader className="pt-1 pb-1.5">
         <WorkspaceSwitcher />
+        <QuillsSidebarEntry />
       </SidebarHeader>
       <SidebarContent className="overflow-hidden gap-1 py-1">
         <NavMain />
-        <QuillsSidebarEntry />
         <NavProjects />
       </SidebarContent>
       <SidebarFooter>

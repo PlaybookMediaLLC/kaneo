@@ -1,31 +1,46 @@
-import { Link } from "@tanstack/react-router";
-import { MessagesSquare } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { AppBadge } from "./app-badge";
+import { getTeamCountsQuery } from "../api/team/get-team-counts";
 import {
   authClient,
   i18n,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   useActiveWorkspace,
+  useSidebar,
   useWorkspacePermission,
 } from "../ui/upstream";
-import { teamHref } from "./team-href";
+import { AppBadge } from "./app-badge";
+import { ProductSwitcher } from "./product-switcher";
+import { useProductRouteMemory } from "./use-product-route-memory";
 
-// The one seam in the upstream sidebar (app-sidebar.tsx). The entry opens the
-// teammate app, which has its own shell. It is only a shortcut; the teammate
-// API still decides access to every Quills page.
+// The one seam in the upstream sidebar (app-sidebar.tsx). Renders the symmetric
+// Projects | Feedback switcher right below the workspace selector. It is only a
+// shortcut; the teammate API still enforces access to every Quills route.
 export function QuillsSidebarEntry() {
-  const { t } = useTranslation("quills");
   const { data: workspace } = useActiveWorkspace();
   const { canReadQuills } = useWorkspacePermission();
+  const { setOpenMobile } = useSidebar();
   const { data: session } = authClient.useSession();
+  const userId = session?.user?.id;
   const canRead = Boolean(workspace) && canReadQuills();
   const [, setI18nRev] = useState(0);
+
+  useProductRouteMemory({
+    userId,
+    workspaceId: workspace?.id,
+    experience: "projects",
+    canSwitch: canRead,
+  });
+
+  // Read any cached Quills counts passively so Kaneo boards fire zero extra API
+  // requests while still displaying live queue counts once hydrated.
+  const cachedCounts = useQuery({
+    ...getTeamCountsQuery(
+      { param: { workspaceId: workspace?.id ?? "" } },
+      { kind: "user", id: userId ?? "" },
+    ),
+    enabled: false,
+  });
+
   // Load the Quills translation chunks lazily so the Kaneo main bundle stays small.
   useEffect(() => {
     if (!canRead || i18n.getResource("en-US", "quills", "team") !== undefined)
@@ -36,12 +51,14 @@ export function QuillsSidebarEntry() {
       .then(() => {
         if (alive) setI18nRev((n) => n + 1);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
   }, [canRead]);
+
   if (!workspace) return null;
+
   // The desktop app's badge: every Kaneo page has this sidebar.
   const badge = session ? (
     <AppBadge
@@ -50,26 +67,22 @@ export function QuillsSidebarEntry() {
       quills={canRead}
     />
   ) : null;
+
   if (!canRead) return badge;
+
+  const feedbackCount = cachedCounts.data?.queueConversations ?? 0;
+
   return (
     <>
       {badge}
-      <SidebarGroup className="px-2 py-0">
-        <SidebarGroupContent>
-          <SidebarMenu className="gap-0.5">
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={t("team.title")}
-                className="h-8 text-sm"
-                render={<Link to={teamHref(workspace.id)} />}
-              >
-                <MessagesSquare aria-hidden="true" />
-                <span>{t("team.title")}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
+      <ProductSwitcher
+        workspaceId={workspace.id}
+        userId={userId}
+        current="projects"
+        feedbackCount={feedbackCount}
+        onNavigate={() => setOpenMobile(false)}
+        className="group-data-[collapsible=icon]:hidden"
+      />
     </>
   );
 }

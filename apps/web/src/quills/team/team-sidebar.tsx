@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { GetTeamCountsResponse } from "../api/team/get-team-counts";
 import { IconButton } from "../ui/inbox/icon-button";
 import { teamSections, type TeamModules } from "./nav";
+import { ProductSwitcher } from "./product-switcher";
 import { useTeamRuntime } from "./runtime";
 import type { ShellSection } from "./shell-section";
 import type { Favorite } from "./favorites";
@@ -24,6 +25,7 @@ export interface TeamSidebarProps {
   section: ShellSection;
   pins?: ReturnType<typeof usePinnedViews>;
   counts?: GetTeamCountsResponse;
+  projectsCount?: number;
   /** Workspace module flags; disabled (`false`) modules are hidden. */
   modules?: TeamModules;
   /** The starred views, listed above the section's views. */
@@ -33,14 +35,15 @@ export interface TeamSidebarProps {
 }
 
 /**
- * The sidebar beside the rail: the section name, New request and the views of the section.
- * Settings is left out here because the rail has it. The bell has the notification settings.
+ * The sidebar beside the rail: the symmetric product switcher, the section name,
+ * New request and the views of the section. Settings is on the rail.
  */
 export function TeamSidebar({
   workspaceId,
   section,
   pins,
   counts,
+  projectsCount,
   modules,
   favorites = [],
   onNavigate,
@@ -63,9 +66,26 @@ export function TeamSidebar({
   const first = views[0]?.items[0];
   const collapsed = closed?.split(",").filter(Boolean) ?? [];
   const searching = Boolean(query.trim());
+  const openFirstMatch = (key: string) => {
+    if (key === "Escape") setQuery("");
+    if (key !== "Enter" || !first) return;
+    if (first.newTab) window.open(first.to, "_blank", "noopener,noreferrer");
+    else void navigate({ to: first.to, search: first.search });
+    setQuery("");
+    onNavigate?.();
+  };
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2 px-2.5 pt-2 pb-3">
-      <div className="flex h-11 shrink-0 items-center gap-1 ps-2">
+      <div className="flex h-11 shrink-0 items-center">
+        <ProductSwitcher
+          workspaceId={workspaceId}
+          userId={team.viewer.id}
+          current="feedback"
+          projectsCount={projectsCount}
+          onNavigate={onNavigate}
+        />
+      </div>
+      <div className="flex h-8 shrink-0 items-center gap-1 ps-2">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">
           {t(current.labelKey)}
         </p>
@@ -89,15 +109,7 @@ export function TeamSidebar({
         label={t("team.desk.searchViews")}
         value={query}
         onChange={setQuery}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setQuery("");
-          if (event.key !== "Enter" || !first) return;
-          if (first.newTab)
-            window.open(first.to, "_blank", "noopener,noreferrer");
-          else void navigate({ to: first.to, search: first.search });
-          setQuery("");
-          onNavigate?.();
-        }}
+        onKeyDown={(event) => openFirstMatch(event.key)}
       />
       {section === "conversations" && !searching && (
         <>
@@ -129,13 +141,7 @@ export function TeamSidebar({
         collapsed={searching ? [] : collapsed}
         toggle={
           section === "workspace" && !searching
-            ? (id) =>
-                save(
-                  (collapsed.includes(id)
-                    ? collapsed.filter((key) => key !== id)
-                    : [...collapsed, id]
-                  ).join(","),
-                )
+            ? (id) => save(toggleCollapsed(collapsed, id))
             : undefined
         }
         onNavigate={onNavigate}
@@ -148,6 +154,14 @@ export function TeamSidebar({
       </SidebarNav>
     </div>
   );
+}
+
+function toggleCollapsed(collapsed: readonly string[], id: string): string {
+  return (
+    collapsed.includes(id)
+      ? collapsed.filter((key) => key !== id)
+      : [...collapsed, id]
+  ).join(",");
 }
 
 function favoriteItems(favorites: readonly Favorite[]) {

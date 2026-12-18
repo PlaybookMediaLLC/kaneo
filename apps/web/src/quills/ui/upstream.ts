@@ -29,7 +29,11 @@ export {
   SheetPanel,
 } from "@/components/ui/sheet";
 export { toast } from "@/lib/toast";
-export { HttpError, handleUnauthorized } from "@/lib/http-error";
+export {
+  HttpError,
+  handleUnauthorized,
+  isUnauthorizedError,
+} from "@/lib/http-error";
 export { authClient } from "@/lib/auth-client";
 export { i18n } from "@/lib/i18n";
 export { getSafeRedirectPath } from "@/components/auth/auth-methods";
@@ -105,6 +109,7 @@ export {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  useSidebar,
 } from "@/components/ui/sidebar";
 export { default as useActiveWorkspace } from "@/hooks/queries/workspace/use-active-workspace";
 export { useWorkspacePermission } from "@/hooks/use-workspace-permission";
@@ -258,3 +263,4 @@ export {
 } from "@/fetchers/quills/privacy";
 export { useCommandPaletteStore } from "@/store/command-palette-store";
 export { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
+export { default as getMyCapabilities } from "@/fetchers/workspace/get-my-capabilities";
