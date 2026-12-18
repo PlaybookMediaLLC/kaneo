@@ -10,6 +10,7 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import {
   Button,
+  Checkbox,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -74,16 +75,15 @@ export function AnnouncementSheet({ close }: AnnouncementSheetProps) {
             {feedback?.announce.map((row) => (
               <div key={row.id} className="flex items-start gap-3">
                 {permissions.create && (
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={row.title}
-                    className="mt-1"
+                    className="mt-0.5"
                     disabled={
                       create.isPending || (!chosen[row.id] && ids.length >= 25)
                     }
                     checked={!!chosen[row.id]}
-                    onChange={(e) =>
-                      select(row.id, row.title, e.target.checked)
+                    onCheckedChange={(checked) =>
+                      select(row.id, row.title, checked === true)
                     }
                   />
                 )}

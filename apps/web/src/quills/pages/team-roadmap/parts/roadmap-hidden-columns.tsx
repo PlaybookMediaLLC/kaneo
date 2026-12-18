@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "../../../ui/upstream";
+import { Button, cn } from "../../../ui/upstream";
 
 export interface RoadmapHiddenColumnsProps {
   /** The hidden columns: RoadmapColumn rows, which still take dropped cards. */
@@ -14,11 +14,13 @@ export function RoadmapHiddenColumns({ children }: RoadmapHiddenColumnsProps) {
   const [open, setOpen] = useState(true);
   return (
     <div className="ms-auto w-80 shrink-0 ps-4">
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex h-11 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-11 px-1 text-muted-foreground hover:bg-transparent hover:text-foreground"
       >
         <ChevronDown
           aria-hidden="true"
@@ -28,7 +30,7 @@ export function RoadmapHiddenColumns({ children }: RoadmapHiddenColumnsProps) {
           )}
         />
         {t("team-roadmap.hidden")}
-      </button>
+      </Button>
       {open ? <div className="grid gap-2">{children}</div> : null}
     </div>
   );

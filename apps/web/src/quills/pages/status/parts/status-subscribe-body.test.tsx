@@ -30,7 +30,9 @@ describe("StatusSubscribeBody", () => {
       />,
     );
     expect(view.getByText("REST API")).toBeInTheDocument();
-    fireEvent.click(view.getByLabelText("All components (entire status page)"));
+    fireEvent.click(
+      view.getByRole("radio", { name: "All components (entire status page)" }),
+    );
     expect(onScopeChange).toHaveBeenCalledWith("page");
   });
 

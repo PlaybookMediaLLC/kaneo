@@ -25,9 +25,12 @@ describe("ChannelRow", () => {
     const save = view.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
 
-    fireEvent.change(view.getByLabelText("Confidence threshold"), {
-      target: { value: "0.88" },
-    });
+    fireEvent.change(
+      view.getByLabelText("Confidence threshold", { selector: "input" }),
+      {
+        target: { value: "0.88" },
+      },
+    );
     expect(view.getByText("88%")).toBeVisible();
     expect(save).toBeEnabled();
 
@@ -56,7 +59,9 @@ describe("ChannelRow", () => {
       />,
     );
 
-    expect(view.getByLabelText("Confidence threshold")).toBeDisabled();
+    expect(
+      view.getByLabelText("Confidence threshold", { selector: "input" }),
+    ).toBeDisabled();
     expect(view.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });

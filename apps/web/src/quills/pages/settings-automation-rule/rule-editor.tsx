@@ -7,6 +7,7 @@ import { teamHref } from "../../team/team-href";
 import { TeamStateView } from "../../team/team-state-view";
 import {
   ConfirmDialog,
+  Fieldset,
   Tabs,
   TabsList,
   TabsPanel,
@@ -83,7 +84,7 @@ function panels(
       </TabsList>
       <TabsPanel value="builder" className="pt-4">
         {draft ? (
-          <fieldset disabled={busy} className="min-w-0">
+          <Fieldset disabled={busy} className="block min-w-0 max-w-none">
             <RuleBuilder
               draft={draft}
               options={options}
@@ -101,7 +102,7 @@ function panels(
                   : undefined
               }
             />
-          </fieldset>
+          </Fieldset>
         ) : (
           <p className="text-sm">
             {t("automation.unsupported")}{" "}

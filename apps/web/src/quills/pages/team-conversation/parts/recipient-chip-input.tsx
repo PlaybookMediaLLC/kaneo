@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Button, Input, Label } from "../../../ui/upstream";
 
 export interface RecipientChipInputProps {
   label: string;
@@ -42,15 +43,17 @@ function renderRecipientChip(props: {
       className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 ps-2 pe-0.5 text-xs text-foreground"
     >
       <span className="max-w-48 truncate">{props.email}</span>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-xs"
         disabled={props.disabled}
         aria-label={props.removeLabel}
         onClick={props.onRemove}
-        className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="size-6 rounded-full text-muted-foreground"
       >
         <X className="size-3" aria-hidden="true" />
-      </button>
+      </Button>
     </span>
   );
 }
@@ -115,12 +118,12 @@ export function RecipientChipInput({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-1.5 text-xs">
-      <label
+      <Label
         htmlFor={inputId}
-        className="w-8 shrink-0 font-medium text-muted-foreground"
+        className="w-8 shrink-0 text-xs font-medium text-muted-foreground"
       >
         {label}
-      </label>
+      </Label>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
         {values.map((email) =>
           renderRecipientChip({
@@ -132,7 +135,8 @@ export function RecipientChipInput({
             onRemove: () => remove(email),
           }),
         )}
-        <input
+        <Input
+          unstyled
           id={inputId}
           type="text"
           inputMode="email"
@@ -156,7 +160,7 @@ export function RecipientChipInput({
           onBlur={() => {
             if (draft.trim()) commit(draft);
           }}
-          className="min-w-32 flex-1 bg-transparent py-0.5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="min-w-32 flex-1 [&_input]:h-auto [&_input]:px-0 [&_input]:py-0.5 [&_input]:text-xs [&_input]:leading-normal"
         />
       </div>
       {error ? (

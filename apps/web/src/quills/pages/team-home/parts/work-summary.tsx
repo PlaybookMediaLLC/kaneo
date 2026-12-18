@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { useViewPreference } from "../../../team/use-view-preference";
 import { teamHref } from "../../../team/team-href";
-import { SectionHeader, cn } from "../../../ui/upstream";
+import { Button, SectionHeader, cn } from "../../../ui/upstream";
 import { useWorkItems, type SummaryProps } from "../use-work-items";
 
 export type WorkSummaryProps = SummaryProps;
@@ -30,16 +30,18 @@ export function WorkSummary(props: WorkSummaryProps) {
         title={t("team.desk.attention")}
         action={
           extra > 0 && (
-            <button
+            <Button
               type="button"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground hover:text-foreground"
               aria-expanded={expanded}
               onClick={() => showMore(expanded ? null : "all")}
             >
               {expanded
                 ? t("team.desk.fewer")
                 : t("team.desk.more", { count: extra })}
-            </button>
+            </Button>
           )
         }
       />

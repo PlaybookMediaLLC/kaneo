@@ -44,7 +44,7 @@ export function StatusAffectedPicker({
               key={comp.id}
               className="flex items-center justify-between gap-2"
             >
-              <label className="flex items-center gap-2 text-sm">
+              <Label className="font-normal">
                 <Checkbox
                   checked={active}
                   onCheckedChange={(checked) =>
@@ -52,7 +52,7 @@ export function StatusAffectedPicker({
                   }
                 />
                 <span>{comp.name}</span>
-              </label>
+              </Label>
               {active ? (
                 <Select
                   items={statusItems}

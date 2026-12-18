@@ -7,7 +7,7 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { ProductDestinations } from "./product-destinations";
 import { z } from "zod";
 import { PortalForm } from "../../../ui/portal-form";
-import { Button, Label, Input, toast } from "../../../ui/upstream";
+import { Button, Checkbox, Label, Input, toast } from "../../../ui/upstream";
 import { defaultProductColor } from "../brand-colors";
 import { ProductInstall } from "./product-install";
 type Product = ListSupportProductsResponse["products"][number];
@@ -132,11 +132,16 @@ export function ProductEditor(props: ProductEditorProps) {
           </Button>
         )}
       >
-        {({ register, formState: { errors } }) => (
+        {({ register, watch, setValue, formState: { errors } }) => (
           <>
             {current && (
               <Label>
-                <input type="checkbox" {...register("active")} />
+                <Checkbox
+                  checked={watch("active")}
+                  onCheckedChange={(checked) =>
+                    setValue("active", checked === true, { shouldDirty: true })
+                  }
+                />
                 {t("settings-workspace.products.active")}
               </Label>
             )}

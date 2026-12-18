@@ -5,7 +5,19 @@ import type { UpdateNotificationPreferencesRequest } from "../api/team/update-no
 import { useGetNotificationPreferences } from "../hooks/team/use-get-notification-preferences";
 import { useUpdateNotificationPreferences } from "../hooks/team/use-update-notification-preferences";
 import { IconButton } from "../ui/inbox/icon-button";
-import { Label, PopoverTitle, Switch } from "../ui/upstream";
+import {
+  Fieldset,
+  FieldsetLegend,
+  Label,
+  PopoverTitle,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+} from "../ui/upstream";
 import { DesktopNotifications } from "./desktop-notifications";
 import { effective, withCell, type Channel } from "./notification-cells";
 import { useTeamRuntime } from "./runtime";
@@ -75,6 +87,11 @@ export function NotificationSettings({
   const digestFrequency =
     (shown as { digestFrequency?: "off" | "hourly" | "daily" } | undefined)
       ?.digestFrequency ?? "off";
+  const digestOptions = [
+    { value: "off", label: t("team.notifications.digestOff") },
+    { value: "hourly", label: t("team.notifications.digestHourly") },
+    { value: "daily", label: t("team.notifications.digestDaily") },
+  ] as const;
   return (
     <div className="grid gap-4">
       <div className="flex items-center gap-1">
@@ -92,10 +109,10 @@ export function NotificationSettings({
       <DesktopNotifications />
       <TeamStateView loading={stored.isLoading} problem={stored.error}>
         {groups.map((group) => (
-          <fieldset key={group.titleKey} className="grid gap-1">
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">
+          <Fieldset key={group.titleKey} className="grid max-w-none gap-1">
+            <FieldsetLegend className="mb-1 text-xs font-medium text-muted-foreground">
               {t(group.titleKey)}
-            </legend>
+            </FieldsetLegend>
             {group.rows.map((row) => (
               <div key={row.key} className="flex items-center gap-3 py-1">
                 <Label
@@ -112,7 +129,7 @@ export function NotificationSettings({
                 />
               </div>
             ))}
-          </fieldset>
+          </Fieldset>
         ))}
         <div className="grid gap-1.5">
           <Label
@@ -121,23 +138,31 @@ export function NotificationSettings({
           >
             {t("team.notifications.digest")}
           </Label>
-          <select
-            id={`${id}-digest`}
+          <Select
+            items={digestOptions}
             value={digestFrequency}
             disabled={update.isPending || Boolean(shown?.emailMuted)}
-            onChange={(e) =>
-              save({
-                digestFrequency: e.target.value as "off" | "hourly" | "daily",
-              })
-            }
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
+            onValueChange={(next) => {
+              if (next) {
+                save({
+                  digestFrequency: next as "off" | "hourly" | "daily",
+                });
+              }
+            }}
           >
-            <option value="off">{t("team.notifications.digestOff")}</option>
-            <option value="hourly">
-              {t("team.notifications.digestHourly")}
-            </option>
-            <option value="daily">{t("team.notifications.digestDaily")}</option>
-          </select>
+            <SelectTrigger id={`${id}-digest`} size="sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {digestOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
         {update.isError ? (
           <p role="alert" className="text-xs text-destructive-foreground">

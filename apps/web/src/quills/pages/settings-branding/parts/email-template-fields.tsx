@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Input, Label } from "../../../ui/upstream";
+import { Input, Label, Textarea } from "../../../ui/upstream";
 export interface EmailTemplateFieldsProps {
   mode: "blocks" | "html";
   baseId: string;
@@ -50,13 +50,12 @@ export function EmailTemplateFields({
             <Label htmlFor={`${baseId}-body`}>
               {t("settings-workspace.branding.emailTemplates.body")}
             </Label>
-            <textarea
+            <Textarea
               id={`${baseId}-body`}
               rows={3}
               value={body}
               disabled={disabled}
               onChange={(e) => setBody(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -89,13 +88,13 @@ export function EmailTemplateFields({
           <Label htmlFor={`${baseId}-html-body`}>
             {t("settings-workspace.branding.emailTemplates.htmlBody")}
           </Label>
-          <textarea
+          <Textarea
             id={`${baseId}-html-body`}
             rows={7}
             value={htmlBody}
             disabled={disabled}
             onChange={(e) => setHtmlBody(e.target.value)}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            className="font-mono text-xs"
           />
         </div>
       )}

@@ -8,6 +8,7 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { PortalForm } from "../../../ui/portal-form";
 import {
   Button,
+  Fieldset,
   SettingsSection,
   SettingsCard,
   toast,
@@ -99,9 +100,9 @@ export function AutoAckSection({ workspaceId, settings }: AutoAckSectionProps) {
                   form.setValue(key, patch[key]!, { shouldDirty: true });
               };
               return (
-                <fieldset
+                <Fieldset
                   disabled={form.formState.isSubmitting}
-                  className="grid min-w-0 gap-4"
+                  className="grid min-w-0 max-w-none gap-4"
                   onKeyDown={(event) => {
                     if (
                       !event.nativeEvent.isComposing &&
@@ -131,7 +132,7 @@ export function AutoAckSection({ workspaceId, settings }: AutoAckSectionProps) {
                       {t("settings-conversations.email.autoAck.error")}
                     </p>
                   )}
-                </fieldset>
+                </Fieldset>
               );
             }}
           </PortalForm>

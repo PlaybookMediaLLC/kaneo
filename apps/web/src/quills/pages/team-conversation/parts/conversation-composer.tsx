@@ -15,6 +15,7 @@ import { IconButton } from "../../../ui/inbox/icon-button";
 import { MacroActionChips } from "../../settings-conversations-macros/macro-action-chips";
 import { MacroPickerButton } from "./macro-picker-button";
 import { ActionProblem } from "../../../ui/inbox/action-problem";
+import { Button } from "../../../ui/upstream";
 import { RecipientChipInput } from "./recipient-chip-input";
 
 export interface ConversationComposerProps {
@@ -172,15 +173,17 @@ export function ConversationComposer(props: ConversationComposerProps) {
             ) : null}
             {replying && <FollowUpButton followUps={followUps} busy={busy} />}
             {c.emailDraft.hasMailbox && replying && c.text.trim() ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 disabled={c.emailDraft.discarding}
                 onClick={c.discardDraft}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 {c.t("team-conversations.mailbox.discardDraft")}
-              </button>
+              </Button>
             ) : null}
           </>
         }

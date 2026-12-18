@@ -8,6 +8,7 @@ import { ConfirmAction } from "../../ui/confirm-action";
 import { PageFrame } from "../../ui/page-frame";
 import { ResultCard } from "../../ui/result-card";
 import { StateView } from "../../ui/state-view";
+import { Label, Textarea } from "../../ui/upstream";
 import { meta } from "./meta";
 import { RatingScale } from "./parts/rating-scale";
 
@@ -67,20 +68,14 @@ export function CsatPage(props: CsatPageProps) {
           <div className="space-y-6">
             <RatingScale onChange={setRating} value={rating} />
             <div className="space-y-1.5">
-              <label
-                htmlFor="csat-comment"
-                className="block text-sm font-medium text-foreground"
-              >
-                {t("csat.commentLabel")}
-              </label>
-              <textarea
+              <Label htmlFor="csat-comment">{t("csat.commentLabel")}</Label>
+              <Textarea
                 id="csat-comment"
                 rows={3}
                 maxLength={2000}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder={t("csat.commentPlaceholder")}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
             <ConfirmAction

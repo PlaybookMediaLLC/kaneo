@@ -2,7 +2,12 @@ import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../team/runtime";
 import { FloatingActionBar } from "../../ui/inbox/floating-action-bar";
-import { Button, Checkbox, useCommandPaletteStore } from "../../ui/upstream";
+import {
+  Button,
+  Checkbox,
+  Label,
+  useCommandPaletteStore,
+} from "../../ui/upstream";
 import { SelectionContext } from "./selection-context";
 import { useBulkSelection } from "./use-bulk-selection";
 import { BulkDialog } from "./bulk-dialog";
@@ -65,7 +70,7 @@ function SelectableList({ kind, rows, active, children }: Props) {
     <SelectionContext.Provider
       value={{ selected, toggle, pending, show: () => show("actions") }}
     >
-      <label className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground">
+      <Label className="flex px-1 py-2 text-xs font-normal text-muted-foreground">
         <Checkbox
           checked={checked}
           indeterminate={count > 0 && !checked}
@@ -75,7 +80,7 @@ function SelectableList({ kind, rows, active, children }: Props) {
         {t("team-conversations.bulk.all", {
           count: Math.min(rows.length, bulkLimit),
         })}
-      </label>
+      </Label>
       {failed.length > 0 && (
         <p role="alert" className="px-2 text-sm text-destructive">
           {t("team-conversations.bulk.error")}{" "}

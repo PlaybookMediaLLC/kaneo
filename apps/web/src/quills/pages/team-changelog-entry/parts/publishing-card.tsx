@@ -5,6 +5,7 @@ import {
   Button,
   copyToClipboard,
   Input,
+  Label,
   toast,
   ToggleGroup,
   ToggleGroupItem,
@@ -53,7 +54,7 @@ export function PublishingCard({
           </ToggleGroup>
         </div>
         {when === "later" ? (
-          <label className="flex min-h-10 items-center gap-2 px-3">
+          <Label className="flex min-h-10 items-center gap-2 px-3 font-normal">
             <span className="flex-1 text-muted-foreground">
               {t("team-changelog.editor.date")}
             </span>
@@ -64,7 +65,7 @@ export function PublishingCard({
               value={at}
               onChange={(event) => setAt(event.target.value)}
             />
-          </label>
+          </Label>
         ) : null}
         <div className="flex min-h-10 items-center gap-2 px-3">
           <LinkIcon

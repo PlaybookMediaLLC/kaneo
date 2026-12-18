@@ -2,7 +2,13 @@ import { Check, Pencil, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "../../../ui/inbox/icon-button";
-import { Badge, Input, RowActionsMenu } from "../../../ui/upstream";
+import {
+  Badge,
+  Input,
+  RowActionsMenu,
+  TableCell,
+  TableRow,
+} from "../../../ui/upstream";
 import { MacroActionChips } from "../macro-action-chips";
 import type { MacroActionOptions } from "../macro-action-row";
 import { MACRO_SCOPE_KEYS } from "../macro-helpers";
@@ -43,8 +49,8 @@ export function MacroListRow({
     setPending(false);
   };
   return (
-    <tr className="border-t align-middle">
-      <td className="min-w-44 px-3 py-2">
+    <TableRow className="align-middle">
+      <TableCell className="min-w-44 whitespace-normal px-3 py-2 leading-normal">
         {canManage && onRename && name !== null ? (
           <div className="flex items-center gap-1">
             <Input
@@ -93,17 +99,17 @@ export function MacroListRow({
           <p className="truncate font-medium">{macro.name}</p>
         )}
         <p className="truncate text-xs text-muted-foreground">{macro.body}</p>
-      </td>
-      <td className="px-2 py-2">
+      </TableCell>
+      <TableCell className="px-2 py-2">
         <Badge variant="secondary" size="sm">
           {t(MACRO_SCOPE_KEYS[macro.scope])}
         </Badge>
-      </td>
-      <td className="px-2 py-2">
+      </TableCell>
+      <TableCell className="whitespace-normal px-2 py-2">
         <MacroActionChips actions={macro.actions} options={options} />
-      </td>
+      </TableCell>
       {canManage ? (
-        <td className="pe-2 text-end">
+        <TableCell className="pe-2 text-end">
           <RowActionsMenu
             label={macro.name}
             actions={[
@@ -122,8 +128,8 @@ export function MacroListRow({
               },
             ]}
           />
-        </td>
+        </TableCell>
       ) : null}
-    </tr>
+    </TableRow>
   );
 }

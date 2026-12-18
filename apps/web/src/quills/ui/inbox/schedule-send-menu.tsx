@@ -1,7 +1,14 @@
 import { Clock } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Menu, MenuItem, MenuPopup, MenuTrigger } from "../upstream";
+import {
+  Button,
+  Input,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+} from "../upstream";
 
 export interface ScheduleSendMenuProps {
   disabled?: boolean;
@@ -48,14 +55,15 @@ export function ScheduleSendMenu({
   return (
     <div className="relative flex items-center gap-1">
       {customOpen ? (
-        <div className="flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5">
-          <input
+        <div className="flex items-center gap-1">
+          <Input
             type="datetime-local"
+            size="sm"
             aria-label={t("inbox.scheduled.pickTime")}
             min={formatLocalDatetime(new Date(Date.now() + 60_000))}
             value={customValue}
             onChange={(event) => setCustomValue(event.target.value)}
-            className="bg-transparent text-xs outline-none"
+            className="w-auto text-xs"
           />
           <Button
             type="button"

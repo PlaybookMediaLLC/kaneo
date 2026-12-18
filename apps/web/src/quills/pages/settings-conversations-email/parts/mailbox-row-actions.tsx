@@ -1,7 +1,7 @@
 import { RefreshCw, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ListMailboxesResponse } from "../../../api/team/list-mailboxes";
-import { Button, Switch } from "../../../ui/upstream";
+import { Button, Label, Switch } from "../../../ui/upstream";
 
 type MailboxItem = ListMailboxesResponse["items"][number];
 
@@ -35,7 +35,7 @@ export function MailboxRowActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {mailbox.accountKind === "shared" ? (
-        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Label className="gap-1.5 text-xs font-normal text-muted-foreground">
           <Switch
             checked={mailbox.aiEnabled}
             disabled={aiPending}
@@ -43,7 +43,7 @@ export function MailboxRowActions({
             onCheckedChange={onToggleAi}
           />
           {t("settings-conversations.email.mailboxes.aiEnabled")}
-        </label>
+        </Label>
       ) : null}
       {active ? (
         <Button

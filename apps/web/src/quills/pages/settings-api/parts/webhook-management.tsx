@@ -1,9 +1,13 @@
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { useListWebhooks } from "../../../hooks/team/use-list-webhooks";
 import {
   Button,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
   ConfirmDialog,
   SettingsCard,
   Dialog,
@@ -65,21 +69,27 @@ export function WebhookManagement({ workspaceId }: WebhookManagementProps) {
             <WebhookRow key={hook.id} state={state} hook={hook} />
           ))}
         </SettingsCard>
-        <details>
-          <summary className="cursor-pointer text-sm">
+        <Collapsible>
+          <CollapsibleTrigger className="inline-flex items-center gap-1.5 text-sm data-panel-open:[&_svg]:rotate-90">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+            />
             {t("hooks.signature")}
-          </summary>
-          <p className="py-2 text-sm">
-            {t("hooks.verify", {
-              timestampHeader: "x-kaneo-timestamp",
-              signatureHeader: "x-kaneo-signature",
-              deliveryHeader: "x-kaneo-delivery",
-            })}
-          </p>
-          <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
-            {verify}
-          </pre>
-        </details>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <p className="py-2 text-sm">
+              {t("hooks.verify", {
+                timestampHeader: "x-kaneo-timestamp",
+                signatureHeader: "x-kaneo-signature",
+                deliveryHeader: "x-kaneo-delivery",
+              })}
+            </p>
+            <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+              {verify}
+            </pre>
+          </CollapsiblePanel>
+        </Collapsible>
       </div>
       {state.editing && (
         <WebhookEditor

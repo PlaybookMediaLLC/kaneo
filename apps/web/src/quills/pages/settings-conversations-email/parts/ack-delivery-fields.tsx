@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { GetEmailAutoAckResponse } from "../../../api/team/get-email-auto-ack";
 import { teamHref } from "../../../team/team-href";
-import { Switch, Input } from "../../../ui/upstream";
+import { Input, Label, Switch } from "../../../ui/upstream";
 type Delivery = Pick<
   GetEmailAutoAckResponse,
   | "enabled"
@@ -27,17 +27,17 @@ export function AckDeliveryFields({
   const { t } = useTranslation("quills");
   return (
     <>
-      <label className="flex items-center justify-between gap-2 font-medium">
+      <Label className="flex items-center justify-between gap-2 font-medium">
         {t("settings-conversations.email.autoAck.enable")}
         <Switch
           checked={value.enabled}
           onCheckedChange={(enabled) => edit({ enabled })}
         />
-      </label>
+      </Label>
       <p className="text-muted-foreground">
         {t("settings-conversations.general.autoAckText")}
       </p>
-      <label className="flex items-center justify-between gap-2">
+      <Label className="flex items-center justify-between gap-2 font-normal">
         {t("settings-conversations.email.autoAck.outside")}
         <Switch
           checked={value.onlyOutsideOfficeHours}
@@ -48,7 +48,7 @@ export function AckDeliveryFields({
             edit({ onlyOutsideOfficeHours })
           }
         />
-      </label>
+      </Label>
       {!settings.officeHoursEnabled && (
         <a
           href={teamHref(workspaceId, "/settings/conversations/general")}
@@ -58,7 +58,7 @@ export function AckDeliveryFields({
         </a>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid gap-1">
+        <Label className="grid gap-1 font-normal">
           {t("settings-conversations.email.autoAck.cooldown")}
           <Input
             required
@@ -70,8 +70,8 @@ export function AckDeliveryFields({
               edit({ cooldownHours: Number(event.target.value) })
             }
           />
-        </label>
-        <label className="grid gap-1">
+        </Label>
+        <Label className="grid gap-1 font-normal">
           {t("settings-conversations.email.autoAck.delay")}
           <Input
             required
@@ -83,8 +83,8 @@ export function AckDeliveryFields({
               edit({ delaySeconds: Number(event.target.value) })
             }
           />
-        </label>
-        <label className="grid gap-1">
+        </Label>
+        <Label className="grid gap-1 font-normal">
           {t("settings-conversations.email.autoAck.median")}
           <Input
             required
@@ -96,9 +96,9 @@ export function AckDeliveryFields({
               edit({ skipIfMedianUnderMinutes: Number(event.target.value) })
             }
           />
-        </label>
+        </Label>
       </div>
-      <label className="flex items-center justify-between">
+      <Label className="flex items-center justify-between font-normal">
         {t("settings-conversations.email.autoAck.estimate")}
         <Switch
           checked={value.includeWaitEstimate}
@@ -106,8 +106,8 @@ export function AckDeliveryFields({
             edit({ includeWaitEstimate })
           }
         />
-      </label>
-      <label className="flex items-center justify-between">
+      </Label>
+      <Label className="flex items-center justify-between font-normal">
         {t("settings-conversations.email.autoAck.suggest")}
         <Switch
           checked={value.includeKbSuggestions}
@@ -115,7 +115,7 @@ export function AckDeliveryFields({
             edit({ includeKbSuggestions })
           }
         />
-      </label>
+      </Label>
     </>
   );
 }

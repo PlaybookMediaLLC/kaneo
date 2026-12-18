@@ -2,7 +2,15 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { PublicField, RawFieldValue } from "../../core/composer-fields";
 import { FormSelect } from "../form-select";
-import { Checkbox, Field, FieldLabel, Input, Label } from "../upstream";
+import {
+  Checkbox,
+  Field,
+  FieldLabel,
+  Fieldset,
+  FieldsetLegend,
+  Input,
+  Label,
+} from "../upstream";
 import { fieldsOfBoard } from "./composer-schema";
 
 type Values = {
@@ -79,10 +87,10 @@ export function ComposerFields<T extends Values>({
           );
         if (field.type === "multi_select")
           return (
-            <fieldset key={field.key} className="grid gap-1">
-              <legend className="text-sm font-medium" dir="auto">
+            <Fieldset key={field.key} className="grid max-w-none gap-1">
+              <FieldsetLegend className="text-sm font-medium" dir="auto">
                 {labelOf(field)}
-              </legend>
+              </FieldsetLegend>
               <Controller
                 control={typed.control}
                 name={name}
@@ -110,7 +118,7 @@ export function ComposerFields<T extends Values>({
                 }}
               />
               {alert}
-            </fieldset>
+            </Fieldset>
           );
         const id = `composer-field-${field.key}`;
         return (

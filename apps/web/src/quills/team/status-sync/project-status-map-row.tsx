@@ -6,6 +6,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  TableCell,
+  TableHead,
+  TableRow,
 } from "../../ui/upstream";
 
 export type StatusSyncDirection =
@@ -54,7 +57,7 @@ function SelectCell(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <td className={td}>
+    <TableCell className={td}>
       <Select
         value={props.value}
         items={props.options}
@@ -72,7 +75,7 @@ function SelectCell(props: {
           ))}
         </SelectContent>
       </Select>
-    </td>
+    </TableCell>
   );
 }
 
@@ -89,10 +92,10 @@ export function ProjectStatusMapRow({
   const unmap = (v: string) => (v === UNMAPPED ? "" : v);
 
   return (
-    <tr>
-      <th scope="row" className={`${td} font-medium text-foreground`}>
+    <TableRow>
+      <TableHead scope="row" className={`${td} font-medium text-foreground`}>
         {row.columnName}
-      </th>
+      </TableHead>
       <SelectCell
         value={row.postStatusId || UNMAPPED}
         ariaLabel={t("settings-product.statusSync.postStatusAria", {
@@ -138,7 +141,7 @@ export function ProjectStatusMapRow({
         options={POLICY_KEYS.map(([value, key]) => ({ value, label: t(key) }))}
         onChange={(v) => onChange({ multiTaskPolicy: v as MultiTaskPolicy })}
       />
-      <td className={td}>
+      <TableCell className={td}>
         <Checkbox
           checked={row.reopenOnRegress}
           disabled={disabled}
@@ -149,7 +152,7 @@ export function ProjectStatusMapRow({
             onChange({ reopenOnRegress: Boolean(checked) })
           }
         />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

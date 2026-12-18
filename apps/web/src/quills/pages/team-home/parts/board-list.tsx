@@ -7,7 +7,13 @@ import { useListPortalBoards } from "../../../hooks/feedback/use-list-portal-boa
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
 import { TeamStateView } from "../../../team/team-state-view";
-import { SectionHeader } from "../../../ui/upstream";
+import {
+  Button,
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+  SectionHeader,
+} from "../../../ui/upstream";
 import type { Overview } from "../use-overview";
 
 export interface BoardListProps {
@@ -38,14 +44,16 @@ export function BoardList({ boards }: BoardListProps) {
         title={t("team.home.boards")}
         action={
           items.length > 3 && (
-            <button
+            <Button
               type="button"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground hover:text-foreground"
               aria-expanded={all}
               onClick={() => setAll(!all)}
             >
               {all ? t("team.desk.lessBoards") : t("team.desk.showBoards")}
-            </button>
+            </Button>
           )
         }
       />
@@ -86,12 +94,15 @@ export function BoardList({ boards }: BoardListProps) {
                       </span>
                     )}
                   </span>
-                  <progress
+                  <Progress
                     aria-label={t("team.desk.postsShare")}
                     value={count}
                     max={total || 1}
-                    className="h-1 w-full overflow-hidden rounded-full bg-muted accent-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground/75"
-                  />
+                  >
+                    <ProgressTrack className="h-1 bg-muted">
+                      <ProgressIndicator className="rounded-full bg-foreground/75" />
+                    </ProgressTrack>
+                  </Progress>
                   <span className="truncate pe-7 text-xs text-muted-foreground">
                     {t("team.home.posts", { count })}
                   </span>

@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import type { CreateWebhookRequest } from "../../../api/team/create-webhook";
@@ -6,7 +7,14 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { PortalForm } from "../../../ui/portal-form";
 import {
+  Checkbox,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+  Fieldset,
+  FieldsetLegend,
   Input,
+  Label,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -22,6 +30,48 @@ function toggleEvent(events: EventName[], type: EventName) {
   return events.includes(type)
     ? events.filter((item) => item !== type)
     : [...events, type];
+}
+function renderEventGroups({
+  legend,
+  groups,
+  selected,
+  onToggle,
+}: {
+  legend: string;
+  groups: Record<string, EventName[]>;
+  selected: EventName[];
+  onToggle: (type: EventName) => void;
+}) {
+  return (
+    <Fieldset className="max-w-none gap-1">
+      <FieldsetLegend className="font-medium">{legend}</FieldsetLegend>
+      {Object.entries(groups).map(([name, types]) => (
+        <Collapsible key={name} className="border-b py-1.5">
+          <CollapsibleTrigger className="flex w-full items-center gap-1.5 text-start capitalize data-panel-open:[&_svg]:rotate-90">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+            />
+            {name.replaceAll("_", " ")}
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            {types.map((type) => (
+              <Label
+                className="flex items-center gap-2 py-1 font-normal"
+                key={type}
+              >
+                <Checkbox
+                  checked={selected.includes(type)}
+                  onCheckedChange={() => onToggle(type)}
+                />
+                {type}
+              </Label>
+            ))}
+          </CollapsiblePanel>
+        </Collapsible>
+      ))}
+    </Fieldset>
+  );
 }
 export interface WebhookEditorProps {
   state: ReturnType<typeof useWebhookManagement>;
@@ -81,7 +131,7 @@ export function WebhookEditor({
                 const errors = form.formState.errors;
                 return (
                   <>
-                    <label>
+                    <Label className="grid gap-1">
                       {t("hooks.url")}
                       <Input
                         required
@@ -90,7 +140,7 @@ export function WebhookEditor({
                         aria-invalid={!!errors.url}
                         {...form.register("url")}
                       />
-                    </label>
+                    </Label>
                     {errors.url && <p role="alert">{t("hooks.refused")}</p>}
                     <WebhookBoardFilter
                       ids={form.watch("boardIds")}
@@ -98,37 +148,15 @@ export function WebhookEditor({
                         form.setValue("boardIds", ids, { shouldDirty: true })
                       }
                     />
-                    <fieldset>
-                      <legend className="font-medium">
-                        {t("hooks.events")}
-                      </legend>
-                      {Object.entries(groups).map(([name, types]) => (
-                        <details key={name} className="border-b py-1.5">
-                          <summary className="cursor-pointer capitalize">
-                            {name.replaceAll("_", " ")}
-                          </summary>
-                          {types.map((type) => (
-                            <label
-                              className="flex items-center gap-2 py-1"
-                              key={type}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selected.includes(type)}
-                                onChange={() =>
-                                  form.setValue(
-                                    "events",
-                                    toggleEvent(selected, type),
-                                    { shouldDirty: true },
-                                  )
-                                }
-                              />
-                              {type}
-                            </label>
-                          ))}
-                        </details>
-                      ))}
-                    </fieldset>
+                    {renderEventGroups({
+                      legend: t("hooks.events"),
+                      groups,
+                      selected,
+                      onToggle: (type) =>
+                        form.setValue("events", toggleEvent(selected, type), {
+                          shouldDirty: true,
+                        }),
+                    })}
                     {(errors.events || errors.boardIds) && (
                       <p role="alert">{t("hooks.limits")}</p>
                     )}

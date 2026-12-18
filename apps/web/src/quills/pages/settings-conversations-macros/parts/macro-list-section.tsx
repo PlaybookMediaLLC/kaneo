@@ -1,6 +1,14 @@
 import { Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { SettingsCard, SettingsEmpty } from "../../../ui/upstream";
+import {
+  SettingsCard,
+  SettingsEmpty,
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../ui/upstream";
 import type { Macro } from "../macro-types";
 import { MacroListRow, type MacroListRowProps } from "./macro-list-row";
 
@@ -35,38 +43,42 @@ export function MacroListSection({
           )}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table
-            className="w-full min-w-136 table-fixed text-start text-sm"
-            aria-label={t("support-ops.macros.title")}
-          >
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="w-2/5 px-3 py-2 text-start">
-                  {t("support-ops.macros.nameLabel")}
-                </th>
-                <th scope="col" className="w-36 px-2 py-2 text-start">
-                  {t("support-ops.macros.scopeLabel")}
-                </th>
-                <th scope="col" className="px-2 py-2 text-start">
-                  {t("support-ops.macros.actionsTitle")}
-                </th>
-                {row.canManage ? (
-                  <th scope="col" className="w-12">
-                    <span className="sr-only">
-                      {t("support-ops.macros.editMacro")}
-                    </span>
-                  </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {macros.map((macro) => (
-                <MacroListRow key={macro.id} macro={macro} {...row} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          className="min-w-136 table-fixed text-start"
+          aria-label={t("support-ops.macros.title")}
+        >
+          <TableHeader className="text-xs text-muted-foreground">
+            <TableRow>
+              <TableHead
+                scope="col"
+                className="h-auto w-2/5 px-3 py-2 text-start"
+              >
+                {t("support-ops.macros.nameLabel")}
+              </TableHead>
+              <TableHead
+                scope="col"
+                className="h-auto w-36 px-2 py-2 text-start"
+              >
+                {t("support-ops.macros.scopeLabel")}
+              </TableHead>
+              <TableHead scope="col" className="h-auto px-2 py-2 text-start">
+                {t("support-ops.macros.actionsTitle")}
+              </TableHead>
+              {row.canManage ? (
+                <TableHead scope="col" className="h-auto w-12">
+                  <span className="sr-only">
+                    {t("support-ops.macros.editMacro")}
+                  </span>
+                </TableHead>
+              ) : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {macros.map((macro) => (
+              <MacroListRow key={macro.id} macro={macro} {...row} />
+            ))}
+          </TableBody>
+        </Table>
       )}
     </SettingsCard>
   );

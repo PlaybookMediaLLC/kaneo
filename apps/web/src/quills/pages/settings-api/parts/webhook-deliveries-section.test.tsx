@@ -72,7 +72,7 @@ it("creates and rotates without retaining the one-time secret after dismissal", 
     target: { value: row.url },
   });
   fireEvent.click(view.getByText("post"));
-  fireEvent.click(view.getByLabelText("post.created"));
+  fireEvent.click(view.getByRole("checkbox", { name: "post.created" }));
   fireEvent.click(view.getByRole("button", { name: "Save webhook" }));
   expect(await view.findByText("new-secret-once")).toBeVisible();
   expect(await api.calls("createQuillsWebhook")[0]!.json()).toEqual({

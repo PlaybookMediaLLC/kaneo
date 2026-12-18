@@ -4,7 +4,15 @@ import type {
   GetCsatReportRequest,
   GetCsatReportResponse,
 } from "../../../api/team/get-csat-report";
-import { Button } from "../../../ui/upstream";
+import {
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../ui/upstream";
 import { calendarDate } from "../../../core/calendar-date";
 
 export type CsatBreakdownProps = {
@@ -29,21 +37,32 @@ const keys = {
   byChannel: "channel",
 } as const;
 
+function breakdownRows(
+  report: GetCsatReportResponse,
+  group: Group,
+  language: string,
+  unassigned: string,
+) {
+  return group === "weekly"
+    ? report.weekly.map((row) => ({
+        ...row,
+        id: row.week,
+        name: calendarDate(row.week, language, true),
+      }))
+    : report[group].map((row) =>
+        row.id === "unassigned" ? { ...row, name: unassigned } : row,
+      );
+}
+
 export function CsatBreakdown({ report, onFilter }: CsatBreakdownProps) {
   const { t, i18n } = useTranslation("quills");
   const [group, setGroup] = useState<Group>("weekly");
-  const rows =
-    group === "weekly"
-      ? report.weekly.map((row) => ({
-          ...row,
-          id: row.week,
-          name: calendarDate(row.week, i18n.language, true),
-        }))
-      : report[group].map((row) =>
-          row.id === "unassigned"
-            ? { ...row, name: t("insights.csat.unassigned") }
-            : row,
-        );
+  const rows = breakdownRows(
+    report,
+    group,
+    i18n.language,
+    t("insights.csat.unassigned"),
+  );
   const rate = new Intl.NumberFormat(i18n.language, {
     style: "percent",
     maximumFractionDigits: 1,
@@ -72,64 +91,73 @@ export function CsatBreakdown({ report, onFilter }: CsatBreakdownProps) {
         ))}
       </div>
       {rows.length ? (
-        <div className="overflow-x-auto">
-          <table
-            aria-label={t(labels[group])}
-            className="w-full text-right text-sm tabular-nums"
-          >
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="py-2 text-left" scope="col">
-                  {t(labels[group])}
-                </th>
-                <th scope="col">{t("insights.csat.ratingCount")}</th>
-                <th scope="col">{t("insights.csat.average")}</th>
-                <th scope="col">{t("insights.positive")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b">
-                  <th scope="row" className="py-2 text-left font-normal">
-                    {group === "weekly" ? (
-                      row.name
-                    ) : (
-                      <button
-                        type="button"
-                        className="text-left underline underline-offset-4"
-                        onClick={() =>
-                          onFilter({
-                            name: row.name,
-                            query: { [keys[group]]: row.id },
-                          })
-                        }
-                      >
-                        {row.name}
-                      </button>
-                    )}
-                  </th>
-                  <td>{row.ratings}</td>
-                  <td>
-                    {row.ratings < 5 ? (
-                      <span className="text-muted-foreground">
-                        {t("insights.csat.few")}
-                      </span>
-                    ) : row.average === null ? (
-                      "—"
-                    ) : (
-                      number.format(row.average)
-                    )}
-                  </td>
-                  <td>
-                    {row.positiveRate === null
-                      ? "—"
-                      : rate.format(row.positiveRate)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          aria-label={t(labels[group])}
+          className="text-right tabular-nums"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead className="h-auto px-0 py-2 text-left" scope="col">
+                {t(labels[group])}
+              </TableHead>
+              <TableHead className="h-auto px-0 py-2 text-right" scope="col">
+                {t("insights.csat.ratingCount")}
+              </TableHead>
+              <TableHead className="h-auto px-0 py-2 text-right" scope="col">
+                {t("insights.csat.average")}
+              </TableHead>
+              <TableHead className="h-auto px-0 py-2 text-right" scope="col">
+                {t("insights.positive")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableHead
+                  scope="row"
+                  className="h-auto px-0 py-2 text-left font-normal text-foreground"
+                >
+                  {group === "weekly" ? (
+                    row.name
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 font-normal underline underline-offset-4"
+                      onClick={() =>
+                        onFilter({
+                          name: row.name,
+                          query: { [keys[group]]: row.id },
+                        })
+                      }
+                    >
+                      {row.name}
+                    </Button>
+                  )}
+                </TableHead>
+                <TableCell className="px-0 py-2">{row.ratings}</TableCell>
+                <TableCell className="px-0 py-2">
+                  {row.ratings < 5 ? (
+                    <span className="text-muted-foreground">
+                      {t("insights.csat.few")}
+                    </span>
+                  ) : row.average === null ? (
+                    "—"
+                  ) : (
+                    number.format(row.average)
+                  )}
+                </TableCell>
+                <TableCell className="px-0 py-2">
+                  {row.positiveRate === null
+                    ? "—"
+                    : rate.format(row.positiveRate)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <p className="text-sm text-muted-foreground">
           {t("insights.csat.noGroups")}

@@ -30,14 +30,14 @@ it("keeps the draft visible on failed submit and allows a retry", async () => {
     target: { value: hook.url },
   });
   fireEvent.click(view.getByText("post"));
-  fireEvent.click(view.getByLabelText("post.created"));
+  fireEvent.click(view.getByRole("checkbox", { name: "post.created" }));
   const save = view.getByRole("button", { name: "Save webhook" });
   fireEvent.click(save);
   expect(await view.findByRole("alert")).toHaveTextContent(
     "Something went wrong",
   );
   expect(view.getByLabelText("Endpoint URL")).toHaveValue(hook.url);
-  expect(view.getByLabelText("post.created")).toBeChecked();
+  expect(view.getByRole("checkbox", { name: "post.created" })).toBeChecked();
   fireEvent.click(view.getByRole("button", { name: "Try again" }));
   fireEvent.click(save);
   expect(await view.findByText("once-only")).toBeVisible();

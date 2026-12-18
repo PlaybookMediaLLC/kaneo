@@ -7,7 +7,15 @@ import { useListCsatResponses } from "../../../hooks/team/use-list-csat-response
 import { useTeamRuntime } from "../../../team/runtime";
 
 import { TeamStateView } from "../../../team/team-state-view";
-import { Button } from "../../../ui/upstream";
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../ui/upstream";
 
 export type CsatResponsesProps = {
   workspaceId: string;
@@ -15,7 +23,6 @@ export type CsatResponsesProps = {
 };
 type Filters = ListCsatResponsesRequest["query"];
 const scores = ["1", "2", "3", "4", "5"] as const;
-const select = "rounded-md border bg-background p-1 text-sm";
 function moveResponse(event: KeyboardEvent<HTMLOListElement>) {
   if (
     event.metaKey ||
@@ -47,41 +54,72 @@ export function CsatResponses({ workspaceId, query }: CsatResponsesProps) {
     viewer,
   );
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const ratingItems = [
+    { value: "", label: t("insights.csat.ratings") },
+    ...scores.map((score) => ({
+      value: score,
+      label: t("insights.csat.score", { rating: score }),
+    })),
+  ];
+  const commentItems = [
+    { value: "", label: t("insights.csat.comments") },
+    { value: "true", label: t("insights.csat.withComment") },
+    { value: "false", label: t("insights.csat.withoutComment") },
+  ];
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="me-auto font-medium">{t("insights.csat.responses")}</h3>
-        <select
-          className={select}
-          aria-label={t("insights.csat.ratings")}
+        <Select
+          items={ratingItems}
           value={rating ?? ""}
-          onChange={(event) =>
-            setRating(scores.find((score) => score === event.target.value))
+          onValueChange={(value) =>
+            setRating(scores.find((score) => score === value))
           }
         >
-          <option value="">{t("insights.csat.ratings")}</option>
-          {scores.map((score) => (
-            <option key={score} value={score}>
-              {t("insights.csat.score", { rating: score })}
-            </option>
-          ))}
-        </select>
-        <select
-          className={select}
-          aria-label={t("insights.csat.comments")}
+          <SelectTrigger
+            size="sm"
+            className="w-auto min-w-28"
+            aria-label={t("insights.csat.ratings")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {ratingItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select
+          items={commentItems}
           value={withComment ?? ""}
-          onChange={(event) =>
+          onValueChange={(value) =>
             setWithComment(
-              (["true", "false"] as const).find(
-                (value) => value === event.target.value,
-              ),
+              (["true", "false"] as const).find((item) => item === value),
             )
           }
         >
-          <option value="">{t("insights.csat.comments")}</option>
-          <option value="true">{t("insights.csat.withComment")}</option>
-          <option value="false">{t("insights.csat.withoutComment")}</option>
-        </select>
+          <SelectTrigger
+            size="sm"
+            className="w-auto min-w-32"
+            aria-label={t("insights.csat.comments")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {commentItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </div>
       <TeamStateView
         loading={list.isPending}

@@ -1,7 +1,7 @@
 import type { UseFormReturn } from "react-hook-form";
 import type { TypeInput } from "./ticket-form";
 import { useTranslation } from "react-i18next";
-import { Input, Checkbox } from "../../ui/upstream";
+import { Checkbox, Input, Label } from "../../ui/upstream";
 import { SettingSelect } from "../../ui/setting-select";
 import type { TicketType } from "./ticket-form";
 import type { useTypeEditor } from "./use-type-editor";
@@ -20,7 +20,7 @@ export function TypeDetails({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label>
+        <Label className="grid gap-1">
           {t("ticketForms.name")}
           <Input
             {...controls.register("name")}
@@ -28,8 +28,8 @@ export function TypeDetails({
             maxLength={50}
             required
           />
-        </label>
-        <label>
+        </Label>
+        <Label className="grid gap-1">
           {t("ticketForms.slug")}
           <Input
             {...controls.register("slug")}
@@ -37,15 +37,15 @@ export function TypeDetails({
             pattern="[a-z0-9][a-z0-9_]*"
             maxLength={50}
           />
-        </label>
-        <label>
+        </Label>
+        <Label className="grid gap-1">
           {t("ticketForms.icon")}
           <Input {...controls.register("icon")} maxLength={50} />
-        </label>
-        <label>
+        </Label>
+        <Label className="grid gap-1">
           {t("ticketForms.color")}
           <Input type="color" {...controls.register("color")} />
-        </label>
+        </Label>
       </div>
       {Object.entries(controls.formState.errors).map(([key, error]) => (
         <p role="alert" key={key}>
@@ -64,22 +64,22 @@ export function TypeDetails({
           ]}
           onValueChange={async (value) => setCategory(value)}
         />
-        <label className="flex items-center gap-2">
+        <Label className="font-normal">
           <Checkbox
             checked={isDefault}
             disabled={item?.isDefault}
             onCheckedChange={(v) => setDefault(Boolean(v))}
           />
           {t("ticketForms.default")}
-        </label>
+        </Label>
         {category === "customer" && (
-          <label className="flex items-center gap-2">
+          <Label className="font-normal">
             <Checkbox
               checked={visible}
               onCheckedChange={(v) => setVisible(Boolean(v))}
             />
             {t("ticketForms.visible")}
-          </label>
+          </Label>
         )}
       </div>
     </>

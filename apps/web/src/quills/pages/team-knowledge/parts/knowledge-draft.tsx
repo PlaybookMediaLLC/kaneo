@@ -4,7 +4,17 @@ import { z } from "zod";
 import type { PortalProblem } from "../../../core/types";
 import { PortalForm } from "../../../ui/portal-form";
 import { DraftChanges } from "./draft-changes";
-import { Field, FieldLabel, Input, Textarea } from "../../../ui/upstream";
+import {
+  Field,
+  FieldLabel,
+  Fieldset,
+  FieldsetLegend,
+  Input,
+  Label,
+  Radio,
+  RadioGroup,
+  Textarea,
+} from "../../../ui/upstream";
 
 const schema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -85,23 +95,27 @@ export function KnowledgeDraft(props: KnowledgeDraftProps) {
           );
         }}
       </PortalForm>
-      <fieldset className="grid gap-1">
-        <legend className="text-sm font-medium">
+      <Fieldset className="grid max-w-none gap-1">
+        <FieldsetLegend className="text-sm font-medium">
           {t("knowledge.audience")}
-        </legend>
-        {(Object.keys(audiences) as KnowledgeAudience[]).map((audience) => (
-          <label key={audience} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name={`${id}-audience`}
-              value={audience}
-              checked={props.audience === audience}
-              onChange={() => props.onAudienceChange(audience)}
-            />
-            {t(audiences[audience])}
-          </label>
-        ))}
-      </fieldset>
+        </FieldsetLegend>
+        <RadioGroup
+          className="gap-1.5"
+          value={props.audience}
+          onValueChange={(value) => {
+            if (value === "team" || value === "public") {
+              props.onAudienceChange(value);
+            }
+          }}
+        >
+          {(Object.keys(audiences) as KnowledgeAudience[]).map((audience) => (
+            <Label key={audience} className="font-normal">
+              <Radio value={audience} />
+              {t(audiences[audience])}
+            </Label>
+          ))}
+        </RadioGroup>
+      </Fieldset>
     </section>
   );
 }

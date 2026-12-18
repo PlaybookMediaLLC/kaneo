@@ -1,16 +1,27 @@
-import type { UseFormRegister, FieldErrors } from "react-hook-form";
+import type { Control, FieldErrors, UseFormRegister } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Input, Textarea } from "../../ui/upstream";
+import { FormSelect } from "../../ui/form-select";
+import { Input, Label, Textarea } from "../../ui/upstream";
 import type { Values } from "./source-editor";
 export interface SnippetFieldsProps {
+  control: Control<Values>;
   register: UseFormRegister<Values>;
   errors: FieldErrors<Values>;
 }
-export function SnippetFields({ register, errors }: SnippetFieldsProps) {
+export function SnippetFields({
+  control,
+  register,
+  errors,
+}: SnippetFieldsProps) {
   const { t } = useTranslation("quills");
+  const audienceOptions = [
+    { value: "team" as const, label: t("ai-knowledge.team") },
+    { value: "public" as const, label: t("ai-knowledge.public") },
+    { value: "internal" as const, label: t("ai-knowledge.internal") },
+  ];
   return (
     <>
-      <label>
+      <Label className="grid gap-1">
         {t("ai-knowledge.question")}
         <Input
           required
@@ -18,8 +29,8 @@ export function SnippetFields({ register, errors }: SnippetFieldsProps) {
           aria-invalid={!!errors.title}
           {...register("title")}
         />
-      </label>
-      <label>
+      </Label>
+      <Label className="grid gap-1">
         {t("ai-knowledge.answer")}
         <Textarea
           required
@@ -27,18 +38,13 @@ export function SnippetFields({ register, errors }: SnippetFieldsProps) {
           aria-invalid={!!errors.content}
           {...register("content")}
         />
-      </label>
-      <label className="grid gap-1">
-        {t("ai-knowledge.audience")}
-        <select
-          className="rounded-md border bg-background p-2"
-          {...register("audience")}
-        >
-          <option value="team">{t("ai-knowledge.team")}</option>
-          <option value="public">{t("ai-knowledge.public")}</option>
-          <option value="internal">{t("ai-knowledge.internal")}</option>
-        </select>
-      </label>
+      </Label>
+      <FormSelect
+        control={control}
+        name="audience"
+        label={t("ai-knowledge.audience")}
+        options={audienceOptions}
+      />
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   PostStatusIcon,
   type PostStatusIconProps,
 } from "../../../ui/inbox/post-status-icon";
+import { TableCell, TableRow } from "../../../ui/upstream";
 import { FeedbackActions } from "./feedback-actions";
 export interface FeedbackRowProps {
   row: Feedback["review"][number];
@@ -35,8 +36,8 @@ export function FeedbackRow({
   const { workspaceId } = useTeamRuntime();
   const { t, i18n } = useTranslation("quills");
   return (
-    <tr id={"overview-post-" + row.id} data-highlight={active}>
-      <td>
+    <TableRow id={"overview-post-" + row.id} data-highlight={active}>
+      <TableCell>
         <Link
           to={teamHref(workspaceId, "/posts/" + row.id)}
           className="desk-title block truncate rounded-sm text-sm text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -56,9 +57,9 @@ export function FeedbackRow({
         >
           {row.title}
         </Link>
-      </td>
+      </TableCell>
       {shown.map((key) => (
-        <td
+        <TableCell
           key={key}
           data-voted={
             (key === "votesLast7d" && row.votesLast7d > 0) || undefined
@@ -86,11 +87,11 @@ export function FeedbackRow({
           ) : (
             (row[key] ?? "—")
           )}
-        </td>
+        </TableCell>
       ))}
-      <td>
+      <TableCell>
         <FeedbackActions row={row} current={current} refresh={refresh} />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
