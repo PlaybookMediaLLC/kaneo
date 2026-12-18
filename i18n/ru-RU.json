@@ -580,6 +580,54 @@
 				"description": "Сразу после входа вы вернётесь сюда, чтобы проверить запрос.",
 				"submit": "Войти"
 			}
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"copied": "Backup codes copied.",
+			"copy": "Copy",
+			"copyFailed": "Copy the codes manually or download them.",
+			"disable": "Disable two-factor authentication",
+			"disabled": "Add a second step when signing in.",
+			"done": "Done",
+			"download": "Download",
+			"enable": "Set up authenticator",
+			"enabled": "An authenticator app protects your account.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"password": "Current password, if you have one",
+			"recovery": "Enter a backup code.",
+			"regenerate": "Replace backup codes",
+			"removed": "Authenticator removed.",
+			"reset": "Reset authenticator",
+			"resetFailed": "Could not reset the authenticator.",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"restart": "Start sign-in again",
+			"saved": "I saved these codes",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {
@@ -690,7 +738,7 @@
 			"toastRuleSavedGeneric": "Правило уведомлений для рабочей области сохранено",
 			"toastRuleRemovedGeneric": "Правило уведомлений для рабочей области удалено",
 			"eventPreferencesTitle": "Уведомлять меня о",
-			"eventPreferencesDescription": "Ваши собственные комментарии, упоминания и изменения статуса никогда не создают для вас уведомлений.",
+			"eventPreferencesDescription": "Вы не будете получать уведомления о своих назначениях задач, комментариях, упоминаниях и изменениях статуса.",
 			"eventTaskAssignments": "Назначения",
 			"eventComments": "Комментарии и упоминания",
 			"eventCommentsHint": "Новые комментарии к вашим задачам и все, кто @упоминает вас.",
@@ -701,7 +749,7 @@
 			"saveEventPreferences": "Сохранить типы уведомлений",
 			"channelNotConnected": "Не подключён",
 			"channelOff": "Выкл.",
-			"channelsDescription": "Уведомления всегда отображаются в Kaneo. Подключите канал, чтобы получать их и в другом месте.",
+			"channelsDescription": "Чтобы получать уведомления за пределами Kaneo, подключите канал и настройте рабочие области ниже.",
 			"channelsTitle": "Каналы",
 			"configure": "Настроить",
 			"configureChannel": "Настроить {{channel}}",
@@ -751,7 +799,7 @@
 			"stopSending": "Остановить отправку",
 			"stopSendingDescription": "Уведомления из этой рабочей области будут отображаться только в Kaneo.",
 			"stopSendingTitle": "Остановить отправку из {{workspaceName}}?",
-			"workspacesDescription": "Выберите, какие рабочие области и проекты могут использовать ваши каналы.",
+			"workspacesDescription": "Чтобы получать уведомления за пределами Kaneo, выберите каналы и сохраните правило для каждой рабочей области.",
 			"workspacesTitle": "Рабочие области"
 		},
 		"preferencesPage": {
@@ -1991,7 +2039,8 @@
 			"revokeConfirm": "Отозвать фид",
 			"revokeConfirmDescription": "Приложения календаря, использующие эту ссылку, перестанут получать обновления. Это действие нельзя отменить.",
 			"revokeConfirmTitle": "Отозвать этот фид?",
-			"revoking": "Отзыв…"
+			"revoking": "Отзыв…",
+			"projectLabel": "{{name}} (только в этом проекте)"
 		},
 		"invitationEmailFailed": "Приглашение сохранено, но письмо не удалось отправить. Проверьте настройки SMTP и отправьте приглашение повторно.",
 		"billing": {
@@ -2019,7 +2068,34 @@
 				"roles": "Роли и права доступа в рабочей области",
 				"singleUser": "Один пользователь",
 				"unlimitedMembers": "Неограниченное число участников команды",
-				"unlimitedProjects": "Неограниченное число проектов и задач"
+				"unlimitedProjects": "Неограниченное число проектов и задач",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "Бесплатно",
@@ -2043,6 +2119,22 @@
 				"team": {
 					"name": "Командный",
 					"tagline": "Для команд, работающих вместе"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "Счета, способ оплаты и отмена подписки управляются в Creem.",
@@ -2053,7 +2145,10 @@
 				"perMonth": "/ месяц",
 				"perUserMonth": "/ пользователь / месяц",
 				"perUserYear": "/ пользователь / год",
-				"perYear": "/ год"
+				"perYear": "/ год",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "Платежи безопасно обрабатывает Creem. Цены указаны без налога, где он применим.",
 			"renews": "Продлевается",
@@ -2099,7 +2194,45 @@
 			"checkoutSuccess": {
 				"title": "Спасибо за подписку",
 				"description": "Платёж получен. План ниже обновится, как только он будет подтверждён."
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_few": "{{formatted}} AI replies included / month",
+				"includedPerMonth_many": "{{formatted}} AI replies included / month",
+				"includedPerMonth_one": "{{formatted}} AI reply included / month",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
+				"memberLimit_few": "Plan includes {{count}} members",
+				"memberLimit_many": "Plan includes {{count}} members",
+				"memberLimit_one": "Plan includes {{count}} member",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_few": "{{formatted}} non-expiring extra reply credits remaining",
+				"overageRemaining_many": "{{formatted}} non-expiring extra reply credits remaining",
+				"overageRemaining_one": "{{formatted}} non-expiring extra reply credit remaining",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
+			},
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"syncRules": {
 			"addLabel": "Добавить метку",
@@ -3238,7 +3371,13 @@
 				"open": "Открыть",
 				"close": "Закрыть"
 			},
-			"plugins": "Плагины"
+			"plugins": "Плагины",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "Вставить сохранённый ответ…",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Проекты",
@@ -3463,7 +3602,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Скоро срок выполнения задачи",
-				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}"
+				"content": "Срок задачи «{{taskTitle}}» наступит через {{leadTime}}",
+				"contentSoon": "Скоро истекает срок выполнения задачи «{{taskTitle}}»"
 			},
 			"task_overdue": {
 				"title": "Задача просрочена",
@@ -3938,13 +4078,7 @@
 		"backlog": {
 			"pageTitle": "Бэклог / {{name}}",
 			"noTasksToMove": "Нет запланированных задач для перемещения",
-			"moveAllConfirm": "Переместить все {{count}} запланированных задач в «К выполнению»?",
-			"moveAllSuccess_one": "{{count}} задача перемещена в «К выполнению»",
-			"moveAllSuccess_few": "{{count}} задачи перемещены в «К выполнению»",
-			"moveAllSuccess_many": "{{count}} задач перемещено в «К выполнению»",
-			"moveAllSuccess_other": "{{count}} задач перемещено в «К выполнению»",
 			"plan": "Запланировать",
-			"moveAllTooltip": "Переместить все запланированные в «К выполнению»",
 			"moveAll": "Переместить все",
 			"addTask": "Добавить задачу",
 			"sections": {
@@ -3957,7 +4091,15 @@
 				"dueNextWeek": "Срок на следующей неделе",
 				"noDueDate": "Без срока"
 			},
-			"moveAllSuccess": "{{count}} задач перемещено в «К выполнению»"
+			"moveAllToColumnConfirm": "Переместить все запланированные задачи ({{count}}) в колонку «{{column}}»?",
+			"moveAllToColumnSuccess": "Задачи ({{count}}) перемещены в колонку «{{column}}»",
+			"moveAllToBoardTooltip": "Переместить все запланированные задачи на доску",
+			"noOpenColumn": "Прежде чем перемещать задачи, добавьте на доску открытую колонку с уникальным статусом.",
+			"moveAllChanged": "Изменился бэклог или колонка назначения. Проверьте бэклог и повторите попытку.",
+			"moveAllToColumnSuccess_one": "{{count}} задача перемещена в колонку «{{column}}»",
+			"moveAllToColumnSuccess_few": "{{count}} задачи перемещены в колонку «{{column}}»",
+			"moveAllToColumnSuccess_many": "{{count}} задач перемещено в колонку «{{column}}»",
+			"moveAllToColumnSuccess_other": "{{count}} задач перемещено в колонку «{{column}}»"
 		},
 		"sort": {
 			"direction": "Направление",
@@ -4897,6 +5039,7 @@
 			"deviceFailed": "Не удалось войти с устройства (HTTP {{status}}).",
 			"apiKeyRejected": "Этот API-ключ отклонён.",
 			"signInRejected": "Сервер не принял вход.",
+			"unsupportedImage": "Этот формат изображения не поддерживается. Выберите другое изображение.",
 			"uploadFailed": "Не удалось загрузить ({{status}})"
 		},
 		"signIn": {
@@ -5751,6 +5894,16 @@
 		},
 		"permissions": {
 			"photos": "Kaneo использует ваши фото, чтобы прикреплять изображения к задачам и комментариям, а также для фото профиля."
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"recovery": "Enter a backup code.",
+			"restart": "Start sign-in again",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
 		}
 	}
 }

@@ -22,9 +22,14 @@ const withEmoji = (ids: Ids) => ({
   query: { emoji: "👍" },
 });
 
-export const listQuillsConversationMessages = onConversation();
+export const listQuillsConversationMessages = onConversation(
+  (ids) => ({
+    query: { messageId: ids.a.visitorMessageId },
+  }),
+  (ids) => ({ messageId: ids.b.visitorMessageId }),
+);
 export const replyQuillsConversation = onConversation(() => ({
-  body: { content: "We fixed it" },
+  body: { content: "We fixed it", followUpActions: [] },
 }));
 export const addQuillsConversationNote = onConversation((ids) => ({
   body: { content: "Check billing", mentionPrincipalIds: [ids.a.teammateId] },

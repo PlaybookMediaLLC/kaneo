@@ -53,6 +53,7 @@ const optionSchema = Object.fromEntries(
     "poll",
     "rule",
     "kind",
+    "modules",
   ].map((name) => [name, { type: "string" }]),
 );
 for (const name of [
@@ -64,6 +65,8 @@ for (const name of [
   "exceptions",
   "api",
   "reset",
+  "maximal",
+  "interactive",
 ])
   optionSchema[name] = { type: "boolean" };
 
@@ -95,6 +98,7 @@ const help = {
   form: "form <page>/<Name> --operation <operationId>",
   redirect: "redirect <from> <to>",
   test: "test <file>",
+  seed: "seed [--reset] [--modules <csv>] [--maximal] [--interactive]",
 };
 
 async function check(options) {

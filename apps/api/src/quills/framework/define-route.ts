@@ -34,6 +34,7 @@ import { isLimitedCollaboratorMemberRole } from "../../utils/task-share-access";
 import { workspaceAccess } from "../../utils/workspace-access-middleware";
 import {
   recordQuillsChange,
+  recordQuillsChanges,
   type ChangeRequestContext,
   type changeSchema,
 } from "../events";
@@ -87,7 +88,7 @@ type Env = {
 type RouteEnv<A> = [A] extends ["teammate" | "app"]
   ? Env
   : { Variables: BaseVariables };
-type Errors = Partial<Record<400 | 403 | 404 | 409 | 502, string>>;
+type Errors = Partial<Record<400 | 403 | 404 | 409 | 422 | 502, string>>;
 /**
  * "app": a sidebar app, the owner of an API key that an active app of the workspace holds (framework/app.ts).
  * "signed": a machine caller that a verifier in signed.ts checks. "internal": the instance's own job waker.
@@ -221,12 +222,12 @@ export type QuillsRouteDeclaration<
    */
   revert?: (called: C) => Promise<void>;
   /**
-   * Teammate: the provider failure to answer after the handler's transaction commits, for example
-   * when a refreshed token must be kept although the call after the refresh failed.
+   * Teammate: answer an expected failure after committing a provider receipt or refresh status.
+   * As for `event`, `raw` is the private handler result before the response schema parsed it.
    */
-  failure?: (called: C) => HTTPException | null | undefined;
-  /** Portal and widget: false lets a caller without a session in. Default true. */
-  signIn?: boolean;
+  failure?: (called: C, raw: unknown) => HTTPException | null | undefined;
+  /** Default true. Widget help accepts no token or a valid one. Identity handoffs verify their own credentials. */
+  signIn?: boolean | "if-present";
   /** Portal: create the caller's customer profile and principal when missing. */
   ensureCustomer?: boolean;
   /**
@@ -252,6 +253,11 @@ export type QuillsRouteDeclaration<
    * must not carry a session. Other routes answer text/plain with 415. The body is at most 8 KiB (413).
    */
   textBody?: true;
+  /**
+   * Signed POST routes with a body: parse an `application/x-www-form-urlencoded` body via
+   * `URLSearchParams` into a `Record<string, string>` after signature verification.
+   */
+  formBody?: true;
   method: M;
   /** Relative to /quills/{workspaceId}. */
   path: Path;
@@ -469,6 +475,32 @@ function parseRawBody(schema: z.ZodType, raw: string) {
   return result.data;
 }
 
+/** A signed route's URL-encoded form body, read from the verified raw bytes. 400 when it does not match. */
+function parseRawFormBody(schema: z.ZodType, raw: string) {
+  const value: Record<string, string> = Object.fromEntries(
+    new URLSearchParams(raw).entries(),
+  );
+  const result = schema.safeParse(value);
+  if (!result.success) throw validationError(result.error.issues, "form");
+  return result.data;
+}
+
+function isValidRawResponse(
+  raw: RawType,
+  audience: Audience,
+  method: Method,
+  response: z.ZodType,
+) {
+  if (!(response instanceof z.ZodString)) return false;
+  if (raw === "text/html") return audience === "signed" && method === "get";
+  if (raw === "application/xml" && audience === "signed")
+    return method === "post";
+  return (
+    (audience === "portal" || audience === "widget" || audience === "public") &&
+    method === "get"
+  );
+}
+
 /**
  * A non-teammate route's body: the validated JSON body, an empty body's defaults, or the text/plain
  * body of a `textBody` route read as JSON. @hono/zod-openapi answers an undeclared type with 415.
@@ -597,20 +629,17 @@ export function buildQuillsRoute<
   const prepare = d.prepare as ((input: object) => Promise<H>) | undefined;
   const audience: Audience = d.audience ?? "teammate";
   const customer = audience === "portal" || audience === "widget";
-  // HTML only from a signed route, and only the declared scripts run (htmlHeaders).
-  if (
-    d.raw &&
-    (!(d.raw === "text/html"
-      ? audience === "signed"
-      : customer || audience === "public") ||
-      d.method !== "get" ||
-      !(d.response instanceof z.ZodString))
-  )
+  // HTML only from a signed GET (htmlHeaders); XML also allowed on signed POST (e.g. TwiML).
+  if (d.raw && !isValidRawResponse(d.raw, audience, d.method, d.response))
     throw new Error(
-      `${d.operationId}: a raw response is for a read with a string response: HTML on a signed route, RSS or XML on a portal, widget or public route`,
+      `${d.operationId}: a raw response requires a string response: HTML on a signed GET, XML on a signed POST, or RSS/XML on a portal, widget or public GET`,
     );
   if (d.scripts && d.raw !== "text/html")
     throw new Error(`${d.operationId}: scripts are for an HTML page`);
+  if (d.formBody && (audience !== "signed" || d.method !== "post" || !d.body))
+    throw new Error(
+      `${d.operationId}: formBody is for a signed POST route with a body`,
+    );
   const ok = d.raw
     ? {
         description: d.responseDescription,
@@ -764,13 +793,22 @@ export function buildQuillsRoute<
       return [route, handler] as const;
     }
     const verifier = d.verifier!;
-    const html = d.raw && htmlHeaders(d.scripts);
+    const rawHeaders =
+      d.raw === "text/html"
+        ? htmlHeaders(d.scripts)
+        : d.raw
+          ? {
+              "content-type": `${d.raw}; charset=utf-8`,
+              "x-content-type-options": "nosniff",
+            }
+          : undefined;
     const handler = (async (
       c: Context<{ Variables: BaseVariables }, string, any>,
     ) => {
       if (verifier.disabled?.())
         throw new HTTPException(404, { message: "Not found" });
       const request: SignedRequest = {
+        url: c.req.url,
         raw: await c.req.text(),
         headers: c.req.raw.headers,
         params: d.params
@@ -798,7 +836,9 @@ export function buildQuillsRoute<
           response.headers.set("x-quills-result-location", location);
           return response;
         }
-        return html ? c.body(value as string, 200, html) : c.json(value, 200);
+        return rawHeaders
+          ? c.body(value as string, 200, rawHeaders)
+          : c.json(value, 200);
       };
       const failure = async (error: unknown) => {
         if (!d.redirect || !(error instanceof HTTPException) || !navigation)
@@ -826,7 +866,9 @@ export function buildQuillsRoute<
             : (located.claims as V);
           // Parsed once, after the first signature check: a forged request never reaches the schema.
           if (d.body && body === undefined)
-            body = parseRawBody(d.body, request.raw);
+            body = d.formBody
+              ? parseRawFormBody(d.body, request.raw)
+              : parseRawBody(d.body, request.raw);
           const input = {
             params: request.params,
             query: d.query && request.query,
@@ -1037,6 +1079,11 @@ export function buildQuillsRoute<
       if (d.rateLimit)
         await enforceRateLimit(c, params.workspace, d.operationId, d.rateLimit);
       const credentials = await readCredentials(c, audience, params.workspace);
+      // Optional widget sessions allow an absent header, never a malformed or rejected one.
+      const requireSession =
+        audience === "widget" && d.signIn === "if-present"
+          ? c.req.header("authorization") !== undefined
+          : signIn;
       // The account bucket needs the session, so it is counted after the session read.
       if (d.rateLimit?.per === "caller" && credentials.account)
         await enforceRateLimit(
@@ -1114,7 +1161,7 @@ export function buildQuillsRoute<
               workspaceId: workspace.id,
             } as QuillsRouteInput<P, Q, B>;
             const caller = await resolveCaller(db, audience, credentials, {
-              signIn,
+              signIn: requireSession,
               ensureCustomer: false,
             });
             await enforceAudienceAccess(db, caller);
@@ -1141,7 +1188,7 @@ export function buildQuillsRoute<
             workspaceId: workspace.id,
           } as QuillsRouteInput<P, Q, B>;
           const caller = await resolveCaller(db, audience, credentials, {
-            signIn,
+            signIn: requireSession,
             ensureCustomer: d.ensureCustomer === true,
           });
           await enforceAudienceAccess(db, caller);
@@ -1341,7 +1388,7 @@ export function buildQuillsRoute<
     }
     let teammateRecordedEvents = false;
     const reqCtx = requestAuditContext(c);
-    const result = await withQuillsRequest(c, access, async (db, actor) => {
+    const outcome = await withQuillsRequest(c, access, async (db, actor) => {
       const appId = await gate(db);
       const raw = await actorStorage.run(actor, () =>
         handle({
@@ -1362,15 +1409,18 @@ export function buildQuillsRoute<
             : false;
       const changes = [change || []].flat();
       // Every change that an app request records names the app.
-      for (const one of changes)
-        await recordQuillsChange(
-          db,
-          actor,
-          appId ? { ...one, payload: { ...one.payload, appId } } : one,
-          reqCtx,
-        );
+      const attributed = appId
+        ? changes.map((one) => ({
+            ...one,
+            payload: { ...one.payload, appId },
+          }))
+        : changes;
+      if (attributed.length === 1)
+        await recordQuillsChange(db, actor, attributed[0]!, reqCtx);
+      else if (attributed.length)
+        await recordQuillsChanges(db, actor, attributed, reqCtx);
       if (changes.length) teammateRecordedEvents = true;
-      return result;
+      return { result, raw: d.failure ? raw : undefined };
     }).catch(async (error) => {
       // The call's effect outside the database must not outlive a failed handler transaction.
       await d
@@ -1381,7 +1431,8 @@ export function buildQuillsRoute<
       throw error;
     });
     if (teammateRecordedEvents) wakeQuillsWorkspace(input.workspaceId);
-    const failed = d.failure?.(called);
+    const { result, raw } = outcome;
+    const failed = d.failure?.(called, raw);
     if (failed) throw failed;
     const body = d.after
       ? d.response.parse(

@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       skip_expensive: ${{ steps.classify.outputs.skip_expensive }}
+      run_www: ${{ steps.classify.outputs.run_www }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -235,6 +236,10 @@ jobs:
           docker pull nginx:1.30.6-alpine
           node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs scripts/contribution-eligibility/*.test.mjs scripts/pr-video-evidence/*.test.mjs scripts/guardrails/*.test.mjs scripts/pre-commit/*.test.mjs
 
+      - name: Test dev CLI, seed CLI, and quills-web scripts
+        if: matrix.tests == 'packages'
+        run: node --test scripts/seed-cli/*.test.mjs scripts/dev-demo/lib.test.mjs scripts/quills-web/cli.test.mjs scripts/quills-web/commands/*.test.mjs
+
       - name: Run unit tests
         if: matrix.tests == 'packages'
         env:
@@ -281,10 +286,46 @@ jobs:
           pnpm --filter @kaneo/www seo:check
           pnpm --filter @kaneo/www links:check
 
+  www:
+    name: Verify www parity and static export
+    needs: detect-pr-changes
+    if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.run_www == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+
+      - name: Install www dependencies
+        run: pnpm install --frozen-lockfile --filter "@kaneo/www..."
+
+      - name: Run www unit and contrast tests
+        run: pnpm --filter @kaneo/www test
+
+      - name: Build www static export
+        run: pnpm --filter @kaneo/www build
+
+      - name: Check www metadata and internal links
+        run: pnpm --filter @kaneo/www seo:check
+
+      - name: Verify www parity artifacts
+        run: node scripts/ci/www-verify.mjs
+
   integration:
     needs: detect-pr-changes
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -336,9 +377,17 @@ jobs:
     if: ${{ !cancelled() && (needs.detect-pr-changes.result != 'success' || needs.detect-pr-changes.outputs.skip_expensive != 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      image_digest: ${{ steps.push-deploy-image.outputs.digest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -383,6 +432,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/upgrade.sh
+      - name: Log in to GitHub Container Registry
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && github.repository == 'PlaybookMediaLLC/kaneo' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GH_PACKAGE_TOKEN || github.token }}
+      - name: Push immutable deploy image with provenance and SBOM
+        id: push-deploy-image
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && github.repository == 'PlaybookMediaLLC/kaneo' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ./Dockerfile.kaneo
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/playbookmediallc/kaneo:deploy-${{ github.sha }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=kaneo-bundle
+          cache-to: type=gha,scope=kaneo-bundle,mode=max
+      - name: Install Cosign
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && github.repository == 'PlaybookMediaLLC/kaneo' }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign immutable deploy image with Cosign
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && github.repository == 'PlaybookMediaLLC/kaneo' }}
+        env:
+          COSIGN_YES: "true"
+          IMAGE_DIGEST: ${{ steps.push-deploy-image.outputs.digest }}
+        run: |
+          if [ -z "$IMAGE_DIGEST" ]; then
+            echo "Missing pushed image digest." >&2
+            exit 1
+          fi
+          cosign sign --yes "ghcr.io/playbookmediallc/kaneo@${IMAGE_DIGEST}"
       - name: Save container logs
         if: always()
         run: |
@@ -622,7 +706,7 @@ jobs:
           curl --fail --silent --show-error --location --max-time 60 \
             https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
             -o "$RUNNER_TEMP/tla2tools.jar"
-          echo "f2f243b0a8207e164e7291ef14d0c1fae7be9c7ff00f3b613a72fc407ac4e22a  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check --strict
       - name: Run golden path, formal, architecture & integrity verification
         env:
           TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
@@ -639,7 +723,7 @@ jobs:
 
   ci-result:
     if: ${{ always() }}
-    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, golden-path-verification, unit, build, integration, docker-build, workflows, storage, split-images, secret-scan]
+    needs: [detect-pr-changes, smoke, peekareq-tests, slop-labeler-tests, quality, golden-path-verification, unit, build, www, integration, docker-build, workflows, storage, split-images, secret-scan]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -652,18 +736,19 @@ jobs:
       - name: Reject failed, cancelled, and unexpected skipped checks
         env:
           CI_SKIP_EXPENSIVE: ${{ needs.detect-pr-changes.outputs.skip_expensive }}
-          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","golden-path-verification":"${{ needs.golden-path-verification.result }}","unit":"${{ needs.unit.result }}","build":"${{ needs.build.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
+          CI_RUN_WWW: ${{ needs.detect-pr-changes.outputs.run_www }}
+          CI_GATE_JOBS: '{"detect-pr-changes":"${{ needs.detect-pr-changes.result }}","smoke":"${{ needs.smoke.result }}","peekareq-tests":"${{ needs.peekareq-tests.result }}","slop-labeler-tests":"${{ needs.slop-labeler-tests.result }}","quality":"${{ needs.quality.result }}","golden-path-verification":"${{ needs.golden-path-verification.result }}","unit":"${{ needs.unit.result }}","build":"${{ needs.build.result }}","www":"${{ needs.www.result }}","integration":"${{ needs.integration.result }}","docker-build":"${{ needs.docker-build.result }}","workflows":"${{ needs.workflows.result }}","storage":"${{ needs.storage.result }}","split-images":"${{ needs.split-images.result }}","secret-scan":"${{ needs.secret-scan.result }}"}'
         run: node scripts/ci/pr-change-classification.mjs
 
   deploy:
-    name: Start the production deploy
-    # Each merge to main deploys after the full CI gate passes. A failed gate skips the deploy.
+    name: Start the DigitalOcean deploy
+    # Each merge to main or staging deploys after the full CI gate passes. A failed gate skips the deploy.
     # Check the gate result itself: the implicit success() also fails on the jobs that the gate
     # allows to skip on a push (the Chromium smoke tests), which skipped the deploy.
     # The deploy runs as its own workflow run: a called workflow did not get the
-    # digitalocean-production environment secrets.
-    needs: ci-result
-    if: ${{ !cancelled() && needs.ci-result.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # digitalocean-* environment secrets.
+    needs: [ci-result, docker-build]
+    if: ${{ !cancelled() && needs.ci-result.result == 'success' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -672,12 +757,19 @@ jobs:
       - name: Start Deploy DigitalOcean for the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+          TARGET_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          IMAGE_DIGEST: ${{ needs.docker-build.outputs.image_digest }}
         run: |
-          # The dispatch deploys the head of main. Deploy only when that is the commit CI tested;
+          # The dispatch deploys the head of the target branch. Deploy only when that is the commit CI tested;
           # a newer commit deploys from its own CI run.
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$TARGET_BRANCH" --jq .object.sha)"
           if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "main moved to $head; its own CI run deploys it."
+            echo "$TARGET_BRANCH moved to $head; its own CI run deploys it."
             exit 0
           fi
-          gh workflow run deploy-digitalocean.yml --repo "$GITHUB_REPOSITORY" --ref main
+          args=(workflow run deploy-digitalocean.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH" -f "environment=$TARGET_ENVIRONMENT")
+          if [ -n "$IMAGE_DIGEST" ]; then
+            args+=(-f "image_digest=$IMAGE_DIGEST")
+          fi
+          gh "${args[@]}"

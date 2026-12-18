@@ -48,7 +48,8 @@
 		"scripts/mobile",
 		".github/workflows/mobile-ci.yml",
 		".github/workflows/mobile-release.yml",
-		"docs/mobile"
+		"docs/mobile",
+		"apps/mobile/src/lib/mobile-boundaries.test.ts"
 	],
 	"seams": [
 		{
@@ -361,6 +362,48 @@
 			"file": "apps/api/src/plugins/github/webhooks/pull-request-closed.ts",
 			"state": "existing",
 			"lines": "afterCommit syncAgentIntakeFromPullRequest call transitioning active intake runs -> merged (#12)",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/billing/controllers/get-workspace-billing.ts",
+			"state": "existing",
+			"lines": "Read the workspace AI budget through the scoped Quills client for billing.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/workspace-members/handle-member-removed.ts",
+			"state": "existing",
+			"lines": "Disconnect the removed teammate’s private Quills mailboxes.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "apps/api/src/workspace/response.ts",
+			"state": "existing",
+			"lines": "Describe Quills workspace permissions in the API response.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "packages/permissions/src/index.test.ts",
+			"state": "existing",
+			"lines": "Verify limited collaborators have read-only Quills access.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "tests/api-integration/invitation-owner-authorization.test.ts",
+			"state": "existing",
+			"lines": "Link the ownership transfer regression to the Quills roles guide.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "tests/api/mcp-stateless.test.ts",
+			"state": "existing",
+			"lines": "Check the release and changelog tools exposed by stateless MCP.",
+			"plannedChange": "none"
+		},
+		{
+			"file": "tests/api/mcp-tools.test.ts",
+			"state": "existing",
+			"lines": "Verify read-only MCP annotations for Quills tools and exclude billable operations.",
 			"plannedChange": "none"
 		}
 	]

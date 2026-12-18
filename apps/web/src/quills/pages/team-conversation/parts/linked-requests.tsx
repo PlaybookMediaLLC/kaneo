@@ -9,7 +9,7 @@ import { teamHref } from "../../../team/team-href";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { PropertyRow } from "../../../ui/inbox/property-row";
 import { Button } from "../../../ui/upstream";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { LinkRequestPalette } from "./link-request-palette";
 import { NewRequestDialog } from "./new-request-dialog";
 
@@ -42,9 +42,9 @@ export function LinkedRequests(props: LinkedRequestsProps) {
   const items = posts.data?.items ?? [];
   return (
     <PropertyRow label={t("team-conversations.links.posts")}>
-      <div className="grid w-full gap-1">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-1">
         {items.length ? (
-          <ul className="grid gap-0.5">
+          <ul className="grid grid-cols-1 gap-0.5">
             {items.map((post) => (
               <li key={post.postId} className="flex min-h-7 items-center gap-1">
                 <Link

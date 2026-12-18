@@ -1,4 +1,4 @@
-import { nullableResponseTimestamp, z } from "../openapi";
+import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
 
 export const billingEntitlementSchema = z
   .object({
@@ -44,8 +44,8 @@ export const workspaceBillingSchema = z
     }),
     plan: z.string().nullable().openapi({
       description:
-        "Subscribed plan: `personal` or `team`. Null before the first checkout, or when the subscribed product is not a known plan.",
-      example: "team",
+        "Subscribed plan: `starter`, `growth`, `business` (or legacy `personal`, `team`). Null before the first checkout, or when the subscribed product is not a known plan.",
+      example: "growth",
     }),
     billingInterval: z.string().nullable().openapi({
       description:
@@ -76,6 +76,70 @@ export const workspaceBillingSchema = z
       description:
         "Whether a billing customer exists yet. The portal link requires one.",
       example: true,
+    }),
+    aiReplies: z
+      .object({
+        included: z.number().int().nullable().openapi({
+          description:
+            "Monthly AI replies included in the workspace's plan. Null when unlimited (billing disabled, founding workspace, or enterprise).",
+          example: 5000,
+        }),
+        used: z.number().int().min(0).openapi({
+          description:
+            "Non-BYOK AI replies sent by the workspace during the current UTC calendar month.",
+          example: 412,
+        }),
+        overageRemaining: z.number().int().openapi({
+          description:
+            "Remaining non-expiring purchased extra AI reply credits for this workspace.",
+          example: 1000,
+        }),
+        byokExempt: z.boolean().openapi({
+          description:
+            "True when the workspace has an active custom BYOK provider key; BYOK replies are unlimited and uncounted.",
+          example: false,
+        }),
+      })
+      .openapi({
+        description:
+          "Monthly included AI reply allowance, current UTC month usage, non-expiring overage balance, and BYOK exemption status.",
+      }),
+    aiCreditLedger: z
+      .array(
+        z.object({
+          id: z.string().openapi({
+            description: "Unique ID of the AI credit ledger entry.",
+            example: "cld_01m8rz9gc9fztr3vaz4e3hnkwt",
+          }),
+          delta: z.number().int().openapi({
+            description:
+              "Signed credit delta (positive for purchases or grants, negative for adjustments).",
+            example: 1000,
+          }),
+          reason: z.string().openapi({
+            description:
+              "Machine-readable reason for the credit change, such as `creem_ai_replies_1000`.",
+            example: "creem_ai_replies_1000",
+          }),
+          referenceId: z.string().nullable().openapi({
+            description:
+              "External billing event or checkout reference ID tied to this ledger entry, if any.",
+            example: "evt_01m8rz9gc9fztr3vaz4e3hnkwt",
+          }),
+          createdAt: responseTimestamp.openapi({
+            description: "When the ledger entry was recorded, in UTC.",
+            example: "2026-12-01T14:22:00.000Z",
+          }),
+        }),
+      )
+      .openapi({
+        description:
+          "Up to 10 most recent AI reply credit ledger entries for this workspace, newest first.",
+      }),
+    memberLimit: z.number().int().nullable().openapi({
+      description:
+        "Included workspace member limit (`2` on Starter/Personal; null when unlimited).",
+      example: null,
     }),
   })
   .openapi("WorkspaceBilling", {

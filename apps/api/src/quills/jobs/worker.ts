@@ -38,6 +38,7 @@ import { fanOutIntegrations, runIntegrationJob } from "./handlers/integration";
 import { runAiJob } from "./handlers/ai";
 import { runDomainCheckJob } from "./handlers/domain-check";
 import { runGitHubCommentJob } from "./handlers/github-comment";
+import { runSocialDeliveryJob } from "./handlers/social-delivery-job";
 import { runDigestJob } from "./handlers/digest";
 import { runMailJob } from "./handlers/mail";
 import { runNotificationJob } from "./handlers/notification";
@@ -83,7 +84,9 @@ const handlers: Record<
         ? runWebhookJob(workspaceId, job)
         : "crm" in (job.payload as object)
           ? runCrmNoteJob(workspaceId, job)
-          : runGitHubCommentJob(workspaceId, job),
+          : "social" in (job.payload as object)
+            ? runSocialDeliveryJob(workspaceId, job)
+            : runGitHubCommentJob(workspaceId, job),
   // The weekly digest (handlers/digest.ts), update mail pages (handlers/update-mail.ts), and
   // connected-mailbox state/draft sync jobs (handlers/mailbox-state-sync.ts) share quills.mail.
   "quills.mail": (workspaceId, job) => {
@@ -408,6 +411,19 @@ export async function assignWorkspaceEventSeq(
   });
 }
 
+// Enqueue before broadcast so a WebSocket or Redis outage cannot lose deliveries.
+// Both fan-outs deduplicate by event ID if delivery needs to retry.
+async function enqueueDeliveries(
+  workspaceId: string,
+  event: Pick<typeof events.$inferSelect, "eventId" | "type">,
+) {
+  await fanOut(workspaceId, event.eventId);
+  // The turn job is committed. Wake the existing background queue without blocking delivery.
+  if (autoWakeEnabled && event.type === "assistant.turn_requested")
+    drainBackgroundQueue("quills.ai", [workspaceId]);
+  await fanOutIntegrations(workspaceId, event.eventId);
+}
+
 export async function drainQuillsWorkspace(
   workspaceId: string,
   deliver = deliverQuillsChange,
@@ -502,10 +518,7 @@ export async function drainQuillsWorkspace(
           actorInfo,
         );
         await maybeRevokeItemShareEvent(workspaceId, event);
-        // Before the broadcast, so a websocket or Redis outage cannot lose deliveries.
-        // Enqueue is deduplicated, so a rerun after a failure below adds no second delivery.
-        await fanOut(workspaceId, payload.eventId);
-        await fanOutIntegrations(workspaceId, payload.eventId);
+        await enqueueDeliveries(workspaceId, event);
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([

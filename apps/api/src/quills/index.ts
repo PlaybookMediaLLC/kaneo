@@ -46,6 +46,11 @@ import scoring from "./feedback/scoring";
 // RFC 0004: the AI chip of the request detail.
 import postSummary from "./feedback/post-summary";
 import assistantGuardrails from "./assistant/guardrails";
+import { qaMonitorsRouter } from "./assistant/qa-monitors";
+import { assistantReleasesRouter } from "./assistant/releases";
+import { operatorRouter } from "./assistant/operator";
+import { voiceRouter } from "./channels/voice";
+import { socialChannelsRouter } from "./channels/social";
 import privacy from "./privacy/index";
 import releases from "./releases/routes";
 import agentIntake from "./agent-intake/routes";
@@ -167,6 +172,11 @@ export type QuillsTeammateRouters = [
   typeof conversationSharesRouter,
   typeof conversationDraftsRouter,
   typeof mailboxActionsRouter,
+  typeof qaMonitorsRouter,
+  typeof assistantReleasesRouter,
+  typeof operatorRouter,
+  typeof voiceRouter,
+  typeof socialChannelsRouter,
   typeof contextRouter,
 ];
 
@@ -242,6 +252,11 @@ quillsRouter.route("/", mailboxAdminRouter);
 quillsRouter.route("/", conversationSharesRouter);
 quillsRouter.route("/", conversationDraftsRouter);
 quillsRouter.route("/", mailboxActionsRouter);
+quillsRouter.route("/", qaMonitorsRouter);
+quillsRouter.route("/", assistantReleasesRouter);
+quillsRouter.route("/", operatorRouter);
+quillsRouter.route("/", voiceRouter);
+quillsRouter.route("/", socialChannelsRouter);
 quillsRouter.route("/", contextRouter);
 
 export default quillsRouter;

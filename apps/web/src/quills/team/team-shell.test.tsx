@@ -84,6 +84,7 @@ function answer(
   api.reply(getNotificationUnreadCountFixture.ok());
   api.reply(body, status);
   api.reply(listSettingsFixture.ok({ modules: { ...allModules, ...modules } }));
+  api.reply({ items: [] });
   return api;
 }
 

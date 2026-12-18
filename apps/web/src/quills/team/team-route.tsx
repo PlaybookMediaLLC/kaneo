@@ -27,7 +27,7 @@ export function TeamRoute() {
   });
   const viewer = usePortalViewer();
   const permission = useWorkspacePermission();
-  const { data: workspace } = useActiveWorkspace();
+  const { data: workspace, isLoading: workspaceLoading } = useActiveWorkspace();
   const archived = useWorkspaceArchived(workspaceId);
   const queryClient = useQueryClient();
   const userId = viewer.kind === "user" ? viewer.id : "";
@@ -46,9 +46,13 @@ export function TeamRoute() {
     <StateView loading={viewer.kind !== "user"}>
       {viewer.kind === "user" ? (
         <TeamRuntimeProvider
+          key={JSON.stringify([workspaceId, viewer.id])}
           value={{
             workspaceId,
             viewer,
+            role: permission.role,
+            permissionsLoading:
+              workspaceLoading || permission.isCheckingPermissions,
             permissions: {
               read: permission.canReadQuills(),
               create: permission.canCreateQuills(),

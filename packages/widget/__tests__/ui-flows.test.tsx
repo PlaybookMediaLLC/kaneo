@@ -147,6 +147,27 @@ describe("widget visitor journeys", () => {
     ).toBeNull();
   });
 
+  it.each(["ok", { id: "c1" }])(
+    "keeps legacy send results in Messages (%j)",
+    async (result) => {
+      const onOpenItem = vi.fn();
+      render(
+        <WidgetView
+          onClose={vi.fn()}
+          onSendMessage={async () => result}
+          onOpenItem={onOpenItem}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Write a message/ }));
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "Hello" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await screen.findByRole("button", { name: "New conversation" });
+      expect(onOpenItem).not.toHaveBeenCalled();
+    },
+  );
+
   it("retains a pending operation across Back and retries failures with the same key", async () => {
     let reject!: (error: Error) => void;
     const send = vi

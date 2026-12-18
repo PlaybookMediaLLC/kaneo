@@ -13,7 +13,7 @@ export const zendesk: Comparison = {
   subheading:
     "Zendesk is a deep ticketing platform sold in Support and Suite tiers, with automated resolutions billed on top. Kaneo puts the inbox, tickets, AI assistant and help center in one app on every plan, with AI replies included.",
   verdict:
-    "Kaneo is a good Zendesk alternative for small and mid-size teams that handle email and chat and want tickets, a help center and AI in one app. Tickets, triage, the help center, AI assistant, status page and feedback boards are on every plan, from $10 a month ($8 billed yearly). Zendesk is the better pick if you need voice, social messaging and a large app ecosystem.",
+    "Kaneo is a good Zendesk alternative for small and mid-size teams that want omnichannel support (chat, email, Voice AI, WhatsApp, social DMs, and SMS), tickets, a help center, and grounded AI in one app. Tickets, triage, Help Center authoring, the AI assistant, status page incident management, and feedback boards are on every plan, from $10 a month ($8 billed yearly), with visual DAG workflows, macros, SLA policies, Live QA Monitors, and Staged Releases in the Admin UI and REST API. Zendesk is the better pick if you need traditional multi-level IVR call-center phone trees, a SOC 2 Type II report today, or a massive legacy app ecosystem.",
   facts: {
     hosting:
       "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Zendesk is cloud only",
@@ -43,8 +43,8 @@ export const zendesk: Comparison = {
     },
     { feature: "Help center", kaneo: "Every plan", them: "Suite plans" },
     {
-      feature: "Voice, WhatsApp and social",
-      kaneo: false,
+      feature: "Voice AI, WhatsApp & social DMs",
+      kaneo: "Twilio/SIP/WebRTC Voice, WhatsApp, IG, Messenger, Discord & SMS",
       them: "Suite plans",
     },
     { feature: "Public roadmap and changelog", kaneo: true, them: false },
@@ -65,7 +65,7 @@ export const zendesk: Comparison = {
     },
   ],
   honestNote:
-    "Zendesk is the deeper helpdesk. It has voice with IVR phone trees, WhatsApp and social channels, skills-based routing, a large app marketplace, and triggers and automations you build in the admin UI. Kaneo's macros, SLA policies and automations are set up through the REST API, and Kaneo has no SOC 2 report. Large support teams with phone queues should stay on Zendesk.",
+    "Zendesk is the deeper legacy enterprise call-center helpdesk. It has multi-level IVR phone trees, workforce management add-ons, skills-based contact-center routing, a massive app marketplace, and an existing SOC 2 report. Kaneo ships grounded Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, and visual DAG workflows, macros, and SLA policies in both the Admin UI and REST API — without per-seat or per-resolution taxes. Large contact centers with complex IVR queues or strict SOC 2 procurement requirements today should stay on Zendesk.",
   faq: [
     {
       question: "Is there a simpler alternative to Zendesk?",
@@ -75,12 +75,12 @@ export const zendesk: Comparison = {
     {
       question: "How do Zendesk automated resolutions compare to Kaneo's AI?",
       answer:
-        "Zendesk includes 5 automated resolutions per agent a month on Team plans and 10 on Suite Professional, then charges $1.50 each committed or $2.00 pay-as-you-go. Kaneo charges nothing per resolution. Plans include 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI or Anthropic key are unlimited.",
+        "Zendesk includes 5 automated resolutions per agent a month on Team plans and 10 on Suite Professional, then charges $1.50 each committed or $2.00 pay-as-you-go. Kaneo charges nothing per resolution. Plans include 1,000 to 20,000 AI replies a month, extra replies are $10 per 1,000, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited.",
     },
     {
-      question: "Does Kaneo do phone support?",
+      question: "Does Kaneo do voice and social support?",
       answer:
-        "No. Kaneo has no voice, SMS, WhatsApp or social channels. It covers the website widget, email with your own sending domain, a customer portal, GitHub issues and a Slack agent. Zendesk Suite includes telephony and social messaging.",
+        "Yes. Kaneo ships grounded Voice AI over Twilio, SIP, and WebRTC (with call transcripts in the shared inbox and 1-click human handoff) plus WhatsApp, Instagram DM, Facebook Messenger, Discord, and Twilio SMS alongside the website widget, email, customer portal, GitHub issues, and Slack agent.",
     },
     {
       question: "Is Kaneo cheaper than Zendesk?",
@@ -89,7 +89,7 @@ export const zendesk: Comparison = {
     },
   ],
   related: ["freshdesk", "intercom", "help-scout", "front"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     { label: "Zendesk pricing", href: "https://www.zendesk.com/pricing/" },
     {

@@ -221,6 +221,74 @@ describe("user WebSocket lifecycle", () => {
       queryKey: ["quills", "workspace", "user-a"],
     });
   });
+
+  it("refreshes only the changed workspace's label choices", () => {
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "WORKSPACE_LABELS_UPDATED",
+          workspaceId: "workspace",
+        }),
+      }),
+    );
+    expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: ["labels", "workspace"],
+    });
+  });
+
+  it.each([
+    { kind: "catalog", queryKey: ["labels", "workspace"] },
+    {
+      kind: "calendar",
+      queryKey: ["labels", "workspace", "calendar", "project"],
+    },
+  ])("restarts a pending initial $kind label request", async ({ queryKey }) => {
+    const { QueryClient, QueryObserver } = await vi.importActual<
+      typeof import("@tanstack/react-query")
+    >("@tanstack/react-query");
+    const cache = new QueryClient();
+    const untouched = ["labels", "other", "calendar", "project"];
+    cache.setQueryData(untouched, ["unchanged"]);
+    const cached = ["labels", "workspace", "calendar", "second"];
+    cache.setQueryData(cached, ["previous"]);
+    const queryFn = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue(["latest"]);
+    const observer = new QueryObserver(cache, { queryKey, queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      expect(queryFn).toHaveBeenCalledOnce();
+      client.resetQueries.mockImplementationOnce(
+        cache.resetQueries.bind(cache),
+      );
+      client.invalidateQueries.mockImplementationOnce(
+        cache.invalidateQueries.bind(cache),
+      );
+      renderHook(useUserWebSocket);
+      act(() =>
+        TestSocket.instances[0].onmessage?.({
+          data: JSON.stringify({
+            type: "WORKSPACE_LABELS_UPDATED",
+            workspaceId: "workspace",
+          }),
+        }),
+      );
+      await client.invalidateQueries.mock.results.at(-1)?.value;
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(cache.getQueryState(cached)?.isInvalidated).toBe(true);
+      expect(cache.getQueryData(cached)).toEqual(["previous"]);
+      expect(cache.getQueryState(untouched)?.isInvalidated).toBe(false);
+      expect(observer.getCurrentResult().data).toEqual(["latest"]);
+    } finally {
+      unsubscribe();
+      cache.clear();
+      client.resetQueries.mockReset();
+      client.invalidateQueries.mockReset();
+    }
+  });
+
   it("keeps an archived board open to show its archived state and refreshes on restore", () => {
     renderHook(useUserWebSocket);
     act(() =>
@@ -529,6 +597,23 @@ describe("user WebSocket lifecycle", () => {
   it("refreshes project lists in every tab after a project access change", () => {
     renderHook(useUserWebSocket);
     act(() => projectAccessChanged(TestSocket.instances[0]));
+    const reset = client.resetQueries.mock.calls[0][0];
+    expect(reset.queryKey).toEqual(["quills", "workspace", "user-a"]);
+    const shouldReset = (operation: string) =>
+      reset.predicate({ queryKey: [...reset.queryKey, "team", operation] });
+    for (const operation of [
+      "fetchAdminOverview",
+      "getTeamCounts",
+      "listPosts",
+      "listBoards",
+      "searchShippedPosts",
+      "listWorkItemLinks",
+      "getChangelogEntry",
+      "listChangelog",
+    ])
+      expect(shouldReset(operation)).toBe(true);
+    expect(shouldReset("getOfficeHours")).toBe(false);
+    expect(shouldReset("getConversationRouting")).toBe(false);
     for (const queryKey of [
       ["projects", "workspace"],
       ["assigned-tasks", "workspace"],

@@ -4,10 +4,10 @@ export const dynamic = "force-static";
 
 export function GET() {
   const spec = getBrandedOpenApiSpec();
-  return new Response(`${JSON.stringify(spec, null, 2)}\n`, {
+  return new Response(JSON.stringify(spec), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      "Cache-Control": "no-store",
     },
   });
 }

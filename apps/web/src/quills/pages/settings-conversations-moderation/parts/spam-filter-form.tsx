@@ -11,6 +11,7 @@ import {
 } from "../../../ui/upstream";
 
 export interface SpamFilterFormProps {
+  domains?: boolean;
   senders: readonly string[];
   onSubmit: (senders: string[]) => Promise<PortalProblem | void>;
 }
@@ -23,7 +24,11 @@ const entries = (text: string) =>
     .filter(Boolean);
 
 /** The trusted senders: addresses and domains that the spam filter never holds. */
-export function SpamFilterForm({ senders, onSubmit }: SpamFilterFormProps) {
+export function SpamFilterForm({
+  senders,
+  onSubmit,
+  domains = false,
+}: SpamFilterFormProps) {
   const { t } = useTranslation("quills");
   const id = useId();
   const schema = z.object({
@@ -41,7 +46,11 @@ export function SpamFilterForm({ senders, onSubmit }: SpamFilterFormProps) {
       schema={schema}
       defaultValues={{ senders: senders.join("\n") }}
       resetOnSuccess
-      submitKey="settings-conversations.save"
+      submitKey={
+        domains
+          ? "settings-conversations.moderation.saveDomains"
+          : "settings-conversations.save"
+      }
       className="max-w-none gap-3 px-4 py-3.5 [&_button[type=submit]]:self-end"
       onSubmit={async (values) => {
         const problem = await onSubmit(entries(values.senders));
@@ -62,17 +71,23 @@ export function SpamFilterForm({ senders, onSubmit }: SpamFilterFormProps) {
         return (
           <Field invalid={Boolean(error)}>
             <FieldLabel htmlFor={id}>
-              {t("settings-conversations.moderation.senders")}
+              {domains
+                ? t("settings-conversations.moderation.domains")
+                : t("settings-conversations.moderation.senders")}
             </FieldLabel>
             <FieldDescription>
-              {t("settings-conversations.moderation.sendersText")}
+              {domains
+                ? t("settings-conversations.moderation.domainsText")
+                : t("settings-conversations.moderation.sendersText")}
             </FieldDescription>
             <Textarea
               id={id}
               rows={4}
-              placeholder={t(
-                "settings-conversations.moderation.sendersPlaceholder",
-              )}
+              placeholder={
+                domains
+                  ? undefined
+                  : t("settings-conversations.moderation.sendersPlaceholder")
+              }
               aria-invalid={Boolean(error)}
               {...form.register("senders")}
             />

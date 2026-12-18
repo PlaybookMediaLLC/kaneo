@@ -1,4 +1,5 @@
-import type { IntegrationDatabase } from "./integration-task-scope";
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
+import type { IntegrationTransaction } from "./integration-task-scope";
 import type { IssueField } from "../utils/deferred-issue-edit";
 import { getProjectWorkspaceId } from "../../../utils/assert-assignable-user";
 import { publishEvent } from "../../../events";
@@ -99,8 +100,49 @@ export async function applyObservedTaskValue(
   );
 }
 
+async function writeInboundTaskState(
+  tx: IntegrationTransaction,
+  afterCommit: (effect: () => Promise<void>) => void,
+  link: { taskId: string },
+  integration: { id?: string; projectId: string; type: string },
+  value: string,
+) {
+  // Covers observed-value adoption and deferred replay in the same lock.
+  const task = await tx.query.taskTable.findFirst({
+    where: linkedTaskScope(link.taskId, integration.projectId),
+    columns: { status: true },
+  });
+  if (!task || isStateSyncPaused(task.status)) return;
+  const resolveStatus =
+    integration.type === "gitea" ? resolveGiteaStatus : resolveGithubStatus;
+  const status = await resolveStatus(
+    integration.projectId,
+    value === "closed" ? "issue_closed" : "issue_reopened",
+    null,
+    tx,
+  );
+  if (!status) return;
+  const workspaceId = await getProjectWorkspaceId(integration.projectId, tx);
+  const result = await updateTaskStatus(link.taskId, status, tx);
+  if (result.applied && result.before.status !== result.after.status)
+    afterCommit(() =>
+      publishEvent("task.status_changed", {
+        workspaceId,
+        ...(integration.id ? { sourceIntegrationId: integration.id } : {}),
+        taskId: result.after.id,
+        projectId: result.after.projectId,
+        userId: null,
+        oldStatus: result.before.status,
+        newStatus: result.after.status,
+        title: result.after.title,
+        assigneeId: result.after.userId,
+        type: "status_changed",
+      }),
+    );
+}
+
 export async function writeInboundTaskField(
-  tx: IntegrationDatabase,
+  tx: IntegrationTransaction,
   afterCommit: (effect: () => Promise<void>) => void,
   link: { taskId: string },
   integration: { id?: string; projectId: string; type: string },
@@ -108,42 +150,24 @@ export async function writeInboundTaskField(
   value: string,
 ) {
   if (field === "state") {
-    // Covers observed-value adoption and deferred replay in the same lock.
+    await writeInboundTaskState(tx, afterCommit, link, integration, value);
+    return;
+  }
+  if (field === "description") {
     const task = await tx.query.taskTable.findFirst({
       where: linkedTaskScope(link.taskId, integration.projectId),
-      columns: { status: true },
+      columns: { description: true },
     });
-    if (!task || isStateSyncPaused(task.status)) return;
-    const resolveStatus =
-      integration.type === "gitea" ? resolveGiteaStatus : resolveGithubStatus;
-    const status = await resolveStatus(
-      integration.projectId,
-      value === "closed" ? "issue_closed" : "issue_reopened",
-      null,
+    if (!task) return;
+    await scheduleOrphanedAssetCleanup(
       tx,
+      link.taskId,
+      task.description,
+      value,
     );
-    if (!status) return;
-    const workspaceId = await getProjectWorkspaceId(integration.projectId, tx);
-    const result = await updateTaskStatus(link.taskId, status, tx);
-    if (result.applied && result.before.status !== result.after.status)
-      afterCommit(() =>
-        publishEvent("task.status_changed", {
-          workspaceId,
-          ...(integration.id ? { sourceIntegrationId: integration.id } : {}),
-          taskId: result.after.id,
-          projectId: result.after.projectId,
-          userId: null,
-          oldStatus: result.before.status,
-          newStatus: result.after.status,
-          title: result.after.title,
-          assigneeId: result.after.userId,
-          type: "status_changed",
-        }),
-      );
-  } else {
-    await tx
-      .update(taskTable)
-      .set({ [field]: value })
-      .where(linkedTaskScope(link.taskId, integration.projectId));
   }
+  await tx
+    .update(taskTable)
+    .set({ [field]: value })
+    .where(linkedTaskScope(link.taskId, integration.projectId));
 }

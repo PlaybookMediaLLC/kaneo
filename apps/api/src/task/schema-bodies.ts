@@ -1,6 +1,7 @@
 // Request bodies for creating, updating, moving and importing tasks, and single-field updates.
 import { z } from "../openapi";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
+import { isTimeZone } from "./is-time-zone";
 import { taskRecurrenceSchema } from "./recurrence/schema";
 import { VALID_PRIORITIES } from "./validate-task-fields";
 
@@ -217,12 +218,23 @@ export const updateAssigneeBody = z.object({
     example: userIdExample,
   }),
 });
+export const dueDateTimeZone = z
+  .string()
+  .max(100)
+  .refine(isTimeZone, { message: "Unknown time zone" })
+  .optional()
+  .openapi({
+    description:
+      "For calendar-day due date edits, send the picker's time zone alongside its timestamp. A same-day selection before the start time uses the start time. Omit for exact instants.",
+  });
+
 export const updateDueDateBody = z.object({
   dueDate: z.string().optional().openapi({
     description:
       "Due date as an ISO 8601 date or date-time. Omit or send an empty string to clear it.",
     example: "2026-12-15T17:00:00Z",
   }),
+  dueDateTimeZone,
 });
 export const updateRecurrenceBody = z.object({
   recurrence: z

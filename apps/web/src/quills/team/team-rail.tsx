@@ -28,14 +28,14 @@ export interface TeamRailProps extends Pick<
   workspaceId: string;
   mode: ShellMode;
   section: ShellSection;
+  inboxHome?: string;
   counts?: GetTeamCountsResponse;
   /** Runs after a section is chosen, for example to close the sheet on small screens. */
   onNavigate?: () => void;
 }
 
-// The inset ring of the current item leaves the focus ring visible. Use with size="icon-lg".
 const item =
-  "relative rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground aria-[current=page]:bg-foreground/6 aria-[current=page]:text-foreground";
+  "relative rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground aria-[current=page]:bg-(image:--sidebar-active) aria-[current=page]:shadow-(--sidebar-active-shadow) aria-[current=page]:text-foreground";
 
 /**
  * The thin column at the far left of the teammate app: the workspace, the Conversations,
@@ -46,6 +46,7 @@ export function TeamRail({
   workspaceId,
   mode,
   section,
+  inboxHome,
   counts,
   onNavigate,
   ...workspace
@@ -56,7 +57,10 @@ export function TeamRail({
     Icon: LucideIcon,
     path: string,
     current: boolean,
-    waiting = false,
+    {
+      waiting = false,
+      savedView,
+    }: { waiting?: boolean; savedView?: string } = {},
   ) => (
     <li>
       <IconButton
@@ -67,6 +71,7 @@ export function TeamRail({
         render={
           <Link
             to={teamHref(workspaceId, path)}
+            search={savedView ? { status: "any", savedView } : undefined}
             // Exact, so the router never marks a section that `current` leaves out.
             activeOptions={{ exact: true, includeSearch: false }}
             aria-current={current ? "page" : undefined}
@@ -98,16 +103,19 @@ export function TeamRail({
           {link(
             t("team.sections.conversations"),
             MessagesSquare,
-            "/conversations/queue",
+            inboxHome ? "/conversations/all" : "/conversations/queue",
             app && section === "conversations",
-            (counts?.queueConversations ?? 0) > 0,
+            {
+              waiting: (counts?.queueConversations ?? 0) > 0,
+              savedView: inboxHome,
+            },
           )}
           {link(
             t("team.sections.requests"),
             Lightbulb,
             "/posts",
             app && section === "requests",
-            (counts?.postStatuses[0]?.count ?? 0) > 0,
+            { waiting: (counts?.postStatuses[0]?.count ?? 0) > 0 },
           )}
           {link(
             t("team.sections.workspace"),

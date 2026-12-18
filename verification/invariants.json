@@ -16,11 +16,13 @@
 			],
 			"positiveTests": [
 				"tests/api-integration/authorization-boundaries.test.ts",
-				"tests/verification/adversarial-security.test.ts"
+				"tests/verification/adversarial-security.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
 				"tests/api-integration/authorization-boundaries.test.ts",
-				"tests/verification/adversarial-security.test.ts"
+				"tests/verification/adversarial-security.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/instance-admin-safety.tla"],
 			"adrs": ["ADR-005"]
@@ -41,10 +43,12 @@
 				"GP-11-quills-feedback-support-links"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/support/conversations.test.ts",
 				"tests/api-integration/tenant-resource-boundaries.test.ts",
 				"tests/verification/incident-regressions.test.ts",
 				"tests/e2e/workspace-isolation-e2e.test.mjs"
@@ -187,13 +191,19 @@
 				"GP-16-database-migrations-integrity"
 			],
 			"positiveTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/database/quills/integration.test.ts",
-				"apps/api/src/quills/framework/boundaries.test.ts"
+				"apps/api/src/quills/framework/boundaries.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
+				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/quills/test/query-performance.test.ts",
 				"scripts/guardrails/guardrails.test.mjs",
-				"scripts/verification/arch-and-impact.test.mjs"
+				"scripts/verification/arch-and-impact.test.mjs",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-002", "ADR-005", "ADR-007"]
@@ -206,10 +216,19 @@
 			"enforcementLayers": ["domain", "database"],
 			"goldenPaths": [
 				"GP-10-quills-rls-and-outbox",
-				"GP-12-quills-releases-privacy-transfer"
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-13-quills-portal-widget-public"
 			],
-			"positiveTests": ["apps/api/src/database/quills/completion.test.ts"],
-			"negativeTests": ["apps/api/src/database/quills/completion.test.ts"],
+			"positiveTests": [
+				"apps/api/src/database/quills/completion.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
+			],
+			"negativeTests": [
+				"apps/api/src/database/quills/completion.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-006"]
 		},
@@ -223,16 +242,19 @@
 				"GP-10-quills-rls-and-outbox",
 				"GP-12-quills-releases-privacy-transfer",
 				"GP-14-forge-integrations-webhooks-sync",
-				"GP-15-imports-storage-scheduler-plugins"
+				"GP-15-imports-storage-scheduler-plugins",
+				"GP-13-quills-portal-widget-public"
 			],
 			"positiveTests": [
 				"tests/api-integration/project-storage-cleanup.test.ts",
 				"tests/verification/spec-conformance.test.ts",
-				"tests/verification/concurrency-and-resilience.test.ts"
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"negativeTests": [
 				"tests/verification/spec-conformance.test.ts",
-				"tests/verification/concurrency-and-resilience.test.ts"
+				"tests/verification/concurrency-and-resilience.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-006"]
@@ -269,8 +291,14 @@
 				"GP-07-search-notifications-realtime",
 				"GP-13-quills-portal-widget-public"
 			],
-			"positiveTests": ["tests/verification/adversarial-security.test.ts"],
+			"positiveTests": [
+				"tests/verification/adversarial-security.test.ts",
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts"
+			],
 			"negativeTests": [
+				"tests/api-integration/account-passkeys.test.ts",
+				"tests/api-integration/account-two-factor.test.ts",
 				"tests/verification/adversarial-security.test.ts",
 				"tests/verification/incident-regressions.test.ts"
 			],
@@ -285,14 +313,21 @@
 			"enforcementLayers": ["domain", "database"],
 			"goldenPaths": [
 				"GP-11-quills-feedback-support-links",
-				"GP-12-quills-releases-privacy-transfer"
+				"GP-12-quills-releases-privacy-transfer",
+				"GP-13-quills-portal-widget-public"
 			],
 			"positiveTests": [
 				"apps/api/src/quills/links/work-item-links.test.ts",
 				"apps/api/src/quills/privacy/privacy.test.ts",
-				"tests/verification/incident-regressions.test.ts"
+				"tests/verification/incident-regressions.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
-			"negativeTests": ["tests/verification/incident-regressions.test.ts"],
+			"negativeTests": [
+				"tests/verification/incident-regressions.test.ts",
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-001", "ADR-005"]
 		},
@@ -386,6 +421,34 @@
 			],
 			"specifications": ["verification/formal/label-pending-deletion.tla"],
 			"adrs": ["ADR-007", "ADR-008"]
+		},
+		{
+			"id": "INV-19",
+			"title": "Bulk task status changes and their history commit together",
+			"description": "A bulk status change records exactly one activity per changed task in the same transaction. A rejected batch leaves no status activity.",
+			"severity": "medium",
+			"enforcementLayers": ["domain", "database"],
+			"goldenPaths": ["GP-05-tasks-board-lifecycle"],
+			"positiveTests": ["tests/api-integration/bulk-backlog.test.ts"],
+			"negativeTests": [
+				"tests/api-integration/bulk-task-atomic-status.test.ts"
+			],
+			"specifications": [],
+			"adrs": ["ADR-001", "ADR-003", "ADR-006"]
+		},
+		{
+			"id": "INV-20",
+			"title": "Inbox keyboard commands respect control focus",
+			"description": "Shortcuts must leave native control activation and text composition intact. The inbox help lists live commands for the current context.",
+			"severity": "medium",
+			"enforcementLayers": ["client"],
+			"goldenPaths": ["GP-11-quills-feedback-support-links"],
+			"positiveTests": [
+				"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx"
+			],
+			"negativeTests": ["apps/web/src/lib/shortcuts/registry.test.ts"],
+			"specifications": [],
+			"adrs": ["ADR-001"]
 		}
 	]
 }

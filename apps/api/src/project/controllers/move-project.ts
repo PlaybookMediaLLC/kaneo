@@ -110,6 +110,7 @@ async function moveProject(
         AND (root.workspace_id = ${targetWorkspaceId}
           OR (root.workspace_id = ${sourceWorkspaceId}
             AND copy.workspace_id = root.workspace_id
+            AND copy.workspace_label_id = root.id
             AND copy.created_at <= root.deletion_started_at))
       LIMIT 1
     `);
@@ -267,7 +268,7 @@ async function moveProject(
     // project's total task count.
     await tx
       .update(labelTable)
-      .set({ workspaceId: targetWorkspaceId })
+      .set({ workspaceId: targetWorkspaceId, workspaceLabelId: null })
       .where(
         inArray(
           labelTable.taskId,

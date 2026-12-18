@@ -5,6 +5,7 @@ import {
   type ActionPreviewDiff,
 } from "../../../database/quills/schema/assistant-pending-actions";
 import { assistantToolCalls } from "../../../database/quills/schema/assistant-tool-calls";
+import { checkAiReplyQuota } from "../../../billing/controllers/ai-quota";
 import { withQuillsSystemWorkspace } from "../../../database/quills/client";
 import { settings } from "../../../database/quills/schema/auth";
 import { conversations } from "../../../database/quills/schema/conversation";
@@ -18,6 +19,11 @@ import {
   type ToolContext,
   type WriteTool,
 } from "../ai/tool";
+import {
+  checkAiBudget,
+  countMonthlyAiReplies,
+  resolveWorkspaceAiConfig,
+} from "../budget";
 import { untrusted, type Message, type Usage } from "../provider";
 import type { Run, UsageEntry } from "../runs";
 import { readConfig } from "../settings";
@@ -96,9 +102,22 @@ async function loadCopilotContext(
     ) {
       return null;
     }
+    const budgetCheck = await checkAiBudget(db);
+    const resolvedAiConfig = await resolveWorkspaceAiConfig(
+      db,
+      budgetCheck.degradedMode === "cheaper_model"
+        ? budgetCheck.cheaperModel
+        : null,
+    );
+    const monthlyAiReplies = resolvedAiConfig?.isByok
+      ? 0
+      : await countMonthlyAiReplies(db);
     return {
       config,
       guidance,
+      budgetCheck,
+      resolvedAiConfig,
+      monthlyAiReplies,
       conversation: conversation ?? null,
       thread: await transcript(
         db,
@@ -161,7 +180,31 @@ export async function answerCopilot(
       error: "AI features are disabled for this conversation",
     });
   }
-  const { config, conversation: loadedConversation } = context;
+  const {
+    config,
+    budgetCheck,
+    resolvedAiConfig,
+    monthlyAiReplies,
+    conversation: loadedConversation,
+  } = context;
+  if (!resolvedAiConfig) {
+    return done({
+      status: "failed",
+      error: "No AI provider is configured",
+    });
+  }
+  const quota = await checkAiReplyQuota({
+    workspaceId,
+    usedThisMonth: monthlyAiReplies,
+    isByok: resolvedAiConfig.isByok,
+    consume: true,
+  });
+  if (!quota.allowed) {
+    return done({
+      status: "failed",
+      error: "Workspace AI reply quota exceeded",
+    });
+  }
   const { off, activeProcedureId, procedureAllowedTools, rulesByTool } =
     computeCopilotToolPolicies(config, context.guidance);
   const toolContext: ToolContext = {
@@ -230,13 +273,19 @@ export async function answerCopilot(
       step: "copilot",
       callType: "chat_completion",
       usage: callUsage,
-      metadata: { runId, guidanceRuleIds: ruleIds },
+      metadata: {
+        runId,
+        guidanceRuleIds: ruleIds,
+        ...(resolvedAiConfig.isByok ? { byok: true } : {}),
+      },
     });
   let text: string | null = null;
   try {
     text = await runToolLoop({
       messages,
       tools,
+      configOverride: resolvedAiConfig,
+      role: budgetCheck.degradedMode === "cheaper_model" ? "fast" : undefined,
       maxSteps: MAX_STEPS,
       maxCallsPerStep: MAX_CALLS_PER_STEP,
       maxOutputTokens: 1200,

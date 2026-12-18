@@ -10,9 +10,11 @@ import {
   tickets,
 } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
+import { checkAiReplyQuota } from "../framework/platform-reads";
 import { findConversation } from "../support/conversation-model";
 import { assertAiAllowedOnConversation } from "../support/visibility";
-import { chatJson, requireAi, toHttp, untrusted } from "./provider";
+import { countMonthlyAiReplies, resolveWorkspaceAiConfig } from "./budget";
+import { AiError, chatJson, toHttp, untrusted } from "./provider";
 import { createRun, logUsage, readRun, runSchema, runView } from "./runs";
 import { readConfig } from "./settings";
 
@@ -37,8 +39,15 @@ const oneItem = (value: { conversationId?: string; ticketId?: string }) =>
 const itemMessage = { message: "Send a conversationId or a ticketId" };
 const errors = {
   404: "The conversation or ticket does not exist in this workspace, or the ticket is deleted",
-  409: "No AI provider is configured, or copilot Q&A is turned off in the assistant settings",
+  409: "No AI provider is configured, copilot Q&A is turned off, or the workspace AI reply quota is exhausted",
 };
+
+async function prepareCopilotAi(db: Database) {
+  const aiConfig = await resolveWorkspaceAiConfig(db);
+  if (!aiConfig) throw toHttp(new AiError("not_configured"));
+  const usedThisMonth = aiConfig.isByok ? 0 : await countMonthlyAiReplies(db);
+  return { aiConfig, usedThisMonth };
+}
 
 /** The conversation or ticket exists in this workspace and permits AI: 404/403 otherwise. */
 export async function requireItem(
@@ -113,8 +122,20 @@ const askCopilot = defineQuillsRoute({
         }),
     })
     .refine(oneItem, itemMessage),
-  load: async () => {
-    requireAi();
+  prepare: ({ db }) => prepareCopilotAi(db),
+  call: async (prepared, { workspaceId }) => {
+    const quota = await checkAiReplyQuota({
+      workspaceId,
+      usedThisMonth: prepared.usedThisMonth,
+      isByok: prepared.aiConfig.isByok,
+      consume: false,
+    });
+    if (!quota.allowed) {
+      throw new HTTPException(409, {
+        message: "Workspace AI reply quota exceeded",
+      });
+    }
+    return prepared;
   },
   response: runSchema,
   responseDescription: "The new run, in pending status",
@@ -214,26 +235,44 @@ const transform = defineQuillsRoute({
     .refine((body) => body.kind !== "translate" || body.language, {
       message: "A translation needs a target language",
     }),
-  load: async ({ body }) => {
-    requireAi();
+  prepare: ({ db }) => prepareCopilotAi(db),
+  call: async (prepared, { workspaceId, body }) => {
+    const quota = await checkAiReplyQuota({
+      workspaceId,
+      usedThisMonth: prepared.usedThisMonth,
+      isByok: prepared.aiConfig.isByok,
+      consume: true,
+    });
+    if (!quota.allowed) {
+      throw new HTTPException(409, {
+        message: "Workspace AI reply quota exceeded",
+      });
+    }
     const task =
       body.kind === "translate"
         ? `Translate the text into ${body.language}. Keep names, URLs and placeholders as they are.`
         : TRANSFORMS[body.kind as keyof typeof TRANSFORMS];
-    return chatJson(textAnswer, [
-      {
-        role: "system",
-        content: [
-          "You edit text for a support teammate.",
-          `Task: ${task}`,
-          "Keep every fact. Never add facts that are not in the text.",
-          'Answer with one JSON object: {"text": string}.',
-        ].join("\n"),
-      },
-      { role: "user", content: untrusted("text", body.text) },
-    ]).catch((error) => {
+    const result = await chatJson(
+      textAnswer,
+      [
+        {
+          role: "system",
+          content: [
+            "You edit text for a support teammate.",
+            `Task: ${task}`,
+            "Keep every fact. Never add facts that are not in the text.",
+            'Answer with one JSON object: {"text": string}.',
+          ].join("\n"),
+        },
+        { role: "user", content: untrusted("text", body.text) },
+      ],
+      undefined,
+      "deep",
+      prepared.aiConfig,
+    ).catch((error) => {
       throw toHttp(error);
     });
+    return { ...result, isByok: prepared.aiConfig.isByok };
   },
   response: z.object({
     text: z.string().openapi({
@@ -242,20 +281,25 @@ const transform = defineQuillsRoute({
     }),
   }),
   responseDescription: "The rewritten text",
-  errors: { 409: "No AI provider is configured" },
+  errors: {
+    409: "No AI provider is configured, or the workspace AI reply quota is exhausted",
+  },
   event: {
     none: "A rewrite changes no domain data; the usage log row is its record",
   },
-  handler: async ({ db, body, loaded }) => {
+  handler: async ({ db, body, called }) => {
     await logUsage(db, [
       {
         step: "copilot_transform",
         callType: "chat_completion",
-        usage: loaded.usage,
-        metadata: { transform: body.kind },
+        usage: called.usage,
+        metadata: {
+          transform: body.kind,
+          ...(called.isByok ? { byok: true } : {}),
+        },
       },
     ]);
-    return { text: loaded.value.text };
+    return { text: called.value.text };
   },
 });
 

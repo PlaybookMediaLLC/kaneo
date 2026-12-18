@@ -1,3 +1,4 @@
+import { evaluateDueSegments } from "./segment-refresh";
 import {
   and,
   asc,
@@ -83,9 +84,14 @@ async function resolveQuietAgentConversations(db: Database) {
       conversationId: assistantInvolvements.conversationId,
     })
     .from(assistantInvolvements)
+    .innerJoin(
+      conversations,
+      eq(conversations.id, assistantInvolvements.conversationId),
+    )
     .where(
       and(
         eq(assistantInvolvements.status, "active"),
+        isNull(assistantInvolvements.pendingMessageId),
         lte(
           assistantInvolvements.lastAssistantAnswerAt,
           sql`now() - interval '24 hours'`,
@@ -102,7 +108,10 @@ async function resolveQuietAgentConversations(db: Database) {
       .where(eq(conversations.id, involvement.conversationId))
       .for("update");
     const [last] = await db
-      .select({ senderType: conversationMessages.senderType })
+      .select({
+        senderType: conversationMessages.senderType,
+        metadata: conversationMessages.metadata,
+      })
       .from(conversationMessages)
       .where(
         and(
@@ -127,7 +136,9 @@ async function resolveQuietAgentConversations(db: Database) {
       closable &&
       conversation?.status === "open" &&
       !conversation.assignedAgentPrincipalId &&
-      last?.senderType !== "visitor";
+      last?.senderType === "agent" &&
+      last.metadata?.assistantReply === true &&
+      !last.metadata.assistantHandoff;
     await db
       .update(assistantInvolvements)
       .set({
@@ -641,6 +652,7 @@ const SWEEPS = [
   async (db: Database) => {
     await queueDueSendingDomainChecks(db);
   },
+  evaluateDueSegments,
 ];
 
 /**

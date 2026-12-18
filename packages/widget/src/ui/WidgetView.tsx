@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { accentStyle } from "../adapter/use-product.js";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.js";
 import { HomeView } from "./HomeView.js";
 import { MessagesView } from "./MessagesView.js";
@@ -50,6 +51,7 @@ export function WidgetView(props: WidgetViewProps) {
 
 function WidgetViewBody({
   brandName = "",
+  brandAccent,
   showPoweredBy = true,
   dir,
   identified = false,
@@ -92,6 +94,7 @@ function WidgetViewBody({
   onReplyMessage,
   onConfirmFeedbackCard,
   onHandoffConversation,
+  onAnswerFeedback,
   onReadConversation,
   onOpenFile,
   onReadUpdate,
@@ -246,9 +249,21 @@ function WidgetViewBody({
           ...(route.articleId ? { articleId: route.articleId } : {}),
           ...(composer === "feedback" && extra),
         }),
-      () => {
+      (result) => {
         if (nav.currentKey.current !== origin) return;
-        navigate(composer === "message" ? "messages" : "feedback");
+        if (
+          composer === "message" &&
+          result &&
+          typeof result === "object" &&
+          "openConversationId" in result &&
+          typeof result.openConversationId === "string" &&
+          result.openConversationId
+        ) {
+          nav.navigate("messages", result.openConversationId);
+          onOpenItem?.("messages", result.openConversationId);
+        } else {
+          navigate(composer === "message" ? "messages" : "feedback");
+        }
         setNotice(
           composer === "message"
             ? t("Message sent.")
@@ -262,6 +277,9 @@ function WidgetViewBody({
     <section
       ref={widgetRootRef}
       className="qb-widget"
+      style={
+        brandAccent ? (accentStyle(brandAccent) as CSSProperties) : undefined
+      }
       tabIndex={-1}
       data-theme={theme}
       data-expanded={expanded}
@@ -531,6 +549,12 @@ function WidgetViewBody({
               onConfirmFeedbackCard
                 ? (messageId, card) =>
                     onConfirmFeedbackCard(conversation.id, messageId, card)
+                : undefined
+            }
+            onFeedback={
+              onAnswerFeedback
+                ? (messageId, vote) =>
+                    onAnswerFeedback(conversation.id, messageId, vote)
                 : undefined
             }
             onHandoff={

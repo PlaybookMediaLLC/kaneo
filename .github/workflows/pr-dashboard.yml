@@ -1,0 +1,72 @@
+name: PR Dashboard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: pr-dashboard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-dashboard:
+    name: PR preview & engineering dashboard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+
+      - name: Install root verification dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter kaneo
+
+      - name: Generate PR dashboard summary
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node scripts/ci/pr-dashboard.mjs \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --branch "$HEAD_BRANCH" \
+            --pr "$PR_NUMBER" \
+            --output "$RUNNER_TEMP/pr-dashboard.md"
+          cat "$RUNNER_TEMP/pr-dashboard.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upsert sticky PR dashboard comment
+        if: ${{ github.event.pull_request.head.repo.fork == false && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          existing_id="$(gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq '(add // []) | map(select((.body // "") | contains("<!-- albus-pr-dashboard -->")) | .id) | first // empty')"
+          if [ -n "$existing_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing_id" \
+              -F "body=@$RUNNER_TEMP/pr-dashboard.md" >/dev/null
+            echo "Updated sticky PR dashboard comment #$existing_id."
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+              -F "body=@$RUNNER_TEMP/pr-dashboard.md" >/dev/null
+            echo "Created sticky PR dashboard comment."
+          fi

@@ -570,6 +570,54 @@
 				"description": "Du kommer direkte tilbage hertil for at gennemgå den.",
 				"submit": "Log ind"
 			}
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"copied": "Backup codes copied.",
+			"copy": "Copy",
+			"copyFailed": "Copy the codes manually or download them.",
+			"disable": "Disable two-factor authentication",
+			"disabled": "Add a second step when signing in.",
+			"done": "Done",
+			"download": "Download",
+			"enable": "Set up authenticator",
+			"enabled": "An authenticator app protects your account.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"password": "Current password, if you have one",
+			"recovery": "Enter a backup code.",
+			"regenerate": "Replace backup codes",
+			"removed": "Authenticator removed.",
+			"reset": "Reset authenticator",
+			"resetFailed": "Could not reset the authenticator.",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"restart": "Start sign-in again",
+			"saved": "I saved these codes",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {
@@ -1187,7 +1235,7 @@
 			"webhookSecretHintOptional": "Kaneo signerer forespørgslens indhold, når der er angivet en secret.",
 			"connectWebhook": "Forbind webhook",
 			"eventPreferencesTitle": "Giv mig besked om",
-			"eventPreferencesDescription": "Du får aldrig besked om dine egne kommentarer, omtaler og statusændringer.",
+			"eventPreferencesDescription": "Du får ingen notifikationer om dine egne tildelinger, kommentarer, omtaler eller statusændringer.",
 			"eventTaskAssignments": "Tildelinger",
 			"eventComments": "Kommentarer og omtaler",
 			"eventCommentsHint": "Nye kommentarer på dine opgaver, og når nogen @nævner dig.",
@@ -1230,7 +1278,7 @@
 			"reminderLeadTimeUnitDaysBefore_one": "dag før",
 			"reminderLeadTimeUnitDaysBefore_other": "dage før",
 			"channelsTitle": "Kanaler",
-			"channelsDescription": "Notifikationer vises altid i Kaneo. Forbind en kanal for også at få dem et andet sted.",
+			"channelsDescription": "For at få notifikationer uden for Kaneo skal du forbinde en kanal og konfigurere dine arbejdsområder nedenfor.",
 			"statusOn": "Til",
 			"emailToggleLabel": "Send notifikationer via e-mail",
 			"connect": "Forbind",
@@ -1245,7 +1293,7 @@
 			"disconnectDescription": "Notifikationer sendes ikke længere til {{channel}}, og de gemte indstillinger fjernes.",
 			"disconnecting": "Afbryder forbindelse...",
 			"workspacesTitle": "Arbejdsområder",
-			"workspacesDescription": "Vælg, hvilke arbejdsområder og projekter der kan bruge dine kanaler.",
+			"workspacesDescription": "Vælg kanaler og gem en regel for hvert arbejdsområde for at få notifikationer uden for Kaneo.",
 			"statusSending": "Sender",
 			"onlyInKaneo": "Kun i Kaneo",
 			"projectCount_one": "{{count}} projekt",
@@ -2669,7 +2717,8 @@
 			"revokeConfirm": "Tilbagekald feed",
 			"revoking": "Tilbagekalder…",
 			"emptyTitle": "Ingen kalenderfeeds endnu",
-			"emptyDescription": "Opret et feed for at se planlagte opgaver i din kalenderapp."
+			"emptyDescription": "Opret et feed for at se planlagte opgaver i din kalenderapp.",
+			"projectLabel": "{{name}} (kun dette projekt)"
 		},
 		"invitationEmailFailed": "Invitationen er gemt, men e-mailen kunne ikke leveres. Tjek SMTP-indstillingerne, og send invitationen igen.",
 		"billing": {
@@ -2720,7 +2769,10 @@
 				"perUserYear": "/ bruger / år",
 				"billedMonthly": "Faktureres månedligt",
 				"billedYearly": "{{price}} / måned, faktureres årligt",
-				"billedYearlyPerUser": "{{price}} / bruger / måned, faktureres årligt"
+				"billedYearlyPerUser": "{{price}} / bruger / måned, faktureres årligt",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"plans": {
 				"personal": {
@@ -2730,6 +2782,22 @@
 				"team": {
 					"name": "Team",
 					"tagline": "Til teams, der arbejder sammen"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"features": {
@@ -2739,7 +2807,34 @@
 				"roles": "Roller og tilladelser i arbejdsområdet",
 				"backups": "Automatiske backups og opdateringer",
 				"emailSupport": "Support via e-mail",
-				"prioritySupport": "Prioriteret support via e-mail"
+				"prioritySupport": "Prioriteret support via e-mail",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"status": {
 				"active": "Aktiv",
@@ -2771,7 +2866,39 @@
 			"checkoutSuccess": {
 				"title": "Tak for dit abonnement",
 				"description": "Betalingen er modtaget. Abonnementet nedenfor opdateres, når den er bekræftet."
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_one": "{{formatted}} AI reply included / month",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
+				"memberLimit_one": "Plan includes {{count}} member",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_one": "{{formatted}} non-expiring extra reply credit remaining",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
+			},
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"chatIntegrations": {
 			"optional": "Valgfrit",
@@ -3132,7 +3259,13 @@
 				"open": "Åbn",
 				"close": "Luk"
 			},
-			"plugins": "Plugins"
+			"plugins": "Plugins",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "Indsæt gemt svar…",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Projekter",
@@ -3356,7 +3489,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Opgave forfalder snart",
-				"content": "{{taskTitle}} forfalder om {{leadTime}}"
+				"content": "{{taskTitle}} forfalder om {{leadTime}}",
+				"contentSoon": "{{taskTitle}} forfalder snart"
 			},
 			"task_overdue": {
 				"title": "Opgave overskredet",
@@ -3801,10 +3935,7 @@
 		"backlog": {
 			"pageTitle": "Backlog for {{name}}",
 			"noTasksToMove": "Ingen planlagte opgaver at flytte",
-			"moveAllConfirm": "Flyt alle {{count}} planlagte opgaver til “Skal gøres”?",
-			"moveAllSuccess": "{{count}} opgaver flyttet til “Skal gøres”",
 			"plan": "Planlæg",
-			"moveAllTooltip": "Flyt alle planlagte opgaver til “Skal gøres”",
 			"moveAll": "Flyt alle",
 			"addTask": "Tilføj opgave",
 			"sections": {
@@ -3816,7 +3947,12 @@
 				"dueThisWeek": "Forfalder denne uge",
 				"dueNextWeek": "Forfalder næste uge",
 				"noDueDate": "Ingen forfaldsdato"
-			}
+			},
+			"moveAllToColumnConfirm": "Flyt alle {{count}} planlagte opgaver til {{column}}?",
+			"moveAllToColumnSuccess": "Flyttede {{count}} opgaver til {{column}}",
+			"moveAllToBoardTooltip": "Flyt alle planlagte opgaver til tavlen",
+			"noOpenColumn": "Tilføj en åben kolonne med en entydig status på tavlen, før du flytter opgaver.",
+			"moveAllChanged": "Backloggen eller destinationen har ændret sig. Gennemgå backloggen, og prøv igen."
 		},
 		"sort": {
 			"direction": "Retning",
@@ -4691,6 +4827,7 @@
 			"deviceFailed": "Login på enheden mislykkedes (HTTP {{status}}).",
 			"apiKeyRejected": "API-nøglen blev afvist.",
 			"signInRejected": "Serveren accepterede ikke login.",
+			"unsupportedImage": "Dette billedformat understøttes ikke. Vælg et andet billede.",
 			"uploadFailed": "Upload mislykkedes ({{status}})"
 		},
 		"signIn": {
@@ -5515,6 +5652,16 @@
 		},
 		"permissions": {
 			"photos": "Kaneo bruger dine billeder til at vedhæfte billeder til opgaver og kommentarer og til dit profilbillede."
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"recovery": "Enter a backup code.",
+			"restart": "Start sign-in again",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
 		}
 	}
 }

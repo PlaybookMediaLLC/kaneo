@@ -251,8 +251,12 @@ export function OnboardingFlow() {
             isStartingCheckout={checkout.isPending}
             onStartTrial={startTrial}
             onSubscribe={(choice) => {
+              if (choice.plan === "enterprise") return;
               clearCheckoutIntent();
-              checkout.mutate(choice);
+              checkout.mutate({
+                plan: choice.plan,
+                interval: choice.interval,
+              });
             }}
           />
         );

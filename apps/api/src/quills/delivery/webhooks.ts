@@ -175,6 +175,9 @@ async function checkBoards(db: Database, ids: BoardId[] | null | undefined) {
   return unique;
 }
 
+const availableEvents = webhookEvent.options.filter(
+  (type) => webhookEvent.safeParse(type).success,
+);
 const listWebhooks = defineQuillsRoute({
   method: "get",
   path: "/webhooks",
@@ -184,6 +187,10 @@ const listWebhooks = defineQuillsRoute({
     "Lists the workspace's webhooks that aren't deleted, newest first, up to 25 (the most a workspace can have). Signing secrets are never returned. Requires the `manage_settings` permission, because a target URL can carry the receiver's credentials.",
   action: "manage_settings",
   response: z.object({
+    availableEvents: z.array(webhookEvent).openapi({
+      description:
+        "Current subscribable event names, excluding internal-only events.",
+    }),
     webhooks: z.array(webhook).openapi({
       description: "The webhooks, newest first.",
     }),
@@ -191,6 +198,7 @@ const listWebhooks = defineQuillsRoute({
   responseDescription: "Webhooks without their signing secrets",
   errors: { 403: errors[403] },
   handler: async ({ db }) => ({
+    availableEvents,
     webhooks: (
       await db
         .select(columns)

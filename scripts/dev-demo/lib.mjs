@@ -18,12 +18,27 @@ export const AI_DEFAULTS = {
 };
 
 export function parseArgs(argv) {
-  const unknown = argv.filter((arg) => arg !== "--reset" && arg !== "--");
-  if (unknown.length)
-    throw new Error(
-      `Unknown argument ${unknown[0]}. Usage: pnpm dev:demo [--reset]`,
-    );
-  return { reset: argv.includes("--reset") };
+  let reset = false;
+  let modules = null;
+  for (const arg of argv) {
+    if (arg === "--") continue;
+    if (arg === "--reset") {
+      reset = true;
+    } else if (arg.startsWith("--modules=")) {
+      const value = arg.slice("--modules=".length).trim();
+      if (!value) {
+        throw new Error(
+          "Missing value for --modules. Usage: pnpm dev:demo [--reset] [--modules=<csv>]",
+        );
+      }
+      modules = value;
+    } else {
+      throw new Error(
+        `Unknown argument ${arg}. Usage: pnpm dev:demo [--reset] [--modules=<csv>]`,
+      );
+    }
+  }
+  return { reset, modules };
 }
 
 /** The QUILLS_AI_ settings of the user's file over the OpenRouter defaults. Null without a key. */
@@ -50,6 +65,8 @@ export function demoEnv(base, secrets, ai, ports = PORTS) {
     DATABASE_URL: database,
     QUILLS_MIGRATION_DATABASE_URL: database,
     AUTH_SECRET: secrets.AUTH_SECRET,
+    NOTIFICATION_SECRET_ENCRYPTION_KEY:
+      secrets.NOTIFICATION_SECRET_ENCRYPTION_KEY,
     QUILLS_DEMO_PASSWORD: secrets.QUILLS_DEMO_PASSWORD,
     KANEO_API_PORT: String(ports.api),
     KANEO_API_URL: api,

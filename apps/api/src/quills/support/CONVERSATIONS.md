@@ -87,6 +87,14 @@ Reply and note take plain text (≤ 10000). Rich content and attachments are not
 
 ## Conversation state
 
+The authenticated workspace actor needs `update` and write access to the locked
+`quills.conversations` row. Private threads require ownership or a direct or team
+share with `can_reply`. The state routes check this in the scoped transaction
+before changing state, notices or the audit and job outbox. Timed snooze uses an
+absolute wake instant. The existing Snoozed filter shows these threads separately
+and All shows them alongside active threads. Open excludes them until a customer
+reply, manual wake or the scheduled sweep.
+
 | operationId | Route | Action | Tables | Event | Tests |
 |---|---|---|---|---|---|
 | `setQuillsConversationStatus` | `POST /conversations/{conversationId}/status` (close checks required attributes: 409) | update | `conversations`, `conversation_messages`, attribute definitions | `conversation.status_changed` | contract, rollback |
@@ -131,11 +139,9 @@ Differences from the source, on purpose:
 | operationId | Route | Action | Tables | Event | Tests |
 |---|---|---|---|---|---|
 | `bulkQuillsUpdateConversations` | `POST /conversations/bulk` (≤ 100 IDs; assign, assign_team, priority, snooze, tag, close, reopen, restore_spam) | update | as the single routes | `conversation.bulk_updated` | contract, rollback, batch |
-| `bulkQuillsDeleteConversations` | `POST /conversations/bulk-delete` (≤ 100 spam-ended IDs, hard delete) | delete | `conversations` and its cascades | `conversation.deleted` | contract, rollback, batch |
+| `bulkQuillsDeleteConversations` | `POST /conversations/bulk-delete` (≤ 100 spam-ended IDs, hard delete) | delete and manage_settings | `conversations` and its cascades | `conversation.deleted` | contract, rollback, batch |
 
-Merged: 1 (`bulkQuillsUpdateConversations`, split by action: `delete_forever` needs the delete
-action). All or nothing: one missing ID, one blocked close or one invalid assignee returns 404 or 409
-and changes nothing. The `macro` action belongs to the macros slice.
+The default batch is atomic. The optional `allowPartial` mode reports missing required close attributes or invalid spam restores in `failures`. Unchanged rows are successful. Every ID must pass workspace, visibility and write checks before any mutation. Missing targets, denied access and unexpected failures roll back all writes and notices. Permanent deletion always stays atomic.
 
 ## Test conversations (RFC 0001, lane M1)
 
@@ -211,7 +217,7 @@ Merged: 7. The ticket target of `setQuillsConversationAttributeValue` belongs to
 | `listQuillsConversationParticipants` | `GET /conversations/{conversationId}/participants` | read | `conversation_participants`, `principal`, `user` | - |
 | `addQuillsConversationParticipant` | `POST /conversations/{conversationId}/participants` (an existing customer by `principalId` or `email`) | update | `conversation_participants`, `conversation_messages` | `conversation.participant_added` |
 | `removeQuillsConversationParticipant` | `DELETE /conversations/{conversationId}/participants/{principalId}` | update | same | `conversation.participant_removed` |
-| `listQuillsConversationViews` | `GET /conversation-views` (shared and own private, pinned first) | read | `conversation_views`, pins | - |
+| `listQuillsConversationViews` | `GET /conversation-views` (shared and own private, pinned first with caller-visible inbox counts) | read | `conversation_views`, pins, visible conversations | - |
 | `createQuillsConversationView` | `POST /conversation-views` (≤ 15 rules; tag, team and assignee IDs checked; `waiting`, `unread` and `archived` take `true`) | create | `conversation_views` | `conversation_view.created` |
 | `updateQuillsConversationView` | `PATCH /conversation-views/{viewId}` | update | `conversation_views` | `conversation_view.updated` |
 | `deleteQuillsConversationView` | `DELETE /conversation-views/{viewId}` (soft delete, drops pins) | delete | views, pins | `conversation_view.deleted` |

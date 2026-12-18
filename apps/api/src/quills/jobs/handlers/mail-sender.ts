@@ -1,3 +1,5 @@
+import { supportProducts } from "../../../database/quills/schema/support-products";
+import { brands } from "../../../database/quills/schema/brands";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SendingIdentity } from "@kaneo/email/quills";
 import type { Database } from "../../../database/quills/client";
@@ -7,7 +9,7 @@ import {
   emailSendingDomains,
 } from "../../../database/quills/schema/channel-accounts";
 import type { conversations } from "../../../database/quills/schema/conversation";
-import { durableBrandingImageUrl } from "../../framework/files";
+import { imageUrl, durableBrandingImageUrl } from "../../framework/files";
 
 export interface WorkspaceMailContext {
   from?: SendingIdentity;
@@ -30,6 +32,46 @@ function ownVerifiedAddress(
   return own?.address ? (own.address as SendingIdentity) : undefined;
 }
 
+async function productMail(
+  db: Database,
+  productId: typeof conversations.$inferSelect.productId,
+) {
+  if (!productId) return;
+  const [product] = await db
+    .select({
+      name: supportProducts.name,
+      brand: brands.name,
+      logo: brands.logoKey,
+      address: brands.fromEmail,
+    })
+    .from(supportProducts)
+    .leftJoin(brands, eq(brands.id, supportProducts.brandId))
+    .where(eq(supportProducts.id, productId))
+    .limit(1);
+  if (!product) return;
+  const domain = product.address?.split("@").at(-1)?.toLowerCase();
+  const [verified] = domain
+    ? await db
+        .select({ domain: emailSendingDomains.domain })
+        .from(emailSendingDomains)
+        .where(
+          and(
+            eq(emailSendingDomains.domain, domain),
+            eq(emailSendingDomains.status, "verified"),
+            isNotNull(emailSendingDomains.verifiedAt),
+          ),
+        )
+        .limit(1)
+    : [];
+  return {
+    ...product,
+    from: verified
+      ? ownVerifiedAddress([
+          { address: product.address, domain: verified.domain },
+        ])
+      : undefined,
+  };
+}
 async function queryVerifiedSendingAccounts(db: Database) {
   return db
     .select({
@@ -67,7 +109,8 @@ export async function resolveWorkspaceMailContext(
   conversation?: Pick<
     typeof conversations.$inferSelect,
     "channelAccountId" | "assignedTeamId"
-  >,
+  > &
+    Partial<Pick<typeof conversations.$inferSelect, "productId">>,
 ): Promise<WorkspaceMailContext> {
   const [[ws], verifiedAccounts] = await Promise.all([
     db
@@ -82,6 +125,8 @@ export async function resolveWorkspaceMailContext(
     queryVerifiedSendingAccounts(db),
   ]);
 
+  const product = await productMail(db, conversation?.productId ?? null);
+  const defaults = product ? [] : verifiedAccounts;
   const candidates = [
     ...(conversation?.channelAccountId
       ? verifiedAccounts.filter((r) => r.id === conversation.channelAccountId)
@@ -93,17 +138,34 @@ export async function resolveWorkspaceMailContext(
             r.owningTeamId === conversation.assignedTeamId,
         )
       : []),
-    ...verifiedAccounts.filter((r) => r.module === module),
-    ...verifiedAccounts,
+    ...defaults.filter((r) => r.module === module),
+    ...defaults,
   ];
 
-  const logoUrl =
-    durableBrandingImageUrl(workspaceId, "logo", ws?.logoKey) ?? undefined;
+  const logoUrl = await productLogo(workspaceId, product?.logo, ws?.logoKey);
 
   return {
-    from: ownVerifiedAddress(candidates),
+    from: product?.from ?? ownVerifiedAddress(candidates),
     showPoweredBy: ws?.showPoweredBy !== false,
     logoUrl,
-    brandName: ws?.headerDisplayName?.trim() || ws?.name || "",
+    brandName:
+      product?.brand ||
+      product?.name ||
+      ws?.headerDisplayName?.trim() ||
+      ws?.name ||
+      "",
   };
+}
+
+async function productLogo(
+  workspaceId: string,
+  logo: string | null | undefined,
+  workspaceLogo: string | null | undefined,
+) {
+  const branded = logo ? await imageUrl(logo) : undefined;
+  return (
+    branded ??
+    durableBrandingImageUrl(workspaceId, "logo", workspaceLogo) ??
+    undefined
+  );
 }

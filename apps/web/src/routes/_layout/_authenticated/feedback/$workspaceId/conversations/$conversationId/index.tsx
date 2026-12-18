@@ -4,7 +4,9 @@ import { TeamConversationPage } from "@/quills/pages/team-conversation/team-conv
 const searchSchema = z.object({
   view: z.string().optional(),
   status: z.string().optional(),
+  productId: z.string().max(80).optional(),
   savedView: z.string().optional(),
+  channel: z.string().max(32).optional(),
   // The router reads "?q=42" as a number.
   q: z
     .union([z.string().max(200), z.number()])

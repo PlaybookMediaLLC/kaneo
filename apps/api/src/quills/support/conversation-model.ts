@@ -1,4 +1,5 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { supportProducts } from "../../database/quills/schema/support-products";
 import {
   and,
   asc,
@@ -96,7 +97,9 @@ export const assigneeInput = z
     example: "principal_01m8rxv9wze05sk3n53hn2z16n",
   });
 
+import { assistantStatus } from "./assistant-buckets";
 const columns = {
+  assistantStatus,
   id: conversations.id,
   status: conversations.status,
   priority: conversations.priority,
@@ -117,6 +120,10 @@ const columns = {
   accountEmail: user.email,
   isTest: sql<boolean>`(${principal.testOwnerPrincipalId} is not null)`,
   assignedAgentPrincipalId: conversations.assignedAgentPrincipalId,
+  productId: conversations.productId,
+  productName: sql<
+    string | null
+  >`(select ${supportProducts.name} from ${supportProducts} where ${supportProducts.id}=${conversations.productId} and ${supportProducts.workspaceId}=${conversations.workspaceId})`,
   assignedTeamId: conversations.assignedTeamId,
   mailboxId: conversations.mailboxId,
   visibility: conversations.visibility,
@@ -225,7 +232,7 @@ export async function toItems(db: Database, rows: Row[]) {
 export async function findConversation(
   db: Database,
   id: ConversationId,
-  lock = false,
+  lock: boolean | "write" = false,
 ) {
   const query = db
     .select()
@@ -234,7 +241,12 @@ export async function findConversation(
     .limit(1);
   const [row] = await (lock ? query.for("update") : query);
   if (!row) throw notFound("Conversation");
-  await assertCurrentActorCanViewConversation(db, row);
+  await assertCurrentActorCanViewConversation(
+    db,
+    row,
+    "Conversation",
+    lock === "write",
+  );
   return row;
 }
 export type Conversation = Awaited<ReturnType<typeof findConversation>>;

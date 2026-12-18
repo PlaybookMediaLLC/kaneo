@@ -14,6 +14,30 @@ const off = {
 };
 
 describe("settingsSections", () => {
+  it("links managers to automation and hides it for other teammates", () => {
+    const items = settingsSections("workspace_1").flatMap(
+      (section) => section.items,
+    );
+    expect(
+      ids(settingsSections("workspace_1", {}, false, false)),
+    ).not.toContain("ticket-types");
+    expect(
+      ids(settingsSections("workspace_1", {}, false, false)),
+    ).not.toContain("knowledge");
+    expect(items.find((item) => item.id === "knowledge")?.to).toBe(
+      "/feedback/workspace_1/settings/conversations/ai/knowledge",
+    );
+    expect(items.find((item) => item.id === "ticket-types")?.to).toBe(
+      "/feedback/workspace_1/settings/conversations/ticket-types",
+    );
+    expect(items.find((item) => item.id === "workflows")?.to).toBe(
+      "/feedback/workspace_1/settings/automation",
+    );
+    expect(
+      ids(settingsSections("workspace_1", {}, false, false)),
+    ).not.toContain("workflows");
+  });
+
   it("lists every section and item with a translated label while the settings load", async () => {
     await ensureQuillsI18n();
     const sections = settingsSections("workspace 1");
@@ -25,7 +49,7 @@ describe("settingsSections", () => {
       "connections",
     ]);
     const items = sections.flatMap((section) => section.items);
-    expect(items).toHaveLength(20);
+    expect(items).toHaveLength(32);
     expect(new Set(ids(sections)).size).toBe(items.length);
     for (const key of [
       ...sections.map((section) => section.labelKey),
@@ -59,8 +83,21 @@ describe("settingsSections", () => {
     const items = ids(
       settingsSections("workspace_1", { supportInbox: true, ai: false }, false),
     );
-    expect(items).toContain("general");
-    expect(items).not.toContain("ai");
+    for (const id of ["general", "channels", "macros", "slas", "workflows"]) {
+      expect(items).toContain(id);
+    }
+    for (const id of [
+      "ai",
+      "knowledge",
+      "skills",
+      "guardrails",
+      "evals",
+      "releases",
+      "connectors",
+      "budget",
+    ]) {
+      expect(items).not.toContain(id);
+    }
   });
 
   it("hides Billing when the instance does not bill workspaces", () => {

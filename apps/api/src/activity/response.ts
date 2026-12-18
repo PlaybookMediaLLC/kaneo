@@ -43,7 +43,7 @@ export const activitySchema = z
     }),
     externalUserName: z.string().nullable().openapi({
       description:
-        "Display name of the original author when the activity was imported from another tool or synced from a connected forge. Null for activity by users.",
+        "External author of an imported or synced comment. For a status change, the display name includes the provider and the person who moved the task. Null for activity by users.",
       example: null,
     }),
     externalUserAvatar: z.string().nullable().openapi({
@@ -53,7 +53,7 @@ export const activitySchema = z
     }),
     externalSource: z.string().nullable().openapi({
       description:
-        "Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.",
+        "Source of the activity, such as `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, `github`, `gitea`, or `gitlab`. Null for native activity.",
       example: null,
     }),
     externalUrl: z.string().nullable().openapi({

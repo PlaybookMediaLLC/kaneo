@@ -17,7 +17,7 @@ export interface PostPropertiesProps {
 export function PostProperties(props: PostPropertiesProps) {
   const { workspaceId, post } = props;
   return (
-    <div className="grid gap-3 *:first:border-t-0">
+    <div className="grid min-w-0 grid-cols-1 gap-3 *:first:border-t-0">
       <PostCustomFields workspaceId={workspaceId} post={post} />
       <PostDemand workspaceId={workspaceId} postId={post.id} />
       <PostScore

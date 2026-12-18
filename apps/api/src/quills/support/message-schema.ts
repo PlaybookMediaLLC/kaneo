@@ -63,9 +63,31 @@ export const messageSchema = z
       example:
         "Thanks for the details. I've reset your invite, so please try the link again.",
     }),
+    fromAssistant: z.boolean().optional().openapi({
+      description: "True for a reply written by the AI agent.",
+      example: true,
+    }),
+    citations: z
+      .array(
+        z.object({
+          title: z.string().openapi({
+            description: "Cited source title.",
+            example: "Getting started",
+          }),
+          url: z.string().openapi({
+            description: "Public source URL when available.",
+            example: "https://example.org/help",
+          }),
+        }),
+      )
+      .nullable()
+      .optional()
+      .openapi({
+        description: "Verified references attached to an agent reply.",
+      }),
     systemKind: z.string().nullable().openapi({
       description:
-        "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
+        "Kind of system notice: `chat_ended` (resolved), `chat_reopened`, `assigned`, `assistant_handoff`, `ticket_status_changed`, `ticket_linked`, `ticket_created`, `assistant_action_expired`, `external_linked`, `external_unlinked`, `external_status_changed`, `priority_changed`, `snoozed`, `csat_submitted`, `auto_ack_sent` or `away_reply`. Null for messages that aren't system notices, and for notices stored without a kind, such as a team assignment.",
       example: "assigned",
     }),
     /** The teammate who resolved or reopened, on those notices; null otherwise and on older rows. */

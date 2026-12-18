@@ -1,12 +1,15 @@
-import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
+import { conversationActivity } from "./conversation-activity.js";
+import { HandoffButton } from "./HandoffButton.js";
+import { Fragment, useEffect, useRef, type RefObject } from "react";
 import { useConversationScroll } from "./useConversationScroll.js";
 import { AttachmentGallery } from "./AttachmentGallery.js";
 import { Composer } from "./Composer.js";
+import { AnswerFeedback } from "./AnswerFeedback.js";
 import { FeedbackCard } from "./FeedbackCard.js";
 import { MessageFiles } from "./MessageFiles.js";
 import { safeMediaUrl } from "./media.js";
 import { messageTime } from "./message-time.js";
-import type { Conversation } from "./types.js";
+import type { Conversation, AnswerVote } from "./types.js";
 import type { Draft } from "./useDrafts.js";
 import { useLocale, useT } from "./i18n/useT.js";
 
@@ -31,6 +34,7 @@ export function ConversationView({
   onOpenFile,
   onConfirmCard,
   onHandoff,
+  onFeedback,
 }: {
   conversation: Conversation;
   attachmentsEnabled?: boolean;
@@ -50,14 +54,14 @@ export function ConversationView({
     messageId: string,
     card: { title: string; body: string },
   ) => Promise<unknown>;
-  /** Immediately hand off the conversation to a human teammate (#299). */
+  onFeedback?: (messageId: string, vote: AnswerVote) => Promise<unknown>;
   onHandoff?: () => Promise<unknown>;
 }) {
   const t = useT();
   const locale = useLocale();
   const scroll = useConversationScroll(conversation, scrollContainer);
-  const [handoffPending, setHandoffPending] = useState(false);
-  const [handoffError, setHandoffError] = useState("");
+  const { handedOff, lastReply, assistantTyping } =
+    conversationActivity(conversation);
   const acknowledged = useRef(false);
   useEffect(() => {
     // Capture and position the opening unread boundary before a host can clear it.
@@ -69,18 +73,6 @@ export function ConversationView({
   const stamps = conversation.messages.map((message) =>
     messageTime(message.sentAt, locale),
   );
-  const handleHandoff = async () => {
-    if (!onHandoff || handoffPending || offline) return;
-    setHandoffPending(true);
-    setHandoffError("");
-    try {
-      await onHandoff();
-    } catch {
-      setHandoffError(t("Could not connect to a person. Please try again."));
-    } finally {
-      setHandoffPending(false);
-    }
-  };
   return (
     <article className="qb-conversation-view">
       <div
@@ -114,6 +106,7 @@ export function ConversationView({
           const grouped =
             !newDay &&
             previous?.author === message.author &&
+            !!previous?.fromAssistant === !!message.fromAssistant &&
             previous?.fromVisitor === message.fromVisitor;
           const citations = (message.citations ?? []).flatMap((item) => {
             const href = safeCitationHref(item.url);
@@ -133,7 +126,17 @@ export function ConversationView({
                 data-grouped={grouped}
               >
                 <strong>
-                  {message.fromAssistant ? t("Assistant") : message.author}
+                  {message.fromAssistant ? (
+                    <span className="qb-agent-label">
+                      <span aria-hidden="true" className="qb-avatar">
+                        {(message.author || t("Assistant")).slice(0, 1)}
+                      </span>
+                      {message.author || t("Assistant")}{" "}
+                      <span className="qb-ai">{t("AI")}</span>
+                    </span>
+                  ) : (
+                    message.author
+                  )}
                 </strong>
                 <p>{message.body}</p>
                 {citations.length > 0 && (
@@ -152,6 +155,16 @@ export function ConversationView({
                     ))}
                   </div>
                 )}
+                {onFeedback &&
+                  message.fromAssistant &&
+                  !handedOff &&
+                  index === lastReply && (
+                    <AnswerFeedback
+                      message={message}
+                      offline={offline}
+                      onFeedback={onFeedback}
+                    />
+                  )}
                 {message.feedbackCard && (
                   <FeedbackCard
                     card={message.feedbackCard}
@@ -174,6 +187,19 @@ export function ConversationView({
             </Fragment>
           );
         })}
+        {assistantTyping && !offline && (
+          <div className="qb-assistant-typing">
+            <span className="qb-sr-only">{t("AI is preparing a reply")}</span>
+            <span className="qb-ai" aria-hidden="true">
+              {t("AI")}
+            </span>
+            <span className="qb-typing-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
       </div>
       {scroll.away && (
         <button
@@ -188,23 +214,11 @@ export function ConversationView({
         </button>
       )}
       {onHandoff && (
-        <div className="qb-handoff-bar">
-          <button
-            type="button"
-            className="qb-handoff-button"
-            disabled={handoffPending || offline}
-            onClick={() => void handleHandoff()}
-          >
-            {handoffPending
-              ? t("Connecting you with the team…")
-              : t("Talk to a person")}
-          </button>
-          {handoffError && (
-            <p className="qb-form-error" role="alert">
-              {handoffError}
-            </p>
-          )}
-        </div>
+        <HandoffButton
+          onHandoff={onHandoff}
+          handedOff={handedOff}
+          offline={offline}
+        />
       )}
       <Composer
         kind="reply"

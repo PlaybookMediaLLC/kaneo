@@ -3,6 +3,7 @@ import type { GetConfigResponse } from "@/fetchers/config/get-config";
 import {
   getEmailMethod,
   getProviders,
+  signedInPortalDestination,
   getSafeRedirectPath,
   getSignInFooter,
   getSignInSubtitleKey,
@@ -38,6 +39,21 @@ function config(overrides: Partial<GetConfigResponse> = {}) {
 }
 
 describe("auth methods", () => {
+  it("keeps a signed-in customer's portal product and rejects redirects outside the portal", () => {
+    const path = "/portal/acme/support?product=shots";
+    expect(
+      signedInPortalDestination("?redirect=" + encodeURIComponent(path)),
+    ).toBe(path);
+    for (const bad of [
+      "//evil.test",
+      "/portal/../dashboard",
+      "/dashboard",
+      "/portal/%2f%2fevil.test",
+    ])
+      expect(
+        signedInPortalDestination("?redirect=" + encodeURIComponent(bad)),
+      ).toBeUndefined();
+  });
   it("lists configured providers in a fixed order", () => {
     expect(
       getProviders(

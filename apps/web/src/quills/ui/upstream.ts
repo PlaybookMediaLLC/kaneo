@@ -1,3 +1,5 @@
+export { SectionHeader } from "@/components/home/section-header";
+export { getDayPart } from "@/components/home/day-part";
 export { Button } from "@/components/ui/button";
 export {
   Card,
@@ -22,6 +24,8 @@ export {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetDescription,
+  SheetFooter,
   SheetPanel,
 } from "@/components/ui/sheet";
 export { toast } from "@/lib/toast";
@@ -157,6 +161,13 @@ export { default as useGetWorkspaces } from "@/hooks/queries/workspace/use-get-w
 // Teammate settings (lane S): the Kaneo settings frame, the coss parts of the
 // settings pages and the Kaneo instance config (the Billing item and Login).
 export { SettingsPage } from "@/components/settings/settings-page";
+export {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuShortcut,
+} from "@/components/ui/context-menu";
 export { SettingsSection } from "@/components/settings/settings-section";
 export { SettingsCard } from "@/components/settings/settings-card";
 export { SettingsRow } from "@/components/settings/settings-row";
@@ -223,3 +234,5 @@ export {
   createPrivacyAccessRequest,
   eraseCustomerData,
 } from "@/fetchers/quills/privacy";
+export { useCommandPaletteStore } from "@/store/command-palette-store";
+export { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";

@@ -72,9 +72,13 @@ export function settingsArea<
   title: string;
   label: string;
   response: R;
-  read: (row: SettingsRow) => z.input<R>;
+  read: (row: SettingsRow, db: Db) => z.input<R> | Promise<z.input<R>>;
   patch: P;
-  apply: (row: SettingsRow, patch: z.output<P>) => Change;
+  apply: (
+    row: SettingsRow,
+    patch: z.output<P>,
+    db: Db,
+  ) => Change | Promise<Change>;
   /**
    * The fields a receipt may hold (see receipt-fields.ts): only what `apply` writes. Never a secret,
    * a token, a credential, a file key, portal access data, or the Kaneo name or slug.
@@ -96,7 +100,7 @@ export function settingsArea<
     action: "manage_settings",
     response: area.response,
     responseDescription: `The ${area.label} settings`,
-    handler: async ({ db }) => area.read(await read(db, false)),
+    handler: async ({ db }) => area.read(await read(db, false), db),
   });
   const update = defineQuillsRoute({
     method: "put",
@@ -105,6 +109,13 @@ export function settingsArea<
     summary: `Update the ${area.label} settings`,
     description: `Changes only the fields that the body sends; fields left out keep their value. The body must name at least one field. Requires the \`manage_settings\` permission. Records a \`settings.${area.name}_updated\` event. When a field that undo restores changed, the response's receiptId undoes this change with POST /settings/receipts/{receiptId}/undo.`,
     action: "manage_settings",
+    ...(area.name === "branding"
+      ? {
+          errors: {
+            409: "The Help Center script binding changed or the settings cannot safely be updated",
+          },
+        }
+      : {}),
     body: area.patch.refine(
       (patch) => Object.keys(patch).length > 0,
       "Send at least one field",
@@ -132,12 +143,12 @@ export function settingsArea<
       const row = await read(db, true);
       const [updated] = await db
         .update(settings)
-        .set(area.apply(row, body as z.output<P>))
+        .set(await area.apply(row, body as z.output<P>, db))
         .where(eq(settings.id, row.id))
         .returning();
       const receipt = receiptOf(area.name, area.receipt, row, updated!);
       // The response schema drops `receipt`; the event reads it from the raw result.
-      return Object.assign(area.read(updated!), {
+      return Object.assign(await area.read(updated!, db), {
         receiptId: receipt && createId("audit_log"),
         receipt,
       });

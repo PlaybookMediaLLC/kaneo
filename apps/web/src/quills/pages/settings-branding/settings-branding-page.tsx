@@ -1,3 +1,5 @@
+import { SupportProducts } from "./parts/support-products";
+import { HelpScriptEditor } from "./parts/help-script-editor";
 import { useTranslation } from "react-i18next";
 import type { UpdateBrandingSettingsRequest } from "../../api/team/update-branding-settings";
 import type { PortalProblem } from "../../core/types";
@@ -74,6 +76,7 @@ export function SettingsBrandingPage({
         >
           {branding.data ? (
             <>
+              <SupportProducts workspaceId={workspaceId} />
               <SettingsSection title={t("settings-workspace.branding.brand")}>
                 <BrandForm
                   workspaceId={workspaceId}
@@ -126,6 +129,21 @@ export function SettingsBrandingPage({
                   </SettingsRow>
                 </BrandForm>
               </SettingsSection>
+              <HelpScriptEditor
+                disabled={disabled}
+                key={
+                  workspaceId +
+                  ":" +
+                  team.viewer.id +
+                  ":" +
+                  String(branding.data.scriptHost)
+                }
+                workspaceId={workspaceId}
+                domain={branding.data.scriptHost}
+                script={branding.data.customJs}
+                savedDomain={branding.data.customJsDomain}
+                onSave={save}
+              />
               <AppearanceSection
                 theme={branding.data.theme}
                 disabled={disabled}

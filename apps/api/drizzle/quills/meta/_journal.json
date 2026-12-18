@@ -519,6 +519,69 @@
 			"when": 1796249544000,
 			"tag": "0073_github_agent_intake",
 			"breakpoints": true
+		},
+		{
+			"idx": 74,
+			"version": "7",
+			"when": 1797192632079,
+			"tag": "0074_qa_releases_operator_voice",
+			"breakpoints": true
+		},
+		{
+			"idx": 75,
+			"version": "7",
+			"when": 1797192633079,
+			"tag": "0075_preserve_existing_support_module_flags",
+			"breakpoints": true
+		},
+		{
+			"idx": 76,
+			"version": "7",
+			"when": 1797457162560,
+			"tag": "0076_reply_follow_ups",
+			"breakpoints": true
+		},
+		{
+			"idx": 77,
+			"version": "7",
+			"when": 1797530003864,
+			"tag": "0077_auto_ack_cooldown",
+			"breakpoints": true
+		},
+		{
+			"idx": 78,
+			"version": "7",
+			"when": 1797531243902,
+			"tag": "0078_csat_attribution",
+			"breakpoints": true
+		},
+		{
+			"idx": 79,
+			"version": "7",
+			"when": 1797532433667,
+			"tag": "0079_segment_refresh",
+			"breakpoints": true
+		},
+		{
+			"idx": 80,
+			"version": "7",
+			"when": 1797539753825,
+			"tag": "0080_widget_agent_turns",
+			"breakpoints": true
+		},
+		{
+			"idx": 81,
+			"version": "7",
+			"when": 1797539757019,
+			"tag": "0081_widget_pending_reference",
+			"breakpoints": true
+		},
+		{
+			"idx": 82,
+			"version": "7",
+			"when": 1797544524368,
+			"tag": "0082_support_products",
+			"breakpoints": true
 		}
 	]
 }

@@ -6,7 +6,10 @@ describe("fetchAdminOverview", () => {
   describeOperationContract({
     operationId: "fetchQuillsAdminOverview",
     operation: fetchAdminOverview,
-    request: { param: { workspaceId: "workspace_test_1" } },
+    request: {
+      query: { announceOffset: undefined },
+      param: { workspaceId: "workspace_test_1" },
+    },
     response: fetchAdminOverviewFixture.ok(),
     method: "get",
     path: "/api/quills/workspace_test_1/reporting/admin-overview",

@@ -5,6 +5,7 @@
 const CONVERSATION_ENTITIES = new Set([
   "conversation",
   "conversation_message",
+  "assistant_involvement",
   "conversation_view",
   "conversation_tag",
   "conversation_attribute",
@@ -79,12 +80,12 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: CONVERSATION_ENTITIES,
     areas: new Set(["support", "notifications"]),
     operationPattern:
-      /Conversation|Inbox|Message|Share|Draft|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport/i,
+      /previewWorkflow|listWorkflowRuns|getWorkflowEffectiveness|Conversation|Inbox|Message|Share|Draft|Macro|Channel|Attribute|TeamCounts|Notification|AdminOverview|SupportReport|CsatReport|CsatResponses|SetupState/i,
   },
   {
     entities: MAILBOX_ENTITIES,
     areas: new Set(),
-    operationPattern: /Mailbox/i,
+    operationPattern: /Mailbox|SetupState/i,
   },
   {
     entities: TICKET_ENTITIES,
@@ -117,7 +118,8 @@ const SCOPED_PATTERNS: ReadonlyArray<{
   {
     entities: HELP_CENTER_ENTITIES,
     areas: new Set(["help-center"]),
-    operationPattern: /HelpCenter|Article|Category|Redirect|AdminOverview/i,
+    operationPattern:
+      /HelpCenter|Article|Category|Redirect|AdminOverview|SetupState/i,
   },
   {
     entities: STATUS_ENTITIES,
@@ -128,7 +130,7 @@ const SCOPED_PATTERNS: ReadonlyArray<{
     entities: DIRECTORY_ENTITIES,
     areas: new Set(["portal"]),
     operationPattern:
-      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue/i,
+      /User|Customer|Principal|Compan|Segment|Attribute|Tag|People|Demand|Revenue|AdminOverview|listPortalBoards/i,
   },
 ];
 
@@ -194,7 +196,7 @@ export function matchesQuillsEntityChange(
 
 /**
  * Matches cached conversation detail, message, draft, and share queries for a workspace+user
- * so `removeQueries` immediately evicts private thread content when a share is revoked (#301).
+ * so a revoked share clears private thread content without resetting unrelated settings.
  */
 export function matchesShareRevocationEviction(
   queryKey: readonly unknown[],
@@ -209,5 +211,8 @@ export function matchesShareRevocationEviction(
     return false;
   }
   const operation = typeof queryKey[4] === "string" ? queryKey[4] : "";
-  return /Conversation|Message|Draft|Share/i.test(operation);
+  return (
+    operation !== "getConversationRouting" &&
+    /Conversation|Message|Draft|Share|AdminOverview|TeamCounts/i.test(operation)
+  );
 }

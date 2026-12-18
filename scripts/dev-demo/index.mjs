@@ -100,7 +100,7 @@ async function stop(code) {
 }
 
 async function main() {
-  const { reset } = parseArgs(process.argv.slice(2));
+  const { reset, modules } = parseArgs(process.argv.slice(2));
   lock();
   for (const [name, port] of [
     ["API", PORTS.api],
@@ -185,7 +185,12 @@ async function main() {
     run(
       "seed",
       process.execPath,
-      ["scripts/quills-web/cli.mjs", "seed", ...(reset ? ["--reset"] : [])],
+      [
+        "scripts/quills-web/cli.mjs",
+        "seed",
+        ...(modules ? ["--modules", modules] : ["--maximal"]),
+        ...(reset ? ["--reset"] : []),
+      ],
       env,
     ),
     "The seed",
@@ -195,6 +200,7 @@ async function main() {
   log(`Ready. AI ${ai ? "on" : "off"}.`);
   log(`  Portal:        ${app}/portal/${WORKSPACE}`);
   log(`  Teammate app:  ${app}/feedback/${WORKSPACE}`);
+  log(`  AI Studio:     ${app}/feedback/${WORKSPACE}/autopilot`);
   log(`  Kaneo:         ${app}/dashboard/workspace/${WORKSPACE}`);
   log(`  API health:    ${env.KANEO_API_URL}/api/health`);
   log(`  Mail inbox:    http://127.0.0.1:${PORTS.inbox}`);
@@ -202,6 +208,9 @@ async function main() {
   log(`  Teammate:  portal-demo@example.test  ${secrets.QUILLS_DEMO_PASSWORD}`);
   log(
     `  Customer:  portal-customer@example.test  ${secrets.QUILLS_DEMO_PASSWORD}`,
+  );
+  log(
+    "Manage stack, status, links, or re-seed anytime: pnpm dev:cli (unified Clack CLI).",
   );
   log("Press Ctrl-C to stop.");
 }

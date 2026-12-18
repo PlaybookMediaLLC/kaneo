@@ -7,6 +7,13 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "listQuillsSupportProducts",
+    "createQuillsSupportProduct",
+    "updateQuillsSupportProduct",
+    "listQuillsBrands",
+    "listQuillsTeams",
+    "listQuillsBoards",
+    "listQuillsHelpCenterCategories",
     "getQuillsBrandingSettings",
     "getQuillsPublicPortalConfig",
     "getQuillsPoweredBy",

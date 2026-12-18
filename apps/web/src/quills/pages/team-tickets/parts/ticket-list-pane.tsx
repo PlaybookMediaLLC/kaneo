@@ -1,3 +1,6 @@
+import { ProductFilter } from "../../team-conversations/product-filter";
+import { BulkList } from "../../inbox-bulk/bulk-list";
+import { SelectRow } from "../../inbox-bulk/select-row";
 import { Inbox, Layers, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,42 +46,51 @@ export interface TicketListPaneProps {
   onNew?: () => void;
 }
 
+const option = (value: string, label: string, icon: ReactNode) => (
+  <MenuRadioItem key={value} value={value}>
+    {icon}
+    {label}
+  </MenuRadioItem>
+);
+
 /** The list pane of the tickets: the title, the status filter menu, New ticket, search and the rows. */
 export function TicketListPane(props: TicketListPaneProps) {
   const { t } = useTranslation("quills");
+  const newLabel = t("team-tickets.new.title");
   const team = useTeamRuntime();
   const patch = useSearchPatch();
   const { scope, list } = props;
   const title = t(scope.mine ? "team-tickets.mine" : "team-tickets.title");
-  const newLabel = t("team-tickets.new.title");
-  const filter = (value: string, label: string, icon: ReactNode) => (
-    <MenuRadioItem key={value} value={value}>
-      {icon}
-      {label}
-    </MenuRadioItem>
-  );
+
   return (
     <ListPane
       title={title}
       headingLevel={props.headingLevel}
       actions={
-        props.onNew ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={newLabel}
-                  onClick={props.onNew}
-                />
-              }
-            >
-              <SquarePen aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{newLabel}</TooltipContent>
-          </Tooltip>
-        ) : null
+        <>
+          <ProductFilter
+            products={list.data?.pages[0]?.products}
+            value={scope.productId}
+            onChange={(productId) => patch({ productId })}
+          />
+          {props.onNew ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={newLabel}
+                    onClick={props.onNew}
+                  />
+                }
+              >
+                <SquarePen aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{newLabel}</TooltipContent>
+            </Tooltip>
+          ) : null}
+        </>
       }
       filters={
         <MenuRadioGroup
@@ -87,11 +99,11 @@ export function TicketListPane(props: TicketListPaneProps) {
             patch({ status: value === "open" ? undefined : String(value) })
           }
         >
-          {filter("open", t("team-tickets.open"), <Inbox aria-hidden="true" />)}
-          {filter("all", t("team-tickets.all"), <Layers aria-hidden="true" />)}
+          {option("open", t("team-tickets.open"), <Inbox aria-hidden="true" />)}
+          {option("all", t("team-tickets.all"), <Layers aria-hidden="true" />)}
           {props.statuses.length ? <MenuSeparator /> : null}
           {props.statuses.map((status) =>
-            filter(
+            option(
               status.id,
               status.name,
               <PostStatusIcon
@@ -119,19 +131,30 @@ export function TicketListPane(props: TicketListPaneProps) {
       }
       onRetry={() => void list.refetch()}
     >
-      <GroupedList
-        label={title}
-        groups={props.groups}
-        getKey={(ticket) => ticket.id}
-        renderItem={(ticket) => (
-          <ConversationRow
-            {...ticketRow(ticket, t("team-tickets.noRequester"))}
-            href={ticketHref(team.workspaceId, ticket.id, scope)}
-            onOpen={() => props.onOpen(ticket.id)}
-            selected={ticket.id === props.activeId}
-          />
+      <BulkList
+        kind="tickets"
+        scope={JSON.stringify(scope)}
+        active={props.activeId}
+        rows={props.groups.flatMap((group) =>
+          group.items.map((ticket) => ({ id: ticket.id, label: ticket.title })),
         )}
-      />
+      >
+        <GroupedList
+          label={title}
+          groups={props.groups}
+          getKey={(ticket) => ticket.id}
+          renderItem={(ticket) => (
+            <SelectRow id={ticket.id} name={ticket.title}>
+              <ConversationRow
+                {...ticketRow(ticket, t("team-tickets.noRequester"))}
+                href={ticketHref(team.workspaceId, ticket.id, scope)}
+                onOpen={() => props.onOpen(ticket.id)}
+                selected={ticket.id === props.activeId}
+              />
+            </SelectRow>
+          )}
+        />
+      </BulkList>
       {list.hasNextPage ? (
         <div className="p-2">
           <Button

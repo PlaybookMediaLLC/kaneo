@@ -14,6 +14,7 @@ import { TeamRuntimeProvider } from "../../../team/runtime";
 import { press } from "../../../test/actions";
 import { mockApi } from "../../../test/mock-api";
 import { renderComponent } from "../../../test/render";
+import { ShortcutListener } from "../../../ui/upstream";
 import { ConversationHeader } from "./conversation-header";
 
 const team = {
@@ -126,6 +127,50 @@ describe("ConversationHeader", () => {
     );
     expect(await api.calls("assignQuillsConversation")[0]!.json()).toEqual({
       assigneePrincipalId: "principal_test_2",
+    });
+  });
+
+  it("accepts an explicit local date without sending an ambiguous status change", async () => {
+    const api = answer({
+      getQuillsUser: user(),
+      snoozeQuillsConversation: { body: conversation },
+    });
+    const view = render(header());
+    press("More actions");
+    fireEvent.click(await view.findByRole("menuitem", { name: "Snooze" }));
+    fireEvent.change(await view.findByLabelText("Pick a date and time"), {
+      target: { value: "2039-03-03T12:30" },
+    });
+    fireEvent.click(view.getByRole("button", { name: /Snooze until/ }));
+    await waitFor(() =>
+      expect(api.calls("snoozeQuillsConversation")).toHaveLength(1),
+    );
+    expect(await api.calls("snoozeQuillsConversation")[0]!.json()).toEqual({
+      until: new Date(2039, 2, 3, 12, 30).toISOString(),
+    });
+    expect(api.calls("setQuillsConversationStatus")).toHaveLength(0);
+  });
+
+  it("opens with H and preserves until-reply snoozing", async () => {
+    const api = answer({
+      getQuillsUser: user(),
+      setQuillsConversationStatus: { body: conversation },
+    });
+    const view = render(
+      <>
+        <ShortcutListener />
+        {header()}
+      </>,
+    );
+    fireEvent.keyDown(document.body, { key: "h", code: "KeyH" });
+    fireEvent.click(
+      await view.findByRole("button", { name: "Until they reply" }),
+    );
+    await waitFor(() =>
+      expect(api.calls("setQuillsConversationStatus")).toHaveLength(1),
+    );
+    expect(await api.calls("setQuillsConversationStatus")[0]!.json()).toEqual({
+      status: "snoozed",
     });
   });
 
@@ -252,3 +297,15 @@ describe("ConversationHeader", () => {
     );
   });
 });
+
+it.each(["shared", "private"] as const)(
+  "offers manual rules only for shared conversations (%s)",
+  async (visibility) => {
+    const view = render(header({ ...conversation, visibility }));
+    press("More actions");
+    await view.findByRole("menuitem", { name: "Archive" });
+    expect(Boolean(view.queryByRole("menuitem", { name: /Run rule/ }))).toBe(
+      visibility === "shared",
+    );
+  },
+);

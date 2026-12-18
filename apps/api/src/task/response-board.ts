@@ -99,7 +99,7 @@ export const boardTaskSchema = z
       })
       .openapi({
         description:
-          "Direct subtasks in the workspace; completed means a final column in the child project. Public boards count only children in public projects.",
+          "Direct subtasks in the workspace. Completion follows the child's final columns and is preserved on archive. Public boards count only children in public projects.",
       }),
     labels: z.array(taskLabelSchema).openapi({
       description:
@@ -119,6 +119,14 @@ export const boardColumnSchema = z
     id: z.string().openapi({
       description: "The column slug, same as `slug`.",
       example: "in-progress",
+    }),
+    pageKey: z.string().optional().openapi({
+      description:
+        "Opaque key for matching a public board column across pages. Omitted on private responses.",
+    }),
+    columnId: z.string().optional().openapi({
+      description:
+        "Persistent column ID for board updates. Omitted on public boards.",
     }),
     slug: z.string().openapi({
       description: "Slug of the column, used as the `status` of its tasks.",

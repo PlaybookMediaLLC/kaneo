@@ -1,5 +1,10 @@
 import {
+  Activity,
+  BookOpen,
+  Bot,
   ChartColumn,
+  CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Copy,
   Lightbulb,
@@ -51,6 +56,7 @@ export const conversationViews: readonly TeamView[] = [
   {
     id: "all",
     path: "/conversations/all",
+    exact: true,
     labelKey: "team-conversations.views.all",
     icon: MessagesSquare,
     module: "supportInbox",
@@ -70,6 +76,27 @@ export const conversationViews: readonly TeamView[] = [
     icon: UserRound,
     module: "supportTickets",
   },
+  {
+    id: "pending-actions",
+    path: "/pending-actions",
+    labelKey: "settings.nav.pendingActions",
+    icon: CheckCircle2,
+    module: "ai",
+  },
+  {
+    id: "qa-monitors",
+    path: "/qa-monitors",
+    labelKey: "settings.nav.qaMonitors",
+    icon: ClipboardCheck,
+    module: "ai",
+  },
+  {
+    id: "operator",
+    path: "/operator",
+    labelKey: "settings.nav.operator",
+    icon: Bot,
+    module: "ai",
+  },
 ];
 export const workspaceViews: readonly TeamView[] = [
   {
@@ -78,6 +105,20 @@ export const workspaceViews: readonly TeamView[] = [
     labelKey: "team.nav.home",
     icon: LayoutGrid,
     exact: true,
+  },
+  {
+    id: "help-center",
+    path: "/help-center",
+    labelKey: "settings.nav.helpCenter",
+    icon: BookOpen,
+    module: "helpCenter",
+  },
+  {
+    id: "status-page",
+    path: "/status-page",
+    labelKey: "settings.nav.statusPage",
+    icon: Activity,
+    module: "statusPage",
   },
   {
     id: "changelog",

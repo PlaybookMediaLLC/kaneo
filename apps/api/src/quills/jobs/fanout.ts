@@ -1,3 +1,5 @@
+import { skipAck } from "./handlers/ack-decision";
+import { refreshPersonSegments } from "./handlers/segment-events";
 import {
   and,
   arrayContains,
@@ -93,7 +95,7 @@ export type DeliveryEvent = Pick<
   | "payload"
   | "context"
   | "occurredAt"
->;
+> & { workspaceId?: string; resolvedConversationId?: string | null };
 export type NotificationContent = {
   /** Preference matrix key, for example `post_status_changed`. */
   type: string;
@@ -132,6 +134,8 @@ export type MailContent = {
    * mail uncertain and never sent again.
    */
   prepare?: () => Promise<void>;
+  /** Run for known outcomes in the settlement transaction. An ambiguous send retains reservations. */
+  onSettled?: (db: Database, sent: boolean) => Promise<void>;
   /** Uses only values read before it is returned, never the transaction. */
   send: (to: string) => Promise<EmailResult>;
 };
@@ -553,6 +557,7 @@ export async function loadEvent(db: Database, eventId: string) {
   const [event] = await db
     .select({
       eventId: events.eventId,
+      workspaceId: events.workspaceId,
       type: events.type,
       entityType: events.entityType,
       entityId: events.entityId,
@@ -648,14 +653,14 @@ export async function fanOut(workspaceId: string, eventId: string) {
           event.type === "message.created" ||
           event.type === "conversation.email_received")
       ) {
-        if (conv?.endReason === "spam") return undefined;
+        if (conv?.endReason === "spam") return skipAck(event, "spam", convId);
         if (conv?.visitorPrincipalId) {
           const [visitor] = await db
             .select({ blockedAt: principal.blockedAt })
             .from(principal)
             .where(eq(principal.id, conv.visitorPrincipalId))
             .limit(1);
-          if (visitor?.blockedAt) return undefined;
+          if (visitor?.blockedAt) return skipAck(event, "blocked", convId);
         }
         if (conv && (conv.visitorPrincipalId || conv.visitorEmail)) {
           const { isSpamBlocked } = await import("../framework/anti-spam");
@@ -663,7 +668,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
             principalId: conv.visitorPrincipalId,
             email: conv.visitorEmail,
           });
-          if (blocked.blocked) return undefined;
+          if (blocked.blocked) return skipAck(event, "blocked", convId);
         }
       }
     }
@@ -675,7 +680,14 @@ export async function fanOut(workspaceId: string, eventId: string) {
       }
       return undefined;
     }
-    const queue = eventQueues[event.type];
+    // Widget writes request a turn transactionally. The ordinary events still feed workflows and delivery.
+    const customerEvent =
+      event.type === "conversation.created" || event.type === "message.created";
+    const source = payloadOf(event).source;
+    const queue =
+      customerEvent && (source === "widget" || source === "assistant")
+        ? undefined
+        : eventQueues[event.type];
     if (queue) await enqueueQuillsJob(db, queue, { eventId }, eventId, 3);
     // A reply on a GitHub conversation, or its retry, becomes an issue comment.
     if (await githubCommentDue(db, event))
@@ -684,6 +696,16 @@ export async function fanOut(workspaceId: string, eventId: string) {
         "quills.webhook",
         { eventId },
         `${eventId}:github`,
+        5,
+      );
+    // Outbound reply delivery for WhatsApp, Instagram DM, Facebook Messenger, Discord, and SMS.
+    const { socialDeliveryDue } = await import("./handlers/social-delivery");
+    if (await socialDeliveryDue(db, event))
+      await enqueueQuillsJob(
+        db,
+        "quills.webhook",
+        { eventId, social: "reply" },
+        `${eventId}:social`,
         5,
       );
     // RFC 0003 lane L6: a critical vote or a link to a CRM company becomes a CRM note.
@@ -695,6 +717,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
         `${eventId}:crm-note`,
         5,
       );
+    await refreshPersonSegments(db, event);
     await enqueueWorkflowRuns(db, event);
     // RFC 0005: a teammate's status change can create a Kaneo task or comment on the linked tasks.
     await taskRuleDue(db, event);
@@ -785,7 +808,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
       : [];
     const direct =
       typeof entry?.direct === "function"
-        ? await entry.direct(db, event)
+        ? await entry.direct(db, { ...event, resolvedConversationId: convId })
         : Boolean(entry?.direct);
     return {
       hooks: hooks.map((hook) => hook.id),

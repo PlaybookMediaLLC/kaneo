@@ -1,0 +1,180 @@
+{
+	"page": {
+		"title": "Voice & messaging channels",
+		"description": "Connect Voice AI telephony and social messaging channels so every customer conversation lands in your shared inbox."
+	},
+	"tabs": {
+		"voice": "Voice AI",
+		"messaging": "Social & messaging"
+	},
+	"common": {
+		"save": "Save changes",
+		"cancel": "Cancel",
+		"copy": "Copy",
+		"copied": "Webhook URL copied to clipboard.",
+		"copyFailed": "Could not copy webhook URL.",
+		"refresh": "Refresh",
+		"credentialsConfigured": "Credentials configured",
+		"credentialsMissing": "No credentials saved",
+		"credentialsWriteOnlyHint": "Write-only secrets are encrypted at rest and never shown again. Leave blank to keep existing credentials.",
+		"webhookUrl": "Signed webhook URL",
+		"webhookUrlPlaceholder": "Save configuration to generate a signed webhook URL.",
+		"readOnlyHint": "You need settings management access to edit channel connections.",
+		"saveFailed": "Could not save channel settings. Please try again.",
+		"encryptionNotConfigured": "Server encryption key is not configured. Set it before saving credentials."
+	},
+	"voice": {
+		"configTitle": "Voice AI configuration",
+		"configDescription": "Configure your telephony provider, inbound greeting, human handoff number, and provider credentials.",
+		"enabledLabel": "Enable Voice AI channel",
+		"enabledDescription": "Accept inbound voice calls and route transcripts into the shared inbox.",
+		"providerLabel": "Provider",
+		"providers": {
+			"twilio": "Twilio Voice",
+			"sip": "SIP trunk",
+			"webrtc": "WebRTC browser"
+		},
+		"phoneNumberLabel": "Inbound phone number (E.164)",
+		"phoneNumberPlaceholder": "+14155550199",
+		"sipDomainLabel": "SIP domain",
+		"sipDomainPlaceholder": "sip.example.com",
+		"greetingLabel": "Greeting script",
+		"greetingPlaceholder": "Hello, thanks for calling support. How can I help you today?",
+		"handoffNumberLabel": "Human handoff number (E.164)",
+		"handoffNumberPlaceholder": "+14155550100",
+		"handoffNumberHelp": "Destination number used when the caller requests or triggers a human handoff.",
+		"credentialsTitle": "Provider credentials",
+		"accountSidLabel": "Account SID",
+		"accountSidPlaceholder": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		"authTokenLabel": "Auth token (write-only)",
+		"authTokenPlaceholder": "Enter new auth token to store or rotate",
+		"apiKeyLabel": "API key (write-only)",
+		"apiKeyPlaceholder": "Enter new provider API key",
+		"saved": "Voice AI channel settings saved.",
+		"webrtc": {
+			"title": "WebRTC test session",
+			"description": "Mint a short-lived signed WebRTC room session to test browser audio routing without exposing signing keys.",
+			"roomLabel": "Room label (optional)",
+			"roomLabelPlaceholder": "e.g. qa-smoke",
+			"generateButton": "Create test session",
+			"generating": "Creating session…",
+			"generated": "WebRTC test session created.",
+			"failed": "Could not create a WebRTC test session.",
+			"tokenActiveBadge": "Ephemeral session active",
+			"roomId": "Room ID",
+			"expiresAt": "Expires",
+			"iceServers": "ICE servers"
+		},
+		"sessions": {
+			"title": "Recent voice call sessions",
+			"description": "Inspect live and completed voice calls, review transcripts, or hand off active calls to a teammate.",
+			"filterLabel": "Filter by status",
+			"allStatuses": "All statuses",
+			"emptyTitle": "No voice call sessions yet",
+			"emptyDescription": "Inbound calls handled by your Voice AI channel will appear here with full transcripts.",
+			"colStatus": "Status",
+			"colCaller": "From → To",
+			"callerPair": "{{from}} → {{to}}",
+			"colDuration": "Duration",
+			"colStarted": "Started",
+			"colActions": "Actions",
+			"viewTranscript": "Transcript",
+			"handoff": "Handoff to human",
+			"handingOff": "Handing off…",
+			"handedOff": "Call handed off to a human teammate.",
+			"handoffFailed": "Could not hand off voice call session.",
+			"statuses": {
+				"ringing": "Ringing",
+				"in_progress": "In progress",
+				"completed": "Completed",
+				"handed_off": "Handed off",
+				"failed": "Failed",
+				"no_answer": "No answer"
+			},
+			"drawer": {
+				"title": "Call transcript",
+				"description": "{{from}} → {{to}} ({{duration}})",
+				"handoffReason": "Handoff reason: {{reason}}",
+				"emptyTranscript": "No transcript turns recorded for this call yet.",
+				"internalBadge": "Internal",
+				"senders": {
+					"visitor": "Caller",
+					"agent": "Voice AI / Agent",
+					"system": "System"
+				}
+			}
+		}
+	},
+	"messaging": {
+		"title": "Social & messaging channels",
+		"description": "Connect external social and SMS platforms with verified webhook signatures and encrypted credentials.",
+		"statusConnected": "Connected",
+		"statusDisabled": "Disabled",
+		"statusNotConfigured": "Not configured",
+		"accountLabel": "Account",
+		"notSet": "Not configured",
+		"configure": "Configure",
+		"disconnect": "Disconnect",
+		"disconnecting": "Disconnecting…",
+		"saved": "{{channel}} configuration saved.",
+		"disconnected": "{{channel}} disconnected.",
+		"disconnectFailed": "Could not disconnect channel. Please try again.",
+		"disconnectTitle": "Disconnect {{channel}}?",
+		"disconnectDescription": "Inbound webhooks will stop routing new messages and stored credentials for {{channel}} will be cleared.",
+		"dialog": {
+			"title": "Configure {{channel}}",
+			"description": "Update account identifiers and write-only credentials. Secrets are sealed at rest and never returned.",
+			"enabledLabel": "Enable channel",
+			"enabledDescription": "Allow inbound webhook ingestion and outbound replies for this channel.",
+			"fields": {
+				"whatsappAccountId": "WhatsApp Phone Number ID",
+				"whatsappAccountIdPlaceholder": "e.g. 102938475610293",
+				"twilioAccountSid": "Twilio Account SID",
+				"twilioAccountSidPlaceholder": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+				"discordApplicationId": "Discord Application ID",
+				"discordApplicationIdPlaceholder": "e.g. 123456789012345678",
+				"phoneNumber": "Phone number (E.164)",
+				"phoneNumberPlaceholder": "+14155550199",
+				"instagramPageId": "Instagram Business Account ID",
+				"instagramPageIdPlaceholder": "e.g. 17841400000000000",
+				"facebookPageId": "Facebook Page ID",
+				"facebookPageIdPlaceholder": "e.g. 987654321012345",
+				"discordGuildId": "Discord Server (Guild) ID",
+				"discordGuildIdPlaceholder": "e.g. 123456789012345678",
+				"accessToken": "Meta Graph access token (write-only)",
+				"accessTokenPlaceholder": "Paste access token",
+				"appSecret": "Meta App Secret (write-only)",
+				"appSecretPlaceholder": "Paste app secret for signature verification",
+				"authToken": "Twilio Auth Token (write-only)",
+				"authTokenPlaceholder": "Paste Twilio auth token",
+				"botToken": "Discord Bot Token (write-only)",
+				"botTokenPlaceholder": "Paste Discord bot token",
+				"publicKey": "Discord Application Public Key (64-char hex, write-only)",
+				"publicKeyPlaceholder": "64 hexadecimal characters",
+				"publicKeyInvalid": "Discord public key must be exactly 64 hexadecimal characters."
+			}
+		},
+		"channels": {
+			"whatsapp": {
+				"name": "WhatsApp Business",
+				"description": "Receive and reply to customer threads through the Meta WhatsApp Business Cloud API."
+			},
+			"instagram": {
+				"name": "Instagram DM",
+				"description": "Route direct messages from your Instagram Business account straight into your inbox."
+			},
+			"facebook_messenger": {
+				"name": "Facebook Messenger",
+				"description": "Handle customer messages sent to your connected Facebook Page."
+			},
+			"discord": {
+				"name": "Discord",
+				"description": "Receive verified Discord HTTP interactions and respond from your support team."
+			},
+			"sms": {
+				"name": "SMS (Twilio)",
+				"description": "Send and receive two-way SMS text messages using a Twilio phone number."
+			}
+		}
+	}
+}

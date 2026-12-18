@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -111,6 +112,7 @@ jobs:
           chmod 600 /tmp/sentry-build-secrets/SENTRY_AUTH_TOKEN
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -119,9 +121,30 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=build-images-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=build-images-${{ matrix.name }}
+          provenance: true
+          sbom: true
           build-args: |
             SENTRY_ORG=${{ vars.SENTRY_ORG }}
             SENTRY_PROJECT=${{ vars.SENTRY_PROJECT }}
           # secret-files mounts the file contents; 'secrets:' would pass the
           # path string as the value.
           secret-files: ${{ matrix.name == 'web' && 'SENTRY_AUTH_TOKEN=/tmp/sentry-build-secrets/SENTRY_AUTH_TOKEN' || '' }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign pushed image digest
+        env:
+          COSIGN_YES: "true"
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Expected pushed image digest, got: $DIGEST" >&2
+            exit 1
+          fi
+          IMAGE_REF="$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')@${DIGEST}"
+          cosign sign --yes "$IMAGE_REF"

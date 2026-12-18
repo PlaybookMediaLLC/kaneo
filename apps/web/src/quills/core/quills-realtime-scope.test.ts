@@ -28,6 +28,35 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it("refreshes portal board visibility in this workspace when segment membership changes", () => {
+    const changed = new Set(["segment"]);
+    const key = ["quills", "ws", "me", "feedback", "listPortalBoards"];
+    expect(matchesQuillsEntityChange(key, "ws", "me", changed)).toBe(true);
+    expect(matchesQuillsEntityChange(key, "other", "me", changed)).toBe(false);
+    expect(matchesQuillsEntityChange(key, "ws", "other", changed)).toBe(false);
+  });
+
+  it("refreshes workflow results only in the affected conversation scope", () => {
+    const changed = new Set(["conversation"]);
+    const matches = (operation: string, ws = "ws", user = "me") =>
+      matchesQuillsEntityChange(
+        ["quills", ws, user, "team", operation, null],
+        "ws",
+        "me",
+        changed,
+      );
+    for (const operation of [
+      "previewWorkflow",
+      "listWorkflowRuns",
+      "getWorkflowEffectiveness",
+    ]) {
+      expect(matches(operation)).toBe(true);
+      expect(matches(operation, "other")).toBe(false);
+      expect(matches(operation, "ws", "other")).toBe(false);
+    }
+    expect(matches("getWorkflow")).toBe(false);
+  });
+
   it("matches link-affecting entity types for quills-links invalidation", () => {
     expect(affectsQuillsLinks(new Set(["post"]))).toBe(true);
     expect(affectsQuillsLinks(new Set(["board"]))).toBe(true);
@@ -130,6 +159,15 @@ describe("quills realtime invalidation scoping", () => {
     ).toBe(false);
   });
 
+  it.each(["getCsatReport", "listCsatResponses"])(
+    "refreshes %s for new ratings in the same workspace only",
+    (operation) => {
+      const key = ["quills", "ws1", "u1", "team", operation, null];
+      const entities = new Set(["conversation"]);
+      expect(matchesQuillsEntityChange(key, "ws1", "u1", entities)).toBe(true);
+      expect(matchesQuillsEntityChange(key, "ws2", "u1", entities)).toBe(false);
+    },
+  );
   it("scopes conversation events without invalidating unrelated feedback or settings queries", () => {
     const entities = new Set<string | null>(["conversation_message"]);
     expect(
@@ -173,4 +211,37 @@ describe("quills realtime invalidation scoping", () => {
       ),
     ).toBe(false);
   });
+});
+
+it("evicts all overview pages and counts only in the revoked viewer scope", () => {
+  expect(
+    matchesShareRevocationEviction(
+      ["quills", "workspace", "user", "team", "getConversationRouting"],
+      "workspace",
+      "user",
+    ),
+  ).toBe(false);
+  for (const name of ["fetchAdminOverview", "getTeamCounts"]) {
+    const key = [
+      "quills",
+      "workspace",
+      "user",
+      "team",
+      name,
+      { query: { announceOffset: "8" } },
+    ];
+    expect(matchesShareRevocationEviction(key, "workspace", "user")).toBe(true);
+    expect(matchesShareRevocationEviction(key, "workspace", "other")).toBe(
+      false,
+    );
+    expect(matchesShareRevocationEviction(key, "foreign", "user")).toBe(false);
+    expect(
+      matchesQuillsEntityChange(
+        key,
+        "workspace",
+        "user",
+        new Set(["conversation_message"]),
+      ),
+    ).toBe(true);
+  }
 });

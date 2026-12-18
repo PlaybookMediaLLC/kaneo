@@ -12,3 +12,7 @@ export function portalHref(
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;
 }
+
+export function portalProduct(search: Record<string, unknown>) {
+  return typeof search.product === "string" ? search.product : undefined;
+}

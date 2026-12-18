@@ -70,6 +70,8 @@ export const changeSchema = z.object({
     "csat.low",
     "webhook.failing",
     "webhook.replay_requested",
+    "support_product.created",
+    "support_product.updated",
     "brand.created",
     "brand.updated",
     "brand.deleted",
@@ -272,6 +274,7 @@ export const changeSchema = z.object({
     "macro.updated",
     "macro.deleted",
     "macro.applied",
+    "reply_follow_ups.updated",
     "sla_policy.created",
     "sla_policy.updated",
     "sla_policy.archived",
@@ -371,6 +374,8 @@ export const changeSchema = z.object({
     "assistant_document.created",
     "assistant_document.deleted",
     "assistant_connector.deleted",
+    "assistant.turn_failed",
+    "assistant.turn_requested",
     "assistant_run.requested",
     "assistant_run.completed",
     "assistant_action.proposed",
@@ -405,6 +410,7 @@ export const changeSchema = z.object({
     "integration.status_sync_disabled",
     "integration.status_mappings_updated",
     "conversation.email_received",
+    "conversation.auto_ack_sent",
     // RFC 0001 (#131), by lane: C1, G1, G2, X1, B1, M1. Lane G1 also uses "user.identified" (above).
     "assistant_connector.created",
     "assistant_connector.updated",
@@ -513,6 +519,23 @@ export const changeSchema = z.object({
     "conversation.message_reprocessed",
     "conversation.starred",
     "conversation.moved",
+    // Track C: QA monitors, AI releases, Operator, Voice & Channels.
+    "qa_scorecard.created",
+    "qa_scorecard.updated",
+    "qa_scorecard.deleted",
+    "qa_evaluation.created",
+    "qa_evaluation.updated",
+    "assistant_release.created",
+    "assistant_release.promoted",
+    "assistant_release.rolled_back",
+    "operator_thread.created",
+    "operator_proposal.created",
+    "operator_proposal.applied",
+    "operator_proposal.rejected",
+    "voice_call.started",
+    "voice_call.updated",
+    "voice_call.ended",
+    "channel_account.updated",
   ]),
   entityType: z.enum([
     "board",
@@ -581,6 +604,7 @@ export const changeSchema = z.object({
     // RFC 0003.
     "feedback_signal",
     "survey",
+    "support_product",
     "brand",
     "email_template",
     "notification",
@@ -604,6 +628,13 @@ export const changeSchema = z.object({
     "email_mailbox",
     "conversation_share",
     "conversation_draft",
+    // Track C: QA monitors, AI releases, Operator & Voice.
+    "qa_scorecard",
+    "qa_evaluation",
+    "assistant_release",
+    "operator_thread",
+    "operator_proposal",
+    "voice_call",
   ]),
   entityId: z.string().min(1).max(200),
   payload: z.record(z.string(), z.string().max(500)).default({}),
@@ -723,6 +754,7 @@ export async function recordQuillsChanges(
   db: Database,
   actor: ChangeActor | null,
   inputs: readonly z.input<typeof changeSchema>[],
+  requestContext?: ChangeRequestContext,
 ): Promise<string[]> {
   if (!inputs.length) return [];
   const actorType = actor
@@ -741,17 +773,16 @@ export async function recordQuillsChanges(
     };
   });
   await db.insert(auditLog).values(
-    parsed.map(({ receipt, receiptId, change }) => ({
-      ...(receiptId && { id: receiptId as AuditLogId }),
-      ...(receipt && { occurredAt: sql`clock_timestamp()` }),
-      actorPrincipalId: actor?.principalId ?? null,
-      actorType,
-      eventType: change.type,
-      targetType: change.entityType,
-      targetId: change.entityId,
-      metadata: receipt ? { ...change.payload, receipt } : change.payload,
-      channel: actor ? "api" : "system",
-    })),
+    parsed.map(({ receipt, receiptId, change }) =>
+      buildAuditRow({
+        actor,
+        actorType,
+        change,
+        receipt,
+        receiptId,
+        requestContext,
+      }),
+    ),
   );
   await db.insert(events).values(
     parsed.map(({ eventId, context, change }) => ({
@@ -759,7 +790,7 @@ export async function recordQuillsChanges(
       ...change,
       actorType,
       actorId: actor?.principalId ?? null,
-      context: { deliver: true, ...context },
+      context: { ...buildEventContext(requestContext), ...context },
     })),
   );
   await db

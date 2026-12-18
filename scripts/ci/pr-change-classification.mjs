@@ -5,8 +5,49 @@ import { areRuntimeNeutralFiles } from "./runtime-neutral-changes.mjs";
 
 const expensive = ["integration", "storage", "docker-build", "split-images"];
 
+const wwwPrefixRe =
+  /^(apps\/www|apps\/docs|packages\/branding|branding|scripts\/branding|i18n)\//;
+
+const wwwExactPaths = new Set([
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "tsconfig.json",
+  "tsconfig.base.json",
+  "scripts/ci/www-verify.mjs",
+  "scripts/ci/pr-change-classification.mjs",
+  ".github/workflows/ci.yml",
+  ".github/workflows/deploy-www.yml",
+]);
+
+function isWwwRelevantPath(path) {
+  if (typeof path !== "string" || !path) return true;
+  return wwwPrefixRe.test(path) || wwwExactPaths.has(path);
+}
+
+export function affectsWww(files) {
+  if (!Array.isArray(files) || files.length === 0) return true;
+  for (const file of files) {
+    if (typeof file === "string") {
+      if (isWwwRelevantPath(file)) return true;
+      continue;
+    }
+    if (!file || typeof file !== "object" || typeof file.filename !== "string")
+      return true;
+    if (file.status === "renamed" && typeof file.previous_filename !== "string")
+      return true;
+    if (
+      isWwwRelevantPath(file.filename) ||
+      (file.previous_filename !== undefined &&
+        isWwwRelevantPath(file.previous_filename))
+    )
+      return true;
+  }
+  return false;
+}
+
 export function classifyChanges({ eventName, files, complete, error = false }) {
-  const full = { skipExpensive: false };
+  const full = { skipExpensive: false, runWww: true };
   if (
     eventName !== "pull_request" ||
     error ||
@@ -15,16 +56,20 @@ export function classifyChanges({ eventName, files, complete, error = false }) {
     files.length === 0
   )
     return full;
-  return areRuntimeNeutralFiles(files) ? { skipExpensive: true } : full;
+  return {
+    skipExpensive: areRuntimeNeutralFiles(files),
+    runWww: affectsWww(files),
+  };
 }
 
-export function assessGate({ eventName, skipExpensive, jobs }) {
+export function assessGate({ eventName, skipExpensive, runWww = true, jobs }) {
   if (!jobs || typeof jobs !== "object") return "failure";
   const allowedSkipped = new Set(
     skipExpensive && eventName === "pull_request"
       ? [...expensive, "smoke"]
       : [],
   );
+  if (eventName === "pull_request" && !runWww) allowedSkipped.add("www");
   if (
     ["push", "workflow_dispatch", "workflow_call", "schedule"].includes(
       eventName,
@@ -50,6 +95,7 @@ export function assessGate({ eventName, skipExpensive, jobs }) {
     "golden-path-verification",
     "unit",
     "build",
+    "www",
     "integration",
     "docker-build",
     "workflows",
@@ -119,6 +165,7 @@ async function main() {
     const result = assessGate({
       eventName: process.env.GITHUB_EVENT_NAME,
       skipExpensive: process.env.CI_SKIP_EXPENSIVE === "true",
+      runWww: process.env.CI_RUN_WWW !== "false",
       jobs,
     });
     console.log(`CI result gate: ${result}`);
@@ -151,9 +198,10 @@ async function main() {
     error,
   });
   console.log(`skip_expensive=${result.skipExpensive}`);
+  console.log(`run_www=${result.runWww}`);
   await appendFile(
     process.env.GITHUB_OUTPUT,
-    `skip_expensive=${result.skipExpensive}\n`,
+    `skip_expensive=${result.skipExpensive}\nrun_www=${result.runWww}\n`,
   );
 }
 

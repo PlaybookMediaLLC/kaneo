@@ -7,12 +7,18 @@ export const meta = {
   mailLinked: false,
   token: "none",
   operations: [
+    "fetchQuillsAssistantInboxCounts",
     "listQuillsConversationViews",
     "listQuillsConversations",
     "listQuillsPrincipals",
+    "getQuillsWorkspaceContext",
     "listQuillsUsers",
     "startQuillsAgentConversation",
     "createQuillsConversationView",
+    "updateQuillsConversationView",
+    "deleteQuillsConversationView",
+    "pinQuillsConversationView",
+    "unpinQuillsConversationView",
   ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

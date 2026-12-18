@@ -6,7 +6,11 @@ export const meta = {
   audience: "signed-in",
   mailLinked: false,
   token: "none",
-  operations: ["listQuillsMyConversations", "startQuillsMyConversation"],
+  operations: [
+    "getQuillsPortalProduct",
+    "listQuillsMyConversations",
+    "startQuillsMyConversation",
+  ],
   states: [
     "loading",
     "empty",

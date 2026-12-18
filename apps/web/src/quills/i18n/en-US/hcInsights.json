@@ -1,0 +1,18 @@
+{
+	"days": "{{count}} days",
+	"period": "Reporting period",
+	"unanswered": "Only searches with no results",
+	"least": "Least viewed first",
+	"reasons": "Reasons for negative ratings",
+	"noReasons": "No written feedback in this period.",
+	"see": "See reasons",
+	"create": "Create article",
+	"download": "Export visible rows as CSV",
+	"noTerms": "Search terms will appear after visitors search the Help Center.",
+	"noArticles": "Article performance will appear after you create an article.",
+	"noVotes": "No votes",
+	"percent": "{{percent}}% helpful",
+	"history": "Views include tracked portal visits since collection began. Older activity may be unavailable.",
+	"window": "Available history covers {{count}} days.",
+	"metric": "{{helpful}} helpful · {{negative}} not helpful"
+}

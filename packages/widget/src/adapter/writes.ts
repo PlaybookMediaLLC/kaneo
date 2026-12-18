@@ -228,6 +228,18 @@ export const writes = (api: Api) => ({
       { postId },
       signal,
     ),
+  answerFeedback: (
+    conversationId: string,
+    messageId: string,
+    vote: import("../ui/types.js").AnswerVote,
+    signal?: AbortSignal,
+  ) =>
+    api.request<{ status: string }>(
+      "POST",
+      `/widget/conversations/${id(conversationId)}/resolution-feedback`,
+      { messageId, ...vote },
+      signal,
+    ),
   /** Immediately hand off the conversation to a human teammate (zero LLM call, #299). */
   handoffConversation: (conversationId: string, signal?: AbortSignal) =>
     api.request<{ handedOff: true; message: ApiMessage }>(

@@ -1,3 +1,4 @@
+import { portalReturnPath } from "../core/portal-return-path";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -71,6 +72,20 @@ export function PortalOtpSignIn() {
                 otp: code,
               });
               if (response.error) return { kind: "failed" };
+              if (
+                response.data &&
+                "twoFactorRedirect" in response.data &&
+                response.data.twoFactorRedirect
+              ) {
+                window.location.assign(
+                  "/auth/sign-in?" +
+                    new URLSearchParams({
+                      challenge: "totp",
+                      redirect: portalReturnPath(window.location.href),
+                    }),
+                );
+                return;
+              }
               window.location.reload();
             } catch {
               return { kind: "failed" };

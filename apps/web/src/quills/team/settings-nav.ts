@@ -1,8 +1,12 @@
 import {
   AppWindow,
+  BookOpenCheck,
   CircleUserRound,
+  Clock,
   CreditCard,
   DatabaseBackup,
+  FlaskConical,
+  GitBranch,
   Globe,
   Headset,
   KeyRound,
@@ -14,12 +18,19 @@ import {
   MessageSquare,
   MessagesSquare,
   Palette,
+  Plug,
   Puzzle,
+  Radio,
+  Rocket,
   Shield,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Tag,
+  Ticket,
   Users,
+  Wallet,
+  Zap,
 } from "lucide-react";
 import type { ListSettingsResponse } from "../api/team/list-settings";
 import type { TeamNavSection } from "./nav";
@@ -93,6 +104,13 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
         "supportInbox",
       ],
       [
+        "ticket-types",
+        "ticketForms.title",
+        "/conversations/ticket-types",
+        Ticket,
+        "supportInbox",
+      ],
+      [
         "operators",
         "settings.nav.operators",
         "/conversations/operators",
@@ -115,6 +133,77 @@ const sections: readonly [id: string, labelKey: string, rows: Row[]][] = [
       ],
       ["widget", "settings.nav.widget", "/conversations/widget", AppWindow],
       ["ai", "settings.nav.ai", "/conversations/ai", Sparkles, "ai"],
+      [
+        "knowledge",
+        "ai-knowledge.title",
+        "/conversations/ai/knowledge",
+        BookOpenCheck,
+        "ai",
+      ],
+      [
+        "skills",
+        "settings.nav.skills",
+        "/conversations/skills",
+        BookOpenCheck,
+        "ai",
+      ],
+      [
+        "guardrails",
+        "settings.nav.guardrails",
+        "/conversations/guardrails",
+        ShieldAlert,
+        "ai",
+      ],
+      [
+        "evals",
+        "settings.nav.evals",
+        "/conversations/evals",
+        FlaskConical,
+        "ai",
+      ],
+      [
+        "releases",
+        "settings.nav.releases",
+        "/conversations/releases",
+        Rocket,
+        "ai",
+      ],
+      [
+        "channels",
+        "settings.nav.channels",
+        "/conversations/channels",
+        Radio,
+        "supportInbox",
+      ],
+      [
+        "connectors",
+        "settings.nav.connectors",
+        "/conversations/connectors",
+        Plug,
+        "ai",
+      ],
+      ["budget", "settings.nav.budget", "/conversations/budget", Wallet, "ai"],
+      [
+        "macros",
+        "settings.nav.macros",
+        "/conversations/macros",
+        Zap,
+        "supportInbox",
+      ],
+      [
+        "slas",
+        "settings.nav.slas",
+        "/conversations/slas",
+        Clock,
+        "supportInbox",
+      ],
+      [
+        "workflows",
+        "settings.nav.workflows",
+        "/automation",
+        GitBranch,
+        "supportInbox",
+      ],
       [
         "moderation",
         "settings.nav.moderation",
@@ -142,12 +231,18 @@ export function settingsSections(
   workspaceId: string,
   modules?: Partial<Record<SettingsModule, boolean>>,
   billingEnabled?: boolean,
+  canManageSettings = true,
 ): readonly TeamNavSection[] {
   return sections.map(([id, labelKey, rows]) => ({
     id,
     labelKey,
     // Each section keeps at least one item that is always shown.
     items: rows
+      .filter(
+        ([item]) =>
+          !["workflows", "knowledge", "ticket-types"].includes(item) ||
+          canManageSettings,
+      )
       .filter(
         ([, , , , gate]) =>
           !gate ||

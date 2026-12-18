@@ -389,7 +389,7 @@ export const productPages: ProductPage[] = [
       {
         question: "Which channels land in the inbox?",
         answer:
-          "The messenger widget, email, the customer portal and GitHub issues. Anything else can come in through the API.",
+          "The messenger widget (web + 4 native mobile SDKs), email, the customer portal, Voice AI (Twilio, SIP, WebRTC), WhatsApp, Instagram DM, Facebook Messenger, Discord, Twilio SMS, Slack, and GitHub issues. Custom sources can also integrate through the REST API.",
       },
       {
         question: "Do customers see private notes?",
@@ -397,9 +397,9 @@ export const productPages: ProductPage[] = [
           "No. Private notes are only visible to teammates, and the app warns you if a reply looks like it was meant as a note.",
       },
       {
-        question: "Are macros and SLA policies available?",
+        question: "Are macros, SLA policies, and workflows available?",
         answer:
-          "Yes, through the REST API. They don't have screens in the app yet.",
+          "Yes — macros, SLA policies, and visual DAG automation workflows are available in both the Teammate Admin UI and the REST API.",
       },
       {
         question: "How are new conversations assigned?",
@@ -642,12 +642,12 @@ export const productPages: ProductPage[] = [
       {
         icon: "message",
         title: "Copilot",
-        body: "Ask about a conversation or ticket and approve what it proposes, through the API.",
+        body: "Ask about a conversation or ticket and approve what it proposes in the Admin UI or REST API.",
       },
       {
         icon: "shield",
         title: "Guardrails and budgets",
-        body: "Guardrails, protected terms and spending caps, set through the API.",
+        body: "Guardrails, protected terms, BYOK keys, and spending caps, managed in the Admin UI or REST API.",
       },
     ],
     steps: [
@@ -688,7 +688,7 @@ export const productPages: ProductPage[] = [
       {
         question: "Which AI model does it use?",
         answer:
-          "Every plan includes AI replies. You can also add your own OpenAI or Anthropic key through the API; replies on your key are unlimited, and keys never leave the server.",
+          "Every plan includes AI replies. You can also connect your own OpenAI, Anthropic, or OpenRouter key in the Admin UI or through the REST API; replies on your key are unlimited, and keys never leave the server.",
       },
       {
         question: "What happens when it can't answer?",
@@ -697,7 +697,8 @@ export const productPages: ProductPage[] = [
       },
       {
         question: "Can I cap AI spending?",
-        answer: "Yes, with budgets set through the REST API.",
+        answer:
+          "Yes, with daily and monthly budgets configured in the Teammate Admin UI or through the REST API.",
       },
       {
         question: "What does it answer from?",
@@ -723,7 +724,7 @@ export const productPages: ProductPage[] = [
     description:
       "A public knowledge base on your own domain, in every language you publish.",
     metaDescription:
-      "Public help center with collections, a page per locale, redirects, custom domain and article suggestions, managed through the REST API.",
+      "Public help center with collections, a page per locale, redirects, custom domain and article suggestions, authored in the Admin UI and REST API.",
     visual: "help",
     rows: [
       {
@@ -743,7 +744,7 @@ export const productPages: ProductPage[] = [
       },
     ],
     story: [
-      "Articles are written and published through the REST API and filed into **collections**, which nest up to three levels deep. A published article appears in its collection and in search, and the home page lists a few popular ones. Each language you add in Settings › Languages gets its own homepage title, description and search placeholder, and customers switch language to read the translations you saved.",
+      "Articles are written and published in the workspace Help Center editor — or synced programmatically via the REST API and CLI — and filed into **collections**, which nest up to three levels deep. A published article appears in its collection and in search, and the home page lists a few popular ones. Each language you add in Settings › Languages gets its own homepage title, description and search placeholder, and customers switch language to read the translations you saved.",
       "The help center can run on an address like help.example.com. You add the domain and its **TXT record**, and the domain goes live when the check passes. Pages carry your brand name, logo, primary color and the light, dark or dynamic theme you pick, and a sitemap is on by default so search engines find each article. A custom domain is included from Growth.",
       "Articles also reach customers before they write to you. Matching articles show under the form while someone writes a post on your portal, and the widget lets them search and read articles without leaving your product, with answers that cite the articles they came from. When help center articles are turned on as a **knowledge source**, the assistant uses them in widget conversations and leaves out articles limited to a segment. Every article ends by asking whether it answered the question, and a “No” lets the customer say what was missing.",
     ],
@@ -922,8 +923,8 @@ export const productPages: ProductPage[] = [
       },
       {
         icon: "code",
-        title: "Managed through the API",
-        body: "Articles, translations, redirects, freshness and search insights.",
+        title: "Admin UI, CLI & REST API",
+        body: "Author articles visually in the app or automate articles, translations, redirects, freshness and search insights via API.",
       },
     ],
     steps: [
@@ -933,7 +934,7 @@ export const productPages: ProductPage[] = [
       },
       {
         title: "Publish your articles",
-        body: "Create collections and articles through the REST API, then publish them.",
+        body: "Create collections and publish articles in the Help Center editor, CLI, or REST API.",
       },
       {
         title: "Put it on your domain",
@@ -942,6 +943,7 @@ export const productPages: ProductPage[] = [
     ],
     capabilities: [
       "Public help center",
+      "Help center article editor",
       "Collections",
       "Pages per locale",
       "Search",
@@ -951,7 +953,7 @@ export const productPages: ProductPage[] = [
       "AI knowledge source",
     ],
     api: [
-      "Writing and editing articles",
+      "Writing and editing articles (UI + API)",
       "Redirect rules",
       "Translations",
       "Freshness tracking",
@@ -962,7 +964,7 @@ export const productPages: ProductPage[] = [
       {
         question: "How do I write articles?",
         answer:
-          "Through the REST API today. There is no article editor in the app yet.",
+          "Directly in the built-in Help Center editor inside the app, or programmatically via the REST API and CLI (`docs import`).",
       },
       {
         question: "Can I host it on my own domain?",
@@ -992,7 +994,7 @@ export const productPages: ProductPage[] = [
     description:
       "A public status page in the same workspace as your inbox and help center.",
     metaDescription:
-      "Public status page with current status, incident history, uptime and upcoming maintenance, managed through the REST API.",
+      "Public status page with current status, incident history, uptime and upcoming maintenance, managed in the Admin UI and REST API.",
     visual: "status",
     rows: [
       {
@@ -1009,7 +1011,7 @@ export const productPages: ProductPage[] = [
       },
     ],
     story: [
-      "The page is managed through the REST API. You create **components**, group them the way your product is built, and set each one to operational, degraded performance, partial outage, major outage or under maintenance. Nothing watches your services for you, so a status changes only when you or your own scripts set it, and each component's daily uptime is calculated from those statuses.",
+      "The page is managed in the Status Page Admin UI or automated through the REST API. You create **components**, group them the way your product is built, and set each one to operational, degraded performance, partial outage, major outage or under maintenance. Nothing watches your services for you, so a status changes only when your team or your monitoring scripts set it, and each component's daily uptime is calculated from those statuses.",
       "When something breaks, you post an **incident** with an impact of minor, major or critical and the components it affects. It gets its own page and appears under active incidents, and each update you post moves it from investigating to identified, monitoring and resolved. Subscribers get an email for every published incident and update unless you turn email off for that incident, and the resolved incident stays in the page's history.",
       "Planned work is posted as a **maintenance window** with a start and end time. It shows under upcoming maintenance before it begins and can start and complete on its own at those times. While it runs, the affected components show as under maintenance, and subscribers get an email when it starts. With the status page turned on as a knowledge source, the assistant reads your current status when it answers customers.",
     ],
@@ -1164,8 +1166,8 @@ export const productPages: ProductPage[] = [
     ],
     steps: [
       {
-        title: "Create an API key",
-        body: "Create a key in your account's developer settings. The status page is managed through the REST API.",
+        title: "Open Status Page settings",
+        body: "Manage components, incidents, and maintenance windows directly in the Status Page Admin UI, or connect your monitoring scripts with a REST API key.",
       },
       {
         title: "Add your components",
@@ -1178,21 +1180,23 @@ export const productPages: ProductPage[] = [
     ],
     capabilities: [
       "Public status page",
+      "Admin UI & REST API incident management",
       "Incident pages",
       "Incident history",
       "Uptime",
       "Upcoming maintenance",
     ],
     api: [
-      "Components and groups",
-      "Posting incidents",
+      "Components and groups (UI + API)",
+      "Posting incidents (UI + API)",
       "Update templates",
       "Subscribers",
     ],
     faq: [
       {
         question: "How do I post an incident?",
-        answer: "Through the REST API. The public page shows it straight away.",
+        answer:
+          "Directly from the Status Page Admin UI or programmatically through the REST API. The public page shows it straight away.",
       },
       {
         question: "Is it a separate product?",
@@ -1202,7 +1206,7 @@ export const productPages: ProductPage[] = [
       {
         question: "Does it monitor my services?",
         answer:
-          "No. You set component statuses and post incidents through the API, by hand or from your own scripts. Uptime is calculated from the statuses you set.",
+          "No. You set component statuses and post incidents in the Status Page Admin UI or through the REST API from your own monitoring scripts. Uptime is calculated from the statuses you set.",
       },
       {
         question: "Do subscribers get notified?",
@@ -2296,7 +2300,7 @@ export const productPages: ProductPage[] = [
 
 export const productPath = (slug: string) => `/product/${slug}`;
 
-// /features: Chatwoot's grouping. `api` items exist only as REST endpoints today.
+// /features: grouped capabilities. `api` lists programmatic / API-first surfaces beyond the core Admin UI.
 export const featureGroups: {
   id: string;
   title: string;
@@ -2308,8 +2312,12 @@ export const featureGroups: {
     id: "channels",
     title: "Channels",
     items: [
-      "Messenger widget",
+      "Messenger widget & 4 native mobile SDKs",
       "Email with your own domain",
+      "Voice AI (Twilio, SIP, WebRTC)",
+      "WhatsApp, Instagram DM & Facebook Messenger",
+      "Discord & Twilio SMS",
+      "Slack Q&A & Operator",
       "Customer portal",
       "GitHub issues",
     ],
@@ -2324,37 +2332,29 @@ export const featureGroups: {
       "Presence and reply warnings",
       "Private notes",
       "AI summaries",
+      "Macros (Admin UI & REST API)",
+      "SLA policies (Admin UI & REST API)",
       "Ticket list",
       "Topics",
     ],
-    api: [
-      "Macros",
-      "Bulk actions",
-      "Merge conversations",
-      "SLA policies",
-      "Scheduled send",
-    ],
+    api: ["Bulk actions", "Merge conversations", "Scheduled send"],
     href: productPath("inbox"),
   },
   {
     id: "ai",
     title: "AI",
     items: [
-      "Answers in the widget",
+      "Answers across widget, email, voice & social",
       "Handoff with a note",
       "Knowledge sources",
       "Knowledge gaps to review",
       "Feedback spotted in conversations",
+      "Guardrails & decline policies",
+      "Action approvals & Remote MCP",
+      "Visual DAG automation workflows",
+      "BYOK keys (OpenAI, Anthropic, OpenRouter) & AI budgets",
     ],
-    api: [
-      "Copilot questions",
-      "Workspace AI provider keys",
-      "Guardrails",
-      "Action approvals",
-      "Budgets",
-      "Usage analytics",
-      "Automation workflows",
-    ],
+    api: ["Copilot API", "Usage analytics", "Eval & staged release API"],
     href: productPath("ai"),
   },
   {
@@ -2392,13 +2392,12 @@ export const featureGroups: {
     id: "self-service",
     title: "Self-service",
     items: [
-      "Help center",
+      "Help center & article authoring",
       "Pages per locale",
       "Custom domain",
-      "Status page",
+      "Status page & incident management",
       "Customer portal",
     ],
-    api: ["Article editing", "Incident posting"],
     href: productPath("help-center"),
   },
   {

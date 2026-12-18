@@ -36,6 +36,15 @@ function renderPalette(
 }
 
 describe("CommandPalette", () => {
+  it("explains an empty picker before a search", async () => {
+    const { view } = renderPalette([], "", {
+      emptyLabel: "No live rules",
+      description: "Conditions still apply.",
+    });
+    expect(await view.findByText("No live rules")).toBeVisible();
+    expect(view.getByText("Conditions still apply.")).toBeVisible();
+  });
+
   it("shows the chip, the field and the results in a named dialog", async () => {
     const { view, onQueryChange } = renderPalette();
     const dialog = await view.findByRole("dialog", { name: "Merge into" });

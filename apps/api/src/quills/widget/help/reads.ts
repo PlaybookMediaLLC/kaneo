@@ -1,3 +1,4 @@
+import { productRoute, productSelector } from "../../products/model";
 import { and, eq } from "drizzle-orm";
 import { isValidTypeId, type KbArticleId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -38,7 +39,7 @@ const localeField = z.string().openapi({
 
 const categories = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/categories",
   operationId: "listQuillsWidgetHelpCategories",
@@ -68,7 +69,7 @@ const categories = defineQuillsRoute({
 
 const articles = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/articles",
   operationId: "listQuillsWidgetHelpArticles",
@@ -77,6 +78,7 @@ const articles = defineQuillsRoute({
     "Lists all public articles, or the direct articles of one category, in page order; paginate with offset and nextOffset. Items leave out the body. Works without a widget session; send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>` to also see content gated to an identified visitor's segments. Needs the help center module and the widget on, and a private portal must admit the caller.",
   action: "read",
   query: z.object({
+    product: productSelector,
     locale: uiLocale,
     categoryId: flexibleToTypeIdSchema("kb_category").optional().openapi({
       description:
@@ -108,6 +110,9 @@ const articles = defineQuillsRoute({
     const viewer = await openHelpCenter(db, caller, "widget", query.locale, {
       fallback: true,
     });
+    const product = query.product
+      ? await productRoute(db, query.product)
+      : null;
     if (query.categoryId) {
       const [found] = await db
         .select({ id: helpCenterCategories.id })
@@ -121,9 +126,14 @@ const articles = defineQuillsRoute({
       if (!found) throw notFound("Category");
     }
     const rows = await visibleArticles(db, viewer, {
-      where: query.categoryId
-        ? eq(helpCenterArticles.categoryId, query.categoryId)
-        : undefined,
+      where: and(
+        product?.helpCategoryId
+          ? eq(helpCenterArticles.categoryId, product.helpCategoryId)
+          : undefined,
+        query.categoryId
+          ? eq(helpCenterArticles.categoryId, query.categoryId)
+          : undefined,
+      ),
       limit: query.limit + 1,
       offset: query.offset,
     });
@@ -137,7 +147,7 @@ const articles = defineQuillsRoute({
 
 const article = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   method: "get",
   path: "/widget/help/articles/{ref}",
   operationId: "getQuillsWidgetHelpArticle",
@@ -156,7 +166,7 @@ const article = defineQuillsRoute({
         example: "article_01m8rxfrbhfzr9r837k90wcggm",
       }),
   }),
-  query: z.object({ locale: uiLocale }),
+  query: z.object({ product: productSelector, locale: uiLocale }),
   response: publicArticle.extend({
     locale: localeField,
     helpful: z.boolean().nullable().openapi({
@@ -171,6 +181,9 @@ const article = defineQuillsRoute({
     const viewer = await openHelpCenter(db, caller, "widget", query.locale, {
       fallback: true,
     });
+    const product = query.product
+      ? await productRoute(db, query.product)
+      : null;
     const where = isValidTypeId(params.ref, "article")
       ? eq(helpCenterArticles.id, params.ref as KbArticleId)
       : eq(helpCenterArticles.slug, params.ref);
@@ -178,7 +191,16 @@ const article = defineQuillsRoute({
       visibleArticles(
         db,
         { ...viewer, locale },
-        { where, limit: 1, content: true },
+        {
+          where: and(
+            where,
+            product?.helpCategoryId
+              ? eq(helpCenterArticles.categoryId, product.helpCategoryId)
+              : undefined,
+          ),
+          limit: 1,
+          content: true,
+        },
       );
     let locale = viewer.locale;
     let [found] = await load(locale);

@@ -35,6 +35,7 @@ import { Route as LayoutAuthenticatedProfileSetupRouteImport } from './routes/_l
 import { Route as InvitationAcceptInviteIdRouteImport } from './routes/invitation/accept.$inviteId'
 import { Route as PortalWorkspaceIdIndexRouteImport } from './routes/portal/$workspaceId/index'
 import { Route as PortalWorkspaceIdCsatRouteImport } from './routes/portal/$workspaceId/csat'
+import { Route as PortalWorkspaceIdHelpRouteImport } from './routes/portal/$workspaceId/help'
 import { Route as PortalWorkspaceIdMyFeedbackRouteImport } from './routes/portal/$workspaceId/my-feedback'
 import { Route as PortalWorkspaceIdPreferencesRouteImport } from './routes/portal/$workspaceId/preferences'
 import { Route as PortalWorkspaceIdProfileRouteImport } from './routes/portal/$workspaceId/profile'
@@ -99,15 +100,20 @@ import { Route as LayoutAuthenticatedFeedbackWorkspaceIdAutopilotIndexRouteImpor
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/boards/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/changelog/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/duplicates/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/help-center/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/insights/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/knowledge/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/members/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/my-tickets/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/operator/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/pending-actions/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/posts/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/qa-monitors/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/releases/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/roadmap/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/share/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/status-page/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/surveys/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/tickets/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/triage/index'
@@ -127,10 +133,12 @@ import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsMineIndexRo
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/open/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/queue/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/members/$principalId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/posts/$postId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/account/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/api/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/automation/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/billing/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/boards/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/branding/index'
@@ -151,14 +159,27 @@ import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProject
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/automation/$workflowId/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/budget/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/channels/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/connectors/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/email/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/evals/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/general/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/guardrails/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/macros/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/moderation/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/operators/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/releases/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/skills/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/slas/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ticket-types/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/topics/index'
 import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/index'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/index'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
+import { Route as LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport } from './routes/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/index'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin.$pluginId.$viewId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -292,6 +313,11 @@ const PortalWorkspaceIdIndexRoute = PortalWorkspaceIdIndexRouteImport.update({
 const PortalWorkspaceIdCsatRoute = PortalWorkspaceIdCsatRouteImport.update({
   id: '/csat',
   path: '/csat',
+  getParentRoute: () => PortalWorkspaceIdRoute,
+} as any)
+const PortalWorkspaceIdHelpRoute = PortalWorkspaceIdHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => PortalWorkspaceIdRoute,
 } as any)
 const PortalWorkspaceIdMyFeedbackRoute =
@@ -678,6 +704,12 @@ const LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute =
     path: '/duplicates/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRouteImport.update({
+    id: '/help-center/',
+    path: '/help-center/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRouteImport.update({
     id: '/insights/',
@@ -702,10 +734,28 @@ const LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute =
     path: '/my-tickets/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRouteImport.update({
+    id: '/operator/',
+    path: '/operator/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRouteImport.update({
+    id: '/pending-actions/',
+    path: '/pending-actions/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport.update({
     id: '/posts/',
     path: '/posts/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRouteImport.update({
+    id: '/qa-monitors/',
+    path: '/qa-monitors/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute =
@@ -730,6 +780,12 @@ const LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRouteImport.update({
     id: '/share/',
     path: '/share/',
+    getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+  } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRouteImport.update({
+    id: '/status-page/',
+    path: '/status-page/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
 const LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute =
@@ -875,6 +931,14 @@ const LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute =
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport.update(
+    {
+      id: '/help-center/$articleId/',
+      path: '/help-center/$articleId/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRouteImport.update(
     {
@@ -901,6 +965,14 @@ const LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute =
     path: '/settings/api/',
     getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
   } as any)
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRouteImport.update(
+    {
+      id: '/settings/automation/',
+      path: '/settings/automation/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRouteImport.update({
     id: '/settings/billing/',
@@ -1049,11 +1121,43 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRouteImport.update(
+    {
+      id: '/settings/automation/$workflowId/',
+      path: '/settings/automation/$workflowId/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRouteImport.update(
     {
       id: '/settings/conversations/ai/',
       path: '/settings/conversations/ai/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRouteImport.update(
+    {
+      id: '/settings/conversations/budget/',
+      path: '/settings/conversations/budget/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/channels/',
+      path: '/settings/conversations/channels/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/connectors/',
+      path: '/settings/conversations/connectors/',
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
@@ -1065,11 +1169,35 @@ const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/evals/',
+      path: '/settings/conversations/evals/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRouteImport.update(
     {
       id: '/settings/conversations/general/',
       path: '/settings/conversations/general/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/guardrails/',
+      path: '/settings/conversations/guardrails/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRouteImport.update(
+    {
+      id: '/settings/conversations/macros/',
+      path: '/settings/conversations/macros/',
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
@@ -1089,6 +1217,38 @@ const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexR
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRouteImport.update(
+    {
+      id: '/settings/conversations/releases/',
+      path: '/settings/conversations/releases/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/skills/',
+      path: '/settings/conversations/skills/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRouteImport.update(
+    {
+      id: '/settings/conversations/slas/',
+      path: '/settings/conversations/slas/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRouteImport.update(
+    {
+      id: '/settings/conversations/ticket-types/',
+      path: '/settings/conversations/ticket-types/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute =
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRouteImport.update(
     {
@@ -1105,6 +1265,14 @@ const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRout
       getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRouteImport.update(
+    {
+      id: '/settings/conversations/workflows/',
+      path: '/settings/conversations/workflows/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
+    } as any,
+  )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport.update(
     {
@@ -1112,6 +1280,14 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskId
       path: '/project/$projectId/task/$taskId',
       getParentRoute: () =>
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute =
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport.update(
+    {
+      id: '/settings/conversations/ai/knowledge/',
+      path: '/settings/conversations/ai/knowledge/',
+      getParentRoute: () => LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute,
     } as any,
   )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute =
@@ -1148,6 +1324,7 @@ export interface FileRoutesByFullPath {
   '/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1215,15 +1392,20 @@ export interface FileRoutesByFullPath {
   '/feedback/$workspaceId/boards/': typeof LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRoute
   '/feedback/$workspaceId/changelog/': typeof LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute
   '/feedback/$workspaceId/duplicates/': typeof LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute
+  '/feedback/$workspaceId/help-center/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute
   '/feedback/$workspaceId/insights/': typeof LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute
   '/feedback/$workspaceId/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute
   '/feedback/$workspaceId/members/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/feedback/$workspaceId/my-tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
+  '/feedback/$workspaceId/operator/': typeof LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute
+  '/feedback/$workspaceId/pending-actions/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute
   '/feedback/$workspaceId/posts/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/feedback/$workspaceId/qa-monitors/': typeof LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute
   '/feedback/$workspaceId/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/feedback/$workspaceId/roadmap/': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/feedback/$workspaceId/settings/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/feedback/$workspaceId/share/': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
+  '/feedback/$workspaceId/status-page/': typeof LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute
   '/feedback/$workspaceId/surveys/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute
   '/feedback/$workspaceId/tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute
   '/feedback/$workspaceId/triage/': typeof LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRoute
@@ -1241,10 +1423,12 @@ export interface FileRoutesByFullPath {
   '/feedback/$workspaceId/conversations/open/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/feedback/$workspaceId/conversations/queue/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/feedback/$workspaceId/conversations/unassigned/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/feedback/$workspaceId/help-center/$articleId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/feedback/$workspaceId/members/$principalId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/feedback/$workspaceId/posts/$postId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/feedback/$workspaceId/settings/account/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
   '/feedback/$workspaceId/settings/api/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute
+  '/feedback/$workspaceId/settings/automation/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute
   '/feedback/$workspaceId/settings/billing/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute
   '/feedback/$workspaceId/settings/boards/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute
   '/feedback/$workspaceId/settings/branding/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRoute
@@ -1265,14 +1449,27 @@ export interface FileRoutesByFullPath {
   '/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
+  '/feedback/$workspaceId/settings/automation/$workflowId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute
   '/feedback/$workspaceId/settings/conversations/ai/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute
+  '/feedback/$workspaceId/settings/conversations/budget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute
+  '/feedback/$workspaceId/settings/conversations/channels/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/connectors/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute
   '/feedback/$workspaceId/settings/conversations/email/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute
+  '/feedback/$workspaceId/settings/conversations/evals/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute
   '/feedback/$workspaceId/settings/conversations/general/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute
+  '/feedback/$workspaceId/settings/conversations/guardrails/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/macros/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute
   '/feedback/$workspaceId/settings/conversations/moderation/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute
   '/feedback/$workspaceId/settings/conversations/operators/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute
+  '/feedback/$workspaceId/settings/conversations/skills/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/slas/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute
+  '/feedback/$workspaceId/settings/conversations/ticket-types/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute
   '/feedback/$workspaceId/settings/conversations/topics/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute
   '/feedback/$workspaceId/settings/conversations/widget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
+  '/feedback/$workspaceId/settings/conversations/workflows/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/feedback/$workspaceId/settings/conversations/ai/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRoutesByTo {
@@ -1296,6 +1493,7 @@ export interface FileRoutesByTo {
   '/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1360,15 +1558,20 @@ export interface FileRoutesByTo {
   '/feedback/$workspaceId/boards': typeof LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRoute
   '/feedback/$workspaceId/changelog': typeof LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute
   '/feedback/$workspaceId/duplicates': typeof LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute
+  '/feedback/$workspaceId/help-center': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute
   '/feedback/$workspaceId/insights': typeof LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute
   '/feedback/$workspaceId/knowledge': typeof LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute
   '/feedback/$workspaceId/members': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/feedback/$workspaceId/my-tickets': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
+  '/feedback/$workspaceId/operator': typeof LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute
+  '/feedback/$workspaceId/pending-actions': typeof LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute
   '/feedback/$workspaceId/posts': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/feedback/$workspaceId/qa-monitors': typeof LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute
   '/feedback/$workspaceId/releases': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/feedback/$workspaceId/roadmap': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/feedback/$workspaceId/settings': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/feedback/$workspaceId/share': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
+  '/feedback/$workspaceId/status-page': typeof LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute
   '/feedback/$workspaceId/surveys': typeof LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute
   '/feedback/$workspaceId/tickets': typeof LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute
   '/feedback/$workspaceId/triage': typeof LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRoute
@@ -1386,10 +1589,12 @@ export interface FileRoutesByTo {
   '/feedback/$workspaceId/conversations/open': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/feedback/$workspaceId/conversations/queue': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/feedback/$workspaceId/conversations/unassigned': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/feedback/$workspaceId/help-center/$articleId': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/feedback/$workspaceId/members/$principalId': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/feedback/$workspaceId/posts/$postId': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/feedback/$workspaceId/settings/account': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
   '/feedback/$workspaceId/settings/api': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute
+  '/feedback/$workspaceId/settings/automation': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute
   '/feedback/$workspaceId/settings/billing': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute
   '/feedback/$workspaceId/settings/boards': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute
   '/feedback/$workspaceId/settings/branding': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRoute
@@ -1410,14 +1615,27 @@ export interface FileRoutesByTo {
   '/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
   '/dashboard/workspace/$workspaceId/project/$projectId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
+  '/feedback/$workspaceId/settings/automation/$workflowId': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute
   '/feedback/$workspaceId/settings/conversations/ai': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute
+  '/feedback/$workspaceId/settings/conversations/budget': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute
+  '/feedback/$workspaceId/settings/conversations/channels': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/connectors': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute
   '/feedback/$workspaceId/settings/conversations/email': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute
+  '/feedback/$workspaceId/settings/conversations/evals': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute
   '/feedback/$workspaceId/settings/conversations/general': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute
+  '/feedback/$workspaceId/settings/conversations/guardrails': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/macros': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute
   '/feedback/$workspaceId/settings/conversations/moderation': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute
   '/feedback/$workspaceId/settings/conversations/operators': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/releases': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute
+  '/feedback/$workspaceId/settings/conversations/skills': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute
+  '/feedback/$workspaceId/settings/conversations/slas': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute
+  '/feedback/$workspaceId/settings/conversations/ticket-types': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute
   '/feedback/$workspaceId/settings/conversations/topics': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute
   '/feedback/$workspaceId/settings/conversations/widget': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
+  '/feedback/$workspaceId/settings/conversations/workflows': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/feedback/$workspaceId/settings/conversations/ai/knowledge': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRoutesById {
@@ -1447,6 +1665,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/profile-setup': typeof LayoutAuthenticatedProfileSetupRoute
   '/invitation/accept/$inviteId': typeof InvitationAcceptInviteIdRoute
   '/portal/$workspaceId/csat': typeof PortalWorkspaceIdCsatRoute
+  '/portal/$workspaceId/help': typeof PortalWorkspaceIdHelpRoute
   '/portal/$workspaceId/my-feedback': typeof PortalWorkspaceIdMyFeedbackRoute
   '/portal/$workspaceId/preferences': typeof PortalWorkspaceIdPreferencesRoute
   '/portal/$workspaceId/profile': typeof PortalWorkspaceIdProfileRoute
@@ -1514,15 +1733,20 @@ export interface FileRoutesById {
   '/_layout/_authenticated/feedback/$workspaceId/boards/': typeof LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/changelog/': typeof LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/duplicates/': typeof LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/help-center/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/insights/': typeof LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/members/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/my-tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/operator/': typeof LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/pending-actions/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/posts/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/qa-monitors/': typeof LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/roadmap/': typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/share/': typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/status-page/': typeof LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/surveys/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/tickets/': typeof LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/triage/': typeof LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRoute
@@ -1540,10 +1764,12 @@ export interface FileRoutesById {
   '/_layout/_authenticated/feedback/$workspaceId/conversations/open/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/conversations/queue/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/': typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/posts/$postId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/account/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/api/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/automation/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/billing/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/boards/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/branding/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRoute
@@ -1564,14 +1790,27 @@ export interface FileRoutesById {
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/automation/$workflowId/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/budget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/channels/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/connectors/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/email/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/evals/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/general/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/guardrails/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/macros/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/moderation/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/operators/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/releases/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/skills/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/slas/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ticket-types/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/topics/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute
   '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
+  '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/': typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
 }
 export interface FileRouteTypes {
@@ -1600,6 +1839,7 @@ export interface FileRouteTypes {
     | '/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -1667,15 +1907,20 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/boards/'
     | '/feedback/$workspaceId/changelog/'
     | '/feedback/$workspaceId/duplicates/'
+    | '/feedback/$workspaceId/help-center/'
     | '/feedback/$workspaceId/insights/'
     | '/feedback/$workspaceId/knowledge/'
     | '/feedback/$workspaceId/members/'
     | '/feedback/$workspaceId/my-tickets/'
+    | '/feedback/$workspaceId/operator/'
+    | '/feedback/$workspaceId/pending-actions/'
     | '/feedback/$workspaceId/posts/'
+    | '/feedback/$workspaceId/qa-monitors/'
     | '/feedback/$workspaceId/releases/'
     | '/feedback/$workspaceId/roadmap/'
     | '/feedback/$workspaceId/settings/'
     | '/feedback/$workspaceId/share/'
+    | '/feedback/$workspaceId/status-page/'
     | '/feedback/$workspaceId/surveys/'
     | '/feedback/$workspaceId/tickets/'
     | '/feedback/$workspaceId/triage/'
@@ -1693,10 +1938,12 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/conversations/open/'
     | '/feedback/$workspaceId/conversations/queue/'
     | '/feedback/$workspaceId/conversations/unassigned/'
+    | '/feedback/$workspaceId/help-center/$articleId/'
     | '/feedback/$workspaceId/members/$principalId/'
     | '/feedback/$workspaceId/posts/$postId/'
     | '/feedback/$workspaceId/settings/account/'
     | '/feedback/$workspaceId/settings/api/'
+    | '/feedback/$workspaceId/settings/automation/'
     | '/feedback/$workspaceId/settings/billing/'
     | '/feedback/$workspaceId/settings/boards/'
     | '/feedback/$workspaceId/settings/branding/'
@@ -1717,14 +1964,27 @@ export interface FileRouteTypes {
     | '/dashboard/workspace/$workspaceId/project/$projectId/calendar'
     | '/dashboard/workspace/$workspaceId/project/$projectId/gantt'
     | '/dashboard/workspace/$workspaceId/project/$projectId/'
+    | '/feedback/$workspaceId/settings/automation/$workflowId/'
     | '/feedback/$workspaceId/settings/conversations/ai/'
+    | '/feedback/$workspaceId/settings/conversations/budget/'
+    | '/feedback/$workspaceId/settings/conversations/channels/'
+    | '/feedback/$workspaceId/settings/conversations/connectors/'
     | '/feedback/$workspaceId/settings/conversations/email/'
+    | '/feedback/$workspaceId/settings/conversations/evals/'
     | '/feedback/$workspaceId/settings/conversations/general/'
+    | '/feedback/$workspaceId/settings/conversations/guardrails/'
+    | '/feedback/$workspaceId/settings/conversations/macros/'
     | '/feedback/$workspaceId/settings/conversations/moderation/'
     | '/feedback/$workspaceId/settings/conversations/operators/'
+    | '/feedback/$workspaceId/settings/conversations/releases/'
+    | '/feedback/$workspaceId/settings/conversations/skills/'
+    | '/feedback/$workspaceId/settings/conversations/slas/'
+    | '/feedback/$workspaceId/settings/conversations/ticket-types/'
     | '/feedback/$workspaceId/settings/conversations/topics/'
     | '/feedback/$workspaceId/settings/conversations/widget/'
+    | '/feedback/$workspaceId/settings/conversations/workflows/'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
+    | '/feedback/$workspaceId/settings/conversations/ai/knowledge/'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1748,6 +2008,7 @@ export interface FileRouteTypes {
     | '/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -1812,15 +2073,20 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/boards'
     | '/feedback/$workspaceId/changelog'
     | '/feedback/$workspaceId/duplicates'
+    | '/feedback/$workspaceId/help-center'
     | '/feedback/$workspaceId/insights'
     | '/feedback/$workspaceId/knowledge'
     | '/feedback/$workspaceId/members'
     | '/feedback/$workspaceId/my-tickets'
+    | '/feedback/$workspaceId/operator'
+    | '/feedback/$workspaceId/pending-actions'
     | '/feedback/$workspaceId/posts'
+    | '/feedback/$workspaceId/qa-monitors'
     | '/feedback/$workspaceId/releases'
     | '/feedback/$workspaceId/roadmap'
     | '/feedback/$workspaceId/settings'
     | '/feedback/$workspaceId/share'
+    | '/feedback/$workspaceId/status-page'
     | '/feedback/$workspaceId/surveys'
     | '/feedback/$workspaceId/tickets'
     | '/feedback/$workspaceId/triage'
@@ -1838,10 +2104,12 @@ export interface FileRouteTypes {
     | '/feedback/$workspaceId/conversations/open'
     | '/feedback/$workspaceId/conversations/queue'
     | '/feedback/$workspaceId/conversations/unassigned'
+    | '/feedback/$workspaceId/help-center/$articleId'
     | '/feedback/$workspaceId/members/$principalId'
     | '/feedback/$workspaceId/posts/$postId'
     | '/feedback/$workspaceId/settings/account'
     | '/feedback/$workspaceId/settings/api'
+    | '/feedback/$workspaceId/settings/automation'
     | '/feedback/$workspaceId/settings/billing'
     | '/feedback/$workspaceId/settings/boards'
     | '/feedback/$workspaceId/settings/branding'
@@ -1862,14 +2130,27 @@ export interface FileRouteTypes {
     | '/dashboard/workspace/$workspaceId/project/$projectId/calendar'
     | '/dashboard/workspace/$workspaceId/project/$projectId/gantt'
     | '/dashboard/workspace/$workspaceId/project/$projectId'
+    | '/feedback/$workspaceId/settings/automation/$workflowId'
     | '/feedback/$workspaceId/settings/conversations/ai'
+    | '/feedback/$workspaceId/settings/conversations/budget'
+    | '/feedback/$workspaceId/settings/conversations/channels'
+    | '/feedback/$workspaceId/settings/conversations/connectors'
     | '/feedback/$workspaceId/settings/conversations/email'
+    | '/feedback/$workspaceId/settings/conversations/evals'
     | '/feedback/$workspaceId/settings/conversations/general'
+    | '/feedback/$workspaceId/settings/conversations/guardrails'
+    | '/feedback/$workspaceId/settings/conversations/macros'
     | '/feedback/$workspaceId/settings/conversations/moderation'
     | '/feedback/$workspaceId/settings/conversations/operators'
+    | '/feedback/$workspaceId/settings/conversations/releases'
+    | '/feedback/$workspaceId/settings/conversations/skills'
+    | '/feedback/$workspaceId/settings/conversations/slas'
+    | '/feedback/$workspaceId/settings/conversations/ticket-types'
     | '/feedback/$workspaceId/settings/conversations/topics'
     | '/feedback/$workspaceId/settings/conversations/widget'
+    | '/feedback/$workspaceId/settings/conversations/workflows'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
+    | '/feedback/$workspaceId/settings/conversations/ai/knowledge'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   id:
     | '__root__'
@@ -1898,6 +2179,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/profile-setup'
     | '/invitation/accept/$inviteId'
     | '/portal/$workspaceId/csat'
+    | '/portal/$workspaceId/help'
     | '/portal/$workspaceId/my-feedback'
     | '/portal/$workspaceId/preferences'
     | '/portal/$workspaceId/profile'
@@ -1965,15 +2247,20 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/feedback/$workspaceId/boards/'
     | '/_layout/_authenticated/feedback/$workspaceId/changelog/'
     | '/_layout/_authenticated/feedback/$workspaceId/duplicates/'
+    | '/_layout/_authenticated/feedback/$workspaceId/help-center/'
     | '/_layout/_authenticated/feedback/$workspaceId/insights/'
     | '/_layout/_authenticated/feedback/$workspaceId/knowledge/'
     | '/_layout/_authenticated/feedback/$workspaceId/members/'
     | '/_layout/_authenticated/feedback/$workspaceId/my-tickets/'
+    | '/_layout/_authenticated/feedback/$workspaceId/operator/'
+    | '/_layout/_authenticated/feedback/$workspaceId/pending-actions/'
     | '/_layout/_authenticated/feedback/$workspaceId/posts/'
+    | '/_layout/_authenticated/feedback/$workspaceId/qa-monitors/'
     | '/_layout/_authenticated/feedback/$workspaceId/releases/'
     | '/_layout/_authenticated/feedback/$workspaceId/roadmap/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/'
     | '/_layout/_authenticated/feedback/$workspaceId/share/'
+    | '/_layout/_authenticated/feedback/$workspaceId/status-page/'
     | '/_layout/_authenticated/feedback/$workspaceId/surveys/'
     | '/_layout/_authenticated/feedback/$workspaceId/tickets/'
     | '/_layout/_authenticated/feedback/$workspaceId/triage/'
@@ -1991,10 +2278,12 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/open/'
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/queue/'
     | '/_layout/_authenticated/feedback/$workspaceId/conversations/unassigned/'
+    | '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/'
     | '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/'
     | '/_layout/_authenticated/feedback/$workspaceId/posts/$postId/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/account/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/api/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/automation/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/billing/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/boards/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/branding/'
@@ -2015,14 +2304,27 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/automation/$workflowId/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/budget/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/channels/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/connectors/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/email/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/evals/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/general/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/guardrails/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/macros/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/moderation/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/operators/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/releases/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/skills/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/slas/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ticket-types/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/topics/'
     | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/widget/'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
+    | '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
   fileRoutesById: FileRoutesById
 }
@@ -2223,6 +2525,13 @@ declare module '@tanstack/react-router' {
       path: '/csat'
       fullPath: '/portal/$workspaceId/csat'
       preLoaderRoute: typeof PortalWorkspaceIdCsatRouteImport
+      parentRoute: typeof PortalWorkspaceIdRoute
+    }
+    '/portal/$workspaceId/help': {
+      id: '/portal/$workspaceId/help'
+      path: '/help'
+      fullPath: '/portal/$workspaceId/help'
+      preLoaderRoute: typeof PortalWorkspaceIdHelpRouteImport
       parentRoute: typeof PortalWorkspaceIdRoute
     }
     '/portal/$workspaceId/my-feedback': {
@@ -2673,6 +2982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/help-center/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/help-center/'
+      path: '/help-center'
+      fullPath: '/feedback/$workspaceId/help-center/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/insights/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/insights/'
       path: '/insights'
@@ -2701,11 +3017,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/operator/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/operator/'
+      path: '/operator'
+      fullPath: '/feedback/$workspaceId/operator/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/pending-actions/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/pending-actions/'
+      path: '/pending-actions'
+      fullPath: '/feedback/$workspaceId/pending-actions/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/posts/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/posts/'
       path: '/posts'
       fullPath: '/feedback/$workspaceId/posts/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/qa-monitors/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/qa-monitors/'
+      path: '/qa-monitors'
+      fullPath: '/feedback/$workspaceId/qa-monitors/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/releases/': {
@@ -2734,6 +3071,13 @@ declare module '@tanstack/react-router' {
       path: '/share'
       fullPath: '/feedback/$workspaceId/share/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/status-page/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/status-page/'
+      path: '/status-page'
+      fullPath: '/feedback/$workspaceId/status-page/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/surveys/': {
@@ -2869,6 +3213,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/help-center/$articleId/'
+      path: '/help-center/$articleId'
+      fullPath: '/feedback/$workspaceId/help-center/$articleId/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/members/$principalId/'
       path: '/members/$principalId'
@@ -2895,6 +3246,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/api'
       fullPath: '/feedback/$workspaceId/settings/api/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/automation/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/automation/'
+      path: '/settings/automation'
+      fullPath: '/feedback/$workspaceId/settings/automation/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/settings/billing/': {
@@ -3037,11 +3395,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/automation/$workflowId/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/automation/$workflowId/'
+      path: '/settings/automation/$workflowId'
+      fullPath: '/feedback/$workspaceId/settings/automation/$workflowId/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/'
       path: '/settings/conversations/ai'
       fullPath: '/feedback/$workspaceId/settings/conversations/ai/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/budget/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/budget/'
+      path: '/settings/conversations/budget'
+      fullPath: '/feedback/$workspaceId/settings/conversations/budget/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/channels/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/channels/'
+      path: '/settings/conversations/channels'
+      fullPath: '/feedback/$workspaceId/settings/conversations/channels/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/connectors/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/connectors/'
+      path: '/settings/conversations/connectors'
+      fullPath: '/feedback/$workspaceId/settings/conversations/connectors/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/email/': {
@@ -3051,11 +3437,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/evals/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/evals/'
+      path: '/settings/conversations/evals'
+      fullPath: '/feedback/$workspaceId/settings/conversations/evals/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/general/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/general/'
       path: '/settings/conversations/general'
       fullPath: '/feedback/$workspaceId/settings/conversations/general/'
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/guardrails/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/guardrails/'
+      path: '/settings/conversations/guardrails'
+      fullPath: '/feedback/$workspaceId/settings/conversations/guardrails/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/macros/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/macros/'
+      path: '/settings/conversations/macros'
+      fullPath: '/feedback/$workspaceId/settings/conversations/macros/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/moderation/': {
@@ -3072,6 +3479,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/releases/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/releases/'
+      path: '/settings/conversations/releases'
+      fullPath: '/feedback/$workspaceId/settings/conversations/releases/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/skills/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/skills/'
+      path: '/settings/conversations/skills'
+      fullPath: '/feedback/$workspaceId/settings/conversations/skills/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/slas/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/slas/'
+      path: '/settings/conversations/slas'
+      fullPath: '/feedback/$workspaceId/settings/conversations/slas/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ticket-types/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ticket-types/'
+      path: '/settings/conversations/ticket-types'
+      fullPath: '/feedback/$workspaceId/settings/conversations/ticket-types/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/topics/': {
       id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/topics/'
       path: '/settings/conversations/topics'
@@ -3086,12 +3521,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/workflows/'
+      path: '/settings/conversations/workflows'
+      fullPath: '/feedback/$workspaceId/settings/conversations/workflows/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
       path: '/project/$projectId/task/$taskId'
       fullPath: '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/': {
+      id: '/_layout/_authenticated/feedback/$workspaceId/settings/conversations/ai/knowledge/'
+      path: '/settings/conversations/ai/knowledge'
+      fullPath: '/feedback/$workspaceId/settings/conversations/ai/knowledge/'
+      preLoaderRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRouteImport
+      parentRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRouteRoute
     }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
@@ -3346,15 +3795,20 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdBoardsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdTriageIndexRoute
@@ -3365,10 +3819,12 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsOpenIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsBrandingIndexRoute
@@ -3383,13 +3839,26 @@ interface LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren {
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsTeamIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsTeamIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSurveysSurveyIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSurveysSurveyIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdTicketsTicketIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdTicketsTicketIdIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute
   LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute
+  LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute: typeof LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute
 }
 
 const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren =
@@ -3404,6 +3873,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdChangelogIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdDuplicatesIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdInsightsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdKnowledgeIndexRoute:
@@ -3412,8 +3883,14 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdMembersIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdMyTicketsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdOperatorIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdPendingActionsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdPostsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdQaMonitorsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdReleasesIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdRoadmapIndexRoute:
@@ -3422,6 +3899,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdShareIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdStatusPageIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSurveysIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdTicketsIndexRoute:
@@ -3442,6 +3921,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdConversationsQueueIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdConversationsUnassignedIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdHelpCenterArticleIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdMembersPrincipalIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdPostsPostIdIndexRoute:
@@ -3450,6 +3931,8 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsAccountIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsApiIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsBillingIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsBoardsIndexRoute:
@@ -3478,20 +3961,46 @@ const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteChildren: LayoutAuthentica
       LayoutAuthenticatedFeedbackWorkspaceIdSurveysSurveyIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdTicketsTicketIdIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdTicketsTicketIdIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsAutomationWorkflowIdIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsBudgetIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsChannelsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsConnectorsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEmailIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsEvalsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGeneralIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsGuardrailsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsMacrosIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsModerationIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsOperatorsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsReleasesIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSkillsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsSlasIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTicketTypesIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsTopicsIndexRoute,
     LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute:
       LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWidgetIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsWorkflowsIndexRoute,
+    LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute:
+      LayoutAuthenticatedFeedbackWorkspaceIdSettingsConversationsAiKnowledgeIndexRoute,
   }
 
 const LayoutAuthenticatedFeedbackWorkspaceIdRouteRouteWithChildren =
@@ -3569,6 +4078,7 @@ const DeviceRouteWithChildren =
 
 interface PortalWorkspaceIdRouteChildren {
   PortalWorkspaceIdCsatRoute: typeof PortalWorkspaceIdCsatRoute
+  PortalWorkspaceIdHelpRoute: typeof PortalWorkspaceIdHelpRoute
   PortalWorkspaceIdMyFeedbackRoute: typeof PortalWorkspaceIdMyFeedbackRoute
   PortalWorkspaceIdPreferencesRoute: typeof PortalWorkspaceIdPreferencesRoute
   PortalWorkspaceIdProfileRoute: typeof PortalWorkspaceIdProfileRoute
@@ -3596,6 +4106,7 @@ interface PortalWorkspaceIdRouteChildren {
 
 const PortalWorkspaceIdRouteChildren: PortalWorkspaceIdRouteChildren = {
   PortalWorkspaceIdCsatRoute: PortalWorkspaceIdCsatRoute,
+  PortalWorkspaceIdHelpRoute: PortalWorkspaceIdHelpRoute,
   PortalWorkspaceIdMyFeedbackRoute: PortalWorkspaceIdMyFeedbackRoute,
   PortalWorkspaceIdPreferencesRoute: PortalWorkspaceIdPreferencesRoute,
   PortalWorkspaceIdProfileRoute: PortalWorkspaceIdProfileRoute,

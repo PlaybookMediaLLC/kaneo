@@ -74,6 +74,13 @@ export function getSafeRedirectPath(path: string | undefined) {
     : undefined;
 }
 
+export function signedInPortalDestination(search: string) {
+  const path = getSafeRedirectPath(
+    new URLSearchParams(search).get("redirect") ?? undefined,
+  );
+  return path?.startsWith("/portal/") ? path : undefined;
+}
+
 export function getSignInSubtitleKey(
   emailMethod: EmailMethod | null,
   providers: AuthProvider[],

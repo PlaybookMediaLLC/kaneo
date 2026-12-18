@@ -175,6 +175,24 @@ describe.skipIf(!url)("Albus webhook delivery", () => {
       );
   });
 
+  it("lists subscribable events without internal events or credentials", async () => {
+    const id = await hook();
+    const response = await call("/webhooks");
+    expect(response.status).toBe(200);
+    const { availableEvents, webhooks: rows } = await response.json();
+    expect(availableEvents).toContain("post.created");
+    expect(availableEvents).toContain("conversation.created");
+    expect(availableEvents).toContain("conversation.auto_ack_sent");
+    for (const type of [
+      "webhook.failing",
+      "webhook.replay_requested",
+      "notification.digest_sent",
+    ])
+      expect(availableEvents).not.toContain(type);
+    expect(rows[0].id).toBe(id);
+    expect(rows[0]).not.toHaveProperty("secret");
+  });
+
   it("signs each delivery and sends it once, also when the job is replayed", async () => {
     const webhookId = await hook();
     const eventId = await change("signed");

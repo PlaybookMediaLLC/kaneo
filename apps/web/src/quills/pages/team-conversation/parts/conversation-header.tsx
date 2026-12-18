@@ -1,15 +1,14 @@
+import { useInboxSnooze } from "../../team-conversations/use-inbox-snooze";
+import { ConversationTitle } from "./conversation-title";
 import { useConversationHeader } from "../use-conversation-header";
-
 import type { GetConversationResponse } from "../../../api/team/get-conversation";
-
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
-
 import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { ThreadViewersAvatars } from "../../../ui/inbox/thread-viewers-avatars";
 import { PersonAvatar } from "../../../ui/person-avatar";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { ActionProblem } from "./action-problem";
-import { AssigneePicker } from "./assignee-picker";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
+import { AssigneePicker } from "../assignee-picker";
 import { ConversationMenu } from "./conversation-menu";
 import { MailboxThreadActions } from "./mailbox-thread-actions";
 import { StatusButton } from "./status-button";
@@ -28,16 +27,19 @@ export interface ConversationHeaderProps {
 
 /** The conversation header (design section 2): the customer, the assignee pill, Resolve and the
  * kebab menu. A spam conversation reopens through the spam restore, back into the inbox lists. */
-export function ConversationHeader({
-  workspaceId,
-  conversation,
-  people,
-  viewers,
-  myPrincipalId,
-  ...move
-}: ConversationHeaderProps) {
+export function ConversationHeader(props: ConversationHeaderProps) {
+  const {
+    workspaceId,
+    conversation,
+    people,
+    viewers = [],
+    myPrincipalId,
+    ...move
+  } = props;
   const {
     t,
+    team,
+    menuAccess,
     status,
     assign,
     end,
@@ -55,22 +57,18 @@ export function ConversationHeader({
     changes,
     sender,
     param,
-    locked,
+    locked: headerLocked,
     reset,
     spam,
     canMoveInbox,
     blocked,
     ipBlocked,
     name,
-  } = useConversationHeader({
-    workspaceId,
-    conversation,
-    people,
-    viewers,
-    myPrincipalId,
-    ...move,
-  });
+  } = useConversationHeader(props);
 
+  const snooze = useInboxSnooze(conversation, headerLocked);
+  const locked = headerLocked || snooze.pending;
+  const scope = [workspaceId, team.viewer.id, conversation?.id];
   const run = (fn: () => void) => () => {
     reset();
     fn();
@@ -96,9 +94,7 @@ export function ConversationHeader({
                   star.mutate({ param, json: { starred } });
                 }}
               />
-              {viewers?.length ? (
-                <ThreadViewersAvatars viewers={viewers} />
-              ) : null}
+              <ThreadViewersAvatars viewers={viewers} />
               <AssigneePicker
                 value={conversation.assignedAgentPrincipalId}
                 people={people}
@@ -122,6 +118,8 @@ export function ConversationHeader({
                 )}
               />
               <ConversationMenu
+                key={JSON.stringify(scope)}
+                {...menuAccess}
                 status={conversation.status}
                 spam={spam}
                 archived={Boolean(conversation.archivedAt)}
@@ -140,9 +138,7 @@ export function ConversationHeader({
                     : undefined
                 }
                 onOfferSolution={run(() => offerSolution.mutate())}
-                onSnooze={run(() =>
-                  status.mutate({ param, json: { status: "snoozed" } }),
-                )}
+                onSnooze={run(() => snooze.open?.(conversation))}
                 onUnsnooze={run(() =>
                   status.mutate({ param, json: { status: "open" } }),
                 )}
@@ -169,18 +165,10 @@ export function ConversationHeader({
             className="size-8 text-xs"
           />
         ) : null}
-        <div className="min-w-0">
-          <h1 tabIndex={-1} className="truncate font-semibold outline-none">
-            {conversation ? name : t("team-conversations.conversation")}
-          </h1>
-          {conversation?.subject ? (
-            <p className="truncate text-xs text-muted-foreground">
-              {conversation.subject}
-            </p>
-          ) : null}
-        </div>
+        <ConversationTitle conversation={conversation} name={name} />
       </DetailHeader>
       <div className="px-4 empty:hidden">
+        {snooze.panel}
         <ActionProblem
           problem={changes.find((change) => change.error)?.error ?? null}
         />

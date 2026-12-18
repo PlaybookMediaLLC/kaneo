@@ -4,6 +4,7 @@ import { defineQuillsRoute } from "../framework/define-route";
 import { parseJson } from "./area";
 import branding from "./branding";
 import brands from "./brands";
+import products from "../products/settings";
 import developer from "./developer";
 import labs, { resolveFlags } from "./labs";
 import notificationDefaults from "./notification-defaults";
@@ -44,19 +45,19 @@ const overview = defineQuillsRoute({
         }),
         helpCenter: z.boolean().openapi({
           description: "Whether the help center is on",
-          example: false,
+          example: true,
         }),
         supportInbox: z.boolean().openapi({
           description: "Whether the support inbox (conversations) is on",
-          example: false,
+          example: true,
         }),
         supportTickets: z.boolean().openapi({
           description: "Whether support tickets are on",
-          example: false,
+          example: true,
         }),
         statusPage: z.boolean().openapi({
           description: "Whether the status page is on",
-          example: false,
+          example: true,
         }),
         surveys: z
           .boolean()
@@ -101,6 +102,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .route("/", portal)
   .route("/", branding)
   .route("/", brands)
+  .route("/", products)
   .route("/", widget)
   .route("/", developer)
   .route("/", labs)

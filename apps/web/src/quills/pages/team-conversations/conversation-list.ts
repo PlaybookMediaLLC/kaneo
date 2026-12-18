@@ -6,6 +6,7 @@ import type { ListConversationViewsResponse } from "../../api/team/list-conversa
 import type { ListPrincipalsResponse } from "../../api/team/list-principals";
 import { plainText } from "../../core/plain-text";
 import { teamHref } from "../../team/team-href";
+import { isChannelFilter, type ChannelFilter } from "./channel-options";
 
 // The conversation list model of the inbox and the detail view: which rows a view
 // shows, how a row reads and how its address keeps the list.
@@ -26,6 +27,10 @@ export type ConversationStatus = (typeof conversationStatuses)[number];
  */
 export const listStatuses = [
   ...conversationStatuses,
+  "ai",
+  "ai-pending",
+  "ai-escalated",
+  "ai-resolved",
   "spam",
   "archived",
   "unread",
@@ -63,6 +68,21 @@ export interface ListContext {
   savedView?: string;
   /** The search text. */
   search?: string;
+  productId?: string;
+  /** Optional channel filter (messenger, email, voice, whatsapp, etc.). */
+  channel?: ChannelFilter;
+}
+
+/** Saved rules replace the status tab but keep the current assignee scope. */
+export function withSavedView(
+  context: ListContext,
+  savedView: string,
+): ListContext {
+  return {
+    ...context,
+    status: context.view === "all" ? "any" : context.status,
+    savedView,
+  };
 }
 
 const pick = <T extends string>(values: readonly T[], value: unknown, or: T) =>
@@ -82,12 +102,18 @@ export function readContext(
   view?: unknown,
 ): ListContext {
   const inbox = pick(inboxViews, view ?? values.view, "all");
-  return {
+  const channel = isChannelFilter(values.channel) ? values.channel : undefined;
+  const context: ListContext = {
     view: inbox,
     status: pick(listStatuses, values.status, inbox === "all" ? "any" : "open"),
-    savedView: text(values.savedView, 200),
     search: text(values.q, 200),
+    ...(text(values.productId, 80)
+      ? { productId: text(values.productId, 80) }
+      : {}),
+    ...(channel ? { channel } : {}),
   };
+  const savedView = text(values.savedView, 200);
+  return savedView ? withSavedView(context, savedView) : context;
 }
 
 // ponytail: a saved view's attribute, kind and ticket rules have no list filter; add them
@@ -96,12 +122,23 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
   status: (value) => ({ status: value as ConversationStatus }),
   priority: (value) => ({ priority: value as Priority }),
   assignee: (value) => ({ assignee: value === "me" ? "mine" : value }),
+  product: (value) => ({ productId: value }),
   team: (value) => ({ teamId: value }),
   tag: (value) => ({ tagId: value }),
   source: (value) => ({ source: value }),
   waiting: () => ({ waitingOnly: "true" }),
   unread: () => ({ unreadOnly: "true" }),
   archived: () => ({ view: "archived" }),
+};
+
+const STATUS_QUERY: Partial<Record<ListStatus, Partial<Query>>> = {
+  ai: { assistant: "all" },
+  "ai-pending": { assistant: "pending" },
+  "ai-escalated": { assistant: "escalated" },
+  "ai-resolved": { assistant: "resolved" },
+  spam: { view: "spam" },
+  archived: { view: "archived" },
+  unread: { unreadOnly: "true" },
 };
 
 /**
@@ -112,29 +149,38 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
 export function listQuery(context: ListContext, saved?: SavedView): Query {
   const base = {
     limit: "50",
+    ...(context.productId ? { productId: context.productId } : {}),
     ...(context.search ? { search: context.search } : {}),
+    ...(context.channel ? { channel: context.channel } : {}),
   };
-  if (context.view === "queue" && !saved)
+  if (context.view === "queue" && !saved) {
     return { ...base, sort: "waiting", status: "open", waitingOnly: "true" };
-  const query: Query = {
-    ...base,
-    sort: saved?.sort ?? "recent",
-    ...(context.view === "mine" || context.view === "unassigned"
+  }
+  const assignee =
+    context.view === "mine" || context.view === "unassigned"
       ? { assignee: context.view }
-      : {}),
-  };
-  if (saved)
+      : {};
+  const query: Query = { ...base, sort: saved?.sort ?? "recent", ...assignee };
+  if (saved) {
     return Object.assign(
       query,
       ...saved.filters.rules.map(
         (rule) => ruleParams[rule.field]?.(String(rule.value ?? "")) ?? {},
       ),
     );
+  }
   if (context.status === "any") return query;
-  if (context.status === "spam") return { ...query, view: "spam" };
-  if (context.status === "archived") return { ...query, view: "archived" };
-  if (context.status === "unread") return { ...query, unreadOnly: "true" };
-  return { ...query, status: context.status };
+  return {
+    ...query,
+    ...(STATUS_QUERY[context.status] ?? {
+      status: context.status as ConversationStatus,
+    }),
+  };
+}
+
+/** Row selection and bulk actions must identify a conversation by the same name. */
+export function conversationLabel(item: Conversation, unknown: string) {
+  return item.subject || item.visitorName || item.visitorEmail || unknown;
 }
 
 /** The data of one ConversationRow: the subject, then the last message as plain text. */
@@ -147,13 +193,17 @@ export function rowData(
     ? people.get(item.assignedAgentPrincipalId)
     : undefined;
   const spam = item.endReason === "spam";
+  const preview = plainText(item.lastMessagePreview);
+  const subject = preview === item.subject ? null : item.subject;
   return {
     person: {
       name: item.visitorName ?? item.visitorEmail ?? labels.unknown,
       avatarUrl: item.visitorAvatarUrl,
     },
-    title: item.subject,
-    preview: plainText(item.lastMessagePreview),
+    title: item.productName
+      ? [item.productName, subject].filter(Boolean).join(" · ")
+      : subject,
+    preview,
     time: item.lastMessageAt,
     assignee: item.assignedAgentPrincipalId
       ? {
@@ -188,7 +238,9 @@ const search = (
     ...(withView ? { view: context.view } : {}),
     status: context.status,
     ...(context.savedView ? { savedView: context.savedView } : {}),
+    ...(context.productId ? { productId: context.productId } : {}),
     ...(context.search ? { q: context.search } : {}),
+    ...(context.channel ? { channel: context.channel } : {}),
     ...extra,
   }).toString();
 

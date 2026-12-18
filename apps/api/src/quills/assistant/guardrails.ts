@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CONFIDENCE_THRESHOLD,
   DEFAULT_DECLINE_TOPICS,
   evaluateRetrievalGate,
   guardCustomerAgentReply,
@@ -22,6 +23,7 @@ import {
   aiEvalRuns,
   assistantDraftReplies,
   DECLINE_TOPIC_POLICIES,
+  type AgentChannelMode,
   type EvalCaseDetail,
 } from "../../database/quills/schema/agent-guardrails";
 import {
@@ -33,6 +35,12 @@ import {
   conversations,
 } from "../../database/quills/schema/conversation";
 import { defineQuillsRoute } from "../framework/define-route";
+import {
+  assertTeamVisible,
+  resolveAllowedTeamIds,
+} from "../support/team-scope";
+import { reviewDraft } from "./engine/draft-review";
+import { assistantReplyEvent } from "../support/assistant-handoff";
 import { digest } from "../framework/signed";
 import { findConversation, preview } from "../support/conversation-model";
 
@@ -40,6 +48,21 @@ const policyDescription =
   "How the customer agent treats a matching message: `quote_only` lets it answer only with a verbatim quote from a cited source, and hands off otherwise; `always_handoff` hands the conversation to a teammate. When topics of both policies match, `always_handoff` wins.";
 const examplesDescription =
   "Phrases that mark a customer message as this topic, matched as whole words ignoring case and punctuation. The slug, with underscores read as spaces, also matches. Phrases shorter than 3 characters never match.";
+
+const ASSISTANT_CHANNELS = [
+  "messenger",
+  "email",
+  "widget",
+  "voice",
+  "whatsapp",
+  "instagram",
+  "facebook_messenger",
+  "discord",
+  "sms",
+] as const;
+type AssistantChannel = (typeof ASSISTANT_CHANNELS)[number];
+
+const EVAL_CHANNELS = ["all", ...ASSISTANT_CHANNELS] as const;
 
 const declineTopicItemSchema = z.object({
   id: z.string().openapi({
@@ -139,7 +162,7 @@ const createDeclineTopic = defineQuillsRoute({
       example: "always_handoff",
     }),
     examples: z
-      .array(z.string().trim().min(2).max(120))
+      .array(z.string().trim().min(3).max(120))
       .max(25)
       .default([])
       .openapi({
@@ -208,7 +231,7 @@ const updateDeclineTopic = defineQuillsRoute({
           example: "quote_only",
         }),
       examples: z
-        .array(z.string().trim().min(2).max(120))
+        .array(z.string().trim().min(3).max(120))
         .max(25)
         .optional()
         .openapi({
@@ -292,7 +315,7 @@ const evalRunItemSchema = z.object({
   }),
   channel: z.string().openapi({
     description:
-      "Channel named when the run started: `all`, `messenger`, `email` or `widget`",
+      "Channel named when the run started: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
     example: "all",
   }),
   model: z.string().openapi({
@@ -531,9 +554,9 @@ const runEval = defineQuillsRoute({
     "Runs fixed grounding, escalation and restricted-topic checks against the workspace's current restricted topics, without calling an AI provider, and records the result. Switching a channel to `auto` mode requires the most recent run to pass. Records an `assistant_eval.recorded` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    channel: z.enum(["all", "messenger", "email", "widget"]).openapi({
+    channel: z.enum(EVAL_CHANNELS).openapi({
       description:
-        "Channel to record with the run. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
+        "Channel to record with the run: `all`, `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`. The checks are the same for every channel, and the `auto` mode gate reads the most recent run of any channel.",
       example: "all",
     }),
   }),
@@ -583,6 +606,77 @@ const runEval = defineQuillsRoute({
   },
 });
 
+const channelConfigSchema = z.object({
+  channel: z.enum(ASSISTANT_CHANNELS).openapi({
+    description: "The configured channel",
+    example: "widget",
+  }),
+  mode: z.enum(AGENT_CHANNEL_MODES).openapi({
+    description:
+      "`off` (the customer agent does not answer), `draft` (answers are saved as drafts for a teammate to approve) or `auto` (answers go to the customer)",
+    example: "draft",
+  }),
+  confidenceThreshold: z.number().openapi({
+    description: "The saved confidence threshold, from 0 to 1",
+    example: 0.75,
+  }),
+});
+
+export function readAssistantChannels(rawConfig: unknown): Array<{
+  channel: AssistantChannel;
+  mode: AgentChannelMode;
+  confidenceThreshold: number;
+}> {
+  const storedChannels = (
+    rawConfig as {
+      agents?: {
+        agent?: {
+          channels?: Partial<
+            Record<string, { mode?: unknown; confidenceThreshold?: unknown }>
+          >;
+        };
+      };
+    } | null
+  )?.agents?.agent?.channels;
+  return ASSISTANT_CHANNELS.map((channel) => {
+    const entry = storedChannels?.[channel];
+    const mode =
+      typeof entry?.mode === "string" &&
+      (AGENT_CHANNEL_MODES as readonly string[]).includes(entry.mode)
+        ? (entry.mode as AgentChannelMode)
+        : "off";
+    const confidenceThreshold =
+      typeof entry?.confidenceThreshold === "number" &&
+      Number.isFinite(entry.confidenceThreshold)
+        ? entry.confidenceThreshold
+        : DEFAULT_CONFIDENCE_THRESHOLD;
+    return { channel, mode, confidenceThreshold };
+  });
+}
+
+const getChannels = defineQuillsRoute({
+  method: "get",
+  path: "/assistant/channels",
+  operationId: "getQuillsAssistantChannels",
+  summary: "Get the customer agent's channel modes and confidence thresholds",
+  description:
+    "Returns the configured customer agent mode (`off`, `draft`, or `auto`) and confidence threshold for each channel (`messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord`, and `sms`), falling back to safe defaults (`off`, `0.75`). Requires the `manage_settings` permission.",
+  action: "manage_settings",
+  response: z.object({
+    channels: z
+      .array(channelConfigSchema)
+      .openapi({ description: "Customer agent settings for each channel" }),
+  }),
+  responseDescription: "Customer agent channel settings",
+  handler: async ({ db }) => {
+    const [row] = await db
+      .select({ config: settings.assistantConfig })
+      .from(settings)
+      .limit(1);
+    return { channels: readAssistantChannels(row?.config) };
+  },
+});
+
 const updateChannelMode = defineQuillsRoute({
   method: "patch",
   path: "/assistant/channels",
@@ -592,8 +686,9 @@ const updateChannelMode = defineQuillsRoute({
     "Sets whether the customer agent is off, writes drafts for review, or replies on its own in one channel, and the confidence below which it hands off. Switching to `auto` requires the workspace's most recent evaluation run to have passed. Saves the assistant settings with a new revision. Records a `settings.assistant_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
   body: z.object({
-    channel: z.enum(["messenger", "email", "widget"]).openapi({
-      description: "Channel to configure: `messenger`, `email` or `widget`",
+    channel: z.enum(ASSISTANT_CHANNELS).openapi({
+      description:
+        "Channel to configure: `messenger`, `email`, `widget`, `voice`, `whatsapp`, `instagram`, `facebook_messenger`, `discord` or `sms`",
       example: "widget",
     }),
     mode: z.enum(AGENT_CHANNEL_MODES).openapi({
@@ -608,7 +703,7 @@ const updateChannelMode = defineQuillsRoute({
     }),
   }),
   response: z.object({
-    channel: z.enum(["messenger", "email", "widget"]).openapi({
+    channel: z.enum(ASSISTANT_CHANNELS).openapi({
       description: "The configured channel",
       example: "widget",
     }),
@@ -754,6 +849,7 @@ const listConversationDrafts = defineQuillsRoute({
   method: "get",
   path: "/conversations/{conversationId}/assistant-drafts",
   operationId: "listQuillsConversationAssistantDrafts",
+  callerActions: true,
   summary: "List the customer agent's draft replies for a conversation",
   description:
     "Lists the 20 most recent draft replies that the customer agent wrote for a conversation in `draft` mode (or under the AI budget's draft mode), newest first, in any status. Drafts are stored apart from the conversation's messages, so customers never see them. Requires the `read` permission.",
@@ -771,8 +867,13 @@ const listConversationDrafts = defineQuillsRoute({
   }),
   responseDescription: "AI draft replies awaiting teammate review",
   errors: { 404: "No conversation with this ID exists in the workspace" },
-  handler: async ({ db, params }) => {
+  handler: async ({ db, params, actor, actions, workspaceId }) => {
     const conv = await findConversation(db, params.conversationId);
+    assertTeamVisible(
+      await resolveAllowedTeamIds(db, workspaceId, actor, actions),
+      conv.assignedTeamId,
+      "Conversation",
+    );
     const rows = await db
       .select()
       .from(assistantDraftReplies)
@@ -787,9 +888,10 @@ const approveDraft = defineQuillsRoute({
   method: "post",
   path: "/assistant-drafts/{draftId}/approve",
   operationId: "approveQuillsAssistantDraft",
+  callerActions: true,
   summary: "Approve and send an AI draft reply to the customer",
   description:
-    "Posts the reply text as a message from the approving teammate in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
+    "Posts the reply text as a message from the assistant for widget turns, or from the approving teammate for other drafts, in the draft's conversation, with the draft's citations, updates the conversation's last message, and marks the draft `sent`. Records an `assistant_draft.sent` event. Requires the `update` permission.",
   action: "update",
   params: z.object({
     draftId: flexibleToTypeIdSchema("assistant_draft_reply").openapi({
@@ -817,15 +919,20 @@ const approveDraft = defineQuillsRoute({
     404: "No draft reply with this ID exists in the workspace",
     409: "The draft was already sent or dismissed",
   },
-  event: (_input, result) => ({
-    type: "assistant_draft.sent",
-    entityType: "assistant_draft_reply",
-    entityId: result.draft.id,
-    payload: {
-      conversationId: result.draft.conversationId,
-      messageId: result.messageId,
+  event: (_input, result, raw) => [
+    {
+      type: "assistant_draft.sent",
+      entityType: "assistant_draft_reply",
+      entityId: result.draft.id,
+      payload: {
+        conversationId: result.draft.conversationId,
+        messageId: result.messageId,
+      },
     },
-  }),
+    ...((raw as { widget: boolean }).widget
+      ? [assistantReplyEvent(result.draft.conversationId, result.messageId)]
+      : []),
+  ],
   handler: async ({ db, actor, params, body }) => {
     const [draft] = await db
       .select()
@@ -836,15 +943,23 @@ const approveDraft = defineQuillsRoute({
     if (draft.status !== "pending") {
       throw new HTTPException(409, { message: "Draft was already reviewed" });
     }
+    const author = await reviewDraft(db, draft, true);
     const content = body.content;
     const [message] = await db
       .insert(conversationMessages)
       .values({
         conversationId: draft.conversationId,
-        principalId: actor.principalId,
+        principalId: author ?? actor.principalId,
         senderType: "agent",
         content,
-        citations: draft.citations.length ? draft.citations : null,
+        citations: draft.citations.length
+          ? draft.citations.map(({ id, type, url, title }) => ({
+              id,
+              type,
+              url,
+              title,
+            }))
+          : null,
         metadata: { assistantReply: true },
       })
       .returning({
@@ -856,6 +971,7 @@ const approveDraft = defineQuillsRoute({
       .set({
         lastMessageAt: message!.createdAt,
         lastMessagePreview: preview(content),
+        ...(author && { waitingSince: null, promisedReplyAt: null }),
         updatedAt: message!.createdAt,
       })
       .where(eq(conversations.id, draft.conversationId));
@@ -870,7 +986,7 @@ const approveDraft = defineQuillsRoute({
       })
       .where(eq(assistantDraftReplies.id, draft.id))
       .returning();
-    return { draft: updated!, messageId: message!.id };
+    return { draft: updated!, messageId: message!.id, widget: Boolean(author) };
   },
 });
 
@@ -878,6 +994,7 @@ const dismissDraft = defineQuillsRoute({
   method: "post",
   path: "/assistant-drafts/{draftId}/dismiss",
   operationId: "dismissQuillsAssistantDraft",
+  callerActions: true,
   summary: "Dismiss an AI draft reply without sending it to the customer",
   description:
     "Marks a pending draft `dismissed`; nothing is posted to the conversation. Records an `assistant_draft.dismissed` event. Requires the `update` permission.",
@@ -910,6 +1027,7 @@ const dismissDraft = defineQuillsRoute({
     if (draft.status !== "pending") {
       throw new HTTPException(409, { message: "Draft was already reviewed" });
     }
+    await reviewDraft(db, draft, false);
     const [updated] = await db
       .update(assistantDraftReplies)
       .set({
@@ -930,6 +1048,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...deleteDeclineTopic)
   .openapi(...listEvalRuns)
   .openapi(...runEval)
+  .openapi(...getChannels)
   .openapi(...updateChannelMode)
   .openapi(...listConversationDrafts)
   .openapi(...approveDraft)

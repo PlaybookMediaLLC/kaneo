@@ -47,9 +47,9 @@ export function PreviousConversations(props: PreviousConversationsProps) {
       title={t("team-conversations.history.title")}
       count={list.hasNextPage ? undefined : items.length}
     >
-      <ul className="-mx-2 grid">
+      <ul className="-mx-2 grid grid-cols-1">
         {items.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} className="min-w-0">
             <Link
               to={teamHref(props.workspaceId, `/conversations/${item.id}`)}
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"

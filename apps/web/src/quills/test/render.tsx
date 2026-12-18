@@ -46,6 +46,36 @@ export function createQuillsTestQueryClient() {
   });
 }
 
+export function teamElement(
+  children: ReactElement,
+  permissions: Partial<TeamPermissions> = {},
+  workspaceId = "workspace_test_1",
+  viewer: Extract<Viewer, { kind: "user" }> = {
+    kind: "user",
+    id: "user_test_1",
+  },
+) {
+  return (
+    <TeamRuntimeProvider
+      value={{
+        workspaceId,
+        viewer,
+        permissions: {
+          read: true,
+          create: true,
+          update: true,
+          delete: true,
+          manageSettings: true,
+          viewRevenue: true,
+          ...permissions,
+        },
+      }}
+    >
+      {children}
+    </TeamRuntimeProvider>
+  );
+}
+
 export function renderComponent(element: ReactElement) {
   const client = createQuillsTestQueryClient();
   const router = createRouter({
@@ -173,27 +203,9 @@ export function renderPage(
           page
         ) : (
           <PortalRuntimeProvider value={runtime}>
-            {teammate && viewer.kind === "user" ? (
-              <TeamRuntimeProvider
-                value={{
-                  workspaceId,
-                  viewer,
-                  permissions: {
-                    read: true,
-                    create: true,
-                    update: true,
-                    delete: true,
-                    manageSettings: true,
-                    viewRevenue: true,
-                    ...options.permissions,
-                  },
-                }}
-              >
-                {page}
-              </TeamRuntimeProvider>
-            ) : (
-              page
-            )}
+            {teammate && viewer.kind === "user"
+              ? teamElement(page, options.permissions, workspaceId, viewer)
+              : page}
           </PortalRuntimeProvider>
         )}
       </RouterContextProvider>

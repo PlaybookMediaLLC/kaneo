@@ -6,9 +6,16 @@ import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
+// Bundling every entry point and emitting declarations can exceed Vitest's
+// 10s setup default on shared runners. Bound the build process itself too.
+const buildTimeout = 60_000;
 beforeAll(() => {
-  execFileSync("pnpm", ["build"], { cwd, stdio: "pipe" });
-});
+  execFileSync("pnpm", ["build"], {
+    cwd,
+    stdio: "pipe",
+    timeout: buildTimeout,
+  });
+}, buildTimeout + 5_000);
 
 it("published declarations typecheck ESM and CommonJS consumers", () => {
   execFileSync(

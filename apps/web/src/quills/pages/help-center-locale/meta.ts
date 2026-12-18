@@ -6,6 +6,10 @@ export const meta = {
   audience: "portal",
   mailLinked: true,
   token: "none",
-  operations: ["getQuillsPublicHelpCenter", "searchQuillsPublicHelpCenter"],
+  operations: [
+    "getQuillsPublicHelpCenterScript",
+    "getQuillsPublicHelpCenter",
+    "searchQuillsPublicHelpCenter",
+  ],
   states: ["loading", "failed", "ready", "done"],
 } satisfies PageMeta;

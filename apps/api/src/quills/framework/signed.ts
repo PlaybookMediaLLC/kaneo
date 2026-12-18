@@ -3,13 +3,15 @@ import {
   createDecipheriv,
   createHash,
   createHmac,
+  createPublicKey,
   randomBytes,
   timingSafeEqual,
+  verify as cryptoVerify,
 } from "node:crypto";
 import { resendApiKey } from "@kaneo/email/quills/provider";
 import { isTypeId, toUuid } from "@kaneo/ids";
 import { APIError } from "better-auth/api";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z as zodSchema } from "zod";
 import type { Database, SignedScope } from "../../database/quills/client";
@@ -51,6 +53,7 @@ export { findWorkspaceTeammateByEmail };
 
 /** What a verifier reads. `raw` is the body exactly as received: signatures cover these bytes. */
 export type SignedRequest = {
+  url: string;
   raw: string;
   headers: Headers;
   params: Record<string, string>;
@@ -321,6 +324,268 @@ export const segmentIdentify: SignedVerifier<IntegrationCredential> = {
         headers.get("x-signature") ?? "",
         createHmac("sha1", secret).update(raw).digest("base64"),
       )
+    )
+      throw unauthorized();
+    return credential;
+  },
+};
+
+/** The active connection matching one of `types` that the path names, with its secrets opened, or 401. */
+async function pathIntegrationIn(
+  db: Database,
+  params: Record<string, string>,
+  types: readonly string[],
+) {
+  const id = params.integrationId ?? "";
+  if (!isTypeId(id, "integration")) throw unauthorized();
+  const [row] = await db
+    .select({
+      id: integrations.id,
+      type: integrations.integrationType,
+      config: integrations.config,
+      secrets: integrations.secrets,
+    })
+    .from(integrations)
+    .where(
+      and(
+        eq(integrations.id, id),
+        inArray(integrations.integrationType, [...types]),
+        eq(integrations.status, "active"),
+      ),
+    );
+  if (!row) throw unauthorized();
+  return {
+    credential: {
+      integrationId: row.id,
+      type: row.type,
+      config: row.config as Record<string, unknown>,
+    } satisfies IntegrationCredential,
+    secrets: openCredentials(row.secrets),
+  };
+}
+
+const TWILIO_SIGNATURE_RE = /^[A-Za-z0-9+/]{27}=$/;
+const TWILIO_VOICE_INTEGRATION_TYPES = [
+  "twilio",
+  "twilio_voice",
+  "voice",
+] as const;
+const TWILIO_SMS_INTEGRATION_TYPES = ["twilio", "twilio_sms", "sms"] as const;
+const TWILIO_INTEGRATION_TYPES = [
+  "twilio",
+  "twilio_voice",
+  "twilio_sms",
+  "voice",
+  "sms",
+] as const;
+
+/**
+ * Twilio webhook signature: base64(HMAC-SHA1(authToken, url + sorted form key/value pairs)).
+ * Validates exact base64 SHA-1 length before constant-time comparison (ADR-009).
+ */
+export function verifyTwilioSignature(
+  url: string,
+  raw: string,
+  signature: string,
+  authToken: string,
+): boolean {
+  if (!url || !authToken || !TWILIO_SIGNATURE_RE.test(signature)) return false;
+  const entries = [...new URLSearchParams(raw).entries()].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  let payload = url;
+  for (const [key, value] of entries) {
+    payload += key + value;
+  }
+  const expected = createHmac("sha1", authToken)
+    .update(payload)
+    .digest("base64");
+  return safeEqual(signature, expected);
+}
+
+function createTwilioWebhook(
+  name: string,
+  integrationTypes: readonly string[],
+): SignedVerifier<IntegrationCredential> {
+  return {
+    name,
+    locate: ({ raw, params }) =>
+      locateIntegration(params, `${name}:${digest(raw)}`),
+    verify: async (db, { url, raw, headers, params }) => {
+      const { credential, secrets } = await pathIntegrationIn(
+        db,
+        params,
+        integrationTypes,
+      );
+      const authToken = secrets?.authToken;
+      if (
+        typeof authToken !== "string" ||
+        !verifyTwilioSignature(
+          url,
+          raw,
+          headers.get("x-twilio-signature") ?? "",
+          authToken,
+        )
+      )
+        throw unauthorized();
+      return credential;
+    },
+  };
+}
+
+/**
+ * SignedVerifier for Twilio Voice webhooks. Restricts `integrationType` strictly to
+ * voice-capable Twilio integrations so SMS credentials cannot be confused with Voice.
+ */
+export const twilioVoiceWebhook: SignedVerifier<IntegrationCredential> =
+  createTwilioWebhook("twilio-voice-webhook", TWILIO_VOICE_INTEGRATION_TYPES);
+
+/**
+ * SignedVerifier for Twilio SMS webhooks. Restricts `integrationType` strictly to
+ * SMS-capable Twilio integrations so Voice credentials cannot be confused with SMS.
+ */
+export const twilioSmsWebhook: SignedVerifier<IntegrationCredential> =
+  createTwilioWebhook("twilio-sms-webhook", TWILIO_SMS_INTEGRATION_TYPES);
+
+/**
+ * Generic SignedVerifier for Twilio webhooks (retained for unit tests; channel routes
+ * must use `twilioVoiceWebhook` or `twilioSmsWebhook`).
+ */
+export const twilioWebhook: SignedVerifier<IntegrationCredential> =
+  createTwilioWebhook("twilio-webhook", TWILIO_INTEGRATION_TYPES);
+
+const META_SIGNATURE_RE = /^sha256=[\da-f]{64}$/i;
+const META_INTEGRATION_TYPES = [
+  "meta",
+  "whatsapp",
+  "instagram",
+  "facebook_messenger",
+] as const;
+
+/**
+ * Meta webhook signature (`X-Hub-Signature-256`): `sha256=<64-hex>` HMAC-SHA256 over raw body.
+ * Validates strict format before constant-time comparison with zero fallback (ADR-009).
+ */
+export function verifyMetaSignature(
+  raw: string,
+  signature: string,
+  appSecret: string,
+): boolean {
+  if (!appSecret || !META_SIGNATURE_RE.test(signature)) return false;
+  const expected = `sha256=${createHmac("sha256", appSecret).update(raw).digest("hex")}`;
+  return safeEqual(signature.toLowerCase(), expected);
+}
+
+/**
+ * SignedVerifier for Meta (WhatsApp, Instagram, Facebook Messenger) webhooks. Validates
+ * `X-Hub-Signature-256` using the integration's sealed `appSecret` via `{ integration: integrationId }`.
+ */
+export const metaWebhook: SignedVerifier<IntegrationCredential> = {
+  name: "meta-webhook",
+  locate: ({ raw, params }) => locateIntegration(params, `meta:${digest(raw)}`),
+  verify: async (db, { raw, headers, params }) => {
+    const { credential, secrets } = await pathIntegrationIn(
+      db,
+      params,
+      META_INTEGRATION_TYPES,
+    );
+    const appSecret = secrets?.appSecret;
+    if (
+      typeof appSecret !== "string" ||
+      !verifyMetaSignature(
+        raw,
+        headers.get("x-hub-signature-256") ?? "",
+        appSecret,
+      )
+    )
+      throw unauthorized();
+    return credential;
+  },
+};
+
+const DISCORD_TOLERANCE_SECONDS = 5 * 60;
+const DISCORD_SIG_HEX_RE = /^[\da-f]{128}$/i;
+const DISCORD_PUBKEY_HEX_RE = /^[\da-f]{64}$/i;
+const DISCORD_TIMESTAMP_RE = /^\d{1,12}$/;
+// ASN.1 SPKI prefix for a raw 32-byte Ed25519 public key (OID 1.3.101.112).
+const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+
+function discordTimestampValid(timestamp: string, now: number): boolean {
+  if (!DISCORD_TIMESTAMP_RE.test(timestamp)) return false;
+  const seconds = Number(timestamp);
+  return (
+    Number.isInteger(seconds) &&
+    Math.abs(Math.floor(now / 1000) - seconds) <= DISCORD_TOLERANCE_SECONDS
+  );
+}
+
+/**
+ * Discord Ed25519 webhook signature: verifies `X-Signature-Ed25519` (128-hex) over
+ * `timestamp + raw` within a 5-minute replay window using the 64-hex Ed25519 public key.
+ */
+export function verifyDiscordSignature(
+  request: Pick<SignedRequest, "raw" | "headers">,
+  publicKeyHex: string,
+  now = Date.now(),
+): boolean {
+  const sigHex = request.headers.get("x-signature-ed25519") ?? "";
+  const timestamp = request.headers.get("x-signature-timestamp") ?? "";
+  if (
+    !discordTimestampValid(timestamp, now) ||
+    !DISCORD_SIG_HEX_RE.test(sigHex) ||
+    !DISCORD_PUBKEY_HEX_RE.test(publicKeyHex)
+  )
+    return false;
+  try {
+    const spki = Buffer.concat([
+      ED25519_SPKI_PREFIX,
+      Buffer.from(publicKeyHex, "hex"),
+    ]);
+    const keyObject = createPublicKey({
+      key: spki,
+      format: "der",
+      type: "spki",
+    });
+    return cryptoVerify(
+      null,
+      Buffer.from(`${timestamp}${request.raw}`, "utf8"),
+      keyObject,
+      Buffer.from(sigHex, "hex"),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * SignedVerifier for Discord interaction webhooks. Validates Ed25519 signature and 5-minute
+ * replay window using the integration's sealed `publicKey` via `{ integration: integrationId }`.
+ */
+export const discordWebhook: SignedVerifier<IntegrationCredential> = {
+  name: "discord-webhook",
+  locate: ({ raw, headers, params }) => {
+    const sigHex = headers.get("x-signature-ed25519") ?? "";
+    const timestamp = headers.get("x-signature-timestamp") ?? "";
+    if (
+      !discordTimestampValid(timestamp, Date.now()) ||
+      !DISCORD_SIG_HEX_RE.test(sigHex)
+    )
+      throw unauthorized();
+    return locateIntegration(
+      params,
+      `discord:${digest(`${timestamp}:${raw}`)}`,
+    );
+  },
+  verify: async (db, { raw, headers, params }) => {
+    const { credential, secrets } = await pathIntegration(
+      db,
+      params,
+      "discord",
+    );
+    const publicKey = secrets?.publicKey;
+    if (
+      typeof publicKey !== "string" ||
+      !verifyDiscordSignature({ raw, headers }, publicKey)
     )
       throw unauthorized();
     return credential;

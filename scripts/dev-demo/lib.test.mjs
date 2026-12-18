@@ -13,14 +13,27 @@ import {
 
 const secrets = {
   AUTH_SECRET: "auth",
+  NOTIFICATION_SECRET_ENCRYPTION_KEY: "enc",
   POSTGRES_PASSWORD: "p@ss/word",
   QUILLS_DEMO_PASSWORD: "demo",
 };
 const ports = { db: 1, api: 2, web: 3, smtp: 4, inbox: 5 };
 
-test("parseArgs accepts --reset and refuses other arguments", () => {
-  assert.deepEqual(parseArgs([]), { reset: false });
-  assert.deepEqual(parseArgs(["--", "--reset"]), { reset: true });
+test("parseArgs accepts --reset and --modules and refuses other arguments", () => {
+  assert.deepEqual(parseArgs([]), { reset: false, modules: null });
+  assert.deepEqual(parseArgs(["--", "--reset"]), {
+    reset: true,
+    modules: null,
+  });
+  assert.deepEqual(parseArgs(["--modules=portal,team"]), {
+    reset: false,
+    modules: "portal,team",
+  });
+  assert.deepEqual(parseArgs(["--reset", "--modules=portal,ai-studio"]), {
+    reset: true,
+    modules: "portal,ai-studio",
+  });
+  assert.throws(() => parseArgs(["--modules="]), /Missing value for --modules/);
   assert.throws(() => parseArgs(["--rest"]), /Unknown argument --rest/);
 });
 
@@ -49,6 +62,7 @@ test("demoEnv points every URL and the database at the demo stack", () => {
   assert.equal(env.DATABASE_URL, database);
   assert.equal(env.QUILLS_MIGRATION_DATABASE_URL, database);
   assert.equal(env.AUTH_SECRET, "auth");
+  assert.equal(env.NOTIFICATION_SECRET_ENCRYPTION_KEY, "enc");
   assert.equal(env.QUILLS_DEMO_PASSWORD, "demo");
   assert.equal(env.KANEO_API_PORT, "2");
   for (const key of ["KANEO_API_URL", "KANEO_INTERNAL_API_URL", "VITE_API_URL"])

@@ -1,7 +1,8 @@
+import { useGetMyTicketForm } from "../../hooks/support/use-get-my-ticket-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PortalProblem } from "../../core/types";
-import { portalHref } from "../../core/portal-href";
+import { portalProduct, portalHref } from "../../core/portal-href";
 import { useCreateMyTicket } from "../../hooks/support/use-create-my-ticket";
 import { useGetMyTickets } from "../../hooks/support/use-get-my-tickets";
 import { usePortalRuntime } from "../../portal/runtime";
@@ -24,29 +25,23 @@ export interface TicketsPageProps {
 export function TicketsPage(props: TicketsPageProps) {
   const { t } = useTranslation("quills");
   const portal = usePortalRuntime();
-  const workspace =
-    !portal.accessLoading &&
-    portal.access?.granted &&
-    portal.viewer.kind === "user"
-      ? props.workspaceId
-      : "";
+  const product = portalProduct(props.search);
+  const workspace = customerWorkspace(portal, props.workspaceId);
   const tickets = useGetMyTickets(
-    { param: { workspace }, query: { limit: "20" } },
+    { param: { workspace }, query: { limit: "20", product } },
     portal.viewer,
   );
+  const form = useGetMyTicketForm({ param: { workspace } }, portal.viewer);
   const create = useCreateMyTicket(portal.viewer);
   const [created, setCreated] = useState<{
     conversationId: string | null;
   } | null>(null);
   const items = tickets.data?.pages.flatMap((page) => page.items) ?? [];
-  const submit = async (values: {
-    title: string;
-    description?: string;
-  }): Promise<PortalProblem | void> => {
+  const submit = async (values: TicketInput): Promise<PortalProblem | void> => {
     try {
       const ticket = await create.mutateAsync({
         param: { workspace: props.workspaceId },
-        json: values,
+        json: { ...values, product },
       });
       setCreated({ conversationId: ticket.conversationId });
     } catch (error) {
@@ -68,7 +63,9 @@ export function TicketsPage(props: TicketsPageProps) {
       >
         <PortalGate
           workspaceId={props.workspaceId}
-          currentPath={portalHref(props.workspaceId, "support/tickets")}
+          currentPath={portalHref(props.workspaceId, "support/tickets", {
+            product,
+          })}
           audience={meta.audience}
           portalEnabled
           accessGranted={portal.access?.granted ?? false}
@@ -86,6 +83,7 @@ export function TicketsPage(props: TicketsPageProps) {
                     href={portalHref(
                       props.workspaceId,
                       `conversations/${created.conversationId}`,
+                      { product },
                     )}
                   >
                     {t("tickets.openConversation", {
@@ -97,11 +95,29 @@ export function TicketsPage(props: TicketsPageProps) {
             ) : (
               <>
                 <h2>{t("tickets.newTicket")}</h2>
-                <NewTicketForm onSubmit={submit} />
+                <StateView
+                  loading={form.isLoading}
+                  problem={form.error}
+                  onRetry={() => void form.refetch()}
+                >
+                  <NewTicketForm
+                    key={JSON.stringify([
+                      workspace,
+                      portal.viewer,
+                      form.data?.types.map((item) => item.id),
+                    ])}
+                    types={form.data?.types}
+                    onSubmit={submit}
+                  />
+                </StateView>
               </>
             )}
             {items.length ? (
-              <TicketList workspaceId={props.workspaceId} tickets={items} />
+              <TicketList
+                product={product}
+                workspaceId={props.workspaceId}
+                tickets={items}
+              />
             ) : (
               <EmptyState
                 art={<TicketsArt />}
@@ -124,3 +140,16 @@ export function TicketsPage(props: TicketsPageProps) {
     </PageFrame>
   );
 }
+
+function customerWorkspace(
+  portal: ReturnType<typeof usePortalRuntime>,
+  id: string,
+) {
+  return !portal.accessLoading &&
+    portal.access?.granted &&
+    portal.viewer.kind === "user"
+    ? id
+    : "";
+}
+
+type TicketInput = { title: string; description?: string };

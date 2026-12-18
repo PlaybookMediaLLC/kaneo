@@ -301,6 +301,31 @@ requests can complete during a concurrent role or project-grant change.
 
 ## Jobs and retention
 
+Dynamic audience segments default to an hourly refresh. The segment API accepts
+15 minutes, 1 hour, 6 hours, 24 hours or off. A new or edited scheduled segment
+is due on the next worker tick. Migration `0079_segment_refresh` marks existing
+live dynamic segments due unless their stored schedule explicitly disables it.
+The scheduler lists workspaces with due segments in `quills.runnable_workspaces`.
+Each sweep locks up to three rows, skipping rows locked by another worker.
+The worker and manual evaluation share a single bounded membership calculation.
+Unsupported stored rules and more than 10,000 matches preserve the previous
+members. Both manual and scheduled runs record the problem and next retry
+time, if enabled. Scheduled runs emit `segment.evaluated` only on membership
+changes. A failed manual check commits its status before returning HTTP 409
+and emits no membership event.
+The evaluate-all route processes up to 25 segments immediately and queues the
+remaining segments once, including any with periodic refresh disabled.
+
+The event worker rechecks individual customers after identify, profile and
+company membership changes. A change to a company rechecks up to 500 people
+against company-based rules. Larger companies and any segments beyond the
+first 100 are queued for a full refresh if periodic refresh is enabled.
+If it is off, use a manual refresh for those larger updates. The worker still
+rechecks individual profiles and locks the same segment rows as scheduled
+refreshes and writes only dynamic memberships. Up to 20 membership changes
+produce individual events. Larger sets produce one workspace summary.
+Replaying the event with unchanged customer data produces no membership event.
+
 The existing scheduler drains `quills.event` every ten seconds. Mutations record
 audit, event and job rows atomically. Workers use `SKIP LOCKED`, five-minute fencing
 leases, three attempts and bounded backoff. Missing jobs are recovered from the
@@ -401,7 +426,9 @@ staff actors. Imports hold an exclusive workspace lock, defer foreign keys until
 all rows are present, and commit atomically. Dry runs execute the complete import
 then roll back. Canonical profiles, workspace metadata and shared rosters are
 reapplied. Runtime jobs, sessions, API keys, outbox history, `item_shares`, and
-other ephemeral tables listed in `omittedTables` are excluded. `channel_accounts.config`
+other ephemeral tables listed in `omittedTables` are excluded. Personal reply
+presets and pending reply actions also stay on the source instance. A target with
+saved reply preferences cannot be reset by import. `channel_accounts.config`
 is redacted on export, and imported `email_sending_domains` rows are reset to
 `status = 'pending'` (`verified_at = null`, provider metadata cleared) so ownership
 must be re-verified on the target workspace without colliding with
@@ -532,6 +559,8 @@ All entries are workspace-owned, including per-workspace reference catalogues.
 | `realtime_overflow` | `kv.ts` |
 | `workspace_experiments` | `labs.ts` |
 | `macros` | `macros.ts` |
+| `reply_follow_ups` | `reply-follow-ups.ts` |
+| `pending_reply_actions` | `reply-follow-ups.ts` |
 | `post_merge_suggestions` | `merge-suggestions.ts` |
 | `post_subscriptions` | `notifications.ts` |
 | `notification_preferences` | `notifications.ts` |

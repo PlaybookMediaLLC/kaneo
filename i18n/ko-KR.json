@@ -565,6 +565,54 @@
 				"description": "로그인 후 바로 이곳으로 돌아와 검토할 수 있습니다.",
 				"submit": "로그인"
 			}
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"copied": "Backup codes copied.",
+			"copy": "Copy",
+			"copyFailed": "Copy the codes manually or download them.",
+			"disable": "Disable two-factor authentication",
+			"disabled": "Add a second step when signing in.",
+			"done": "Done",
+			"download": "Download",
+			"enable": "Set up authenticator",
+			"enabled": "An authenticator app protects your account.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"password": "Current password, if you have one",
+			"recovery": "Enter a backup code.",
+			"regenerate": "Replace backup codes",
+			"removed": "Authenticator removed.",
+			"reset": "Reset authenticator",
+			"resetFailed": "Could not reset the authenticator.",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"restart": "Start sign-in again",
+			"saved": "I saved these codes",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {
@@ -675,7 +723,7 @@
 			"toastRuleSavedGeneric": "워크스페이스 알림 규칙이 저장되었습니다",
 			"toastRuleRemovedGeneric": "워크스페이스 알림 규칙이 제거되었습니다",
 			"eventPreferencesTitle": "알림 받을 항목",
-			"eventPreferencesDescription": "내가 작성한 댓글, 멘션, 상태 변경은 나에게 알림을 보내지 않습니다.",
+			"eventPreferencesDescription": "직접 수행한 작업 할당, 댓글 작성, 멘션 또는 상태 변경에 대해서는 알림을 받지 않습니다.",
 			"eventTaskAssignments": "할당",
 			"eventComments": "댓글 및 멘션",
 			"eventCommentsHint": "내 작업의 새 댓글과 나를 @멘션한 경우.",
@@ -686,7 +734,7 @@
 			"saveEventPreferences": "알림 유형 저장",
 			"channelNotConnected": "연결되지 않음",
 			"channelOff": "꺼짐",
-			"channelsDescription": "알림은 항상 Kaneo에 표시됩니다. 채널을 연결하면 다른 곳에서도 받을 수 있습니다.",
+			"channelsDescription": "Kaneo 외부에서 알림을 받으려면 채널을 연결하고 아래에서 워크스페이스를 설정하세요.",
 			"channelsTitle": "채널",
 			"configure": "구성",
 			"configureChannel": "{{channel}} 구성",
@@ -727,7 +775,7 @@
 			"stopSending": "전송 중지",
 			"stopSendingDescription": "이 워크스페이스의 알림은 Kaneo에서만 표시됩니다.",
 			"stopSendingTitle": "{{workspaceName}}에서 전송을 중지할까요?",
-			"workspacesDescription": "채널을 사용할 수 있는 워크스페이스와 프로젝트를 선택하세요.",
+			"workspacesDescription": "Kaneo 외부에서 알림을 받으려면 워크스페이스마다 채널을 선택하고 규칙을 저장하세요.",
 			"workspacesTitle": "워크스페이스"
 		},
 		"preferencesPage": {
@@ -1953,7 +2001,8 @@
 			"revokeConfirm": "피드 폐기",
 			"revokeConfirmDescription": "이 링크를 사용하는 캘린더 앱은 더 이상 업데이트를 받지 않습니다. 이 작업은 되돌릴 수 없습니다.",
 			"revokeConfirmTitle": "이 피드를 폐기할까요?",
-			"revoking": "폐기 중…"
+			"revoking": "폐기 중…",
+			"projectLabel": "{{name}}(이 프로젝트에서만 사용)"
 		},
 		"invitationEmailFailed": "Invitation saved, but email delivery failed. Check SMTP settings and resend the invitation.",
 		"billing": {
@@ -1981,7 +2030,34 @@
 				"roles": "Workspace roles and permissions",
 				"singleUser": "Single user",
 				"unlimitedMembers": "Unlimited team members",
-				"unlimitedProjects": "Unlimited projects and tasks"
+				"unlimitedProjects": "Unlimited projects and tasks",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "Free",
@@ -2005,6 +2081,22 @@
 				"team": {
 					"name": "Team",
 					"tagline": "For teams working together"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "청구서, 결제 수단, 해지는 Creem에서 처리됩니다.",
@@ -2015,7 +2107,10 @@
 				"perMonth": "/ month",
 				"perUserMonth": "/ user / month",
 				"perUserYear": "/ user / year",
-				"perYear": "/ year"
+				"perYear": "/ year",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "Payments are securely processed by Creem. Prices exclude tax where applicable.",
 			"renews": "Renews",
@@ -2052,7 +2147,36 @@
 			"checkoutSuccess": {
 				"title": "구독해 주셔서 감사합니다",
 				"description": "결제가 접수되었습니다. 확인되는 대로 아래 플랜이 업데이트됩니다."
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
+			},
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"workspacePlugins": {
 			"empty": {
@@ -2968,7 +3092,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "SMTP 필요",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3083,7 +3207,13 @@
 				"open": "열기",
 				"close": "닫기"
 			},
-			"plugins": "플러그인"
+			"plugins": "플러그인",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "저장된 답변 삽입…",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "프로젝트",
@@ -3302,7 +3432,8 @@
 			},
 			"due_date_reminder": {
 				"title": "작업 마감 임박",
-				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다"
+				"content": "{{taskTitle}}이(가) {{leadTime}} 후에 마감됩니다",
+				"contentSoon": "{{taskTitle}} 마감일이 다가옵니다"
 			},
 			"task_overdue": {
 				"title": "작업 기한 초과",
@@ -3756,10 +3887,7 @@
 		"backlog": {
 			"pageTitle": "{{name}}님의 백로그",
 			"noTasksToMove": "이동할 계획된 작업이 없습니다",
-			"moveAllConfirm": "계획된 작업 {{count}}개를 모두 할 일로 이동하시겠습니까?",
-			"moveAllSuccess": "작업 {{count}}개를 할 일로 이동했습니다",
 			"plan": "계획",
-			"moveAllTooltip": "계획된 작업 모두 할 일로 이동",
 			"moveAll": "모두 이동",
 			"addTask": "작업 추가",
 			"sections": {
@@ -3771,7 +3899,12 @@
 				"dueThisWeek": "이번 주 마감",
 				"dueNextWeek": "다음 주 마감",
 				"noDueDate": "마감일 없음"
-			}
+			},
+			"moveAllToColumnConfirm": "계획된 작업 {{count}}개를 모두 ‘{{column}}’ 열로 이동하시겠습니까?",
+			"moveAllToColumnSuccess": "작업 {{count}}개를 ‘{{column}}’ 열로 이동했습니다",
+			"moveAllToBoardTooltip": "계획된 작업을 모두 보드로 이동",
+			"noOpenColumn": "작업을 이동하기 전에 다른 열과 상태가 겹치지 않는 열린 열을 보드에 추가하세요.",
+			"moveAllChanged": "백로그 또는 이동 대상이 변경되었습니다. 백로그를 확인한 후 다시 시도하세요."
 		},
 		"sort": {
 			"direction": "방향",
@@ -4766,6 +4899,7 @@
 			"tooManyRequests": "요청이 너무 많습니다. 잠시 기다려 주세요.",
 			"unreachable": "서버에 연결할 수 없습니다. 연결 상태와 서버 주소를 확인하세요.",
 			"httpsRequired": "안전하게 로그인하려면 HTTPS 주소로 연결하세요.",
+			"unsupportedImage": "지원하지 않는 이미지 형식입니다. 다른 이미지를 선택하세요.",
 			"uploadFailed": "업로드에 실패했습니다({{status}})"
 		},
 		"home": {
@@ -5423,6 +5557,16 @@
 		},
 		"permissions": {
 			"photos": "Kaneo는 작업과 댓글에 이미지를 첨부하고 프로필 사진을 설정하기 위해 사진을 사용합니다."
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"recovery": "Enter a backup code.",
+			"restart": "Start sign-in again",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
 		}
 	}
 }

@@ -17,15 +17,19 @@ import { httpUrl } from "../portal/feedback/viewer";
 
 export type Db = Parameters<AnyQuillsRoute["handler"]>[0]["db"];
 
-/** Rows that are customers of this workspace. Use with `customerFrom`. */
-export const isCustomer = and(
+const isCustomerPrincipal = and(
   isNull(principal.kaneoUserId),
   isNull(principal.testOwnerPrincipalId),
+  eq(principal.role, "user"),
+  inArray(principal.type, ["user", "anonymous"]),
+)!;
+
+/** Rows that are customers of this workspace. Use with `customerFrom`. */
+export const isCustomer = and(
+  isCustomerPrincipal,
   // A portal profile links a Kaneo account with no membership (decision D1) and is a customer.
   // A profile whose account has a teammate principal here (a member, now or before) is not.
   sql`not exists (select 1 from ${principal} m where m.kaneo_user_id = ${user.kaneoUserId})`,
-  eq(principal.role, "user"),
-  inArray(principal.type, ["user", "anonymous"]),
 )!;
 
 const notTestAuthor = (author: SQL) =>
@@ -42,9 +46,11 @@ export const personColumns = {
   userId: user.id,
   type: principal.type,
   name: user.name,
+  displayName: principal.displayName,
   email: user.email,
   contactEmail: principal.contactEmail,
   image: user.image,
+  avatarUrl: principal.avatarUrl,
   emailVerified: user.emailVerified,
   country: user.country,
   locale: user.locale,
@@ -102,9 +108,9 @@ export const person = z.object({
       "Principal ID of the person: their actor in the support desk. Use it in the `/users/{principalId}` routes.",
     example: "principal_01m8rz9gc9fztr3vaz4e3hnkwt",
   }),
-  userId: z.string().openapi({
+  userId: z.string().nullable().openapi({
     description:
-      "ID of the person's customer profile, which holds their name, email and attributes.",
+      "ID of the person's customer profile, which holds their name, email and attributes. Null for channel-only leads (such as inbound voice or messaging callers) without a linked profile row.",
     example: "user_01m8rz9gcafztr3vbvz8yn3197",
   }),
   name: z.string().openapi({
@@ -200,16 +206,19 @@ export type PrincipalId = typeof principal.$inferSelect.id;
 type PersonRow = Awaited<ReturnType<typeof loadCustomer>>;
 export const toPerson = (row: PersonRow): z.input<typeof person> => ({
   principalId: row.principalId,
-  userId: row.userId,
-  name: row.name,
+  userId: row.userId ?? null,
+  name:
+    row.name ??
+    row.displayName ??
+    (row.type === "anonymous" ? "Visitor" : "Customer"),
   email: realEmail(row.email),
   contactEmail: realEmail(row.contactEmail),
-  image: httpUrl(row.image),
-  emailVerified: row.emailVerified,
+  image: httpUrl(row.image ?? row.avatarUrl),
+  emailVerified: row.emailVerified ?? false,
   isLead: row.type === "anonymous",
-  country: row.country,
-  locale: row.locale,
-  externalId: row.externalId,
+  country: row.country ?? null,
+  locale: row.locale ?? null,
+  externalId: row.externalId ?? null,
   attributes: attributeList(parseMetadata(row.metadata)),
   companyId: row.companyId,
   blockedAt: row.blockedAt,
@@ -221,13 +230,27 @@ export const toPerson = (row: PersonRow): z.input<typeof person> => ({
 
 /** One customer of this workspace, or 404. `lock` holds the principal row. */
 export async function loadCustomer(db: Db, principalId: string, lock = false) {
-  const query = db
+  if (lock) {
+    // Lock `principal` directly before the `leftJoin`: PostgreSQL forbids bare
+    // `FOR UPDATE` on the nullable side of an outer join, and Drizzle qualifies
+    // `for("update", { of: principal })` with the schema (`"quills"."principal"`),
+    // which PostgreSQL rejects ("FOR UPDATE must specify unqualified relation names").
+    const [locked] = await db
+      .select({ id: principal.id })
+      .from(principal)
+      .where(
+        and(eq(principal.id, principalId as PrincipalId), isCustomerPrincipal),
+      )
+      .limit(1)
+      .for("update");
+    if (!locked) throw new HTTPException(404, { message: "Person not found" });
+  }
+  const [row] = await db
     .select(personColumns)
     .from(principal)
-    .innerJoin(user, eq(user.id, principal.userId))
+    .leftJoin(user, eq(user.id, principal.userId))
     .where(and(eq(principal.id, principalId as PrincipalId), isCustomer))
     .limit(1);
-  const [row] = await (lock ? query.for("update") : query);
   if (!row) throw new HTTPException(404, { message: "Person not found" });
   return row;
 }

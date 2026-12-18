@@ -47,6 +47,7 @@ export const selectMessages = (db: Database, where: SQL | undefined) =>
         string | null
       >`coalesce(${user.name}, ${principal.displayName})`,
       content: conversationMessages.content,
+      citations: conversationMessages.citations,
       contentJson: conversationMessages.contentJson,
       metadata: conversationMessages.metadata,
       attachments: conversationMessages.attachments,
@@ -154,6 +155,7 @@ export async function toMessages(
   return rows.map(({ contentJson, metadata, attachments, ...row }) => ({
     ...row,
     conversationId: row.conversationId!,
+    fromAssistant: metadata?.assistantReply === true,
     systemKind: metadata?.systemEvent?.kind ?? null,
     systemActorPrincipalId: metadata?.systemEvent?.actorPrincipalId ?? null,
     emailAuth: metadata?.emailAuth ?? null,
@@ -204,6 +206,8 @@ export async function findMessage(db: Database, id: MessageId) {
       scheduledSendAt: conversationMessages.scheduledSendAt,
       createdAt: conversationMessages.createdAt,
       metadata: conversationMessages.metadata,
+      redactedAt: conversationMessages.redactedAt,
+      assignedTeamId: conversations.assignedTeamId,
       visibility: conversations.visibility,
       ownerPrincipalId: conversations.ownerPrincipalId,
     })

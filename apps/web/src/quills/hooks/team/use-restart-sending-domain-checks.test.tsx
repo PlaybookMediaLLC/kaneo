@@ -24,6 +24,12 @@ describe("useRestartSendingDomainChecks", () => {
         "team",
         "getEmailChannelConfig",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getSetupState",
+      ),
     ],
   });
 });

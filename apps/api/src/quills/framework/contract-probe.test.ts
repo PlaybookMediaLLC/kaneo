@@ -185,4 +185,40 @@ describe("contract probes", () => {
       ),
     ).toEqual(["the audited read recorded no audit event"]);
   });
+  it("parses raw form-encoded bodies when formBody is enabled", async () => {
+    query.mockResolvedValue({
+      rows: [
+        {
+          events: 1,
+          matchingEvents: 1,
+          audit: 1,
+          matchingAudit: 1,
+          jobs: 1,
+          eventJobs: 1,
+        },
+      ],
+    });
+    const formRoute: AnyQuillsRoute = {
+      ...route,
+      audience: "signed",
+      formBody: true,
+      body: z.object({ CallSid: z.string() }),
+      event: ({ body }: { body: { CallSid: string } }) => ({
+        type: "voice_call.updated",
+        entityType: "voice_call",
+        entityId: body.CallSid,
+      }),
+    };
+    expect(
+      await outboxIssues(
+        formRoute,
+        { raw: "CallSid=CA12345&From=%2B14155550123" },
+        "<Response/>",
+        "2026-01-01",
+        "before",
+        { principalId: null },
+      ),
+    ).toEqual([]);
+    expect(query.mock.calls[0]![1]).toContain("CA12345");
+  });
 });

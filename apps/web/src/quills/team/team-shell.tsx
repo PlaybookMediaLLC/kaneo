@@ -1,3 +1,4 @@
+import { usePinnedViews } from "./use-pinned-views";
 import { useLocation } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
@@ -24,7 +25,7 @@ import { TeamSidebar } from "./team-sidebar";
 
 export type TeamShellProps = Omit<
   TeamRailProps,
-  "counts" | "onNavigate" | "mode" | "section"
+  "inboxHome" | "counts" | "onNavigate" | "mode" | "section"
 > & {
   children: ReactNode;
 };
@@ -62,28 +63,30 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
           onFavorite: (title: string) => toggleFavorite(path, title),
         }
       : null;
-  // The 95% scale and the icon stroke in index.css match this attribute on html.
-  useLayoutEffect(() => {
-    document.documentElement.setAttribute("data-quills-shell", "");
-    return () => document.documentElement.removeAttribute("data-quills-shell");
-  }, []);
+  useShellStyle();
   // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
-  const counts = useGetTeamCounts(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
-  const settings = useListSettings(
-    { param: { workspaceId: mode === "app" ? rail.workspaceId : "" } },
-    team.viewer,
-  );
+  const input = {
+    param: { workspaceId: mode === "app" ? rail.workspaceId : "" },
+  };
+  const counts = useGetTeamCounts(input, team.viewer);
+  const settings = useListSettings(input, team.viewer);
   const [menuOpen, setMenuOpen] = useState(false);
+  const visibleCounts =
+    counts.error || !team.permissions.read || team.permissionsLoading
+      ? undefined
+      : counts.data;
+  const pins = usePinnedViews(
+    section === "conversations",
+    mode === "app" && settings.data?.modules?.supportInbox !== false,
+  );
   const nav = (onNavigate?: () => void) => (
     <>
       <TeamRail
         {...rail}
+        inboxHome={pins.home}
         mode={mode}
         section={section}
-        counts={counts.data}
+        counts={visibleCounts}
         onNavigate={onNavigate}
       />
       <div className="flex w-64 min-w-0">
@@ -94,10 +97,12 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
           />
         ) : (
           <TeamSidebar
+            key={section}
+            pins={pins}
             workspaceId={rail.workspaceId}
             section={section}
-            counts={counts.data}
-            modules={settings.data?.modules}
+            counts={visibleCounts}
+            modules={settings.error ? undefined : settings.data?.modules}
             favorites={favorites}
             onNavigate={onNavigate}
           />
@@ -106,7 +111,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     </>
   );
   return (
-    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar md:flex-row">
+    <div className="flex h-svh min-h-0 w-full flex-col bg-sidebar [--ring:var(--muted-foreground)] dark:[--faint-foreground:var(--muted-foreground)] md:flex-row">
       <AppBadge workspaceId={rail.workspaceId} viewer={team.viewer} quills />
       {mode === "focus" ? null : (
         <>
@@ -118,7 +123,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
               <SheetContent
                 side="left"
                 showCloseButton={false}
-                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0"
+                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0 [--ring:var(--muted-foreground)]"
               >
                 <SheetTitle className="sr-only">
                   {t(
@@ -141,7 +146,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
         className={cn(
           "relative min-h-0 min-w-0 flex-1 overflow-auto bg-background",
           mode !== "focus" &&
-            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-xs",
+            "md:my-2 md:me-2 md:rounded-xl md:border md:border-border md:shadow-sm",
         )}
       >
         <TeamHeaderContext.Provider value={header}>
@@ -150,4 +155,12 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
       </main>
     </div>
   );
+}
+
+function useShellStyle() {
+  // The 95% scale and the icon stroke in index.css match this attribute on html.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-quills-shell", "");
+    return () => document.documentElement.removeAttribute("data-quills-shell");
+  }, []);
 }

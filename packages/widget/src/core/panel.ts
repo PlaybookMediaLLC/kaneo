@@ -1,5 +1,4 @@
 import { ensureStyles, svgIcon } from "./style.js";
-import { X } from "../icons/phosphor.js";
 import { launcherCopy } from "./launcher-copy.js";
 import type { WidgetMode, WidgetTabKey, WidgetViewName } from "./options.js";
 
@@ -8,6 +7,8 @@ export interface PanelOptions {
   widgetUrl: string;
   placement: "left" | "right";
   defaultBoard?: string;
+  /** Stable support product slug within this workspace. */
+  product?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
   mode?: WidgetMode;
@@ -44,6 +45,7 @@ export function createPanel(opts: PanelOptions): PanelHandle {
 
   const params = new URLSearchParams();
   for (const [k, v] of [
+    ["product", opts.product],
     ["board", opts.defaultBoard],
     ["mode", opts.mode === "support" ? "support" : ""],
     ["view", opts.initialView],
@@ -115,7 +117,7 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   fallbackClose.type = "button";
   fallbackClose.className = "quackback-panel-close";
   fallbackClose.setAttribute("aria-label", "Close feedback widget");
-  fallbackClose.innerHTML = svgIcon(16, X);
+  fallbackClose.innerHTML = svgIcon(16, "close");
   fallbackClose.addEventListener("click", opts.onBackdropClick, signal);
   if (!inline) panel.appendChild(fallbackClose);
 

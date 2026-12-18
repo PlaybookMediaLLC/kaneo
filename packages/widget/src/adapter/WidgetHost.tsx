@@ -1,3 +1,5 @@
+import { useProduct } from "./use-product.js";
+import { postWrite } from "./proactive.js";
 import { removeAvatar, squareAvatar, uploadAvatar } from "./avatar.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WidgetView } from "../ui/WidgetView.js";
@@ -158,9 +160,10 @@ export function WidgetHost({
   widgetProxied?: boolean;
   params: URLSearchParams;
 }) {
+  const slug = params.get("product") ?? undefined;
   const api = useMemo(
-    () => createApi(base, fetch, { widgetProxied }),
-    [base, widgetProxied],
+    () => createApi(base, fetch, { widgetProxied, product: slug }),
+    [base, widgetProxied, slug],
   );
   const bridge = useRef<ParentBridge | null>(null);
   const [config, setConfig] = useState<Config | "off" | "error" | null>(null);
@@ -248,6 +251,11 @@ export function WidgetHost({
           bridge.current?.post({ type: "quackback:logout-complete" }),
         );
     }
+    if (message.type === "write") {
+      void postWrite(api, message).then((receipt) =>
+        bridge.current?.post(receipt),
+      );
+    }
     if (message.type === "identify") {
       if (message.identity === null) scrubIframeState(false);
       void visitor.identify(message.identity).then((result) =>
@@ -308,7 +316,9 @@ export function WidgetHost({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ready = typeof config === "object" && config !== null;
+  const product = useProduct(api, slug, visitor.session);
+  const ready =
+    typeof config === "object" && config !== null && (!slug || !!product);
   // Keep visitor presence warm while the messenger is open & visible so offline emails pause (#319).
   useEffect(() => {
     if (!active || !ready || !visitor.session || !config.surfaces.messenger) {
@@ -327,13 +337,21 @@ export function WidgetHost({
       abort.abort();
     };
   }, [active, ready, visitor.session, config, api]);
-  const allowedBoards = useMemo(() => {
+  const hostBoards = useMemo(() => {
     const items = params
       .getAll("boardScope")
       .map((item) => item.trim())
       .filter(Boolean);
     return items.length ? items : undefined;
   }, [params]);
+  const allowedBoards = useMemo(() => {
+    if (!product) return hostBoards;
+    const ids = [product.publicBoardId, product.memberBoardId].filter(
+      (id): id is string => !!id,
+    );
+    // An empty allowedBoards array means unrestricted in the legacy widget.
+    return ids.length ? ids : ["/no-boards"];
+  }, [product, hostBoards]);
   const changelogCategories = useMemo(() => {
     const items = params
       .getAll("category")
@@ -341,9 +359,16 @@ export function WidgetHost({
       .filter(Boolean);
     return items.length ? items : undefined;
   }, [params]);
-  const [scopedBoardIds, setScopedBoardIds] = useState<
-    string[] | null | undefined
-  >(() => (allowedBoards ? null : undefined));
+  const [boardState, setBoardState] = useState<{
+    session: number | null;
+    ids: string[] | null | undefined;
+  }>();
+  const scopedBoardIds =
+    boardState?.session === visitor.session
+      ? boardState.ids
+      : slug || allowedBoards
+        ? null
+        : undefined;
   const data = useWidgetData({
     api,
     session: ready ? visitor.session : null,
@@ -354,8 +379,9 @@ export function WidgetHost({
     locale,
     board: params.get("board") ?? undefined,
     allowedBoards,
+    hostBoards: product ? hostBoards : undefined,
     changelogCategories,
-    onScopedBoardIds: setScopedBoardIds,
+    onScopedBoardIds: (ids) => setBoardState({ session: visitor.session, ids }),
     composeBoard,
     pollIntervalMs: ready ? config.pollIntervalMs : 10_000,
     context,
@@ -493,7 +519,13 @@ export function WidgetHost({
       {...(visitor.portal && {
         onOpenPortal: () =>
           (visitor.portal === "sign-in"
-            ? openPortalSignedIn(api, base).then(() => "opened" as const)
+            ? openPortalSignedIn(
+                api,
+                base,
+                slug
+                  ? "/support?product=" + encodeURIComponent(slug)
+                  : undefined,
+              ).then(() => "opened" as const)
             : api.sendPortalLink()
           ).catch((error: unknown) => {
             // A portal sign-in linked this profile and ended its session: identify again.
@@ -517,7 +549,8 @@ export function WidgetHost({
         ? {
             replyTime: config.replyTime ?? undefined,
             greeting: config.greeting,
-            brandName: config.brandName ?? undefined,
+            brandName: product?.name ?? config.brandName ?? undefined,
+            brandAccent: product?.color,
             showPoweredBy: config.showPoweredBy,
           }
         : { showPoweredBy: false })}
@@ -537,7 +570,7 @@ export function WidgetHost({
               onCaptureScreenshot: capture.request,
             }),
         })}
-      {...(config === "error" || visitor.failed
+      {...(config === "error" || product === null || visitor.failed
         ? {
             loadState: "error" as const,
             onRetryLoad: async () => {

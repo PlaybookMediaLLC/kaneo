@@ -1,6 +1,9 @@
 import {
   AlarmClock,
   Archive,
+  Bot,
+  UserRoundCheck,
+  Sparkles,
   CircleCheck,
   Inbox,
   type LucideIcon,
@@ -12,9 +15,11 @@ import {
 import type { CreateConversationViewRequest } from "../../api/team/create-conversation-view";
 import {
   viewTitleKeys,
+  withSavedView,
   type InboxView,
   type ListContext,
   type ListStatus,
+  conversationStatuses,
   type SavedView,
 } from "./conversation-list";
 
@@ -73,6 +78,35 @@ export const listFilters: readonly ListFilter[] = [
     status: "closed",
   },
   {
+    id: "ai",
+    labelKey: "team-conversations.agent.all",
+    view: "all",
+    status: "ai",
+    icon: Bot,
+    group: true,
+  },
+  {
+    id: "ai-pending",
+    labelKey: "team-conversations.agent.pending",
+    view: "all",
+    status: "ai-pending",
+    icon: Sparkles,
+  },
+  {
+    id: "ai-escalated",
+    labelKey: "team-conversations.agent.escalated",
+    view: "all",
+    status: "ai-escalated",
+    icon: UserRoundCheck,
+  },
+  {
+    id: "ai-resolved",
+    labelKey: "team-conversations.agent.resolved",
+    view: "all",
+    status: "ai-resolved",
+    icon: CircleCheck,
+  },
+  {
     id: "spam",
     labelKey: "team-conversations.filters.spam",
     icon: ShieldAlert,
@@ -108,10 +142,16 @@ export function chooseFilter(
   value: string,
 ): ListContext | null {
   if (value.startsWith(SAVED))
-    return { ...context, savedView: value.slice(SAVED.length) };
+    return withSavedView(context, value.slice(SAVED.length));
   const filter = listFilters.find((item) => item.id === value);
   return filter
-    ? { view: filter.view, status: filter.status, search: context.search }
+    ? {
+        view: filter.view,
+        status: filter.status,
+        search: context.search,
+        ...(context.productId ? { productId: context.productId } : {}),
+        ...(context.channel ? { channel: context.channel } : {}),
+      }
     : null;
 }
 
@@ -135,20 +175,32 @@ type Rules = CreateConversationViewRequest["json"]["filters"]["rules"];
  * rule, so those lists cannot be saved (null).
  */
 export function viewRules(context: ListContext): Rules | null {
-  if (context.status === "spam" || context.savedView || context.search)
+  if (
+    context.status === "spam" ||
+    context.status.startsWith("ai") ||
+    context.savedView ||
+    context.search
+  )
     return null;
+  const rules: Rules = [];
+  if (context.productId)
+    rules.push({ field: "product", value: context.productId });
   if (context.view === "queue")
     return [
+      ...rules,
       { field: "status", value: "open" },
       { field: "waiting", value: true },
     ];
-  const rules: Rules = [];
   if (context.view === "mine") rules.push({ field: "assignee", value: "me" });
   if (context.view === "unassigned")
     rules.push({ field: "assignee", value: "unassigned" });
   if (context.status === "unread" || context.status === "archived")
     rules.push({ field: context.status, value: true });
-  else if (context.status !== "any")
-    rules.push({ field: "status", value: context.status });
+  else {
+    const status = conversationStatuses.find(
+      (value) => value === context.status,
+    );
+    if (status) rules.push({ field: "status", value: status });
+  }
   return rules;
 }

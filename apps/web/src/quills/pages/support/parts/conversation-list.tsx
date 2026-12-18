@@ -7,12 +7,14 @@ import { Badge } from "../../../ui/upstream";
 type Conversation = ListMyConversationsResponse["items"][number];
 export interface ConversationListProps {
   workspaceId: string;
+  product?: string;
   conversations: Conversation[];
 }
 
 /** The customer's conversations as rows. The subject link covers the whole row. */
 export function ConversationList({
   workspaceId,
+  product,
   conversations,
 }: ConversationListProps) {
   const { t, i18n } = useTranslation("quills");
@@ -32,6 +34,7 @@ export function ConversationList({
                 href={portalHref(
                   workspaceId,
                   `conversations/${conversation.id}`,
+                  { product },
                 )}
                 aria-label={t("support.openConversation", { subject })}
                 className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"

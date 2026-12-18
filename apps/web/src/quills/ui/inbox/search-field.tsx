@@ -27,7 +27,9 @@ export function SearchField({
   className,
 }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
-  useKeyShortcuts({ [KEY]: () => input.current?.focus() }, shortcut);
+  useKeyShortcuts({ [KEY]: () => input.current?.focus() }, shortcut, {
+    [KEY]: "team-conversations.keys.focus",
+  });
   return (
     <InputGroup className={className}>
       <InputGroupInput

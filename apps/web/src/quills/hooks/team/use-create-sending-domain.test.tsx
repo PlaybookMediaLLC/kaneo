@@ -28,6 +28,12 @@ describe("useCreateSendingDomain", () => {
         "team",
         "listSendingDomains",
       ),
+      quillsOperationKey(
+        "workspace_test_1",
+        { kind: "anonymous" },
+        "team",
+        "getSetupState",
+      ),
     ],
   });
 });

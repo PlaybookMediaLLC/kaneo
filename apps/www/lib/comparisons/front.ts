@@ -13,7 +13,7 @@ export const front: Comparison = {
   subheading:
     "Front turns email and messaging into a shared inbox, with Copilot and Autopilot as paid AI add-ons. Kaneo is a shared inbox built for support, with a help center, AI assistant, status page and feedback boards in the base product.",
   verdict:
-    "Kaneo is a good Front alternative for support teams that want a shared inbox plus self-service, with AI replies included in the plan. The AI assistant, help center and status page are on every Kaneo plan, from $10 a month ($8 billed yearly). Front is better for teams that also run sales and operations out of email, or need SMS, WhatsApp and social channels.",
+    "Kaneo is a good Front alternative for support teams that want an omnichannel shared inbox (chat, email, Voice AI, WhatsApp, Instagram DM, Messenger, Discord, SMS, portal, and GitHub) plus self-service, with AI replies included in the plan. The AI assistant, Help Center authoring, and status page incident management are on every Kaneo plan, from $10 a month ($8 billed yearly), with visual DAG workflows, macros, and SLA policies in the Admin UI and REST API. Front is better for non-support sales, logistics, and operations teams that want an email client for general company correspondence.",
   facts: {
     hosting:
       "Kaneo Cloud, or a dedicated Enterprise instance hosted in the EU. Front is cloud only",
@@ -43,16 +43,20 @@ export const front: Comparison = {
     },
     {
       feature: "Channels on entry plan",
-      kaneo: "Widget, email, portal, GitHub",
+      kaneo: "Widget, email, portal, GitHub, Voice AI & social/SMS",
       them: "One channel type",
     },
     {
       feature: "Knowledge base",
-      kaneo: "Every plan",
+      kaneo: "Every plan (Admin UI + API)",
       them: "Basic on Starter",
     },
     { feature: "Status page", kaneo: true, them: false },
-    { feature: "WhatsApp", kaneo: false, them: "Paid add-on" },
+    {
+      feature: "WhatsApp, SMS & social DMs",
+      kaneo: "Included (WhatsApp, IG, Messenger, Discord, SMS)",
+      them: "Paid add-on / omnichannel tiers",
+    },
   ],
   reasons: [
     {
@@ -69,7 +73,7 @@ export const front: Comparison = {
     },
   ],
   honestNote:
-    "Front is the better shared inbox for teams that work across email, SMS and social, and for sales or operations teams who live in email. It has a mature rules engine, a large integration library and an Autopilot agent priced per conversation. Kaneo has no SMS, WhatsApp or social channels, and its macros, SLA policies and automations are configured through the REST API.",
+    "Front is the better shared inbox for sales, logistics, and operations teams that live inside general-purpose email and want an Outlook/Gmail-style workspace with a large ecosystem of CRM and freight integrations. Kaneo is purpose-built for customer support and product teams — shipping Voice AI, WhatsApp, Instagram DM, Facebook Messenger, Discord, SMS, visual DAG workflows, macros, SLA policies, Live QA Monitors, and Staged Releases in both the Admin UI and REST API, alongside feedback boards, roadmap, status page, and projects.",
   faq: [
     {
       question: "Is Kaneo a shared inbox like Front?",
@@ -79,12 +83,13 @@ export const front: Comparison = {
     {
       question: "How much does Front's AI cost?",
       answer:
-        "Copilot is a $20 per seat a month add-on on Starter and Professional and is included in Enterprise. Autopilot starts at $0.39 per conversation. Kaneo includes 1,000 to 20,000 AI replies a month by plan, extra replies are $10 per 1,000, and replies on your own OpenAI or Anthropic key are unlimited.",
+        "Copilot is a $20 per seat a month add-on on Starter and Professional and is included in Enterprise. Autopilot starts at $0.39 per conversation. Kaneo includes 1,000 to 20,000 AI replies a month by plan, extra replies are $10 per 1,000, and replies on your own OpenAI, Anthropic or OpenRouter key are unlimited.",
     },
     {
-      question: "Does Front support WhatsApp and SMS?",
+      question:
+        "Does Kaneo support WhatsApp, SMS, and social channels like Front?",
       answer:
-        "SMS is part of Front's omnichannel plans, and native WhatsApp is a paid add-on on Professional and Enterprise, billed at Meta's cost plus a 20% fee. Kaneo supports neither.",
+        "Yes. Front includes SMS on omnichannel plans and sells WhatsApp as a paid add-on billed at Meta's cost plus a 20% fee. Kaneo includes WhatsApp Business, Instagram DM, Facebook Messenger, Discord, Twilio SMS, and Voice AI (Twilio, SIP, WebRTC) in the same unified inbox with no per-channel markup.",
     },
     {
       question: "Can I try Kaneo before switching?",
@@ -93,7 +98,7 @@ export const front: Comparison = {
     },
   ],
   related: ["help-scout", "zendesk", "intercom", "freshdesk"],
-  verifiedOn: "2026-12-01",
+  verifiedOn: "2026-12-14",
   sources: [
     { label: "Front pricing", href: "https://front.com/pricing" },
     { label: "Kaneo pricing", href: "/pricing" },

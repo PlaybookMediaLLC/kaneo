@@ -20,7 +20,7 @@ import {
   priorityKeys,
   type Priority,
 } from "../../team-conversations/conversation-list";
-import { ActionProblem } from "./action-problem";
+import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { conversationFacts } from "../conversation-facts";
 import { PropertySelect } from "../../../ui/inbox/property-select";
 import { TagEditor } from "./tag-editor";
@@ -76,6 +76,11 @@ export function ConversationSection({
         : String(value);
   return (
     <PanelSection title={t("team-conversations.properties.title")}>
+      {conversation.productName && (
+        <PropertyRow label={t("team-conversations.product")}>
+          {conversation.productName}
+        </PropertyRow>
+      )}
       <PropertyRow label={t("team-conversations.properties.team")}>
         <PropertySelect
           ghost

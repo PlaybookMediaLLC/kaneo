@@ -27,6 +27,7 @@ export interface WidgetHealthProps {
   workspaceId: string;
   apiBase: string;
   canManage: boolean;
+  fromSetup?: boolean;
 }
 
 const DOT_CLASS: Record<WidgetHealthCheck["status"], string> = {
@@ -40,6 +41,7 @@ export function WidgetHealth({
   workspaceId,
   apiBase,
   canManage,
+  fromSetup = false,
 }: WidgetHealthProps) {
   const { t } = useTranslation("quills");
   const [diag, setDiag] = useState<WidgetDiagnosticsPayload | null>(null);
@@ -82,7 +84,13 @@ export function WidgetHealth({
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      toast.success(t("team-share.widget.quickSetupDone"));
+      toast.success(
+        t(
+          fromSetup
+            ? "team.setup.toasts.widgetConfigured"
+            : "team-share.widget.quickSetupDone",
+        ),
+      );
       setOpenSetup(false);
       await loadDiagnostics();
     } catch {

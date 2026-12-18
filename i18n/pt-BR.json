@@ -575,6 +575,54 @@
 				"description": "Você voltará para cá logo em seguida para revisá-lo.",
 				"submit": "Entrar"
 			}
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"copied": "Backup codes copied.",
+			"copy": "Copy",
+			"copyFailed": "Copy the codes manually or download them.",
+			"disable": "Disable two-factor authentication",
+			"disabled": "Add a second step when signing in.",
+			"done": "Done",
+			"download": "Download",
+			"enable": "Set up authenticator",
+			"enabled": "An authenticator app protects your account.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"password": "Current password, if you have one",
+			"recovery": "Enter a backup code.",
+			"regenerate": "Replace backup codes",
+			"removed": "Authenticator removed.",
+			"reset": "Reset authenticator",
+			"resetFailed": "Could not reset the authenticator.",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"restart": "Start sign-in again",
+			"saved": "I saved these codes",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {
@@ -661,7 +709,7 @@
 			"webhookSecretHintOptional": "O Kaneo assina o corpo da requisição quando um segredo é definido.",
 			"connectWebhook": "Conectar webhook",
 			"eventPreferencesTitle": "Notificar sobre",
-			"eventPreferencesDescription": "Seus próprios comentários, menções e mudanças de status nunca notificam você.",
+			"eventPreferencesDescription": "Você não receberá notificações sobre atribuições, comentários, menções ou mudanças de status que você fizer.",
 			"eventTaskAssignments": "Atribuições",
 			"eventComments": "Comentários e menções",
 			"eventCommentsHint": "Novos comentários nas suas tarefas e qualquer pessoa que @mencionar você.",
@@ -696,7 +744,7 @@
 			"toastRuleRemovedGeneric": "Regra de notificação do espaço de trabalho removida",
 			"channelNotConnected": "Não conectado",
 			"channelOff": "Desativado",
-			"channelsDescription": "As notificações sempre aparecem no Kaneo. Conecte um canal para recebê-las em outro lugar também.",
+			"channelsDescription": "Para receber notificações fora do Kaneo, conecte um canal e configure seus espaços de trabalho abaixo.",
 			"channelsTitle": "Canais",
 			"configure": "Configurar",
 			"configureChannel": "Configurar {{channel}}",
@@ -743,7 +791,7 @@
 			"stopSending": "Parar de enviar",
 			"stopSendingDescription": "As notificações deste espaço de trabalho só aparecerão no Kaneo.",
 			"stopSendingTitle": "Parar de enviar de {{workspaceName}}?",
-			"workspacesDescription": "Escolha quais espaços de trabalho e projetos podem usar seus canais.",
+			"workspacesDescription": "Para receber notificações fora do Kaneo, escolha os canais e salve uma regra para cada espaço de trabalho.",
 			"workspacesTitle": "Espaços de trabalho"
 		},
 		"preferencesPage": {
@@ -1973,7 +2021,8 @@
 			"revokeConfirm": "Revogar feed",
 			"revokeConfirmDescription": "Os apps de calendário que usam este link deixam de receber atualizações. Isso não pode ser desfeito.",
 			"revokeConfirmTitle": "Revogar este feed?",
-			"revoking": "Revogando…"
+			"revoking": "Revogando…",
+			"projectLabel": "{{name}} (apenas neste projeto)"
 		},
 		"invitationEmailFailed": "Convite salvo, mas o envio de e-mail falhou. Verifique as configurações de SMTP e reenvie o convite.",
 		"billing": {
@@ -2001,7 +2050,34 @@
 				"roles": "Papéis e permissões do workspace",
 				"singleUser": "Usuário único",
 				"unlimitedMembers": "Membros de equipe ilimitados",
-				"unlimitedProjects": "Projetos e tarefas ilimitados"
+				"unlimitedProjects": "Projetos e tarefas ilimitados",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "Grátis",
@@ -2025,6 +2101,22 @@
 				"team": {
 					"name": "Equipe",
 					"tagline": "Para equipes trabalhando juntas"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "Faturas, forma de pagamento e cancelamento são gerenciados no Creem.",
@@ -2035,7 +2127,10 @@
 				"perMonth": "/ mês",
 				"perUserMonth": "/ usuário / mês",
 				"perUserYear": "/ usuário / ano",
-				"perYear": "/ ano"
+				"perYear": "/ ano",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "Pagamentos são processados de forma segura pelo Creem. Os preços não incluem impostos onde aplicável.",
 			"renews": "Renova",
@@ -2078,7 +2173,42 @@
 			"checkoutSuccess": {
 				"title": "Obrigado pela assinatura",
 				"description": "Pagamento recebido. O plano abaixo será atualizado assim que for confirmado."
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_many": "{{formatted}} AI replies included / month",
+				"includedPerMonth_one": "{{formatted}} AI reply included / month",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
+				"memberLimit_many": "Plan includes {{count}} members",
+				"memberLimit_one": "Plan includes {{count}} member",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_many": "{{formatted}} non-expiring extra reply credits remaining",
+				"overageRemaining_one": "{{formatted}} non-expiring extra reply credit remaining",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
+			},
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"syncRules": {
 			"addLabel": "Adicionar etiqueta",
@@ -3181,7 +3311,13 @@
 				"open": "Abrir",
 				"close": "Fechar"
 			},
-			"plugins": "Plug-ins"
+			"plugins": "Plug-ins",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "Inserir resposta salva…",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "Projetos",
@@ -3409,7 +3545,8 @@
 			},
 			"due_date_reminder": {
 				"title": "Tarefa vence em breve",
-				"content": "{{taskTitle}} vence em {{leadTime}}"
+				"content": "{{taskTitle}} vence em {{leadTime}}",
+				"contentSoon": "O prazo de {{taskTitle}} está próximo"
 			},
 			"task_overdue": {
 				"title": "Tarefa atrasada",
@@ -3872,10 +4009,7 @@
 		"backlog": {
 			"pageTitle": "Backlog de {{name}}",
 			"noTasksToMove": "Nenhuma tarefa planejada para mover",
-			"moveAllConfirm": "Mover todas as {{count}} tarefas planejadas para A Fazer?",
-			"moveAllSuccess": "{{count}} tarefas movidas para A Fazer",
 			"plan": "Planejar",
-			"moveAllTooltip": "Mover todas as planejadas para A Fazer",
 			"moveAll": "Mover todas",
 			"addTask": "Adicionar tarefa",
 			"sections": {
@@ -3887,7 +4021,12 @@
 				"dueThisWeek": "Vence esta semana",
 				"dueNextWeek": "Vence na próxima semana",
 				"noDueDate": "Sem data de vencimento"
-			}
+			},
+			"moveAllToColumnConfirm": "Mover todas as tarefas planejadas ({{count}}) para “{{column}}”?",
+			"moveAllToColumnSuccess": "Tarefas movidas para “{{column}}” ({{count}})",
+			"moveAllToBoardTooltip": "Mover todas as tarefas planejadas para o quadro",
+			"noOpenColumn": "Antes de mover as tarefas, adicione ao quadro uma coluna aberta com um status exclusivo.",
+			"moveAllChanged": "O backlog ou a coluna de destino mudou. Revise o backlog e tente novamente."
 		},
 		"sort": {
 			"direction": "Direção",
@@ -4926,6 +5065,7 @@
 			"tooManyRequests": "Muitas solicitações. Aguarde um momento.",
 			"unreachable": "Não foi possível acessar o servidor. Verifique sua conexão e o endereço do servidor.",
 			"httpsRequired": "Use um endereço HTTPS para entrar com segurança.",
+			"unsupportedImage": "Este formato de imagem não é compatível. Escolha outra imagem.",
 			"uploadFailed": "Falha no envio ({{status}})"
 		},
 		"home": {
@@ -5607,6 +5747,16 @@
 		},
 		"permissions": {
 			"photos": "O Kaneo usa suas fotos para anexar imagens a tarefas e comentários e para sua foto de perfil."
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"recovery": "Enter a backup code.",
+			"restart": "Start sign-in again",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
 		}
 	}
 }

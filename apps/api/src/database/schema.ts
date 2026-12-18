@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -50,6 +51,7 @@ export const userTable = pgTable("user", {
     .default(utcNow)
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   isAnonymous: boolean("is_anonymous").default(false),
   role: text("role"),
   banned: boolean("banned").default(false),
@@ -59,6 +61,42 @@ export const userTable = pgTable("user", {
   emailVerificationRequired: boolean("email_verification_required")
     .default(false)
     .notNull(),
+});
+
+export const passkeyTable = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    credentialID: text("credential_id").notNull().unique(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at").notNull().default(utcNow),
+    lastUsedAt: timestamp("last_used_at"),
+    aaguid: text("aaguid"),
+  },
+  (table) => [index("passkey_user_id_idx").on(table.userId)],
+);
+
+export const twoFactorTable = pgTable("two_factor", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => userTable.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  verified: boolean("verified").notNull().default(false),
+  failedVerificationCount: integer("failed_verification_count")
+    .notNull()
+    .default(0),
+  lockedUntil: timestamp("locked_until", { mode: "date" }),
 });
 
 export const sessionTable = pgTable(
@@ -381,6 +419,7 @@ export const workspaceBillingTable = pgTable(
     billingInterval: text("billing_interval"),
     status: text("status"),
     seats: integer("seats").notNull().default(1),
+    aiReplyCredits: integer("ai_reply_credits").notNull().default(0),
     currentPeriodEnd: timestamp("current_period_end", { mode: "date" }),
     canceledAt: timestamp("canceled_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -392,6 +431,32 @@ export const workspaceBillingTable = pgTable(
       .notNull(),
   },
   (table) => [index("workspace_billing_workspaceId_idx").on(table.workspaceId)],
+);
+
+export const billingAiCreditLedgerTable = pgTable(
+  "billing_ai_credit_ledger",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    externalEventId: text("external_event_id").unique(
+      "billing_ai_credit_ledger_external_event_id_unique",
+    ),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    index("billing_ai_credit_ledger_workspaceId_idx").on(table.workspaceId),
+  ],
 );
 
 export const trialGrantTable = pgTable("trial_grant", {
@@ -721,6 +786,9 @@ export const taskTable = pgTable(
     description: text("description"),
     status: text("status").notNull().default("to-do"),
     statusRevision: integer("status_revision").notNull().default(0),
+    completedBeforeArchive: boolean("completed_before_archive")
+      .notNull()
+      .default(false),
     columnId: text("column_id").references(() => columnTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
@@ -1038,6 +1106,8 @@ export const labelTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
     deletionStartedAt: timestamp("deletion_started_at", { mode: "date" }),
+    // Task-only labels from providers have no workspace definition.
+    workspaceLabelId: text("workspace_label_id"),
     taskId: text("task_id").references(() => taskTable.id, {
       onDelete: "cascade",
       onUpdate: "cascade",
@@ -1048,6 +1118,13 @@ export const labelTable = pgTable(
     }),
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceLabelId],
+      foreignColumns: [table.id],
+    }).onDelete("set null"),
+    index("label_workspace_label_id_idx")
+      .on(table.workspaceLabelId, table.createdAt, table.id)
+      .where(sql`${table.workspaceLabelId} is not null`),
     index("label_task_id_idx").on(table.taskId),
     index("label_workspace_id_idx").on(table.workspaceId),
     index("label_workspace_cascade_idx")
@@ -1427,6 +1504,33 @@ export const importRunTable = pgTable(
   ],
 );
 
+// Keep detached identities out of task responses. The task's current project
+// determines its workspace, including after a project transfer.
+export const detachedGithubIssueTable = pgTable(
+  "detached_github_issue",
+  {
+    taskId: text("task_id")
+      .notNull()
+      .references(() => taskTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    repositoryId: text("repository_id").notNull(),
+    issueNumber: text("issue_number").notNull(),
+    createdFrom: text("created_from"),
+    paused: boolean("paused").notNull().default(false),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.taskId, table.repositoryId, table.issueNumber],
+    }),
+    index("detached_github_issue_repository_idx").on(
+      table.repositoryId,
+      table.issueNumber,
+    ),
+  ],
+);
+
 export const externalLinkTable = pgTable(
   "external_link",
   {
@@ -1561,6 +1665,9 @@ export const apikeyTable = pgTable(
     requestCount: integer("request_count").default(0),
     remaining: integer("remaining"),
     lastRequest: timestamp("last_request", { mode: "date" }),
+    rateLimitWindowStart: timestamp("rate_limit_window_start", {
+      mode: "date",
+    }),
     expiresAt: timestamp("expires_at", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" }).notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" }).notNull(),

@@ -22,11 +22,14 @@ export interface TeamReleasesPageProps {
   search: Record<string, unknown>;
 }
 
-export function TeamReleasesPage({ workspaceId }: TeamReleasesPageProps) {
+export function TeamReleasesPage({
+  workspaceId,
+  search,
+}: TeamReleasesPageProps) {
   const { t } = useTranslation("quills");
   const [filter, setFilter] = useState<ReleaseFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(search?.new === true);
 
   const statusLabels = {
     all: t("team-releases.status.all"),

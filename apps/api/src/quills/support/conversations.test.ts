@@ -3,6 +3,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createId, toUuid } from "@kaneo/ids";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { localStorageRoutes, putLocalObject } from "../../storage/local-driver";
 import { boards } from "../../database/quills/schema/boards";
 import {
   conversationMessages,
@@ -11,6 +16,7 @@ import {
   conversationTags,
 } from "../../database/quills/schema/conversation";
 import { conversationAttributeDefinitions } from "../../database/quills/schema/conversation-attributes";
+import { conversationShares } from "../../database/quills/schema/email-mailboxes";
 import { events } from "../../database/quills/schema/events";
 import { files } from "../../database/quills/schema/files";
 import { boardProjects } from "../../database/quills/schema/platform-links";
@@ -332,6 +338,121 @@ describe.skipIf(!url)("Support conversations", () => {
     });
   });
 
+  it("exports matching Markdown and PDF transcripts, with ordered notes and Unicode across pages", async () => {
+    const thread = await world.scoped(world.a, world.users.owner, (db) =>
+      conversation(db, ids.ownerId, ids.visitor, { subject: "Héllo 世界" }),
+    );
+    const c = thread.conversationId;
+    const transcript = `/conversations/${c}/transcript`;
+    const note = await owner("POST", `/conversations/${c}/note`, {
+      content: "Καλημέρα\n" + "Another line\n".repeat(100) + "Final note",
+    });
+    expect(note.status).toBe(200);
+    const deleted = await owner("POST", `/conversations/${c}/reply`, {
+      content: "Do not share",
+    });
+    await owner("DELETE", `/conversation-messages/${deleted.body.message.id}`);
+    const markdown = await owner("GET", transcript);
+    expect(markdown.body).toMatchObject({
+      filename: `conversation-${c}.md`,
+      mimeType: "text/markdown",
+      truncated: false,
+    });
+    const pdf = await owner("GET", transcript + "?format=pdf");
+    expect(pdf.status).toBe(200);
+    expect(pdf.body).toMatchObject({
+      filename: `conversation-${c}.pdf`,
+      mimeType: "application/pdf",
+      truncated: false,
+    });
+    const bytes = Buffer.from(pdf.body.content, "base64");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const { extractText } = await import("unpdf");
+    const { text, totalPages } = await extractText(Uint8Array.from(bytes), {
+      mergePages: true,
+    });
+    expect(totalPages).toBeGreaterThan(1);
+    for (const result of [text, markdown.body.content]) {
+      expect(result).toContain("Héllo 世界");
+      expect(result).toContain("Support Customer (visitor)");
+      expect(result).toContain("internal note");
+      expect(result).toContain("UTC");
+      expect(result).toContain("Καλημέρα");
+      expect(result).toContain("Final note");
+      expect(result.indexOf("Help")).toBeLessThan(result.indexOf("Final note"));
+      expect(result).not.toContain("Do not share");
+    }
+    expect(await eventCount("conversation.transcript_exported", c)).toBe(2);
+    expect((await owner("GET", transcript + "?format=html")).status).toBe(400);
+  });
+
+  it("hides private transcripts and refuses unsafe PDF pagination without losing Markdown", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db) => {
+        const result = await conversation(db, ids.ownerId, ids.visitor, {
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        });
+        await db.insert(conversationMessages).values(
+          [1, 2].map(() => ({
+            conversationId: result.conversationId,
+            senderType: "visitor" as const,
+            principalId: ids.visitor,
+            content: "first" + "\n".repeat(5500) + "last",
+          })),
+        );
+        return result;
+      },
+    );
+    const path = `/conversations/${thread.conversationId}/transcript`;
+    for (const format of ["markdown", "pdf"]) {
+      expect((await member("GET", path + "?format=" + format)).status).toBe(
+        404,
+      );
+    }
+    expect((await owner("GET", path + "?format=pdf")).status).toBe(409);
+    expect(
+      (await owner("GET", path + "?format=markdown")).body.content,
+    ).toContain("last");
+  });
+
+  it("shows the transcript cap in both documents and omits later messages", async () => {
+    const c = await world.scoped(world.a, world.users.owner, async (db) => {
+      const { conversationId } = await conversation(
+        db,
+        ids.ownerId,
+        ids.visitor,
+      );
+      await db.insert(conversationMessages).values(
+        Array.from({ length: 4998 }, (_, i) => ({
+          conversationId,
+          principalId: ids.visitor,
+          senderType: "visitor" as const,
+          createdAt: new Date(Date.now() + 1000 + i),
+          content: `part-${i}`,
+        })),
+      );
+      return conversationId;
+    });
+    const path = `/conversations/${c}/transcript`;
+    const markdown = await owner("GET", path);
+    const pdf = await owner("GET", path + "?format=pdf");
+    expect(markdown.body.truncated).toBe(true);
+    expect(pdf.body.truncated).toBe(true);
+    const { extractText } = await import("unpdf");
+    const { text } = await extractText(
+      Uint8Array.from(Buffer.from(pdf.body.content, "base64")),
+      { mergePages: true },
+    );
+    for (const output of [text, markdown.body.content]) {
+      expect(output).toContain("part-4996");
+      expect(output).not.toContain("part-4997");
+      expect(output).toContain("Transcript truncated");
+    }
+  }, 60000);
+
   it("keeps notes out of the preview, and deleted text leaves it", async () => {
     const thread = await world.scoped(world.a, world.users.owner, (db) =>
       conversation(db, ids.ownerId, ids.visitor),
@@ -430,6 +551,126 @@ describe.skipIf(!url)("Support conversations", () => {
         ),
     );
     expect(notes).toHaveLength(1);
+  });
+
+  it("prevents read-only shares from snoozing, reopening or closing a private conversation", async () => {
+    const id = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => {
+        const { conversationId } = await conversation(
+          db,
+          actor.principalId,
+          ids.visitor,
+          { visibility: "private", ownerPrincipalId: actor.principalId },
+        );
+        await db.insert(conversationShares).values({
+          conversationId,
+          sharedByPrincipalId: actor.principalId,
+          sharedWithPrincipalId: ids.memberId,
+          canReply: false,
+        });
+        return conversationId;
+      },
+    );
+    const path = `/conversations/` + id;
+    expect((await member("GET", path)).status).toBe(200);
+    const before = await eventCount("conversation.status_changed", id);
+    expect(
+      (
+        await member("POST", path + "/snooze", {
+          until: new Date(Date.now() + 60000).toISOString(),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await member("POST", path + "/status", { status: "snoozed" })).status,
+    ).toBe(403);
+    expect(
+      (await member("POST", path + "/status", { status: "closed" })).status,
+    ).toBe(403);
+    expect((await row(id))!.status).toBe("open");
+    expect(await eventCount("conversation.status_changed", id)).toBe(before);
+    expect(
+      (await owner("POST", path + "/snooze", { until: null })).status,
+    ).toBe(200);
+    expect(
+      (await member("POST", path + "/status", { status: "open" })).status,
+    ).toBe(403);
+  });
+
+  it("allows business conflicts only after authorizing every row and reports no-ops separately", async () => {
+    const ids20 = await world.scoped(world.a, world.users.owner, async (db) =>
+      (
+        await db
+          .insert(conversations)
+          .values(
+            Array.from({ length: 20 }, (_, i) => ({
+              visitorPrincipalId: ids.visitor,
+              channel: "messenger" as const,
+              subject: "Bulk " + i,
+            })),
+          )
+          .returning({ id: conversations.id })
+      ).map((r) => r.id),
+    );
+    const bulk = (conversationIds: string[]) =>
+      owner("POST", "/conversations/bulk", {
+        conversationIds,
+        allowPartial: true,
+        action: { type: "close" },
+      });
+    const before = await eventCount("conversation.bulk_updated");
+    const first = ids20[0]!;
+    expect((await bulk([])).status).toBe(400);
+    expect((await bulk([first, first])).status).toBe(400);
+    expect(
+      (await bulk(Array.from({ length: 101 }, () => createId("conversation"))))
+        .status,
+    ).toBe(400);
+    expect(
+      (await bulk(Array.from({ length: 100 }, () => createId("conversation"))))
+        .status,
+    ).toBe(404);
+    expect((await bulk([first, foreign.conversationId])).status).toBe(404);
+    expect((await row(first))!.status).toBe("open");
+    const requirement = await requiredAttribute();
+    try {
+      const ready = ids20.slice(0, 18);
+      await world.scoped(world.a, world.users.owner, async (db) => {
+        await db
+          .update(conversations)
+          .set({
+            customAttributes: {
+              [requirement.key]: {
+                v: "Done",
+                src: "agent",
+                at: new Date().toISOString(),
+              },
+            },
+          })
+          .where(inArray(conversations.id, ready));
+      });
+      const response = await bulk(ids20);
+      expect(response.status).toBe(200);
+      expect(response.body.changedIds).toEqual([...ready].sort());
+      expect(response.body.failures).toEqual(
+        ids20
+          .slice(18)
+          .sort()
+          .map((id) => ({ id, reason: "required_attributes" })),
+      );
+      expect((await row(first))!.status).toBe("closed");
+      expect((await row(ids20[19]!))!.status).toBe("open");
+      expect((await bulk([first])).body).toMatchObject({
+        changedIds: [],
+        failures: [],
+      });
+      expect((await bulk(ids20)).body.changedIds).toEqual([]);
+      expect(await eventCount("conversation.bulk_updated")).toBe(before + 1);
+    } finally {
+      await archive(requirement.id);
+    }
   });
 
   it("applies a bulk update to every conversation or to none", async () => {
@@ -730,6 +971,85 @@ describe.skipIf(!url)("Support conversations", () => {
     expect(await listed("view=archived")).toEqual([]);
   });
 
+  it("only signs original email for a live, visible, unredacted message", async ({
+    onTestFinished,
+  }) => {
+    vi.stubEnv("STORAGE_DRIVER", "local");
+    vi.stubEnv("BETTER_AUTH_SECRET", "quills-disposable-storage-test-secret");
+    const root = await mkdtemp(join(tmpdir(), "quills-eml-"));
+    vi.stubEnv("LOCAL_STORAGE_DIR", root);
+    onTestFinished(async () => {
+      vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
+    });
+    const storageKey = `quills/${world.a}/${unique("original")}.eml`;
+    const original = Buffer.from(
+      "From: sender@example.test\r\nTo: support@example.test\r\nSubject: Help\r\nMessage-ID: <one@example.test>\r\nX-Trace: abc\r\n\r\nCan you help?\r\n",
+    );
+    await putLocalObject(storageKey, original, "message/rfc822");
+    const { visitorMessageId, agentMessageId } = await world.scoped(
+      world.a,
+      world.users.owner,
+      (db) =>
+        conversation(db, ids.ownerId, ids.visitor, {
+          channel: "email",
+          visibility: "private",
+          ownerPrincipalId: ids.ownerId,
+        }),
+    );
+    const raw = (id: string) => `/conversation-messages/${id}/raw`;
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    const [file] = await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .insert(files)
+        .values({
+          name: "message.eml",
+          contentType: "message/rfc822",
+          family: "other",
+          size: original.length,
+          sha256: createHash("sha256").update(original).digest("hex"),
+          storageKey,
+          kind: "raw_eml",
+          source: "email",
+          messageId: visitorMessageId,
+          previewStatus: "none",
+        })
+        .returning({ id: files.id }),
+    );
+    expect((await member("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", raw(foreign.visitorMessageId))).status).toBe(
+      404,
+    );
+    expect((await owner("GET", raw(agentMessageId))).status).toBe(404);
+    const result = await owner("GET", raw(visitorMessageId));
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      fileId: file!.id,
+      filename: "message.eml",
+      contentType: "message/rfc822",
+      size: original.length,
+    });
+    const token = new URL(result.body.downloadUrl).pathname.split("/").at(-1)!;
+    const download = await localStorageRoutes.request(`/object/${token}`);
+    expect(download.headers.get("content-type")).toBe("message/rfc822");
+    expect(download.headers.get("content-disposition")).toContain(
+      'attachment; filename="message.eml"',
+    );
+    expect(Buffer.from(await download.arrayBuffer())).toEqual(original);
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
+    expect(Date.parse(result.body.downloadExpiresAt)).toBeGreaterThan(
+      Date.now(),
+    );
+    await world.scoped(world.a, world.users.owner, (db) =>
+      db
+        .update(conversationMessages)
+        .set({ redactedAt: new Date() })
+        .where(eq(conversationMessages.id, visitorMessageId)),
+    );
+    expect((await owner("GET", raw(visitorMessageId))).status).toBe(404);
+    expect((await owner("GET", `/files/${file!.id}`)).status).toBe(404);
+  });
+
   it("attaches only the caller's own unattached uploads to a reply, or nothing", async () => {
     const file = (workspace: string, user: string, source = "agent") =>
       world.scoped(workspace, user, async (db, actor) => {
@@ -919,6 +1239,59 @@ describe.skipIf(!url)("Support conversations", () => {
         ).status,
       ).toBe(400);
     }
+  });
+
+  it("counts only the caller's pins with the same visibility and rules as the inbox", async () => {
+    const saved = await owner("POST", "/conversation-views", {
+      name: unique("Pinned"),
+      filters: { rules: [{ field: "status", value: "open" }] },
+    });
+    const path = `/conversation-views/${saved.body.id}`;
+    expect((await owner("PUT", `${path}/pin`)).status).toBe(200);
+    const pinned = await owner("GET", "/conversation-views");
+    const list = await owner("GET", "/conversations?status=open&limit=100");
+    expect(list.body.items.length).toBeGreaterThan(0);
+    expect(pinned.body.items).toContainEqual(
+      expect.objectContaining({
+        id: saved.body.id,
+        isPinned: true,
+        conversationCount: list.body.items.length,
+      }),
+    );
+    const other = await member("GET", "/conversation-views");
+    expect(
+      other.body.items.find(
+        (item: { id: string }) => item.id === saved.body.id,
+      ),
+    ).not.toHaveProperty("conversationCount");
+    expect(
+      (
+        await owner("PATCH", path, {
+          filters: {
+            rules: [
+              { field: "assignee", value: "me" },
+              { field: "unread", value: true },
+            ],
+          },
+        })
+      ).status,
+    ).toBe(200);
+    const mine = await owner(
+      "GET",
+      "/conversations?assignee=mine&unreadOnly=true&limit=100",
+    );
+    expect(
+      (await owner("GET", "/conversation-views")).body.items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id: saved.body.id,
+        conversationCount: mine.body.items.length,
+      }),
+    );
+    expect((await owner("DELETE", path)).status).toBe(200);
+    expect(
+      (await owner("GET", "/conversation-views")).body.items,
+    ).not.toContainEqual(expect.objectContaining({ id: saved.body.id }));
   });
 
   it("keeps a private view to its creator", async () => {
@@ -1198,6 +1571,28 @@ describe.skipIf(!url)("Support conversations", () => {
     expect(
       listed.body.items.find((s: { id: string }) => s.id === segment)?.count,
     ).toBe(open.body.items.length);
+  });
+
+  it("looks up a saved message without exposing other conversations, workspaces, or hidden notes", async () => {
+    const thread = await world.scoped(
+      world.a,
+      world.users.owner,
+      async (db, actor) => conversation(db, actor.principalId, ids.visitor),
+    );
+    const read = (id: string, internal = false) =>
+      owner(
+        "GET",
+        `/conversations/${thread.conversationId}/messages?messageId=${id}&includeInternal=${internal}`,
+      );
+    expect((await read(thread.visitorMessageId)).body.items).toMatchObject([
+      { id: thread.visitorMessageId },
+    ]);
+    expect((await read(thread.noteId)).status).toBe(404);
+    expect((await read(thread.noteId, true)).body.items).toMatchObject([
+      { id: thread.noteId },
+    ]);
+    expect((await read(ids.open.visitorMessageId, true)).status).toBe(404);
+    expect((await read(foreign.visitorMessageId, true)).status).toBe(404);
   });
 
   it("pages messages past a cursor that was deleted", async () => {

@@ -11,15 +11,20 @@ describe("shellMode", () => {
     expect(shellMode("/Feedback/workspace_1/Settings/api")).toBe("settings");
   });
 
-  it("shows no sidebar in the changelog editor", () => {
+  it("shows no sidebar in the changelog or help center article editor", () => {
     expect(shellMode("/feedback/workspace_1/changelog/new")).toBe("focus");
     expect(shellMode("/feedback/workspace_1/changelog/entry_1/")).toBe("focus");
+    expect(shellMode("/feedback/workspace_1/help-center/new")).toBe("focus");
+    expect(shellMode("/feedback/workspace_1/help-center/article_1/")).toBe(
+      "focus",
+    );
   });
 
   it("shows the app sidebar everywhere else", () => {
     for (const path of [
       "/feedback/workspace_1",
       "/feedback/workspace_1/changelog",
+      "/feedback/workspace_1/help-center",
       "/feedback/workspace_1/changelog/entry_1/history",
       "/feedback/workspace_1/settings-old",
       "/feedback/settings",

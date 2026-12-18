@@ -1,4 +1,5 @@
 import { fixture } from "../framework/contract";
+import { preserveAssistantSettings } from "./seed.fixture";
 
 process.env.NOTIFICATION_SECRET_ENCRYPTION_KEY ||= "quills-contract-test-key";
 
@@ -20,6 +21,7 @@ export const updateQuillsAssistantBudget = fixture({
 });
 
 export const setQuillsAssistantProviderKeys = fixture({
+  setup: preserveAssistantSettings,
   seed: async () => ({}),
   valid: () => ({
     body: {

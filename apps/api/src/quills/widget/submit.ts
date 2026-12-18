@@ -1,3 +1,12 @@
+import { requireSurface } from "../support/customer/model";
+import { productSelector, productRoute, missing } from "../products/model";
+import { productBoards } from "../../database/quills/schema/support-products";
+import {
+  viewerFor,
+  visibleBoards,
+  allows,
+  held,
+} from "../portal/feedback/viewer";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { apiRouter, z } from "../../openapi";
@@ -18,47 +27,35 @@ import { identifyCustomer } from "./identify-customer";
 // Verifies the HS256 ssoToken, upserts the customer principal, and creates either
 // a feedback post or a support conversation in one HTTP round-trip.
 
-async function resolveTargetBoard(
-  db: Database,
-  requestedSlug: string | undefined,
-  defaultSlug: string | undefined,
-) {
-  const candidates = [requestedSlug, defaultSlug].filter((s): s is string =>
-    Boolean(s),
-  );
-  if (candidates.length > 0) {
-    const matched = await db
-      .select({ id: boards.id, slug: boards.slug })
-      .from(boards)
-      .where(and(inArray(boards.slug, candidates), isNull(boards.deletedAt)));
-    for (const slug of candidates) {
-      const hit = matched.find((row) => row.slug === slug);
-      if (hit) return hit;
-    }
-  }
-  if (requestedSlug) {
-    throw new HTTPException(404, {
-      message: `Board '${requestedSlug}' was not found`,
-    });
-  }
-  const [first] = await db
-    .select({ id: boards.id, slug: boards.slug })
-    .from(boards)
-    .where(isNull(boards.deletedAt))
-    .orderBy(asc(boards.createdAt))
+async function verifySubmission(db: Database, ssoToken: string) {
+  const [config] = await db
+    .select({
+      widgetConfig: settings.widgetConfig,
+      widgetSecret: settings.widgetSecret,
+    })
+    .from(settings)
     .limit(1);
-  if (!first) {
-    throw new HTTPException(404, {
-      message: "No feedback board is configured in this workspace",
+  if (!widgetEnabled(config?.widgetConfig ?? null)) {
+    throw new HTTPException(403, { message: "Widget is not enabled" });
+  }
+  if (!config?.widgetSecret) {
+    throw new HTTPException(403, {
+      message: "Widget identify is not configured",
     });
   }
-  return first;
+  const raw = verifyIdentityToken(ssoToken, config.widgetSecret);
+  if (!raw) {
+    throw new HTTPException(403, { message: "Invalid or expired ssoToken" });
+  }
+
+  return { config, raw };
 }
 
-async function createSubmittedPost(
+async function resolveBoard(
   db: Database,
   input: {
     principalId: (typeof posts.$inferInsert)["principalId"];
+    destination?: Awaited<ReturnType<typeof productRoute>>;
     boardSlug: string | undefined;
     defaultBoard: string | undefined;
     title: string | undefined;
@@ -66,11 +63,55 @@ async function createSubmittedPost(
     metadata: Record<string, string> | undefined;
   },
 ) {
-  const board = await resolveTargetBoard(
-    db,
-    input.boardSlug,
-    input.defaultBoard,
+  const viewer = await viewerFor(db, "widget", {
+    principalId: input.principalId ?? null,
+    account: null,
+    customerId: null,
+  });
+  const candidates = (await visibleBoards(db, viewer)).filter((b) =>
+    allows(viewer, b.access, "submit"),
   );
+  const links = input.destination
+    ? await db
+        .select()
+        .from(productBoards)
+        .where(eq(productBoards.productId, input.destination.id))
+        .limit(2)
+    : null;
+  const eligible = candidates.filter(
+    (b) =>
+      !links ||
+      links.some(
+        (link) =>
+          link.boardId === b.id && (input.boardSlug || !link.membersOnly),
+      ),
+  );
+  let board = eligible.find(
+    (b) => b.slug === (input.boardSlug ?? input.defaultBoard),
+  );
+  if (!board && !input.boardSlug && eligible.length) {
+    const [oldest] = await db
+      .select({ id: boards.id })
+      .from(boards)
+      .where(
+        inArray(
+          boards.id,
+          eligible.map((b) => b.id),
+        ),
+      )
+      .orderBy(asc(boards.createdAt))
+      .limit(1);
+    board = eligible.find((b) => b.id === oldest?.id);
+  }
+  if (!board) throw missing();
+  return { board, viewer };
+}
+async function createSubmittedPost(
+  db: Database,
+  input: Parameters<typeof resolveBoard>[1],
+) {
+  const { board, viewer } = await resolveBoard(db, input);
+  const title = input.title ?? input.content.slice(0, 80);
   const [statusRow] = await db
     .select({ id: postStatuses.id })
     .from(postStatuses)
@@ -82,11 +123,19 @@ async function createSubmittedPost(
     .insert(posts)
     .values({
       boardId: board.id,
-      title: input.title ?? input.content.slice(0, 80),
+      title,
+      moderationState: held(
+        viewer,
+        board.access,
+        "post",
+        title + "\n" + input.content,
+      )
+        ? "pending"
+        : "published",
       content: input.content,
       principalId: input.principalId,
       statusId: statusRow?.id ?? null,
-      voteCount: 1,
+      voteCount: viewer.isTest ? 0 : 1,
       widgetMetadata: input.metadata ?? null,
     })
     .returning({ id: posts.id });
@@ -100,6 +149,7 @@ async function createSubmittedPost(
 async function createSubmittedConversation(
   db: Database,
   input: {
+    destination?: Awaited<ReturnType<typeof productRoute>>;
     principalId: (typeof conversations.$inferInsert)["visitorPrincipalId"];
     title: string | undefined;
     content: string;
@@ -110,6 +160,8 @@ async function createSubmittedConversation(
     .insert(conversations)
     .values({
       visitorPrincipalId: input.principalId,
+      productId: input.destination?.id,
+      assignedTeamId: input.destination?.teamId,
       source: "widget",
       channel: "messenger",
       status: "open",
@@ -154,6 +206,7 @@ const submit = defineQuillsRoute({
   action: "create",
   rateLimit: { limit: 60, windowSeconds: 15 * 60 },
   body: z.object({
+    product: productSelector,
     ssoToken: z.string().min(1).max(8192).openapi({
       description:
         "An HS256 JWT that the host app's backend signed with the widget secret",
@@ -224,28 +277,18 @@ const submit = defineQuillsRoute({
     type: result.kind === "post" ? "post.created" : "conversation.created",
     entityType: result.kind === "post" ? "post" : "conversation",
     entityId: result.id,
+    payload:
+      result.kind === "conversation" && result.messageId
+        ? { messageId: result.messageId }
+        : undefined,
   }),
-  handler: async ({ db, body }) => {
-    const [config] = await db
-      .select({
-        widgetConfig: settings.widgetConfig,
-        widgetSecret: settings.widgetSecret,
-      })
-      .from(settings)
-      .limit(1);
-    if (!widgetEnabled(config?.widgetConfig ?? null)) {
-      throw new HTTPException(403, { message: "Widget is not enabled" });
-    }
-    if (!config?.widgetSecret) {
-      throw new HTTPException(403, {
-        message: "Widget identify is not configured",
-      });
-    }
-    const raw = verifyIdentityToken(body.ssoToken, config.widgetSecret);
-    if (!raw) {
-      throw new HTTPException(403, { message: "Invalid or expired ssoToken" });
-    }
-
+  handler: async ({ db, body, caller }) => {
+    const { config, raw } = await verifySubmission(db, body.ssoToken);
+    if (body.kind === "conversation")
+      await requireSurface(db, "widget", caller, "messenger");
+    const destination = body.product
+      ? await productRoute(db, body.product)
+      : undefined;
     const storedWidget = parseJson(config.widgetConfig);
     const { person, warnings } = await identifyCustomer(db, raw, {
       autoRegisterTraits: bool(storedWidget.autoRegisterTraits, false),
@@ -254,6 +297,7 @@ const submit = defineQuillsRoute({
     if (body.kind === "post") {
       const created = await createSubmittedPost(db, {
         principalId: person.id,
+        destination,
         boardSlug: body.boardSlug,
         defaultBoard: str(storedWidget.defaultBoard),
         title: body.title,
@@ -271,6 +315,7 @@ const submit = defineQuillsRoute({
     }
 
     const created = await createSubmittedConversation(db, {
+      destination,
       principalId: person.id,
       title: body.title,
       content: body.content,

@@ -9,6 +9,10 @@ export const updateAssistantSettingsFixture = {
         identity: { name: "value" },
         agent: {
           enabled: false,
+          channels: ["widget"],
+          schedule: "always",
+          maxTurns: 5,
+          handoffTeamId: null,
           productDescription: "value",
           voice: {
             tone: "friendly",

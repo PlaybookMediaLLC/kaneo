@@ -1,7 +1,8 @@
-import { and, eq, isNotNull, min } from "drizzle-orm";
+import { and, desc, eq, isNotNull, min } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  billingAiCreditLedgerTable,
   trialGrantTable,
   userTable,
   workspaceBillingTable,
@@ -14,6 +15,7 @@ import {
   PAID_THROUGH_PERIOD_STATUSES,
 } from "../subscription-state";
 import { hashTrialEmail } from "../trial-identity";
+import { getPlanAiReplyLimit, getPlanMemberLimit } from "./ai-quota";
 
 export async function resolveTrialEndsAt(
   workspaceId: string,
@@ -132,7 +134,10 @@ export async function getOrCreateWorkspaceBilling(workspaceId: string) {
 }
 
 export function computeEntitlement(
-  billing: typeof workspaceBillingTable.$inferSelect,
+  billing: Pick<
+    typeof workspaceBillingTable.$inferSelect,
+    "foundingFree" | "status" | "currentPeriodEnd" | "trialEndsAt"
+  >,
 ) {
   if (!isBillingEnabled()) {
     return { active: true, reason: "billing_disabled" as const };
@@ -157,12 +162,90 @@ export function computeEntitlement(
   return { active: false, reason: "expired" as const };
 }
 
-async function getWorkspaceBilling(workspaceId: string) {
+const AI_CREDIT_LEDGER_LIMIT = 10;
+
+async function readWorkspaceAiReplyTelemetry(
+  workspaceId: string,
+  userId?: string,
+): Promise<{ byokExempt: boolean; used: number }> {
+  if (!userId) {
+    return { byokExempt: false, used: 0 };
+  }
+  try {
+    const [
+      { QuillsWorkspaceUnavailable, withQuillsWorkspace },
+      { settings },
+      { countMonthlyAiReplies, hasActiveByokProviderSecrets },
+    ] = await Promise.all([
+      import("../../database/quills/client"),
+      import("../../database/quills/schema/auth"),
+      import("../../quills/assistant/budget"),
+    ]);
+    try {
+      return await withQuillsWorkspace(
+        { workspaceId, userId },
+        async (quillsDb) => {
+          const [row] = await quillsDb
+            .select({ providerSecrets: settings.assistantProviderSecrets })
+            .from(settings)
+            .limit(1);
+          const used = await countMonthlyAiReplies(quillsDb);
+          return {
+            byokExempt: hasActiveByokProviderSecrets(row?.providerSecrets),
+            used,
+          };
+        },
+        { readOnly: true },
+      );
+    } catch (error) {
+      if (error instanceof QuillsWorkspaceUnavailable) {
+        return { byokExempt: false, used: 0 };
+      }
+      const pgCode = (error as { code?: string } | null)?.code;
+      if (pgCode === "42P01" || pgCode === "3F000") {
+        return { byokExempt: false, used: 0 };
+      }
+      throw error;
+    }
+  } catch {
+    return { byokExempt: false, used: 0 };
+  }
+}
+
+async function readWorkspaceAiCreditLedger(workspaceId: string) {
+  const rows = await db
+    .select({
+      id: billingAiCreditLedgerTable.id,
+      delta: billingAiCreditLedgerTable.delta,
+      reason: billingAiCreditLedgerTable.reason,
+      referenceId: billingAiCreditLedgerTable.externalEventId,
+      createdAt: billingAiCreditLedgerTable.createdAt,
+    })
+    .from(billingAiCreditLedgerTable)
+    .where(eq(billingAiCreditLedgerTable.workspaceId, workspaceId))
+    .orderBy(desc(billingAiCreditLedgerTable.createdAt))
+    .limit(AI_CREDIT_LEDGER_LIMIT);
+
+  return rows.map((row) => ({
+    id: row.id,
+    delta: row.delta,
+    reason: row.reason,
+    referenceId: row.referenceId ?? null,
+    createdAt: row.createdAt,
+  }));
+}
+
+async function getWorkspaceBilling(workspaceId: string, userId?: string) {
   const billing = await getOrCreateWorkspaceBilling(workspaceId);
+  const billingEnabled = isBillingEnabled();
   const entitlement = computeEntitlement(billing);
+  const [{ byokExempt, used }, aiCreditLedger] = await Promise.all([
+    readWorkspaceAiReplyTelemetry(workspaceId, userId),
+    readWorkspaceAiCreditLedger(workspaceId),
+  ]);
 
   return {
-    billingEnabled: isBillingEnabled(),
+    billingEnabled,
     entitlement,
     foundingFree: billing.foundingFree,
     trialEndsAt: billing.trialEndsAt,
@@ -173,6 +256,22 @@ async function getWorkspaceBilling(workspaceId: string) {
     currentPeriodEnd: billing.currentPeriodEnd,
     canceledAt: billing.canceledAt,
     hasCustomer: Boolean(billing.creemCustomerId),
+    aiReplies: {
+      included: getPlanAiReplyLimit(
+        billing.plan,
+        billing.foundingFree,
+        billingEnabled || Boolean(billing.plan),
+      ),
+      used,
+      overageRemaining: billing.aiReplyCredits ?? 0,
+      byokExempt,
+    },
+    aiCreditLedger,
+    memberLimit: getPlanMemberLimit(
+      billing.plan,
+      billing.foundingFree,
+      billingEnabled,
+    ),
   };
 }
 

@@ -18,6 +18,7 @@ import useGetLabelsByWorkspace from "./queries/label/use-get-labels-by-workspace
 import { useStoredState } from "./use-stored-state";
 
 const DEFAULT_FILTERS: BoardFilters = {
+  multiselectVersion: 2,
   status: null,
   priority: null,
   assignee: null,
@@ -30,7 +31,7 @@ const DEFAULT_FILTERS: BoardFilters = {
 
 const NO_IGNORED_FILTERS: ReadonlyArray<keyof BoardFilters> = [];
 
-const FILTER_KEYS: Array<keyof BoardFilters> = [
+const FILTER_KEYS: Array<Exclude<keyof BoardFilters, "multiselectVersion">> = [
   "status",
   "priority",
   "assignee",
@@ -40,6 +41,21 @@ const FILTER_KEYS: Array<keyof BoardFilters> = [
   "customFields",
   "negated",
 ];
+
+function normalizeCustomFields(
+  value: unknown,
+): Record<string, string[]> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const customFields = Object.fromEntries(
+    Object.entries(value).filter(
+      ([, values]) =>
+        Array.isArray(values) &&
+        values.length > 0 &&
+        values.every((item) => typeof item === "string"),
+    ),
+  ) as Record<string, string[]>;
+  return Object.keys(customFields).length > 0 ? customFields : null;
+}
 
 function normalizeFilters(raw: unknown): BoardFilters {
   if (!raw || typeof raw !== "object") {
@@ -51,21 +67,7 @@ function normalizeFilters(raw: unknown): BoardFilters {
 
   for (const key of FILTER_KEYS) {
     if (key === "customFields") {
-      const value = candidate.customFields;
-      if (value && typeof value === "object" && !Array.isArray(value)) {
-        const customFields = Object.fromEntries(
-          Object.entries(value).filter(
-            ([, values]) =>
-              Array.isArray(values) &&
-              values.length > 0 &&
-              values.every((item) => typeof item === "string"),
-          ),
-        ) as Record<string, string[]>;
-
-        normalized.customFields =
-          Object.keys(customFields).length > 0 ? customFields : null;
-      }
-
+      normalized.customFields = normalizeCustomFields(candidate.customFields);
       continue;
     }
     const value = candidate[key];
@@ -75,6 +77,8 @@ function normalizeFilters(raw: unknown): BoardFilters {
     }
   }
 
+  if (normalized.customFields && candidate.multiselectVersion !== 2)
+    delete normalized.multiselectVersion;
   return normalized;
 }
 
@@ -140,7 +144,7 @@ export function useTaskFiltersWithLabelsSupport(
   );
   const { getValuesForTask, hasData } = customFieldValues;
 
-  const createFilterMatcher = useCallback(() => {
+  const createMatcher = useCallback(() => {
     const context = {
       query: textQuery,
       projectSlug: project?.slug,
@@ -166,30 +170,28 @@ export function useTaskFiltersWithLabelsSupport(
     matchingLabelIds,
   ]);
 
-  const createMatcher = useCallback(() => {
-    const matchesFilters = createFilterMatcher();
-    return (task: Task) =>
-      (includeSubtasks || !task.isSubtask) && matchesFilters(task);
-  }, [createFilterMatcher, includeSubtasks]);
-
   const filterTasks = useCallback(
-    (tasks: Task[]): Task[] => tasks.filter(createMatcher()),
-    [createMatcher],
+    (tasks: Task[]) => {
+      const matches = createMatcher();
+      return tasks.filter(
+        (task) => (includeSubtasks || !task.isSubtask) && matches(task),
+      );
+    },
+    [createMatcher, includeSubtasks],
   );
 
-  const filteredProject = useMemo(
+  // Hiding subtasks only removes their own rows. Nested rows still respect
+  // the other filters, which we only need to evaluate once per task.
+  const subtaskSource = useMemo(
     () => (project ? filterProjectTasks(project, createMatcher()) : null),
     [project, createMatcher],
   );
-
-  // Hiding subtasks only removes their own rows. The list still nests them
-  // under their parents, filtered like every other task.
-  const subtaskSource = useMemo(
+  const filteredProject = useMemo(
     () =>
-      includeSubtasks || !project
-        ? filteredProject
-        : filterProjectTasks(project, createFilterMatcher()),
-    [includeSubtasks, project, filteredProject, createFilterMatcher],
+      includeSubtasks || !subtaskSource
+        ? subtaskSource
+        : filterProjectTasks(subtaskSource, (task) => !task.isSubtask),
+    [includeSubtasks, subtaskSource],
   );
 
   const activeFilterCount = countActiveFilters(effectiveFilters);

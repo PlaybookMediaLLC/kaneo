@@ -110,4 +110,30 @@ describe("sensitive account routes require a session", () => {
       expect(effect).toHaveBeenCalledOnce();
     });
   }
+
+  it("POST /billing/workspace/checkout accepts ai_replies_1000 pack with owner session and rejects API keys", async () => {
+    const denied = await appFor({ id: "key", permissions: null }).request(
+      "/billing/workspace/checkout",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "ai_replies_1000" }),
+      },
+    );
+    expect(denied.status).toBe(403);
+    expect(mocks.checkout).not.toHaveBeenCalled();
+
+    const allowed = await appFor(null).request("/billing/workspace/checkout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "ai_replies_1000" }),
+    });
+    expect(allowed.status).toBe(200);
+    expect(mocks.checkout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: "workspace",
+        kind: "ai_replies_1000",
+      }),
+    );
+  });
 });

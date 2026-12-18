@@ -26,6 +26,11 @@ import { apiCommand } from "../commands/api.js";
 import { doctorCommand } from "../commands/doctor.js";
 import { plugin } from "../commands/plugin/index.js";
 import { widget } from "../commands/widget/index.js";
+import { auth } from "../commands/auth/index.js";
+import { setup } from "../commands/setup/index.js";
+import { docs } from "../commands/docs/index.js";
+import { ai } from "../commands/ai/index.js";
+import { conversations } from "../commands/conversations/index.js";
 import { globalFlags } from "./global-flags.js";
 
 export const root = Command.make("kaneo", {}, () => runHome()).pipe(
@@ -56,6 +61,11 @@ export const root = Command.make("kaneo", {}, () => runHome()).pipe(
     search,
     apiCommand,
     doctorCommand,
+    auth,
+    setup,
+    docs,
+    ai,
+    conversations,
   ]),
   Command.withGlobalFlags(globalFlags),
 );

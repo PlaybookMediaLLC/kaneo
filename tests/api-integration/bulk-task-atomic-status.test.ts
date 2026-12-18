@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
+import * as activities from "../../apps/api/src/activity/controllers/create-activities";
 import db, { getDatabase, schema } from "../../apps/api/src/database";
 import bulkUpdateTasks from "../../apps/api/src/task/controllers/bulk-update-tasks";
 import { resetTestDatabase } from "./helpers/database";
@@ -39,6 +40,33 @@ it("validates every destination before committing any project", async () => {
   expect(
     (await db.query.taskTable.findMany()).map((task) => task.status),
   ).toEqual(["to-do", "to-do"]);
+  expect(await db.query.activityTable.findMany()).toEqual([]);
+  expect(publish).not.toHaveBeenCalled();
+});
+
+it("rolls back the status and history if the activity batch fails", async () => {
+  const { user, workspace } = await createWorkspaceMember();
+  const { project } = await createProjectFixture({ workspaceId: workspace.id });
+  const [task] = await db
+    .insert(schema.taskTable)
+    .values({ projectId: project.id, title: "Rollback", status: "to-do" })
+    .returning();
+  const insert = activities.default;
+  vi.spyOn(activities, "default").mockImplementationOnce(async (...args) => {
+    await insert(...args);
+    throw new Error("Activity batch failed");
+  });
+
+  await expect(
+    bulkUpdateTasks({
+      taskIds: [task.id],
+      operation: "updateStatus",
+      value: "in-progress",
+      userId: user.id,
+    }),
+  ).rejects.toThrow("Activity batch failed");
+  expect(await db.query.taskTable.findFirst()).toEqual(task);
+  expect(await db.query.activityTable.findMany()).toEqual([]);
   expect(publish).not.toHaveBeenCalled();
 });
 

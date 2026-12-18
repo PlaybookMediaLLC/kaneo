@@ -1,3 +1,5 @@
+import { updateConversationMessageFixture } from "../../api/team/update-conversation-message.fixture";
+import { getReplyFollowUpsFixture } from "../../api/team/get-reply-follow-ups.fixture";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { getConversationFixture } from "../../api/team/get-conversation.fixture";
@@ -34,6 +36,7 @@ const conversation = getConversationFixture.ok({
 });
 const row = (id: string) => ({ ...conversation, id, subject: id });
 const reads = (overrides: Record<string, unknown> = {}) => ({
+  getQuillsReplyFollowUps: getReplyFollowUpsFixture.ok(),
   getQuillsConversation: conversation,
   listQuillsConversationMessages: listConversationMessagesFixture.ok(),
   listQuillsConversations: listConversationsFixture.ok({
@@ -75,6 +78,22 @@ function answer(api: Api, answers: Record<string, unknown> = reads()) {
       const id = Object.keys(answers).find((operation) =>
         api.calls(operation).includes(request),
       );
+      const messageId = new URL(request.url).searchParams.get("messageId");
+      if (id === "listQuillsConversationMessages" && messageId) {
+        if (messageId === "conversation_msg_missing")
+          return resolve({ message: "Not found" }, 404);
+        return resolve(
+          listConversationMessagesFixture.ok({
+            items: [
+              {
+                ...replyConversationFixture.ok().message,
+                id: messageId,
+                content: `Saved text ${messageId}`,
+              },
+            ],
+          }),
+        );
+      }
       resolve(id ? answers[id] : { message: "Unexpected" }, id ? 200 : 500);
     });
 }
@@ -111,6 +130,58 @@ describe("TeamConversationPage", () => {
   });
 
   describe("behavior", () => {
+    it("lets the 101st teammate edit only their own internal note", async () => {
+      const api = mockApi();
+      const actor = {
+        principalId: "principal_me",
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+      };
+      const note = (id: string) =>
+        updateConversationMessageFixture.ok({
+          id,
+          conversationId: conversation.id,
+          senderType: "agent",
+          authorPrincipalId: id,
+          isInternal: true,
+          content: id === actor.principalId ? "My private note" : "Other note",
+        });
+      answer(
+        api,
+        reads({
+          getQuillsWorkspaceContext: { actor },
+          listQuillsPrincipals: listPrincipalsFixture.ok({ nextOffset: 100 }),
+          listQuillsConversationMessages: listConversationMessagesFixture.ok({
+            items: [note(actor.principalId), note("principal_other")],
+          }),
+        }),
+      );
+      const view = renderPage(TeamConversationPage, meta, options);
+      const edit = await view.findByRole("button", { name: "Edit note" });
+      fireEvent.click(edit);
+      expect(await view.findByDisplayValue("My private note")).toBeVisible();
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
+    });
+    it("loads an older saved message on hash changes and reports a missing target", async () => {
+      const api = mockApi();
+      answer(api);
+      const view = renderPage(TeamConversationPage, meta, options);
+      await view.findByRole("heading", { name: "Grace" });
+      await view.router.navigate({ to: ".", hash: "conversation_msg_first" });
+      expect(
+        await view.findByText("Saved text conversation_msg_first"),
+      ).toBeVisible();
+      await view.router.navigate({ to: ".", hash: "conversation_msg_second" });
+      expect(
+        await view.findByText("Saved text conversation_msg_second"),
+      ).toBeVisible();
+      expect(view.queryByText("Saved text conversation_msg_first")).toBeNull();
+      await view.router.navigate({ to: ".", hash: "conversation_msg_missing" });
+      expect(
+        await view.findByText("This saved message is no longer available."),
+      ).toBeVisible();
+    });
     it("shows the customer, the thread and the right panel, and reads an unread conversation once", async () => {
       const api = mockApi();
       answer(
@@ -168,6 +239,38 @@ describe("TeamConversationPage", () => {
         api.calls("listQuillsConversationMessages")[0]!.url,
       ).searchParams;
       expect(messages.get("includeInternal")).toBe("true");
+    });
+
+    it("lets the 101st teammate assign a conversation to themselves", async () => {
+      const api = mockApi();
+      const actor = {
+        principalId: "principal_me",
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+      };
+      answer(
+        api,
+        reads({
+          listQuillsPrincipals: listPrincipalsFixture.ok({ nextOffset: 100 }),
+          getQuillsWorkspaceContext: { actor },
+          assignQuillsConversation: {
+            ...conversation,
+            assignedAgentPrincipalId: actor.principalId,
+          },
+        }),
+      );
+      const view = renderPage(TeamConversationPage, meta, options);
+      await view.findByRole("button", { name: "Assignee: Assign" });
+      press("Assignee: Assign");
+      fireEvent.click(await view.findByRole("menuitemradio", { name: /Me$/ }));
+      await waitFor(() =>
+        expect(api.calls("assignQuillsConversation")).toHaveLength(1),
+      );
+      expect(await api.calls("assignQuillsConversation")[0]!.json()).toEqual({
+        assigneePrincipalId: actor.principalId,
+      });
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
     });
 
     it("shows the email security checks of the newest checked mail", async () => {
@@ -243,6 +346,22 @@ describe("TeamConversationPage", () => {
       ).toBeInTheDocument();
     });
 
+    it("includes active composer and return shortcuts in help", async () => {
+      const api = mockApi();
+      answer(api);
+      const view = renderPage(WithKeys, meta, options);
+      await view.findByLabelText("Reply to Grace…");
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const dialog = await view.findByRole("dialog");
+      expect(dialog).toHaveTextContent("Reply");
+      expect(dialog).toHaveTextContent("Internal note");
+      expect(dialog).toHaveTextContent("Return to list");
+    });
+
     it("replies from the composer that R focuses", async () => {
       const api = mockApi();
       answer(api);
@@ -251,9 +370,15 @@ describe("TeamConversationPage", () => {
       fireEvent.keyDown(document.body, { key: "r", code: "KeyR" });
       expect(box).toHaveFocus();
       fireEvent.change(box, { target: { value: "Fixed now" } });
+      await waitFor(() =>
+        expect(
+          view.getByRole("button", { name: "Send to customer" }),
+        ).toBeEnabled(),
+      );
       fireEvent.keyDown(box, { key: "Enter" });
       await waitFor(() => expect(box).toHaveValue(""));
       expect(await api.calls("replyQuillsConversation")[0]!.json()).toEqual({
+        followUpActions: [],
         content: "Fixed now",
       });
     });

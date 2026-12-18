@@ -13,7 +13,11 @@ import {
   emptyConfig,
   type Profile,
 } from "../config/format.js";
-import { findRepoConfig, type RepoConfig } from "../config/repo-config.js";
+import {
+  findRepoConfig,
+  repoConfigAt,
+  type RepoConfig,
+} from "../config/repo-config.js";
 import type { ConfigUnreadable } from "../errors/errors.js";
 import { normalizeBaseUrl } from "@kaneo/mcp/normalize-base-url";
 import type { Environment } from "../render/capabilities.js";
@@ -76,30 +80,42 @@ function nonEmpty(value: string | undefined): Option.Option<string> {
     : Option.none();
 }
 
+function envValue(
+  primary: string | undefined,
+  fallback: string | undefined,
+): Option.Option<string> {
+  return Option.orElse(nonEmpty(primary), () => nonEmpty(fallback));
+}
+
 export function resolveSession(inputs: SessionInputs): SessionShape {
   const { flags, env, config, repo } = inputs;
   const profileName = Option.getOrElse(
-    Option.orElse(flags.profile, () => nonEmpty(env.KANEO_PROFILE)),
+    Option.orElse(flags.profile, () =>
+      envValue(env.KANEO_PROFILE, env.ALBUS_PROFILE),
+    ),
     () => config.activeProfile || DEFAULT_PROFILE,
   );
   const profile = config.profiles[profileName];
   const apiUrl = normalizeBaseUrl(
     Option.getOrElse(
-      Option.orElse(flags.apiUrl, () => nonEmpty(env.KANEO_API_URL)),
+      Option.orElse(flags.apiUrl, () =>
+        envValue(env.KANEO_API_URL, env.ALBUS_API_URL),
+      ),
       () => profile?.apiUrl ?? DEFAULT_API_URL,
     ),
   );
   const profileMatches =
     profile !== undefined && normalizeBaseUrl(profile.apiUrl) === apiUrl;
   const webUrl = normalizeBaseUrl(
-    env.KANEO_WEB_URL ||
-      (profileMatches ? profile.webUrl : undefined) ||
-      apiUrl,
+    Option.getOrElse(
+      envValue(env.KANEO_WEB_URL, env.ALBUS_WEB_URL),
+      () => (profileMatches ? profile.webUrl : undefined) || apiUrl,
+    ),
   );
 
   const credentials: Option.Option<Credentials> = Option.firstSomeOf([
     Option.map(flags.token, (token) => ({ token, source: "flag" as const })),
-    Option.map(nonEmpty(env.KANEO_API_KEY), (token) => ({
+    Option.map(envValue(env.KANEO_API_KEY, env.ALBUS_API_KEY), (token) => ({
       token: Redacted.make(token),
       source: "env" as const,
     })),
@@ -113,7 +129,7 @@ export function resolveSession(inputs: SessionInputs): SessionShape {
 
   const workspace: Option.Option<WorkspaceRef> = Option.firstSomeOf([
     Option.map(flags.workspace, (id) => ({ id, source: "flag" as const })),
-    Option.map(nonEmpty(env.KANEO_WORKSPACE), (id) => ({
+    Option.map(envValue(env.KANEO_WORKSPACE, env.ALBUS_WORKSPACE), (id) => ({
       id,
       source: "env" as const,
     })),
@@ -168,7 +184,9 @@ export const SessionLive = Layer.effect(
       config: loaded._tag === "Success" ? loaded.success : emptyConfig,
       configProblem:
         loaded._tag === "Failure" ? Option.some(loaded.failure) : Option.none(),
-      repo: findRepoConfig(environment.cwd),
+      repo: environment.repoConfigPath
+        ? repoConfigAt(environment.repoConfigPath)
+        : findRepoConfig(environment.cwd),
     });
   }),
 );

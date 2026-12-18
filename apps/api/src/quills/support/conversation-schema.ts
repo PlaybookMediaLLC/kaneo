@@ -1,6 +1,7 @@
 // Response schemas of a teammate conversation (list item, detail, attributes), with their OpenAPI metadata.
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
 import { nullableResponseTimestamp, responseTimestamp, z } from "../../openapi";
+import { ASSISTANT_INVOLVEMENT_STATUSES } from "../../database/quills/schema/assistant";
 import { conversations } from "../../database/quills/schema/conversation";
 
 export const statuses = conversations.status.enumValues;
@@ -20,6 +21,15 @@ const tagRef = z.object({
   }),
 });
 export const conversationItem = z.object({
+  assistantStatus: z
+    .enum(ASSISTANT_INVOLVEMENT_STATUSES)
+    .nullable()
+    .optional()
+    .openapi({
+      description:
+        "Latest AI involvement, independent of the assigned teammate. Null when the agent has never participated.",
+      example: "active",
+    }),
   id: z.string().openapi({
     description: "Conversation ID.",
     example: "conversation_01m8rxv9wze05sk3mc2x5ss7d8",
@@ -99,6 +109,15 @@ export const conversationItem = z.object({
     description:
       "Principal ID of the teammate assigned to the conversation. Null when no teammate is assigned. Independent of `assignedTeamId`.",
     example: "principal_01m8rxv9wze05sk3n53hn2z16n",
+  }),
+  productName: z
+    .string()
+    .nullable()
+    .optional()
+    .openapi({ description: "Current product name for the inbox." }),
+  productId: z.string().nullable().optional().openapi({
+    description:
+      "Originating support product, or null for workspace-wide conversations.",
   }),
   assignedTeamId: z.string().nullable().openapi({
     description:

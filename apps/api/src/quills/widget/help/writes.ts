@@ -1,3 +1,4 @@
+import { productRoute, productSelector } from "../../products/model";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z } from "../../../openapi";
 import { defineQuillsRoute } from "../../framework/define-route";
@@ -65,7 +66,7 @@ const feedback = defineQuillsRoute({
 
 const search = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   rateLimit: searchRateLimit,
   method: "post",
   path: "/widget/kb-search",
@@ -74,7 +75,7 @@ const search = defineQuillsRoute({
   description:
     "Searches the public articles the caller may see with hybrid search (full-text, prefix, typo tolerance and synonyms), best match first. Returns queryId for click-through tracking when the search was recorded. Works without a widget session; send the widget session token from identifyQuillsWidgetVisitor or createQuillsWidgetAnonymousSession as `Authorization: Bearer <token>` to also see content gated to an identified visitor's segments. Needs the help center module and the widget on, and a private portal must admit the caller. Limited to 60 requests per client IP and workspace per minute.",
   action: "read",
-  body: searchBody,
+  body: searchBody.extend({ product: productSelector }),
   response: z.object({
     locale: localeField,
     queryId: z.string().nullable().openapi({
@@ -100,7 +101,12 @@ const search = defineQuillsRoute({
       viewer,
       body.query,
       body.limit,
-      body.record,
+      {
+        record: body.record,
+        categoryId: body.product
+          ? (await productRoute(db, body.product)).helpCategoryId
+          : null,
+      },
     );
     return {
       locale: viewer.locale,
@@ -112,7 +118,7 @@ const search = defineQuillsRoute({
 
 const searchClick = defineQuillsRoute({
   audience: "widget",
-  signIn: false,
+  signIn: "if-present",
   rateLimit: searchRateLimit,
   method: "post",
   path: "/widget/kb-search/{queryId}/click",

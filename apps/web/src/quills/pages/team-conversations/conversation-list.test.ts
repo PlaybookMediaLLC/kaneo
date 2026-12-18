@@ -11,6 +11,18 @@ import {
   type SavedView,
 } from "./conversation-list";
 
+it("keeps the product when opening a thread or restoring a saved view", () => {
+  const productId = "support_product_01m8rxv9wze05sk3nqtd18s18g";
+  const context = readContext({ productId }, "all");
+  expect(listQuery(context)).toMatchObject({ productId });
+  expect(listHref("org", context)).toContain("productId=" + productId);
+  expect(conversationHref("org", "thread", context)).toContain(
+    "productId=" + productId,
+  );
+  expect(
+    listQuery(readContext({}), saved([{ field: "product", value: productId }])),
+  ).toMatchObject({ productId });
+});
 // A detail response is a list row with more fields.
 const conversation = (values: Partial<Conversation> = {}): Conversation => ({
   ...getConversationFixture.ok(),
@@ -207,6 +219,20 @@ describe("conversation list", () => {
     ).toMatchObject({ label: "Spam", tone: "error" });
   });
 
+  it("labels the product without repeating an automatically generated subject", () => {
+    expect(
+      rowData(
+        conversation({
+          productName: "Shots",
+          subject: "Export fails",
+          lastMessagePreview: "Export fails",
+        }),
+        new Map(),
+        { unknown: "Unknown", resolved: "Resolved", spam: "Spam" },
+      ),
+    ).toMatchObject({ title: "Shots", preview: "Export fails" });
+  });
+
   it("keeps the list in the address of a conversation and back", () => {
     const context = {
       view: "mine",
@@ -223,5 +249,26 @@ describe("conversation list", () => {
     expect(
       listHref("w", { view: "queue", status: "open" }, { next: "true" }),
     ).toBe("/feedback/w/conversations/queue?status=open&next=true");
+  });
+
+  it("reads, queries, and preserves channel filters in URLs", () => {
+    expect(readContext({ channel: "voice" }, "all")).toEqual({
+      view: "all",
+      status: "any",
+      savedView: undefined,
+      search: undefined,
+      channel: "voice",
+    });
+    expect(readContext({ channel: "invalid" }, "all").channel).toBeUndefined();
+    expect(
+      listQuery({ view: "all", status: "any", channel: "whatsapp" }),
+    ).toEqual({
+      sort: "recent",
+      limit: "50",
+      channel: "whatsapp",
+    });
+    expect(listHref("w", { view: "all", status: "any", channel: "sms" })).toBe(
+      "/feedback/w/conversations/all?status=any&channel=sms",
+    );
   });
 });

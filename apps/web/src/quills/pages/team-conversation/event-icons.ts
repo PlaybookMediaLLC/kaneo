@@ -2,6 +2,7 @@ import {
   AlarmClock,
   CircleCheck,
   Flag,
+  MailCheck,
   type LucideIcon,
   RotateCcw,
   Star,
@@ -19,5 +20,6 @@ export const eventIcons: Record<string, LucideIcon> = {
   ticket_created: Ticket,
   ticket_linked: Ticket,
   ticket_status_changed: Ticket,
+  auto_ack_sent: MailCheck,
   csat_submitted: Star,
 };

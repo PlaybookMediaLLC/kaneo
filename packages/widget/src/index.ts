@@ -4,6 +4,8 @@ import {
   type WidgetState,
 } from "./core/sdk.js";
 import type {
+  WidgetWrite,
+  WriteResult,
   InitOptions,
   Identity,
   OpenOptions,
@@ -24,6 +26,8 @@ export { SDK_VERSION };
 export type {
   IdentifyResult,
   WidgetState,
+  WidgetWrite,
+  WriteResult,
   InitOptions,
   Identity,
   OpenOptions,
@@ -55,6 +59,10 @@ export const Quills = {
   /** Resolves with the result once the widget confirms or refuses this identity. */
   identify(identity?: Identity): Promise<IdentifyResult> {
     return sdk.dispatch("identify", identity) as Promise<IdentifyResult>;
+  },
+  /** Send a host-authorized message to the currently identified visitor. */
+  write(input: WidgetWrite): Promise<WriteResult> {
+    return sdk.dispatch("write", input) as Promise<WriteResult>;
   },
   /** Revokes the active widget session on the server and scrubs host & iframe state. */
   logout(): Promise<void> {

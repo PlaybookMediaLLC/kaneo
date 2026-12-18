@@ -20,6 +20,15 @@ import { draftKnowledgeSuggestion, reviewClosedConversation } from "./teach";
 import { suggestFromDocument } from "./document-faq";
 import { embedDocument, embedSnippet } from "./embed-knowledge";
 import { fetchWebSource } from "./web-source";
+import { gradeConversationForQa } from "./qa-grader";
+
+const gradeClosedConversation: Work = async (workspaceId, event) => {
+  const payload = event.payload as { status?: unknown };
+  if (payload.status !== "closed") return async () => {};
+  return async (db) => {
+    await gradeConversationForQa(db, workspaceId, event.entityId);
+  };
+};
 
 export type { Work, Write } from "./shared";
 
@@ -36,6 +45,7 @@ const all =
 
 /** Event type → the assistant work that the quills.ai queue runs for it after commit. */
 export const assistantWork: Record<string, Work> = {
+  "assistant.turn_requested": answerCustomer,
   "assistant_run.requested": answerRun,
   // Follow-up FU2: an approved connector action runs once here (connector-calls.ts).
   "assistant_action.approved": runApprovedAction,
@@ -58,7 +68,11 @@ export const assistantWork: Record<string, Work> = {
   "integration.hook_received": answerSlackHook,
   // RFC 0003 lane L1: feedback autopilot (jobs/handlers/signals.ts).
   // Issue #275 phase 3: a closed conversation also teaches the AI (teach.ts).
-  "conversation.status_changed": all(extractSignals, reviewClosedConversation),
+  "conversation.status_changed": all(
+    extractSignals,
+    reviewClosedConversation,
+    gradeClosedConversation,
+  ),
   "knowledge_suggestion.answered": draftKnowledgeSuggestion,
   // Search by meaning (retrieval.ts): each snippet and document gets an embedding.
   "assistant_snippet.created": embedSnippet,

@@ -31,6 +31,12 @@ const channels: Record<string, string> = {
   messenger: "team-conversations.facts.messenger",
   email: "team-conversations.facts.email",
   github: "team-conversations.facts.github",
+  voice: "team-conversations.facts.voice",
+  whatsapp: "team-conversations.facts.whatsapp",
+  instagram: "team-conversations.facts.instagram",
+  facebook_messenger: "team-conversations.facts.facebook_messenger",
+  discord: "team-conversations.facts.discord",
+  sms: "team-conversations.facts.sms",
 };
 
 function languageName(code: string, locale: string) {

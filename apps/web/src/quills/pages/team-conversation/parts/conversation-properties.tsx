@@ -7,6 +7,7 @@ import { type EmailAuth, EmailSecuritySection } from "./email-security-section";
 import { ForwardParseWarning } from "./forward-parse-warning";
 import { LinksSection } from "./links-section";
 import { PreviousConversations } from "./previous-conversations";
+import { AssistantActivity } from "./assistant-activity";
 import { SummarySection } from "./summary-section";
 
 export interface ConversationPropertiesProps {
@@ -33,7 +34,7 @@ export function ConversationProperties({
     conversation.visitorEmail ??
     t("team-conversations.unknown");
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       {conversation.forwardParseFailed ? (
         <ForwardParseWarning
           workspaceId={workspaceId}
@@ -52,6 +53,12 @@ export function ConversationProperties({
         workspaceId={workspaceId}
         conversation={conversation}
       />
+      {conversation.assistantStatus && (
+        <AssistantActivity
+          workspaceId={workspaceId}
+          conversationId={conversation.id}
+        />
+      )}
       <SummarySection
         workspaceId={workspaceId}
         conversationId={conversation.id}

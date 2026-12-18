@@ -1,4 +1,6 @@
 import {
+  Activity,
+  Bot,
   Inbox,
   type LucideIcon,
   Map as MapIcon,
@@ -7,6 +9,7 @@ import {
 } from "lucide-react";
 import type { GetTeamCountsResponse } from "../api/team/get-team-counts";
 import type { ListSettingsResponse } from "../api/team/list-settings";
+import { portalHref } from "../core/portal-href";
 import { statusProgress } from "../core/status-progress";
 import {
   conversationViews,
@@ -84,6 +87,17 @@ function buildWorkspaceItems(
         ]
       : []),
     ...(changelog ? [view(changelog)] : []),
+    ...(moduleEnabled(modules, "statusPage")
+      ? [
+          {
+            id: "status",
+            labelKey: "team.nav.status",
+            icon: Activity,
+            to: portalHref(workspaceId, "status"),
+            newTab: true,
+          },
+        ]
+      : []),
     {
       id: "members",
       labelKey: "team.nav.members",
@@ -158,7 +172,20 @@ export function teamSections(
       labelKey: "team.sections.conversations",
       items: conversationViews
         .filter((item) => moduleEnabled(modules, item.module))
-        .map(view),
+        .flatMap((item) => {
+          const link = view(item);
+          if (item.id !== "all") return [link];
+          return [
+            link,
+            {
+              id: "handled-by-ai",
+              icon: Bot,
+              to: link.to,
+              search: { status: "ai" },
+              labelKey: "team-conversations.agent.all",
+            },
+          ];
+        }),
     },
     {
       id: "requests",

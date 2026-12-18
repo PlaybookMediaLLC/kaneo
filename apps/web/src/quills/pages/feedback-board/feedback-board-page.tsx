@@ -1,13 +1,11 @@
+import { useBoardDirectory } from "./use-board-directory";
+import { useSearchPatch } from "../../core/use-search-patch";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { feedbackStages, type FeedbackStage } from "../../core/feedback-stages";
-import { portalHref } from "../../core/portal-href";
-import { useSearchPatch } from "../../core/use-search-patch";
+import type { FeedbackStage } from "../../core/feedback-stages";
+import { portalProduct, portalHref } from "../../core/portal-href";
 import { useFindPortalSimilarPosts } from "../../hooks/feedback/use-find-portal-similar-posts";
-import { useGetPortalUserStats } from "../../hooks/feedback/use-get-portal-user-stats";
-import { useListPortalBoards } from "../../hooks/feedback/use-list-portal-boards";
 import { useListPortalPosts } from "../../hooks/feedback/use-list-portal-posts";
-import { useListPortalStatuses } from "../../hooks/feedback/use-list-portal-statuses";
 import { useSetPortalVote } from "../../hooks/feedback/use-set-portal-vote";
 import { FeedbackComposer } from "../../portal/feedback-composer";
 import { HelpSuggestions } from "../../portal/help-suggestions";
@@ -28,14 +26,12 @@ export interface FeedbackBoardPageProps {
 }
 export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
   const navigate = useNavigate();
+  const remember = useSearchPatch();
   const portal = usePortalRuntime();
   const { viewer } = portal;
   const boardId = props.params.boardId ?? "";
   const search =
     typeof props.search.search === "string" ? props.search.search : undefined;
-  const [stage, setStage] = useState(
-    typeof props.search.stage === "string" ? props.search.stage : "",
-  );
   // Null follows the board's default sort, which the portal knows once the board loads.
   const [sort, setSort] = useState(
     typeof props.search.sort === "string" ? props.search.sort : null,
@@ -44,21 +40,22 @@ export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
   const [votePostId, setVotePostId] = useState<string | null>(null);
   const canLoad = !portal.accessLoading && portal.access?.granted === true;
   const workspace = canLoad ? props.workspaceId : "";
-  const boards = useListPortalBoards(
-    { param: { workspace }, query: { counts: "true" } },
-    viewer,
-  );
-  const statuses = useListPortalStatuses({ param: { workspace } }, viewer);
-  const stats = useGetPortalUserStats(
-    { param: { workspace: viewer.kind === "user" ? workspace : "" } },
-    viewer,
-  );
-  const board = boards.data?.items.find((item) => item.id === boardId);
+  const product = portalProduct(props.search);
+  const { profile, boards, visible, statuses, stats, stage, rail } =
+    useBoardDirectory({
+      workspace,
+      viewer,
+      boardId,
+      initialStage: props.search.stage,
+      remember,
+      product,
+    });
+  const board = visible?.find((item) => item.id === boardId);
   const defaultSort = board?.defaultSort ?? "votes";
   const activeSort = sort ?? defaultSort;
   const posts = useListPortalPosts(
     {
-      param: { workspace: sort || board ? workspace : "" },
+      param: { workspace: board ? workspace : "" },
       query: {
         boardId,
         search,
@@ -71,25 +68,14 @@ export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
   );
   const similar = useFindPortalSimilarPosts(
     {
-      param: { workspace: title.trim().length >= 3 ? workspace : "" },
+      param: {
+        workspace: !product && title.trim().length >= 3 ? workspace : "",
+      },
       query: { title: title.trim(), limit: "5" },
     },
     viewer,
   );
   const vote = useSetPortalVote(viewer);
-  const remember = useSearchPatch();
-  // The board rail on wide screens and the filter row on small ones take the same props.
-  const rail = boards.data && {
-    boards: boards.data.items,
-    workspaceId: props.workspaceId,
-    boardId,
-    stages: feedbackStages(statuses.data?.items ?? []),
-    stage,
-    onStageChange: (value: string) => {
-      setStage(value);
-      remember({ stage: value });
-    },
-  };
   return (
     <PageFrame
       hub
@@ -106,30 +92,47 @@ export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
       >
         <PortalGate
           workspaceId={props.workspaceId}
-          currentPath={portalHref(props.workspaceId, `boards/${boardId}`)}
-          audience={meta.audience}
+          currentPath={portalHref(props.workspaceId, `boards/${boardId}`, {
+            product,
+          })}
+          audience={
+            boards.data &&
+            !profile.isLoading &&
+            !board &&
+            viewer.kind !== "user"
+              ? "signed-in"
+              : meta.audience
+          }
           portalEnabled
           accessGranted={portal.access?.granted ?? false}
           signedIn={viewer.kind === "user"}
         >
           <StateView
-            loading={boards.isLoading || statuses.isLoading}
+            loading={
+              boards.isLoading || statuses.isLoading || profile.isLoading
+            }
             problem={
+              profile.error ??
               boards.error ??
               statuses.error ??
               (boards.data && !board ? { kind: "notFound" } : null)
             }
             onRetry={() => {
+              if (product) void profile.refetch();
               void boards.refetch();
               void statuses.refetch();
             }}
           >
             {board && (viewer.kind !== "user" || board.canSubmit) ? (
               <FeedbackComposer
+                key={board.id}
                 workspaceId={props.workspaceId}
                 boards={[board]}
                 defaultBoardId={board.id}
-                signInReturn={{ path: `boards/${boardId}` }}
+                signInReturn={{
+                  path: `boards/${boardId}`,
+                  search: { product },
+                }}
                 onTitleChange={setTitle}
               />
             ) : null}
@@ -139,14 +142,12 @@ export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
               posts={similar.data?.items ?? []}
               stages={rail?.stages}
               canVote={(id) =>
-                Boolean(
-                  boards.data?.items.some(
-                    (item) => item.id === id && item.canVote,
-                  ),
-                )
+                visible?.some((b) => b.id === id && b.canVote) ?? false
               }
             />
-            <HelpSuggestions workspaceId={props.workspaceId} title={title} />
+            {!product && (
+              <HelpSuggestions workspaceId={props.workspaceId} title={title} />
+            )}
             <PostSort
               sort={activeSort}
               random={defaultSort === "random"}
@@ -163,6 +164,7 @@ export function FeedbackBoardPage(props: FeedbackBoardPageProps) {
               rows={5}
             >
               <PostList
+                product={product}
                 posts={posts.data?.pages.flatMap((page) => page.items) ?? []}
                 workspaceId={props.workspaceId}
                 canVote={Boolean(board?.canVote) && votePostId === null}

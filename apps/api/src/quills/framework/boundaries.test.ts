@@ -36,7 +36,7 @@ const routePaths = new Set(
  */
 const allowedImport = (file: string, specifier: string) => {
   if (
-    /^(drizzle-orm|hono\/http-exception|@kaneo\/(ids|ids\/zod|branding)|@quills\/ai\/(learning|teach|capability|capabilities|customer-agent))$/.test(
+    /^(drizzle-orm|hono\/http-exception|@kaneo\/(ids|ids\/zod|branding)|@quills\/ai\/(learning|teach|capability|capabilities|customer-agent|qa|releases|operator|channels))$/.test(
       specifier,
     )
   )
@@ -46,6 +46,12 @@ const allowedImport = (file: string, specifier: string) => {
   if (
     file.startsWith("assistant/ai/") &&
     /^(ai|@ai-sdk\/openai-compatible)$/.test(specifier)
+  )
+    return true;
+  // Only the transcript route may call its local renderer, whose imports are pinned below.
+  if (
+    file === "support/conversations.ts" &&
+    specifier === "./conversation-transcript-pdf"
   )
     return true;
   // The PDF parser reads bytes it is given and does no IO; only the PDF helper imports it.
@@ -168,6 +174,24 @@ describe("Albus module boundaries", () => {
     ).toEqual([]);
   });
 
+  it("keeps PDF rendering local to the bundled font and supplied transcript", () => {
+    const renderer = feature.find(
+      (file) => file.path === "support/conversation-transcript-pdf.ts",
+    )!;
+    const imported = [
+      ...renderer.source.matchAll(
+        /from "([^"]+)"|import\("([^"]+)"\)|import\.meta\s*\.resolve\(\s*"([^"]+)"/g,
+      ),
+    ].map((match) => match[1] ?? match[2] ?? match[3]);
+    expect(imported.sort()).toEqual([
+      "@fontsource/unifont/files/unifont-latin-400-normal.woff",
+      "hono/http-exception",
+      "node:url",
+      "pdfkit",
+    ]);
+    expect(renderer.source).not.toMatch(/\b(fetch|require|eval)\s*\(/);
+  });
+
   it("declares every route through defineQuillsRoute", () => {
     expect(routeModules.length).toBeGreaterThan(0);
     expect(matching(feature, /\bcreateRoute\b/)).toEqual([]);
@@ -271,6 +295,7 @@ describe("Albus module boundaries", () => {
       // Local-only portal demo seed; its environment guard is tested beside it.
       "dev/demo-logins.ts",
       "dev/seed-portal.ts",
+      "dev/showcase/kaneo-workspace.ts",
       // An app's API key in public.apikey: mint, scope and undo (RFC 0001, D14).
       "framework/app-keys.ts",
       // Test harness: seeds the platform rows that the contract checks need.

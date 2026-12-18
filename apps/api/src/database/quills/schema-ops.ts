@@ -9,6 +9,51 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "support_products_team_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_team_id_idx ON quills.support_products (workspace_id, team_id) WHERE team_id IS NOT NULL",
+  },
+  {
+    name: "support_products_brand_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_brand_id_idx ON quills.support_products (workspace_id, brand_id) WHERE brand_id IS NOT NULL",
+  },
+  {
+    name: "support_products_help_category_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_help_category_id_idx ON quills.support_products (workspace_id, help_category_id) WHERE help_category_id IS NOT NULL",
+  },
+  {
+    name: "conversations_product_recent_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_product_recent_idx ON quills.conversations (workspace_id, product_id, last_message_at, id) WHERE product_id IS NOT NULL",
+  },
+  {
+    name: "segments_next_evaluation_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS segments_next_evaluation_idx ON quills.segments (next_evaluation_at, workspace_id, id) WHERE type = 'dynamic' AND deleted_at IS NULL AND next_evaluation_at IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_submitted_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_submitted_idx ON quills.conversations (workspace_id, csat_submitted_at, id) WHERE csat_rating IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_agent_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_agent_idx ON quills.conversations (workspace_id, csat_agent_principal_id) WHERE csat_agent_principal_id IS NOT NULL",
+  },
+  {
+    name: "conversations_csat_team_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_csat_team_idx ON quills.conversations (workspace_id, csat_team_id) WHERE csat_team_id IS NOT NULL",
+  },
+  {
+    name: "email_log_auto_ack_address_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS email_log_auto_ack_address_idx ON quills.email_log (workspace_id, address, created_at) WHERE email_type = 'ConversationAutoAckEmail' AND status = 'sent'",
+  },
+  {
     name: "audit_log_post_status_changed_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS audit_log_post_status_changed_idx ON quills.audit_log (workspace_id, occurred_at, target_id) WHERE event_type = 'post.status_changed' AND target_type = 'post'",
@@ -521,6 +566,11 @@ export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
     name: "audit_log_workspace_occurred_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS audit_log_workspace_occurred_idx ON quills.audit_log (workspace_id, occurred_at DESC, id)",
+  },
+  {
+    name: "assistant_involvements_pending_message_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS assistant_involvements_pending_message_idx ON quills.assistant_involvements (workspace_id, pending_message_id) WHERE pending_message_id IS NOT NULL",
   },
   {
     name: "job_queue_workspace_running_lease_idx",

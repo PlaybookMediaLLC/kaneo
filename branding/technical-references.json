@@ -275,6 +275,11 @@
 		"reason": "Persisted editor markup or CSS selector; not display copy."
 	},
 	{
+		"file": "apps/web/src/quills/pages/team-help-center-article/parts/article-body-editor.tsx",
+		"value": "kaneo-comment-editor-prose min-h-72 rounded-lg border border-border bg-card p-4 text-base leading-relaxed focus-within:ring-2 focus-within:ring-ring [&_.ProseMirror]:min-h-64 [&_.ProseMirror]:outline-none",
+		"reason": "The help center editor uses the existing comment typography CSS selector."
+	},
+	{
 		"file": "apps/web/src/quills/ui/markdown-content.tsx",
 		"value": "kaneo-comment-editor-prose",
 		"reason": "Kaneo's rendered-comment CSS class, reused for portal Markdown; not display copy."
@@ -5994,7 +5999,7 @@
 	},
 	{
 		"file": "i18n/es-ES.json",
-		"value": "settings.adminSettings.instanceUrlMissing: \"Set KANEO_CLIENT_URL\"",
+		"value": "settings.adminSettings.instanceUrlMissing: \"Configura KANEO_CLIENT_URL\"",
 		"term": "KANEO",
 		"reason": "The message names the exact existing KANEO_CLIENT_URL configuration key rather than a product label."
 	},
@@ -8265,7 +8270,7 @@
 	},
 	{
 		"file": "apps/api/src/activity/response.ts",
-		"value": "Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.",
+		"value": "Source of the activity, such as `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, `github`, `gitea`, or `gitlab`. Null for native activity.",
 		"term": "kaneo",
 		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
 	},
@@ -8373,7 +8378,7 @@
 	},
 	{
 		"file": "apps/docs/openapi.json",
-		"value": "components.schemas.Activity.properties.externalSource.description: \"Tool the activity was imported from: `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, or a connected forge such as `github`. Null for native activity.\"",
+		"value": "components.schemas.Activity.properties.externalSource.description: \"Source of the activity, such as `planka`, `trello`, `jira`, `plane`, `linear`, `kaneo`, `github`, `gitea`, or `gitlab`. Null for native activity.\"",
 		"term": "kaneo",
 		"reason": "Documents the existing kaneo source enum value; preserve API source vocabulary."
 	},
@@ -8484,5 +8489,65 @@
 		"value": "paths./quills/{workspaceId}/transfer/full-export.post.responses.200.content.application/json.schema.properties.manifest.properties.format.example: \"kaneo-workspace-zip\"",
 		"term": "kaneo",
 		"reason": "The existing export manifest format identifier; preserve archive compatibility."
+	},
+	{
+		"file": "apps/api/src/plugins/github/services/detached-issue.ts",
+		"value": "kaneo",
+		"reason": "Internal external_link metadata.createdFrom protocol marker; preserve compatibility."
+	},
+	{
+		"file": "apps/api/src/plugins/github/services/link-manager.ts",
+		"value": "kaneo",
+		"reason": "Internal external_link metadata.createdFrom protocol marker; preserve compatibility."
+	},
+	{
+		"file": "apps/api/src/utils/parse-mentions.ts",
+		"value": "kaneo-mention",
+		"reason": "Persisted mention tag and data-type attribute in stored descriptions and comments; not display copy."
+	},
+	{
+		"file": "packages/cli/README.md",
+		"value": "`pnpm --filter @kaneo/cli dev <command>` reads `KANEO_API_URL` from the same dotenv files as the API. The search starts in `apps/api` and walks up to the nearest directory with a matching file. In development, it checks `.env.development.local`, `.env.local`, `.env.development`, then `.env` and uses the first match. If you set `NODE_ENV`, its value replaces `development` in those filenames.",
+		"term": "KANEO",
+		"reason": "Documented environment-variable identifier; preserve deployment compatibility."
+	},
+	{
+		"file": "packages/cli/README.md",
+		"value": "Each development server has its own login, timer and repository link under `packages/cli/.kaneo-dev/`. Source runs ignore the installed CLI profile, API key and repository link.",
+		"term": "kaneo",
+		"reason": "Inline development directory path; preserve compatibility."
+	},
+	{
+		"file": "packages/cli/src/dev/dev-environment.ts",
+		"value": "Set KANEO_API_URL to an HTTP or HTTPS address in the API's dotenv file.",
+		"term": "KANEO",
+		"reason": "The message names the exact existing KANEO_API_URL configuration key rather than a product label."
+	},
+	{
+		"file": "packages/cli/src/dev/dev-environment.ts",
+		"value": ".kaneo-dev",
+		"term": "kaneo",
+		"reason": "Local CLI development state directory; not display copy."
+	},
+	{
+		"file": "packages/cli/src/output/report-failure.ts",
+		"value": "kaneo login",
+		"term": "kaneo",
+		"reason": "Matches the existing kaneo CLI binary command in error hints so dev invocations can rewrite it."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-timestamp",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for timestamp validation."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-signature",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for HMAC verification."
+	},
+	{
+		"file": "apps/web/src/quills/pages/settings-api/parts/webhook-management.tsx",
+		"value": "x-kaneo-delivery",
+		"reason": "Existing signed webhook HTTP header. Receivers must read this exact wire name for retry deduplication."
 	}
 ]

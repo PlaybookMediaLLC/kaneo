@@ -434,6 +434,27 @@ export type ConversationShareId = EntityIdMap["conversation_share"];
 /** Synced conversation email draft ID (#301) - e.g., cdrf_01h455vb4pex5vsknk084sn02q */
 export type ConversationDraftId = EntityIdMap["conversation_draft"];
 
+/** QA scorecard ID - e.g., qa_sc_01h455vb4pex5vsknk084sn02q */
+export type QaScorecardId = EntityIdMap["qa_scorecard"];
+
+/** QA evaluation ID - e.g., qa_ev_01h455vb4pex5vsknk084sn02q */
+export type QaEvaluationId = EntityIdMap["qa_evaluation"];
+
+/** Assistant release bundle ID - e.g., ai_rel_01h455vb4pex5vsknk084sn02q */
+export type AssistantReleaseId = EntityIdMap["assistant_release"];
+
+/** Operator thread ID - e.g., op_thr_01h455vb4pex5vsknk084sn02q */
+export type OperatorThreadId = EntityIdMap["operator_thread"];
+
+/** Operator message ID - e.g., op_msg_01h455vb4pex5vsknk084sn02q */
+export type OperatorMessageId = EntityIdMap["operator_message"];
+
+/** Operator proposal ID - e.g., op_prp_01h455vb4pex5vsknk084sn02q */
+export type OperatorProposalId = EntityIdMap["operator_proposal"];
+
+/** Voice call session ID - e.g., vc_call_01h455vb4pex5vsknk084sn02q */
+export type VoiceCallSessionId = EntityIdMap["voice_call_session"];
+
 // ============================================
 // Type Utilities
 // ============================================

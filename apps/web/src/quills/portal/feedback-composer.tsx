@@ -36,7 +36,7 @@ export function FeedbackComposer({
             signIn(signInReturn.path, signInReturn.search) ?? undefined,
         })}
       workspaceName={portal.config.name}
-      draftKey={`quills-feedback-draft:${workspaceId}:${portal.viewer.kind === "user" ? portal.viewer.id : "visitor"}`}
+      draftKey={`quills-feedback-draft:${workspaceId}:${portal.viewer.kind === "user" ? portal.viewer.id : "visitor"}${props.defaultBoardId ? ":" + props.defaultBoardId : ""}`}
       attachments={(submitting) => (
         <AttachmentPicker
           attachments={files.attachments}

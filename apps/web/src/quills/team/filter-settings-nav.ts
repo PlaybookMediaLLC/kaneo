@@ -16,7 +16,11 @@ export function filterSettingsNav(
   return sections.flatMap((section) => {
     const items = matches(section.labelKey)
       ? section.items
-      : section.items.filter((item) => matches(item.labelKey));
+      : section.items.filter((item) =>
+          item.label
+            ? item.label.toLocaleLowerCase().includes(words)
+            : matches(item.labelKey),
+        );
     return items.length ? [{ ...section, items }] : [];
   });
 }

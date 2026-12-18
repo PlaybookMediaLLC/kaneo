@@ -4,6 +4,7 @@ import { compactTime, shortDate } from "../../core/short-date";
 import { PersonAvatar } from "../person-avatar";
 import { cn } from "../upstream";
 import type { InboxBadge, InboxPerson } from "./inbox-types";
+import { SnoozeLabel } from "./snooze-label";
 import { RowBadge } from "./row-badge";
 import { useRowLink } from "./use-row-link";
 
@@ -26,9 +27,13 @@ export interface ConversationRowProps {
   assignee?: InboxPerson | null;
   /** A status badge at the end of the preview line, such as "Resolved". */
   badge?: InboxBadge | null;
+  /** Concise omni-channel source/channel pill label, such as "Voice" or "WhatsApp". */
+  channelLabel?: string | null;
+  assistantLabel?: string;
   unread?: boolean;
   isPrivate?: boolean;
   starred?: boolean;
+  snoozedUntil?: string | null;
 }
 
 /** A conversation or ticket row: avatar, name, date, preview, assignee and status badge. */
@@ -39,7 +44,8 @@ export function ConversationRow(props: ConversationRowProps) {
     <a
       href={props.href}
       {...link}
-      className="relative flex min-w-0 gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/6"
+      data-snoozed={props.snoozedUntil !== undefined}
+      className="data-[snoozed=true]:text-muted-foreground relative flex min-w-0 gap-3 rounded-lg px-3 py-2.5 text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-foreground/6"
     >
       <PersonAvatar
         colored
@@ -48,15 +54,22 @@ export function ConversationRow(props: ConversationRowProps) {
         className="size-9 text-xs"
       />
       <span className="min-w-0 flex-1">
+        {props.snoozedUntil !== undefined && (
+          <SnoozeLabel until={props.snoozedUntil} />
+        )}
         <span className="flex items-baseline gap-2">
           <span
-            className={cn(
-              "min-w-0 flex-1 truncate",
-              props.unread ? "font-semibold" : "font-medium",
-            )}
+            className={cn("min-w-0 flex-1 truncate font-medium", {
+              "font-semibold": props.unread,
+            })}
           >
             {props.person.name}
           </span>
+          {props.channelLabel ? (
+            <span className="inline-flex shrink-0 items-center rounded border border-border bg-muted/70 px-1.5 py-0.5 text-xs font-medium leading-none text-muted-foreground">
+              {props.channelLabel}
+            </span>
+          ) : null}
           {props.isPrivate ? (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-border bg-muted px-1 py-0.5 text-xs font-medium text-muted-foreground">
               <Lock className="size-2.5" aria-hidden="true" />
@@ -95,6 +108,11 @@ export function ConversationRow(props: ConversationRowProps) {
             ) : null}
             {props.preview}
           </span>
+          {props.assistantLabel ? (
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+              {props.assistantLabel}
+            </span>
+          ) : null}
           {props.assignee ? (
             <span className="flex shrink-0" title={props.assignee.name ?? ""}>
               <PersonAvatar

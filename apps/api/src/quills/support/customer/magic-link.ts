@@ -1,3 +1,7 @@
+import {
+  widgetDispatch,
+  customerMessageEvents,
+} from "../../assistant/engine/widget-turn";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { TypeId } from "@kaneo/ids";
@@ -194,15 +198,7 @@ const replyByMagicLink = defineQuillsRoute({
     404: "Request link invalid, expired or revoked, or its customer is blocked",
     429: "Too many replies from this IP address; try again later",
   },
-  event: (_input, result, raw) => ({
-    type: "message.created",
-    entityType: "conversation_message",
-    entityId: result.message.id,
-    payload: {
-      conversationId:
-        (raw as { conversationId?: string } | null)?.conversationId ?? "",
-    },
-  }),
+  event: (_input, result, raw) => customerMessageEvents(raw, result.message.id),
   handler: async ({ db, workspaceId, params, body }) => {
     const { link, conversation } = await resolveMagicLinkConversation(
       db,
@@ -262,6 +258,11 @@ const replyByMagicLink = defineQuillsRoute({
 
     return {
       conversationId: conversation.id,
+      dispatch: await widgetDispatch(
+        db,
+        { ...conversation, status },
+        message!.id,
+      ),
       message: {
         id: message!.id,
         fromVisitor: true,

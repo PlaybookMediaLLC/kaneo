@@ -29,7 +29,9 @@ export function ListHeader({
   const { t } = useTranslation("quills");
   const [open, setOpen] = useState(false);
   const openFilters = filters ? () => setOpen(true) : onFilters;
-  useKeyShortcuts({ f: openFilters });
+  useKeyShortcuts({ f: openFilters }, true, {
+    f: "team-conversations.keys.filters",
+  });
   const Heading = headingLevel === 1 ? "h1" : "h2";
   // A page title in the team shell gets the section breadcrumb and the star.
   const shell = useContext(TeamHeaderContext);

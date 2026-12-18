@@ -38,10 +38,10 @@ export function useWidgetNavigation(initialTab: WidgetTab) {
       history.current.push(route);
       setRoute(next);
     },
-    navigate(tab: WidgetTab) {
+    navigate(tab: WidgetTab, detail?: string) {
       save();
-      history.current = [];
-      setRoute({ tab });
+      history.current = detail ? [{ tab }] : [];
+      setRoute({ tab, detail });
     },
     back() {
       save();

@@ -235,6 +235,25 @@ describe.skipIf(!url)("Assistant inbox surface and outbound start", () => {
     expect(twice.body.activity.outcome).toBe("active");
   });
 
+  it("keeps the reviewed subject separate from the preview and rejects invalid headers", async () => {
+    const start = (subject: string) =>
+      world.request(world.users.owner, "POST", "/conversations", {
+        targetPrincipalId: ids.visitor,
+        subject,
+        content: "Body only",
+      });
+    const result = await start("  Reviewed subject ");
+    expect(result.status).toBe(200);
+    expect(result.body.conversation).toMatchObject({
+      subject: "Reviewed subject",
+      lastMessagePreview: "Body only",
+    });
+    expect((await start("Subject\r\nBcc: another@example.test")).status).toBe(
+      400,
+    );
+    expect((await start("a".repeat(141))).status).toBe(400);
+  });
+
   it("starts a conversation and mails its first message once, after commit", async () => {
     const { owner } = world.users;
     const res = await world.request(owner, "POST", "/conversations", {

@@ -31,12 +31,14 @@ export default defineConfig({
       },
       "check:types": {
         command:
-          "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+          "tsc --noEmit -p tsconfig.app.json --checkers 1 && tsc --noEmit -p tsconfig.node.json",
         dependsOn: [
           { task: "build", from: ["dependencies", "devDependencies"] },
         ],
         // Typechecks read sources across the workspace and `auto` can't trace
         // tsc 7, so a cached result can be stale; always run them (like cli).
+        // Limit to a single checker so apps/web does not duplicate the full API
+        // router type graph across parallel checkers and exhaust 16 GB CI RAM.
         cache: false,
       },
       "test:run": {

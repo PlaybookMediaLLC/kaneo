@@ -565,6 +565,54 @@
 				"description": "登入後會立即回到這裡進行審查。",
 				"submit": "登入"
 			}
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"copied": "Backup codes copied.",
+			"copy": "Copy",
+			"copyFailed": "Copy the codes manually or download them.",
+			"disable": "Disable two-factor authentication",
+			"disabled": "Add a second step when signing in.",
+			"done": "Done",
+			"download": "Download",
+			"enable": "Set up authenticator",
+			"enabled": "An authenticator app protects your account.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"password": "Current password, if you have one",
+			"recovery": "Enter a backup code.",
+			"regenerate": "Replace backup codes",
+			"removed": "Authenticator removed.",
+			"reset": "Reset authenticator",
+			"resetFailed": "Could not reset the authenticator.",
+			"resetWarning": "Remove the authenticator and all backup codes for {{name}}? This signs them out on every device.",
+			"restart": "Start sign-in again",
+			"saved": "I saved these codes",
+			"saveHint": "Keep these backup codes somewhere safe. Each works once, and you will only see this list now.",
+			"scan": "Scan the QR code with your authenticator app, then enter the code it shows.",
+			"settingsError": "Check your password and code, then try again.",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
+		},
+		"passkey": {
+			"actions": "Manage {{name}}",
+			"add": "Add a passkey",
+			"confirm": "Remove {{name}} from your account? This device will no longer be able to sign in with it.",
+			"dates": "Added {{created}} · Last used {{last}}",
+			"description": "Use a fingerprint, face scan or device PIN to sign in. You can add keys for several devices.",
+			"failed": "Passkey request failed or was cancelled. Check that this site matches the configured web address and try again.",
+			"last": "Set up another sign-in method before removing your last passkey.",
+			"loadError": "Could not load passkeys.",
+			"loading": "Loading passkeys…",
+			"name": "Passkey name",
+			"never": "Never",
+			"remove": "Remove passkey",
+			"rename": "Rename passkey",
+			"signIn": "Sign in with a passkey",
+			"title": "Passkeys",
+			"unnamed": "Passkey",
+			"unsupported": "To register a passkey, use a supported browser over HTTPS."
 		}
 	},
 	"settings": {
@@ -650,7 +698,7 @@
 			"webhookSecretHintOptional": "設定密鑰後，Kaneo 會為請求內容簽章。",
 			"connectWebhook": "連接 Webhook",
 			"eventPreferencesTitle": "通知我以下事項",
-			"eventPreferencesDescription": "你自己的留言、提及與狀態變更不會通知你。",
+			"eventPreferencesDescription": "你不會收到自己指派任務、發表留言、提及他人或變更狀態所觸發的通知。",
 			"eventTaskAssignments": "指派",
 			"eventComments": "留言與提及",
 			"eventCommentsHint": "你的任務有新留言，或有人 @提及你時。",
@@ -685,7 +733,7 @@
 			"toastRuleRemovedGeneric": "工作區通知規則已移除",
 			"channelNotConnected": "未連接",
 			"channelOff": "關閉",
-			"channelsDescription": "通知一律會顯示在 Kaneo 中。連接管道後，也能在其他地方收到通知。",
+			"channelsDescription": "若要在 Kaneo 以外的地方接收通知，請連接一個管道，並在下方設定工作區。",
 			"channelsTitle": "管道",
 			"configure": "設定",
 			"configureChannel": "設定 {{channel}}",
@@ -726,7 +774,7 @@
 			"stopSending": "停止傳送",
 			"stopSendingDescription": "此工作區的通知將只會顯示在 Kaneo 中。",
 			"stopSendingTitle": "要停止從 {{workspaceName}} 傳送通知嗎？",
-			"workspacesDescription": "選擇哪些工作區與專案可以使用你的管道。",
+			"workspacesDescription": "若要在 Kaneo 以外的地方接收通知，請為每個工作區選擇管道並儲存一條規則。",
 			"workspacesTitle": "工作區"
 		},
 		"preferencesPage": {
@@ -1952,7 +2000,8 @@
 			"revokeConfirm": "撤銷訂閱源",
 			"revokeConfirmDescription": "使用此連結的行事曆應用程式將不再收到更新，且無法復原。",
 			"revokeConfirmTitle": "要撤銷此訂閱源嗎？",
-			"revoking": "撤銷中…"
+			"revoking": "撤銷中…",
+			"projectLabel": "{{name}}（僅限此專案）"
 		},
 		"invitationEmailFailed": "邀請已儲存，但電子郵件寄送失敗。請檢查 SMTP 設定後重新寄送邀請。",
 		"billing": {
@@ -1980,7 +2029,34 @@
 				"roles": "工作區角色與權限",
 				"singleUser": "單一使用者",
 				"unlimitedMembers": "不限團隊成員數",
-				"unlimitedProjects": "不限數量的專案與任務"
+				"unlimitedProjects": "不限數量的專案與任務",
+				"advancedAnalytics": "Advanced, visitor and AI analytics",
+				"aiActionsBudgets": "AI actions with approvals and AI budgets",
+				"aiReplies1000": "1,000 AI replies a month",
+				"aiReplies20000": "20,000 AI replies a month",
+				"aiReplies5000": "5,000 AI replies a month",
+				"autopilotRequests": "Autopilot finds requests in conversations",
+				"copilotDrafts": "Copilot drafts, summaries and knowledge gaps",
+				"coreReporting": "Core reporting",
+				"customAiVolume": "Custom AI reply volume",
+				"customDomainApp": "Your own domain for the app",
+				"customDomainHelpCenter": "Help center on your own domain",
+				"dailyBackups": "Daily backups with restore tests",
+				"dedicatedInstance": "Dedicated instance with its own database",
+				"directLineSupport": "Direct line to the team",
+				"euHosting": "Hosted in the EU",
+				"feedbackBoards": "Feedback boards, roadmap and changelog",
+				"helpCenterStatus": "Help center and status page",
+				"inboxChannels": "Inbox for chat, email, portal and GitHub",
+				"integrationsApiMcp": "All integrations, REST API, webhooks and MCP",
+				"macrosSlaWorkflows": "Macros, SLA policies and automation workflows",
+				"multipleBrands": "Multiple brands",
+				"projectBoards": "Project boards",
+				"removeBranding": "No Albus branding",
+				"retentionPolicies": "Retention policies",
+				"ssoIdentity": "Single sign-on with your identity provider",
+				"twoMembers": "2 members ($4 per extra member)",
+				"unlimitedMembersNoSeatFees": "Unlimited members, no seat fees"
 			},
 			"foundingFree": {
 				"badge": "免費",
@@ -2004,6 +2080,22 @@
 				"team": {
 					"name": "團隊版",
 					"tagline": "適合團隊協作"
+				},
+				"business": {
+					"name": "Business",
+					"tagline": "For teams with a growing customer base"
+				},
+				"enterprise": {
+					"name": "Enterprise",
+					"tagline": "For companies that need their own instance"
+				},
+				"growth": {
+					"name": "Growth",
+					"tagline": "For support teams that want the whole loop"
+				},
+				"starter": {
+					"name": "Starter",
+					"tagline": "For a small team answering its first customers"
 				}
 			},
 			"portalHint": "發票、付款方式與取消訂閱皆在 Creem 處理。",
@@ -2014,7 +2106,10 @@
 				"perMonth": "/ 月",
 				"perUserMonth": "/ 使用者 / 月",
 				"perUserYear": "/ 使用者 / 年",
-				"perYear": "/ 年"
+				"perYear": "/ 年",
+				"billedYearlyTotal": "Billed yearly ({{price}} / year)",
+				"custom": "Custom",
+				"customNote": "Tailored volume & dedicated infrastructure"
 			},
 			"processedBy": "付款由 Creem 安全處理。適用時價格不含稅。",
 			"renews": "續訂於",
@@ -2051,7 +2146,36 @@
 			"checkoutSuccess": {
 				"title": "感謝訂閱",
 				"description": "已收到付款。確認後，下方的方案會隨即更新。"
-			}
+			},
+			"aiReplies": {
+				"buyTopup": "Buy +{{replies}} AI replies ({{price}})",
+				"byokBadge": "BYOK Active — Unlimited uncounted AI replies",
+				"byokDescription": "Your workspace is using its own model API key. AI replies are unlimited and not counted against your allowance.",
+				"customAllowance": "Custom monthly AI reply volume",
+				"includedPerMonth_other": "{{formatted}} AI replies included / month",
+				"memberLimit_other": "Plan includes {{count}} members",
+				"overageRemaining_other": "{{formatted}} non-expiring extra reply credits remaining",
+				"progressLabel": "AI reply monthly usage",
+				"sectionDescription": "Monthly included AI replies renew each billing period. Extra reply packs never expire, and bring-your-own-key replies are unlimited.",
+				"sectionTitle": "AI replies & credits",
+				"title": "AI reply allowance",
+				"topupFailed": "Could not start AI reply top-up checkout",
+				"usageSummary": "{{used}} / {{included}} included replies used this period",
+				"ledgerTitle": "Recent AI credit ledger",
+				"ledgerReasons": {
+					"aiRepliesPack": "AI reply pack (+{{replies}})",
+					"creditGrant": "Credit grant",
+					"overageUsage": "AI reply overage"
+				}
+			},
+			"talkToSales": "Talk to sales",
+			"comparePlans": {
+				"hide": "Hide plan comparison",
+				"show": "Compare & change plans",
+				"subtitle": "Switch plans anytime or compare monthly and annual tiers.",
+				"title": "Compare plans"
+			},
+			"demoPreviewNote": "Demo billing preview — configure Creem keys to enable live checkout."
 		},
 		"advancedSettings": "進階設定",
 		"advancedSettingsDescription": "顯示更多控制項，例如整合同步規則。僅套用於此瀏覽器。",
@@ -2968,7 +3092,7 @@
 			"registration": "Registration",
 			"registrationEnabled": "Open registration",
 			"requireEmailVerification": "Require email verification",
-			"requiresSmtp": "Requires SMTP",
+			"requiresSmtp": "需要 SMTP",
 			"signInProviders": "Sign-in providers",
 			"title": "Settings",
 			"toast": {
@@ -3083,7 +3207,13 @@
 				"open": "開啟",
 				"close": "關閉"
 			},
-			"plugins": "外掛程式"
+			"plugins": "外掛程式",
+			"connectEmail": "Connect email",
+			"installWidget": "Install widget",
+			"publishHelpArticle": "Publish help article",
+			"insertSavedReply": "插入已儲存的回覆…",
+			"supportSetup": "Support desk setup",
+			"verifySendingDomain": "Verify sending domain"
 		},
 		"sidebar": {
 			"projects": "專案",
@@ -3302,7 +3432,8 @@
 			},
 			"due_date_reminder": {
 				"title": "任務即將到期",
-				"content": "{{taskTitle}} 將在 {{leadTime}}後到期"
+				"content": "{{taskTitle}} 將在 {{leadTime}}後到期",
+				"contentSoon": "{{taskTitle}} 即將到期"
 			},
 			"task_overdue": {
 				"title": "任務已逾期",
@@ -3756,10 +3887,7 @@
 		"backlog": {
 			"pageTitle": "{{name}} 的待辦事項",
 			"noTasksToMove": "沒有可移動的已規劃任務",
-			"moveAllConfirm": "要將全部 {{count}} 個已規劃任務移至待辦嗎？",
-			"moveAllSuccess": "已將 {{count}} 個任務移至待辦",
 			"plan": "規劃",
-			"moveAllTooltip": "將所有已規劃任務移至待辦",
 			"moveAll": "全部移動",
 			"addTask": "新增任務",
 			"sections": {
@@ -3771,7 +3899,12 @@
 				"dueThisWeek": "本週到期",
 				"dueNextWeek": "下週到期",
 				"noDueDate": "無截止日期"
-			}
+			},
+			"moveAllToColumnConfirm": "要將全部 {{count}} 個已規劃任務移至「{{column}}」嗎？",
+			"moveAllToColumnSuccess": "已將 {{count}} 個任務移至「{{column}}」",
+			"moveAllToBoardTooltip": "將所有已規劃任務移至看板",
+			"noOpenColumn": "移動任務前，請在看板上新增一個狀態與其他欄不同的開放欄位。",
+			"moveAllChanged": "待辦事項清單或目標欄位已變更。請檢查待辦事項清單後再試一次。"
 		},
 		"sort": {
 			"direction": "方向",
@@ -4766,6 +4899,7 @@
 			"tooManyRequests": "請求過多，請稍候。",
 			"unreachable": "無法連線至伺服器。請檢查網路連線和伺服器位址。",
 			"httpsRequired": "請使用 HTTPS 位址安全登入。",
+			"unsupportedImage": "不支援此圖片格式。請選擇其他圖片。",
 			"uploadFailed": "上傳失敗（{{status}}）"
 		},
 		"home": {
@@ -5423,6 +5557,16 @@
 		},
 		"permissions": {
 			"photos": "Kaneo 會使用你的照片，為任務和留言附加圖片，以及設定你的個人頭像。"
+		},
+		"factor": {
+			"code": "Enter the six-digit code from your authenticator app.",
+			"failed": "The code was rejected. Try again or sign in again if the challenge expired.",
+			"recovery": "Enter a backup code.",
+			"restart": "Start sign-in again",
+			"title": "Two-factor authentication",
+			"useCode": "Use an authenticator code",
+			"useRecovery": "Use a backup code",
+			"verify": "Verify"
 		}
 	}
 }

@@ -8,7 +8,7 @@ export function FoundingFreeRow() {
 
   return (
     <SettingsRow
-      icon={<Sparkles />}
+      icon={<Sparkles aria-hidden="true" />}
       title={t("settings:billing.foundingFree.title")}
       badge={
         <StatusBadge tone="success">

@@ -55,4 +55,30 @@ describe("ConversationRows", () => {
       view.queryByRole("button", { name: "Load more conversations" }),
     ).not.toBeInTheDocument();
   });
+
+  it("renders a concise channel badge on every row", () => {
+    const view = renderComponent(
+      <ConversationRows
+        workspaceId="workspace_test_1"
+        context={{ view: "all", status: "any" }}
+        items={[
+          item("c1", { channel: "voice", source: "voice" }),
+          item("c2", { channel: "messenger", source: "widget" }),
+          item("c3", { channel: "whatsapp", source: "whatsapp" }),
+        ]}
+        people={[]}
+        activeId={null}
+        onOpen={() => undefined}
+      />,
+    );
+    expect(view.getByRole("link", { name: /Customer c1/ })).toHaveTextContent(
+      "Voice",
+    );
+    expect(view.getByRole("link", { name: /Customer c2/ })).toHaveTextContent(
+      "Widget",
+    );
+    expect(view.getByRole("link", { name: /Customer c3/ })).toHaveTextContent(
+      "WhatsApp",
+    );
+  });
 });

@@ -38,6 +38,7 @@ import {
 } from "@/lib/api/client";
 import type { DeviceCodeResponse, InstanceConfig } from "@/lib/api/types";
 import * as auth from "@/lib/auth";
+import { SecondFactor } from "@/features/sign-in/second-factor";
 import { SelfHostedUnlock } from "@/features/sign-in/self-hosted-unlock";
 import { reachableDeviceLink } from "@/lib/device-link";
 import { isSecureServerUrl } from "@/lib/secure-server-url";
@@ -46,7 +47,14 @@ import { hasSelfHostedUnlock } from "@/lib/purchases";
 import { usePrefs } from "@/lib/session";
 import { font, useColors } from "@/theme";
 
-type Step = "start" | "otp" | "device" | "apiKey" | "signUp" | "unlock";
+type Step =
+  | "factor"
+  | "start"
+  | "otp"
+  | "device"
+  | "apiKey"
+  | "signUp"
+  | "unlock";
 
 const CODE_SLOTS = [0, 1, 2, 3, 4, 5];
 // The scheme from app.json; the web approval page links back here after approving.
@@ -85,7 +93,8 @@ export default function SignInScreen() {
     try {
       await block();
     } catch (e) {
-      setError(friendly(e));
+      if (e instanceof auth.FactorRequired) setStep("factor");
+      else setError(friendly(e));
     } finally {
       setLoading(false);
     }
@@ -232,6 +241,15 @@ export default function SignInScreen() {
                 })
               }
               onResend={() => run(() => auth.sendOtp(serverUrl, otpEmail))}
+            />
+          ) : null}
+          {step === "factor" && serverUrl ? (
+            <SecondFactor
+              error={error}
+              loading={loading}
+              verify={(code, backup) =>
+                run(() => auth.verifyFactor(serverUrl, code, backup))
+              }
             />
           ) : null}
           {step === "device" && serverUrl ? (

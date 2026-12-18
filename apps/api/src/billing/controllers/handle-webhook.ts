@@ -1,10 +1,15 @@
-import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import db from "../../database";
 import {
+  billingAiCreditLedgerTable,
   billingEventTable,
   workspaceBillingTable,
 } from "../../database/schema";
-import { planForProductId } from "../config";
+import {
+  AI_REPLY_OVERAGE_PACK_CREDITS,
+  isAiRepliesPackProductId,
+  planForProductId,
+} from "../config";
 import {
   CHECKOUT_BLOCKING_STATUSES,
   SEAT_SYNC_STATUSES,
@@ -27,6 +32,7 @@ type WebhookObject = {
   currentPeriodEndDate?: string;
   canceled_at?: string | null;
   canceledAt?: string | null;
+  units?: number;
   items?: Array<{ units?: number }>;
 };
 
@@ -113,15 +119,101 @@ function buildCheckoutOverwriteCondition(subscriptionId: string | null) {
     : or(...nonBlockingConditions);
 }
 
-async function applyCheckoutCompleted(object: WebhookObject, tx: DbOrTx) {
-  const workspaceId =
-    object.metadata?.workspaceId ?? object.subscription?.metadata?.workspaceId;
-  if (!workspaceId) {
-    console.error("billing: checkout.completed without workspaceId");
+async function addAiReplyCredits(
+  workspaceId: string,
+  creditsToAdd: number,
+  customerId: string | undefined,
+  tx: DbOrTx,
+) {
+  const updated = await tx
+    .update(workspaceBillingTable)
+    .set({
+      aiReplyCredits: sql`${workspaceBillingTable.aiReplyCredits} + ${creditsToAdd}`,
+      ...(customerId
+        ? {
+            creemCustomerId: sql`coalesce(${workspaceBillingTable.creemCustomerId}, ${customerId})`,
+          }
+        : {}),
+    })
+    .where(eq(workspaceBillingTable.workspaceId, workspaceId))
+    .returning({ id: workspaceBillingTable.id });
+
+  if (updated.length > 0) {
+    return;
+  }
+
+  await tx
+    .insert(workspaceBillingTable)
+    .values({
+      workspaceId,
+      creemCustomerId: customerId ?? null,
+      aiReplyCredits: creditsToAdd,
+    })
+    .onConflictDoUpdate({
+      target: workspaceBillingTable.workspaceId,
+      set: {
+        aiReplyCredits: sql`${workspaceBillingTable.aiReplyCredits} + ${creditsToAdd}`,
+      },
+    });
+}
+
+async function applyAiReplyPackCheckout(
+  workspaceId: string,
+  object: WebhookObject,
+  eventId: string | undefined,
+  tx: DbOrTx,
+) {
+  const externalEventId =
+    eventId ?? (object.id ? `checkout:${object.id}` : null);
+  if (!externalEventId) {
+    console.error("billing: ai_replies_1000 checkout without event/object ID");
     return { processed: false, duplicate: false };
   }
 
-  const productId = object.product?.id ?? object.subscription?.product?.id;
+  const rawUnits = object.units ?? object.items?.[0]?.units ?? 1;
+  const units =
+    typeof rawUnits === "number" && Number.isInteger(rawUnits) && rawUnits > 0
+      ? rawUnits
+      : 1;
+  const creditsToAdd = units * AI_REPLY_OVERAGE_PACK_CREDITS;
+
+  const [ledgerRow] = await tx
+    .insert(billingAiCreditLedgerTable)
+    .values({
+      workspaceId,
+      delta: creditsToAdd,
+      reason: "creem_ai_replies_1000",
+      externalEventId,
+    })
+    .onConflictDoNothing({
+      target: billingAiCreditLedgerTable.externalEventId,
+    })
+    .returning({ id: billingAiCreditLedgerTable.id });
+
+  if (!ledgerRow) {
+    return { processed: false, duplicate: true };
+  }
+
+  await addAiReplyCredits(workspaceId, creditsToAdd, object.customer?.id, tx);
+  return { processed: true, duplicate: false };
+}
+
+function isAiReplyPackCheckout(
+  object: WebhookObject,
+  productId: string | undefined,
+): boolean {
+  return (
+    object.metadata?.kind === "ai_replies_1000" ||
+    Boolean(productId && isAiRepliesPackProductId(productId))
+  );
+}
+
+async function applySubscriptionCheckoutCompleted(
+  workspaceId: string,
+  object: WebhookObject,
+  productId: string | undefined,
+  tx: DbOrTx,
+) {
   const mapped = productId ? planForProductId(productId) : null;
   const subscriptionId = object.subscription?.id ?? null;
 
@@ -143,6 +235,26 @@ async function applyCheckoutCompleted(object: WebhookObject, tx: DbOrTx) {
       ),
     );
   return { processed: true, duplicate: false };
+}
+
+async function applyCheckoutCompleted(
+  object: WebhookObject,
+  eventId: string | undefined,
+  tx: DbOrTx,
+) {
+  const workspaceId =
+    object.metadata?.workspaceId ?? object.subscription?.metadata?.workspaceId;
+  if (!workspaceId) {
+    console.error("billing: checkout.completed without workspaceId");
+    return { processed: false, duplicate: false };
+  }
+
+  const productId = object.product?.id ?? object.subscription?.product?.id;
+  if (isAiReplyPackCheckout(object, productId)) {
+    return applyAiReplyPackCheckout(workspaceId, object, eventId, tx);
+  }
+
+  return applySubscriptionCheckoutCompleted(workspaceId, object, productId, tx);
 }
 
 function buildDirectSubscriptionMatch(
@@ -224,7 +336,7 @@ async function applySubscriptionEvent(event: BillingWebhookEvent, tx: DbOrTx) {
 
 async function applyEvent(event: BillingWebhookEvent, tx: DbOrTx) {
   if (event.type === "checkout.completed") {
-    return applyCheckoutCompleted(event.data, tx);
+    return applyCheckoutCompleted(event.data, event.id, tx);
   }
   if (event.type.startsWith("subscription.")) {
     return applySubscriptionEvent(event, tx);

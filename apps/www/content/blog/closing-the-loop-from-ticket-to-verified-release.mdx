@@ -1,0 +1,41 @@
+---
+title: "Closing the Loop: From Customer Ticket to Verified Release"
+description: "How connecting support conversations, deduplicated feedback posts, engineering tasks, and verified releases turns shipped fixes into automatic customer follow-ups."
+excerpt: "Shipping a feature customers requested only builds goodwill if they find out it shipped. Here is how to wire the full loop from inbox thread to verified changelog notification."
+date: 2026-11-20
+author: team
+category: product
+featured: false
+---
+
+Ask any founder or support lead what creates the highest-leverage customer delight in B2B software. Almost every time, the answer is the same moment: writing back to a customer who reported an annoyance three months ago to say, *"We just shipped the exact fix you asked for—here is how to turn it on."*
+
+Yet almost nobody does it consistently. By the time a fix reaches production, the original ticket is archived, the support rep who handled it has moved through four hundred other threads, and the changelog author writes a generic bullet point that never reaches the people who actually cared.
+
+## Why manual follow-up collapses past twenty requests
+
+Tracking customer follow-ups in a spreadsheet or tagging tickets with `notify-when-shipped` works while a company has five active feature requests. At fifty requests across hundreds of customers, manual follow-up fails for three reasons:
+
+- **Duplicate phrasing fragments the list.** One customer asks for *CSV export*, another asks for *download table to Excel*, and a third asks for *accounting report dump*. They are the same underlying capability, split across three unrelated labels.
+- **Merged does not mean live.** Engineering closes a task when code merges to `main`, but the feature may sit behind a rollout flag or wait for the next release window. Notifying customers prematurely creates immediate bounce-back tickets.
+- **Writing release notes becomes an afterthought.** Nobody wants to dig through forty PRs on Friday afternoon to translate commit titles into customer-safe explanations.
+
+## The five stages of a closed feedback loop
+
+In Albus, every stage of the customer-to-release pipeline shares a live reference rather than a copied string:
+
+1. **Capture in the inbox.** When a customer describes a missing workflow in chat, email, portal, or GitHub, a teammate—or Autopilot signal detection—links the thread to a feedback post while attaching the customer's account as a requester.
+2. **Deduplicate without losing voices.** When duplicate posts are merged, all votes, linked conversations, and subscriber emails roll up onto the canonical post so no requester is dropped.
+3. **Commit to the roadmap and project board.** Once prioritized, the post moves onto the [public roadmap](/product/roadmap-changelog) and links to concrete engineering tasks on [project boards](/product/projects).
+4. **Ship as a verified release.** Instead of firing notifications the instant a developer drags a card to Done, teams group completed work into a **verified release**—confirming the fix is actually live in production before customer messages go out.
+5. **Publish the changelog and notify requesters.** Draft customer-readable release notes straight from the linked tasks and feedback items, publish to the changelog and in-app widget, and notify every customer who voted or asked in a linked ticket.
+
+## What happens to support volume after you close the loop
+
+Closing the loop is not merely a marketing courtesy—it measurably lowers repeat support load.
+
+First, customers stop opening *"any update on this?"* check-in tickets because the public roadmap reflects real linked progress. Second, newly published changelog entries automatically enter your AI agent's knowledge index, so the moment a capability ships, the AI customer agent stops telling users it is unsupported and starts explaining how to use it.
+
+Third, your support team stops feeling like a dead-end complaint buffer. When support engineers can point directly to the ten shipped improvements driven by their queue that quarter, support becomes a visible engine of product quality.
+
+Read the step-by-step playbook in our [feedback and changelog guides](/guides) or explore [Verified Release](/glossary/verified-release) and [Changelog Automation](/glossary/changelog-automation) in the glossary.

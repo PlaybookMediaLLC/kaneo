@@ -62,6 +62,9 @@ export function loadSecrets() {
     );
   const secrets = {
     AUTH_SECRET: saved.AUTH_SECRET || randomBytes(32).toString("hex"),
+    NOTIFICATION_SECRET_ENCRYPTION_KEY:
+      saved.NOTIFICATION_SECRET_ENCRYPTION_KEY ||
+      randomBytes(32).toString("hex"),
     POSTGRES_PASSWORD:
       saved.POSTGRES_PASSWORD || randomBytes(18).toString("base64url"),
     QUILLS_DEMO_PASSWORD:

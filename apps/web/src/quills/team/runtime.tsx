@@ -18,6 +18,8 @@ export interface TeamRuntimeValue {
   workspaceId: string;
   viewer: Extract<Viewer, { kind: "user" }>;
   permissions: TeamPermissions;
+  permissionsLoading?: boolean;
+  role?: string | null;
 }
 
 const TeamRuntimeContext = createContext<TeamRuntimeValue | null>(null);

@@ -35,6 +35,8 @@ export interface InitOptions {
    * search, AI drafting, and activity inside a multi-brand widget. UX scoping only — use board
    * `visibleSegmentIds` or separate workspaces for hard brand confidentiality.
    */
+  /** Stable support product slug within this workspace. */
+  product?: string;
   allowedBoards?: string[];
   /**
    * Optional list of changelog category names or IDs (1..20) to scope updates, unread badges,
@@ -171,6 +173,15 @@ export type OpenOptions =
   | { postId: string }
   | { articleId: string }
   | { conversationId: string };
+
+export interface WidgetWrite {
+  body: string;
+  teammateId: string;
+  signature: string;
+}
+export type WriteResult =
+  | { success: false }
+  | { success: true; conversationId: string; messageId: string };
 
 export interface DestroyOptions {
   /**

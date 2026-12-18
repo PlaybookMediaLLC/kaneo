@@ -47,8 +47,9 @@ export async function chatJson<S extends z.ZodType>(
   messages: Message[],
   maxTokens?: number,
   role: ModelRole = "deep",
+  configOverride?: AiConfig,
 ) {
-  const config = aiConfig();
+  const config = configOverride ?? aiConfig();
   if (!config) throw new AiError("not_configured");
   const started = Date.now();
   const check = (value: unknown) => {

@@ -16,6 +16,7 @@ import {
 export interface DomainRowsProps {
   workspaceId: string;
   domain: GetEmailChannelConfigResponse["domains"][number];
+  fromSetup?: boolean;
 }
 
 const tones: Record<string, StatusTone> = {
@@ -36,7 +37,11 @@ const recordTone = (state?: string): StatusTone => {
 };
 
 /** A sending domain, its check state and, until it is verified, the DNS records to add. */
-export function DomainRows({ workspaceId, domain }: DomainRowsProps) {
+export function DomainRows({
+  workspaceId,
+  domain,
+  fromSetup = false,
+}: DomainRowsProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const restart = useRestartSendingDomainChecks(team.viewer);
@@ -76,7 +81,15 @@ export function DomainRows({ workspaceId, domain }: DomainRowsProps) {
                 onSelect: () =>
                   restart.mutate(
                     { param },
-                    { onError: failed("settings-conversations.email.failed") },
+                    {
+                      onSuccess: () => {
+                        if (fromSetup)
+                          toast.success(
+                            t("team.setup.toasts.domainCheckQueued"),
+                          );
+                      },
+                      onError: failed("settings-conversations.email.failed"),
+                    },
                   ),
               },
               {

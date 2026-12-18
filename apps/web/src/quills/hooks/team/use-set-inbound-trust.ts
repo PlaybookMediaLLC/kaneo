@@ -15,14 +15,24 @@ export function useSetInboundTrust(viewer: Viewer) {
   >({
     mutationFn: (input) => setInboundTrust(input),
     onSuccess: async (_data, input) => {
-      await queryClient.invalidateQueries({
-        queryKey: quillsOperationKey(
-          input.param.workspaceId,
-          viewer,
-          "team",
-          "getEmailChannelConfig",
-        ),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "getEmailChannelConfig",
+          ),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: quillsOperationKey(
+            input.param.workspaceId,
+            viewer,
+            "team",
+            "getSetupState",
+          ),
+        }),
+      ]);
     },
   });
 }

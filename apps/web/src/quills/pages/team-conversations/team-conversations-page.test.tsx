@@ -69,6 +69,7 @@ const ready = () => {
   api.reply(listConversationViewsFixture.ok());
   api.reply(listConversationsFixture.ok());
   api.reply(listPrincipalsFixture.ok());
+  return api;
 };
 
 describe("TeamConversationsPage", () => {
@@ -85,8 +86,16 @@ describe("TeamConversationsPage", () => {
         for (let index = 0; index < 3; index += 1) api.fail();
       },
     },
-    ready: { prepare: ready },
-    done: { prepare: ready },
+    ready: {
+      prepare: () => {
+        ready();
+      },
+    },
+    done: {
+      prepare: () => {
+        ready();
+      },
+    },
   });
 
   describe("behavior", () => {
@@ -121,6 +130,41 @@ describe("TeamConversationsPage", () => {
       );
     });
 
+    it("shows live list commands even before a conversation is selected", async () => {
+      ready();
+      const ui = renderPage(inView("all"), meta);
+      await ui.findByRole("button", { name: "Filters" });
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const input = await ui.findByLabelText("Search shortcuts");
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(ui.getByText("Focus inbox search")).toBeVisible();
+      expect(ui.getByText("Open filters")).toBeVisible();
+      expect(ui.queryByText("Open conversation")).toBeNull();
+    });
+
+    it("lists Enter and both range controls after moving to a row", async () => {
+      const api = mockApi();
+      api.reply(listConversationViewsFixture.ok());
+      api.reply(listConversationsFixture.ok({ items: rows }));
+      api.reply(people);
+      const view = renderPage(inView("mine"), meta);
+      await view.findByText("Export fails");
+      fireEvent.keyDown(document.body, { key: "j" });
+      fireEvent.keyDown(document.body, {
+        key: "?",
+        code: "Slash",
+        shiftKey: true,
+      });
+      const dialog = await view.findByRole("dialog");
+      expect(dialog).toHaveTextContent("Open conversation");
+      expect(dialog).toHaveTextContent("Extend selection upward");
+      expect(dialog).toHaveTextContent("Extend selection downward");
+    });
+
     it("offers Save as view only with the create permission", async () => {
       for (const create of [true, false]) {
         ready();
@@ -136,6 +180,59 @@ describe("TeamConversationsPage", () => {
         ).toBe(create);
         view.unmount();
       }
+    });
+
+    it("lets a saved view creator outside the first roster page change sharing", async () => {
+      const api = mockApi();
+      const actor = {
+        userId: "user_test_1",
+        workspaceId: "workspace_test_1",
+        principalId: "principal_me",
+      };
+      const own = { ...saved, createdByPrincipalId: actor.principalId };
+      api.reply(listConversationViewsFixture.ok({ items: [own] }));
+      api.reply({ ...people, nextOffset: 100 });
+      for (let i = 0; i < 2; i++) {
+        api.defer(({ resolve }) => {
+          const request = api.calls().at(-1)!;
+          resolve(
+            api.calls("getQuillsWorkspaceContext").includes(request)
+              ? { actor }
+              : listConversationsFixture.ok(),
+          );
+        });
+      }
+      const view = renderPage(inView("all"), meta, {
+        search: { savedView: own.id },
+      });
+      fireEvent.click(
+        await view.findByRole("button", {
+          name: "Actions for Waiting billing",
+        }),
+      );
+      fireEvent.click(
+        await view.findByRole("menuitem", { name: "Rename view" }),
+      );
+      const sharing = await view.findByRole("checkbox", {
+        name: "Share with the workspace",
+      });
+      expect(sharing).toBeChecked();
+      fireEvent.click(sharing);
+      const updated = { ...own, isShared: false };
+      api.reply(updated);
+      api.reply(listConversationViewsFixture.ok({ items: [updated] }));
+      press("Save view");
+      await waitFor(() =>
+        expect(api.calls("updateQuillsConversationView")).toHaveLength(1),
+      );
+      expect(
+        await api.calls("updateQuillsConversationView")[0]!.json(),
+      ).toEqual({
+        name: own.name,
+        isShared: false,
+      });
+      expect(api.calls("listQuillsPrincipals")).toHaveLength(1);
+      expect(api.calls("getQuillsWorkspaceContext")).toHaveLength(1);
     });
 
     it("waits for a saved view in the address before it loads the list", async () => {
@@ -179,6 +276,25 @@ describe("TeamConversationsPage", () => {
       });
     });
 
+    it("consumes compose params with history replacement and never sends on navigation", async () => {
+      const api = ready();
+      const view = renderPage(inView("all"), meta, {
+        search: {
+          compose: true,
+          subject: "Status",
+          body: "<strong>Update</strong>",
+        },
+      });
+      expect(await view.findByLabelText("Subject")).toHaveValue("Status");
+      expect(view.getByLabelText("Write a message…")).toHaveValue("Update");
+      await waitFor(() =>
+        expect(view.router.latestLocation.search).toMatchObject({ new: true }),
+      );
+      expect(view.router.latestLocation.href).not.toMatch(
+        /compose|body|subject/,
+      );
+      expect(api.calls("startQuillsAgentConversation")).toHaveLength(0);
+    });
     it("shows a new message in the main pane", async () => {
       ready();
       const view = renderPage(inView("all"), meta, { search: { new: true } });

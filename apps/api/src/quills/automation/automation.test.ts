@@ -36,6 +36,7 @@ const ctx: ConditionContext = {
   conversation: {
     status: "open",
     channel: "email",
+    product: "shots",
     priority: "high",
     tagIds: ["tag_a"],
     teamId: null,
@@ -47,6 +48,12 @@ const ctx: ConditionContext = {
 describe("workflow conditions and walk", () => {
   it("evaluates leaves and groups like the source", () => {
     const yes = [
+      {
+        all: [
+          { field: "conversation.product", op: "eq", value: "shots" },
+          { field: "message.body", op: "contains_any", values: ["invoice"] },
+        ],
+      },
       { field: "conversation.priority", op: "eq", value: "high" },
       { field: "conversation.attr.plan", op: "eq", value: "pro" },
       { field: "conversation.attr.seats", op: "gte", value: "10" },
@@ -73,6 +80,7 @@ describe("workflow conditions and walk", () => {
         op: "contains_all",
         values: ["invoice", "refund"],
       },
+      { field: "conversation.product", op: "eq", value: "notebook" },
       { field: "message.body", op: "contains_any", values: [] },
       { field: "conversation.priority", op: "gt", value: "x" },
       {

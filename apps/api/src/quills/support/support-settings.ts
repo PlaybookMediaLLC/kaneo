@@ -1,3 +1,9 @@
+import { HTTPException } from "hono/http-exception";
+import {
+  ackVariables,
+  validateAckTemplate,
+  ackNextOpening,
+} from "./auto-ack-template";
 import { eq } from "drizzle-orm";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { settings } from "../../database/quills/schema/auth";
@@ -8,6 +14,8 @@ import {
 } from "../feedback/settings-json";
 import { defineQuillsRoute } from "../framework/define-route";
 import { resendInbound } from "../framework/signed";
+import { normalizeEmailDomain } from "../framework/anti-spam";
+import { readBlockedDomains, updateDomains } from "./email-domain-policy";
 import { awayReplySchema, readAwayReply } from "./away-reply";
 
 // Support settings stored in the workspace settings row: office hours, routing, email auto-ack and
@@ -214,6 +222,25 @@ const setRouting = defineQuillsRoute({
 });
 
 export const autoAckSchema = z.object({
+  onlyOutsideOfficeHours: z.boolean().default(false).openapi({
+    description:
+      "Send only when the opening email arrived outside configured office hours.",
+    example: false,
+  }),
+  cooldownHours: z.number().int().min(1).max(168).default(24).openapi({
+    description:
+      "Hours between acknowledgements to the same workspace address.",
+    example: 24,
+  }),
+  subject: z.string().trim().max(200).nullable().default(null).openapi({
+    description: "Custom subject, or null to reply to the original subject.",
+    example: "Received {{conversation.reference}}",
+  }),
+  body: z.string().trim().max(2000).optional().openapi({
+    description: "Plain-text template. Omit to keep existing copy.",
+    example: "Hello {{customer.name}}, we received your message.",
+  }),
+
   enabled: z.boolean().default(false).openapi({
     description:
       "Whether email auto-acknowledgement is on. Defaults to false. While on, a customer's email in an open email conversation can get an automatic acknowledgement email.",
@@ -241,7 +268,7 @@ export const autoAckSchema = z.object({
   }),
   maxPerConversation: z.number().int().min(1).max(5).default(3).openapi({
     description:
-      "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Defaults to 3.",
+      "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
     example: 3,
   }),
   customMessage: z.string().trim().max(1000).optional().openapi({
@@ -252,21 +279,22 @@ export const autoAckSchema = z.object({
   }),
 });
 
-export async function readEmailAutoAck(
-  db: Parameters<typeof readSettingsKey>[0],
-) {
-  const raw = await readSettingsKey(db, "metadata", "emailAutoAck");
+function parseAutoAck(raw: unknown) {
   const parsed = autoAckSchema.safeParse(raw ?? { enabled: false });
   return parsed.success
     ? parsed.data
-    : {
-        enabled: enabledIn(raw),
-        delaySeconds: 30,
-        skipIfMedianUnderMinutes: 5,
-        includeWaitEstimate: true,
-        includeKbSuggestions: true,
-        maxPerConversation: 3,
-      };
+    : autoAckSchema.parse({ enabled: enabledIn(raw) });
+}
+export async function readEmailAutoAck(
+  db: Parameters<typeof readSettingsKey>[0],
+) {
+  return parseAutoAck(await readSettingsKey(db, "metadata", "emailAutoAck"));
+}
+async function officeHoursEnabled(db: Parameters<typeof readSettingsKey>[0]) {
+  const hours = officeHoursSchema.safeParse(
+    await readSettingsKey(db, "metadata", "officeHours"),
+  );
+  return hours.success && hours.data.enabled;
 }
 
 const getAutoAck = defineQuillsRoute({
@@ -277,12 +305,42 @@ const getAutoAck = defineQuillsRoute({
   description:
     "Returns the email auto-acknowledgement setting. Unset reads as off with the defaults. A stored value that no longer validates reads as the defaults, keeping only whether it was on. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  response: autoAckSchema,
+  response: autoAckSchema.extend({
+    variables: z.array(z.string()).openapi({
+      description: "Supported template variable names.",
+      example: ["workspace.name"],
+    }),
+    nextOpening: z.string().openapi({
+      description:
+        "Local next opening time for template previews. Empty if unavailable.",
+      example: "Monday 09:00 (Europe/Paris)",
+    }),
+    officeHoursEnabled: z.boolean().openapi({
+      description: "Whether this workspace has enabled office hours.",
+      example: false,
+    }),
+  }),
   responseDescription: "The auto-acknowledgement setting",
-  handler: ({ db }) => readEmailAutoAck(db),
+  handler: async ({ db }) => {
+    const hours = officeHoursSchema.safeParse(
+      await readSettingsKey(db, "metadata", "officeHours"),
+    );
+    return {
+      ...(await readEmailAutoAck(db)),
+      variables: [...ackVariables],
+      officeHoursEnabled: hours.success && hours.data.enabled,
+      nextOpening: hours.success ? ackNextOpening(hours.data, new Date()) : "",
+    };
+  },
 });
 
 export const autoAckUpdateSchema = z.object({
+  onlyOutsideOfficeHours: autoAckSchema.shape.onlyOutsideOfficeHours
+    .removeDefault()
+    .optional(),
+  cooldownHours: autoAckSchema.shape.cooldownHours.removeDefault().optional(),
+  subject: autoAckSchema.shape.subject.removeDefault().optional(),
+  body: autoAckSchema.shape.body,
   enabled: z.boolean().openapi({
     description: "Whether email auto-acknowledgement is on. Required.",
     example: true,
@@ -309,7 +367,7 @@ export const autoAckUpdateSchema = z.object({
   }),
   maxPerConversation: z.number().int().min(1).max(5).optional().openapi({
     description:
-      "Maximum number of acknowledgements one conversation gets in a 30-day window, from 1 to 5. Omit to keep the current value.",
+      "Legacy cap retained for compatibility. New conversations receive at most one acknowledgement.",
     example: 2,
   }),
   customMessage: z.string().trim().max(1000).optional().openapi({
@@ -320,14 +378,41 @@ export const autoAckUpdateSchema = z.object({
   }),
 });
 
+function mergeAckSettings(
+  stored: unknown,
+  patch: z.output<typeof autoAckUpdateSchema>,
+) {
+  const current = parseAutoAck(stored);
+  return autoAckSchema.parse({
+    enabled: patch.enabled ?? current.enabled,
+    delaySeconds: patch.delaySeconds ?? current.delaySeconds,
+    skipIfMedianUnderMinutes:
+      patch.skipIfMedianUnderMinutes ?? current.skipIfMedianUnderMinutes,
+    includeWaitEstimate:
+      patch.includeWaitEstimate ?? current.includeWaitEstimate,
+    includeKbSuggestions:
+      patch.includeKbSuggestions ?? current.includeKbSuggestions,
+    maxPerConversation: patch.maxPerConversation ?? current.maxPerConversation,
+    customMessage: patch.customMessage ?? current.customMessage,
+    onlyOutsideOfficeHours:
+      patch.onlyOutsideOfficeHours ?? current.onlyOutsideOfficeHours,
+    cooldownHours: patch.cooldownHours ?? current.cooldownHours,
+    body: patch.body ?? current.body,
+    subject: patch.subject === undefined ? current.subject : patch.subject,
+  });
+}
+
 const setAutoAck = defineQuillsRoute({
   method: "put",
   path: "/support/email-auto-ack",
   operationId: "setQuillsEmailAutoAck",
   summary: "Set the email auto-acknowledgement setting",
   description:
-    "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. While on, each customer email in an open email conversation queues an acknowledgement email that goes out after `delaySeconds`, unless by then a teammate has replied, the median first-response time is under `skipIfMedianUnderMinutes`, the conversation already got `maxPerConversation` acknowledgements in 30 days, or the customer got 10 in the last hour. Automated or forwarded mail, spam and closed conversations get none. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
+    "Updates the email auto-acknowledgement setting and returns the stored result. `enabled` is required; each omitted field keeps its current value. Only an opening customer email can trigger delivery, subject to office hours, staff replies, suppression and the address cooldown. Requires the `manage_settings` permission. Records a `settings.email_auto_ack_updated` event.",
   action: "manage_settings",
+  errors: {
+    422: "Invalid template variables, empty active body or outside-hours mode without office hours.",
+  },
   body: autoAckUpdateSchema,
   response: autoAckSchema,
   responseDescription: "The auto-acknowledgement setting",
@@ -337,24 +422,21 @@ const setAutoAck = defineQuillsRoute({
     entityId: workspaceId,
   }),
   handler: async ({ db, body }) => {
-    const existing = await readEmailAutoAck(db);
-    const merged = autoAckSchema.parse({
-      enabled: body.enabled,
-      delaySeconds: body.delaySeconds ?? existing.delaySeconds,
-      skipIfMedianUnderMinutes:
-        body.skipIfMedianUnderMinutes ?? existing.skipIfMedianUnderMinutes,
-      includeWaitEstimate:
-        body.includeWaitEstimate ?? existing.includeWaitEstimate,
-      includeKbSuggestions:
-        body.includeKbSuggestions ?? existing.includeKbSuggestions,
-      maxPerConversation:
-        body.maxPerConversation ?? existing.maxPerConversation,
-      customMessage:
-        body.customMessage !== undefined
-          ? body.customMessage
-          : existing.customMessage,
+    const hours = await officeHoursEnabled(db);
+    return writeSettingsKey(db, "metadata", "emailAutoAck", (stored) => {
+      const merged = mergeAckSettings(stored, body);
+      validateAckTemplate(merged.subject ?? "");
+      if (merged.subject && /[\r\n]/.test(merged.subject))
+        throw new HTTPException(422, {
+          message: "The subject must fit on one line",
+        });
+      if (merged.body !== undefined) validateAckTemplate(merged.body);
+      if (merged.enabled && merged.body === "")
+        throw new HTTPException(422, { message: "Enter a message" });
+      if (merged.onlyOutsideOfficeHours && !hours && merged.enabled)
+        throw new HTTPException(422, { message: "Enable office hours first" });
+      return merged;
     });
-    return writeSettingsKey(db, "metadata", "emailAutoAck", () => merged);
   },
 });
 
@@ -410,7 +492,24 @@ const normalize = (entries: unknown[]) =>
   [
     ...new Set(entries.map(trusted).filter((e): e is string => e !== null)),
   ].slice(0, MAX_TRUSTED);
+const domainEntry = z
+  .string()
+  .trim()
+  .min(1)
+  .max(253)
+  .refine(
+    (value) => Boolean(normalizeEmailDomain(value)),
+    "Enter a valid domain",
+  );
 const spamSchema = z.object({
+  blockedDomains: z
+    .array(z.string())
+    .max(500)
+    .openapi({
+      description:
+        "Domains suppressed for inbound email including their subdomains. Sending domains are protected.",
+      example: ["spam.example"],
+    }),
   trustedSenders: z.array(z.string()).openapi({
     description:
       "Trusted senders, up to 500: lower-case email addresses (`jane@example.com`) or domains (`example.com`). A new conversation from a trusted sender skips the spam check.",
@@ -425,6 +524,7 @@ const spamSchema = z.object({
 const readSpam = (text: string | null) => {
   const bag = parseBag(text) ?? {};
   return {
+    blockedDomains: readBlockedDomains(bag.blockedDomains),
     trustedSenders: Array.isArray(bag.trustedSenders)
       ? normalize(bag.trustedSenders)
       : [],
@@ -461,6 +561,20 @@ const setSpam = defineQuillsRoute({
   action: "manage_settings",
   body: z
     .object({
+      blockedDomains: z
+        .array(domainEntry)
+        .max(500)
+        .optional()
+        .openapi({
+          description:
+            "Replace blocked email domains, including subdomains. Empty clears all blocks.",
+          example: ["spam.example"],
+        }),
+      blockDomain: domainEntry.optional().openapi({
+        description:
+          "Add a single email domain without replacing other domains. Mutually exclusive with blockedDomains.",
+        example: "spam.example",
+      }),
       trustedSenders: z
         .array(z.string().max(320))
         .max(MAX_TRUSTED)
@@ -479,6 +593,10 @@ const setSpam = defineQuillsRoute({
     .refine(
       (b) => Object.values(b).some((v) => v !== undefined),
       "Send at least one field",
+    )
+    .refine(
+      (b) => !b.blockedDomains || !b.blockDomain,
+      "Choose one domain update",
     ),
   response: spamSchema,
   responseDescription: "The spam filter settings",
@@ -495,6 +613,7 @@ const setSpam = defineQuillsRoute({
     if (!row) throw new Error("Albus workspace was not initialized");
     const current = readSpam(row.text);
     const next = {
+      blockedDomains: await updateDomains(db, current.blockedDomains, body),
       trustedSenders: body.trustedSenders
         ? normalize(body.trustedSenders)
         : current.trustedSenders,

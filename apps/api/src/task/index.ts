@@ -193,7 +193,7 @@ const bulkUpdateTasksRoute = createRoute({
     ),
     404: errorResponse("None of the tasks exist, or the label was not found"),
     409: errorResponse(
-      "Tasks changed projects or labels changed concurrently; retry the operation. If a label is being deleted, finish its deletion before assigning it again",
+      "Tasks changed projects, the confirmed selection or workflow changed, or labels changed concurrently. Retry the operation. If a label is being deleted, finish its deletion before assigning it again",
     ),
   },
 });
@@ -313,7 +313,7 @@ const reorderTasksRoute = createRoute({
     ),
     413: errorResponse("Request body exceeds 2 MiB"),
     409: errorResponse(
-      "Board changed or task moved; refresh before reordering",
+      "Board changed, task moved, or the requested status matches more than one destination",
     ),
   },
 });
@@ -466,7 +466,9 @@ const moveTaskRoute = createRoute({
     404: errorResponse(
       "Task not found, or the destination project is not in the task's workspace",
     ),
-    409: errorResponse("Task or project moved concurrently; retry the move"),
+    409: errorResponse(
+      "Concurrent move or GitHub issue synchronization. Retry the move shortly.",
+    ),
   },
 });
 
@@ -500,6 +502,9 @@ const updateTaskRoute = createRoute({
       "No access to the project, missing task:update or task:assign permission, or the assignee is not a workspace member or cannot access the project",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse(
+      "Task moved or changed order, or the status matches multiple destinations",
+    ),
   },
 });
 
@@ -510,7 +515,7 @@ const patchTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Update selected task fields",
   description:
-    "Updates only the fields sent, applying them together; omitted fields keep their values. Send null to clear the description, a date or the assignee. At least one field is required, and the start date must not end up after the due date. Records a title change in the task's activity, resets due-date reminders when the due date changes, notifies users newly mentioned in the description, and publishes `task.updated` plus an event for each changed field, such as `task.status_changed` or `task.assignee_changed`. Moving a repeating task into a final column creates its next occurrence. Requires access to the task's project and the `task:update` workspace permission, plus `task:assign` whenever `userId` is sent. Returns 402 when the workspace's plan has expired.",
+    "Updates only the fields sent, applying them together; omitted fields keep their values. Send null to clear the description, a date or the assignee. At least one field is required, and the start date must not end up after the due date. When a request updates only dates and the description exceeds 64 KiB, the response returns `description: null` and `descriptionDeferred: true`. The full text remains available from the task detail or description pages. Records a title change in the task's activity, resets due-date reminders when the due date changes, notifies users newly mentioned in the description, and publishes `task.updated` plus an event for each changed field, such as `task.status_changed` or `task.assignee_changed`. Moving a repeating task into a final column creates its next occurrence. Requires access to the task's project and the `task:update` workspace permission, plus `task:assign` whenever `userId` is sent. Returns 402 when the workspace's plan has expired.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -532,7 +537,9 @@ const patchTaskRoute = createRoute({
       "No project access, missing task:update or task:assign permission, or the assignee is not a workspace member or cannot access the project",
     ),
     404: errorResponse("Task not found"),
-    409: errorResponse("Task changed projects; retry the update"),
+    409: errorResponse(
+      "Task changed projects or the status matches multiple destinations",
+    ),
   },
 });
 
@@ -638,6 +645,7 @@ const updateTaskStatusRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task not found"),
+    409: errorResponse("The status matches multiple destinations"),
   },
 });
 
@@ -972,7 +980,8 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     return c.json(tasks, 200);
   })
   .openapi(bulkUpdateTasksRoute, async (c) => {
-    const { taskIds, operation, value } = c.req.valid("json");
+    const { taskIds, operation, value, dueDateTimeZone, expectedColumn } =
+      c.req.valid("json");
     const userId = c.get("userId");
 
     if (!userId) {
@@ -989,11 +998,17 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       });
     }
 
+    if (expectedColumn && expectedColumn.workspaceId !== c.get("workspaceId"))
+      throw new HTTPException(409, {
+        message: "Project changed workspaces. Refresh your selection.",
+      });
     const result = await bulkUpdateTasks({
       taskIds,
       operation,
       value,
+      dueDateTimeZone,
       userId,
+      expectedColumn,
     });
 
     return c.json(result, 200);
@@ -1235,11 +1250,12 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(updateTaskDueDateRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { dueDate = null } = c.req.valid("json");
+    const { dueDate = null, dueDateTimeZone } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
     const task = await updateTaskDueDate({
       id,
+      dueDateTimeZone,
       dueDate: dueDate ? validateAndParseDate(dueDate, "dueDate") : null,
       currentUserId,
     });

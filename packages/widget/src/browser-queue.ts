@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-const sdk = createSDK();
+const { dispatch: send, ...queries } = createSDK();
 const w = window;
 const doc = document;
 let el = doc.currentScript as HTMLScriptElement | null;
@@ -83,7 +83,7 @@ function attach(): void {
     let last = hostTheme();
     const obs = new MutationObserver(() => {
       const n = hostTheme();
-      if (n !== last) sdk.dispatch("setTheme", (last = n));
+      if (n !== last) send("setTheme", (last = n));
     });
     obs.observe(doc.documentElement, {
       attributes: true,
@@ -93,7 +93,7 @@ function attach(): void {
   }
   if (ds?.trackRoutes !== undefined && ds.trackRoutes !== "false") {
     const sync = () =>
-      sdk.dispatch("setPageContext", { pathname: w.location.pathname });
+      send("setPageContext", { pathname: w.location.pathname });
     sync();
     cleanups.push(watchHistory(sync));
   }
@@ -106,11 +106,11 @@ function attach(): void {
         .then((d: { token?: unknown; ssoToken?: unknown } | null) => {
           const t = d?.token ?? d?.ssoToken;
           if (active && typeof t === "string" && t.trim())
-            sdk.dispatch("identify", { ssoToken: t.trim() });
+            send("identify", { ssoToken: t.trim() });
         })
         .catch(() => {});
     };
-    const off = sdk.dispatch("on", "identify", (r: unknown) => {
+    const off = send("on", "identify", (r: unknown) => {
       const m = r as { success?: boolean; anonymous?: boolean } | null;
       if (m?.success) retried = false;
       else if (m && !m.anonymous && !retried) {
@@ -127,15 +127,11 @@ function attach(): void {
 }
 
 let bootSuppressed = false;
-const queries = {
-  isOpen: () => sdk.isOpen(),
-  getUser: () => sdk.getUser(),
-  isIdentified: () => sdk.isIdentified(),
-  getState: () => sdk.getState(),
-};
-
 function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
-  if (typeof cmd === "string" && cmd in queries)
+  if (
+    typeof cmd === "string" &&
+    Object.prototype.hasOwnProperty.call(queries, cmd)
+  )
     return queries[cmd as keyof typeof queries]();
   if (cmd === "destroy") {
     bootSuppressed = true;
@@ -170,11 +166,11 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
             ...(!o.baseUrl && bakedBase && { baseUrl: bakedBase }),
           }
         : a;
-    const res = sdk.dispatch("init", opts, b);
+    const res = send("init", opts, b);
     attach();
     return res;
   }
-  return sdk.dispatch(cmd as "init", a, b);
+  return send(cmd as "init", a, b);
 }
 
 const legacy = w.Quackback !== undefined;
@@ -183,10 +179,7 @@ const queued: IArguments[] = [
   ...Array.from(w.Quills?.q ?? []),
   ...Array.from(w.Quackback?.q ?? []),
 ];
-const live = Object.assign(
-  (...args: unknown[]) => dispatch(args[0], args[1], args[2]),
-  queries,
-);
+const live = Object.assign(dispatch, queries);
 w.Albus = w.Quills = live;
 if (legacy) w.Quackback = live;
 

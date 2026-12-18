@@ -1,3 +1,4 @@
+import { brandText } from "@kaneo/branding";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -80,6 +81,9 @@ describe("widget CLI helpers", () => {
       'src="https://app.usealbus.app/widget/acme.js"',
     );
     expect(guide.scriptTag).toContain('data-token-url="/api/support/token"');
+    expect(guide.frameworkHint).toContain(
+      brandText("@quills/widget/next/server"),
+    );
 
     expect(
       checkCspHeader(

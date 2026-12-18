@@ -25,7 +25,9 @@ import { portalInvites } from "../../database/quills/schema/portal-invites";
 import { segments, userSegments } from "../../database/quills/schema/segments";
 import { readClientIp } from "../../utils/client-ip";
 import type { ChangeActor } from "../events";
+import { normalizeDomain } from "../operations/normalize-domain";
 import {
+  memberQuillsActions,
   isMemberOfNamedWorkspace,
   tokenCustomerOfNamedWorkspace,
 } from "./platform-reads";
@@ -34,8 +36,8 @@ import { readPortalSignIn } from "./portal-sign-in";
 // One resolver per audience that is not a teammate. A resolver reads the caller's credential
 // from the request, then, inside the scoped transaction, returns the customer principal (or
 // none) that the handler acts for. A teammate on a portal route is a customer here: this module
-// never reads Kaneo roles or permissions and never creates a teammate principal. Membership is
-// read once, only for the private-portal team grant.
+// never creates a teammate principal or gives the visitor teammate access. The signed write
+// author check validates only the proposed sender, outside the audience transaction.
 
 export type QuillsAudience = "portal" | "widget" | "public";
 
@@ -265,6 +267,31 @@ export function widgetEnabled(stored: string | null) {
   }
 }
 
+/**
+ * Stamps `settings.widgetInstalledFirstSeenAt` / `widgetInstalledLastSeenAt` once on first widget
+ * traffic. The `IS NULL` predicate makes concurrent initial requests zero-row no-ops after lock
+ * acquisition so the single workspace settings row sees no write amplification.
+ */
+export async function markWidgetFirstSeen(
+  db: Database,
+  settingsId: typeof settings.$inferSelect.id,
+  firstSeenAt: Date | null,
+) {
+  if (firstSeenAt) return;
+  await db
+    .update(settings)
+    .set({
+      widgetInstalledFirstSeenAt: sql`coalesce(${settings.widgetInstalledFirstSeenAt}, now())`,
+      widgetInstalledLastSeenAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(settings.id, settingsId),
+        isNull(settings.widgetInstalledFirstSeenAt),
+      ),
+    );
+}
+
 async function signInMode(db: Database) {
   const [row] = await db
     .select({ portalConfig: settings.portalConfig })
@@ -336,6 +363,8 @@ export type RequestChallengeHeaders = Readonly<{
  * or cookies. Teammate handlers do not get it.
  */
 export type RequestMeta = Readonly<{
+  /** A request host is a rendering constraint only. Never use it to choose a workspace. */
+  anonymousHost?: string | null;
   /** The client IP through the trusted-proxy rules, or null. */
   ip: string | null;
   userAgent: string | null;
@@ -355,6 +384,22 @@ const COUNTRY_HEADERS = [
   "x-country-code",
 ];
 
+function anonymousHost(headers: Headers) {
+  if (
+    headers.has("cookie") ||
+    headers.has("authorization") ||
+    headers.has("x-api-key")
+  )
+    return null;
+  // Split-host deployments send Origin, same-origin GETs usually only send Host.
+  const origin = headers.get("origin");
+  const host =
+    origin === null
+      ? (headers.get("host")?.toLowerCase() ?? null)
+      : (/^https:\/\/([a-z0-9.-]+)$/.exec(origin)?.[1] ?? null);
+  return host && normalizeDomain(host) === host ? host : null;
+}
+
 export function requestMeta(headers: Headers): RequestMeta {
   const country = COUNTRY_HEADERS.map((name) =>
     headers.get(name)?.trim().toUpperCase(),
@@ -365,6 +410,7 @@ export function requestMeta(headers: Headers): RequestMeta {
   const token = headers.get("x-quills-challenge-token")?.trim();
   const nonce = headers.get("x-quills-challenge-nonce")?.trim();
   return Object.freeze({
+    anonymousHost: anonymousHost(headers),
     ip: readClientIp(headers) ?? null,
     userAgent: headers.get("user-agent")?.slice(0, 512) || null,
     country: country ?? null,
@@ -538,29 +584,11 @@ export async function enforceRateLimit(
   }
   const hit = await withQuillsAudience({ workspace }, async (db) => {
     for (const bucket of buckets) {
-      const [row] = await db
-        .insert(rateBucket)
-        .values({
-          workspaceKey: "_",
-          key: bucket.key,
-          count: 1,
-          windowExpiresAt: sql`now() + make_interval(secs => ${rule.windowSeconds})`,
-        })
-        .onConflictDoUpdate({
-          target: [
-            rateBucket.workspaceId,
-            rateBucket.workspaceKey,
-            rateBucket.key,
-          ],
-          set: {
-            count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
-            windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
-          },
-        })
-        .returning({
-          count: rateBucket.count,
-          expiresAt: rateBucket.windowExpiresAt,
-        });
+      const row = await countAudienceAttempt(
+        db,
+        bucket.key,
+        rule.windowSeconds,
+      );
       if (row && row.count > bucket.limit) {
         const retryAfter = Math.max(
           1,
@@ -665,4 +693,43 @@ export async function evaluatePortalAccess(
     if (invite) return { granted: true, reason: "invite" };
   }
   return { granted: false, reason: "unauthorized" };
+}
+
+/** A scoped quota. A successful mutation spends budget in its own transaction. */
+export async function countAudienceAttempt(
+  db: Database,
+  key: string,
+  windowSeconds: number,
+) {
+  const [row] = await db
+    .insert(rateBucket)
+    .values({
+      workspaceKey: "_",
+      key: key,
+      count: 1,
+      windowExpiresAt: sql`now() + make_interval(secs => ${windowSeconds})`,
+    })
+    .onConflictDoUpdate({
+      target: [rateBucket.workspaceId, rateBucket.workspaceKey, rateBucket.key],
+      set: {
+        count: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN 1 ELSE ${rateBucket.count} + 1 END`,
+        windowExpiresAt: sql`CASE WHEN ${rateBucket.windowExpiresAt} <= now() THEN excluded.window_expires_at ELSE ${rateBucket.windowExpiresAt} END`,
+      },
+    })
+    .returning({
+      count: rateBucket.count,
+      expiresAt: rateBucket.windowExpiresAt,
+    });
+  return row;
+}
+
+/** The visitor never acts as a member. Re-check the signed author between scoped transactions. */
+export async function confirmWidgetAuthor(
+  userId: string,
+  { workspaceId }: { workspaceId: string },
+) {
+  const allowed = await memberQuillsActions(workspaceId, userId);
+  if (!allowed.includes("read") || !allowed.includes("update"))
+    throw new HTTPException(403, { message: "Invalid widget write" });
+  return userId;
 }

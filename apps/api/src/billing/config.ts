@@ -1,10 +1,36 @@
 import { resolveFileSecret } from "../utils/file-secret";
 import { isCloud } from "../utils/is-cloud";
 
-export type Plan = "personal" | "team";
+export type PlanTier = "starter" | "growth" | "business";
+export type LegacyPlan = "personal" | "team";
+export type Plan = PlanTier | LegacyPlan;
 export type BillingInterval = "monthly" | "annual";
+export type CheckoutKind = "subscription" | "ai_replies_1000";
+
+export const AI_REPLY_OVERAGE_PACK_CREDITS = 1_000;
+export const AI_REPLIES_1000_ENV_KEY = "CREEM_PRODUCT_AI_REPLIES_1000";
+
+const ALL_PLANS: readonly Plan[] = [
+  "starter",
+  "growth",
+  "business",
+  "personal",
+  "team",
+];
 
 const PRODUCT_ENV_KEYS: Record<Plan, Record<BillingInterval, string>> = {
+  starter: {
+    monthly: "CREEM_PRODUCT_STARTER_MONTHLY",
+    annual: "CREEM_PRODUCT_STARTER_ANNUAL",
+  },
+  growth: {
+    monthly: "CREEM_PRODUCT_GROWTH_MONTHLY",
+    annual: "CREEM_PRODUCT_GROWTH_ANNUAL",
+  },
+  business: {
+    monthly: "CREEM_PRODUCT_BUSINESS_MONTHLY",
+    annual: "CREEM_PRODUCT_BUSINESS_ANNUAL",
+  },
   personal: {
     monthly: "CREEM_PRODUCT_PERSONAL_MONTHLY",
     annual: "CREEM_PRODUCT_PERSONAL_ANNUAL",
@@ -47,6 +73,15 @@ export function foundingCutoff(): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+export function aiRepliesPackProductId(): string | null {
+  return process.env[AI_REPLIES_1000_ENV_KEY]?.trim() || null;
+}
+
+export function isAiRepliesPackProductId(productId: string): boolean {
+  const configured = aiRepliesPackProductId();
+  return Boolean(configured && configured === productId);
+}
+
 export function productIdFor(
   plan: Plan,
   interval: BillingInterval,
@@ -57,7 +92,7 @@ export function productIdFor(
 export function planForProductId(
   productId: string,
 ): { plan: Plan; interval: BillingInterval } | null {
-  for (const plan of ["personal", "team"] as const) {
+  for (const plan of ALL_PLANS) {
     for (const interval of ["monthly", "annual"] as const) {
       if (process.env[PRODUCT_ENV_KEYS[plan][interval]] === productId) {
         return { plan, interval };

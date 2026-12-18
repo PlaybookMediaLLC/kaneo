@@ -12,6 +12,17 @@ npm install @quills/widget
 # or:  bun add @quills/widget
 ```
 
+## One workspace with several support products
+
+Create each product under Settings → Branding → Support products. Pass its permanent slug with the workspace ID or slug. The product chooses the displayed name, accent, feedback boards and customer history. New requests go to its configured team. An explicit `allowedBoards` further narrows the selection. An unavailable product does not fall back to the workspace.
+
+```js
+import { Quills } from "@quills/widget"
+Quills.init({ instanceUrl: "https://app.usealbus.app", workspace: "solomon-ai", product: "shots" })
+```
+
+The slug is public routing information. Keep the workspace signing secret on the server. Use a trusted organization-wide subject and verified email. An existing email may link to an identity across products. Use separate workspaces for independent identity or confidentiality boundaries. For proactive messages, include the same `product` slug in the signed `quills.widget.write` claims. The SDK sends the configured slug alongside the signature.
+
 ## Vanilla JS
 
 ```js
@@ -80,6 +91,7 @@ The script reads the instance URL and the workspace (ID or slug) from its own UR
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | `Quills.init(options)`                     | Create launcher + iframe. `options.instanceUrl` and `options.workspace` required. |
 | `Quills.identify(identity?)`               | Attribute activity to a user. Omit for anonymous. Returns a promise of `{ success, user, error? }`. |
+| `Quills.write({ body, teammateId, signature })` | Deliver one server-authorized teammate message to the identified visitor. |
 | `Quills.logout()`                          | Revoke the active widget session on the server, scrub host & iframe state (device id, unread badge, announcements, surveys), close floating panels, and resolve within 500ms. |
 | `Quills.open(options?)`                    | Open the panel; optional deep-link payload (see below).                        |
 | `Quills.close()`                           | Close the panel.                                                               |
@@ -150,6 +162,34 @@ onAnalyticsConsent((granted) => Quills.tracking(granted))
 DNT (`doNotTrack === "1"`) and Global Privacy Control block device-ID access, creation, storage, and sending as well as pageview tracking. Browser signals are checked again when sending analytics. A host withdrawal survives destroy/re-init unless the host explicitly opts in again.
 
 The launcher and panel work either way; only pageview tracking waits for consent. Withdrawing with `tracking(false)` stops future pageviews and removes the stored device id; visits the instance already recorded stay in its analytics.
+
+### Signed teammate messages
+
+Choose the copy and the sender on your host server. Derive `visitorSub` from the current authenticated account using the same ID as the signed identity token. Use the canonical workspace ID even if the launcher uses its slug. Never accept a sender, recipient or message supplied by the browser for signing.
+
+```ts
+import { signQuillsWrite } from '@quills/widget/server'
+
+const message = { teammateId: supportPrincipalId, body: 'Can we help with setup?' }
+const signature = await signQuillsWrite(
+  { ...message, visitorSub: currentUser.id, workspaceId },
+  widgetSecret,
+)
+return Response.json({ ...message, signature }, { headers: { 'Cache-Control': 'no-store' } })
+```
+
+In your web app, wait for successful identification before writing.
+
+```ts
+const visitor = await Quills.identify({ ssoToken })
+if (visitor.success && visitor.user) {
+  const message = await fetch('/support/welcome').then(r => r.json())
+  const result = await Quills.write(message)
+  if (result.success) console.log(result.conversationId)
+}
+```
+
+The signature expires after two minutes and works once. Send up to five messages per visitor in ten minutes. The server checks the messenger setting, visitor, message text (1–2,000 characters) and active teammate reply permissions. It continues the latest open, shared widget messenger conversation without an assigned team or starts one. A closed launcher shows the first preview for that visitor in a browser session. Opening it goes directly to the conversation. The API never needs the host signing secret from the browser.
 
 ### `identify` shapes
 
@@ -281,7 +321,7 @@ Drafts, search/category/status filters, sorting, and list scroll positions survi
 
 Help search requires all query terms and ranks title matches above category and body matches. Results show highlighted excerpts. The message composer suggests up to three related articles from meaningful words in the draft; visitors can read one and go Back without losing their writing. Optional `HelpArticle.blocks` supports headings, paragraphs, lists, and code as escaped text; a nonempty block array replaces `body` for rendering and search. An empty block array falls back to `body`. Same-category articles appear below an article. Raw HTML is never interpreted. Search has a clear button that keeps keyboard focus in the field. Long preview titles are shortened visually; opening an item shows its full text. The UI adapts to touch input, short viewports, device safe areas, and reduced motion.
 
-Data and asynchronous actions belong to the embedding application. Resolve a callback only after a successful save, and update the supplied data to show the result. Callback return values are ignored, so an action can return its saved record. A rejected callback preserves the draft and offers retry. Without a callback, its action is disabled. Existing one-argument send/feedback callback implementations still work; they now receive a second `SubmissionOptions` argument. The UI always supplies it.
+Data and asynchronous actions belong to the embedding application. Resolve a callback only after a successful save, and update the supplied data to show the result. To show the new thread immediately, include it in `conversations` and resolve `onSendMessage` with `{ openConversationId: string }`. Back returns to Messages. The widget ignores other return values, including plain IDs and saved records. A rejected callback preserves the draft and offers retry. Without a callback, its action is disabled. Existing one-argument send/feedback callback implementations still work; they now receive a second `SubmissionOptions` argument. The UI always supplies it.
 
 | Contract | Behavior |
 | --- | --- |

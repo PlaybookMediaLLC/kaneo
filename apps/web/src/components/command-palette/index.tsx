@@ -1,6 +1,6 @@
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import { useShortcutsPanelStore } from "@/components/shortcuts/shortcuts-panel-store";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, CornerDownLeftIcon } from "lucide-react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import useGetConfig from "@/hooks/queries/config/use-get-config";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import type { ShortcutId } from "@/lib/shortcuts/catalog";
 import { authClient } from "@/lib/auth-client";
@@ -35,12 +36,15 @@ import { usePlugins } from "@/lib/plugins/runtime/plugins-context";
 import { selectContributions } from "@/lib/plugins/runtime/select-contributions";
 import { usePluginLabel } from "@/lib/plugins/runtime/use-plugin-label";
 import { toast } from "@/lib/toast";
+import { useCommandPaletteStore } from "@/store/command-palette-store";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 import CreateProjectModal from "../shared/modals/create-project-modal";
+import { buildSupportSetupGroups } from "./support-setup-group";
 
 type PaletteActionItem = {
   value: string;
   label: string;
+  shortcut?: string;
   shortcutId?: ShortcutId;
   onRun: () => void;
 };
@@ -51,22 +55,57 @@ type PaletteGroup = {
   items: PaletteActionItem[];
 };
 
+function resolveSupportSetupAccess(
+  routeWorkspaceId: string | undefined,
+  activeWorkspaceId: string | undefined,
+  permission: {
+    isCheckingPermissions: boolean;
+    canManageQuillsSettings: () => boolean;
+  },
+) {
+  const matchesRoute =
+    !routeWorkspaceId || activeWorkspaceId === routeWorkspaceId;
+  return {
+    setupWorkspaceId: matchesRoute ? activeWorkspaceId : undefined,
+    canManageQuills:
+      !permission.isCheckingPermissions &&
+      matchesRoute &&
+      permission.canManageQuillsSettings(),
+  };
+}
+
 function CommandPalette() {
   const { t } = useTranslation();
   const { setTheme } = useUserPreferencesStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const routeParams = useParams({ strict: false }) as { workspaceId?: string };
   const { data: workspace } = useActiveWorkspace();
+  const permission = useWorkspacePermission();
   const { data: session } = authClient.useSession();
   const { data: config } = useGetConfig();
   const isAdmin = hasInstanceAdminRole(session?.user?.role);
   const canCreateWorkspace =
     isAdmin || (config !== undefined && !config.disableWorkspaceCreation);
-  const [open, setOpen] = useState(false);
+  const open = useCommandPaletteStore((s) => s.open);
+  const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  const inboxCommands = useCommandPaletteStore((s) => s.inboxCommands);
+  const transcriptActions = useCommandPaletteStore((s) => s.transcriptActions);
+  const bulkAction = useCommandPaletteStore((s) => s.bulkAction);
+  const conversationAction = useCommandPaletteStore(
+    (s) => s.conversationAction,
+  );
+  const insertSavedReply = useCommandPaletteStore((s) => s.insertSavedReply);
+  const toggleOpen = useCommandPaletteStore((s) => s.toggle);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
+  const { setupWorkspaceId, canManageQuills } = resolveSupportSetupAccess(
+    routeParams.workspaceId,
+    workspace?.id,
+    permission,
+  );
   const projectIdFromRoute =
     location.pathname.match(/\/project\/([^/]+)/)?.[1] ?? undefined;
   const isBacklogView = location.pathname.endsWith("/backlog");
@@ -83,14 +122,17 @@ function CommandPalette() {
 
   const openShortcutsPanel = useShortcutsPanelStore((state) => state.setOpen);
 
-  useShortcut("openCommandMenu", () => setOpen((prev) => !prev));
+  useShortcut("openCommandMenu", () => toggleOpen(setupWorkspaceId));
   useShortcut("createTask", () => setIsCreateTaskOpen(true));
   useShortcut("createProject", () => setIsCreateProjectOpen(true));
 
-  const runCommand = useCallback((command: () => void) => {
-    command();
-    setOpen(false);
-  }, []);
+  const runCommand = useCallback(
+    (command: () => void) => {
+      command();
+      setOpen(false);
+    },
+    [setOpen],
+  );
 
   const pluginGroups = useMemo<PaletteGroup[]>(() => {
     if (!pluginWorkspaceId) return [];
@@ -129,6 +171,19 @@ function CommandPalette() {
         value: "suggestions",
         label: t("navigation:commandPalette.suggestions"),
         items: [
+          ...(inboxCommands ?? []),
+          ...(bulkAction ? [bulkAction] : []),
+          ...(conversationAction ? [conversationAction] : []),
+          ...(insertSavedReply
+            ? [
+                {
+                  value: "insert-saved-reply",
+                  label: t("navigation:commandPalette.insertSavedReply"),
+                  onRun: insertSavedReply,
+                },
+              ]
+            : []),
+          ...(transcriptActions ?? []),
           {
             value: "projects",
             label: t("navigation:commandPalette.projects"),
@@ -210,6 +265,12 @@ function CommandPalette() {
           },
         ],
       },
+      ...buildSupportSetupGroups(
+        setupWorkspaceId,
+        canManageQuills,
+        (opts) => navigate(opts),
+        t,
+      ),
       ...pluginGroups,
     ],
     [
@@ -217,15 +278,25 @@ function CommandPalette() {
       setTheme,
       t,
       workspace?.id,
+      transcriptActions,
+      setupWorkspaceId,
+      canManageQuills,
       canCreateWorkspace,
       openShortcutsPanel,
+      inboxCommands,
+      bulkAction,
+      conversationAction,
+      insertSavedReply,
       pluginGroups,
     ],
   );
 
   return (
     <>
-      <CommandDialog open={open} onOpenChange={setOpen}>
+      <CommandDialog
+        open={open}
+        onOpenChange={(next) => setOpen(next, setupWorkspaceId)}
+      >
         <CommandDialogPopup instant finalFocus={false}>
           <Command items={groupedItems}>
             <CommandInput
@@ -250,6 +321,11 @@ function CommandPalette() {
                               className="px-3"
                             >
                               <span className="flex-1">{item.label}</span>
+                              {item.shortcut && (
+                                <CommandShortcut>
+                                  {item.shortcut}
+                                </CommandShortcut>
+                              )}
                               {item.shortcutId && (
                                 <CommandShortcut>
                                   <ShortcutKeys

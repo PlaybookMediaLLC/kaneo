@@ -1,3 +1,8 @@
+import { pendingSender } from "./reply-actions";
+import { pendingReplyActions } from "../../database/quills/schema/reply-follow-ups";
+import { actionsInput } from "./conversation-action-schema";
+import { applyReplyActions } from "./reply-action-changes";
+import { prepareReplyActions, loadReleasePermissions } from "./reply-actions";
 import {
   and,
   desc,
@@ -9,7 +14,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import type { FileId, PrincipalId, TeamId } from "@kaneo/ids";
+import type { FileId, PrincipalId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
   apiRouter,
@@ -30,9 +35,10 @@ import { conversationDrafts } from "../../database/quills/schema/email-mailboxes
 import {
   defineQuillsRoute,
   type Database,
+  type QuillsChange,
   type QuillsActor,
 } from "../framework/define-route";
-import { assertQuillsItemShare } from "../framework/item-share-access";
+
 import { queueMailboxDraftDelete } from "../framework/mailbox-bridge";
 import { memberUserIds } from "../framework/platform-reads";
 import {
@@ -72,7 +78,7 @@ import {
   releaseScheduledMessage,
   resolveScheduledSendAt,
 } from "./scheduled-send-ops";
-import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import { assertConversationAccess, resolveAllowedTeamIds } from "./team-scope";
 
 async function assertMessageConversationVisible(
   db: Database,
@@ -106,6 +112,11 @@ const listMessages = defineQuillsRoute({
           "Whether to include internal notes and team-only system notices. `true` or `false`. Defaults to `false`.",
         example: "true",
       }),
+    messageId: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
+      description:
+        "Return only this message if visible in this conversation, including older saved messages. All other filters still apply.",
+      example: "conversation_msg_01m8rxy505fewvz412bd547egh",
+    }),
     before: flexibleToTypeIdSchema("conversation_msg").optional().openapi({
       description:
         "Cursor: ID of a message of this conversation. Only messages older than it are returned. Pass the previous page's `nextCursor`; it still works if that message was deleted since. A message of another conversation answers 404. Accepts the TypeID or its UUID. Omit for the newest page.",
@@ -132,7 +143,7 @@ const listMessages = defineQuillsRoute({
   }),
   responseDescription: "One page of messages",
   errors: {
-    404: "Conversation not found or not visible to the caller's teams, or `before` is not a message of this conversation",
+    404: "Conversation not found or not visible to the caller's teams, or the cursor or requested message is unavailable in this conversation",
     409: "Not returned by this route",
   },
   handler: async ({
@@ -156,19 +167,7 @@ const listMessages = defineQuillsRoute({
       assignedTeamId: conversation.assignedTeamId,
       isLimitedCollaborator,
     });
-    // The cursor may have been deleted since the last page; it must still belong to this conversation.
-    if (query.before) {
-      const [cursor] = await db
-        .select({ id: conversationMessages.id })
-        .from(conversationMessages)
-        .where(
-          and(
-            eq(conversationMessages.id, query.before),
-            eq(conversationMessages.conversationId, conversation.id),
-          ),
-        );
-      if (!cursor) throw notFound("Message");
-    }
+    await validateMessageCursor(db, conversation.id, query.before);
     const keys = sql`${conversationMessages.createdAt}, ${conversationMessages.id}`;
     const rows = await selectMessages(
       db,
@@ -176,6 +175,9 @@ const listMessages = defineQuillsRoute({
         eq(conversationMessages.conversationId, conversation.id),
         isNull(conversationMessages.deletedAt),
         ne(conversationMessages.sendStatus, "recalled"),
+        query.messageId
+          ? eq(conversationMessages.id, query.messageId)
+          : undefined,
         query.includeInternal
           ? undefined
           : eq(conversationMessages.isInternal, false),
@@ -189,11 +191,32 @@ const listMessages = defineQuillsRoute({
         desc(conversationMessages.id),
       )
       .limit(query.limit + 1);
+    if (query.messageId && !rows.length) throw notFound("Message");
     const hasMore = rows.length > query.limit;
     const items = await toMessages(db, actor, rows.slice(0, query.limit));
     return { items, nextCursor: hasMore ? items.at(-1)!.id : null, hasMore };
   },
 });
+
+async function validateMessageCursor(
+  db: Database,
+  conversationId: ConversationId,
+  before?: MessageId,
+) {
+  // The cursor may have been deleted since the last page; it must still belong to this conversation.
+  if (before) {
+    const [cursor] = await db
+      .select({ id: conversationMessages.id })
+      .from(conversationMessages)
+      .where(
+        and(
+          eq(conversationMessages.id, before),
+          eq(conversationMessages.conversationId, conversationId),
+        ),
+      );
+    if (!cursor) throw notFound("Message");
+  }
+}
 
 const delaySecondsSchema = z
   .number()
@@ -241,6 +264,10 @@ const reply = defineQuillsRoute({
       example: "2026-03-16T08:00:00Z",
     }),
     delaySeconds: delaySecondsSchema,
+    followUpActions: actionsInput.optional().openapi({
+      description:
+        "Up to 20 actions to run after posting the reply. Omit for your current default. An explicit list replaces it and [] skips all follow-ups. Held replies retain this selection until release or recall. Live targets and required close attributes are checked at submission and release. If access or validation fails at release, the reply posts without the batch.",
+    }),
   }),
   response: z.object({
     message: messageSchema,
@@ -251,19 +278,27 @@ const reply = defineQuillsRoute({
   }),
   responseDescription: "The reply and the updated conversation",
   errors: {
-    404: "Conversation not found, or an attachment is not one of the caller's unattached uploads",
-    409: "Not returned by this route",
+    404: "Conversation, upload or action target not found",
+    409: "A required attribute is missing or an attribute is archived",
   },
-  event: (_input, result) => ({
-    type:
-      result.message.sendStatus === "scheduled"
-        ? "message.send_scheduled"
-        : "message.created",
-    entityType: "conversation_message",
-    entityId: result.message.id,
-    payload: { conversationId: result.conversation.id },
-  }),
-  handler: async ({ db, actor, params, body }) => {
+  event: (_input, result, raw) => [
+    {
+      type:
+        result.message.sendStatus === "scheduled"
+          ? "message.send_scheduled"
+          : "message.created",
+      entityType: "conversation_message",
+      entityId: result.message.id,
+      payload: { conversationId: result.conversation.id },
+    },
+    ...((raw as { changes?: QuillsChange[] }).changes ?? []),
+  ],
+  load: ({ workspaceId, body }) =>
+    !body.followUpActions ||
+    body.followUpActions.some((a) => a.type === "assign_agent")
+      ? memberUserIds(workspaceId)
+      : Promise.resolve([]),
+  handler: async ({ db, actor, params, body, loaded }) => {
     const conversation = await findConversation(
       db,
       params.conversationId,
@@ -272,6 +307,13 @@ const reply = defineQuillsRoute({
     await assertConversationVisible(db, conversation, actor, {
       requireReply: true,
     });
+    const followUp = await prepareReplyActions(
+      db,
+      actor,
+      conversation,
+      loaded,
+      body.followUpActions,
+    );
     const scheduledSendAt = await resolveScheduledSendAt(db, {
       scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
       delaySeconds: body.delaySeconds,
@@ -285,6 +327,7 @@ const reply = defineQuillsRoute({
           }
         : undefined;
     let id: MessageId;
+    let changes: QuillsChange[] = [];
     if (scheduledSendAt) {
       const [scheduled] = await db
         .insert(conversationMessages)
@@ -300,16 +343,32 @@ const reply = defineQuillsRoute({
         .returning({ id: conversationMessages.id });
       id = scheduled!.id;
       await attachMessageFiles(db, actor.principalId, id, body.attachmentIds);
-      await enqueueScheduledSendJob(db, id, scheduledSendAt);
-    } else {
-      id = await insertReply(db, actor, conversation, body.content);
-      if (recipientMeta) {
+      if (followUp)
         await db
-          .update(conversationMessages)
-          .set({ metadata: recipientMeta })
-          .where(eq(conversationMessages.id, id));
-      }
+          .insert(pendingReplyActions)
+          .values({ messageId: id, actions: followUp.actions });
+      await enqueueScheduledSendJob(db, id, scheduledSendAt, {
+        followUp: Boolean(followUp),
+      });
+    } else {
+      id = await insertReply(
+        db,
+        actor,
+        conversation,
+        body.content,
+        null,
+        body.content,
+        recipientMeta,
+      );
       await attachMessageFiles(db, actor.principalId, id, body.attachmentIds);
+      if (followUp)
+        changes = await applyReplyActions(
+          db,
+          conversation,
+          actor.principalId,
+          followUp.actions,
+          followUp.plan,
+        );
     }
     const [deletedDraft] = await db
       .delete(conversationDrafts)
@@ -326,44 +385,12 @@ const reply = defineQuillsRoute({
       deletedDraft?.providerDraftId,
     );
     return {
+      changes,
       message: await loadMessage(db, actor, id),
       conversation: await loadConversation(db, conversation.id),
     };
   },
 });
-
-async function assertConversationAccess(input: {
-  db: Database;
-  workspaceId: string;
-  actor: QuillsActor;
-  actions: ReadonlySet<string>;
-  conversationId: ConversationId;
-  assignedTeamId: TeamId | null;
-  mentionCount?: number;
-  isLimitedCollaborator?: boolean;
-}) {
-  if (input.isLimitedCollaborator) {
-    await assertQuillsItemShare(
-      input.db,
-      input.actor.userId,
-      "conversation",
-      input.conversationId,
-    );
-    if (input.mentionCount) {
-      throw new HTTPException(403, {
-        message: "Limited collaborators cannot mention workspace teammates",
-      });
-    }
-    return;
-  }
-  const allowedTeams = await resolveAllowedTeamIds(
-    input.db,
-    input.workspaceId,
-    input.actor,
-    input.actions,
-  );
-  assertTeamVisible(allowedTeams, input.assignedTeamId, "Conversation");
-}
 
 async function persistConversationNote(input: {
   db: Database;
@@ -637,6 +664,9 @@ const deleteMessage = defineQuillsRoute({
       )
       .returning({ deletedAt: conversationMessages.deletedAt });
     if (!row) throw notFound("Message");
+    await db
+      .delete(pendingReplyActions)
+      .where(eq(pendingReplyActions.messageId, message.id));
     if (!message.isInternal) await refreshPreview(db, message);
     return {
       id: message.id,
@@ -1163,46 +1193,32 @@ const sendMessageNow = defineQuillsRoute({
       };
     }
     if (result.conversationId) {
-      return {
-        type: "message.created" as const,
-        entityType: "conversation_message" as const,
-        entityId: result.messageId,
-        payload: { conversationId: result.conversationId } as Record<
-          string,
-          string
-        >,
+      const { followUp } = raw as Awaited<
+        ReturnType<typeof releaseScheduledMessage>
+      >;
+      const payload: Record<string, string> = {
+        conversationId: result.conversationId,
       };
+      if (followUp) payload.followUp = followUp.status;
+      return [
+        {
+          type: "message.created",
+          entityType: "conversation_message",
+          entityId: result.messageId,
+          payload,
+        },
+        ...(followUp?.changes ?? []),
+      ];
     }
     return false;
   },
-  handler: async ({ db, actor, actions, params }) => {
-    const [existing] = await db
-      .select({
-        id: conversationMessages.id,
-        principalId: conversationMessages.principalId,
-        deletedAt: conversationMessages.deletedAt,
-      })
-      .from(conversationMessages)
-      .where(eq(conversationMessages.id, params.messageId))
-      .limit(1);
-    if (!existing || existing.deletedAt) throw notFound("Message");
-    if (
-      existing.principalId !== actor.principalId &&
-      !actions.has("manage_settings")
-    ) {
-      throw new HTTPException(403, {
-        message:
-          "Only the sender or a workspace admin can send a scheduled reply early",
-      });
-    }
-    const released = await releaseScheduledMessage(db, params.messageId);
-    return {
-      released: released.released,
-      messageId: released.messageId,
-      conversationId: released.conversationId,
-      ticketId: released.ticketId,
-      replyAll: released.replyAll,
-    };
+  prepare: ({ db, params }) => pendingSender(db, params.messageId),
+  call: loadReleasePermissions,
+  handler: async ({ db, actor, actions, params, called }) => {
+    return releaseScheduledMessage(db, params.messageId, {
+      caller: { actor, canManage: actions.has("manage_settings") },
+      access: called,
+    });
   },
 });
 

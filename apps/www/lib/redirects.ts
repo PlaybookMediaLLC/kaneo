@@ -88,12 +88,7 @@ export const retiredPosts = [
   "best-asana-alternatives",
   "best-monday-alternatives",
 ];
-export const retiredCategories = [
-  "alternatives",
-  "evergreens",
-  "product",
-  "updates",
-];
+export const retiredCategories = ["alternatives", "evergreens", "updates"];
 
 export const retiredComparisons: Record<string, string> = Object.fromEntries(
   comparisons.map((slug) => [slug, projects]),
@@ -113,7 +108,6 @@ export const redirects: Record<string, string> = {
   ...Object.fromEntries(
     Object.entries(retiredGuides).map(([slug, to]) => [`/guides/${slug}`, to]),
   ),
-  "/blog": guides,
   "/community": "/",
   "/plugins": "/integrations",
   "/mobile": "/features",

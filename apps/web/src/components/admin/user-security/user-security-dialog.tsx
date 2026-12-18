@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import type { AdminUser } from "@/fetchers/admin/types";
 import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
+import { ResetTwoFactor } from "./reset-two-factor";
 import { UserApiKeysSection } from "./user-api-keys-section";
 import { UserSessionsSection } from "./user-sessions-section";
 
@@ -39,6 +40,9 @@ export function UserSecurityDialog({
         <DialogPanel>
           {user && open ? (
             <div className="flex flex-col gap-8">
+              {can("users:sessions") && (
+                <ResetTwoFactor target={user} isSelf={isSelf} />
+              )}
               {can("users:sessions") ? (
                 <UserSessionsSection user={user} isSelf={isSelf} />
               ) : null}

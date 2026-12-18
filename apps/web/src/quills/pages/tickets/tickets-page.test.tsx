@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMyTicketFixture } from "../../api/support/create-my-ticket.fixture";
 import { getMyTicketsFixture } from "../../api/support/get-my-tickets.fixture";
-import { fill, press } from "../../test/actions";
+import { choose, fill, press } from "../../test/actions";
 import { describePageContract } from "../../test/contracts";
 import { mockApi } from "../../test/mock-api";
 import { renderPage } from "../../test/render";
@@ -13,6 +13,7 @@ describe("TicketsPage", () => {
   const prepareWriteProblem = (status: number, headers?: HeadersInit) => {
     const api = mockApi();
     api.reply(getMyTicketsFixture.ok());
+    api.reply({ types: [] });
     api.reply({ message: "Request could not be completed" }, status, headers);
   };
   const submit = async (view: ReturnType<typeof renderPage>) => {
@@ -23,13 +24,17 @@ describe("TicketsPage", () => {
   describePageContract(meta, TicketsPage, {
     loading: {
       prepare: () => {
-        mockApi().defer(() => undefined);
+        const stub = mockApi();
+        stub.defer(() => undefined);
+        stub.defer(() => undefined);
         return signedIn;
       },
     },
     empty: {
       prepare: () => {
-        mockApi().reply(getMyTicketsFixture.ok());
+        const stub = mockApi();
+        stub.reply(getMyTicketsFixture.ok());
+        stub.reply({ types: [] });
         return signedIn;
       },
     },
@@ -49,13 +54,16 @@ describe("TicketsPage", () => {
     },
     failed: {
       prepare: () => {
-        mockApi().fail();
+        const stub = mockApi();
+        stub.fail();
+        stub.fail();
         return signedIn;
       },
     },
     ready: {
       prepare: () => {
-        mockApi().reply(
+        const stub = mockApi();
+        stub.reply(
           getMyTicketsFixture.ok({
             items: [
               createMyTicketFixture.ok({
@@ -65,6 +73,7 @@ describe("TicketsPage", () => {
             ],
           }),
         );
+        stub.reply({ types: [] });
         return signedIn;
       },
       assert: async (view) => {
@@ -75,6 +84,7 @@ describe("TicketsPage", () => {
       prepare: () => {
         const api = mockApi();
         api.reply(getMyTicketsFixture.ok());
+        api.reply({ types: [] });
         api.reply(createMyTicketFixture.ok());
         api.reply(getMyTicketsFixture.ok());
         return signedIn;
@@ -86,9 +96,48 @@ describe("TicketsPage", () => {
     },
   });
   describe("behavior", () => {
+    it("loads the portal intake form and blocks an unanswered dropdown", async () => {
+      const api = mockApi();
+      api.reply(getMyTicketsFixture.ok());
+      api.reply({
+        types: [
+          {
+            id: "type_1",
+            name: "Billing",
+            slug: "billing",
+            isDefault: true,
+            fields: [
+              {
+                key: "plan",
+                label: "Plan",
+                type: "select",
+                options: ["Monthly", "Yearly"],
+                required: true,
+              },
+            ],
+          },
+        ],
+      });
+      api.reply(createMyTicketFixture.ok());
+      api.reply(getMyTicketsFixture.ok());
+      const view = renderPage(TicketsPage, meta, signedIn);
+      await view.findByLabelText("Title");
+      fill("Title", "Switch plans");
+      press("Create ticket");
+      await view.findByText(/Complete the required field/);
+      expect(api.calls("createQuillsMyTicket")).toHaveLength(0);
+      await choose("Plan (required)", "Monthly");
+      press("Create ticket");
+      await view.findByText("Ticket created");
+      expect(await api.calls("createQuillsMyTicket")[0]!.json()).toMatchObject({
+        ticketTypeId: "type_1",
+        fieldValues: { plan: "Monthly" },
+      });
+    });
     it("keeps create available in the empty state and links the created conversation", async () => {
       const api = mockApi();
       api.reply(getMyTicketsFixture.ok());
+      api.reply({ types: [] });
       api.reply(
         createMyTicketFixture.ok({ conversationId: "conversation_test_1" }),
       );

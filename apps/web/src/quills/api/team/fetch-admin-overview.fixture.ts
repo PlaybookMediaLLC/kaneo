@@ -5,6 +5,9 @@ export const fetchAdminOverviewFixture = {
       ...{
         support: { waitingCount: 0, waiting: [] },
         feedback: {
+          reviewStatusId: null,
+          reviewLast7d: 0,
+          oldestUnannouncedUpdate: null,
           reviewCount: 0,
           completeCount: 0,
           review: [],

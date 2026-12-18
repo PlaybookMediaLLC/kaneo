@@ -2,22 +2,23 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, z, type BaseVariables } from "../../openapi";
 import { principal, user } from "../../database/quills/schema/auth";
-import {
-  conversations,
-  conversationTagAssignments,
-  conversationTags,
-} from "../../database/quills/schema/conversation";
+import { conversations } from "../../database/quills/schema/conversation";
 import { macros } from "../../database/quills/schema/macros";
-import { teams } from "../../database/quills/schema/teams";
+import {
+  actionsInput,
+  actionSchema,
+  actionView,
+} from "./conversation-action-schema";
+import { loadActionTargets } from "./conversation-action-targets";
+import { planActions, applyActions } from "./conversation-action-plan";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { memberUserIds } from "../framework/platform-reads";
 import { findConversation } from "./conversation-model";
-import { findTeam, findTeammate, notFound, PRIORITIES } from "./ticket-view";
+import { notFound } from "./ticket-view";
 import { assertConversationVisible } from "./visibility";
 
 type Action = (typeof macros.$inferSelect)["actions"][number];
 const SCOPES = ["support", "feedback", "both"] as const;
-const PRESETS = ["until_reply", "tomorrow", "next_week"] as const;
 const VARIABLES = [
   "firstName",
   "lastName",
@@ -35,177 +36,6 @@ const loadMembers = ({ workspaceId }: { workspaceId: string }) =>
   memberUserIds(workspaceId);
 const scopeDescription =
   "Where the macro is offered. `support`: the support inbox composer; `feedback`: the feedback surfaces; `both`: everywhere.";
-const priorityDescription =
-  "Priority to set. `none` clears it; `low`, `medium`, `high` and `urgent` go from lowest to highest.";
-const presetDescription =
-  "When the conversation wakes. `until_reply`: when the customer replies; `tomorrow`: 09:00 UTC the next day; `next_week`: 09:00 UTC seven days later.";
-const actionType = (description: string) => ({
-  description: `Action type. ${description}`,
-});
-
-const actionInput = z
-  .discriminatedUnion("type", [
-    z.object({
-      type: z
-        .literal("assign_agent")
-        .openapi(
-          actionType("`assign_agent`: assign the conversation to a teammate."),
-        ),
-      principalId: flexibleToTypeIdSchema("principal").openapi({
-        description:
-          "Principal ID of a current workspace member to assign. Accepts the TypeID or its UUID.",
-        example: "principal_01m8rzdgxqecrb4117p85yxmdw",
-      }),
-    }),
-    z.object({
-      type: z
-        .literal("assign_team")
-        .openapi(
-          actionType("`assign_team`: assign the conversation to a team."),
-        ),
-      teamId: flexibleToTypeIdSchema("team").openapi({
-        description:
-          "ID of a live team of this workspace. Accepts the TypeID or its UUID.",
-        example: "team_01m8rzdgxqecrb411a33m7dten",
-      }),
-    }),
-    z.object({
-      type: z
-        .literal("add_tag")
-        .openapi(actionType("`add_tag`: add a tag to the conversation.")),
-      tagId: flexibleToTypeIdSchema("conversation_tag").openapi({
-        description:
-          "ID of a live conversation tag of this workspace. Accepts the TypeID or its UUID.",
-        example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
-      }),
-    }),
-    z.object({
-      type: z
-        .literal("set_priority")
-        .openapi(
-          actionType("`set_priority`: set the conversation's priority."),
-        ),
-      priority: z.enum(PRIORITIES).openapi({
-        description: priorityDescription,
-        example: "high",
-      }),
-    }),
-    z.object({
-      type: z
-        .literal("snooze")
-        .openapi(actionType("`snooze`: snooze the conversation.")),
-      preset: z.enum(PRESETS).openapi({
-        description: presetDescription,
-        example: "tomorrow",
-      }),
-    }),
-    z.object({
-      type: z
-        .literal("close")
-        .openapi(actionType("`close`: close the conversation.")),
-    }),
-    z.object({
-      type: z
-        .literal("set_attribute")
-        .openapi(
-          actionType(
-            "`set_attribute`: set a custom attribute on the conversation.",
-          ),
-        ),
-      key: z.string().min(1).max(80).openapi({
-        description:
-          "Conversation attribute key to set, 1 to 80 characters. Not checked against the attribute definitions.",
-        example: "plan_tier",
-      }),
-      value: z
-        .union([
-          z.string().max(1000),
-          z.number(),
-          z.boolean(),
-          z.array(z.string().max(200)).max(50),
-          z.null(),
-        ])
-        .openapi({
-          description:
-            "Value to store: a string up to 1,000 characters, a number, a boolean, an array of up to 50 strings (up to 200 characters each), or null. Not checked against the attribute's field type.",
-          example: "opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93",
-        }),
-    }),
-  ])
-  .openapi({
-    description:
-      "One action the macro runs on the conversation it's applied to. `type` selects the action and its fields.",
-  });
-const actionsInput = z.array(actionInput).max(20);
-
-const actionSchema = z
-  .object({
-    type: z
-      .enum([
-        "assign_agent",
-        "assign_team",
-        "add_tag",
-        "set_priority",
-        "snooze",
-        "close",
-        "set_attribute",
-      ])
-      .openapi({
-        description:
-          "Action type. `assign_agent`: assign a teammate (`principalId`); `assign_team`: assign a team (`teamId`); `add_tag`: add a tag (`tagId`); `set_priority`: set the priority (`priority`); `snooze`: snooze (`preset`); `close`: close the conversation; `set_attribute`: set a custom attribute (`key` with `value` or `values`).",
-        example: "add_tag",
-      }),
-    principalId: z.string().optional().openapi({
-      description:
-        "Principal ID (TypeID) of the teammate to assign. Only on `assign_agent`.",
-      example: "principal_01m8rzdgxqecrb4117p85yxmdw",
-    }),
-    teamId: z.string().optional().openapi({
-      description: "ID (TypeID) of the team to assign. Only on `assign_team`.",
-      example: "team_01m8rzdgxqecrb411a33m7dten",
-    }),
-    tagId: z.string().optional().openapi({
-      description: "ID (TypeID) of the tag to add. Only on `add_tag`.",
-      example: "conversation_tag_01m8rzdgxpecrb40zvgem6jqmt",
-    }),
-    priority: z
-      .enum(PRIORITIES)
-      .optional()
-      .openapi({
-        description: `${priorityDescription} Only on \`set_priority\`.`,
-        example: "high",
-      }),
-    preset: z
-      .enum(PRESETS)
-      .optional()
-      .openapi({
-        description: `${presetDescription} Only on \`snooze\`.`,
-        example: "tomorrow",
-      }),
-    key: z.string().optional().openapi({
-      description: "Conversation attribute key. Only on `set_attribute`.",
-      example: "plan_tier",
-    }),
-    value: z
-      .union([z.string(), z.number(), z.boolean()])
-      .nullable()
-      .optional()
-      .openapi({
-        description:
-          "Single value to set. Only on `set_attribute` with a non-list value; null unsets.",
-        example: "enterprise",
-      }),
-    /** A list value of set_attribute. */
-    values: z
-      .array(z.string())
-      .optional()
-      .openapi({
-        description:
-          "List value to set. Only on `set_attribute` with a list value, in place of `value`.",
-        example: ["opt_3f6c2a9e-8b1d-4f7a-9c2e-5d4b7a1e0f93"],
-      }),
-  })
-  .openapi({ description: "One action the macro runs when applied." });
 const macroSchema = z
   .object({
     id: z.string().openapi({
@@ -245,38 +75,8 @@ type MacroRow = {
 
 const view = (row: MacroRow): z.input<typeof macroSchema> => ({
   ...row,
-  actions: row.actions.map((action): z.input<typeof actionSchema> => {
-    if (action.type !== "set_attribute") return action;
-    return Array.isArray(action.value)
-      ? { type: action.type, key: action.key, values: action.value }
-      : { type: action.type, key: action.key, value: action.value };
-  }),
+  actions: row.actions.map(actionView),
 });
-
-/** Every teammate, team and tag an action names must exist in this workspace. */
-async function checkActions(
-  db: Database,
-  members: readonly string[],
-  actions: z.output<typeof actionsInput>,
-) {
-  for (const action of actions) {
-    if (action.type === "assign_agent")
-      await findTeammate(db, members, action.principalId);
-    if (action.type === "assign_team") await findTeam(db, action.teamId);
-    if (action.type === "add_tag") {
-      const [tag] = await db
-        .select({ id: conversationTags.id })
-        .from(conversationTags)
-        .where(
-          and(
-            eq(conversationTags.id, action.tagId),
-            isNull(conversationTags.deletedAt),
-          ),
-        );
-      if (!tag) throw notFound("Tag");
-    }
-  }
-}
 
 async function findMacro(db: Database, id: MacroRow["id"]) {
   const [row] = await db
@@ -372,7 +172,7 @@ const createMacro = defineQuillsRoute({
   }),
   load: loadMembers,
   handler: async ({ db, actor, body: input, loaded }) => {
-    await checkActions(db, loaded, input.actions);
+    await loadActionTargets(db, loaded, input.actions, "validateMacro");
     const [row] = await db
       .insert(macros)
       .values({
@@ -426,7 +226,8 @@ const updateMacro = defineQuillsRoute({
   load: loadMembers,
   handler: async ({ db, params, body: input, loaded }) => {
     await findMacro(db, params.macroId);
-    if (input.actions) await checkActions(db, loaded, input.actions);
+    if (input.actions)
+      await loadActionTargets(db, loaded, input.actions, "validateMacro");
     const [row] = await db
       .update(macros)
       .set({
@@ -476,14 +277,6 @@ const deleteMacro = defineQuillsRoute({
   },
 });
 
-/** 09:00 UTC on the day after `from`, plus `extraDays`. */
-const nineAm = (from: Date, extraDays: number) => {
-  const at = new Date(from);
-  at.setUTCDate(at.getUTCDate() + 1 + extraDays);
-  at.setUTCHours(9, 0, 0, 0);
-  return at;
-};
-
 const applyMacro = defineQuillsRoute({
   method: "post",
   path: "/macros/{macroId}/apply",
@@ -532,7 +325,6 @@ const applyMacro = defineQuillsRoute({
       .select({
         id: conversations.id,
         subject: conversations.subject,
-        customAttributes: conversations.customAttributes,
         displayName: principal.displayName,
         contactEmail: principal.contactEmail,
         userName: user.name,
@@ -563,92 +355,10 @@ const applyMacro = defineQuillsRoute({
         ? (context[token as (typeof VARIABLES)[number]] ?? "")
         : "",
     );
-    const now = new Date();
-    const applied: string[] = [];
-    const set: Partial<typeof conversations.$inferInsert> = {};
-    const attributes = {
-      ...(conversation.customAttributes as Record<string, unknown>),
-    };
-    for (const action of macro.actions) {
-      switch (action.type) {
-        case "assign_agent": {
-          const teammate = await findTeammate(
-            db,
-            loaded,
-            action.principalId as never,
-          ).catch(() => null);
-          if (!teammate) break;
-          set.assignedAgentPrincipalId = teammate.id;
-          applied.push(`Assigned to ${teammate.displayName ?? "a teammate"}`);
-          break;
-        }
-        case "assign_team": {
-          const [team] = await db
-            .select({ id: teams.id, name: teams.name })
-            .from(teams)
-            .where(
-              and(
-                eq(teams.id, action.teamId as never),
-                isNull(teams.deletedAt),
-              ),
-            );
-          if (!team) break;
-          set.assignedTeamId = team.id;
-          applied.push(`Assigned to team ${team.name}`);
-          break;
-        }
-        case "add_tag": {
-          const [tag] = await db
-            .select({ id: conversationTags.id, name: conversationTags.name })
-            .from(conversationTags)
-            .where(
-              and(
-                eq(conversationTags.id, action.tagId as never),
-                isNull(conversationTags.deletedAt),
-              ),
-            );
-          if (!tag) break;
-          await db
-            .insert(conversationTagAssignments)
-            .values({
-              conversationId: conversation.id,
-              conversationTagId: tag.id,
-            })
-            .onConflictDoNothing();
-          applied.push(`Tagged ${tag.name}`);
-          break;
-        }
-        case "set_priority":
-          set.priority = action.priority;
-          applied.push(`Priority set to ${action.priority}`);
-          break;
-        case "snooze":
-          set.status = "snoozed";
-          set.snoozedUntil =
-            action.preset === "until_reply"
-              ? null
-              : nineAm(now, action.preset === "next_week" ? 6 : 0);
-          applied.push("Snoozed");
-          break;
-        case "close":
-          set.status = "closed";
-          set.snoozedUntil = null;
-          set.resolvedAt = now;
-          applied.push("Closed");
-          break;
-        case "set_attribute":
-          attributes[action.key] = action.value;
-          set.customAttributes = attributes;
-          applied.push(`Set ${action.key}`);
-          break;
-      }
-    }
-    if (Object.keys(set).length)
-      await db
-        .update(conversations)
-        .set({ ...set, updatedAt: now })
-        .where(eq(conversations.id, conversation.id));
-    return { body: rendered, applied };
+    const actions = actionsInput.parse(macro.actions);
+    const plan = await planActions(db, loaded, actions, "macro", locked);
+    await applyActions(db, locked.id, plan);
+    return { body: rendered, applied: plan.applied };
   },
 });
 

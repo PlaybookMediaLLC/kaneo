@@ -24,6 +24,7 @@ import {
 } from "../types";
 import { postStatuses } from "./statuses";
 
+export { DEFAULT_BOARD_ACCESS };
 export const boards = quillsSchema
   .table(
     "boards",

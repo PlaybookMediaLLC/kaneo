@@ -7,7 +7,9 @@ import {
 } from "../../database/quills/schema/auth";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { TOOL_POLICY_MODES } from "./ai/tool";
-import { aiConfig } from "./provider";
+import { channels, schedule, maxTurns, handoffTeamId } from "./widget-settings";
+import { widgetPatch } from "./widget-settings";
+import { resolveWorkspaceAiConfig } from "./budget";
 import { TOOL_NAMES } from "./tools";
 
 // The assistant's identity, voice, knowledge sources and tool rules, in settings.assistant_config.
@@ -132,6 +134,14 @@ const response = z.object({
           "The customer agent answers widget and portal conversations",
         example: true,
       }),
+      channels,
+      schedule,
+      maxTurns,
+      handoffTeamId: z.string().nullable().openapi({
+        description:
+          "Configured escalation team ID or null for automatic routing.",
+        example: null,
+      }),
       productDescription: z.string().openapi({
         description:
           "Short description of the product, added to the customer agent's prompt. Empty string: none.",
@@ -179,6 +189,14 @@ export function readConfig(config: Config) {
     identity: { name: config?.identity?.name || "Quinn" },
     agent: {
       enabled: config?.agents?.agent?.enabled === true,
+      channels: channels.safeParse(config?.agents?.agent?.enabledChannels)
+        .data ?? ["widget" as const],
+      schedule:
+        schedule.safeParse(config?.agents?.agent?.schedule).data ?? "always",
+      maxTurns: maxTurns.safeParse(config?.agents?.agent?.maxTurns).data ?? 5,
+      handoffTeamId:
+        handoffTeamId.safeParse(config?.agents?.agent?.handoffTeamId).data ??
+        null,
       productDescription:
         typeof config?.agents?.agent?.productDescription === "string"
           ? config.agents.agent.productDescription.slice(0, 1000)
@@ -210,8 +228,11 @@ async function load(db: Database) {
   if (!row) throw new Error("Albus workspace was not initialized");
   return row;
 }
-const view = (row: { config: Config; revision: number }) => {
-  const ai = aiConfig();
+const view = async (
+  db: Database,
+  row: { config: Config; revision: number },
+) => {
+  const ai = await resolveWorkspaceAiConfig(db);
   return {
     revision: row.revision,
     aiConfigured: Boolean(ai),
@@ -230,8 +251,91 @@ const getSettings = defineQuillsRoute({
   action: "manage_settings",
   response,
   responseDescription: "The assistant settings and their revision",
-  handler: async ({ db }) => view(await load(db)),
+  handler: async ({ db }) => view(db, await load(db)),
 });
+
+const settingsPatch = z.object({
+  revision: z.number().int().min(1).max(2147483647).openapi({
+    description:
+      "The revision from your last read. A different current revision returns 409.",
+    example: 7,
+  }),
+  name: z.string().trim().min(1).max(60).optional().openapi({
+    description: "New assistant name. Omit to keep the current name.",
+    example: "Quinn",
+  }),
+  agentEnabled: z.boolean().optional().openapi({
+    description:
+      "Turns the customer agent on or off for widget and portal conversations. Omit to keep.",
+    example: true,
+  }),
+  agentChannels: channels.optional(),
+  agentSchedule: schedule.optional(),
+  agentMaxTurns: maxTurns.optional(),
+  agentHandoffTeamId: handoffTeamId.optional(),
+  agentProductDescription: z.string().trim().max(1000).optional().openapi({
+    description:
+      "New product description for the customer agent's prompt. Empty string clears it; omit to keep.",
+    example: "Acme Cloud is a hosted backup service for small teams.",
+  }),
+  agentVoice: voice.optional().openapi({
+    description: "Replaces the customer agent's voice. Omit to keep.",
+  }),
+  agentKnowledge: agentKnowledge.optional().openapi({
+    description:
+      "Replaces the customer agent's knowledge sources. Omit to keep.",
+  }),
+  agentToolRules: toolRules.optional().openapi({
+    description:
+      "Replaces all of the customer agent's tool rules. Omit to keep.",
+  }),
+  copilotQa: z.boolean().optional().openapi({
+    description: "Turns copilot Q&A on or off. Omit to keep.",
+    example: true,
+  }),
+  copilotKnowledge: copilotKnowledge.optional().openapi({
+    description: "Replaces the copilot's knowledge sources. Omit to keep.",
+  }),
+  copilotToolRules: toolRules.optional().openapi({
+    description: "Replaces all of the copilot's tool rules. Omit to keep.",
+  }),
+});
+
+function applyPatch(
+  row: Awaited<ReturnType<typeof load>>,
+  body: z.output<typeof settingsPatch>,
+  routing: Awaited<ReturnType<typeof widgetPatch>>,
+): Config {
+  const current = readConfig(row.config);
+  const toMap = (list: z.output<typeof toolRules>) =>
+    Object.fromEntries(list.map((rule) => [rule.tool, rule.mode]));
+  const agents = row.config?.agents ?? ({} as Config["agents"]);
+  return {
+    ...row.config,
+    identity: {
+      avatarUrl: row.config?.identity?.avatarUrl ?? null,
+      name: body.name ?? current.identity.name,
+    },
+    agents: {
+      ...agents,
+      agent: {
+        ...agents.agent,
+        ...routing,
+        productDescription:
+          body.agentProductDescription ?? current.agent.productDescription,
+        voice: body.agentVoice ?? current.agent.voice,
+        knowledge: body.agentKnowledge ?? current.agent.knowledge,
+        toolRules: toMap(body.agentToolRules ?? current.agent.toolRules),
+      },
+      copilot: {
+        ...agents.copilot,
+        capabilities: { qa: body.copilotQa ?? current.copilot.qa },
+        knowledge: body.copilotKnowledge ?? current.copilot.knowledge,
+        toolRules: toMap(body.copilotToolRules ?? current.copilot.toolRules),
+      },
+    },
+  };
+}
 
 const updateSettings = defineQuillsRoute({
   method: "patch",
@@ -241,51 +345,11 @@ const updateSettings = defineQuillsRoute({
   description:
     "Updates the assistant settings. Send the revision you read; another writer's change since then returns 409, and a successful update increases the revision by one. Each section you send replaces that section; omitted sections keep their current value. Records a `settings.assistant_updated` event. Requires the `manage_settings` permission.",
   action: "manage_settings",
-  body: z.object({
-    revision: z.number().int().min(1).max(2147483647).openapi({
-      description:
-        "The revision from your last read. A different current revision returns 409.",
-      example: 7,
-    }),
-    name: z.string().trim().min(1).max(60).optional().openapi({
-      description: "New assistant name. Omit to keep the current name.",
-      example: "Quinn",
-    }),
-    agentEnabled: z.boolean().optional().openapi({
-      description:
-        "Turns the customer agent on or off for widget and portal conversations. Omit to keep.",
-      example: true,
-    }),
-    agentProductDescription: z.string().trim().max(1000).optional().openapi({
-      description:
-        "New product description for the customer agent's prompt. Empty string clears it; omit to keep.",
-      example: "Acme Cloud is a hosted backup service for small teams.",
-    }),
-    agentVoice: voice.optional().openapi({
-      description: "Replaces the customer agent's voice. Omit to keep.",
-    }),
-    agentKnowledge: agentKnowledge.optional().openapi({
-      description:
-        "Replaces the customer agent's knowledge sources. Omit to keep.",
-    }),
-    agentToolRules: toolRules.optional().openapi({
-      description:
-        "Replaces all of the customer agent's tool rules. Omit to keep.",
-    }),
-    copilotQa: z.boolean().optional().openapi({
-      description: "Turns copilot Q&A on or off. Omit to keep.",
-      example: true,
-    }),
-    copilotKnowledge: copilotKnowledge.optional().openapi({
-      description: "Replaces the copilot's knowledge sources. Omit to keep.",
-    }),
-    copilotToolRules: toolRules.optional().openapi({
-      description: "Replaces all of the copilot's tool rules. Omit to keep.",
-    }),
-  }),
+  body: settingsPatch,
   response,
   responseDescription: "The updated assistant settings",
   errors: {
+    404: "The selected handoff team does not exist in this workspace",
     409: "The settings revision changed since you read it; reload and retry",
   },
   event: () => ({
@@ -299,35 +363,7 @@ const updateSettings = defineQuillsRoute({
       throw new HTTPException(409, {
         message: "The settings changed since you read them. Reload them.",
       });
-    const current = readConfig(row.config);
-    const toMap = (list: z.output<typeof toolRules>) =>
-      Object.fromEntries(list.map((rule) => [rule.tool, rule.mode]));
-    const agents = row.config?.agents ?? ({} as Config["agents"]);
-    const config: Config = {
-      ...row.config,
-      identity: {
-        avatarUrl: row.config?.identity?.avatarUrl ?? null,
-        name: body.name ?? current.identity.name,
-      },
-      agents: {
-        ...agents,
-        agent: {
-          ...agents.agent,
-          enabled: body.agentEnabled ?? current.agent.enabled,
-          productDescription:
-            body.agentProductDescription ?? current.agent.productDescription,
-          voice: body.agentVoice ?? current.agent.voice,
-          knowledge: body.agentKnowledge ?? current.agent.knowledge,
-          toolRules: toMap(body.agentToolRules ?? current.agent.toolRules),
-        },
-        copilot: {
-          ...agents.copilot,
-          capabilities: { qa: body.copilotQa ?? current.copilot.qa },
-          knowledge: body.copilotKnowledge ?? current.copilot.knowledge,
-          toolRules: toMap(body.copilotToolRules ?? current.copilot.toolRules),
-        },
-      },
-    };
+    const config = applyPatch(row, body, await widgetPatch(db, body));
     const [updated] = await db
       .update(settings)
       .set({
@@ -343,7 +379,7 @@ const updateSettings = defineQuillsRoute({
       throw new HTTPException(409, {
         message: "The settings changed since you read them. Reload them.",
       });
-    return view(updated);
+    return view(db, updated);
   },
 });
 

@@ -1,6 +1,5 @@
 import { ensureStyles, svgIcon } from "./style.js";
 import { ensureAccessibleForeground } from "./contrast.js";
-import { CHAT_CIRCLE, X } from "../icons/phosphor.js";
 import { launcherCopy } from "./launcher-copy.js";
 
 export interface LauncherOptions {
@@ -37,7 +36,11 @@ export interface LauncherHandle {
    *  the widget. Driven by the server config. */
   setGreeting(text: string | null | undefined): void;
   /** A one-off bubble (a new update) over the greeting; null removes it. Dismissal lasts this page. */
-  announce(text: string | null, onClick?: () => void): void;
+  announce(
+    text: string | null,
+    onClick?: () => void,
+    avatarUrl?: string | null,
+  ): void;
   /** Text label beside the icon — turns the circular button into a pill.
    *  Empty/unset restores the icon-only circle. Driven by the server config. */
   setLabel(text: string | null | undefined): void;
@@ -59,7 +62,7 @@ export interface LauncherHandle {
 const DEFAULT_BG = "#ffffff";
 const DEFAULT_FG = "#171717";
 
-const MESSENGER_ICON = svgIcon(22, CHAT_CIRCLE);
+const MESSENGER_ICON = svgIcon(22, "chat");
 
 function safeIconUrl(raw: string | null | undefined): string | null {
   const s = raw?.trim();
@@ -113,7 +116,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   // Visible button label — when set, it doubles as the accessible name.
   let labelText = "";
   let greetingText: string | null = null;
-  let announcement: { text: string; onClick: () => void } | null = null;
+  let announcement: {
+    text: string;
+    onClick: () => void;
+    once: boolean;
+  } | null = null;
   let localDismissed = false;
   const contained = Boolean(opts.root);
   const edge = contained ? "0px" : `${opts.offset?.side ?? 20}px`;
@@ -216,8 +223,22 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   );
   bubbleClose.type = "button";
   attr(bubbleClose, "aria-label", copy.dismiss);
-  bubbleClose.innerHTML = svgIcon(12, X);
+  bubbleClose.innerHTML = svgIcon(12, "close");
+  const avatar = mk(
+    "img",
+    "order:-1;width:28px;height:28px;border-radius:50%;object-fit:cover;display:none",
+  );
+  avatar.alt = "";
+  avatar.referrerPolicy = "no-referrer";
+  avatar.addEventListener(
+    "error",
+    () => {
+      avatar.style.display = "none";
+    },
+    listen,
+  );
   const renderGreeting = () => {
+    if (!announcement) avatar.style.display = "none";
     bubbleText.textContent = announcement?.text ?? greetingText ?? "";
     const show =
       !isHidden &&
@@ -253,7 +274,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     listen,
   );
-  bubble.append(bubbleText, bubbleClose);
+  bubble.append(bubbleText, avatar, bubbleClose);
   const mount = opts.root ?? document.body;
   mount.appendChild(bubble);
 
@@ -347,6 +368,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     el: btn,
     setOpen(open) {
       isOpen = open;
+      if (open && announcement?.once) announcement = null;
       btn.style.visibility = open ? "hidden" : "visible";
       btn.inert = !revealed || open || isHidden;
       attr(btn, "aria-expanded", String(open));
@@ -373,8 +395,15 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       greetingText = next;
       renderGreeting();
     },
-    announce(text, onClick) {
-      announcement = text && onClick ? { text, onClick } : null;
+    announce(text, onClick, avatarUrl) {
+      const url = safeIconUrl(avatarUrl);
+      avatar.style.display = url ? "block" : "none";
+      if (url) avatar.src = url;
+      else avatar.removeAttribute("src");
+      announcement =
+        text && onClick
+          ? { text, onClick, once: avatarUrl !== undefined }
+          : null;
       renderGreeting();
     },
     setLabel(text) {

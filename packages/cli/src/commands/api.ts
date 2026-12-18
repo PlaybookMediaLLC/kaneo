@@ -56,21 +56,61 @@ const readBody = Effect.fn("api.body")(function* (
   });
 });
 
+function resolveMethodAndPath(
+  rawMethod: string,
+  pathArg: string | Option.Option<string>,
+): Result.Result<
+  { readonly method: HttpMethod; readonly rawPath: string },
+  InvalidArgument
+> {
+  const pathOption =
+    typeof pathArg === "string" ? Option.some(pathArg) : pathArg;
+
+  if (Option.isNone(pathOption)) {
+    const parsedMethod = toMethod(rawMethod);
+    if (parsedMethod) {
+      return Result.fail(
+        new InvalidArgument({
+          message: `Missing request path for ${parsedMethod}.`,
+          hint: `Pass a path after ${parsedMethod}, for example api ${parsedMethod} /user/me.`,
+        }),
+      );
+    }
+    if (!rawMethod.includes("/")) {
+      return Result.fail(
+        new InvalidArgument({
+          message: `${rawMethod} is not a supported HTTP method.`,
+          hint: `Use one of ${METHODS.join(", ")}, for example kaneo api GET /user/me.`,
+        }),
+      );
+    }
+    return Result.succeed({ method: "GET", rawPath: rawMethod });
+  }
+
+  const method = toMethod(rawMethod);
+  if (!method) {
+    return Result.fail(
+      new InvalidArgument({
+        message: `${rawMethod} is not a supported HTTP method.`,
+        hint: `Use one of ${METHODS.join(", ")}, for example kaneo api GET /user/me.`,
+      }),
+    );
+  }
+  return Result.succeed({ method, rawPath: pathOption.value });
+}
+
 export const runApi = Effect.fn("command.api")(function* (options: {
   readonly method: string;
-  readonly path: string;
+  readonly path: string | Option.Option<string>;
   readonly fields: ReadonlyArray<string>;
   readonly input: Option.Option<string>;
   readonly query: ReadonlyArray<string>;
 }) {
-  const method = toMethod(options.method);
-  if (!method) {
-    return yield* new InvalidArgument({
-      message: `${options.method} is not a supported HTTP method.`,
-      hint: `Use one of ${METHODS.join(", ")}, for example kaneo api GET /user/me.`,
-    });
-  }
-  const target = normalizeApiPath(options.path);
+  const resolved = resolveMethodAndPath(options.method, options.path);
+  if (Result.isFailure(resolved)) return yield* resolved.failure;
+  const { method, rawPath } = resolved.success;
+
+  const target = normalizeApiPath(rawPath);
   if (Result.isFailure(target)) return yield* target.failure;
   const query = parseQuery(options.query);
   if (Result.isFailure(query)) return yield* query.failure;
@@ -97,12 +137,15 @@ export const apiCommand = Command.make(
   "api",
   {
     method: Argument.String("method").pipe(
-      Argument.withDescription("HTTP method: GET, POST, PUT, PATCH or DELETE"),
+      Argument.withDescription(
+        "HTTP method (GET, POST, PUT, PATCH, DELETE), or a path to send a GET request",
+      ),
     ),
     path: Argument.String("path").pipe(
       Argument.withDescription(
         "Path under /api, for example /task/assigned (the /api prefix is optional)",
       ),
+      Argument.optional,
     ),
     fields: Flag.String("field").pipe(
       Flag.withAlias("f"),

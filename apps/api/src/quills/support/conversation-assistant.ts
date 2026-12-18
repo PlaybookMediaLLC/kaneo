@@ -1,4 +1,6 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { productById, productId } from "../products/model";
+import { latestInvolvement } from "./assistant-involvement";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { isTypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import {
@@ -17,7 +19,10 @@ import { posts } from "../../database/quills/schema/posts";
 import { defineQuillsRoute } from "../framework/define-route";
 import { loadCustomer, realEmail } from "../directory/customer";
 import { loadProjects, visiblePost } from "../feedback/visibility";
-import { notSpam } from "./conversation-list";
+import { conversationVisibilitySql } from "./visibility";
+import { assertTeamVisible, resolveAllowedTeamIds } from "./team-scope";
+import { BUCKETS } from "./assistant-buckets";
+import { notArchived, notSpam } from "./conversation-list";
 import {
   conflict,
   conversationItem,
@@ -33,12 +38,6 @@ import { loadMessage, messageSchema } from "./message-model";
 
 // The assistant side of the inbox (RFC 0001, lane G2) and the outbound start. See CONVERSATIONS.md.
 
-/** The assistant inbox buckets, by involvement status (the source's AI_INBOX_BUCKETS). */
-const BUCKETS = {
-  resolved: ["resolved_confirmed", "resolved_assumed"],
-  escalated: ["handed_off"],
-  pending: ["active"],
-} as const;
 /** A stored source list is not bounded by a schema; the response is. */
 const MAX_SOURCES = 50;
 /** One stored citation. Imported rows are not validated: a malformed entry is left out. */
@@ -55,14 +54,28 @@ const start = defineQuillsRoute({
   operationId: "startQuillsAgentConversation",
   summary: "Start a conversation with a customer",
   description:
-    "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The subject is the start of the message, cut to 140 characters. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
+    "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The optional subject defaults to the first 140 characters of the message. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
   action: "update",
   body: z.object({
+    productId: productId.optional(),
     targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
       description:
         "Principal ID of the customer to write to. Must be an identified, unblocked customer of this workspace with a real email address. Accepts the TypeID or its UUID.",
       example: "principal_01m8rxv9wze05sk3mrfwrkfn67",
     }),
+    subject: z
+      .string()
+      .max(140)
+      .regex(/^[^\r\n]*$/)
+      .refine((v) => !v.includes("\0"), "Invalid subject")
+      .trim()
+      .min(1)
+      .optional()
+      .openapi({
+        description:
+          "A single-line email subject. Defaults to the start of the message.",
+        example: "Your export is ready",
+      }),
     content: messageText,
   }),
   response: z.object({
@@ -102,17 +115,22 @@ const start = defineQuillsRoute({
       !(realEmail(target.contactEmail) ?? realEmail(target.email))
     )
       throw conflict("This customer has no address to mail the message to");
+    const product = body.productId
+      ? await productById(db, body.productId)
+      : undefined;
     const [created] = await db
       .insert(conversations)
       .values({
         visitorPrincipalId: body.targetPrincipalId,
+        productId: product?.id,
+        assignedTeamId: product?.teamId,
         // Kaneo's inbound mail threads only into email conversations; the source promotes a
         // messenger thread to email when the customer replies by mail.
         channel: "email",
         // The composer owns the thread from the start.
         assignedAgentPrincipalId: actor.principalId,
         status: "open",
-        subject: preview(body.content),
+        subject: body.subject ?? preview(body.content),
       })
       .returning();
     const messageId = await insertReply(db, actor, created!, body.content);
@@ -131,6 +149,7 @@ const counts = defineQuillsRoute({
   description:
     "Counts the conversations in each assistant inbox bucket, by the status of the customer agent's involvements: resolved, escalated to a teammate, or still handled by the agent. A conversation counts once per bucket, and can count in more than one bucket when it has several involvements. As in the inbox list, test customers' conversations and conversations ended as spam aren't counted. Requires the `read` permission.",
   action: "read",
+  callerActions: true,
   response: z.object({
     resolved: z.number().openapi({
       description:
@@ -149,7 +168,8 @@ const counts = defineQuillsRoute({
     }),
   }),
   responseDescription: "Counts",
-  handler: async ({ db }) => {
+  handler: async ({ db, workspaceId, actor, actions }) => {
+    const teams = await resolveAllowedTeamIds(db, workspaceId, actor, actions);
     const bucket = (
       statuses: readonly (typeof ASSISTANT_INVOLVEMENT_STATUSES)[number][],
     ) =>
@@ -166,7 +186,15 @@ const counts = defineQuillsRoute({
         eq(conversations.id, assistantInvolvements.conversationId),
       )
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))
-      .where(and(realConversation, notSpam));
+      .where(
+        and(
+          realConversation,
+          notArchived,
+          notSpam,
+          conversationVisibilitySql(actor.principalId),
+          teams ? inArray(conversations.assignedTeamId, teams) : undefined,
+        ),
+      );
     // An aggregate with no GROUP BY returns one row.
     return row!;
   },
@@ -178,13 +206,19 @@ const activity = defineQuillsRoute({
   operationId: "getQuillsConversationAssistantActivity",
   summary: "Get the customer agent's activity on a conversation",
   description:
-    "Returns the customer agent's latest involvement in the conversation (the most recently created): its outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. Any conversation of the workspace can be read. A cited post that the caller couldn't see in a post list (deleted, or on a board hidden from the caller) is left out, as is a malformed stored source; then at most 50 sources are returned. Requires the `read` permission.",
+    "Returns the customer agent's latest involvement in the conversation (the most recently created): its outcome, handoff reason, cited sources, rating and the time of its last answer. `activity` is null when the agent never took part. The inbox mailbox and team scope apply. A cited post that the caller couldn't see in a post list (deleted, or on a board hidden from the caller) is left out, as is a malformed stored source; then at most 50 sources are returned. Requires the `read` permission.",
   action: "read",
+  callerActions: true,
   params: conversationParams,
   load: loadProjects,
   response: z.object({
     activity: z
       .object({
+        answering: z.boolean().openapi({
+          description:
+            "A visitor message is queued or currently being answered.",
+          example: true,
+        }),
         outcome: z.enum(ASSISTANT_INVOLVEMENT_STATUSES).openapi({
           description:
             "Status of the involvement. `active`: the agent is still handling the conversation. `handed_off`: it handed the conversation to a teammate. `resolved_confirmed`: the customer confirmed the issue was resolved. `resolved_assumed`: resolved because the customer went quiet after a real answer. `abandoned`: ended with no resolution or handoff.",
@@ -244,23 +278,21 @@ const activity = defineQuillsRoute({
     404: "Conversation not found",
     409: "Not returned by this route",
   },
-  handler: async ({ db, params, loaded: projects }) => {
-    await findConversation(db, params.conversationId);
-    const [latest] = await db
-      .select({
-        outcome: assistantInvolvements.status,
-        handoffReason: assistantInvolvements.handoffReason,
-        sources: assistantInvolvements.sources,
-        rating: assistantInvolvements.rating,
-        answeredAt: assistantInvolvements.lastAssistantAnswerAt,
-      })
-      .from(assistantInvolvements)
-      .where(eq(assistantInvolvements.conversationId, params.conversationId))
-      .orderBy(
-        desc(assistantInvolvements.createdAt),
-        desc(assistantInvolvements.id),
-      )
-      .limit(1);
+  handler: async ({
+    db,
+    workspaceId,
+    actor,
+    actions,
+    params,
+    loaded: projects,
+  }) => {
+    const conversation = await findConversation(db, params.conversationId);
+    assertTeamVisible(
+      await resolveAllowedTeamIds(db, workspaceId, actor, actions),
+      conversation.assignedTeamId,
+      "Conversation",
+    );
+    const latest = await latestInvolvement(db, conversation.id);
     if (!latest) return { activity: null };
     const stored = (
       Array.isArray(latest.sources) ? (latest.sources as unknown[]) : []
@@ -284,7 +316,11 @@ const activity = defineQuillsRoute({
     );
     return {
       activity: {
-        ...latest,
+        outcome: latest.status,
+        handoffReason: latest.handoffReason,
+        answering: latest.pendingMessageId !== null,
+        rating: latest.rating,
+        answeredAt: latest.lastAssistantAnswerAt,
         // Visibility first, then the bound.
         sources: stored
           .filter((source) => source.type !== "post" || visible.has(source.id))

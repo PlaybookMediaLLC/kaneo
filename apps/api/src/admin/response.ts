@@ -16,6 +16,10 @@ export const adminUserSchema = z
       description: "Email address the user signs in with.",
       example: "ada@example.com",
     }),
+    twoFactorEnabled: z.boolean().openapi({
+      description: "Whether the user has verified an authenticator app.",
+      example: false,
+    }),
     emailVerified: z.boolean().openapi({
       description: "Whether the user has confirmed their email address.",
       example: true,

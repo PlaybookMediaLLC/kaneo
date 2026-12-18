@@ -599,7 +599,11 @@ async function checkAudienceRoute(
   if (audience === "widget") {
     if (signIn) {
       const { bearer: _, ...anonymous } = input;
-      await expectStatus("widget-session", [401], anonymous);
+      await expectStatus(
+        "widget-session",
+        [d.signIn === "if-present" ? 200 : 401],
+        anonymous,
+      );
       const expired = await env.widgetVisitor(env.a, { expired: true });
       await expectStatus("widget-session", [401], {
         ...input,

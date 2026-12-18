@@ -144,10 +144,22 @@ export interface UpdateEntry {
 export interface MessageCitation {
   title: string;
   url: string;
-  sourceType: "article" | "web";
+  sourceType:
+    | "article"
+    | "web"
+    | "webpage"
+    | "snippet"
+    | "post"
+    | "changelog"
+    | "document";
 }
 
+export type AnswerVote = { rating: 1 | 5 } | { resolved: true };
+
 export interface Conversation {
+  handedOff?: boolean;
+  /** The server has queued or started an AI reply to this visitor. */
+  assistantPending?: boolean;
   id: string;
   title: string;
   unreadCount?: number;
@@ -161,8 +173,12 @@ export interface Conversation {
     attachments?: readonly Attachment[];
     /** Files a teammate sent: each downloads through onOpenFile. */
     files?: ReadonlyArray<{ id: string; name: string }>;
+    system?: boolean;
     /** The workspace's assistant wrote it. */
     fromAssistant?: boolean;
+    assistantHandoff?: boolean;
+    assistantRating?: 1 | 5;
+    assistantResolved?: boolean;
     /** Grounded sources cited by the assistant reply (#299). */
     citations?: readonly MessageCitation[];
     /** A request the assistant proposed; the visitor submits it once. */
@@ -190,6 +206,7 @@ export interface SurveyAnswer {
 /** Data is supplied by the embedding application; this view performs no network requests. */
 export interface WidgetViewProps {
   brandName?: string;
+  brandAccent?: string;
   /** Set false to hide the "Powered by Quills" footer (white-label). Defaults to true. */
   showPoweredBy?: boolean;
   /** Text direction of the panel; "rtl" for a right-to-left language. Default "ltr". */
@@ -296,6 +313,11 @@ export interface WidgetViewProps {
     card: { title: string; body: string },
   ) => Promise<unknown>;
   /** Immediately connects the visitor with a human teammate (zero LLM call, #299). */
+  onAnswerFeedback?: (
+    conversationId: string,
+    messageId: string,
+    vote: AnswerVote,
+  ) => Promise<unknown>;
   onHandoffConversation?: (conversationId: string) => Promise<unknown>;
   onReadConversation?: (
     conversationId: string,
@@ -318,7 +340,7 @@ export interface WidgetViewProps {
   onClose: () => void;
   /** False hides the close button: the widget is inline in the host page. */
   closable?: boolean;
-  /** Resolve only after the action succeeds. Rejections keep the draft and show an error. */
+  /** Return { openConversationId } to open the thread. Rejections keep the draft and show an error. */
   onSendMessage?: (
     body: string,
     options: SubmissionOptions,

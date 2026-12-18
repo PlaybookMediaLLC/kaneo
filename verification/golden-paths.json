@@ -19,6 +19,13 @@
 				"GET /api/instance/status",
 				"POST /api/auth/sign-up/email",
 				"POST /api/auth/sign-in/email",
+				"POST /api/auth/passkey/verify-registration",
+				"POST /api/auth/passkey/verify-authentication",
+				"POST /api/auth/passkey/delete-passkey",
+				"POST /api/auth/two-factor/enable",
+				"POST /api/auth/two-factor/verify-totp",
+				"POST /api/auth/two-factor/verify-backup-code",
+				"DELETE /api/admin/users/:userId/two-factor",
 				"POST /api/auth/sign-out",
 				"GET /api/user/me",
 				"GET /api/user/sessions",
@@ -30,6 +37,11 @@
 			"canonicalImplementation": "apps/api/src/auth.ts",
 			"protectedFiles": [
 				"apps/api/src/auth.ts",
+				"apps/api/src/utils/account-passkeys.ts",
+				"apps/api/src/utils/delete-account-passkey.ts",
+				"apps/api/src/utils/account-two-factor.ts",
+				"apps/web/src/lib/auth-session-rotation.ts",
+				"apps/api/src/admin/controllers/reset-two-factor.ts",
 				"apps/api/src/utils/instance-bootstrap.ts",
 				"apps/api/src/utils/registration-policy.ts",
 				"apps/api/src/utils/check-registration-allowed.ts",
@@ -51,6 +63,8 @@
 				"session",
 				"account",
 				"verification",
+				"passkey",
+				"two_factor",
 				"user_avatar"
 			],
 			"invariants": ["INV-01", "INV-06", "INV-07", "INV-13", "INV-17"],
@@ -58,11 +72,14 @@
 			"tests": {
 				"unit": [
 					"apps/api/src/utils/unified-identity-rbac.test.ts",
+					"apps/web/src/lib/auth-session-rotation.test.ts",
 					"tests/verification/adversarial-security.test.ts",
 					"tests/verification/incident-regressions.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
+					"tests/api-integration/account-passkeys.test.ts",
+					"tests/api-integration/account-two-factor.test.ts",
 					"tests/api-integration/auth-registration-policy.test.ts",
 					"tests/api-integration/authorization-boundaries.test.ts",
 					"tests/api-integration/account-deletion.test.ts"
@@ -366,7 +383,14 @@
 				"task_share",
 				"activity"
 			],
-			"invariants": ["INV-02", "INV-03", "INV-04", "INV-12", "INV-15"],
+			"invariants": [
+				"INV-02",
+				"INV-03",
+				"INV-04",
+				"INV-12",
+				"INV-15",
+				"INV-19"
+			],
 			"specifications": ["verification/formal/label-pending-deletion.tla"],
 			"tests": {
 				"unit": [
@@ -376,7 +400,8 @@
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
 					"tests/api-integration/task-pagination.test.ts",
-					"tests/api-integration/bulk-task-atomic-status.test.ts"
+					"tests/api-integration/bulk-task-atomic-status.test.ts",
+					"tests/api-integration/bulk-backlog.test.ts"
 				],
 				"contract": ["scripts/openapi/check.mjs"],
 				"e2e": [
@@ -742,7 +767,9 @@
 				"apps/api/src/quills/events.ts",
 				"apps/api/src/quills/jobs/queue.ts",
 				"apps/api/src/quills/jobs/ledger.ts",
-				"apps/api/src/quills/jobs/worker.ts"
+				"apps/api/src/quills/jobs/worker.ts",
+				"apps/api/src/quills/jobs/terminal-turns.ts",
+				"apps/api/src/quills/jobs/handlers/ai.ts"
 			],
 			"transitiveDependencies": [
 				"packages/permissions/src/index.ts",
@@ -768,7 +795,8 @@
 				"integration": [
 					"apps/api/src/database/quills/integration.test.ts",
 					"apps/api/src/database/quills/completion.test.ts",
-					"apps/api/src/quills/test/query-performance.test.ts"
+					"apps/api/src/quills/test/query-performance.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/founder-loop.test.mjs"]
@@ -798,19 +826,41 @@
 			"ownerModule": "apps/api/src/quills/links",
 			"routePrefixes": ["/quills"],
 			"entryPoints": [
+				"POST /api/quills/:workspaceId/conversations/:conversationId/snooze",
+				"POST /api/quills/:workspaceId/conversations/:conversationId/status",
 				"PUT /api/quills/:workspaceId/boards/:boardId/projects/:projectId",
 				"PUT /api/quills/:workspaceId/posts/:postId/tasks/:taskId",
 				"GET /api/quills/:workspaceId/work-item-links",
-				"POST /api/quills/:workspaceId/work-item-links"
+				"POST /api/quills/:workspaceId/work-item-links",
+				"GET /api/quills/:workspaceId/settings/products",
+				"POST /api/quills/:workspaceId/settings/products",
+				"PATCH /api/quills/:workspaceId/settings/products/:productId"
 			],
 			"canonicalImplementation": "apps/api/src/quills/feedback/visibility.ts",
 			"protectedFiles": [
+				"apps/web/src/lib/shortcuts/registry.ts",
+				"apps/web/src/quills/ui/inbox/use-key-shortcuts.ts",
 				"apps/api/src/quills/index.ts",
 				"apps/api/src/quills/feedback/visibility.ts",
 				"apps/api/src/quills/links.ts",
 				"apps/api/src/quills/links/service.ts",
+				"apps/api/src/quills/support/conversation-state.ts",
+				"apps/api/src/quills/support/visibility.ts",
+				"apps/api/src/quills/support/conversation-model.ts",
 				"apps/api/src/quills/teams.ts",
-				"apps/api/src/quills/shares.ts"
+				"apps/api/src/quills/shares.ts",
+				"apps/api/src/quills/support/conversation-assistant.ts",
+				"apps/api/src/quills/support/assistant-handoff.ts",
+				"apps/api/src/quills/support/assistant-involvement.ts",
+				"apps/api/src/quills/support/assistant-buckets.ts",
+				"apps/api/src/quills/support/customer/assistant-feedback.ts",
+				"apps/api/src/quills/support/conversations.ts",
+				"apps/api/src/quills/support/conversation-transcript-pdf.ts",
+				"apps/api/src/database/quills/schema/support-products.ts",
+				"apps/api/src/quills/products/model.ts",
+				"apps/api/src/quills/products/settings.ts",
+				"apps/api/src/quills/products/provision.ts",
+				"apps/web/src/quills/pages/settings-branding/parts/support-products.tsx"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/quills/framework/define-route.ts",
@@ -823,17 +873,34 @@
 				"quills.tickets",
 				"quills.board_projects",
 				"quills.post_tasks",
-				"quills.work_item_links"
+				"quills.work_item_links",
+				"quills.support_products",
+				"quills.support_product_boards"
 			],
-			"invariants": ["INV-02", "INV-09", "INV-14"],
+			"invariants": [
+				"INV-20",
+				"INV-01",
+				"INV-02",
+				"INV-09",
+				"INV-10",
+				"INV-14"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"tests": {
 				"unit": [
+					"apps/web/src/quills/pages/team-conversations/team-conversations-page.test.tsx",
+					"apps/web/src/lib/shortcuts/registry.test.ts",
 					"apps/api/src/quills/framework/boundaries.test.ts",
-					"tests/verification/incident-regressions.test.ts"
+					"tests/verification/incident-regressions.test.ts",
+					"apps/web/src/quills/ui/inbox/snooze-time.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
-				"integration": ["apps/api/src/quills/links/work-item-links.test.ts"],
+				"integration": [
+					"apps/api/src/quills/links/work-item-links.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts",
+					"apps/api/src/quills/support/conversations.test.ts",
+					"apps/api/src/quills/products/products.test.ts"
+				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/founder-loop.test.mjs"]
 			},
@@ -927,7 +994,14 @@
 			"entryPoints": [
 				"GET /api/quills-public/:workspace/portal/config",
 				"POST /api/quills-public/:workspace/widget/identify",
-				"GET /api/auth/quills/portal-session"
+				"GET /api/auth/quills/portal-session",
+				"POST /api/quills-public/:workspace/widget/conversations",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/messages",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/handoff",
+				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/resolution-feedback",
+				"POST /api/quills-public/:workspace/widget/write",
+				"GET /api/quills-public/:workspace/portal/products/:product",
+				"GET /api/quills-public/:workspace/widget/products/:product"
 			],
 			"canonicalImplementation": "apps/api/src/quills/public.ts",
 			"protectedFiles": [
@@ -935,37 +1009,81 @@
 				"apps/api/src/quills/framework/audience.ts",
 				"apps/api/src/quills/framework/signed.ts",
 				"apps/api/src/quills/widget/host.ts",
-				"apps/api/src/utils/quills-portal-session.ts"
+				"apps/api/src/utils/quills-portal-session.ts",
+				"apps/api/src/quills/assistant/settings.ts",
+				"apps/api/src/quills/assistant/engine/widget-turn.ts",
+				"apps/api/src/quills/assistant/engine/customer-agent.ts",
+				"apps/api/src/quills/assistant/engine/customer-policy.ts",
+				"apps/api/src/quills/assistant/engine/customer-outcome.ts",
+				"apps/api/src/quills/assistant/engine/draft-review.ts",
+				"apps/api/src/quills/assistant/engine/customer-context.ts",
+				"apps/api/src/quills/assistant/engine/retrieval.ts",
+				"apps/api/src/quills/support/customer/conversations.ts",
+				"apps/api/src/quills/support/customer/handoff.ts",
+				"apps/api/src/quills/support/customer/magic-link.ts",
+				"apps/api/src/quills/widget/support/write.ts",
+				"apps/api/src/quills/widget/support/write-auth.ts",
+				"apps/api/src/database/quills/schema/support-products.ts",
+				"apps/api/src/quills/products/model.ts",
+				"apps/api/src/quills/products/portal.ts",
+				"packages/widget/src/adapter/use-product.ts",
+				"apps/web/src/quills/pages/support/product-header.tsx"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/utils/instance-admin-role.ts",
-				"packages/widget/src/index.ts"
+				"packages/widget/src/index.ts",
+				"packages/widget/src/adapter/writes.ts",
+				"packages/widget/src/ui/ConversationView.tsx",
+				"apps/web/src/quills/pages/settings-conversations-ai/settings-conversations-ai-page.tsx",
+				"packages/widget/src/server/index.ts",
+				"packages/widget/src/core/proactive.ts"
 			],
 			"databaseModels": [
 				"quills.settings",
 				"quills.customer_identity",
 				"quills.kv_store",
-				"user"
+				"user",
+				"quills.conversations",
+				"quills.conversation_messages",
+				"quills.assistant_involvements",
+				"quills.ai_usage_log",
+				"quills.job_queue",
+				"quills.support_products",
+				"quills.support_product_boards"
 			],
-			"invariants": ["INV-01", "INV-09", "INV-13"],
+			"invariants": [
+				"INV-01",
+				"INV-09",
+				"INV-13",
+				"INV-10",
+				"INV-11",
+				"INV-14"
+			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"tests": {
 				"unit": [
 					"apps/api/src/quills/widget/host.test.ts",
+					"packages/widget/__tests__/sdk.test.ts",
+					"packages/widget/__tests__/adapter-host.test.tsx",
 					"tests/verification/adversarial-security.test.ts",
-					"tests/verification/incident-regressions.test.ts"
+					"tests/verification/incident-regressions.test.ts",
+					"packages/widget/__tests__/answer-feedback.test.tsx",
+					"packages/widget/__tests__/product.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
 					"apps/api/src/quills/portal/customer.test.ts",
-					"apps/api/src/quills/widget/widget.test.ts"
+					"apps/api/src/quills/widget/widget.test.ts",
+					"apps/api/src/quills/widget/widget-agent.test.ts",
+					"apps/api/src/quills/products/products.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/m6-whitelabel-and-roles.test.mjs"]
 			},
 			"securityRequirements": [
 				"Portal-only token sign-in rejects any multi-role instance admin via canonical hasInstanceAdminRole",
-				"Widget browser bundle remains <= 15 KB gzipped"
+				"Widget browser bundle remains <= 15 KB gzipped",
+				"Widget assistant turns use workspace-scoped public knowledge, a dedicated service identity and a fenced outbox write. Customers may only rate their own latest answer."
 			],
 			"performanceRequirements": {
 				"bundleBudgetKey": "widget"

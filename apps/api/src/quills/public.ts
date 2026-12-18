@@ -1,5 +1,7 @@
 import { apiRouter } from "../openapi";
 import { connectorOAuthCallback } from "./assistant/connectors";
+import { voicePublicRouter } from "./channels/voice";
+import { socialPublicRouter } from "./channels/social";
 import avatarImage from "./files/avatar-image";
 import brandingImage from "./files/branding-image";
 import customerFiles from "./files/customer";
@@ -39,6 +41,8 @@ export type QuillsPublicRouters = [
   typeof oauthCallback,
   typeof mailboxOAuthCallback,
   typeof connectorOAuthCallback,
+  typeof voicePublicRouter,
+  typeof socialPublicRouter,
   typeof inboundEmail,
   typeof emailEvents,
   typeof jobWake,
@@ -70,6 +74,8 @@ quillsPublicRouter.route("/", integrationWebhooks);
 quillsPublicRouter.route("/", oauthCallback);
 quillsPublicRouter.route("/", mailboxOAuthCallback);
 quillsPublicRouter.route("/", connectorOAuthCallback);
+quillsPublicRouter.route("/", voicePublicRouter);
+quillsPublicRouter.route("/", socialPublicRouter);
 quillsPublicRouter.route("/", inboundEmail);
 quillsPublicRouter.route("/", emailEvents);
 quillsPublicRouter.route("/", jobWake);

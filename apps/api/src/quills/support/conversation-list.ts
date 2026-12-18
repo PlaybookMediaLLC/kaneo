@@ -1,4 +1,6 @@
+import { afterCursor, sorts } from "./conversation-sort";
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { productFilter } from "../products/model";
 import {
   and,
   eq,
@@ -10,7 +12,6 @@ import {
   ne,
   or,
   sql,
-  type AnyColumn,
   type SQL,
 } from "drizzle-orm";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -33,11 +34,21 @@ import {
   toItems,
   unreadByTeam,
 } from "./conversation-model";
+import { inAssistantBucket } from "./assistant-buckets";
 import { conversationVisibilitySql } from "./visibility";
 
 // The teammate inbox list: filters, five sorts and a keyset cursor re-read from the database.
 
 export const listFilters = z.object({
+  productId: productFilter,
+  assistant: z
+    .enum(["all", "pending", "escalated", "resolved"])
+    .optional()
+    .openapi({
+      description:
+        "Only conversations handled by the AI agent, optionally limited to an assistant inbox bucket.",
+      example: "pending",
+    }),
   status: z.enum(statuses).optional().openapi({
     description:
       "Only conversations with this status. `open`: active; `snoozed`: set aside until a wake time or the customer's reply; `closed`: ended. Omit for every status.",
@@ -141,42 +152,6 @@ export const listFilters = z.object({
 });
 export type ListFilters = z.output<typeof listFilters>;
 
-const rank = sql`(case ${conversations.priority} when 'urgent' then 4 when 'high' then 3 when 'medium' then 2 when 'low' then 1 else 0 end)`;
-// ponytail: the coalesce keeps "nobody waiting" last without a NULLS LAST keyset; it skips the waiting index.
-const waiting = sql`coalesce(${conversations.waitingSince}, 'infinity'::timestamptz)`;
-const sorts: Record<
-  ListFilters["sort"],
-  { keys: (AnyColumn | SQL)[]; ascending: boolean }
-> = {
-  recent: {
-    keys: [conversations.lastMessageAt, conversations.id],
-    ascending: false,
-  },
-  oldest: {
-    keys: [conversations.lastMessageAt, conversations.id],
-    ascending: true,
-  },
-  created: {
-    keys: [conversations.createdAt, conversations.id],
-    ascending: false,
-  },
-  waiting: { keys: [waiting, conversations.id], ascending: true },
-  priority: {
-    keys: [rank, conversations.lastMessageAt, conversations.id],
-    ascending: false,
-  },
-};
-
-/** Rows strictly after the cursor row in the sort's order. The cursor row is compared in SQL, so sub-millisecond times stay exact. */
-const afterCursor = (
-  sort: ListFilters["sort"],
-  cursor: NonNullable<ListFilters["cursor"]>,
-) => {
-  const { keys, ascending } = sorts[sort];
-  const list = sql.join(keys, sql`, `);
-  return sql`(${list}) ${ascending ? sql`>` : sql`<`} (select ${list} from ${conversations} where ${eq(conversations.id, cursor)})`;
-};
-
 const escapeLike = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 /** Not ended as spam: the inbox list's rule outside the spam view. */
 export const notSpam = or(
@@ -186,16 +161,22 @@ export const notSpam = or(
 /** Not archived: every inbox list and count except the archived view. */
 export const notArchived = isNull(conversations.archivedAt);
 
-function conditions(
-  db: Database,
+export function visibleList(
   actor: QuillsActor,
-  filters: Omit<ListFilters, "sort" | "cursor" | "limit">,
   allowedTeamIds?: readonly NonNullable<ListFilters["teamId"]>[] | null,
-): SQL {
-  const search = filters.search && escapeLike(filters.search);
+) {
   return and(
     realConversation,
     conversationVisibilitySql(actor.principalId),
+    allowedTeamIds
+      ? inArray(conversations.assignedTeamId, allowedTeamIds)
+      : undefined,
+  )!;
+}
+
+type Filters = Omit<ListFilters, "sort" | "cursor" | "limit">;
+function listScope(actor: QuillsActor, filters: Filters) {
+  return and(
     // An archived thread leaves every other view, spam too; only the archived view lists it.
     filters.view === "archived"
       ? isNotNull(conversations.archivedAt)
@@ -218,6 +199,16 @@ function conditions(
         : filters.assignee
           ? eq(conversations.assignedAgentPrincipalId, filters.assignee)
           : undefined,
+  );
+}
+function itemFilters(db: Database, filters: Filters) {
+  return and(
+    filters.productId === "unassigned"
+      ? isNull(conversations.productId)
+      : filters.productId
+        ? eq(conversations.productId, filters.productId)
+        : undefined,
+    filters.assistant ? inAssistantBucket(db, filters.assistant) : undefined,
     filters.teamId
       ? eq(conversations.assignedTeamId, filters.teamId)
       : undefined,
@@ -254,6 +245,18 @@ function conditions(
             ),
         )
       : undefined,
+  );
+}
+
+export function matchesListFilters(
+  db: Database,
+  actor: QuillsActor,
+  filters: Filters,
+): SQL {
+  const search = filters.search && escapeLike(filters.search);
+  return and(
+    listScope(actor, filters),
+    itemFilters(db, filters),
     // The principal is always the caller; never a client-supplied ID.
     filters.view === "mentions"
       ? inArray(
@@ -300,9 +303,6 @@ function conditions(
           ),
         )
       : undefined,
-    allowedTeamIds
-      ? inArray(conversations.assignedTeamId, allowedTeamIds)
-      : undefined,
   )!;
 }
 
@@ -317,6 +317,11 @@ export async function listConversations(
   if (filters.cursor) {
     const cur = await findConversation(db, filters.cursor);
     if (
+      filters.productId &&
+      (cur.productId ?? "unassigned") !== filters.productId
+    )
+      throw notFound("Conversation");
+    if (
       allowedTeamIds &&
       (!cur.assignedTeamId || !allowedTeamIds.includes(cur.assignedTeamId))
     ) {
@@ -327,7 +332,8 @@ export async function listConversations(
   const rows = await selectConversations(
     db,
     and(
-      conditions(db, actor, filters, allowedTeamIds),
+      visibleList(actor, allowedTeamIds),
+      matchesListFilters(db, actor, filters),
       options?.aiOnly
         ? and(
             eq(conversations.visibility, "shared"),
@@ -353,3 +359,15 @@ export const openQueue = and(
   notSpam,
   notArchived,
 )!;
+
+/** Apply inbox visibility before either reporting route counts or limits rows. */
+export function visibleQueue(
+  actor: QuillsActor,
+  teams: readonly NonNullable<ListFilters["teamId"]>[] | null,
+) {
+  return and(
+    openQueue,
+    conversationVisibilitySql(actor.principalId),
+    teams ? inArray(conversations.assignedTeamId, teams) : undefined,
+  );
+}

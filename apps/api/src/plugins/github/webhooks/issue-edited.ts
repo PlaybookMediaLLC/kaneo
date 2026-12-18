@@ -1,4 +1,5 @@
 import { brandText } from "@kaneo/branding";
+import { scheduleOrphanedAssetCleanup } from "../../../storage/cleanup-assets";
 import { issueEditScope } from "../utils/deferred-issue-edit";
 import { deferIssueEdit } from "../services/deferred-issue-edits";
 import { inboundStamp } from "../../github/utils/sync-echo";
@@ -200,6 +201,12 @@ export async function handleIssueEdited(payload: IssueEditedPayload) {
               }
 
               if (shouldUpdateDescription) {
+                await scheduleOrphanedAssetCleanup(
+                  db,
+                  task.id,
+                  task.description,
+                  formattedDescription,
+                );
                 updateData.description = formattedDescription;
                 updatedMetadata.lastSync.description = inboundStamp(
                   metadata.lastSync?.description,

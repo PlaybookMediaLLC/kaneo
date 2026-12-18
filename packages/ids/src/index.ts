@@ -121,6 +121,13 @@ export {
   rawFeedbackItemIdSchema,
   feedbackSignalIdSchema,
   externalUserMappingIdSchema,
+  qaScorecardIdSchema,
+  qaEvaluationIdSchema,
+  assistantReleaseIdSchema,
+  operatorThreadIdSchema,
+  operatorMessageIdSchema,
+  operatorProposalIdSchema,
+  voiceCallSessionIdSchema,
   // Pre-built flexible schemas
   flexibleSegmentIdSchema,
   flexiblePostIdSchema,

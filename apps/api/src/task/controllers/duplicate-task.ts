@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
   isChoiceType,
@@ -13,7 +13,6 @@ import {
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
-  labelTable,
   projectTable,
   taskRelationTable,
   taskTable,
@@ -21,6 +20,7 @@ import {
 } from "../../database/schema";
 import { recordTaskCreation } from "./task-activities";
 import { publishEvent } from "../../events";
+import { copyTaskLabels } from "../../label/copy-task-labels";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import { copyTaskAssetObject, deleteS3Object } from "../../storage/s3";
@@ -149,6 +149,61 @@ type Occurrence = {
 // Rolls back an occurrence whose rule another transaction already moved.
 class RuleAlreadyMovedError extends Error {}
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Moving the rule off the completed task is the claim. The row lock makes
+// a concurrent claim wait and then see no rule, so each completion
+// creates one next task. Dates come from the same locked row, so an edit
+// to the rule or due date cannot pair one with the other's old value.
+async function claimOccurrenceRecurrence(
+  tx: Transaction,
+  sourceTask: typeof taskTable.$inferSelect,
+  occurrence: Occurrence | undefined,
+) {
+  if (!occurrence) {
+    return {
+      recurrence: null as (typeof taskTable.$inferSelect)["recurrence"],
+      dates: {
+        startDate: sourceTask.startDate,
+        dueDate: sourceTask.dueDate,
+      },
+    };
+  }
+  const [claimed] = await tx
+    .select({
+      projectId: taskTable.projectId,
+      startDate: taskTable.startDate,
+      dueDate: taskTable.dueDate,
+      recurrence: taskTable.recurrence,
+    })
+    .from(taskTable)
+    .where(
+      and(
+        eq(taskTable.id, sourceTask.id),
+        isNotNull(taskTable.recurrence),
+        taskIsCompleted,
+      ),
+    )
+    .for("update");
+  if (!claimed?.recurrence) throw new RuleAlreadyMovedError();
+  // Attachment copies and workflow selection happened before this lock.
+  // A project move invalidates all of that work, so roll it back and
+  // reload the task in its current project before claiming its rule.
+  if (claimed.projectId !== occurrence.projectId) {
+    throw new OccurrenceProjectChangedError();
+  }
+  const dates = nextOccurrenceDates(
+    claimed,
+    claimed.recurrence,
+    occurrence.completedAt,
+  );
+  await tx
+    .update(taskTable)
+    .set({ recurrence: null })
+    .where(eq(taskTable.id, sourceTask.id));
+  return { recurrence: claimed.recurrence, dates };
+}
+
 type DuplicatedTask = typeof taskTable.$inferSelect & {
   assigneeName: string | undefined;
 };
@@ -215,12 +270,22 @@ async function duplicateTask({
     );
     if (!permitted.has(userId)) userId = null;
   }
-  const column = await db.query.columnTable.findFirst({
+  const columns = await db.query.columnTable.findMany({
+    columns: { id: true },
     where: and(
       eq(columnTable.projectId, sourceTask.projectId),
       eq(columnTable.slug, status),
+      occurrence ? eq(columnTable.isFinal, false) : undefined,
     ),
+    orderBy: asc(columnTable.position),
   });
+  if (occurrence && !columns.length) return null;
+  // An occurrence starts in the first open column. A manual copy keeps its
+  // source column, leaving an ambiguous legacy status unassigned.
+  const column =
+    occurrence || columns.length === 1
+      ? columns[0]
+      : columns.find(({ id }) => id === sourceTask.columnId);
 
   const fieldDefinitions = await db
     .select()
@@ -279,20 +344,6 @@ async function duplicateTask({
   if (!occurrence)
     await assertRequiredCustomFields(sourceTask.projectId, customFields);
 
-  const sourceLabels = await db
-    .select({
-      name: labelTable.name,
-      color: labelTable.color,
-      workspaceId: labelTable.workspaceId,
-    })
-    .from(labelTable)
-    .where(
-      and(
-        eq(labelTable.taskId, sourceTask.id),
-        eq(labelTable.workspaceId, project.workspaceId),
-      ),
-    );
-
   // A duplicated subtask stays a subtask of the same parents. The source's own
   // subtasks are not duplicated: a copy is one task, not a tree.
   const parentRelations = await db
@@ -345,50 +396,11 @@ async function duplicateTask({
       // use.
       const taskNumber = await claimTaskNumber(sourceTask.projectId, tx);
 
-      // Moving the rule off the completed task is the claim. The row lock makes
-      // a concurrent claim wait and then see no rule, so each completion
-      // creates one next task. Dates come from the same locked row, so an edit
-      // to the rule or due date cannot pair one with the other's old value.
-      let recurrence: (typeof taskTable.$inferSelect)["recurrence"] = null;
-      let dates = {
-        startDate: sourceTask.startDate,
-        dueDate: sourceTask.dueDate,
-      };
-      if (occurrence) {
-        const [claimed] = await tx
-          .select({
-            projectId: taskTable.projectId,
-            startDate: taskTable.startDate,
-            dueDate: taskTable.dueDate,
-            recurrence: taskTable.recurrence,
-          })
-          .from(taskTable)
-          .where(
-            and(
-              eq(taskTable.id, sourceTask.id),
-              isNotNull(taskTable.recurrence),
-              taskIsCompleted,
-            ),
-          )
-          .for("update");
-        if (!claimed?.recurrence) throw new RuleAlreadyMovedError();
-        // Attachment copies and workflow selection happened before this lock.
-        // A project move invalidates all of that work, so roll it back and
-        // reload the task in its current project before claiming its rule.
-        if (claimed.projectId !== occurrence.projectId) {
-          throw new OccurrenceProjectChangedError();
-        }
-        recurrence = claimed.recurrence;
-        dates = nextOccurrenceDates(
-          claimed,
-          claimed.recurrence,
-          occurrence.completedAt,
-        );
-        await tx
-          .update(taskTable)
-          .set({ recurrence: null })
-          .where(eq(taskTable.id, sourceTask.id));
-      }
+      const { recurrence, dates } = await claimOccurrenceRecurrence(
+        tx,
+        sourceTask,
+        occurrence,
+      );
 
       const nextPosition = await nextTaskPosition(
         tx,
@@ -406,6 +418,12 @@ async function duplicateTask({
           title: title?.trim() || sourceTask.title,
           status,
           columnId: column?.id ?? null,
+          // Inserts do not run the archive-transition trigger. A new
+          // recurrence starts fresh even if the source has been archived.
+          completedBeforeArchive:
+            !occurrence &&
+            status === "archived" &&
+            sourceTask.completedBeforeArchive,
           ...dates,
           recurrence,
           description,
@@ -427,16 +445,7 @@ async function duplicateTask({
           .values(customFields.map((field) => ({ ...field, taskId: task.id })));
       }
 
-      if (sourceLabels.length > 0) {
-        await tx.insert(labelTable).values(
-          sourceLabels.map((label) => ({
-            name: label.name,
-            color: label.color,
-            taskId: task.id,
-            workspaceId: label.workspaceId,
-          })),
-        );
-      }
+      await copyTaskLabels(tx, sourceTask.id, task.id, project.workspaceId);
 
       if (assets.length > 0) {
         await tx.insert(assetTable).values(assets);

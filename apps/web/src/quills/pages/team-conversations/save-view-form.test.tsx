@@ -10,7 +10,7 @@ describe("SaveViewForm", () => {
     issuePath: "name",
     submitName: "Save view",
     validValue: " My snoozed ",
-    expectedValues: { name: "My snoozed" },
+    expectedValues: { name: "My snoozed", isShared: true },
     invalidValue: " ",
   });
 });

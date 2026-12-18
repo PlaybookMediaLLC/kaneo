@@ -28,3 +28,6 @@
 ^apps/api/src/quills/integrations/customer-context\.test\.ts$
 # Historical mask-webhook-url test fixture uses placeholder userinfo at hooks.example.com.
 ^apps/api/src/integrations/mask-webhook-url[.]test[.]ts$
+# Seed CLI local-DB safety tests: placeholder non-local Postgres URLs that the code must refuse and redact.
+^scripts/seed-cli/ai-snapshot\.test\.mjs$
+^scripts/seed-cli/doctor-sandbox\.test\.mjs$

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Check, Minus } from "lucide-react";
 import { FadeIn } from "@/components/landing/fade-in";
 import { Footer } from "@/components/landing/footer";
@@ -57,7 +58,13 @@ function formatVerifiedOn(value: string) {
   });
 }
 
-export function ComparisonPage({ data }: { data: Comparison }) {
+export function ComparisonPage({
+  data,
+  afterTable,
+}: {
+  data: Comparison;
+  afterTable?: ReactNode;
+}) {
   const path = alternativePath(data.slug);
   const related = data.related
     .map((slug) => comparisons[slug])
@@ -204,6 +211,7 @@ export function ComparisonPage({ data }: { data: Comparison }) {
               ))}
               .
             </p>
+            {afterTable}
           </div>
         </section>
 

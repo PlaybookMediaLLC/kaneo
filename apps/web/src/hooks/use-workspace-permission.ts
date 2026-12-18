@@ -29,7 +29,8 @@ function emptyCapabilityMap(): CapabilityMap {
 
 export function useWorkspacePermission() {
   const { data: activeWorkspace } = useActiveWorkspace();
-  const { data: activeMember } = useGetActiveWorkspaceUser();
+  const { data: activeMember, isLoading: loadingMember } =
+    useGetActiveWorkspaceUser();
   const workspaceId = activeWorkspace?.id;
   const role = activeMember?.role as string | undefined;
 
@@ -111,13 +112,13 @@ export function useWorkspacePermission() {
     isOwner: isOwnerRole(role),
     isAdmin: isOwnerRole(role) || hasWorkspaceRole(role, "admin"),
     isLimitedCollaborator: hasWorkspaceRole(role, "limited_collaborator"),
-    // True while the first capability fetch is in flight. Useful for hiding
-    // action UI during the initial render instead of flashing it on then
-    // off when the server check resolves. A failed check settles to
-    // "nothing allowed" instead of loading forever.
+    // The capabilities query starts only after membership supplies a role.
+    // Include both initial requests to avoid flashing a denial while hiding
+    // actions. Failed requests settle to denied.
     isCheckingPermissions:
-      Boolean(workspaceId && role) &&
-      (isLoading || (!capabilities && !isError)),
+      loadingMember ||
+      (Boolean(workspaceId && role) &&
+        (isLoading || (!capabilities && !isError))),
     isRefetchingPermissions: isFetching,
   };
 }
