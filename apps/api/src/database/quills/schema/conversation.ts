@@ -21,6 +21,7 @@ import {
 } from "@kaneo/ids/drizzle";
 import { principal } from "./auth";
 import { workspaceAssistantThreads } from "./workspace-assistant";
+import { supportProducts } from "./support-products";
 import { teams } from "./teams";
 import { channelAccounts } from "./channel-accounts";
 // conversation <-> tickets is a mutual import cycle (tickets FKs conversations,
@@ -60,6 +61,7 @@ export const conversations = quillsSchema
     "conversations",
     {
       workspaceId: workspaceColumn(),
+      productId: typeIdColumnNullable("support_product")("product_id"),
       id: typeIdWithDefault("conversation")("id").notNull(),
       // The visitor side of the conversation. `restrict` so a principal that
       // owns chat history can never be silently orphaned — the anonymous→
@@ -272,6 +274,14 @@ export const conversations = quillsSchema
         columns: [table.workspaceId, table.csatTeamId],
         foreignColumns: [teams.workspaceId, teams.id],
       }).onDelete("set null"),
+      foreignKey({
+        name: "conversations_product_fk",
+        columns: [table.workspaceId, table.productId],
+        foreignColumns: [supportProducts.workspaceId, supportProducts.id],
+      }),
+      index("conversations_product_recent_idx")
+        .on(table.workspaceId, table.productId, table.lastMessageAt, table.id)
+        .where(sql`${table.productId} IS NOT NULL`),
       index("conversations_csat_submitted_idx")
         .on(table.workspaceId, table.csatSubmittedAt, table.id)
         .where(sql`csat_rating is not null`),

@@ -3,6 +3,7 @@ import type { GetBrandingSettingsResponse } from "../../api/team/get-branding-se
 type Theme = GetBrandingSettingsResponse["theme"];
 type Pair = { primary: string; primaryForeground: string };
 
+export const defaultProductColor = "#4f46e5";
 const white = "#ffffff";
 const pair = (primary: string, primaryForeground = white): Pair => ({
   primary,

@@ -1,3 +1,4 @@
+export { getQuillsPortalProduct } from "../products/index.fixture";
 export * from "./access.fixture";
 export * from "./access-settings.fixture";
 export * from "./config.fixture";

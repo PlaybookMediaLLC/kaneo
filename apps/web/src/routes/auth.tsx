@@ -1,3 +1,4 @@
+import { signedInPortalDestination } from "@/components/auth/auth-methods";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { configQueryOptions } from "@/hooks/queries/config/use-get-config";
 import { instanceStatusQueryOptions } from "@/hooks/queries/instance/use-instance-status";
@@ -27,6 +28,10 @@ export const Route = createFileRoute("/auth")({
       "/auth/reset-password",
     ].includes(location.pathname.replace(/\/$/, ""));
     if (session && !isPasswordRecovery && !signOutState.isRedirecting) {
+      const portal =
+        location.pathname.replace(/\/$/, "") === "/auth/sign-in" &&
+        signedInPortalDestination(location.searchStr);
+      if (portal) throw redirect({ href: portal });
       throw redirect({
         to: "/dashboard",
       });

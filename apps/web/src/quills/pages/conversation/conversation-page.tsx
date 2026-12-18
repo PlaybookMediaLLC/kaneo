@@ -2,7 +2,7 @@ import { ConfirmResolution } from "./parts/confirm-resolution";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../ui/upstream";
 import { useEffect, useRef } from "react";
-import { portalHref } from "../../core/portal-href";
+import { portalProduct, portalHref } from "../../core/portal-href";
 import type { PortalProblem } from "../../core/types";
 import { useGetMyConversation } from "../../hooks/support/use-get-my-conversation";
 import { useListMyConversationMessages } from "../../hooks/support/use-list-my-conversation-messages";
@@ -110,6 +110,7 @@ export function ConversationPage(props: ConversationPageProps) {
           currentPath={portalHref(
             props.workspaceId,
             `conversations/${conversationId}`,
+            { product: portalProduct(props.search) },
           )}
           audience={meta.audience}
           portalEnabled

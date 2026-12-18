@@ -16,11 +16,13 @@
 			],
 			"positiveTests": [
 				"tests/api-integration/authorization-boundaries.test.ts",
-				"tests/verification/adversarial-security.test.ts"
+				"tests/verification/adversarial-security.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
 				"tests/api-integration/authorization-boundaries.test.ts",
-				"tests/verification/adversarial-security.test.ts"
+				"tests/verification/adversarial-security.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/instance-admin-safety.tla"],
 			"adrs": ["ADR-005"]
@@ -192,14 +194,16 @@
 				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/database/quills/integration.test.ts",
 				"apps/api/src/quills/framework/boundaries.test.ts",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
 				"apps/api/src/quills/widget/widget.test.ts",
 				"apps/api/src/quills/test/query-performance.test.ts",
 				"scripts/guardrails/guardrails.test.mjs",
 				"scripts/verification/arch-and-impact.test.mjs",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-002", "ADR-005", "ADR-007"]
@@ -217,11 +221,13 @@
 			],
 			"positiveTests": [
 				"apps/api/src/database/quills/completion.test.ts",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
 				"apps/api/src/database/quills/completion.test.ts",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-006"]
@@ -314,11 +320,13 @@
 				"apps/api/src/quills/links/work-item-links.test.ts",
 				"apps/api/src/quills/privacy/privacy.test.ts",
 				"tests/verification/incident-regressions.test.ts",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"negativeTests": [
 				"tests/verification/incident-regressions.test.ts",
-				"apps/api/src/quills/widget/widget-agent.test.ts"
+				"apps/api/src/quills/widget/widget-agent.test.ts",
+				"apps/api/src/quills/products/products.test.ts"
 			],
 			"specifications": ["verification/formal/quills-job-worker-lease.tla"],
 			"adrs": ["ADR-001", "ADR-005"]

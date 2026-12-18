@@ -26,6 +26,21 @@ describe("PortalNavigation", () => {
       "aria-current",
     );
   });
+  it("keeps feedback on the selected product and never falls back to a workspace board", () => {
+    const props = {
+      workspaceId: "workspace_test_1",
+      currentPath: "/portal/workspace_test_1/support",
+      product: "shots",
+      nav,
+    };
+    const view = renderComponent(<PortalNavigation {...props} />);
+    expect(view.queryByRole("link", { name: "Feedback" })).toBeNull();
+    view.rerender(<PortalNavigation {...props} productBoardId="board_shots" />);
+    expect(view.getByRole("link", { name: "Feedback" })).toHaveAttribute(
+      "href",
+      "/portal/workspace_test_1/boards/board_shots?product=shots",
+    );
+  });
   it("marks conversation links as support", () => {
     const view = renderComponent(
       <PortalNavigation

@@ -11,6 +11,7 @@ export type ConditionContext = {
     priority: string;
     tagIds: string[];
     teamId: string | null;
+    product?: string | null;
     attributes: Record<string, unknown>;
   };
   message: { body: string; sender: string } | null;
@@ -41,6 +42,8 @@ function resolve(field: string, ctx: ConditionContext): unknown {
       return ctx.conversation.priority;
     case "conversation.tags":
       return ctx.conversation.tagIds;
+    case "conversation.product":
+      return ctx.conversation.product ?? null;
     case "conversation.team":
       return ctx.conversation.teamId;
     case "message.body":

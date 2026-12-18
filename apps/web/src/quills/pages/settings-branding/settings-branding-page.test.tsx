@@ -43,6 +43,54 @@ function answer(showPoweredBy = true, entitled = true) {
 let api: ReturnType<typeof mockApi>;
 
 describe("SettingsBrandingPage", () => {
+  it("provisions both boards from the shared product settings and shows the installation", async () => {
+    const api = answer();
+    const product = {
+      id: "support_product_01m8rxv9wze05sk3nqtd18s18g",
+      name: "Shots",
+      slug: "shots",
+      color: "#4f46e5",
+      active: true,
+      teamId: null,
+      brandId: null,
+      helpCategoryId: null,
+      publicBoardId: "open",
+      memberBoardId: "members",
+    };
+    api.reply({ products: [] });
+    api.reply({ brands: [] });
+    api.reply({ teams: [], members: [] });
+    api.reply({ categories: [], nextOffset: null });
+    api.reply(product);
+    api.reply({ products: [product] });
+    const view = renderPage(SettingsBrandingPage, meta);
+    fireEvent.click(
+      await view.findByRole("button", { name: "Manage products" }),
+    );
+    fireEvent.click(await view.findByRole("button", { name: "New product" }));
+    fireEvent.change(await view.findByLabelText("Product name"), {
+      target: { value: "Shots" },
+    });
+    fireEvent.change(view.getByLabelText("Permanent product slug"), {
+      target: { value: "shots" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Save product" }));
+    const link = await view.findByRole("link", { name: "Open support portal" });
+    expect(link.getAttribute("href")).toContain("/support?product=shots");
+    expect(await api.calls("createQuillsSupportProduct")[0]!.json()).toEqual({
+      name: "Shots",
+      slug: "shots",
+      color: "#4f46e5",
+      teamId: null,
+      brandId: null,
+      helpCategoryId: null,
+    });
+    fireEvent.click(view.getByRole("button", { name: "Shots" }));
+    expect(await view.findByText(/Quills.init/)).toHaveTextContent(
+      '"product": "shots"',
+    );
+  });
+
   describePageContract(meta, SettingsBrandingPage, {
     loading: {
       prepare: () => {

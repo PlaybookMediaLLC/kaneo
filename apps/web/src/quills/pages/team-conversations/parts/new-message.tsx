@@ -10,6 +10,7 @@ import { DetailHeader } from "../../../ui/inbox/detail-header";
 import { Input } from "../../../ui/upstream";
 export interface NewMessageProps {
   workspaceId: string;
+  productId?: string;
   initial?: ReturnType<typeof composeLink>;
   onClose: () => void;
   /** Runs with the new conversation after the first message is sent. */
@@ -38,6 +39,8 @@ export function NewMessage(props: NewMessageProps) {
         param: { workspaceId: props.workspaceId },
         json: {
           targetPrincipalId: to.principalId,
+          productId:
+            props.productId === "unassigned" ? undefined : props.productId,
           content: text.trim(),
           ...(subject.trim() ? { subject: subject.trim() } : {}),
         },

@@ -82,6 +82,51 @@ describe("SupportPage", () => {
     },
   });
   describe("behavior", () => {
+    it("keeps a product across history, help, feedback and new support requests", async () => {
+      const api = mockApi();
+      api.reply({
+        name: "Shots",
+        slug: "shots",
+        color: "#234567",
+        publicBoardId: "public",
+        memberBoardId: "member",
+        collection: "12-guide",
+      });
+      api.reply(listMyConversationsFixture.ok());
+      api.reply(startMyConversationFixture.ok());
+      api.reply(listMyConversationsFixture.ok());
+      const view = renderPage(SupportPage, meta, {
+        ...signedIn,
+        search: { product: "shots" },
+      });
+      await view.findByText("Shots");
+      expect(
+        view.getByText("Signed-in feedback").getAttribute("href"),
+      ).toContain("/boards/member?product=shots");
+      expect(view.getByText("Share feedback").getAttribute("href")).toContain(
+        "/boards/public?product=shots",
+      );
+      await submit(view);
+      await view.findByText("Conversation started");
+      expect(api.calls("listQuillsMyConversations")[0]?.url).toContain(
+        "product=shots",
+      );
+      expect(
+        await api.calls("startQuillsMyConversation")[0]!.json(),
+      ).toMatchObject({ product: "shots" });
+    });
+    it("does not silently open the general inbox on a bad product", async () => {
+      const api = mockApi();
+      api.reply({ message: "Unavailable" }, 404);
+      const view = renderPage(SupportPage, meta, {
+        ...signedIn,
+        search: { product: "paused" },
+      });
+      await view.findByText("This item could not be found.");
+      expect(view.queryByLabelText("How can we help?")).toBeNull();
+      expect(api.calls("listQuillsMyConversations")).toHaveLength(0);
+    });
+
     it("keeps create available in the empty state and sends one idempotent write", async () => {
       const api = mockApi();
       api.reply(listMyConversationsFixture.ok());

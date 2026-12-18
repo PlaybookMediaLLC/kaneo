@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import type { TypeId } from "@kaneo/ids";
+import { type TypeId, isValidTypeId } from "@kaneo/ids";
 import type { z } from "zod";
 import {
   withQuillsSystemWorkspace,
@@ -135,10 +135,15 @@ function subjectOf(event: Event) {
       ? event.entityId
       : payloadOf(event).conversationId
   ) as TypeId<"conversation"> | undefined;
+  const first = payloadOf(event).messageId;
   const messageId =
-    event.entityType === "conversation_message"
-      ? (event.entityId as TypeId<"conversation_msg">)
-      : undefined;
+    event.type === "conversation.created" &&
+    typeof first === "string" &&
+    isValidTypeId(first, "conversation_msg")
+      ? (first as TypeId<"conversation_msg">)
+      : event.entityType === "conversation_message"
+        ? (event.entityId as TypeId<"conversation_msg">)
+        : undefined;
   return { conversationId, messageId };
 }
 

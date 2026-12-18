@@ -149,6 +149,7 @@ export function chooseFilter(
         view: filter.view,
         status: filter.status,
         search: context.search,
+        ...(context.productId ? { productId: context.productId } : {}),
         ...(context.channel ? { channel: context.channel } : {}),
       }
     : null;
@@ -181,12 +182,15 @@ export function viewRules(context: ListContext): Rules | null {
     context.search
   )
     return null;
+  const rules: Rules = [];
+  if (context.productId)
+    rules.push({ field: "product", value: context.productId });
   if (context.view === "queue")
     return [
+      ...rules,
       { field: "status", value: "open" },
       { field: "waiting", value: true },
     ];
-  const rules: Rules = [];
   if (context.view === "mine") rules.push({ field: "assignee", value: "me" });
   if (context.view === "unassigned")
     rules.push({ field: "assignee", value: "unassigned" });

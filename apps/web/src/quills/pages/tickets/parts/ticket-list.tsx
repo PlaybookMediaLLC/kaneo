@@ -7,11 +7,12 @@ import { Badge, cn } from "../../../ui/upstream";
 type Ticket = GetMyTicketsResponse["items"][number];
 export interface TicketListProps {
   workspaceId: string;
+  product?: string;
   tickets: Ticket[];
 }
 
 /** The customer's tickets as rows. A ticket with a conversation links the whole row to it. */
-export function TicketList({ workspaceId, tickets }: TicketListProps) {
+export function TicketList({ workspaceId, tickets, product }: TicketListProps) {
   const { t, i18n } = useTranslation("quills");
   return (
     <ul className="-mx-3 grid gap-1">
@@ -31,6 +32,7 @@ export function TicketList({ workspaceId, tickets }: TicketListProps) {
                   href={portalHref(
                     workspaceId,
                     `conversations/${ticket.conversationId}`,
+                    { product },
                   )}
                   aria-label={t("tickets.openConversation", {
                     title: ticket.title,

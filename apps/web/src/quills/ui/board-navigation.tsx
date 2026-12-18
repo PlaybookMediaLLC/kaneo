@@ -7,6 +7,7 @@ export interface BoardNavigationProps {
   boards: Array<{ id: string; name: string; postCount?: number | null }>;
   boardId?: string;
   workspaceId: string;
+  product?: string;
   /** The public stages to filter by; the section is hidden without them. */
   stages?: Array<{ value: string; label: string; color: string | null }>;
   stage?: string;
@@ -23,6 +24,7 @@ const item =
 export function BoardNavigation({
   boards,
   workspaceId,
+  product,
   boardId,
   stages = [],
   stage,
@@ -38,20 +40,24 @@ export function BoardNavigation({
         <h2 id="feedback-boards">{t("feedback.boards")}</h2>
         {boards.length ? (
           <ul className="grid gap-0.5">
-            <li>
-              <a
-                className={item}
-                href={portalHref(workspaceId)}
-                aria-current={boardId ? undefined : "page"}
-              >
-                {t("feedback.allFeedback")}
-              </a>
-            </li>
+            {!product && (
+              <li>
+                <a
+                  className={item}
+                  href={portalHref(workspaceId)}
+                  aria-current={boardId ? undefined : "page"}
+                >
+                  {t("feedback.allFeedback")}
+                </a>
+              </li>
+            )}
             {boards.map((board) => (
               <li key={board.id}>
                 <a
                   className={item}
-                  href={portalHref(workspaceId, `boards/${board.id}`)}
+                  href={portalHref(workspaceId, `boards/${board.id}`, {
+                    product,
+                  })}
                   aria-current={board.id === boardId ? "page" : undefined}
                 >
                   {board.name}

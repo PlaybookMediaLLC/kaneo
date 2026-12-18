@@ -1,4 +1,5 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { conversations } from "../../database/quills/schema/conversation";
 import {
   and,
   asc,
@@ -7,6 +8,7 @@ import {
   ilike,
   inArray,
   isNull,
+  isNotNull,
   or,
   sql,
 } from "drizzle-orm";
@@ -40,6 +42,7 @@ const sorts = {
 } as const;
 
 export type TicketFilters = {
+  productId?: TypeId<"support_product"> | "unassigned";
   type?: (typeof TICKET_KINDS)[number];
   ticketTypeId?: TypeId<"ticket_type">;
   statusId?: TypeId<"ticket_status">;
@@ -87,6 +90,11 @@ export async function listTicketPage(
   actor: QuillsActor,
   query: TicketFilters,
 ) {
+  const productScope = query.productId
+    ? sql`exists (select 1 from ${ticketConversations} join ${conversations} on ${ticketConversations.conversationId}=${conversations.id} where ${ticketConversations.ticketId}=${tickets.id} and ${query.productId === "unassigned" ? isNotNull(conversations.productId) : eq(conversations.productId, query.productId)})`
+    : undefined;
+  const productMatch =
+    query.productId === "unassigned" ? sql`not ${productScope}` : productScope;
   const sort = sorts[query.sort];
   const before = sort.dir === "desc" ? sql.raw("<") : sql.raw(">");
   let after;
@@ -99,7 +107,13 @@ export async function listTicketPage(
         assigneeTeamId: tickets.assigneeTeamId,
       })
       .from(tickets)
-      .where(and(eq(tickets.id, query.cursor), isNull(tickets.deletedAt)));
+      .where(
+        and(
+          eq(tickets.id, query.cursor),
+          productMatch,
+          isNull(tickets.deletedAt),
+        ),
+      );
     if (
       !cursor ||
       (query.allowedTeamIds &&
@@ -129,6 +143,7 @@ export async function listTicketPage(
           : query.assignee === "unassigned"
             ? isNull(tickets.assigneePrincipalId)
             : query.assignee && eq(tickets.assigneePrincipalId, query.assignee),
+        productMatch,
         query.teamId && eq(tickets.assigneeTeamId, query.teamId),
         query.requesterPrincipalId &&
           eq(tickets.requesterPrincipalId, query.requesterPrincipalId),

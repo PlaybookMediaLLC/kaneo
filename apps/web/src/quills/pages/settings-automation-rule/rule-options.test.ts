@@ -9,8 +9,11 @@ import {
 const t = (key: string) => key;
 const options = ruleOptions();
 it("matches the inbox pickers to the message and conversation fields", () => {
-  expect(fields([], t, false)).toHaveLength(7);
-  expect(fields([], t, true)).toHaveLength(12);
+  expect(fields([], t, false)).toHaveLength(8);
+  expect(fieldOptions("conversation.product", options, t)).toMatchObject({
+    type: "text",
+  });
+  expect(fields([], t, true)).toHaveLength(13);
   expect(
     fieldOptions("conversation.channel", options, t).choices,
   ).toContainEqual({ id: "email", label: "team-conversations.channels.email" });

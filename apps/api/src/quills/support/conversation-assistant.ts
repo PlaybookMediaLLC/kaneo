@@ -1,3 +1,4 @@
+import { productById, productId } from "../products/model";
 import { latestInvolvement } from "./assistant-involvement";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { isTypeId } from "@kaneo/ids";
@@ -56,6 +57,7 @@ const start = defineQuillsRoute({
     "Opens an open email conversation with an identified customer, assigned to the caller, whose first message is the caller's plain-text reply. The optional subject defaults to the first 140 characters of the message. The request sends nothing itself: after commit, its `message.created` event makes the delivery worker mail the message to the customer, and the customer's mail reply threads back into the conversation. A lead (an anonymous visitor), a blocked customer and a customer with no real email address are refused with 409. A teammate, a test customer or a principal of another workspace answers 404. Requires the `update` permission. Records a `conversation.agent_started` event and a `message.created` event.",
   action: "update",
   body: z.object({
+    productId: productId.optional(),
     targetPrincipalId: flexibleToTypeIdSchema("principal").openapi({
       description:
         "Principal ID of the customer to write to. Must be an identified, unblocked customer of this workspace with a real email address. Accepts the TypeID or its UUID.",
@@ -113,10 +115,15 @@ const start = defineQuillsRoute({
       !(realEmail(target.contactEmail) ?? realEmail(target.email))
     )
       throw conflict("This customer has no address to mail the message to");
+    const product = body.productId
+      ? await productById(db, body.productId)
+      : undefined;
     const [created] = await db
       .insert(conversations)
       .values({
         visitorPrincipalId: body.targetPrincipalId,
+        productId: product?.id,
+        assignedTeamId: product?.teamId,
         // Kaneo's inbound mail threads only into email conversations; the source promotes a
         // messenger thread to email when the customer replies by mail.
         channel: "email",

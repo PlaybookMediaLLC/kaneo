@@ -54,6 +54,7 @@ export const ID_PREFIXES = {
   request_link: "request_link",
   // Multi-brand and customizable email templates (#332).
   brand: "brand",
+  support_product: "support_product",
   email_template: "email_template",
   // Webhook delivery log rows (#330).
   webhook_delivery: "webhook_delivery",

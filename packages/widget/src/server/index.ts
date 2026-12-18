@@ -115,11 +115,13 @@ export async function signQuillsIdentityToken(
 export async function signQuillsWrite(
   {
     workspaceId,
+    product,
     visitorSub,
     teammateId,
     body,
   }: {
     workspaceId: string;
+    product?: string;
     visitorSub: string;
     teammateId: string;
     body: string;
@@ -128,6 +130,8 @@ export async function signQuillsWrite(
 ): Promise<string> {
   if (
     !workspaceId ||
+    (product !== undefined &&
+      (product.length > 48 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(product))) ||
     !visitorSub ||
     !teammateId ||
     !body.trim() ||
@@ -146,6 +150,7 @@ export async function signQuillsWrite(
     {
       aud: "quills.widget.write",
       workspaceId,
+      product,
       visitorSub,
       teammateId,
       bodyHash,

@@ -70,6 +70,8 @@ export const changeSchema = z.object({
     "csat.low",
     "webhook.failing",
     "webhook.replay_requested",
+    "support_product.created",
+    "support_product.updated",
     "brand.created",
     "brand.updated",
     "brand.deleted",
@@ -602,6 +604,7 @@ export const changeSchema = z.object({
     // RFC 0003.
     "feedback_signal",
     "survey",
+    "support_product",
     "brand",
     "email_template",
     "notification",

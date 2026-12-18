@@ -19,6 +19,7 @@ export interface BoardFiltersProps {
   boards: Array<{ id: string; name: string }>;
   boardId?: string;
   workspaceId: string;
+  product?: string;
   stages?: Array<{ value: string; label: string; color: string | null }>;
   stage?: string;
   onStageChange?: (value: string) => void;
@@ -51,27 +52,29 @@ export function BoardFilters(props: BoardFiltersProps) {
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </MenuTrigger>
         <PortalMenuPopup align="start">
-          {[{ id: "", name: t("feedback.allFeedback") }, ...props.boards].map(
-            (item) => (
-              <MenuItem
-                key={item.id}
-                className="aria-[current=page]:font-medium"
-                render={
-                  <a
-                    href={portalHref(
-                      props.workspaceId,
-                      item.id ? `boards/${item.id}` : "",
-                    )}
-                    aria-current={
-                      item.id === (props.boardId ?? "") ? "page" : undefined
-                    }
-                  />
-                }
-              >
-                {item.name}
-              </MenuItem>
-            ),
-          )}
+          {(props.product
+            ? props.boards
+            : [{ id: "", name: t("feedback.allFeedback") }, ...props.boards]
+          ).map((item) => (
+            <MenuItem
+              key={item.id}
+              className="aria-[current=page]:font-medium"
+              render={
+                <a
+                  href={portalHref(
+                    props.workspaceId,
+                    item.id ? `boards/${item.id}` : "",
+                    { product: props.product },
+                  )}
+                  aria-current={
+                    item.id === (props.boardId ?? "") ? "page" : undefined
+                  }
+                />
+              }
+            >
+              {item.name}
+            </MenuItem>
+          ))}
         </PortalMenuPopup>
       </Menu>
       {props.stages?.length && props.onStageChange ? (

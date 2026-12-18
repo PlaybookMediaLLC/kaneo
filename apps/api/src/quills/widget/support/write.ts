@@ -1,3 +1,4 @@
+import { productRoute } from "../../products/model";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { apiRouter, z } from "../../../openapi";
 import { conversations } from "../../../database/quills/schema/conversation";
@@ -12,6 +13,7 @@ async function widgetThread(
   db: Database,
   visitor: PrincipalId,
   subject: string,
+  destination?: Awaited<ReturnType<typeof productRoute>>,
 ) {
   const [existing] = await db
     .select()
@@ -23,7 +25,12 @@ async function widgetThread(
         eq(conversations.channel, "messenger"),
         eq(conversations.source, "widget"),
         eq(conversations.visibility, "shared"),
-        isNull(conversations.assignedTeamId),
+        destination?.teamId
+          ? eq(conversations.assignedTeamId, destination.teamId)
+          : isNull(conversations.assignedTeamId),
+        destination
+          ? eq(conversations.productId, destination.id)
+          : isNull(conversations.productId),
         isNull(conversations.archivedAt),
         isNull(conversations.endReason),
       ),
@@ -36,6 +43,8 @@ async function widgetThread(
     .insert(conversations)
     .values({
       visitorPrincipalId: visitor,
+      productId: destination?.id,
+      assignedTeamId: destination?.teamId,
       channel: "messenger",
       source: "widget",
       subject: subject.slice(0, 140),
@@ -111,7 +120,12 @@ const write = defineQuillsRoute({
       await authorizeWrite(input);
     if (userId !== called) throw conflict("Widget author changed");
     await reserveWrite(db, visitor, nonce);
-    const { thread, created } = await widgetThread(db, visitor, body.body);
+    const { thread, created } = await widgetThread(
+      db,
+      visitor,
+      body.body,
+      body.product ? await productRoute(db, body.product) : undefined,
+    );
     const messageId = await insertReply(
       db,
       { userId, workspaceId, principalId: body.teammateId },

@@ -35,6 +35,8 @@ export interface InitOptions {
    * search, AI drafting, and activity inside a multi-brand widget. UX scoping only — use board
    * `visibleSegmentIds` or separate workspaces for hard brand confidentiality.
    */
+  /** Stable support product slug within this workspace. */
+  product?: string;
   allowedBoards?: string[];
   /**
    * Optional list of changelog category names or IDs (1..20) to scope updates, unread badges,

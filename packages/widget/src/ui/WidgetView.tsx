@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { accentStyle } from "../adapter/use-product.js";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.js";
 import { HomeView } from "./HomeView.js";
 import { MessagesView } from "./MessagesView.js";
@@ -50,6 +51,7 @@ export function WidgetView(props: WidgetViewProps) {
 
 function WidgetViewBody({
   brandName = "",
+  brandAccent,
   showPoweredBy = true,
   dir,
   identified = false,
@@ -275,6 +277,9 @@ function WidgetViewBody({
     <section
       ref={widgetRootRef}
       className="qb-widget"
+      style={
+        brandAccent ? (accentStyle(brandAccent) as CSSProperties) : undefined
+      }
       tabIndex={-1}
       data-theme={theme}
       data-expanded={expanded}

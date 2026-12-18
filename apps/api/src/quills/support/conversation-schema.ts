@@ -110,6 +110,15 @@ export const conversationItem = z.object({
       "Principal ID of the teammate assigned to the conversation. Null when no teammate is assigned. Independent of `assignedTeamId`.",
     example: "principal_01m8rxv9wze05sk3n53hn2z16n",
   }),
+  productName: z
+    .string()
+    .nullable()
+    .optional()
+    .openapi({ description: "Current product name for the inbox." }),
+  productId: z.string().nullable().optional().openapi({
+    description:
+      "Originating support product, or null for workspace-wide conversations.",
+  }),
   assignedTeamId: z.string().nullable().openapi({
     description:
       "ID of the team the conversation is assigned to. Null when no team is assigned. Independent of `assignedAgentPrincipalId`.",

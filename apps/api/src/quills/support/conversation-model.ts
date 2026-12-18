@@ -1,4 +1,5 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { supportProducts } from "../../database/quills/schema/support-products";
 import {
   and,
   asc,
@@ -119,6 +120,10 @@ const columns = {
   accountEmail: user.email,
   isTest: sql<boolean>`(${principal.testOwnerPrincipalId} is not null)`,
   assignedAgentPrincipalId: conversations.assignedAgentPrincipalId,
+  productId: conversations.productId,
+  productName: sql<
+    string | null
+  >`(select ${supportProducts.name} from ${supportProducts} where ${supportProducts.id}=${conversations.productId} and ${supportProducts.workspaceId}=${conversations.workspaceId})`,
   assignedTeamId: conversations.assignedTeamId,
   mailboxId: conversations.mailboxId,
   visibility: conversations.visibility,

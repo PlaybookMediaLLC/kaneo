@@ -17,6 +17,7 @@ export interface PostListProps {
   loadingMore: boolean;
   posts: PortalPostSummary[];
   workspaceId: string;
+  product?: string;
   votePostId?: string | null;
   voteProblem?: PortalProblem | null;
   onLoadMore: () => void;
@@ -58,7 +59,9 @@ export function PostList(props: PostListProps) {
             <div className="min-w-0 flex-1">
               <a
                 className="block truncate font-medium after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                href={portalHref(props.workspaceId, `posts/${post.id}`)}
+                href={portalHref(props.workspaceId, `posts/${post.id}`, {
+                  product: props.product,
+                })}
                 dir="auto"
                 onClick={
                   props.onNavigate
@@ -73,7 +76,9 @@ export function PostList(props: PostListProps) {
                           return;
                         event.preventDefault();
                         props.onNavigate!(
-                          portalHref(props.workspaceId, `posts/${post.id}`),
+                          portalHref(props.workspaceId, `posts/${post.id}`, {
+                            product: props.product,
+                          }),
                         );
                       }
                     : undefined

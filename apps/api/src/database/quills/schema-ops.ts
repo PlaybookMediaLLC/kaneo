@@ -9,6 +9,26 @@ export interface ConcurrentIndexSpec {
 }
 export const CONCURRENT_INDEX_SPECS: readonly ConcurrentIndexSpec[] = [
   {
+    name: "support_products_team_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_team_id_idx ON quills.support_products (workspace_id, team_id) WHERE team_id IS NOT NULL",
+  },
+  {
+    name: "support_products_brand_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_brand_id_idx ON quills.support_products (workspace_id, brand_id) WHERE brand_id IS NOT NULL",
+  },
+  {
+    name: "support_products_help_category_id_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS support_products_help_category_id_idx ON quills.support_products (workspace_id, help_category_id) WHERE help_category_id IS NOT NULL",
+  },
+  {
+    name: "conversations_product_recent_idx",
+    concurrent: true,
+    ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS conversations_product_recent_idx ON quills.conversations (workspace_id, product_id, last_message_at, id) WHERE product_id IS NOT NULL",
+  },
+  {
     name: "segments_next_evaluation_idx",
     concurrent: true,
     ddl: "CREATE INDEX CONCURRENTLY IF NOT EXISTS segments_next_evaluation_idx ON quills.segments (next_evaluation_at, workspace_id, id) WHERE type = 'dynamic' AND deleted_at IS NULL AND next_evaluation_at IS NOT NULL",

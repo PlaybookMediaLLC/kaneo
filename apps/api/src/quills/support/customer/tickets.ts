@@ -1,3 +1,4 @@
+import { productSelector, productRoute } from "../../products/model";
 import {
   and,
   asc,
@@ -261,6 +262,7 @@ export function ticketRoutes(audience: Customer) {
     description: `Lists the live customer tickets where the caller is the requester, newest first. Pages with \`cursor\` and \`limit\`; \`nextCursor\` is null on the last page. A caller without a customer profile yet gets an empty list. ${access}`,
     action: "read",
     query: z.object({
+      product: productSelector,
       cursor: flexibleToTypeIdSchema("ticket").optional().openapi({
         description:
           "ID of the last ticket on the previous page; the page starts after it. Must be one of the caller's tickets (404 otherwise). Accepts the TypeID or its UUID. Omit for the first page.",
@@ -286,16 +288,39 @@ export function ticketRoutes(audience: Customer) {
     errors: { 404: `Cursor ticket not found or not the caller's, or ${off}` },
     handler: async ({ db, caller, query }) => {
       await requireSurface(db, audience, caller, "tickets");
+      const destination = query.product
+        ? await productRoute(db, query.product)
+        : undefined;
       const me = caller.principalId;
       if (!me) return { items: [], nextCursor: null };
-      if (query.cursor) await ownTicket(db, me, query.cursor);
+      const productScope = destination
+        ? sql`exists (select 1 from ${conversations} where ${conversations.id} = ${ticketConversations.conversationId} and ${eq(conversations.productId, destination.id)})`
+        : undefined;
+      if (query.cursor) {
+        await ownTicket(db, me, query.cursor);
+        if (
+          productScope &&
+          !(
+            await summaries(
+              db,
+              me,
+              and(productScope, eq(tickets.id, query.cursor)),
+              1,
+            )
+          ).length
+        )
+          throw notFound("Ticket");
+      }
       const keys = sql`${tickets.createdAt}, ${tickets.id}`;
       const items = await summaries(
         db,
         me,
-        query.cursor
-          ? sql`(${keys}) < (select ${keys} from ${tickets} where ${eq(tickets.id, query.cursor)})`
-          : undefined,
+        and(
+          productScope,
+          query.cursor
+            ? sql`(${keys}) < (select ${keys} from ${tickets} where ${eq(tickets.id, query.cursor)})`
+            : undefined,
+        ),
         query.limit + 1,
       );
       const page = items.slice(0, query.limit);
@@ -407,6 +432,7 @@ export function ticketRoutes(audience: Customer) {
     action: "create",
     rateLimit: { limit: 10, windowSeconds: 600 },
     body: z.object({
+      product: productSelector,
       title: z.string().trim().min(1).max(300).openapi({
         description:
           "Title of the ticket, 1 to 300 characters after trimming surrounding whitespace.",
@@ -472,6 +498,9 @@ export function ticketRoutes(audience: Customer) {
         throw new HTTPException(400, {
           message: "fieldValues need a ticket type with a form",
         });
+      const destination = body.product
+        ? await productRoute(db, body.product)
+        : undefined;
       const [ticket] = await db
         .insert(tickets)
         .values({
@@ -481,6 +510,7 @@ export function ticketRoutes(audience: Customer) {
           statusId: status.id,
           priority: "none",
           requesterPrincipalId: me,
+          assigneeTeamId: destination?.teamId,
           companyId: person?.companyId ?? null,
           customAttributes,
         })
@@ -492,6 +522,8 @@ export function ticketRoutes(audience: Customer) {
           visitorPrincipalId: me,
           channel: "messenger",
           source: "ticket_form",
+          productId: destination?.id,
+          assignedTeamId: destination?.teamId,
           status: "open",
           subject: (body.description || body.title).slice(0, 140),
           waitingSince: now,

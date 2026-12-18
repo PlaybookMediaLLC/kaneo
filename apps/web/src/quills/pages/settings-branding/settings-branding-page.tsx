@@ -1,3 +1,4 @@
+import { SupportProducts } from "./parts/support-products";
 import { HelpScriptEditor } from "./parts/help-script-editor";
 import { useTranslation } from "react-i18next";
 import type { UpdateBrandingSettingsRequest } from "../../api/team/update-branding-settings";
@@ -75,6 +76,7 @@ export function SettingsBrandingPage({
         >
           {branding.data ? (
             <>
+              <SupportProducts workspaceId={workspaceId} />
               <SettingsSection title={t("settings-workspace.branding.brand")}>
                 <BrandForm
                   workspaceId={workspaceId}

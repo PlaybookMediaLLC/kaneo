@@ -8,6 +8,7 @@ import type {
 } from "../settings-conversations-macros/macro-action-row";
 import {
   FIELD_TAGS,
+  FIELD_PRODUCT,
   FIELD_TEAM,
   FIELD_PRIORITY,
   FIELD_CHANNEL,
@@ -97,6 +98,8 @@ export function fieldOptions(
   switch (field) {
     case FIELD_TAGS:
       return { ops: multiple, choices: options.tags };
+    case FIELD_PRODUCT:
+      return { ops: exact, type: "text" };
     case FIELD_TEAM:
       return { ops: exact, choices: options.teams };
     case FIELD_PRIORITY:

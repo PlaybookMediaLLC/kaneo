@@ -52,6 +52,7 @@ export function useWidgetActivity({
         controller.signal,
       )
       .then((result) => {
+        if (controller.signal.aborted) return;
         setFeed({ session, feed: result });
         onUnread(result.unreadCount);
       })

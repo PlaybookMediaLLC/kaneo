@@ -499,6 +499,7 @@ export function createSDK(): SDK {
       widgetUrl: config!.baseUrl ? `${base}/` : base,
       placement,
       defaultBoard: config!.defaultBoard,
+      product: config!.product,
       allowedBoards: config!.allowedBoards,
       changelogCategories: config!.changelogCategories,
       mode: config!.mode,

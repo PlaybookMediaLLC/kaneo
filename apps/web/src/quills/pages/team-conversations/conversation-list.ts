@@ -68,6 +68,7 @@ export interface ListContext {
   savedView?: string;
   /** The search text. */
   search?: string;
+  productId?: string;
   /** Optional channel filter (messenger, email, voice, whatsapp, etc.). */
   channel?: ChannelFilter;
 }
@@ -106,6 +107,9 @@ export function readContext(
     view: inbox,
     status: pick(listStatuses, values.status, inbox === "all" ? "any" : "open"),
     search: text(values.q, 200),
+    ...(text(values.productId, 80)
+      ? { productId: text(values.productId, 80) }
+      : {}),
     ...(channel ? { channel } : {}),
   };
   const savedView = text(values.savedView, 200);
@@ -118,6 +122,7 @@ const ruleParams: Record<string, (value: string) => Partial<Query>> = {
   status: (value) => ({ status: value as ConversationStatus }),
   priority: (value) => ({ priority: value as Priority }),
   assignee: (value) => ({ assignee: value === "me" ? "mine" : value }),
+  product: (value) => ({ productId: value }),
   team: (value) => ({ teamId: value }),
   tag: (value) => ({ tagId: value }),
   source: (value) => ({ source: value }),
@@ -144,6 +149,7 @@ const STATUS_QUERY: Partial<Record<ListStatus, Partial<Query>>> = {
 export function listQuery(context: ListContext, saved?: SavedView): Query {
   const base = {
     limit: "50",
+    ...(context.productId ? { productId: context.productId } : {}),
     ...(context.search ? { search: context.search } : {}),
     ...(context.channel ? { channel: context.channel } : {}),
   };
@@ -187,13 +193,17 @@ export function rowData(
     ? people.get(item.assignedAgentPrincipalId)
     : undefined;
   const spam = item.endReason === "spam";
+  const preview = plainText(item.lastMessagePreview);
+  const subject = preview === item.subject ? null : item.subject;
   return {
     person: {
       name: item.visitorName ?? item.visitorEmail ?? labels.unknown,
       avatarUrl: item.visitorAvatarUrl,
     },
-    title: item.subject,
-    preview: plainText(item.lastMessagePreview),
+    title: item.productName
+      ? [item.productName, subject].filter(Boolean).join(" · ")
+      : subject,
+    preview,
     time: item.lastMessageAt,
     assignee: item.assignedAgentPrincipalId
       ? {
@@ -228,6 +238,7 @@ const search = (
     ...(withView ? { view: context.view } : {}),
     status: context.status,
     ...(context.savedView ? { savedView: context.savedView } : {}),
+    ...(context.productId ? { productId: context.productId } : {}),
     ...(context.search ? { q: context.search } : {}),
     ...(context.channel ? { channel: context.channel } : {}),
     ...extra,

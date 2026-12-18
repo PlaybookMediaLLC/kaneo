@@ -1,3 +1,4 @@
+import { seedProduct } from "../products/index.fixture";
 import { assistantInvolvements } from "../../database/quills/schema/assistant";
 import { fixture, type ContractEnv } from "../framework/contract";
 import {
@@ -29,7 +30,10 @@ const withInvolvement = async (env: ContractEnv, caller: string) => {
 };
 
 export const startQuillsAgentConversation = fixture({
-  seed,
+  seed: async (env, actor) => ({
+    ...(await seed(env, actor)),
+    product: (await seedProduct(env, env.b)).id,
+  }),
   valid: (ids: Ids) => ({
     body: {
       targetPrincipalId: ids.a.visitorId,
@@ -37,7 +41,10 @@ export const startQuillsAgentConversation = fixture({
       content: "Hello from us",
     },
   }),
-  foreign: (ids: Ids) => ({ targetPrincipalId: ids.b.visitorId }),
+  foreign: (ids) => ({
+    targetPrincipalId: ids.b.visitorId,
+    productId: ids.product,
+  }),
 });
 export const fetchQuillsAssistantInboxCounts = fixture({
   ...all,

@@ -76,6 +76,11 @@ export function ConversationSection({
         : String(value);
   return (
     <PanelSection title={t("team-conversations.properties.title")}>
+      {conversation.productName && (
+        <PropertyRow label={t("team-conversations.product")}>
+          {conversation.productName}
+        </PropertyRow>
+      )}
       <PropertyRow label={t("team-conversations.properties.team")}>
         <PropertySelect
           ghost

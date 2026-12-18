@@ -168,6 +168,7 @@ const listInbox = defineQuillsRoute({
             priority: filters.priority,
             assignee: filters.assignee === "mine" ? "me" : filters.assignee,
             teamId: filters.teamId,
+            productId: filters.productId,
             search: filters.search || undefined,
             sort: filters.sort,
             cursor: cursor.t ?? undefined,

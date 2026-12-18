@@ -10,4 +10,9 @@ export * from "./widget.fixture";
 
 export const listQuillsSettings = empty;
 export * from "./brands.fixture";
+export {
+  createQuillsSupportProduct,
+  updateQuillsSupportProduct,
+  listQuillsSupportProducts,
+} from "../products/index.fixture";
 export * from "./notification-defaults.fixture";

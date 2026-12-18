@@ -4,6 +4,7 @@ import { defineQuillsRoute } from "../framework/define-route";
 import { parseJson } from "./area";
 import branding from "./branding";
 import brands from "./brands";
+import products from "../products/settings";
 import developer from "./developer";
 import labs, { resolveFlags } from "./labs";
 import notificationDefaults from "./notification-defaults";
@@ -101,6 +102,7 @@ export default apiRouter<BaseVariables & { workspaceId: string }>()
   .route("/", portal)
   .route("/", branding)
   .route("/", brands)
+  .route("/", products)
   .route("/", widget)
   .route("/", developer)
   .route("/", labs)

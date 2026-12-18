@@ -1,3 +1,4 @@
+import { ProductFilter } from "./product-filter";
 import { useNavigate } from "@tanstack/react-router";
 import { Bookmark, BookmarkPlus, MessageSquarePlus, Zap } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -38,6 +39,7 @@ export interface ConversationListPaneProps {
   context: ListContext;
   /** The saved views of the filter menu. */
   views: readonly SavedView[];
+  products?: { id: string; name: string }[];
   people?: readonly Teammate[];
   myPrincipalId?: string;
   /** 1 on the list page; 2 beside an open conversation, which has the h1. */
@@ -81,6 +83,12 @@ export function ConversationListPane(props: ConversationListPaneProps) {
   );
   const newMessage = t("team-conversations.newMessage.title");
   const saved = props.views.find((v) => v.id === props.context.savedView);
+  const productId =
+    String(
+      saved?.filters.rules.find((r) => r.field === "product")?.value ??
+        props.context.productId ??
+        "",
+    ) || undefined;
   return (
     <ListPane
       title={listTitle(props.context, props.views, t)}
@@ -97,7 +105,9 @@ export function ConversationListPane(props: ConversationListPaneProps) {
                 props.myPrincipalId &&
                 props.myPrincipalId === saved.createdByPrincipalId,
               )}
-              onDeleted={() => go(listHref(props.workspaceId, QUEUE))}
+              onDeleted={() =>
+                go(listHref(props.workspaceId, { ...QUEUE, productId }))
+              }
             />
           )}
           {/* The Queue view is the queue already. */}
@@ -107,7 +117,13 @@ export function ConversationListPane(props: ConversationListPaneProps) {
               size="sm"
               className="rounded-full"
               onClick={() =>
-                go(listHref(props.workspaceId, QUEUE, { next: "true" }))
+                go(
+                  listHref(
+                    props.workspaceId,
+                    { ...QUEUE, productId },
+                    { next: "true" },
+                  ),
+                )
               }
             >
               <Zap aria-hidden="true" />
@@ -145,6 +161,23 @@ export function ConversationListPane(props: ConversationListPaneProps) {
       }}
     >
       <div className="mb-1.5 px-1">
+        <ProductFilter
+          products={props.products}
+          value={productId}
+          onChange={(productId) =>
+            go(
+              listHref(props.workspaceId, {
+                ...props.context,
+                productId,
+                savedView: saved?.filters.rules.some(
+                  (r) => r.field === "product",
+                )
+                  ? undefined
+                  : props.context.savedView,
+              }),
+            )
+          }
+        />
         <ChannelFilter
           value={props.context.channel}
           onChange={(channel) =>

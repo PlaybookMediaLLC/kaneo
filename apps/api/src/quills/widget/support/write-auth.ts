@@ -1,3 +1,4 @@
+import { productSelector } from "../../products/model";
 import { typeIdSchema } from "@kaneo/ids/zod";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -22,6 +23,7 @@ import {
 } from "../../support/customer/model";
 
 export const writeBody = z.object({
+  product: productSelector,
   body: z
     .string()
     .min(1)
@@ -43,6 +45,7 @@ export const writeBody = z.object({
 });
 const scope = z
   .object({
+    product: productSelector,
     aud: z.literal("quills.widget.write"),
     workspaceId: z.string().min(1).max(256),
     visitorSub: z.string().min(1).max(256),
@@ -62,6 +65,26 @@ type Input = {
   workspaceId: string;
   body: z.output<typeof writeBody>;
 };
+function verifyClaims(
+  body: Input["body"],
+  workspaceId: string,
+  secret: string,
+) {
+  const parsed = scope.safeParse(verifyIdentityToken(body.signature, secret));
+  if (!parsed.success) throw denied();
+  const claims = parsed.data;
+  if (
+    claims.product !== body.product ||
+    claims.workspaceId !== workspaceId ||
+    claims.teammateId !== body.teammateId ||
+    claims.bodyHash !== hashToken(body.body) ||
+    claims.exp <= claims.iat ||
+    claims.exp - claims.iat > 300
+  )
+    throw denied();
+  return claims;
+}
+
 export async function authorizeWrite({ db, caller, workspaceId, body }: Input) {
   await requireSurface(db, "widget", caller, "messenger");
   const [config] = await db
@@ -70,19 +93,7 @@ export async function authorizeWrite({ db, caller, workspaceId, body }: Input) {
     .limit(1);
   if (!config?.secret || !caller.customerId || !caller.principalId)
     throw denied();
-  const parsed = scope.safeParse(
-    verifyIdentityToken(body.signature, config.secret),
-  );
-  if (!parsed.success) throw denied();
-  const claims = parsed.data;
-  if (
-    claims.workspaceId !== workspaceId ||
-    claims.teammateId !== body.teammateId ||
-    claims.bodyHash !== hashToken(body.body) ||
-    claims.exp <= claims.iat ||
-    claims.exp - claims.iat > 300
-  )
-    throw denied();
+  const claims = verifyClaims(body, workspaceId, config.secret);
   const [recipient] = await db
     .select({ id: user.id })
     .from(user)

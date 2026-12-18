@@ -1,4 +1,9 @@
 import {
+  productSelector,
+  productRoute,
+  productById,
+} from "../../products/model";
+import {
   widgetDispatch,
   customerMessageEvents,
 } from "../../assistant/engine/widget-turn";
@@ -95,6 +100,23 @@ const receiptText = (body: {
   body.attachmentIds.length
     ? `${body.content}\u0000${body.attachmentIds.join(",")}`
     : body.content;
+async function needsFollowUp(
+  db: Parameters<typeof ownConversation>[0],
+  conversation: Awaited<ReturnType<typeof ownConversation>>,
+) {
+  if (conversation.status !== "closed" || conversation.endReason === "spam")
+    return false;
+  const policy = await readReopenPolicy(db);
+  if (policy.mode !== "within_days") return policy.mode === "never_link_new";
+  const closed =
+    conversation.resolvedAt ??
+    conversation.updatedAt ??
+    conversation.lastMessageAt;
+  return (
+    !!closed && Date.now() - closed.getTime() > policy.windowDays * 86400000
+  );
+}
+
 const metadataOf = (body: object) =>
   (body as { metadata?: Record<string, string> }).metadata;
 
@@ -181,6 +203,7 @@ export function conversationRoutes(audience: Customer) {
     description: `Lists the caller's own conversations, most recent activity (\`lastMessageAt\`) first, with each one's unread count. Pages with \`cursor\` and \`limit\`; \`nextCursor\` is null on the last page. A caller without a customer profile yet gets an empty list. ${access}`,
     action: "read",
     query: z.object({
+      product: productSelector,
       cursor: flexibleToTypeIdSchema("conversation").optional().openapi({
         description:
           "ID of the last conversation on the previous page; the page starts after it. Must be one of the caller's conversations (404 otherwise). Accepts the TypeID or its UUID. Omit for the first page.",
@@ -208,10 +231,17 @@ export function conversationRoutes(audience: Customer) {
     },
     handler: async ({ db, caller, query }) => {
       await requireSurface(db, audience, caller, "messenger");
+      const destination = query.product
+        ? await productRoute(db, query.product)
+        : undefined;
       const me = caller.principalId;
       if (!me) return { items: [], nextCursor: null };
       // The cursor must be the caller's own conversation.
-      if (query.cursor) await ownConversation(db, me, query.cursor);
+      if (query.cursor) {
+        const cursor = await ownConversation(db, me, query.cursor);
+        if (destination && cursor.productId !== destination.id)
+          throw notFound("Conversation");
+      }
       const keys = sql`${conversations.lastMessageAt}, ${conversations.id}`;
       const rows = await db
         .select()
@@ -220,6 +250,9 @@ export function conversationRoutes(audience: Customer) {
           and(
             eq(conversations.visitorPrincipalId, me),
             eq(conversations.visibility, "shared"),
+            destination
+              ? eq(conversations.productId, destination.id)
+              : undefined,
             query.cursor
               ? sql`(${keys}) < (select ${keys} from ${conversations} where ${eq(conversations.id, query.cursor)})`
               : undefined,
@@ -474,6 +507,7 @@ export function conversationRoutes(audience: Customer) {
     action: "create",
     rateLimit: { limit: widget ? 500 : 20, windowSeconds: 600 },
     body: z.object({
+      product: productSelector,
       content: messageText,
       idempotencyKey,
       /** The visitor's own uploads (POST /uploads, then /files), at most 10. */
@@ -503,6 +537,9 @@ export function conversationRoutes(audience: Customer) {
     handler: async ({ db, workspaceId, caller, body, request }) => {
       await requireSurface(db, audience, caller, "messenger");
       const me = caller.principalId!;
+      const destination = body.product
+        ? await productRoute(db, body.product)
+        : undefined;
       const [cfgRow] = await db
         .select({
           widgetConfig: settings.widgetConfig,
@@ -515,7 +552,9 @@ export function conversationRoutes(audience: Customer) {
         me,
         "new",
         body.idempotencyKey,
-        receiptText(body),
+        destination
+          ? JSON.stringify([destination.id, receiptText(body)])
+          : receiptText(body),
         {
           conversationId: createId("conversation"),
           messageId: createId("conversation_message"),
@@ -553,6 +592,8 @@ export function conversationRoutes(audience: Customer) {
           .values({
             id: receipt.conversationId,
             visitorPrincipalId: me,
+            productId: destination?.id,
+            assignedTeamId: quarantined ? null : destination?.teamId,
             channel: "messenger",
             source: widget ? "widget" : "portal",
             status: quarantined ? "closed" : "open",
@@ -627,28 +668,7 @@ export function conversationRoutes(audience: Customer) {
         params.conversationId,
         true,
       );
-      let shouldSpawnFollowUp = false;
-      if (
-        conversation.status === "closed" &&
-        conversation.endReason !== "spam"
-      ) {
-        const policy = await readReopenPolicy(db);
-        if (policy.mode === "never_link_new") {
-          shouldSpawnFollowUp = true;
-        } else if (policy.mode === "within_days") {
-          const closedAt =
-            conversation.resolvedAt ??
-            conversation.updatedAt ??
-            conversation.lastMessageAt;
-          if (closedAt) {
-            const ageMs = Date.now() - closedAt.getTime();
-            if (ageMs > policy.windowDays * 24 * 60 * 60 * 1000) {
-              shouldSpawnFollowUp = true;
-            }
-          }
-        }
-      }
-
+      const shouldSpawnFollowUp = await needsFollowUp(db, conversation);
       const targetConversationId = shouldSpawnFollowUp
         ? createId("conversation")
         : conversation.id;
@@ -666,11 +686,16 @@ export function conversationRoutes(audience: Customer) {
       if (receipt.claimed) {
         let target = conversation;
         if (receipt.conversationId !== conversation.id) {
+          const destination = conversation.productId
+            ? await productById(db, conversation.productId)
+            : null;
           const [created] = await db
             .insert(conversations)
             .values({
               id: receipt.conversationId,
               visitorPrincipalId: me,
+              productId: conversation.productId,
+              assignedTeamId: destination?.teamId,
               channel: conversation.channel,
               source: widget ? "widget" : "portal",
               status: "open",
@@ -871,6 +896,7 @@ export function conversationRoutes(audience: Customer) {
     audience,
     method: "get",
     path: `${base}/unread`,
+    query: z.object({ product: productSelector }),
     operationId: name("getQuillsWidgetUnreadCount", "getQuillsMyUnreadCount"),
     summary: `Count the unread team messages of ${who}`,
     description: `Returns the number of team messages after the caller's read watermark, across all of the caller's conversations, for the launcher badge to poll. A caller without a customer profile yet gets 0. ${access}`,
@@ -884,9 +910,14 @@ export function conversationRoutes(audience: Customer) {
     }),
     responseDescription: "The unread count",
     errors: { 404: off.charAt(0).toUpperCase() + off.slice(1) },
-    handler: async ({ db, caller }) => {
+    handler: async ({ db, caller, query }) => {
       await requireSurface(db, audience, caller, "messenger");
-      return { unreadCount: await unreadTotal(db, caller.principalId) };
+      const destination = query.product
+        ? await productRoute(db, query.product)
+        : undefined;
+      return {
+        unreadCount: await unreadTotal(db, caller.principalId, destination?.id),
+      };
     },
   });
 

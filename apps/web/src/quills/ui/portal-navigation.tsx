@@ -6,6 +6,9 @@ import type { PortalNav } from "../core/portal-nav";
 export interface PortalNavigationProps {
   workspaceId: string;
   currentPath: string;
+  product?: string;
+  productBoardId?: string | null;
+  collection?: string | null;
   /** The tabs that the public portal config turns on. */
   nav: PortalNav;
   /** Optional SPA navigation callback provided by the portal shell. */
@@ -15,6 +18,9 @@ export interface PortalNavigationProps {
 export function PortalNavigation({
   workspaceId,
   currentPath,
+  product,
+  productBoardId,
+  collection,
   nav,
   onNavigate,
 }: PortalNavigationProps) {
@@ -37,7 +43,7 @@ export function PortalNavigation({
       {[
         {
           tab: "feedback",
-          path: "",
+          path: productBoardId ? `boards/${productBoardId}` : "",
           label: "core.navFeedback",
           active: ["", "boards", "posts"].includes(section),
         },
@@ -55,7 +61,7 @@ export function PortalNavigation({
         },
         {
           tab: "help",
-          path: "hc",
+          path: collection ? `hc/en/collections/${collection}` : "hc",
           label: "core.navHelp",
           active: section === "hc",
         },
@@ -72,9 +78,13 @@ export function PortalNavigation({
           active: ["support", "tickets", "conversations"].includes(section),
         },
       ]
-        .filter((item) => nav.tabs[item.tab as keyof typeof nav.tabs])
+        .filter(
+          (item) =>
+            (!product || item.tab !== "feedback" || productBoardId) &&
+            nav.tabs[item.tab as keyof typeof nav.tabs],
+        )
         .map((item) => {
-          const href = portalHref(workspaceId, item.path);
+          const href = portalHref(workspaceId, item.path, { product });
           return (
             <a
               key={item.path}

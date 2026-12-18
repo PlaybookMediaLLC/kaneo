@@ -399,6 +399,7 @@ async function unreadByConversation(
   db: Database,
   me: PrincipalId,
   ids?: ConversationId[],
+  productId?: NonNullable<ConversationRow["productId"]>,
 ) {
   const rows = await db
     .select({ id: conversationMessages.conversationId, n: count() })
@@ -411,6 +412,7 @@ async function unreadByConversation(
       and(
         eq(conversations.visitorPrincipalId, me),
         eq(conversations.visibility, "shared"),
+        productId ? eq(conversations.productId, productId) : undefined,
         ids ? inArray(conversations.id, ids) : undefined,
         eq(conversationMessages.senderType, "agent"),
         customerVisible,
@@ -421,10 +423,17 @@ async function unreadByConversation(
   return new Map(rows.map((row) => [row.id!, row.n]));
 }
 
-export async function unreadTotal(db: Database, me: PrincipalId | null) {
+export async function unreadTotal(
+  db: Database,
+  me: PrincipalId | null,
+  productId?: NonNullable<ConversationRow["productId"]>,
+) {
   if (!me) return 0;
   let total = 0;
-  for (const n of (await unreadByConversation(db, me)).values()) total += n;
+  for (const n of (
+    await unreadByConversation(db, me, undefined, productId)
+  ).values())
+    total += n;
   return total;
 }
 

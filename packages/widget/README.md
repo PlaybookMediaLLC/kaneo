@@ -12,6 +12,17 @@ npm install @quills/widget
 # or:  bun add @quills/widget
 ```
 
+## One workspace with several support products
+
+Create each product under Settings → Branding → Support products. Pass its permanent slug with the workspace ID or slug. The product chooses the displayed name, accent, feedback boards and customer history. New requests go to its configured team. An explicit `allowedBoards` further narrows the selection. An unavailable product does not fall back to the workspace.
+
+```js
+import { Quills } from "@quills/widget"
+Quills.init({ instanceUrl: "https://app.usealbus.app", workspace: "solomon-ai", product: "shots" })
+```
+
+The slug is public routing information. Keep the workspace signing secret on the server. Use a trusted organization-wide subject and verified email. An existing email may link to an identity across products. Use separate workspaces for independent identity or confidentiality boundaries. For proactive messages, include the same `product` slug in the signed `quills.widget.write` claims. The SDK sends the configured slug alongside the signature.
+
 ## Vanilla JS
 
 ```js
