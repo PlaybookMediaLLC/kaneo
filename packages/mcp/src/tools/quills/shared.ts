@@ -42,6 +42,16 @@ export const uniqueIdArray = (what: string, max: number) =>
       `Each ${what} ID can appear only once`,
     );
 
+/** Distinct array of safe IDs (may be empty) with a bounded maximum. */
+export const clearableIdArray = (what: string, max: number) =>
+  z
+    .array(id(what))
+    .max(max)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      `Each ${what} ID can appear only once`,
+    );
+
 /** Where you heard a customer's request; the post history and the audit log record it. */
 export const source = z
   .enum(["call", "meeting", "email", "chat", "other"])
@@ -53,7 +63,9 @@ export const page = {
   offset: z.number().int().min(0).max(100_000).optional(),
 };
 
-export const query = (values: Record<string, string | number | undefined>) => {
+export const query = (
+  values: Record<string, string | number | boolean | undefined>,
+) => {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
     if (value !== undefined) qs.set(key, String(value));
@@ -66,3 +78,10 @@ export const quillsPath = (ws: string, path: string) =>
 
 export const postPath = (ws: string, postId: string, rest = "") =>
   quillsPath(ws, `/posts/${encodeURIComponent(postId)}${rest}`);
+
+export const conversationPath = (
+  ws: string,
+  conversationId: string,
+  rest = "",
+) =>
+  quillsPath(ws, `/conversations/${encodeURIComponent(conversationId)}${rest}`);

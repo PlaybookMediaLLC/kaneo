@@ -83,7 +83,20 @@ describe("registerTools", () => {
       "quills_get_changelog",
       "quills_list_changelog_categories",
       "quills_list_releases",
+      "quills_list_conversations",
+      "quills_get_conversation",
+      "quills_list_conversation_messages",
+      "quills_list_help_categories",
+      "quills_list_help_articles",
+      "quills_get_help_article",
+      "quills_get_context",
+      "quills_list_teammates",
+      "quills_list_users",
+      "quills_get_user",
+      "quills_find_users_by_email",
       "quills_find_user_by_external_id",
+      "quills_list_companies",
+      "quills_get_company",
     ];
     expect(readOnlyTools.every((name) => tools.has(name))).toBe(true);
     expect(

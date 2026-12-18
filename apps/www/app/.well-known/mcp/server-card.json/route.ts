@@ -14,7 +14,7 @@ export function GET() {
     name: brand.mcpRegistryName,
     title: `${NAME} MCP Server`,
     version: "1.0.0",
-    description: `Connect AI coding agents and assistants to ${NAME} feedback boards, customer context, support signals, roadmaps, changelogs, and verified releases.`,
+    description: `Connect AI coding agents and assistants to ${NAME} support inbox, help center, feedback boards, customer context, support signals, roadmaps, changelogs, and verified releases.`,
     websiteUrl: `${SITE}/api-platform`,
     remotes: [{ type: "streamable-http", url: mcpUrl }],
     serverUrl: mcpUrl,
@@ -28,13 +28,77 @@ export function GET() {
     authentication: {
       type: "oauth2",
       scopes: [
+        "Read and reply to customer support conversations",
+        "Search, draft, and publish help center articles",
         "Read feedback boards, posts, statuses, and tags",
-        "Inspect customer context and feedback signals",
-        "Create and update posts, proxy votes, and comments",
+        "Inspect customer context, companies, and feedback signals",
+        "Create, merge, and update posts, proxy votes, and comments",
         "Draft and publish changelogs and verify releases",
       ],
     },
     tools: [
+      {
+        name: "quills_list_conversations",
+        description:
+          "List support conversations and threads waiting on the team.",
+      },
+      {
+        name: "quills_get_conversation",
+        description:
+          "Get one support conversation with tags, attributes, and summary.",
+      },
+      {
+        name: "quills_list_conversation_messages",
+        description:
+          "Read a support conversation's messages and internal notes.",
+      },
+      {
+        name: "quills_reply_conversation",
+        description:
+          "Send a public reply to the customer in a support conversation.",
+      },
+      {
+        name: "quills_add_conversation_note",
+        description:
+          "Add an internal team-only note to a support conversation.",
+      },
+      {
+        name: "quills_assign_conversation",
+        description: "Assign or unassign a support conversation.",
+      },
+      {
+        name: "quills_set_conversation_status",
+        description: "Open, snooze, or close a support conversation.",
+      },
+      {
+        name: "quills_end_conversation",
+        description: "Close a support conversation with a resolution reason.",
+      },
+      {
+        name: "quills_set_conversation_priority",
+        description: "Set the triage priority of a support conversation.",
+      },
+      {
+        name: "quills_list_help_categories",
+        description: "List help center categories and article counts.",
+      },
+      {
+        name: "quills_list_help_articles",
+        description: "Search and list help center articles.",
+      },
+      {
+        name: "quills_get_help_article",
+        description: "Read a help center article's full Markdown body.",
+      },
+      {
+        name: "quills_create_help_article",
+        description: "Draft a new help center article in Markdown.",
+      },
+      {
+        name: "quills_update_help_article",
+        description:
+          "Update, move, publish, or unpublish a help center article.",
+      },
       {
         name: "quills_list_boards",
         description: "List feedback boards in the workspace.",
@@ -91,8 +155,41 @@ export function GET() {
         description: "Assign or remove tags on a feedback post.",
       },
       {
+        name: "quills_merge_post",
+        description: "Merge a duplicate feedback post into a canonical post.",
+      },
+      {
+        name: "quills_get_context",
+        description: "Read the workspace context and caller principal ID.",
+      },
+      {
+        name: "quills_list_teammates",
+        description:
+          "List current workspace teammates and their principal IDs.",
+      },
+      {
+        name: "quills_list_users",
+        description: "List or search customers and leads.",
+      },
+      {
+        name: "quills_get_user",
+        description: "Get one customer or lead with segments and tags.",
+      },
+      {
+        name: "quills_find_users_by_email",
+        description: "Find a customer or matching leads by email address.",
+      },
+      {
         name: "quills_find_user_by_external_id",
         description: "Look up a customer contact by external user ID.",
+      },
+      {
+        name: "quills_list_companies",
+        description: "List or search customer companies.",
+      },
+      {
+        name: "quills_get_company",
+        description: "Get one customer company with plan and attributes.",
       },
       {
         name: "quills_draft_changelog",
