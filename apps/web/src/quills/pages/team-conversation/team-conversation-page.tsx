@@ -14,30 +14,12 @@ import { ConversationListRows } from "./parts/conversation-list-rows";
 import { ConversationProperties } from "./parts/conversation-properties";
 import { MessageList } from "./parts/message-list";
 import { SaveCurrentView } from "./parts/save-current-view";
+import { composerDefaultCc, composerDefaultTo } from "./composer-defaults";
 
 export interface TeamConversationPageProps {
   workspaceId: string;
   params: Record<string, string>;
   search: Record<string, unknown>;
-}
-
-const composerDefaultTo = (email?: string | null) =>
-  email ? [email] : undefined;
-
-function composerDefaultCc(
-  messages: ReadonlyArray<{ emailCc?: readonly string[] | null }> | undefined,
-  visitorEmail?: string | null,
-): string[] | undefined {
-  if (!messages?.length) return undefined;
-  const skip = visitorEmail?.toLowerCase();
-  const seen = new Set<string>();
-  for (const msg of messages) {
-    for (const addr of msg.emailCc ?? []) {
-      const normalized = addr.trim().toLowerCase();
-      if (normalized && normalized !== skip) seen.add(normalized);
-    }
-  }
-  return seen.size > 0 ? [...seen] : undefined;
 }
 
 /** One conversation (design section 2): the list it came from, the thread with its composer, and the right panel. */

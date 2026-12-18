@@ -46,6 +46,7 @@ const prepare = (exported = finished) => {
   api.reply(listImportRunsFixture.ok({ items: [failed] }));
   api.reply(listExportRunsFixture.ok({ items: [exported] }));
   api.reply(settings);
+  api.reply({ schedule: null });
   return api;
 };
 

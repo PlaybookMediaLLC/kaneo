@@ -42,6 +42,8 @@ const ready = () => {
   api.reply(getPortalSettingsFixture.ok({ supportEnabled: true }));
   api.reply(getAwayReplyFixture.ok());
   api.reply({ enabled: false, delaySeconds: 10 });
+  api.reply({ mode: "within_days", windowDays: 14, autoCloseAfterDays: 30 });
+  api.reply({ digestFrequency: "off", matrix: [] });
 };
 
 describe("SettingsConversationsGeneralPage", () => {

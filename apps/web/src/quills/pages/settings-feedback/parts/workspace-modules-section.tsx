@@ -17,58 +17,59 @@ type ModuleKey =
 
 const MODULES: ReadonlyArray<{
   key: ModuleKey;
-  title: string;
-  description: string;
+  titleKey: string;
+  descKey: string;
 }> = [
   {
     key: "roadmap",
-    title: "Roadmap",
-    description: "Public and internal roadmap views.",
+    titleKey: "settings-product.modules.roadmapTitle",
+    descKey: "settings-product.modules.roadmapDesc",
   },
   {
     key: "changelog",
-    title: "Changelog",
-    description: "Release notes and customer update announcements.",
+    titleKey: "settings-product.modules.changelogTitle",
+    descKey: "settings-product.modules.changelogDesc",
   },
   {
     key: "helpCenter",
-    title: "Help center",
-    description: "Public knowledge base and article search.",
+    titleKey: "settings-product.modules.helpCenterTitle",
+    descKey: "settings-product.modules.helpCenterDesc",
   },
   {
     key: "supportInbox",
-    title: "Support inbox",
-    description: "Shared mailbox, messenger, and team conversations.",
+    titleKey: "settings-product.modules.supportInboxTitle",
+    descKey: "settings-product.modules.supportInboxDesc",
   },
   {
     key: "supportTickets",
-    title: "Support tickets",
-    description: "Structured ticket tracking and SLA workflows.",
+    titleKey: "settings-product.modules.supportTicketsTitle",
+    descKey: "settings-product.modules.supportTicketsDesc",
   },
   {
     key: "statusPage",
-    title: "Status page",
-    description: "Public uptime status and incident updates.",
+    titleKey: "settings-product.modules.statusPageTitle",
+    descKey: "settings-product.modules.statusPageDesc",
   },
   {
     key: "surveys",
-    title: "Surveys",
-    description: "In-app NPS, CSAT, and pulse surveys.",
+    titleKey: "settings-product.modules.surveysTitle",
+    descKey: "settings-product.modules.surveysDesc",
   },
   {
     key: "ai",
-    title: "AI assistant & copilot",
-    description:
-      "Turn off to disable all AI replies, copilot runs, and widget AI surfaces workspace-wide.",
+    titleKey: "settings-product.modules.aiTitle",
+    descKey: "settings-product.modules.aiDesc",
   },
 ];
+
+export interface WorkspaceModulesSectionProps {
+  workspaceId: string;
+}
 
 /** Per-module progressive enablement and AI kill switch (#307). */
 export function WorkspaceModulesSection({
   workspaceId,
-}: {
-  workspaceId: string;
-}) {
+}: WorkspaceModulesSectionProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const qc = useQueryClient();
@@ -77,13 +78,17 @@ export function WorkspaceModulesSection({
   const labs = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await client["quills"][":workspaceId"]["settings"][
-        "labs"
-      ].$get({
-        param: { workspaceId },
-      });
-      if (!res.ok) throw new Error("Failed to load workspace modules");
-      return res.json();
+      try {
+        const res = await client["quills"][":workspaceId"]["settings"][
+          "labs"
+        ].$get({
+          param: { workspaceId },
+        });
+        if (!res.ok) return null;
+        return res.json();
+      } catch {
+        return null;
+      }
     },
     enabled: team.permissions.manageSettings,
   });
@@ -91,22 +96,14 @@ export function WorkspaceModulesSection({
   if (!team.permissions.manageSettings || !labs.data) return null;
 
   return (
-    <SettingsSection
-      title={t("settings-product.modules.title", {
-        defaultValue: "Workspace modules",
-      })}
-    >
+    <SettingsSection title={t("settings-product.modules.title")}>
       <SettingsCard>
         {MODULES.map((mod) => (
           <SettingSwitchRow
             key={mod.key}
-            title={t(`settings-product.modules.${mod.key}.title`, {
-              defaultValue: mod.title,
-            })}
-            description={t(`settings-product.modules.${mod.key}.description`, {
-              defaultValue: mod.description,
-            })}
-            checked={Boolean(labs.data[mod.key])}
+            title={t(mod.titleKey)}
+            description={t(mod.descKey)}
+            checked={Boolean(labs.data?.[mod.key])}
             onCheckedChange={async (checked) => {
               const res = await client["quills"][":workspaceId"]["settings"][
                 "labs"
@@ -115,11 +112,7 @@ export function WorkspaceModulesSection({
                 json: { [mod.key]: checked },
               });
               if (!res.ok) {
-                toast.error(
-                  t("settings-product.modules.saveFailed", {
-                    defaultValue: "Could not update module setting.",
-                  }),
-                );
+                toast.error(t("settings-product.modules.saveFailed"));
                 return;
               }
               await qc.invalidateQueries({ queryKey });

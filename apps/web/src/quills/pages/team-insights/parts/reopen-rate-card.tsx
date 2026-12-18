@@ -4,14 +4,16 @@ import { useTranslation } from "react-i18next";
 import { client } from "../../../api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../ui/upstream";
 
+export interface ReopenRateCardProps {
+  workspaceId: string;
+  days?: number;
+}
+
 /** Conversation & ticket reopen rate card (#311). */
 export function ReopenRateCard({
   workspaceId,
   days = 30,
-}: {
-  workspaceId: string;
-  days?: number;
-}) {
+}: ReopenRateCardProps) {
   const { t } = useTranslation("quills");
   const report = useQuery({
     queryKey: [
@@ -23,18 +25,22 @@ export function ReopenRateCard({
       days,
     ] as const,
     queryFn: async () => {
-      const res = await client["quills"][":workspaceId"]["reporting"][
-        "support"
-      ]["reopens"].$get({
-        param: { workspaceId },
-        query: { days: String(days) },
-      });
-      if (!res.ok) return null;
-      return res.json();
+      try {
+        const res = await client["quills"][":workspaceId"]["reporting"][
+          "support"
+        ]["reopens"].$get({
+          param: { workspaceId },
+          query: { days: String(days) },
+        });
+        if (!res.ok) return null;
+        return res.json();
+      } catch {
+        return null;
+      }
     },
   });
 
-  if (!report.data) return null;
+  if (!report.data?.conversations || !report.data?.tickets) return null;
 
   return (
     <Card>
@@ -44,31 +50,40 @@ export function ReopenRateCard({
             className="size-4 text-muted-foreground"
             aria-hidden="true"
           />
-          {t("insights.reopens.title", {
-            defaultValue: "Reopen rate ({{days}}d)",
-            days: report.data.days,
-          })}
+          {t("insights.reopens.title", { days: report.data.days })}
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
-          <p className="text-xs text-muted-foreground">Conversations</p>
+          <p className="text-xs text-muted-foreground">
+            {t("insights.reopens.conversations")}
+          </p>
           <p className="text-lg font-semibold">
-            {report.data.conversations.reopenRatePercent}%
+            {t("insights.reopens.percent", {
+              rate: report.data.conversations.reopenRatePercent,
+            })}
           </p>
           <p className="text-xs text-muted-foreground">
-            {report.data.conversations.reopenedCount} reopened /{" "}
-            {report.data.conversations.resolvedCount} resolved
+            {t("insights.reopens.summary", {
+              reopened: report.data.conversations.reopenedCount,
+              resolved: report.data.conversations.resolvedCount,
+            })}
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Tickets</p>
+          <p className="text-xs text-muted-foreground">
+            {t("insights.reopens.tickets")}
+          </p>
           <p className="text-lg font-semibold">
-            {report.data.tickets.reopenRatePercent}%
+            {t("insights.reopens.percent", {
+              rate: report.data.tickets.reopenRatePercent,
+            })}
           </p>
           <p className="text-xs text-muted-foreground">
-            {report.data.tickets.reopenedCount} reopened /{" "}
-            {report.data.tickets.resolvedCount} resolved
+            {t("insights.reopens.summary", {
+              reopened: report.data.tickets.reopenedCount,
+              resolved: report.data.tickets.resolvedCount,
+            })}
           </p>
         </div>
       </CardContent>

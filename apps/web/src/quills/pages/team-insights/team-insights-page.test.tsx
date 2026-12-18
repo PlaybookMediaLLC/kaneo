@@ -48,6 +48,7 @@ describe("TeamInsightsPage", () => {
           modules: { ...listSettingsFixture.ok().modules, supportInbox: true },
         }),
       );
+      api.reply({});
       api.reply(getCsatReportFixture.ok());
       api.reply(listCsatResponsesFixture.ok());
       const view = renderPage(TeamInsightsPage, meta, {

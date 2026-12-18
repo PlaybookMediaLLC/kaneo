@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { EMAIL_TEMPLATE_KEYS } from "../use-email-template-editor";
 import {
   Button,
@@ -8,7 +9,7 @@ import {
   SelectValue,
 } from "../../../ui/upstream";
 
-interface EmailTemplateToolbarProps {
+export interface EmailTemplateToolbarProps {
   brands: Array<{ id: string; name: string }>;
   selectedBrandId: string;
   setSelectedBrandId: (id: string) => void;
@@ -31,6 +32,7 @@ export function EmailTemplateToolbar({
   onLoad,
   onSave,
 }: EmailTemplateToolbarProps) {
+  const { t } = useTranslation("quills");
   const locked = Boolean(disabled || busy);
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -42,8 +44,17 @@ export function EmailTemplateToolbar({
           }}
           disabled={locked}
         >
-          <SelectTrigger className="w-44" aria-label="Email template brand">
-            <SelectValue placeholder="Select brand" />
+          <SelectTrigger
+            className="w-44"
+            aria-label={t(
+              "settings-workspace.branding.emailTemplates.brandLabel",
+            )}
+          >
+            <SelectValue
+              placeholder={t(
+                "settings-workspace.branding.emailTemplates.brandPlaceholder",
+              )}
+            />
           </SelectTrigger>
           <SelectContent>
             {brands.map((b) => (
@@ -61,7 +72,10 @@ export function EmailTemplateToolbar({
         }}
         disabled={locked}
       >
-        <SelectTrigger className="w-48" aria-label="Email template type">
+        <SelectTrigger
+          className="w-48"
+          aria-label={t("settings-workspace.branding.emailTemplates.typeLabel")}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -81,10 +95,10 @@ export function EmailTemplateToolbar({
             disabled={locked}
             onClick={onLoad}
           >
-            Load saved
+            {t("settings-workspace.branding.emailTemplates.loadSaved")}
           </Button>
           <Button type="button" size="sm" disabled={locked} onClick={onSave}>
-            Save template
+            {t("settings-workspace.branding.emailTemplates.saveTemplate")}
           </Button>
         </>
       ) : null}

@@ -312,6 +312,7 @@ describe.skipIf(!url)("Quills multi-brand widget & portal scoping", () => {
       count: 0,
       announce: null,
       autoOpen: false,
+      announcementStyle: "card",
     });
 
     // 6. Per-brand independent read & announced watermarks:

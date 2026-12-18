@@ -53,43 +53,42 @@ function messageAuthor(
   };
 }
 
-function MessagePlainBody({
-  workspaceId,
-  content,
-  isSystem,
-}: {
-  workspaceId: string;
-  content: string;
-  isSystem: boolean;
-}) {
-  const { t } = useTranslation("quills");
-  const prevMatch = isSystem
-    ? /^Follow-up to closed conversation (conversation_[a-z0-9]+)\.?$/i.exec(
-        content.trim(),
-      )
-    : null;
-  if (prevMatch?.[1]) {
-    return (
-      <p className="whitespace-pre-wrap">
-        {t("team-conversations.followUpFrom", {
-          defaultValue: "Follow-up to closed conversation ",
-        })}
-        <Link
-          to={teamHref(workspaceId, `/conversations/${prevMatch[1]}`)}
-          className="underline underline-offset-4"
-        >
-          {prevMatch[1]}
-        </Link>
-      </p>
-    );
-  }
-  return <p className="whitespace-pre-wrap">{content}</p>;
+type MessageRecord = ConversationMessageProps["message"];
+
+function followUpConversationId(message: MessageRecord) {
+  if (message.senderType !== "system" || !message.content) return null;
+  return (
+    /^Follow-up to closed conversation (conversation_[a-z0-9]+)\.?$/i.exec(
+      message.content.trim(),
+    )?.[1] ?? null
+  );
+}
+
+function hasAssistantCitations(message: MessageRecord) {
+  return Boolean(message.fromAssistant && message.citations?.length);
+}
+
+function canRedactMessage(message: MessageRecord, canUpdate: boolean) {
+  return canUpdate && message.senderType !== "system";
+}
+
+function redactorName(message: MessageRecord, fallback: string) {
+  return message.redactedByName ?? fallback;
+}
+
+function attachmentKey(
+  messageId: string,
+  fileId: string | null | undefined,
+  index: number,
+) {
+  return fileId ?? `${messageId}:${index}`;
 }
 
 export function ConversationMessage(props: ConversationMessageProps) {
   const { message, onRedact } = props;
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
+  const followUpId = followUpConversationId(message);
   return (
     <MessageBubble
       kind={messageKind(message)}
@@ -119,14 +118,20 @@ export function ConversationMessage(props: ConversationMessageProps) {
           quotedText={message.quotedText}
           quotedHtml={message.quotedHtml}
         />
+      ) : followUpId ? (
+        <p className="whitespace-pre-wrap">
+          {t("team-conversations.followUpFrom")}
+          <Link
+            to={teamHref(props.workspaceId, `/conversations/${followUpId}`)}
+            className="underline underline-offset-4"
+          >
+            {followUpId}
+          </Link>
+        </p>
       ) : message.content ? (
-        <MessagePlainBody
-          workspaceId={props.workspaceId}
-          content={message.content}
-          isSystem={message.senderType === "system"}
-        />
+        <p className="whitespace-pre-wrap">{message.content}</p>
       ) : null}
-      {message.fromAssistant && message.citations?.length ? (
+      {hasAssistantCitations(message) ? (
         <Collapsible className="mt-1 text-xs">
           <CollapsibleTrigger className="inline-flex items-center gap-1 data-panel-open:[&_svg]:rotate-90">
             <ChevronRight
@@ -136,7 +141,7 @@ export function ConversationMessage(props: ConversationMessageProps) {
             {t("team-conversations.agent.sources")}
           </CollapsibleTrigger>
           <CollapsiblePanel>
-            <AssistantSources sources={message.citations} />
+            <AssistantSources sources={message.citations ?? []} />
           </CollapsiblePanel>
         </Collapsible>
       ) : null}
@@ -154,7 +159,7 @@ export function ConversationMessage(props: ConversationMessageProps) {
         ))}
       {message.attachments.map((file, index) => (
         <AttachmentLink
-          key={file.fileId ?? `${message.id}:${index}`}
+          key={attachmentKey(message.id, file.fileId, index)}
           workspaceId={props.workspaceId}
           fileId={file.fileId}
           name={file.name}
@@ -164,11 +169,11 @@ export function ConversationMessage(props: ConversationMessageProps) {
         <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
           <ShieldAlert className="size-3.5" aria-hidden="true" />
           {t("team-conversations.redactedBadge", {
-            name: message.redactedByName ?? t("team-conversations.teammate"),
+            name: redactorName(message, t("team-conversations.teammate")),
             date: new Date(message.redactedAt).toLocaleDateString(),
           })}
         </p>
-      ) : team.permissions.update && message.senderType !== "system" ? (
+      ) : canRedactMessage(message, team.permissions.update) ? (
         <div className="mt-1 flex justify-end">
           <Button
             type="button"

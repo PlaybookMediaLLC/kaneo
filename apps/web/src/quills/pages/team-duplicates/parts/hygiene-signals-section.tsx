@@ -12,24 +12,31 @@ import {
   CardTitle,
 } from "../../../ui/upstream";
 
+export interface HygieneSignalsSectionProps {
+  workspaceId: string;
+}
+
 /** Surfaces fair-demand scores and vote-burst anomaly flags for staff triage (#304). */
 export function HygieneSignalsSection({
   workspaceId,
-}: {
-  workspaceId: string;
-}) {
+}: HygieneSignalsSectionProps) {
   const { t } = useTranslation("quills");
   const hygiene = useQuery({
     queryKey: ["quills", workspaceId, "posts", "hygiene"] as const,
+    staleTime: 60_000,
     queryFn: async () => {
-      const res = await client["quills"][":workspaceId"]["posts"][
-        "hygiene"
-      ].$get({
-        param: { workspaceId },
-        query: { limit: "10", staleDays: undefined },
-      });
-      if (!res.ok) return null;
-      return res.json();
+      try {
+        const res = await client["quills"][":workspaceId"]["posts"][
+          "hygiene"
+        ].$get({
+          param: { workspaceId },
+          query: { limit: "10", staleDays: undefined },
+        });
+        if (!res.ok) return null;
+        return res.json();
+      } catch {
+        return null;
+      }
     },
   });
 
@@ -44,12 +51,10 @@ export function HygieneSignalsSection({
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-1.5 text-sm font-medium">
               <AlertTriangle
-                className="size-4 text-amber-500"
+                className="size-4 text-warning"
                 aria-hidden="true"
               />
-              {t("duplicates.hygiene.burstTitle", {
-                defaultValue: "Vote-burst anomalies",
-              })}
+              {t("duplicates.hygiene.burstTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
@@ -69,7 +74,6 @@ export function HygieneSignalsSection({
                 </Link>
                 <Badge variant="outline">
                   {t("duplicates.hygiene.burstBadge", {
-                    defaultValue: "{{count}} burst votes",
                     count: item.voteBurstCount ?? item.voteCount,
                   })}
                 </Badge>
@@ -86,9 +90,7 @@ export function HygieneSignalsSection({
                 className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
-              {t("duplicates.hygiene.fairRankingTitle", {
-                defaultValue: "Fair demand ranking",
-              })}
+              {t("duplicates.hygiene.fairRankingTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
@@ -108,7 +110,6 @@ export function HygieneSignalsSection({
                 </Link>
                 <span className="shrink-0 text-muted-foreground">
                   {t("duplicates.hygiene.fairScore", {
-                    defaultValue: "Score {{score}} · {{companies}} co.",
                     score: item.fairScore,
                     companies: item.distinctCompanies,
                   })}

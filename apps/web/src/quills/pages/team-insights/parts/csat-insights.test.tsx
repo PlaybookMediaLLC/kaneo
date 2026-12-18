@@ -14,6 +14,7 @@ it.each([
   async (label, group, name, id, key) => {
     const api = mockApi();
     const metric = { ratings: 8, average: 4.5, positiveRate: 0.75 };
+    api.reply({});
     api.reply(
       getCsatReportFixture.ok({
         summary: {

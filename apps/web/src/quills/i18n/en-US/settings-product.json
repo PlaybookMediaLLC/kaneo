@@ -253,5 +253,25 @@
 		"renameText": "Posts keep the tag with its new name.",
 		"taken": "A tag with this name exists.",
 		"title": "Tags"
+	},
+	"modules": {
+		"title": "Workspace modules",
+		"saveFailed": "Could not update module setting.",
+		"roadmapTitle": "Roadmap",
+		"roadmapDesc": "Public and internal roadmap views.",
+		"changelogTitle": "Changelog",
+		"changelogDesc": "Release notes and customer update announcements.",
+		"helpCenterTitle": "Help center",
+		"helpCenterDesc": "Public knowledge base and article search.",
+		"supportInboxTitle": "Support inbox",
+		"supportInboxDesc": "Shared mailbox, messenger, and team conversations.",
+		"supportTicketsTitle": "Support tickets",
+		"supportTicketsDesc": "Structured ticket tracking and SLA workflows.",
+		"statusPageTitle": "Status page",
+		"statusPageDesc": "Public uptime status and incident updates.",
+		"surveysTitle": "Surveys",
+		"surveysDesc": "In-app NPS, CSAT, and pulse surveys.",
+		"aiTitle": "AI assistant & copilot",
+		"aiDesc": "Turn off to disable all AI replies, copilot runs, and widget AI surfaces workspace-wide."
 	}
 }

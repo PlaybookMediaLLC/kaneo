@@ -33,9 +33,8 @@ async function putExportSchedule(
   workspaceId: string,
   input: BackupScheduleInput,
 ) {
-  const res = await client["quills"][":workspaceId"]["transfer"][
-    "export-schedule"
-  ].$put({
+  const transfer = client.quills[":workspaceId"].transfer;
+  const res = await transfer["export-schedule"].$put({
     param: { workspaceId },
     json: {
       enabled: true,
@@ -52,9 +51,9 @@ async function putExportSchedule(
 }
 
 async function fetchAndDownloadZip(workspaceId: string) {
-  const res = await client["quills"][":workspaceId"]["transfer"][
-    "full-export"
-  ].$post({ param: { workspaceId }, json: { format: "zip" } });
+  const res = await client.quills[":workspaceId"].transfer["full-export"].$post(
+    { param: { workspaceId }, json: { format: "zip" } },
+  );
   if (!res.ok)
     return void toast.error("Could not generate workspace ZIP export.");
   const data = await res.json();
@@ -62,11 +61,25 @@ async function fetchAndDownloadZip(workspaceId: string) {
   toast.success(`Downloaded ${data.fileName}`);
 }
 
-async function removeExportSchedule(workspaceId: string) {
-  const res = await client["quills"][":workspaceId"]["transfer"][
-    "export-schedule"
-  ].$delete({ param: { workspaceId } });
-  return res.ok;
+function useExportScheduleQuery(
+  workspaceId: string,
+  schedKey: readonly unknown[],
+  disabled: boolean,
+) {
+  return useQuery({
+    queryKey: schedKey,
+    queryFn: async () => {
+      try {
+        const res = await client.quills[":workspaceId"].transfer[
+          "export-schedule"
+        ].$get({ param: { workspaceId } });
+        return res.ok ? res.json() : null;
+      } catch {
+        return null;
+      }
+    },
+    enabled: !disabled,
+  });
 }
 
 function usePortableExportActions(workspaceId: string, disabled: boolean) {
@@ -79,16 +92,7 @@ function usePortableExportActions(workspaceId: string, disabled: boolean) {
     "transfer",
     "export-schedule",
   ] as const;
-  const schedule = useQuery({
-    queryKey: schedKey,
-    queryFn: async () => {
-      const res = await client["quills"][":workspaceId"]["transfer"][
-        "export-schedule"
-      ].$get({ param: { workspaceId } });
-      return res.ok ? res.json() : null;
-    },
-    enabled: !disabled,
-  });
+  const schedule = useExportScheduleQuery(workspaceId, schedKey, disabled);
   const downloadZip = async () => {
     setExporting(true);
     try {
@@ -98,21 +102,28 @@ function usePortableExportActions(workspaceId: string, disabled: boolean) {
     }
   };
   const saveSchedule = async (input: BackupScheduleInput) => {
-    if (!input.endpoint.trim() || !input.bucket.trim()) return false;
+    if (!input.endpoint.trim() || !input.bucket.trim()) {
+      return { kind: "invalid" as const };
+    }
     setSaving(true);
     try {
       const ok = await putExportSchedule(workspaceId, input);
-      if (!ok)
-        return (void toast.error("Could not save scheduled backup."), false);
+      if (!ok) {
+        toast.error("Could not save scheduled backup.");
+        return { kind: "failed" as const };
+      }
       toast.success("Scheduled S3/R2 backup saved.");
       await qc.invalidateQueries({ queryKey: schedKey });
-      return true;
+      return undefined;
     } finally {
       setSaving(false);
     }
   };
   const deleteSchedule = async () => {
-    if (await removeExportSchedule(workspaceId)) {
+    const res = await client.quills[":workspaceId"].transfer[
+      "export-schedule"
+    ].$delete({ param: { workspaceId } });
+    if (res.ok) {
       toast.success("Backup schedule removed.");
       await qc.invalidateQueries({ queryKey: schedKey });
     }
@@ -127,36 +138,28 @@ function usePortableExportActions(workspaceId: string, disabled: boolean) {
   };
 }
 
+export interface PortableZipExportSectionProps {
+  workspaceId: string;
+  disabled: boolean;
+}
+
 /** Portable workspace .zip download and scheduled S3/R2 backup config (#327). */
 export function PortableZipExportSection({
   workspaceId,
   disabled,
-}: {
-  workspaceId: string;
-  disabled: boolean;
-}) {
+}: PortableZipExportSectionProps) {
   const { t } = useTranslation("quills");
   const state = usePortableExportActions(workspaceId, disabled);
 
   return (
     <SettingsSection
-      title={t("settings-data.portable.title", {
-        defaultValue: "Full portable workspace backup (.zip)",
-      })}
-      description={t("settings-data.portable.description", {
-        defaultValue:
-          "Download an open-format ZIP archive (NDJSON + Markdown KB + manifest) or schedule recurring S3/R2 exports.",
-      })}
+      title={t("settings-connections.data.portable.title")}
+      description={t("settings-connections.data.portable.description")}
     >
       <SettingsCard>
         <SettingsRow
-          title={t("settings-data.portable.downloadTitle", {
-            defaultValue: "Download full workspace .zip",
-          })}
-          description={t("settings-data.portable.downloadDesc", {
-            defaultValue:
-              "Includes all portable tables, Markdown KB articles, and attachment bytes (secrets omitted).",
-          })}
+          title={t("settings-connections.data.portable.downloadTitle")}
+          description={t("settings-connections.data.portable.downloadDesc")}
         >
           <Button
             type="button"
@@ -166,17 +169,17 @@ export function PortableZipExportSection({
             onClick={() => void state.downloadZip()}
           >
             <Archive className="size-3.5" aria-hidden="true" />
-            {state.exporting ? "Exporting…" : "Download .zip"}
+            {state.exporting
+              ? t("settings-connections.data.portable.exporting")
+              : t("settings-connections.data.portable.downloadAction")}
           </Button>
         </SettingsRow>
         <SettingsRow
-          title={t("settings-data.portable.scheduleTitle", {
-            defaultValue: "Scheduled S3 / R2 backup",
-          })}
+          title={t("settings-connections.data.portable.scheduleTitle")}
           description={
             state.activeSchedule
               ? `Active (${state.activeSchedule.cadence}) -> ${state.activeSchedule.bucket}/${state.activeSchedule.prefix}`
-              : "Configure an S3-compatible destination for automated backups."
+              : t("settings-connections.data.portable.scheduleDesc")
           }
         >
           <BackupScheduleForm

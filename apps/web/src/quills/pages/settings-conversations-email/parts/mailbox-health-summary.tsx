@@ -1,7 +1,11 @@
 import { useTranslation } from "react-i18next";
 import type { MailboxItem } from "./mailbox-row";
 
-export function MailboxHealthSummary({ mailbox }: { mailbox: MailboxItem }) {
+export interface MailboxHealthSummaryProps {
+  mailbox: MailboxItem;
+}
+
+export function MailboxHealthSummary({ mailbox }: MailboxHealthSummaryProps) {
   const { t } = useTranslation("quills");
   const never = t("settings-conversations.email.mailboxes.never");
   return (
@@ -30,7 +34,10 @@ export function MailboxHealthSummary({ mailbox }: { mailbox: MailboxItem }) {
         <div className="flex justify-between gap-2 text-destructive">
           <span>{t("settings-conversations.email.mailboxes.lastError")}</span>
           <span>
-            {mailbox.lastErrorCode} ({mailbox.consecutiveFailures})
+            {t("settings-conversations.email.mailboxes.errorCount", {
+              code: mailbox.lastErrorCode,
+              count: mailbox.consecutiveFailures,
+            })}
           </span>
         </div>
       ) : null}

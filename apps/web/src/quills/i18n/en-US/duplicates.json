@@ -30,5 +30,11 @@
 	"voteInstead": "Vote for this instead",
 	"voteInsteadFor": "Vote for this instead: {{title}}",
 	"votes_one": "{{count}} vote",
-	"votes_other": "{{count}} votes"
+	"votes_other": "{{count}} votes",
+	"hygiene": {
+		"burstTitle": "Vote-burst anomalies",
+		"burstBadge": "{{count}} burst votes",
+		"fairRankingTitle": "Fair demand ranking",
+		"fairScore": "Score {{score}} · {{companies}} co."
+	}
 }

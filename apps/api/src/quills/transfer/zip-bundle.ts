@@ -1,3 +1,4 @@
+import { HTTPException } from "hono/http-exception";
 import type { Database, QuillsActor } from "../../database/quills/client";
 import {
   buildZipArchive,
@@ -249,4 +250,32 @@ export async function importWorkspaceZipBundle(
     options.dryRun ?? false,
   );
   return { manifest, result, restoredFileCount: 0 };
+}
+
+const CLIENT_ARCHIVE_ERROR_RE =
+  /invalid workspace zip|unsupported workspace zip|invalid table name|explicit mapping|unsupported public number|unknown table|unknown column|invalid page view|corrupt zip|zip archive|invalid zip|malformed|unexpected end of/i;
+
+export function mapFullImportError(err: unknown): never {
+  if (err instanceof HTTPException) throw err;
+  const msg = err instanceof Error ? err.message : "";
+  if (/must be empty|already has customer/i.test(msg)) {
+    throw new HTTPException(409, {
+      message: "Target workspace must be empty before importing an archive.",
+    });
+  }
+  if (/outside target workspace/i.test(msg)) {
+    throw new HTTPException(400, {
+      message: "Archive contains disallowed storage references.",
+    });
+  }
+  if (
+    err instanceof SyntaxError ||
+    (err instanceof Error && err.name === "ZodError") ||
+    CLIENT_ARCHIVE_ERROR_RE.test(msg)
+  ) {
+    throw new HTTPException(400, {
+      message: "Invalid or unsupported workspace ZIP archive.",
+    });
+  }
+  throw err;
 }

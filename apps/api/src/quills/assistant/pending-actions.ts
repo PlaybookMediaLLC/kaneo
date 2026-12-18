@@ -14,11 +14,9 @@ import {
   decisionBody,
   listQuery,
   params,
-} from "./pending-actions-schema";
-import {
-  redactApprovalArgs,
+  redactApprovalArgEntries,
   redactPreviewDiff,
-} from "./pending-actions-redact";
+} from "./pending-actions-schema";
 
 // Actions the assistant proposed. Approval runs the tool in the approver's request: the route
 // checks the approver's quills:update (and API-key scope), which is every write tool's action,
@@ -119,7 +117,7 @@ const listActions = defineQuillsRoute({
       items: rows.map((row) => ({
         ...row,
         previewDiff: redactPreviewDiff(row.previewDiff),
-        args: redactApprovalArgs(row.args),
+        args: redactApprovalArgEntries(row.args),
       })),
     };
   },
@@ -146,7 +144,7 @@ const getAction = defineQuillsRoute({
     return {
       ...row,
       previewDiff: redactPreviewDiff(row.previewDiff),
-      args: redactApprovalArgs(row.args),
+      args: redactApprovalArgEntries(row.args),
     };
   },
 });

@@ -59,3 +59,21 @@ export function extractDataUrlImages(
   }
   return files;
 }
+
+/** Collects both file-item screenshots and base64 data-URL images from a paste event. */
+export function collectPastedImages(
+  event: Pick<ClipboardEvent, "clipboardData" | "preventDefault">,
+): File[] {
+  if (!event.clipboardData) return [];
+  const images = [
+    ...pastedScreenshots(event.clipboardData.items),
+    ...extractDataUrlImages(event.clipboardData),
+  ];
+  if (images.length > 0) {
+    const plain = event.clipboardData.getData("text/plain");
+    if (!plain || plain.trim().startsWith("data:image/")) {
+      event.preventDefault();
+    }
+  }
+  return images;
+}

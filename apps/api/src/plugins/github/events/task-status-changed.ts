@@ -112,26 +112,33 @@ export async function handleTaskStatusChanged(
         });
         const updatedAt = response?.data?.updated_at;
         if (updatedAt) {
-          const { default: platformDb } = await import("../../../database");
-          const { projectTable } = await import("../../../database/schema");
-          const { eq } = await import("drizzle-orm");
-          const [proj] = await platformDb
-            .select({ workspaceId: projectTable.workspaceId })
-            .from(projectTable)
-            .where(eq(projectTable.id, event.projectId))
-            .limit(1);
-          if (proj?.workspaceId) {
-            const { recordExternalOutboundSync } =
-              await import("../../sync/record-external-outbound");
-            await recordExternalOutboundSync({
-              workspaceId: proj.workspaceId,
-              providerType: "github",
-              externalId: `${repositoryOwner}/${repositoryName}#${issueNumber}`,
-              entityVersion: updatedAt,
-              origin: `github:${repositoryOwner}/${repositoryName}#${issueNumber}`,
-              taskId: event.taskId,
-              toStatus: value,
-            });
+          try {
+            const { default: platformDb } = await import("../../../database");
+            const { projectTable } = await import("../../../database/schema");
+            const { eq } = await import("drizzle-orm");
+            const [proj] = await platformDb
+              .select({ workspaceId: projectTable.workspaceId })
+              .from(projectTable)
+              .where(eq(projectTable.id, event.projectId))
+              .limit(1);
+            if (proj?.workspaceId) {
+              const { recordExternalOutboundSync } =
+                await import("../../sync/record-external-outbound");
+              await recordExternalOutboundSync({
+                workspaceId: proj.workspaceId,
+                providerType: "github",
+                externalId: `${repositoryOwner}/${repositoryName}#${issueNumber}`,
+                entityVersion: updatedAt,
+                origin: `github:${repositoryOwner}/${repositoryName}#${issueNumber}`,
+                taskId: event.taskId,
+                toStatus: value,
+              });
+            }
+          } catch (recordError) {
+            console.error(
+              "Failed to record GitHub outbound sync ledger entry:",
+              recordError,
+            );
           }
         }
         return updatedAt;

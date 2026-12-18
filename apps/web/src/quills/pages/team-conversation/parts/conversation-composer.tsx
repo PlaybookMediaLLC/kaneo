@@ -1,6 +1,5 @@
-import { AlertCircle, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { client } from "../../../api/client";
+import { Trash2, X } from "lucide-react";
+import { useComposerDraftWarnings } from "../use-composer-draft-warnings";
 import { useConversationComposer } from "../use-conversation-composer";
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
 import { AttachmentPicker } from "../../../ui/attachment-picker";
@@ -9,7 +8,7 @@ import { EmojiMenu } from "../../../ui/inbox/emoji-menu";
 import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { extractDataUrlImages, pastedScreenshots } from "../pasted-screenshots";
+import { collectPastedImages } from "../pasted-screenshots";
 import { FollowUpButton } from "./follow-up-button";
 import { ReplyFollowUps } from "./reply-follow-ups";
 import { MacroSuggestions } from "./macro-suggestions";
@@ -18,7 +17,8 @@ import { MacroActionChips } from "../../settings-conversations-macros/macro-acti
 import { MacroPickerButton } from "./macro-picker-button";
 import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { Button } from "../../../ui/upstream";
-import { RecipientChipInput } from "./recipient-chip-input";
+import { ComposerDraftWarnings } from "./composer-draft-warnings";
+import { EmailRecipientsBar } from "./email-recipients-bar";
 
 export interface ConversationComposerProps {
   workspaceId: string;
@@ -40,64 +40,25 @@ export function ConversationComposer(props: ConversationComposerProps) {
   const c = useConversationComposer(props);
   const { busy, replies, followUps } = c;
   const replying = c.can.reply && c.effectiveMode === "reply";
-  const [draftWarnings, setDraftWarnings] = useState<
-    Array<{ kind: string; message: string }>
-  >([]);
-
-  useEffect(() => {
-    const draft = c.text.trim();
-    if (!replying || draft.length < 12) {
-      setDraftWarnings([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void client["quills"][":workspaceId"]["conversations"][":conversationId"][
-        "check-draft"
-      ]
-        .$post({
-          param: {
-            workspaceId: props.workspaceId,
-            conversationId: props.conversationId,
-          },
-          json: { draft },
-        })
-        .then(async (res) => {
-          if (!res.ok || cancelled) return;
-          const body = await res.json();
-          if (!cancelled) setDraftWarnings(body.warnings ?? []);
-        })
-        .catch(() => {});
-    }, 500);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [c.text, replying, props.workspaceId, props.conversationId]);
+  const draftWarnings = useComposerDraftWarnings(
+    props.workspaceId,
+    props.conversationId,
+    c.text,
+    replying,
+  );
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pb-4">
       {props.isEmailChannel && replying ? (
-        <div className="mb-1.5 overflow-hidden rounded-lg border border-border bg-card">
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.to")}
-            values={c.emailDraft.to}
-            disabled={busy}
-            onChange={c.emailDraft.setTo}
-          />
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.cc")}
-            values={c.emailDraft.cc}
-            disabled={busy}
-            onChange={c.emailDraft.setCc}
-          />
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.bcc")}
-            values={c.emailDraft.bcc}
-            disabled={busy}
-            onChange={c.emailDraft.setBcc}
-          />
-        </div>
+        <EmailRecipientsBar
+          to={c.emailDraft.to}
+          cc={c.emailDraft.cc}
+          bcc={c.emailDraft.bcc}
+          disabled={busy}
+          onToChange={c.emailDraft.setTo}
+          onCcChange={c.emailDraft.setCc}
+          onBccChange={c.emailDraft.setBcc}
+        />
       ) : null}
       <Composer
         label={
@@ -111,17 +72,9 @@ export function ConversationComposer(props: ConversationComposerProps) {
         onPaste={
           c.team.permissions.create
             ? (event) => {
-                const pastedImages = [
-                  ...pastedScreenshots(event.clipboardData.items),
-                  ...extractDataUrlImages(event.clipboardData),
-                ];
-                if (pastedImages.length > 0) {
-                  const plain = event.clipboardData?.getData("text/plain");
-                  if (!plain || plain.trim().startsWith("data:image/")) {
-                    event.preventDefault();
-                  }
-                  c.setFiles((prev) => [...prev, ...pastedImages].slice(0, 10));
-                }
+                const imgs = collectPastedImages(event);
+                if (imgs.length > 0)
+                  c.setFiles((prev) => [...prev, ...imgs].slice(0, 10));
               }
             : undefined
         }
@@ -174,21 +127,8 @@ export function ConversationComposer(props: ConversationComposerProps) {
               </div>
             ) : null}
             {replying && <ReplyFollowUps followUps={followUps} busy={busy} />}
-            {draftWarnings.length > 0 && replying ? (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200"
-              >
-                <AlertCircle
-                  className="mt-0.5 size-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <div className="space-y-0.5">
-                  {draftWarnings.map((w) => (
-                    <p key={w.kind}>{w.message}</p>
-                  ))}
-                </div>
-              </div>
+            {replying ? (
+              <ComposerDraftWarnings warnings={draftWarnings} />
             ) : null}
             <ReplyGuardrailBanner
               internalWarning={c.internalWarning}

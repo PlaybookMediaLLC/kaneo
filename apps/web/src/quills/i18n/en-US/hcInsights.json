@@ -14,5 +14,9 @@
 	"percent": "{{percent}}% helpful",
 	"history": "Views include tracked portal visits since collection began. Older activity may be unavailable.",
 	"window": "Available history covers {{count}} days.",
-	"metric": "{{helpful}} helpful · {{negative}} not helpful"
+	"metric": "{{helpful}} helpful · {{negative}} not helpful",
+	"addSynonym": "Add synonym",
+	"addSynonymPrompt": "Add synonym(s) for \"{{term}}\" (comma-separated):",
+	"addSynonymFailed": "Could not save synonym.",
+	"zeroClickTitle": "Zero-click searches"
 }

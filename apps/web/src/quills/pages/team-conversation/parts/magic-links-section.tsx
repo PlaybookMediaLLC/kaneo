@@ -22,10 +22,14 @@ function useMagicLinks(workspaceId: string, conversationId: string) {
   const links = useQuery({
     queryKey,
     queryFn: async () => {
-      const res = await client["quills"][":workspaceId"]["conversations"][
-        ":conversationId"
-      ]["access-links"].$get({ param: { workspaceId, conversationId } });
-      return res.ok ? res.json() : { items: [] };
+      try {
+        const res = await client["quills"][":workspaceId"]["conversations"][
+          ":conversationId"
+        ]["access-links"].$get({ param: { workspaceId, conversationId } });
+        return res.ok ? res.json() : { items: [] };
+      } catch {
+        return { items: [] };
+      }
     },
   });
 
@@ -61,25 +65,23 @@ function useMagicLinks(workspaceId: string, conversationId: string) {
   return { mintedUrl, busy, activeItems, createLink, revokeLink };
 }
 
+export interface MagicLinksSectionProps {
+  workspaceId: string;
+  conversationId: string;
+}
+
 /** Teammate Magic Links view/create/revoke control for zero-login customer access (#313). */
 export function MagicLinksSection({
   workspaceId,
   conversationId,
-}: {
-  workspaceId: string;
-  conversationId: string;
-}) {
+}: MagicLinksSectionProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const { mintedUrl, busy, activeItems, createLink, revokeLink } =
     useMagicLinks(workspaceId, conversationId);
 
   return (
-    <PanelSection
-      title={t("team-conversations.magicLinks.title", {
-        defaultValue: "Customer magic links",
-      })}
-    >
+    <PanelSection title={t("team-conversations.magicLinks.title")}>
       <div className="space-y-2 text-xs">
         {team.permissions.update ? (
           <Button
@@ -91,24 +93,22 @@ export function MagicLinksSection({
             onClick={() => void createLink()}
           >
             <Link2 className="size-3.5" aria-hidden="true" />
-            {t("team-conversations.magicLinks.create", {
-              defaultValue: "Create magic link",
-            })}
+            {t("team-conversations.magicLinks.create")}
           </Button>
         ) : null}
         {mintedUrl ? (
           <div className="flex items-center gap-1 rounded border border-border bg-muted/40 p-1.5">
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px]">
+            <span className="min-w-0 flex-1 truncate font-mono text-xs">
               {mintedUrl}
             </span>
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              aria-label="Copy magic link"
+              aria-label={t("team-conversations.magicLinks.copy")}
               onClick={() => {
                 void navigator.clipboard?.writeText(mintedUrl);
-                toast.success("Magic link copied");
+                toast.success(t("core.linkCopied"));
               }}
             >
               <Copy className="size-3" aria-hidden="true" />
@@ -121,14 +121,16 @@ export function MagicLinksSection({
             className="flex items-center justify-between gap-2 text-muted-foreground"
           >
             <span className="truncate">
-              Expires {new Date(link.expiresAt).toLocaleDateString()}
+              {t("team-conversations.magicLinks.expires", {
+                date: new Date(link.expiresAt).toLocaleDateString(),
+              })}
             </span>
             {team.permissions.update ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                aria-label="Revoke magic link"
+                aria-label={t("team-conversations.magicLinks.revoke")}
                 onClick={() => void revokeLink(link.id)}
               >
                 <ShieldOff className="size-3" aria-hidden="true" />

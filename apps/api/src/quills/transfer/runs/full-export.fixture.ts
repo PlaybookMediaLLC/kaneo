@@ -21,6 +21,27 @@ const SEED_TABLES = new Set([
   "agent_decline_topics",
 ]);
 
+async function clearSeededStorageKeys(env: ContractEnv) {
+  const { eq } = await import("drizzle-orm");
+  const { principal, settings } =
+    await import("../../../database/quills/schema/auth");
+  await env.db
+    .update(settings)
+    .set({
+      logoKey: null,
+      faviconKey: null,
+      headerLogoKey: null,
+      portalOgImageKey: null,
+      widgetHeroKey: null,
+      widgetIconKey: null,
+    })
+    .where(eq(settings.workspaceId, env.a));
+  await env.db
+    .update(principal)
+    .set({ avatarKey: null })
+    .where(eq(principal.workspaceId, env.a));
+}
+
 async function clearWorkspaceForImport(env: ContractEnv) {
   const { and, eq, isNull, notInArray, or, sql } = await import("drizzle-orm");
   const { portableTables } = await import("../archive");
@@ -66,6 +87,7 @@ async function clearWorkspaceForImport(env: ContractEnv) {
         ),
       );
   }
+  await clearSeededStorageKeys(env);
 }
 
 export const importQuillsWorkspaceZip = fixture({

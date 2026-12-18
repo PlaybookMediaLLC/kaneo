@@ -121,7 +121,12 @@
 			"sendTest": "Send test",
 			"sendTestTo": "Recipient email",
 			"sentTest": "Test email dispatched.",
-			"sendTestFailed": "Could not send test email."
+			"sendTestFailed": "Could not send test email.",
+			"brandLabel": "Email template brand",
+			"brandPlaceholder": "Select brand",
+			"typeLabel": "Email template type",
+			"loadSaved": "Load saved",
+			"saveTemplate": "Save template"
 		}
 	},
 	"domain": {

@@ -385,7 +385,7 @@ export async function answerCopilot(
         }
         const summary = summaryOf(connector, checked);
         const { isSecretArgKey, redactValue } =
-          await import("../pending-actions-redact");
+          await import("../pending-actions-schema");
         proposals.push({
           toolName: name,
           args: {

@@ -32,7 +32,27 @@
 		"unassigned": "Unassigned",
 		"weekly": "Week of (UTC)",
 		"withComment": "With comments",
-		"withoutComment": "Without comments"
+		"withoutComment": "Without comments",
+		"samplingRate": "Sampling rate (%)",
+		"samplingRateText": "Percentage of eligible closed conversations that receive a CSAT survey (0–100).",
+		"cooldownDays": "Customer cooldown (days)",
+		"cooldownDaysText": "Minimum days between CSAT surveys sent to the same customer (0–90).",
+		"delayMinutes": "Send delay (minutes)",
+		"delayMinutesText": "Wait before emailing a CSAT survey after a conversation closes.",
+		"excludeTrivial": "Minimum messages",
+		"excludeTrivialText": "Skip CSAT for trivial threads with fewer than this many messages (0–10).",
+		"lowScoreThreshold": "Low-score threshold",
+		"lowScoreThresholdText": "Ratings at or below this score trigger low-CSAT alerts and follow-up (1–3).",
+		"autoFollowUp": "Auto-create follow-up ticket on low CSAT",
+		"autoFollowUpText": "Automatically open a high-priority follow-up ticket when a customer submits a low rating.",
+		"saveFailed": "Could not save CSAT settings."
+	},
+	"reopens": {
+		"title": "Reopen rate ({{days}}d)",
+		"conversations": "Conversations",
+		"tickets": "Tickets",
+		"percent": "{{rate}}%",
+		"summary": "{{reopened}} reopened / {{resolved}} resolved"
 	},
 	"lastDays_other": "Last {{count}} days",
 	"nav": "Insights",

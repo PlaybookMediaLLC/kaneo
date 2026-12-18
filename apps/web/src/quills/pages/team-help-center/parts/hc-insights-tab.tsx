@@ -65,10 +65,7 @@ export function HcInsightsTab({ workspaceId, onDraft }: HcInsightsTabProps) {
               permissions.update
                 ? (term) => {
                     const target = window.prompt(
-                      t("hcInsights.addSynonymPrompt", {
-                        defaultValue: `Add synonym(s) for "${term}" (comma-separated):`,
-                        term,
-                      }),
+                      t("hcInsights.addSynonymPrompt", { term }),
                     );
                     if (!target?.trim()) return;
                     const list = target
@@ -87,11 +84,7 @@ export function HcInsightsTab({ workspaceId, onDraft }: HcInsightsTabProps) {
                         ),
                       )
                       .catch(() =>
-                        toast.error(
-                          t("hcInsights.addSynonymFailed", {
-                            defaultValue: "Could not save synonym.",
-                          }),
-                        ),
+                        toast.error(t("hcInsights.addSynonymFailed")),
                       );
                   }
                 : undefined

@@ -36,6 +36,8 @@ export interface PortalFormProps<T extends FieldValues> {
   submitIcon?: ReactNode;
   /** The submit button look; "secondary" is a quiet button that still submits. */
   submitVariant?: "default" | "secondary";
+  /** Disables submission and the submit button (for example, read-only or external pending state). */
+  disabled?: boolean;
 }
 
 /** True when the form values hold the path of an API issue, such as "days.0.end". */
@@ -48,6 +50,20 @@ const holds = (values: unknown, path: string) => {
     return true;
   });
 };
+
+function isBlockingProblem(problem: PortalProblem | null) {
+  return Boolean(
+    problem && problem.kind !== "invalid" && problem.kind !== "conflict",
+  );
+}
+
+function isSubmitDisabled(
+  disabled: boolean | undefined,
+  isSubmitting: boolean,
+  blocked: boolean,
+) {
+  return Boolean(disabled || isSubmitting || blocked);
+}
 
 export function PortalForm<T extends FieldValues>(props: PortalFormProps<T>) {
   const { t } = useTranslation("quills");
@@ -64,13 +80,11 @@ export function PortalForm<T extends FieldValues>(props: PortalFormProps<T>) {
   const [problem, setProblem] = useState<PortalProblem | null>(null);
   // After a field problem or a conflict (the stored data changed), the user can submit
   // again. Other problems wait for "Try again" or a reload.
-  const blocked = Boolean(
-    problem && problem.kind !== "invalid" && problem.kind !== "conflict",
-  );
+  const blocked = isBlockingProblem(problem);
   const running = useRef(false);
   const params = props.submitParams?.(form);
   const submit = form.handleSubmit(async (values) => {
-    if (params === null || running.current || blocked) return;
+    if (props.disabled || params === null || running.current || blocked) return;
     setProblem(null);
     if (isFramed()) {
       form.setError("root", { message: t("core.frameBlocked") });
@@ -126,7 +140,11 @@ export function PortalForm<T extends FieldValues>(props: PortalFormProps<T>) {
         size={props.submitIcon ? "icon-sm" : undefined}
         className={props.submitIcon ? "ms-auto rounded-full" : undefined}
         aria-label={props.submitIcon ? t(props.submitKey, params) : undefined}
-        disabled={form.formState.isSubmitting || blocked}
+        disabled={isSubmitDisabled(
+          props.disabled,
+          form.formState.isSubmitting,
+          blocked,
+        )}
         loading={form.formState.isSubmitting}
       >
         {props.submitIcon ?? t(props.submitKey, params)}

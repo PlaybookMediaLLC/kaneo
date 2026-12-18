@@ -186,7 +186,12 @@
 			"m365Dialog": "Connect Microsoft 365 mailbox",
 			"m365DialogText": "Optionally specify a tenant ID or shared mailbox path (such as /users/support@contoso.com) before signing in with Microsoft.",
 			"m365Tenant": "Tenant ID (optional, defaults to common)",
-			"m365MailboxPath": "Mailbox path (optional, defaults to /me)"
+			"m365TenantPlaceholder": "common",
+			"m365MailboxPath": "Mailbox path (optional, defaults to /me)",
+			"m365PathPlaceholder": "/me or /users/support@contoso.com",
+			"stallPlaceholder": "60",
+			"aliasesPlaceholder": "help@acme.com, billing@acme.com",
+			"errorCount": "{{code}} ({{count}})"
 		},
 		"autoAck": {
 			"title": "Email acknowledgements",
@@ -253,7 +258,14 @@
 		"undoSendSeconds": "{{count}} seconds",
 		"undoSendText": "Hold every customer reply briefly with an Undo button before it reaches the customer.",
 		"wait": "Wait before closing",
-		"waitText": "The time that the chat stays open after the visitor leaves."
+		"waitText": "The time that the chat stays open after the visitor leaves.",
+		"reopenTitle": "Reopen & auto-close policy",
+		"reopenWindowDays": "Reopen window (days)",
+		"reopenWindowDaysText": "Replies within this window reopen the resolved thread; later replies spawn a linked follow-up.",
+		"afterWindowAction": "Closed-thread reply handling",
+		"notifDefaultsTitle": "Workspace notification defaults",
+		"defaultDigest": "Default teammate email digest",
+		"defaultDigestText": "Applies to teammates who have not customized their digest schedule. Urgent alerts still send immediately."
 	},
 	"moderation": {
 		"approve": "Approve",
@@ -288,7 +300,20 @@
 		"spam": "Spam filter",
 		"title": "Moderation",
 		"waiting_one": "{{count}} item waits for review.",
-		"waiting_other": "{{count}} items wait for review."
+		"waiting_other": "{{count}} items wait for review.",
+		"blocklistTitle": "Blocked senders, domains & IPs",
+		"blocklistDesc": "Block abusive IP addresses, email domains, or visitors across widget and inbound email.",
+		"addBlock": "Add block rule",
+		"removeBlock": "Remove block",
+		"blockReason": "Reason (optional)",
+		"blockAction": "Block",
+		"blockAddFailed": "Could not add spam block.",
+		"blockKindLabel": "Spam block kind",
+		"blockValueLabel": "Spam block value",
+		"blockReasonLabel": "Spam block reason",
+		"kindEmailDomain": "Email domain",
+		"kindIpCidr": "IP / CIDR",
+		"kindVisitor": "Visitor ID"
 	},
 	"operators": {
 		"actions": "Actions for {{name}}",

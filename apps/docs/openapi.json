@@ -210114,8 +210114,26 @@
                             "example": "Close the conversation"
                           },
                           "args": {
-                            "type": "object",
-                            "additionalProperties": {},
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "description": "Argument name",
+                                  "example": "status"
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "description": "Redacted argument value, as a string",
+                                  "example": "closed"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "value"
+                              ]
+                            },
                             "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                           },
                           "previewDiff": {
@@ -210421,8 +210439,26 @@
                       "example": "Close the conversation"
                     },
                     "args": {
-                      "type": "object",
-                      "additionalProperties": {},
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Argument name",
+                            "example": "status"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "Redacted argument value, as a string",
+                            "example": "closed"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value"
+                        ]
+                      },
                       "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
@@ -210734,8 +210770,26 @@
                           "example": "Close the conversation"
                         },
                         "args": {
-                          "type": "object",
-                          "additionalProperties": {},
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "Argument name",
+                                "example": "status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "Redacted argument value, as a string",
+                                "example": "closed"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ]
+                          },
                           "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {
@@ -211604,8 +211658,26 @@
                       "example": "Close the conversation"
                     },
                     "args": {
-                      "type": "object",
-                      "additionalProperties": {},
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Argument name",
+                            "example": "status"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "Redacted argument value, as a string",
+                            "example": "closed"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value"
+                        ]
+                      },
                       "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
@@ -211963,8 +212035,26 @@
                           "example": "Close the conversation"
                         },
                         "args": {
-                          "type": "object",
-                          "additionalProperties": {},
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "Argument name",
+                                "example": "status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "Redacted argument value, as a string",
+                                "example": "closed"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ]
+                          },
                           "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {

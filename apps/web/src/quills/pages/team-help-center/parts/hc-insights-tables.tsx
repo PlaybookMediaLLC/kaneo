@@ -85,9 +85,7 @@ export function HcInsightsTables({
                             variant="ghost"
                             onClick={() => onAddSynonym(row.term)}
                           >
-                            {t("hcInsights.addSynonym", {
-                              defaultValue: "Add synonym",
-                            })}
+                            {t("hcInsights.addSynonym")}
                           </Button>
                         )}
                         {row.zeroResultSearches > 0 && create && (
@@ -109,57 +107,37 @@ export function HcInsightsTables({
         </CardContent>
       </Card>
       {zeroClickQueries.length > 0 && (
-        <ZeroClickQueriesCard
-          items={zeroClickQueries}
-          onAddSynonym={onAddSynonym}
-        />
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("hcInsights.zeroClickTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            {zeroClickQueries.map((item) => (
+              <div
+                key={item.query}
+                className="flex items-center justify-between gap-2"
+              >
+                <span className="truncate">{item.query}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {item.searches}
+                  </span>
+                  {onAddSynonym && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onAddSynonym(item.query)}
+                    >
+                      {t("hcInsights.addSynonym")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
       <HcPerformance articles={articles} inspect={inspect} />
     </div>
-  );
-}
-
-function ZeroClickQueriesCard({
-  items,
-  onAddSynonym,
-}: {
-  items: ReadonlyArray<{ query: string; searches: number }>;
-  onAddSynonym?: (term: string) => void;
-}) {
-  const { t } = useTranslation("quills");
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {t("hcInsights.zeroClickTitle", {
-            defaultValue: "Zero-click searches",
-          })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1.5 text-sm">
-        {items.map((item) => (
-          <div
-            key={item.query}
-            className="flex items-center justify-between gap-2"
-          >
-            <span className="truncate">{item.query}</span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                {item.searches}
-              </span>
-              {onAddSynonym && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onAddSynonym(item.query)}
-                >
-                  {t("hcInsights.addSynonym", { defaultValue: "Add synonym" })}
-                </Button>
-              )}
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
   );
 }

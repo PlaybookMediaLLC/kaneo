@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "../../../ui/upstream";
 
-interface MailboxConnectActionsProps {
+export interface MailboxConnectActionsProps {
   canCreateShared: boolean;
   effectiveKind: "shared" | "private";
   onKindChange: (kind: "shared" | "private") => void;

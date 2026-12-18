@@ -51,12 +51,14 @@ describe("TeamDuplicatesPage", () => {
     ready: {
       prepare: () => {
         const api = mockApi();
+        api.reply({ burstFlagged: [], fairRanked: [] });
         api.reply(listMergeSuggestionsFixture.ok());
       },
     },
     done: {
       prepare: () => {
         const api = mockApi();
+        api.reply({ burstFlagged: [], fairRanked: [] });
         api.reply(listMergeSuggestionsFixture.ok());
       },
     },
@@ -65,6 +67,7 @@ describe("TeamDuplicatesPage", () => {
   describe("behavior", () => {
     it("groups the pairs by board, opens one and merges the duplicate into the post to keep", async () => {
       const api = mockApi();
+      api.reply({ burstFlagged: [], fairRanked: [] });
       api.reply(suggestionsFixture.list([suggestion(), other]));
       api.reply(acceptSuggestionFixture.ok());
       api.reply(suggestionsFixture.list([other]));
@@ -106,6 +109,7 @@ describe("TeamDuplicatesPage", () => {
 
     it("dismisses a pending pair and returns to the empty list", async () => {
       const api = mockApi();
+      api.reply({ burstFlagged: [], fairRanked: [] });
       api.reply(suggestionsFixture.list([suggestion()]));
       api.reply(dismissSuggestionFixture.ok());
       api.reply(listMergeSuggestionsFixture.ok());
@@ -123,6 +127,7 @@ describe("TeamDuplicatesPage", () => {
 
     it("lists the dismissed pairs and restores one", async () => {
       const api = mockApi();
+      api.reply({ burstFlagged: [], fairRanked: [] });
       api.reply(listMergeSuggestionsFixture.ok());
       api.reply(suggestionsFixture.list([suggestion({ status: "dismissed" })]));
       api.reply(restoreSuggestionFixture.ok());
@@ -151,6 +156,7 @@ describe("TeamDuplicatesPage", () => {
 
     it("hides the decisions from a teammate without update", async () => {
       const api = mockApi();
+      api.reply({ burstFlagged: [], fairRanked: [] });
       api.reply(suggestionsFixture.list([suggestion()]));
       const view = await openPair({ update: false });
       expect(view.queryByRole("group", { name: "Pair actions" })).toBeNull();

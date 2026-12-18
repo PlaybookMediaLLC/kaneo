@@ -1,7 +1,9 @@
 {
+	"cancel": "Cancel",
 	"copyFailed": "The link could not be copied.",
 	"copyLink": "Copy link",
 	"empty": "Nothing is here yet.",
+	"save": "Save",
 	"frameBlocked": "Open this page in a new tab to continue.",
 	"gallery": {
 		"actions": "Actions and results",
