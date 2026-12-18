@@ -9,8 +9,8 @@ export default function Preview(
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   incidentTitle: "Delayed email notifications",
   impact: "minor",
   statusLabel: "Investigating",
@@ -21,5 +21,5 @@ Preview.PreviewProps = {
       status: "Degraded performance",
     },
   ],
-  incidentUrl: "https://app.quills.io/status/notifications",
+  incidentUrl: "https://app.usealbus.app/status/notifications",
 } satisfies ComponentProps<typeof StatusIncidentPublishedEmail>;

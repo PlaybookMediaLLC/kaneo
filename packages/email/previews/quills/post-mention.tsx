@@ -9,10 +9,10 @@ export default function Preview(
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   mentionerName: "Maya Chen",
   postTitle: "Add calendar subscriptions",
   excerpt: "Alex, does a weekly calendar sync cover what your team needs?",
-  postUrl: "https://app.quills.io/feedback/calendar-subscriptions",
+  postUrl: "https://app.usealbus.app/feedback/calendar-subscriptions",
 } satisfies ComponentProps<typeof PostMentionEmail>;

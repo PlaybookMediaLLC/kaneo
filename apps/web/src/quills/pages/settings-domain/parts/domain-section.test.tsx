@@ -35,7 +35,7 @@ describe("DomainSection", () => {
         verifiedAt: "2026-11-01T00:00:00.000Z",
         checkedAt: "2026-11-01T00:00:00.000Z",
         checkResult: "verified",
-        record: { type: "TXT", name: "_quills-verification", value: "v" },
+        record: { type: "TXT", name: "_albus-verification", value: "v" },
       },
     });
     expect(set.getByText("feedback.acme.com")).toBeInTheDocument();

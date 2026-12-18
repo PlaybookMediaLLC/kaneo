@@ -6,7 +6,7 @@ import {
   beforeEach,
   afterEach,
 } from "vite-plus/test";
-import { ANON_EMAIL_DOMAIN } from "../anon";
+import { ANON_EMAIL_DOMAIN, isSyntheticAnonEmail } from "../anon";
 
 // Spy on the SES transport so we can assert whether a real network send was
 // attempted. Hoisted so it's available inside the vi.mock factory below.
@@ -26,7 +26,7 @@ import { sendMagicLinkEmail } from "../index";
 import { sealedTo } from "./brands";
 
 /**
- * The synthetic anonymous placeholder domain (temp-<id>@anon.quills.io) is
+ * The synthetic anonymous placeholder domain (temp-<id>@anon.usealbus.app, formerly @anon.quills.io) is
  * never deliverable. Even with a provider fully configured, the email transport
  * must refuse to deliver there — a last line of defense if a caller forgets to
  * sanitize via realEmail().
@@ -68,7 +68,16 @@ describe("sendEmail anon-domain delivery guard", () => {
   });
 
   it("is reserved for synthetic anonymous placeholders", () => {
-    expect(ANON_EMAIL_DOMAIN).toBe("anon.quills.io");
+    expect(ANON_EMAIL_DOMAIN).toBe("anon.usealbus.app");
+  });
+
+  it("still recognizes pre-rebrand placeholders but not lookalike domains", () => {
+    expect(isSyntheticAnonEmail("temp-abc@anon.usealbus.app")).toBe(true);
+    expect(isSyntheticAnonEmail("TEMP-abc@ANON.QUILLS.IO")).toBe(true);
+    expect(isSyntheticAnonEmail("temp-abc@anon.quackback.io")).toBe(true);
+    expect(isSyntheticAnonEmail("me@notanon.usealbus.app")).toBe(false);
+    expect(isSyntheticAnonEmail("me@usealbus.app")).toBe(false);
+    expect(isSyntheticAnonEmail(null)).toBe(false);
   });
 
   it("does not deliver to a synthetic anonymous address", async () => {

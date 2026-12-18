@@ -16,5 +16,5 @@ Preview.PreviewProps = {
     name: "mail._domainkey.support.acme.example",
     state: "missing",
   },
-  settingsUrl: "https://app.quills.io/settings/email",
+  settingsUrl: "https://app.usealbus.app/settings/email",
 } satisfies ComponentProps<typeof SendingDomainAttentionEmail>;

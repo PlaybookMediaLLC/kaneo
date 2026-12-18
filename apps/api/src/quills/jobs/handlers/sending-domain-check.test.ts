@@ -140,7 +140,7 @@ describe.skipIf(!url)("sending-domain verification worker", () => {
     // 2. Doubled-name detection when user accidentally appended domain twice
     const doubledDns: DnsLookupAdapter = {
       resolveTxt: async (host) => {
-        if (host === `_quills-mail.${domain}.${domain}`)
+        if (host === `_albus-mail.${domain}.${domain}`)
           return [[ownershipToken]];
         throw eno("ENOTFOUND");
       },
@@ -167,7 +167,7 @@ describe.skipIf(!url)("sending-domain verification worker", () => {
     // 3. Full ownership + SPF + DKIM pass -> verified
     const validDns: DnsLookupAdapter = {
       resolveTxt: async (host) => {
-        if (host === `_quills-mail.${domain}`) return [[ownershipToken]];
+        if (host === `_albus-mail.${domain}`) return [[ownershipToken]];
         if (host === domain) return [["v=spf1 include:_spf.example.test ~all"]];
         if (host === `s1._domainkey.${domain}`)
           return [["v=DKIM1; k=rsa; p=MIGfMA0"]];
@@ -224,7 +224,7 @@ describe.skipIf(!url)("sending-domain verification worker", () => {
     await runSendingDomainCheck(env.b, seededB.id, {
       ...validDns,
       resolveTxt: async (host) =>
-        host === `_quills-mail.${domain}`
+        host === `_albus-mail.${domain}`
           ? [[tokenB]]
           : validDns.resolveTxt(host),
     });

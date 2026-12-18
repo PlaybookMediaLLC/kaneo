@@ -13,6 +13,7 @@ import { loadActionTargets } from "./conversation-action-targets";
 import { planActions, applyActions } from "./conversation-action-plan";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { memberUserIds } from "../framework/platform-reads";
+import { realEmail } from "../directory/customer";
 import { findConversation } from "./conversation-model";
 import { notFound } from "./ticket-view";
 import { assertConversationVisible } from "./visibility";
@@ -341,13 +342,12 @@ const applyMacro = defineQuillsRoute({
       ""
     ).trim();
     const parts = fullName.split(/\s+/).filter(Boolean);
-    // Synthetic visitor addresses (packages/email anon domain) are never shown as an email.
-    const real = (email: string | null) =>
-      email && !email.toLowerCase().endsWith("@anon.quills.io") ? email : null;
     const context: Record<(typeof VARIABLES)[number], string | null> = {
       firstName: parts[0] ?? null,
       lastName: parts.length > 1 ? parts.slice(1).join(" ") : null,
-      email: real(conversation.userEmail) ?? real(conversation.contactEmail),
+      email:
+        realEmail(conversation.userEmail) ??
+        realEmail(conversation.contactEmail),
       conversationTitle: conversation.subject,
     };
     const rendered = macro.body.replace(/\{(\w+)\}/g, (_m, token: string) =>

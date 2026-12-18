@@ -9,5 +9,5 @@ Preview.PreviewProps = {
   organizationName: "Acme",
   invitedByName: "Maya Chen",
   inviteeName: "Alex",
-  inviteLink: "https://app.quills.io/invite/preview",
+  inviteLink: "https://app.usealbus.app/invite/preview",
 } satisfies ComponentProps<typeof InvitationEmail>;

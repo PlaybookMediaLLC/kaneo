@@ -7,10 +7,10 @@ export default function Preview(props: ComponentProps<typeof NewCommentEmail>) {
 
 Preview.PreviewProps = {
   organizationName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   postTitle: "Add calendar subscriptions",
-  postUrl: "https://app.quills.io/feedback/calendar-subscriptions",
+  postUrl: "https://app.usealbus.app/feedback/calendar-subscriptions",
   commenterName: "Maya Chen",
   commentPreview:
     "We are starting work on calendar subscriptions this week. Thank you for sharing how your team would use them.",

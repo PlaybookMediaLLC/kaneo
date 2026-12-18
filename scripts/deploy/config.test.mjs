@@ -76,6 +76,10 @@ test("public onboarding and provider credentials survive deployment on a custom 
     DO_APP_ALIASES: "api.usealbus.app",
     SMTP_HOST: "smtp.resend.com",
     SMTP_PASSWORD: "private-smtp-password",
+    SMTP_FROM: "Albus <albus@usealbus.app>",
+    EMAIL_FROM: "Albus <albus@usealbus.app>",
+    EMAIL_INBOUND_DOMAIN: "inbound.usealbus.app",
+    EMAIL_SES_SECRET_ACCESS_KEY: "private-ses-key",
     GITHUB_OAUTH_CLIENT_ID: "github-id",
     GITHUB_OAUTH_CLIENT_SECRET: "github-secret",
     GOOGLE_CLIENT_ID: "google-id",
@@ -115,6 +119,10 @@ test("public onboarding and provider credentials survive deployment on a custom 
   assert.equal(config.runtime.DISABLE_GUEST_ACCESS, "true");
   for (const key of [
     "SMTP_PASSWORD",
+    "SMTP_FROM",
+    "EMAIL_FROM",
+    "EMAIL_INBOUND_DOMAIN",
+    "EMAIL_SES_SECRET_ACCESS_KEY",
     "GITHUB_OAUTH_CLIENT_SECRET",
     "GOOGLE_CLIENT_SECRET",
     "CUSTOM_OAUTH_CLIENT_SECRET",

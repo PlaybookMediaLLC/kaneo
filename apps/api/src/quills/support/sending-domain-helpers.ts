@@ -36,7 +36,7 @@ const BLOCKED_DOMAIN_TLDS = [
 const SELECTOR_RE = /^[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?$/;
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const SAFE_HOST_CHARS_RE = /^[a-z0-9.:\-[\]]+$/;
-const OWNERSHIP_PREFIX = "_quills-mail";
+const OWNERSHIP_PREFIX = "_albus-mail";
 
 function randomHex16(): string {
   const bytes = new Uint8Array(16);
@@ -53,7 +53,7 @@ export function buildInitialSendingDomainRecords(
   const ownershipRecord: SendingDomainDnsRecord = existingOwnership ?? {
     type: "TXT",
     host: `${OWNERSHIP_PREFIX}.${domain}`,
-    value: `quills-mail-verify=${randomHex16()}`,
+    value: `albus-mail-verify=${randomHex16()}`,
     purpose: "ownership",
   };
   const records: SendingDomainDnsRecord[] = [

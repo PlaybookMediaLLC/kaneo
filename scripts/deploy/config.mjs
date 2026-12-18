@@ -115,6 +115,8 @@ export function configuration(env) {
           ([key, value]) =>
             value &&
             (key.startsWith("SMTP_") ||
+              // Albus mail (packages/email/src/quills): sender, inbound address, SES/Resend.
+              key.startsWith("EMAIL_") ||
               key.startsWith("CUSTOM_OAUTH_") ||
               // The Quills AI provider (assistant/ai/config.ts): URL, key, models and prices.
               key.startsWith("QUILLS_AI_") ||
