@@ -35,15 +35,23 @@ function renderEntry(path: string) {
 describe("QuillsSidebarEntry", () => {
   beforeEach(() => {
     state.canRead = true;
+    window.localStorage.clear();
   });
 
-  it("links the workspace sidebar to the teammate app", async () => {
+  it("renders the symmetric Projects | Feedback switcher in the workspace sidebar", async () => {
     const view = renderEntry("/dashboard/workspace/workspace_1/inbox");
-    const link = await view.findByRole("link", { name: "Feedback" });
-    expect(link).toHaveAttribute("href", "/feedback/workspace_1");
+    const projects = await view.findByRole("link", { name: "Projects" });
+    const feedback = await view.findByRole("link", { name: "Feedback" });
+    expect(projects).toHaveAttribute("aria-current", "page");
+    expect(projects).toHaveAttribute(
+      "href",
+      "/dashboard/workspace/workspace_1",
+    );
+    expect(feedback).toHaveAttribute("href", "/feedback/workspace_1");
+    expect(feedback).not.toHaveAttribute("aria-current");
   });
 
-  it("hides the shortcut from a member without Albus read access", () => {
+  it("hides the switcher from a member without Albus read access", () => {
     state.canRead = false;
     const view = renderEntry("/dashboard/workspace/workspace_1");
     expect(view.queryByRole("link")).not.toBeInTheDocument();

@@ -1,0 +1,19 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.playbookmediallc/albus",
+	"title": "Albus",
+	"description": "Answer support conversations, write help center articles, triage feature requests, publish changelogs, and manage project tasks.",
+	"websiteUrl": "https://usealbus.app/api-platform",
+	"repository": {
+		"url": "https://github.com/PlaybookMediaLLC/quills",
+		"subfolder": "apps/plugin",
+		"source": "github"
+	},
+	"version": "1.0.0",
+	"remotes": [
+		{
+			"type": "streamable-http",
+			"url": "https://app.usealbus.app/api/mcp"
+		}
+	]
+}

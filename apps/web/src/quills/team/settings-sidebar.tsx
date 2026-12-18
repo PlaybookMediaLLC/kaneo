@@ -7,6 +7,7 @@ import { useListSettings } from "../hooks/team/use-list-settings";
 import { SearchField } from "../ui/inbox/search-field";
 import { Button, useGetConfig } from "../ui/upstream";
 import { filterSettingsNav } from "./filter-settings-nav";
+import { ProductSwitcher } from "./product-switcher";
 import { useTeamRuntime } from "./runtime";
 import { settingsSections } from "./settings-nav";
 import { SidebarItem } from "./sidebar-item";
@@ -15,16 +16,18 @@ import { teamHref } from "./team-href";
 
 export interface SettingsSidebarProps {
   workspaceId: string;
+  projectsCount?: number;
   /** Runs after an item is chosen, for example to close the sheet on small screens. */
   onNavigate?: () => void;
 }
 
 /**
- * The sidebar of the settings area (settings spec 1.3): the title and Back, a search field,
- * the settings sections and Docs. The rail beside it has the workspace and the bell.
+ * The sidebar of the settings area (settings spec 1.3): the product switcher, title and Back,
+ * a search field, the settings sections and Docs. The rail beside it has the workspace and bell.
  */
 export function SettingsSidebar({
   workspaceId,
+  projectsCount,
   onNavigate,
 }: SettingsSidebarProps) {
   const { t } = useTranslation("quills");
@@ -46,7 +49,16 @@ export function SettingsSidebar({
   const first = sections[0]?.items[0];
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2 px-2.5 pt-2 pb-3">
-      <div className="flex h-11 shrink-0 items-center gap-1 ps-2">
+      <div className="flex h-11 shrink-0 items-center">
+        <ProductSwitcher
+          workspaceId={workspaceId}
+          userId={team.viewer.id}
+          current="feedback"
+          projectsCount={projectsCount}
+          onNavigate={onNavigate}
+        />
+      </div>
+      <div className="flex h-8 shrink-0 items-center gap-1 ps-2">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">
           {t("team.nav.settings")}
         </p>

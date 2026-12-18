@@ -1,76 +1,80 @@
-import { usePinnedViews } from "./use-pinned-views";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { Menu } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetTeamCounts } from "../hooks/team/use-get-team-counts";
 import { useListSettings } from "../hooks/team/use-list-settings";
-import { IconButton } from "../ui/inbox/icon-button";
-import {
-  cn,
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from "../ui/upstream";
+import { cn } from "../ui/upstream";
 import { AppBadge } from "./app-badge";
 import { useFavorites } from "./favorites";
 import { TeamHeaderContext } from "./header-context";
 import { useTeamRuntime } from "./runtime";
 import { SettingsSidebar } from "./settings-sidebar";
 import { shellMode } from "./shell-mode";
-import { shellSection } from "./shell-section";
+import { type ShellSection, shellSection } from "./shell-section";
 import { TeamRail, type TeamRailProps } from "./team-rail";
+import { TeamShellMobileHeader } from "./team-shell-mobile-header";
 import { TeamSidebar } from "./team-sidebar";
+import { usePinnedViews } from "./use-pinned-views";
+import { useProductRouteMemory } from "./use-product-route-memory";
 
 export type TeamShellProps = Omit<
   TeamRailProps,
-  "inboxHome" | "counts" | "onNavigate" | "mode" | "section"
+  "userId" | "inboxHome" | "counts" | "onNavigate" | "mode" | "section"
 > & {
   children: ReactNode;
+};
+
+const SECTION_LABEL_KEYS: Record<ShellSection, string> = {
+  conversations: "team.sections.conversations",
+  requests: "team.sections.requests",
+  workspace: "team.sections.workspace",
 };
 
 /**
  * The teammate app layout (RFC 0004 revision 2): the section rail, the light sidebar of the
  * section and the white main surface. Below md the rail and the sidebar open as a sheet from a
- * menu button in a top bar. The path picks the sidebar: the app, the settings or none (settings
- * spec 1.2).
+ * menu button in a top bar. The path picks the sidebar: the app, the settings or none.
  */
 export function TeamShell({ children, ...rail }: TeamShellProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const mode = useLocation({
-    select: (location) => shellMode(location.pathname),
+  const mode = useLocation({ select: (loc) => shellMode(loc.pathname) });
+  const section = useLocation({ select: (loc) => shellSection(loc.pathname) });
+  const path = useLocation({ select: (loc) => loc.pathname + loc.searchStr });
+  useProductRouteMemory({
+    userId: team.viewer.id,
+    workspaceId: rail.workspaceId,
+    experience: "feedback",
+    canSwitch: true,
+    record: !team.permissionsLoading && team.permissions.read,
   });
-  const section = useLocation({
-    select: (location) => shellSection(location.pathname),
+  const cachedNotifications = useQuery<{ isRead?: boolean }[]>({
+    queryKey: ["notifications", rail.workspaceId],
+    queryFn: skipToken,
   });
-  // The starred address keeps the search, so a filtered view stars as itself.
-  const path = useLocation({
-    select: (location) => location.pathname + location.searchStr,
-  });
+  const projectsUnread = (cachedNotifications.data ?? []).filter(
+    (item) => !item.isRead,
+  ).length;
   const [favorites, toggleFavorite] = useFavorites(rail.workspaceId);
-  const sectionLabels = {
-    conversations: t("team.sections.conversations"),
-    requests: t("team.sections.requests"),
-    workspace: t("team.sections.workspace"),
-  };
   const header =
     mode === "app"
       ? {
-          section: sectionLabels[section],
+          section: t(SECTION_LABEL_KEYS[section]),
           favorite: favorites.some((item) => item.path === path),
           onFavorite: (title: string) => toggleFavorite(path, title),
         }
       : null;
   useShellStyle();
-  // The counts and module toggles are non-blocking: a refused or failed request falls back safely.
   const input = {
     param: { workspaceId: mode === "app" ? rail.workspaceId : "" },
   };
   const counts = useGetTeamCounts(input, team.viewer);
   const settings = useListSettings(input, team.viewer);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [path]);
   const visibleCounts =
     counts.error || !team.permissions.read || team.permissionsLoading
       ? undefined
@@ -83,6 +87,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
     <>
       <TeamRail
         {...rail}
+        userId={team.viewer.id}
         inboxHome={pins.home}
         mode={mode}
         section={section}
@@ -93,6 +98,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
         {mode === "settings" ? (
           <SettingsSidebar
             workspaceId={rail.workspaceId}
+            projectsCount={projectsUnread}
             onNavigate={onNavigate}
           />
         ) : (
@@ -102,6 +108,7 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
             workspaceId={rail.workspaceId}
             section={section}
             counts={visibleCounts}
+            projectsCount={projectsUnread}
             modules={settings.error ? undefined : settings.data?.modules}
             favorites={favorites}
             onNavigate={onNavigate}
@@ -115,30 +122,16 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
       <AppBadge workspaceId={rail.workspaceId} viewer={team.viewer} quills />
       {mode === "focus" ? null : (
         <>
-          <div className="flex items-center gap-2 border-b border-border px-2 py-1.5 md:hidden">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger render={<IconButton label={t("team.menu")} />}>
-                <Menu aria-hidden="true" />
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                showCloseButton={false}
-                className="w-auto max-w-[90vw] flex-row bg-sidebar p-0 [--ring:var(--muted-foreground)]"
-              >
-                <SheetTitle className="sr-only">
-                  {t(
-                    mode === "settings"
-                      ? "settings.navigation"
-                      : "team.navigation",
-                  )}
-                </SheetTitle>
-                {menuOpen ? nav(() => setMenuOpen(false)) : null}
-              </SheetContent>
-            </Sheet>
-            <p className="truncate text-sm font-semibold">
-              {rail.workspaceName}
-            </p>
-          </div>
+          <TeamShellMobileHeader
+            workspaceId={rail.workspaceId}
+            userId={team.viewer.id}
+            workspaceName={rail.workspaceName}
+            mode={mode}
+            projectsCount={projectsUnread}
+            menuOpen={menuOpen}
+            onMenuOpenChange={setMenuOpen}
+            renderNav={nav}
+          />
           <div className="hidden shrink-0 md:flex">{nav()}</div>
         </>
       )}
@@ -158,7 +151,6 @@ export function TeamShell({ children, ...rail }: TeamShellProps) {
 }
 
 function useShellStyle() {
-  // The 95% scale and the icon stroke in styles/fork/quills-shell.css match this attribute on html.
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-quills-shell", "");
     return () => document.documentElement.removeAttribute("data-quills-shell");
