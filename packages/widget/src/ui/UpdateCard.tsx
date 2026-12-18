@@ -4,7 +4,7 @@ import { Icon } from "./Icon.js";
 import { safeMediaUrl } from "./media.js";
 import type { UpdateEntry } from "./types.js";
 import { useLocale, useT } from "./i18n/useT.js";
-import { updateDate } from "./message-time.js";
+import { updateShortDate } from "./message-time.js";
 
 function UpdateBadge({ text, color }: { text: string | null; color?: string }) {
   if (!text) return null;
@@ -37,6 +37,19 @@ export function UpdateCard({
   const badgeText = primaryCategory?.name ?? (entry.unread ? t("New") : null);
   const coverAttr = coverUrl ? "true" : undefined;
 
+  const footer = (
+    <span className="qb-update-foot">
+      <span className="qb-author">
+        <Avatar name={entry.author} avatarUrl={entry.avatarUrl} />
+        <span>
+          {entry.author}
+          <small>{entry.authorRole ?? t("Team")}</small>
+        </span>
+      </span>
+      {onOpen && <Icon name="chevron" />}
+    </span>
+  );
+
   const content = (
     <>
       <span className="qb-update-visual" data-cover={coverAttr}>
@@ -51,21 +64,13 @@ export function UpdateCard({
         )}
         <span className="qb-update-scrim">
           <UpdateBadge text={badgeText} color={primaryCategory?.color} />
-          <span className="qb-date">{updateDate(entry, locale)}</span>
+          <span className="qb-date">{updateShortDate(entry, locale)}</span>
           <span className="qb-update-title">{entry.title}</span>
           <span className="qb-update-excerpt">{entry.body}</span>
+          {coverUrl && footer}
         </span>
       </span>
-      <span className="qb-update-foot">
-        <span className="qb-author">
-          <Avatar name={entry.author} avatarUrl={entry.avatarUrl} />
-          <span>
-            {entry.author}
-            <small>{entry.authorRole ?? t("Team")}</small>
-          </span>
-        </span>
-        {onOpen && <Icon name="chevron" />}
-      </span>
+      {!coverUrl && footer}
     </>
   );
 

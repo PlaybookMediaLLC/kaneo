@@ -70,7 +70,7 @@ export interface LauncherHandle {
 
 // Default launcher colors — shown briefly before the server theme fetch
 // completes, or as the permanent colors if the fetch fails.
-const DEFAULT_BG = "#ffffff";
+const DEFAULT_BG = "#fff";
 const DEFAULT_FG = "#171717";
 
 const MESSENGER_ICON = svgIcon(22, "chat");
@@ -132,8 +132,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     card?: AnnouncementCard;
   } | null = null;
   let localDismissed = false;
-  const contained =
-    process.env.QUILLS_BROWSER_IIFE !== "true" && Boolean(opts.root);
+  const contained = process.env.QUILLS_BROWSER_IIFE !== "true" && !!opts.root;
   const edge = contained ? "0px" : `${opts.offset?.side ?? 20}px`;
   const bottom = contained ? 0 : (opts.offset?.bottom ?? 20);
   const greetingDismissed = (): boolean => {
@@ -174,11 +173,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   const showEl = (n: HTMLElement, visible: boolean, display = "flex") => {
     n.style.display = visible ? display : "none";
   };
-  const side = opts.placement === "left" ? "left" : "right";
+  const side = opts.placement;
   const pos = `position:${contained ? "absolute" : "fixed"}`;
   const btn = mk(
     "button",
-    `${pos};bottom:${bottom}px;${side}:${edge};display:flex;width:40px;height:40px;border-radius:50%;background-color:${DEFAULT_BG};color:${DEFAULT_FG};opacity:0`,
+    `${pos};bottom:${bottom}px;${side}:${edge};display:flex;width:40px;height:40px;border-radius:50%;background:${DEFAULT_BG};color:${DEFAULT_FG};opacity:0`,
     "quackback-launcher",
   );
   btn.inert = true;
@@ -209,7 +208,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   btn.appendChild(labelSpan);
 
   // Unread-count badge, top-right of the button. High-contrast red (#dc2626 on #fff >= 4.8:1).
-  const badge = mk("span", "display:none");
+  const badge = mk("span", "display:none", "quackback-u");
   attr(badge, "aria-hidden", "true");
   btn.appendChild(badge);
 
@@ -238,7 +237,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   on(bubbleText, "click", openAnnouncement);
 
   // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast.
-  const bubbleClose = mk("button", "width:28px;height:28px");
+  const bubbleClose = mk("button", "width:28px;height:28px", "quackback-x");
   attr(bubbleClose, "aria-label", copy.dismiss);
   bubbleClose.innerHTML = svgIcon(12, "close");
   const avatar = mkImg(
@@ -248,35 +247,30 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   const setA = (n: Element, k: string, v: string | null) =>
     v ? attr(n, k, v) : n.removeAttribute(k);
   const fillCard = (c: AnnouncementCard) => {
-    bubbleText.replaceChildren();
+    const body = mk("span", "", "quackback-c");
     const cover = safeIconUrl(c.coverImageUrl);
     if (cover) {
       const img = mkImg();
       img.onerror = () => img.remove();
       img.src = cover;
-      bubbleText.appendChild(img);
+      body.appendChild(img);
     }
     const pill = mk("em");
     pill.append(
       mk("i", c.categoryColor ? `background:${c.categoryColor}` : ""),
-      c.categoryName ||
-        copy.newUpdate.split("{")[0]!.trim().slice(0, -1).trim() ||
-        "New",
+      c.categoryName || copy.badge,
     );
-    const cta = mk("span", "", "", c.cta || "Read more");
+    body.append(pill, mk("b", "", "", c.title));
+    if (c.excerpt) body.append(mk("small", "", "", c.excerpt));
+    const cta = mk("span", "", "quackback-a", c.cta || "Read more");
     attr(cta, "aria-hidden", "true");
-    const scrim = mk("span");
-    scrim.append(
-      pill,
-      mk("b", "", "", c.title),
-      ...(c.excerpt ? [mk("small", "", "", c.excerpt)] : []),
-      cta,
-    );
-    bubbleText.appendChild(scrim);
+    const wrap = mk("span");
+    wrap.append(body, cta);
+    bubbleText.replaceChildren(wrap);
   };
   const renderGreeting = () => {
     const card = announcement?.card;
-    bubble.classList.toggle("quackback-card", Boolean(card));
+    bubble.classList.toggle("quackback-card", !!card);
     attr(bubble, "role", card ? "region" : "status");
     setA(bubble, "aria-label", card ? card.title : null);
     setA(bubble, "aria-live", card ? null : "polite");
@@ -441,7 +435,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     announce(text, onClick, avatarUrl, card) {
       const url = safeIconUrl(avatarUrl);
-      showEl(avatar, Boolean(url && !card), "block");
+      showEl(avatar, !!(url && !card), "block");
       if (url) avatar.src = url;
       else avatar.removeAttribute("src");
       announcement =
@@ -493,9 +487,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       if (announcement?.card) renderGreeting();
     },
     setPlacement(s) {
+      ensureStyles(s);
+      const l = s === "left";
       for (const node of [btn, bubble]) {
-        node.style.left = s === "left" ? edge : "";
-        node.style.right = s === "right" ? edge : "";
+        node.style.left = l ? edge : "";
+        node.style.right = l ? "" : edge;
       }
     },
     reveal() {

@@ -202,14 +202,12 @@ export function HomeView({
           <Icon name="chevron" />
         </button>
       )}
-      {openPortal && <PortalLink send={openPortal} />}
-      {changeAvatar && <AvatarSetting change={changeAvatar} />}
       {latest && has("updates") && (
         <section className="qb-latest">
           <div className="qb-section-label">
             <span>
-              <Icon name="updates" />
-              {latest.unread ? t("New update") : t("Latest update")}
+              <Icon name="gift" />
+              {t("Latest update")}
             </span>
             <button type="button" onClick={() => navigate("updates")}>
               {t("See all")} <Icon name="chevron" />
@@ -235,6 +233,8 @@ export function HomeView({
           offline={offline}
         />
       )}
+      {openPortal && <PortalLink send={openPortal} />}
+      {changeAvatar && <AvatarSetting change={changeAvatar} />}
     </div>
   );
 }

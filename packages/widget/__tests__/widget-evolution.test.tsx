@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { WidgetView } from "../src/ui/index.js";
 import { helpIconFor } from "../src/ui/help-icons.js";
+import { updateShortDate } from "../src/ui/message-time.js";
 import { createApi } from "../src/adapter/api.js";
 import { loadSnapshot } from "../src/adapter/load.js";
 
@@ -371,5 +372,25 @@ describe("widget evolution (Phase 3 & 4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "11 votes" }));
     expect(onVote).toHaveBeenCalledWith("p1", true);
     expect(screen.getByRole("heading", { name: "Feedback" })).toBeDefined();
+  });
+
+  it("formats compact card dates with updateShortDate and falls back safely", () => {
+    const year = new Date().getFullYear();
+    expect(
+      updateShortDate(
+        { date: "Fallback", publishedAt: `${year}-06-14T12:00:00.000Z` },
+        "en-US",
+      ),
+    ).toBe("Jun 14");
+    expect(
+      updateShortDate(
+        { date: "Fallback", publishedAt: `${year - 1}-06-14T12:00:00.000Z` },
+        "en-US",
+      ),
+    ).toBe(`Jun 14, ${year - 1}`);
+    expect(
+      updateShortDate({ date: "Dec 14", publishedAt: "not-a-date" }, "en-US"),
+    ).toBe("Dec 14");
+    expect(updateShortDate({ date: "Dec 14" }, "en-US")).toBe("Dec 14");
   });
 });

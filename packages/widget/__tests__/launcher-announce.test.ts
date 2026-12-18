@@ -103,4 +103,24 @@ describe("launcher announcement", () => {
     );
     expect(bubble().style.display).toBe("none");
   });
+
+  it("derives clean fallback category badges for CJK fullwidth colons and French spacing, and updates styles on setPlacement", () => {
+    const launcher = createLauncher({
+      placement: "right",
+      locale: "zh",
+      onClick: vi.fn(),
+    });
+    launcher.announce("新功能", vi.fn(), undefined, { title: "新功能" });
+    const card = document.querySelector(".quackback-card") as HTMLElement;
+    expect(card.querySelector("em")?.textContent).toBe("新");
+
+    launcher.setLocale("fr");
+    expect(card.querySelector("em")?.textContent).toBe("Nouveau");
+
+    launcher.setPlacement("left");
+    const css =
+      document.getElementById("quackback-widget-styles")?.textContent ?? "";
+    expect(css).toContain("right:-8px");
+    expect(css).toContain("align-items:start");
+  });
 });

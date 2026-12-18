@@ -36,18 +36,16 @@ export function FeedbackRow({
           <strong>{post.title}</strong>
           <span>{post.body}</span>
           <small>
-            {post.author}
-            {post.status && (
-              <>
-                {" · "}
-                <span
-                  className="qb-status-dot"
-                  data-status={status}
-                  aria-hidden="true"
-                />
-                {t(feedbackStatusLabels[post.status])}
-              </>
-            )}
+            <span
+              className="qb-status-dot"
+              data-status={status}
+              title={t(feedbackStatusLabels[status])}
+              aria-hidden="true"
+            />
+            <span className="qb-sr-only">
+              {t(feedbackStatusLabels[status])},{" "}
+            </span>
+            <span className="qb-feedback-author">{post.author}</span>
             {post.following && ` · ${t("Following")}`}
           </small>
         </span>

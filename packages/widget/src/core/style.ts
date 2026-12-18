@@ -11,37 +11,41 @@ export function ensureStyles(side: "left" | "right"): void {
   currentSide = side;
   const el = existing ?? document.createElement("style");
   el.id = STYLE_ID;
+  const left = side === "left";
   el.textContent = (
     `~launcher,~panel{z-index:2147483647}` +
     `~bubble,~backdrop{z-index:2147483646}` +
     `~launcher{contain:layout style;padding:0;font:600 14px system-ui,sans-serif;transition:opacity .2s cubic-bezier(.23,1,.32,1),transform .2s cubic-bezier(.23,1,.32,1),background-color .18s ease-out}` +
-    `~launcher,~card>button:last-child{box-shadow:0 2px 10px #0002}` +
-    `~launcher,~launcher>span:last-child,~bubble>button:last-child,~panel-close{align-items:center;justify-content:center}` +
+    `~launcher,~card ~x,~a{box-shadow:0 2px 10px #0002}` +
+    `~launcher,~u,~x,~panel-close{align-items:center;justify-content:center}` +
     `~launcher,~bubble button,~panel-close{border:0;cursor:pointer}` +
-    `~launcher>span:last-child,~panel{box-sizing:border-box}` +
-    `~launcher>span:last-child,~panel,~backdrop{pointer-events:none}` +
-    `~launcher>span:last-child{position:absolute;top:-2px;inset-inline-end:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc2626;font:600 11px/1 system-ui,sans-serif;box-shadow:0 0 0 2px #fff}` +
+    `~u,~panel,~c{box-sizing:border-box}` +
+    `~u,~panel,~backdrop{pointer-events:none}` +
+    `~u{position:absolute;top:-2px;inset-inline-end:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#dc2626;font:600 11px/1 system-ui,sans-serif;box-shadow:0 0 0 2px #fff}` +
     `~bubble{align-items:center;gap:8px;font:13px/1.35 system-ui,sans-serif}` +
-    `~bubble:not(~card),~card em,~card span>span:last-child{background:#fff;color:#111827}` +
-    `~bubble:not(~card),~card>button:first-child,~panel{box-shadow:0 12px 32px #0004,0 4px 12px #0002}` +
+    `~bubble:not(~card),~card em{background:#fff;color:#111827}` +
+    `~bubble:not(~card),~c,~panel{box-shadow:0 12px 32px #0004,0 4px 12px #0002}` +
     `~bubble:not(~card){max-width:260px;padding:10px 12px;border-radius:14px}` +
-    `~bubble>button:first-child{flex:1;background:none;color:inherit;font:inherit;text-align:start;padding:2px 0;min-height:24px}` +
-    `~bubble>button:last-child,~panel-close{display:flex;border-radius:50%;color:#374151}` +
-    `~bubble>button:last-child{flex-shrink:0;padding:0;background:none}` +
-    `~launcher>span:last-child,~bubble~card>button{color:#fff}` +
-    `~card>button:first-child,~panel{overflow:hidden;border-radius:20px}` +
-    `~card>button:last-child,~panel-close{position:absolute;top:12px;inset-inline-end:12px}` +
+    `~bubble>button:first-child{flex:1;min-width:0;background:none;color:inherit;font:inherit;text-align:start;padding:2px 0;min-height:24px}` +
+    `~x,~panel-close{display:flex;border-radius:50%;color:#374151}` +
+    `~x{flex-shrink:0;padding:0;background:none}` +
+    `~u,~bubble~card>button{color:#fff}` +
+    `~c,~panel{overflow:hidden;border-radius:20px}` +
+    `~panel-close{position:absolute;top:12px;inset-inline-end:12px}` +
     `~card{width:min(320px,100vw - 32px)}` +
-    `~card>button:first-child{position:relative;display:block;width:100%;padding:0;background:#111827}` +
-    `~card>button:last-child{background:#000d}` +
-    `~card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` +
-    `~card>button>span{position:relative;display:flex;flex-direction:column;align-items:start;gap:8px;padding:16px;min-height:200px;background:linear-gradient(#0004,#000d)}` +
-    `~card em,~card span>span:last-child{display:inline-flex;align-items:center;border-radius:99px;font:600 12px/1 system-ui,sans-serif}` +
-    `~card em{margin-bottom:auto;margin-inline-end:36px;gap:6px;padding:5px 10px}` +
+    `~card>button:first-child{padding:0}` +
+    `~card ~x{position:absolute;top:-8px;${left ? "right" : "left"}:-8px}` +
+    `~card>button>span{display:flex;flex-direction:column;align-items:${left ? "start" : "end"};gap:8px}` +
+    `~c{position:relative;display:flex;flex-direction:column;align-items:start;gap:8px;width:100%;min-height:280px;padding:16px}` +
+    `~c,~card ~x,~a{background:#111827}` +
+    `~c>*{position:relative}` +
+    `~card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask:linear-gradient(#000 32%,#0000 76%)}` +
+    `~card em,~a{display:inline-flex;align-items:center;border-radius:99px;font:600 12px/1 system-ui,sans-serif}` +
+    `~card em{margin-bottom:auto;gap:8px;padding:5px 12px}` +
     `~card i{width:8px;height:8px;border-radius:50%;background:#16a34a}` +
     `~card b,~card small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}` +
-    `~card b{font:600 16px/1.3 system-ui,sans-serif}~card small{color:#fffd}` +
-    `~card span>span:last-child{margin-top:4px;align-self:end;padding:8px 12px}` +
+    `~card b{font:600 18px/1.35 system-ui,sans-serif}~card small{color:#fffd}` +
+    `~a{padding:10px 16px}` +
     `~launcher:focus-visible,~bubble button:focus-visible,~panel-close:focus-visible{outline:2px solid #71665c;outline-offset:3px}` +
     `~card button:focus-visible{outline-color:#fff;box-shadow:0 0 0 4px #111827}` +
     `~occluded{opacity:0!important;pointer-events:none!important;transform:scale(.92)!important}` +

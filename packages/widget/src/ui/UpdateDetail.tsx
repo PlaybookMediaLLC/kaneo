@@ -93,7 +93,10 @@ function LinkedRequestsSection({
           onClick={() => onOpenPost(post.id)}
         >
           <span className="qb-linked-title">{post.title}</span>
-          <span className="qb-linked-meta">
+          <span
+            className="qb-linked-meta"
+            data-has-voters={post.voters?.length ? "true" : undefined}
+          >
             {!!post.voters?.length && <VoterAvatars voters={post.voters} />}
             {post.stage === "shipped" && (
               <span
@@ -138,6 +141,7 @@ export function UpdateDetail({
   onHeroError?: () => void;
   offline?: boolean;
 }) {
+  const t = useT();
   const locale = useLocale();
   const [heroFailed, setHeroFailed] = useState(false);
   useEffect(() => setHeroFailed(false), [entry.featuredImageUrl]);
@@ -145,7 +149,6 @@ export function UpdateDetail({
     !heroFailed && entry.featuredImageUrl
       ? safeMediaUrl(entry.featuredImageUrl)
       : undefined;
-  const primaryCategory = entry.categories?.[0];
   const related = resolveLinkedPosts(entry, posts);
 
   return (
@@ -166,25 +169,14 @@ export function UpdateDetail({
           />
         </div>
       )}
-      <div className="qb-update-meta">
-        {primaryCategory && (
-          <span className="qb-update-pill qb-update-pill-subtle">
-            <i
-              className="qb-update-pill-dot"
-              style={{ backgroundColor: primaryCategory.color }}
-            />
-            {primaryCategory.name}
-          </span>
-        )}
-        <span className="qb-date">{updateDate(entry, locale)}</span>
-      </div>
+      <span className="qb-date">{updateDate(entry, locale)}</span>
       <h1>{entry.title}</h1>
       <RichContent body={entry.body} blocks={entry.blocks} />
       <div className="qb-byline">
         <Avatar name={entry.author} avatarUrl={entry.avatarUrl} />
         <div>
           <strong>{entry.author}</strong>
-          {entry.authorRole && <span>{entry.authorRole}</span>}
+          <span>{entry.authorRole ?? t("Team")}</span>
         </div>
       </div>
       <UpdateActions entry={entry} onReact={onReact} onShare={onShare} />
