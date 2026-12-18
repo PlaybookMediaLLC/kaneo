@@ -70,7 +70,7 @@ export function CoverImageField({
           <div className="overflow-hidden rounded-xl border border-border bg-muted/40">
             <img
               src={trimmed}
-              alt=""
+              alt={t("team-changelog.editor.coverImage")}
               referrerPolicy="no-referrer"
               onError={() => setPreviewFailed(true)}
               className="aspect-[16/9] max-h-56 w-full object-cover"

@@ -12,7 +12,7 @@ import { CoverImageField } from "./cover-image-field";
 import { EntryLanguages } from "./entry-languages";
 import { PublishPopover } from "./publish-popover";
 import { SaveIndicator } from "./save-indicator";
-import { useEntryAutosave } from "./use-entry-autosave";
+import { useEntryAutosave } from "../use-entry-autosave";
 
 export interface EntryEditorProps {
   workspaceId: string;

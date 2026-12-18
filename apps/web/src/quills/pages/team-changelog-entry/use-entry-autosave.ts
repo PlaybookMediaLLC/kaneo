@@ -1,13 +1,13 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { GetChangelogEntryResponse } from "../../../api/team/get-changelog-entry";
-import { useCreateChangelogEntry } from "../../../hooks/team/use-create-changelog-entry";
-import { useUpdateChangelogEntry } from "../../../hooks/team/use-update-changelog-entry";
-import { useTeamRuntime } from "../../../team/runtime";
-import { toast } from "../../../ui/upstream";
-import { isValidCoverUrl, saveBody } from "../save-body";
-import { saveProblem } from "../save-problem";
-import { useAutosave } from "../use-autosave";
+import type { GetChangelogEntryResponse } from "../../api/team/get-changelog-entry";
+import { useCreateChangelogEntry } from "../../hooks/team/use-create-changelog-entry";
+import { useUpdateChangelogEntry } from "../../hooks/team/use-update-changelog-entry";
+import { useTeamRuntime } from "../../team/runtime";
+import { toast } from "../../ui/upstream";
+import { isValidCoverUrl, saveBody } from "./save-body";
+import { saveProblem } from "./save-problem";
+import { useAutosave } from "./use-autosave";
 
 export interface EntryDraft {
   title: string;

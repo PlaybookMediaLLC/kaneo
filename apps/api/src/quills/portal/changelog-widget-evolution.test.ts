@@ -279,7 +279,9 @@ describe.skipIf(!url)("Albus widget evolution changelog contracts", () => {
         .where(eq(posts.id, hiddenPost.postId as PostId));
       await db
         .update(boards)
-        .set({ settings: { voteDisplay: "hidden" } })
+        .set({
+          settings: sql`coalesce(${boards.settings}, '{}'::jsonb) || '{"voteDisplay":"hidden"}'::jsonb`,
+        })
         .where(eq(boards.id, hiddenRow!.boardId));
 
       const [entry] = await db
