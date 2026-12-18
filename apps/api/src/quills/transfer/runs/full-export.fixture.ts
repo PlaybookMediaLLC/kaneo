@@ -22,8 +22,9 @@ const SEED_TABLES = new Set([
 ]);
 
 async function clearWorkspaceForImport(env: ContractEnv) {
-  const { eq, sql } = await import("drizzle-orm");
+  const { and, eq, isNull, notInArray, or, sql } = await import("drizzle-orm");
   const { portableTables } = await import("../archive");
+  const { principal } = await import("../../../database/quills/schema/auth");
   const { workspaceUserTable } = await import("../../../database/schema");
   const tablesToClear = [
     "export_runs",
@@ -53,12 +54,17 @@ async function clearWorkspaceForImport(env: ContractEnv) {
   }>;
   const activeIds = activeMembers.map((m) => m.userId);
   if (activeIds.length > 0) {
-    await env.db.execute(
-      sql`DELETE FROM quills.principal WHERE workspace_id = ${env.a} AND (kaneo_user_id IS NULL OR kaneo_user_id NOT IN (${sql.join(
-        activeIds.map((id) => sql`${id}`),
-        sql`, `,
-      )}))`,
-    );
+    await env.db
+      .delete(principal)
+      .where(
+        and(
+          eq(principal.workspaceId, env.a),
+          or(
+            isNull(principal.kaneoUserId),
+            notInArray(principal.kaneoUserId, activeIds),
+          ),
+        ),
+      );
   }
 }
 

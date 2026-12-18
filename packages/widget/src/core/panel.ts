@@ -64,17 +64,22 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   const [baseUrl, hash] = opts.widgetUrl.split("#");
   const url = `${baseUrl}${qs ? `?${qs}` : ""}${hash ? `#${hash}` : ""}`;
 
-  const backdrop = document.createElement("div");
+  const doc = document;
+  const mk = <K extends keyof HTMLElementTagNameMap>(t: K) =>
+    doc.createElement(t);
+  const copy = launcherCopy(opts.locale);
+
+  const backdrop = mk("div");
   backdrop.className = "quackback-backdrop";
   const listeners = new AbortController();
   const signal = { signal: listeners.signal };
   backdrop.addEventListener("click", opts.onBackdropClick, signal);
-  document.body.appendChild(backdrop);
+  doc.body.append(backdrop);
 
-  const panel = document.createElement("div");
+  const panel = mk("div");
   panel.className = "quackback-panel quackback-widget-iframe-wrapper";
   const inline = Boolean(opts.container);
-  const title = launcherCopy(opts.locale).title;
+  const title = copy.title;
   if (inline) {
     panel.classList.add("quackback-inline");
     setAttrs(panel, { role: "region", "aria-label": title });
@@ -88,9 +93,9 @@ export function createPanel(opts: PanelOptions): PanelHandle {
   // Closed, the panel is only transparent: inert keeps its frame out of the
   // host page's tab order and the accessibility tree until it opens.
   panel.inert = !inline;
-  (opts.container ?? document.body).appendChild(panel);
+  (opts.container ?? doc.body).append(panel);
 
-  const iframe = document.createElement("iframe");
+  const iframe = mk("iframe");
   iframe.style.cssText =
     "width:100%;height:100%;border:none;color-scheme:normal";
   setAttrs(iframe, {
@@ -101,41 +106,39 @@ export function createPanel(opts: PanelOptions): PanelHandle {
     allow: "clipboard-write",
   });
   if (typeof window !== "undefined" && window.crossOriginIsolated) {
+    let same = false;
     try {
-      if (
-        new URL(url, window.location.href).origin !== window.location.origin
-      ) {
-        iframe.setAttribute("credentialless", "");
-      }
+      same = new URL(url, location.href).origin === location.origin;
     } catch {
-      iframe.setAttribute("credentialless", "");
+      /* ignore */
     }
+    if (!same) iframe.setAttribute("credentialless", "");
   }
   iframe.className = "quackback-widget-iframe";
-  panel.appendChild(iframe);
+  panel.append(iframe);
 
-  const fallbackClose = document.createElement("button");
+  const fallbackClose = mk("button");
   fallbackClose.type = "button";
   fallbackClose.className = "quackback-panel-close";
-  fallbackClose.setAttribute("aria-label", "Close feedback widget");
+  fallbackClose.setAttribute("aria-label", copy.close);
   fallbackClose.innerHTML = svgIcon(16, "close");
   fallbackClose.addEventListener("click", opts.onBackdropClick, signal);
-  if (!inline) panel.appendChild(fallbackClose);
+  if (!inline) panel.append(fallbackClose);
 
   let open = false;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let previousFocus: HTMLElement | null = null;
   const restoreFocus = () => {
-    if (panel.contains(document.activeElement) && previousFocus?.isConnected)
+    if (panel.contains(doc.activeElement) && previousFocus?.isConnected)
       previousFocus.focus();
     previousFocus = null;
   };
-  document.addEventListener(
+  doc.addEventListener(
     "keydown",
     (event) => {
       if (open && !inline && event.key === "Escape") opts.onBackdropClick();
     },
-    { signal: listeners.signal },
+    signal,
   );
 
   const toggle = (cls: string, on: boolean) => {

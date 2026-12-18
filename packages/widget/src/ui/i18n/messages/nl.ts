@@ -290,6 +290,11 @@ const nl: Catalog = {
   "Could not connect to a person. Please try again.":
     "Kan geen verbinding maken met een persoon. Probeer het opnieuw.",
   Support: "Support",
+  Subscribe: "Abonneren",
+  Subscribed: "Geabonneerd",
+  Trending: "Populair",
+  "Your email": "Je e-mailadres",
+  "Filter feedback": "Feedback filteren",
 };
 
 export default nl;

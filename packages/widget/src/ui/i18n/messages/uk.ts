@@ -296,6 +296,11 @@ const uk: Catalog = {
   "Could not connect to a person. Please try again.":
     "Не вдалося з’єднатися з оператором. Спробуйте ще раз.",
   Support: "Підтримка",
+  Subscribe: "Підписатися",
+  Subscribed: "Підписано",
+  Trending: "Популярне",
+  "Your email": "Ваш email",
+  "Filter feedback": "Фільтр відгуків",
 };
 
 export default uk;

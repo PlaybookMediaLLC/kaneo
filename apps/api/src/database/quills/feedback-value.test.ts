@@ -567,7 +567,7 @@ describe.skipIf(!url)("RFC 0003 schema seams", () => {
           db.insert(changelogReactions).values({
             changelogEntryId: fa.entry,
             principalId: fa.other,
-            emoji: "🔥" as never,
+            emoji: "🤖" as never,
           }),
       ],
       ["feedback_signals_source_check", signal({ conversationId: null })],

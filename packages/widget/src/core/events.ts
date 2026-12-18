@@ -16,27 +16,23 @@ export function createEmitter(): Emitter {
   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   const listeners: { [K in EventName]?: any[] } = {};
 
+  const off: Emitter["off"] = (name, handler) => {
+    if (!handler) {
+      delete listeners[name];
+      return;
+    }
+    const current = listeners[name];
+    if (current) listeners[name] = current.filter((h) => h !== handler);
+  };
+
   return {
     on(name, handler) {
       // oxlint-disable-next-line @typescript-eslint/no-explicit-any
       const list: any[] = (listeners[name] ??= []);
       list.push(handler);
-      return () => {
-        const current = listeners[name];
-        if (!current) return;
-        listeners[name] = current.filter((h) => h !== handler);
-      };
+      return () => off(name, handler);
     },
-
-    off(name, handler) {
-      if (!handler) {
-        delete listeners[name];
-        return;
-      }
-      const current = listeners[name];
-      if (!current) return;
-      listeners[name] = current.filter((h) => h !== handler);
-    },
+    off,
 
     emit(name, payload) {
       const list = listeners[name];

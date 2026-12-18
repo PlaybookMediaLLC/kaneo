@@ -1333,6 +1333,62 @@ describe("sdk server-driven launcher config", () => {
     ) as HTMLIFrameElement;
     expect(iframe.getAttribute("title")).toBe("Aide");
   });
+
+  it("auto-opens on unread announcement even when server style is none, unless host disables announcements", () => {
+    const { spy } = stubIframe();
+    sdk = createSDK();
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: WORKSPACE,
+      preload: "idle",
+    });
+    fireReady();
+
+    // Server sends auto-open (open: true) with style: "none" -> panel must still open.
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: ORIGIN,
+        source:
+          document.querySelector<HTMLIFrameElement>("iframe")?.contentWindow,
+        data: {
+          type: "quackback:announce",
+          entryId: "c1",
+          title: "Major Release",
+          open: true,
+          style: "none",
+        },
+      }),
+    );
+    expect(sdk.isOpen()).toBe(true);
+    sdk.dispatch("close");
+
+    // Host explicitly sets announcements: "none" -> suppresses auto-open too.
+    sdk.dispatch("destroy");
+    sdk = createSDK();
+    sdk.dispatch("init", {
+      instanceUrl: ORIGIN,
+      workspace: WORKSPACE,
+      preload: "idle",
+      announcements: "none",
+    });
+    fireReady();
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: ORIGIN,
+        source:
+          document.querySelector<HTMLIFrameElement>("iframe")?.contentWindow,
+        data: {
+          type: "quackback:announce",
+          entryId: "c2",
+          title: "Suppressed Release",
+          open: true,
+          style: "card",
+        },
+      }),
+    );
+    expect(sdk.isOpen()).toBe(false);
+    spy.mockRestore();
+  });
 });
 
 describe("sdk facade click-to-load default (#316)", () => {

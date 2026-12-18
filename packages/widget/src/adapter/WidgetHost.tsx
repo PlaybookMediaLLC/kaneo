@@ -35,6 +35,7 @@ type Config = {
   pollIntervalMs: number;
   ai: boolean;
   brandName: string | null;
+  logoUrl: string | null;
   showPoweredBy: boolean;
 };
 type Target = Extract<ParentMessage, { type: "open" }>["target"];
@@ -94,6 +95,7 @@ interface StoredWidgetConfig {
   home?: { greeting: string | null; subtitle: string | null };
   ai?: boolean;
   brandName?: string | null;
+  logoUrl?: string | null;
   showPoweredBy?: boolean;
 }
 
@@ -142,6 +144,7 @@ function buildResolvedConfig(
       pollIntervalMs: Math.max(5000, pollIntervalMs),
       ai: stored.ai === true,
       brandName: stored.brandName ?? null,
+      logoUrl: stored.logoUrl ?? null,
       showPoweredBy: stored.showPoweredBy !== false,
     },
     initialView: params.get("view") ?? (supportOnly ? "chat" : null),
@@ -405,12 +408,19 @@ export function WidgetHost({
         unread.current.data = count;
         postUnread();
       },
-      announce: (entry, open) =>
+      announce: (entry, open, style) =>
         bridge.current?.post({
           type: "quackback:announce",
           entryId: entry.id,
           title: entry.title,
           open,
+          ...(entry.excerpt && { excerpt: entry.excerpt }),
+          ...(entry.featuredImageUrl && {
+            coverImageUrl: entry.featuredImageUrl,
+          }),
+          ...(entry.category?.name && { categoryName: entry.category.name }),
+          ...(entry.category?.color && { categoryColor: entry.category.color }),
+          ...(style && { style }),
         }),
       expired: visitor.expire,
     },
@@ -423,7 +433,7 @@ export function WidgetHost({
     ready ? visitor.session : null,
     visitor.identified,
     active,
-    ready && config.surfaces.messenger,
+    ready && (config.surfaces.messenger || config.surfaces.changelog),
     (email) =>
       bridge.current?.post({
         type: "quackback:event",
@@ -453,7 +463,7 @@ export function WidgetHost({
   const updatesSubscription = useUpdatesSubscription(
     api,
     ready ? visitor.session : null,
-    visitor.identified,
+    visitor.identified || Boolean(contact.contactEmail?.email),
     active && ready && config.surfaces.changelog,
   );
 
@@ -567,6 +577,8 @@ export function WidgetHost({
             greeting: config.greeting,
             brandName: product?.name ?? config.brandName ?? undefined,
             brandAccent: product?.color,
+            logoUrl: config.logoUrl ?? undefined,
+            aiEnabled: config.ai,
             showPoweredBy: config.showPoweredBy,
           }
         : { showPoweredBy: false })}

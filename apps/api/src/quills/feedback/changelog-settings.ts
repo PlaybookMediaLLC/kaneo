@@ -15,6 +15,10 @@ const emailsDisabledDescription =
   "Changelog email preference. It is stored and returned, but it does not stop the shipped notices sent when an entry is published; use `notify` on the entry for that. Defaults to false.";
 const widgetAutoOpenDescription =
   "The widget opens the newest unread entry on a customer's next visit, once. Off by default.";
+const widgetAnnouncementStyle = z.enum(["card", "whisper", "none"]).openapi({
+  description:
+    "How the launcher announces a new unread entry while closed: `card` shows a visual release card, `whisper` shows a single-line title bubble, and `none` stays silent. Defaults to `card`.",
+});
 const stored = z
   .object({
     audience,
@@ -22,6 +26,7 @@ const stored = z
     autoSubscribe: z.boolean(),
     emailsDisabled: z.boolean(),
     widgetAutoOpen: z.boolean(),
+    widgetAnnouncementStyle,
   })
   .partial();
 const response = z
@@ -40,6 +45,7 @@ const response = z
     widgetAutoOpen: z.boolean().openapi({
       description: widgetAutoOpenDescription,
     }),
+    widgetAnnouncementStyle,
   })
   .openapi("QuillsChangelogSettings");
 const DEFAULTS: z.output<typeof response> = {
@@ -48,6 +54,7 @@ const DEFAULTS: z.output<typeof response> = {
   autoSubscribe: true,
   emailsDisabled: false,
   widgetAutoOpen: false,
+  widgetAnnouncementStyle: "card",
 };
 /** Stored values over the defaults; an invalid stored value reads as the default. */
 const resolve = (value: unknown) => ({
@@ -58,6 +65,15 @@ const resolve = (value: unknown) => ({
 /** Whether the widget opens the newest unread entry on a customer's next visit (#108). */
 export const widgetAutoOpen = async (db: Database) =>
   resolve(await readSettingsKey(db, "metadata", KEY)).widgetAutoOpen;
+
+/** The workspace's launcher announcement preferences for unread changelog entries. */
+export const widgetAnnouncementSettings = async (db: Database) => {
+  const resolved = resolve(await readSettingsKey(db, "metadata", KEY));
+  return {
+    widgetAutoOpen: resolved.widgetAutoOpen,
+    widgetAnnouncementStyle: resolved.widgetAnnouncementStyle,
+  };
+};
 
 const getSettings = defineQuillsRoute({
   method: "get",
@@ -96,6 +112,7 @@ const updateSettings = defineQuillsRoute({
         .boolean()
         .optional()
         .openapi({ description: widgetAutoOpenDescription }),
+      widgetAnnouncementStyle: widgetAnnouncementStyle.optional(),
     })
     .refine(someField, "Change at least one field"),
   response,
@@ -112,6 +129,7 @@ const updateSettings = defineQuillsRoute({
       autoSubscribe: String(result.autoSubscribe),
       emailsDisabled: String(result.emailsDisabled),
       widgetAutoOpen: String(result.widgetAutoOpen),
+      widgetAnnouncementStyle: result.widgetAnnouncementStyle,
     },
   }),
   handler: async ({ db, body }) => {
@@ -121,6 +139,7 @@ const updateSettings = defineQuillsRoute({
         autoSubscribe: body.autoSubscribe,
         emailsDisabled: body.emailsDisabled,
         widgetAutoOpen: body.widgetAutoOpen,
+        widgetAnnouncementStyle: body.widgetAnnouncementStyle,
       }).filter(([, value]) => value !== undefined),
     );
     return resolve(

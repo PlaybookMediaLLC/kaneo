@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { ChangelogId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
 import { apiRouter, responseTimestamp, z } from "../../openapi";
@@ -11,9 +11,9 @@ import { changelogEntries } from "../../database/quills/schema/changelog";
 import { FEEDBACK_REACTION_EMOJIS } from "../../database/quills/schema/posts";
 import { defineQuillsRoute, type Database } from "../framework/define-route";
 import { notFound } from "../feedback/visibility";
-import { widgetAutoOpen } from "../feedback/changelog-settings";
 import { principal } from "../../database/quills/schema/auth";
-import { entryVisible, readMark } from "./feedback/changelog";
+import { entryVisible } from "./feedback/changelog";
+import { loadChangelogUnread } from "./feedback/changelog-announce";
 import { reactionList, reactionsFor } from "./feedback/changelog-reactions";
 import {
   changelogScopeFields,
@@ -213,6 +213,13 @@ export const markChangelogRead = (audience: Customer) =>
     },
   });
 
+const emptyUnread = () => ({
+  count: 0,
+  announce: null,
+  autoOpen: false,
+  announcementStyle: "card" as const,
+});
+
 export const getChangelogUnread = (audience: Customer) =>
   defineQuillsRoute({
     audience,
@@ -243,6 +250,24 @@ export const getChangelogUnread = (audience: Customer) =>
             description: "Entry title",
             example: "Dark mode is here",
           }),
+          excerpt: z.string().nullable().optional().openapi({
+            description: "Short plain-text excerpt for visual release cards",
+            example: "Connect Linear to create or link issues from feedback.",
+          }),
+          featuredImageUrl: z.string().nullable().optional().openapi({
+            description: "Optional cover image URL for visual release cards",
+            example: "https://cdn.example.com/releases/linear-sync.png",
+          }),
+          category: z
+            .object({
+              name: z.string(),
+              color: z.string(),
+            })
+            .nullable()
+            .optional()
+            .openapi({
+              description: "Primary changelog category badge, if any",
+            }),
         })
         .nullable()
         .openapi({
@@ -253,53 +278,24 @@ export const getChangelogUnread = (audience: Customer) =>
         description:
           "Whether to open the widget to `announce` instead of showing its title (changelog setting widgetAutoOpen). False when announce is null.",
       }),
+      announcementStyle: z.enum(["card", "whisper", "none"]).openapi({
+        description:
+          "Launcher announcement style configured in changelog settings (`card`, `whisper`, or `none`).",
+      }),
     }),
     responseDescription: "The unread count and the launcher announcement",
     handler: async ({ db, caller, query }) => {
       const viewer = await viewerFor(db, audience, caller);
-      if (!viewer.principalId)
-        return { count: 0, announce: null, autoOpen: false };
+      if (!viewer.principalId) return emptyUnread();
       const scope = await resolveChangelogScope(db, query);
-      if (scope.scoped && !scope.scopeKey)
-        return { count: 0, announce: null, autoOpen: false };
-      const me = viewer.principalId;
-      const mark = readMark(me, scope.scopeKey);
-      const announcedMark = scope.scopeKey
-        ? sql`coalesce((select ${changelogScopeReads.announcedAt} from ${changelogScopeReads} where ${changelogScopeReads.principalId} = ${sql.param(me, changelogScopeReads.principalId)} and ${changelogScopeReads.scopeKey} = ${scope.scopeKey}), '-infinity'::timestamptz)`
-        : sql`coalesce((select ${changelogReads.announcedAt} from ${changelogReads} where ${changelogReads.principalId} = ${sql.param(me, changelogReads.principalId)}), '-infinity'::timestamptz)`;
-      const unread = db
-        .select({ id: changelogEntries.id })
-        .from(changelogEntries)
-        .where(
-          and(
-            entryVisible(viewer),
-            scope.where,
-            gt(changelogEntries.publishedAt, mark),
-          ),
-        )
-        .limit(UNREAD_CAP)
-        .as("unread");
-      const [row] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(unread);
-      const [announce] = await db
-        .select({ id: changelogEntries.id, title: changelogEntries.title })
-        .from(changelogEntries)
-        .where(
-          and(
-            entryVisible(viewer),
-            scope.where,
-            gt(changelogEntries.publishedAt, mark),
-            gt(changelogEntries.publishedAt, announcedMark),
-          ),
-        )
-        .orderBy(desc(changelogEntries.publishedAt), desc(changelogEntries.id))
-        .limit(1);
-      return {
-        count: row?.count ?? 0,
-        announce: announce ?? null,
-        autoOpen: Boolean(announce) && (await widgetAutoOpen(db)),
-      };
+      if (scope.scoped && !scope.scopeKey) return emptyUnread();
+      return loadChangelogUnread(
+        db,
+        viewer,
+        viewer.principalId,
+        scope,
+        UNREAD_CAP,
+      );
     },
   });
 

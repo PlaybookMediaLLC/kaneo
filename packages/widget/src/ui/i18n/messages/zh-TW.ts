@@ -266,6 +266,11 @@ const zh_TW: Catalog = {
   "Could not connect to a person. Please try again.":
     "無法聯絡真人客服，請再試一次。",
   Support: "支援",
+  Subscribe: "訂閱",
+  Subscribed: "已訂閱",
+  Trending: "熱門",
+  "Your email": "您的電子郵件",
+  "Filter feedback": "篩選意見",
 };
 
 export default zh_TW;

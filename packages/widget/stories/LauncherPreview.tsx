@@ -10,6 +10,13 @@ export interface LauncherPreviewProps {
   open: boolean;
   backgroundColor: string;
   foregroundColor: string;
+  announce?: {
+    title: string;
+    excerpt?: string;
+    coverImageUrl?: string;
+    categoryName?: string;
+    categoryColor?: string;
+  };
 }
 
 export function LauncherPreview(props: LauncherPreviewProps) {
@@ -22,6 +29,7 @@ export function LauncherPreview(props: LauncherPreviewProps) {
     open,
     backgroundColor,
     foregroundColor,
+    announce,
   } = props;
 
   useEffect(() => {
@@ -40,6 +48,17 @@ export function LauncherPreview(props: LauncherPreviewProps) {
     launcher.setOpen(open);
     launcher.setColors({ backgroundColor, foregroundColor });
     launcher.reveal();
+    if (announce && !open) {
+      launcher.announce(
+        announce.title,
+        () => {
+          isOpen = true;
+          launcher.setOpen(true);
+        },
+        null,
+        announce,
+      );
+    }
     return () => {
       launcher.remove();
       removeStyles();
@@ -52,6 +71,7 @@ export function LauncherPreview(props: LauncherPreviewProps) {
     open,
     backgroundColor,
     foregroundColor,
+    announce,
   ]);
 
   return (

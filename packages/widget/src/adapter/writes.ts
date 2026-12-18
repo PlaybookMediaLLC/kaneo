@@ -291,8 +291,15 @@ export const writes = (api: Api) => ({
   updatesUnread: (signal?: AbortSignal, categories?: readonly string[]) =>
     api.request<{
       count: number;
-      announce: { id: string; title: string } | null;
+      announce: {
+        id: string;
+        title: string;
+        excerpt?: string | null;
+        featuredImageUrl?: string | null;
+        category?: { name: string; color: string } | null;
+      } | null;
       autoOpen: boolean;
+      announcementStyle?: "card" | "whisper" | "none";
     }>(
       "GET",
       `/widget/changelog/unread${queryString({ categories })}`,

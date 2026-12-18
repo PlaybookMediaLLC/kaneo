@@ -1,5 +1,5 @@
 import { SDK_VERSION } from "../version.js";
-import { isRec } from "./options.js";
+import { isBool, isNullStr, isRec } from "./options.js";
 
 declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
 
@@ -47,23 +47,17 @@ function copyChecked(
   }
   return true;
 }
-const isBool = (v: unknown) => typeof v === "boolean";
-const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
+const IIFE = process.env.QUILLS_BROWSER_IIFE === "true";
 const THEME_KEYS =
   "lightPrimary lightPrimaryForeground darkPrimary darkPrimaryForeground".split(
     " ",
   );
-const TAB_KEYS = "feedback changelog help chat messenger tickets home".split(
-  " ",
-);
-const BOOL_KEYS = (
-  process.env.QUILLS_BROWSER_IIFE === "true"
-    ? "imageUploadsInWidget hmacRequired showPoweredBy"
-    : "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy"
+const STR_KEYS = (
+  IIFE
+    ? "launcherGreeting launcherLabel launcherIconUrl"
+    : "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl"
 ).split(" ");
-const STR_KEYS =
-  "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl".split(" ");
 
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
@@ -86,14 +80,30 @@ export const serverConfigSchema = {
         t.themeMode = raw.theme.themeMode as "light" | "dark" | "user";
       out.theme = t;
     }
-    if (raw.tabs !== undefined) {
+    if (!IIFE && raw.tabs !== undefined) {
       const tabs: NonNullable<ServerConfig["tabs"]> = {};
-      if (!isRec(raw.tabs) || !copyChecked(raw.tabs, tabs, TAB_KEYS, isBool))
+      if (
+        !isRec(raw.tabs) ||
+        !copyChecked(
+          raw.tabs,
+          tabs,
+          "feedback changelog help chat messenger tickets home".split(" "),
+          isBool,
+        )
+      )
         return fail;
       out.tabs = tabs;
     }
     if (
-      !copyChecked(raw, out as Record<string, unknown>, BOOL_KEYS, isBool) ||
+      (!IIFE &&
+        !copyChecked(
+          raw,
+          out as Record<string, unknown>,
+          "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy".split(
+            " ",
+          ),
+          isBool,
+        )) ||
       !copyChecked(raw, out as Record<string, unknown>, STR_KEYS, isNullStr)
     )
       return fail;
@@ -137,9 +147,7 @@ export async function fetchServerConfig(
     const body: unknown = await res.json();
     if ((body as { enabled?: unknown } | null)?.enabled === false) return null;
     const parsed = serverConfigSchema.safeParse(
-      body && typeof body === "object" && "config" in body
-        ? (body as { config?: unknown }).config
-        : body,
+      isRec(body) && "config" in body ? body.config : body,
     );
     if (!parsed.success) return {};
     if (process.env.QUILLS_BROWSER_IIFE === "true") return parsed.data;

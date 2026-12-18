@@ -92,6 +92,11 @@ const entry = z
       description: "Times customers viewed the entry",
       example: 860,
     }),
+    featuredImageUrl: z.string().nullable().openapi({
+      description:
+        "Optional hero/cover image URL (http or https) shown on changelog cards and detail headers. Null when unset.",
+      example: "https://cdn.example.com/releases/linear-sync.png",
+    }),
     createdAt: responseTimestamp.openapi({
       description: "When the entry was created, in ISO 8601 UTC",
       example: "2026-11-18T14:32:05.000Z",
@@ -186,6 +191,7 @@ const fields = {
   principalId: changelogEntries.principalId,
   publishedAt: changelogEntries.publishedAt,
   displayDate: changelogEntries.displayDate,
+  featuredImageUrl: changelogEntries.featuredImageUrl,
   segmentIds: changelogEntries.segmentIds,
   viewCount: changelogEntries.viewCount,
   createdAt: changelogEntries.createdAt,
@@ -261,6 +267,25 @@ const displayDateField = date.nullable().optional().openapi({
     "Date to show readers instead of the publish date, ISO 8601 with a UTC offset. Allowed only on an entry that is published now; it cannot be in the future (400). A date on the same UTC day as the publish date is stored as null. Send null to show the publish date.",
   example: "2026-11-15T00:00:00Z",
 });
+const featuredImageUrlField = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((val) => {
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Use an http or https URL")
+  .nullable()
+  .optional()
+  .openapi({
+    description:
+      "Optional hero/cover image URL (http or https) shown on changelog cards and widget release announcements. Send null to clear.",
+    example: "https://cdn.example.com/releases/linear-sync.png",
+  });
 const notifyField = z.boolean().optional().openapi({
   description:
     "Whether publishing the entry in this request tells the voters and status followers of its linked posts that their request shipped. Defaults to true. Ignored when the request does not publish the entry. Notices are sent later by a background job, not by this request.",
@@ -448,8 +473,20 @@ async function withDetails(db: Db, rows: Row[], projects: string[]) {
     .orderBy(asc(changelogCategories.position), asc(changelogCategories.id));
   return rows.map(({ principalId, ...row }) => {
     const author = authors.find((a) => a.id === principalId);
+    const safeCover = (() => {
+      if (!row.featuredImageUrl) return null;
+      try {
+        const u = new URL(row.featuredImageUrl);
+        return u.protocol === "http:" || u.protocol === "https:"
+          ? u.toString()
+          : null;
+      } catch {
+        return null;
+      }
+    })();
     return {
       ...row,
+      featuredImageUrl: safeCover,
       status: statusOf(row.publishedAt),
       author: author?.name
         ? { id: author.id, name: author.name, avatarUrl: author.avatarUrl }
@@ -502,6 +539,7 @@ function changelogCreateHash(input: {
   content: string;
   publishState: z.output<typeof publishState>;
   displayDate?: string | null;
+  featuredImageUrl?: string | null;
   notify?: boolean;
   linkedPostIds?: PostId[];
   categoryIds?: ChangelogCategoryId[];
@@ -513,6 +551,7 @@ function changelogCreateHash(input: {
       content: input.content,
       publishState: input.publishState,
       displayDate: input.displayDate ?? null,
+      featuredImageUrl: input.featuredImageUrl ?? null,
       notify: input.notify ?? null,
       linkedPostIds: [...new Set(input.linkedPostIds ?? [])].sort(),
       categoryIds: [...new Set(input.categoryIds ?? [])].sort(),
@@ -765,6 +804,7 @@ const createEntry = defineQuillsRoute({
     }),
     publishState,
     displayDate: displayDateField,
+    featuredImageUrl: featuredImageUrlField,
     notify: notifyField,
     idempotencyKey: z.string().trim().min(8).max(100).optional().openapi({
       description:
@@ -806,6 +846,7 @@ const createEntry = defineQuillsRoute({
         principalId: actor.principalId,
         publishedAt,
         displayDate,
+        featuredImageUrl: body.featuredImageUrl ?? null,
         segmentIds: body.segmentIds ?? [],
         idempotencyKey: key ?? null,
         idempotencyHash: payloadHash,
@@ -858,6 +899,7 @@ const updateEntry = defineQuillsRoute({
       }),
       publishState: publishState.optional(),
       displayDate: displayDateField,
+      featuredImageUrl: featuredImageUrlField,
       notify: notifyField,
       addLinkedPostIds: idList("post")
         .min(1)
@@ -923,6 +965,7 @@ const updateEntry = defineQuillsRoute({
         contentJson: body.content === undefined ? undefined : null,
         publishedAt: body.publishState ? publishedAt : undefined,
         displayDate,
+        featuredImageUrl: body.featuredImageUrl,
         segmentIds: body.segmentIds,
         updatedAt: new Date(),
       })

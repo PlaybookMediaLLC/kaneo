@@ -8,6 +8,7 @@ export const getPortalChangelogEntryFixture = {
         content: "value",
         locale: null,
         publishedAt: "2026-01-01T00:00:00.000Z",
+        featuredImageUrl: null,
         author: null,
         categories: [],
         linkedPosts: [],

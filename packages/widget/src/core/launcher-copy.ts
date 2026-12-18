@@ -6,6 +6,7 @@ type Copy = {
   close: string;
   dismiss: string;
   newUpdate: string;
+  badge: string;
   title: string;
 };
 
@@ -34,5 +35,12 @@ export function launcherCopy(locale: string | undefined): Copy {
     COPY[tag.split("-")[0]!] ??
     COPY.en!
   ).split("|");
-  return { open, close, dismiss, newUpdate: `${prefix}{title}`, title };
+  return {
+    open,
+    close,
+    dismiss,
+    newUpdate: `${prefix}{title}`,
+    badge: prefix.trim().slice(0, -1).trim(),
+    title,
+  };
 }

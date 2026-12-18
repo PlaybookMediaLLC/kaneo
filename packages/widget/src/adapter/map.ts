@@ -42,8 +42,14 @@ export interface ApiChangelogEntry {
   content: string;
   publishedAt: string;
   author: { name: string; avatarUrl: string | null } | null;
+  featuredImageUrl?: string | null;
   categories?: Array<{ id: string; name: string; color: string }>;
-  linkedPosts: Array<{ id: string }>;
+  linkedPosts: Array<{
+    id: string;
+    title?: string;
+    stage?: string | null;
+    voters?: Array<{ name: string | null; avatarUrl: string | null }>;
+  }>;
   requesterCount: number;
   /** RFC 0003: the caller's reactions and read mark. Missing from an older API. */
   reactions?: ApiReaction[];
@@ -135,9 +141,9 @@ export function toComment(comment: ApiComment): FeedbackComment {
 }
 
 /** The changelog reactions that the API accepts, in display order. */
-export const UPDATE_EMOJI = ["👍", "❤️", "🎉", "😄", "😕", "👀", "🚀"];
+export const UPDATE_EMOJI = ["👍", "❤️", "🎉", "🔥", "😄", "😕", "👀", "🚀"];
 /** Offered on every update; the other emoji show once someone used them. */
-const OFFERED = new Set(["👍", "❤️", "🎉"]);
+const OFFERED = new Set(["👍", "❤️", "🎉", "🔥"]);
 
 /** The offered emoji and every used one, in the API's order. */
 export const toReactions = (reactions: readonly ApiReaction[]) =>
@@ -148,8 +154,33 @@ export const toReactions = (reactions: readonly ApiReaction[]) =>
     ...reactions.find((reaction) => reaction.emoji === emoji),
   })).filter((reaction) => OFFERED.has(reaction.emoji) || reaction.count > 0);
 
+const LINKED_STAGE = new Set<Stage>([
+  "open",
+  "planned",
+  "in_progress",
+  "shipped",
+]);
+
 export function toUpdate(entry: ApiChangelogEntry): UpdateEntry {
   const blocks = markdownBlocks(entry.content);
+  const linkedPosts = entry.linkedPosts
+    .filter((post): post is typeof post & { title: string } =>
+      Boolean(post.title),
+    )
+    .map((post) => ({
+      id: post.id,
+      title: post.title,
+      ...(post.stage &&
+        LINKED_STAGE.has(post.stage as Stage) && {
+          stage: post.stage as Stage,
+        }),
+      ...(post.voters?.length && {
+        voters: post.voters.map((voter) => ({
+          name: voter.name ?? "Anonymous",
+          avatarUrl: optional(voter.avatarUrl),
+        })),
+      }),
+    }));
   return {
     id: entry.id,
     title: entry.title,
@@ -164,7 +195,12 @@ export function toUpdate(entry: ApiChangelogEntry): UpdateEntry {
     }),
     author: entry.author?.name ?? "Team",
     avatarUrl: optional(entry.author?.avatarUrl),
+    ...(entry.featuredImageUrl && {
+      featuredImageUrl: entry.featuredImageUrl,
+    }),
+    ...(entry.categories?.length && { categories: entry.categories }),
     relatedPostIds: entry.linkedPosts.map((post) => post.id),
+    ...(linkedPosts.length && { linkedPosts }),
     requesterCount: entry.requesterCount,
     unread: entry.unread ?? false,
     reactions: toReactions(entry.reactions ?? []),

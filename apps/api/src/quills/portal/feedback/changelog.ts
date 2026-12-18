@@ -46,6 +46,7 @@ import {
   type Viewer,
 } from "./viewer";
 import { entry, readerLocale } from "./changelog-schema";
+import { votersForLinkedPosts } from "./changelog-linked-voters";
 
 // Published changelog entries for customers (audience: "portal" and audience: "widget"). Drafts,
 // scheduled and deleted entries never show. An entry or one of its categories limited to segments
@@ -127,6 +128,7 @@ async function present(
       id: changelogEntries.id,
       title: changelogEntries.title,
       content: changelogEntries.content,
+      featuredImageUrl: changelogEntries.featuredImageUrl,
       publishedAt: shownAt,
       authorName: principal.displayName,
       authorAvatar: principal.avatarUrl,
@@ -179,56 +181,73 @@ async function present(
       ),
     )
     .orderBy(asc(changelogEntryPosts.createdAt), asc(posts.id));
-  // A board that hides its vote counts adds no requesters: the number would reveal its votes.
+  // A board that hides its vote counts adds no requesters or voter avatars: either would reveal its votes.
   const counted = boardList
     .filter((board) => board.voting.voteDisplay !== "hidden")
     .map((board) => board.id);
-  const requesters = await db
-    .select({
-      entryId: changelogEntryPosts.changelogEntryId,
-      n: sql<number>`count(distinct ${postVotes.principalId})::int`,
-    })
-    .from(changelogEntryPosts)
-    .innerJoin(posts, eq(posts.id, changelogEntryPosts.postId))
-    .innerJoin(postVotes, eq(postVotes.postId, posts.id))
-    .where(
-      and(
-        inArray(changelogEntryPosts.changelogEntryId, ids),
-        postVisible(viewer, counted),
-        notTest(postVotes.principalId),
-      ),
-    )
-    .groupBy(changelogEntryPosts.changelogEntryId);
-  const reactions = await reactionsFor(db, viewer, ids);
-  const versions = await versionsIn(db, ids, lang);
+  const countedSet = new Set(counted);
+  const countedPostIds = [
+    ...new Set(
+      linked.filter((p) => countedSet.has(p.boardId)).map((p) => p.id),
+    ),
+  ];
+  const [requesters, votersByPost, reactions, versions] = await Promise.all([
+    db
+      .select({
+        entryId: changelogEntryPosts.changelogEntryId,
+        n: sql<number>`count(distinct ${postVotes.principalId})::int`,
+      })
+      .from(changelogEntryPosts)
+      .innerJoin(posts, eq(posts.id, changelogEntryPosts.postId))
+      .innerJoin(postVotes, eq(postVotes.postId, posts.id))
+      .where(
+        and(
+          inArray(changelogEntryPosts.changelogEntryId, ids),
+          postVisible(viewer, counted),
+          notTest(postVotes.principalId),
+        ),
+      )
+      .groupBy(changelogEntryPosts.changelogEntryId),
+    votersForLinkedPosts(db, countedPostIds),
+    reactionsFor(db, viewer, ids),
+    versionsIn(db, ids, lang),
+  ]);
   return {
-    items: items.map(({ authorName, authorAvatar, ...row }) => ({
-      ...row,
-      // The reader's language when a teammate wrote it, else the entry's own text.
-      ...versions.get(String(row.id)),
-      locale: versions.has(String(row.id)) ? lang! : null,
-      author: authorName
-        ? { name: authorName, avatarUrl: httpUrl(authorAvatar) }
-        : null,
-      categories: categories
-        .filter((c) => c.entryId === row.id)
-        .map(({ id, name, color }) => ({ id, name, color })),
-      linkedPosts: linked
-        .filter((p) => p.entryId === row.id)
-        .map((p) => ({
-          id: p.id,
-          title: p.title,
-          ...shownVotes(
-            boardList.find((b) => b.id === p.boardId),
-            p.voteCount,
-          ),
-          stage: stageOf(
-            p.slug ? { slug: p.slug, category: p.category! } : null,
-          ),
-        })),
-      requesterCount: requesters.find((r) => r.entryId === row.id)?.n ?? 0,
-      reactions: reactionList(reactions, row.id),
-    })),
+    items: items.map(
+      ({ authorName, authorAvatar, featuredImageUrl, ...row }) => ({
+        ...row,
+        // The reader's language when a teammate wrote it, else the entry's own text.
+        ...versions.get(String(row.id)),
+        featuredImageUrl: httpUrl(featuredImageUrl),
+        locale: versions.has(String(row.id)) ? lang! : null,
+        author: authorName
+          ? { name: authorName, avatarUrl: httpUrl(authorAvatar) }
+          : null,
+        categories: categories
+          .filter((c) => c.entryId === row.id)
+          .map(({ id, name, color }) => ({ id, name, color })),
+        linkedPosts: linked
+          .filter((p) => p.entryId === row.id)
+          .map((p) => {
+            const board = boardList.find((b) => b.id === p.boardId);
+            const votes = shownVotes(board, p.voteCount);
+            const voters = countedSet.has(p.boardId)
+              ? votersByPost.get(String(p.id))
+              : undefined;
+            return {
+              id: p.id,
+              title: p.title,
+              ...votes,
+              stage: stageOf(
+                p.slug ? { slug: p.slug, category: p.category! } : null,
+              ),
+              ...(voters?.length ? { voters } : {}),
+            };
+          }),
+        requesterCount: requesters.find((r) => r.entryId === row.id)?.n ?? 0,
+        reactions: reactionList(reactions, row.id),
+      }),
+    ),
     hasMore: rows.length > page.limit,
   };
 }

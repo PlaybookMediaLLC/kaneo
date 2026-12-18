@@ -1,6 +1,6 @@
 import { createSDK } from "./core/sdk.js";
 import type { ServerConfig } from "./core/config.js";
-import { isWorkspaceRef } from "./core/options.js";
+import { isRec, isStr, isWorkspaceRef, parseHttp } from "./core/options.js";
 import { watchHistory } from "./core/tracker.js";
 
 declare global {
@@ -22,29 +22,24 @@ if (!el) {
     "script[data-albus-workspace],script[data-quills-workspace]",
     'script[src*="/api/quills-public/"][src*="/widget/sdk.js"]',
     'script[data-workspace][src*="sdk.js"]',
-    'script[src*="/widget/sdk.js"],script[src*="/widget/"][src*=".js"]',
+    'script[src*="/widget/"][src*=".js"]',
   ]) {
     if ((el = doc.querySelector(s))) break;
   }
 }
-const parseHttp = (raw: string, rel: boolean): URL | null => {
-  try {
-    const u = rel ? new URL(raw, w.location.href) : new URL(raw);
-    return u.protocol === "https:" || u.protocol === "http:" ? u : null;
-  } catch {
-    return null;
-  }
-};
 const src = el?.src ?? "";
+const su = src ? parseHttp(src) : null;
+const sp = su ? su.origin + su.pathname : "";
 const served =
-  /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js(?:[?#]|$)/.exec(
-    src,
-  ) ?? /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js(?:[?#]|$)/.exec(src);
+  /^(.*)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js$/.exec(sp) ??
+  /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js$/.exec(sp);
 const ds = el?.dataset;
 const pick = (...ks: string[]) =>
   (ks.map((k) => ds?.[k]).find(Boolean) ?? "").trim();
 const rawUrl = pick("albusInstanceUrl", "quillsInstanceUrl", "instanceUrl");
-const resolved = rawUrl ? parseHttp(rawUrl, rawUrl.startsWith("/")) : null;
+const resolved = rawUrl
+  ? parseHttp(rawUrl, rawUrl.startsWith("/") ? w.location.href : undefined)
+  : null;
 const dataUrl = resolved
   ? `${resolved.origin}${resolved.pathname.replace(/\/+$/, "")}`
   : undefined;
@@ -54,19 +49,19 @@ const bakedUrl =
   w.__QUACKBACK_URL__ ??
   dataUrl ??
   served?.[1] ??
-  (dataWs && src ? parseHttp(src, true)?.origin : undefined);
+  (dataWs && src ? parseHttp(src, w.location.href)?.origin : undefined);
 const bakedWs = dataWs ?? served?.[2];
 const bakedBase =
   !served && !rawUrl && !rawWs && !w.__QUACKBACK_URL__
-    ? /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/sdk\.js(?:[?#]|$)/.exec(src)?.[1]
+    ? /^(.*)\/sdk\.js$/.exec(sp)?.[1]
     : undefined;
 
 const tokenUrl = ds?.tokenUrl?.trim() || "";
 const attrTheme = ds?.theme;
+const root = doc.documentElement;
 const hostTheme = (): "auto" | "light" | "dark" => {
-  const r = doc.documentElement;
-  const t = r.getAttribute("data-theme");
-  return t === "dark" || r.classList.contains("dark")
+  const t = root.getAttribute("data-theme");
+  return t === "dark" || root.classList.contains("dark")
     ? "dark"
     : t === "light"
       ? "light"
@@ -85,7 +80,7 @@ function attach(): void {
       const n = hostTheme();
       if (n !== last) send("setTheme", (last = n));
     });
-    obs.observe(doc.documentElement, {
+    obs.observe(root, {
       attributes: true,
       attributeFilter: ["class", "data-theme"],
     });
@@ -105,7 +100,7 @@ function attach(): void {
         .then((r) => (r.status === 204 || !r.ok ? null : r.json()))
         .then((d: { token?: unknown; ssoToken?: unknown } | null) => {
           const t = d?.token ?? d?.ssoToken;
-          if (active && typeof t === "string" && t.trim())
+          if (active && isStr(t) && t.trim())
             send("identify", { ssoToken: t.trim() });
         })
         .catch(() => {});
@@ -128,10 +123,7 @@ function attach(): void {
 
 let bootSuppressed = false;
 function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
-  if (
-    typeof cmd === "string" &&
-    Object.prototype.hasOwnProperty.call(queries, cmd)
-  )
+  if (isStr(cmd) && Object.prototype.hasOwnProperty.call(queries, cmd))
     return queries[cmd as keyof typeof queries]();
   if (cmd === "destroy") {
     bootSuppressed = true;
@@ -139,14 +131,13 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
   }
   if (cmd === "init") {
     bootSuppressed = true;
-    const o = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+    const o = isRec(a) ? a : {};
     const attrs: Record<string, unknown> = {};
     if (ds) {
       for (const k of "placement mode initialView fallbackEmail preload".split(
         " ",
-      )) {
+      ))
         if (ds[k]) attrs[k] = ds[k];
-      }
       if (ds.tracking === "true" || ds.tracking === "false")
         attrs.tracking = ds.tracking === "true";
       if (attrTheme === "light" || attrTheme === "dark")
@@ -157,13 +148,11 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
       bakedUrl || bakedWs || bakedBase || ds
         ? {
             ...attrs,
+            ...(tokenUrl && !attrs.preload && { preload: "idle" }),
+            ...(bakedUrl && { instanceUrl: bakedUrl }),
+            ...(bakedWs && { workspace: bakedWs }),
+            ...(bakedBase && { baseUrl: bakedBase }),
             ...o,
-            ...(tokenUrl &&
-              !o.preload &&
-              !attrs.preload && { preload: "idle" }),
-            ...(!o.instanceUrl && bakedUrl && { instanceUrl: bakedUrl }),
-            ...(!o.workspace && bakedWs && { workspace: bakedWs }),
-            ...(!o.baseUrl && bakedBase && { baseUrl: bakedBase }),
           }
         : a;
     const res = send("init", opts, b);
@@ -174,11 +163,9 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
 }
 
 const legacy = w.Quackback !== undefined;
-const queued: IArguments[] = [
-  ...Array.from(w.Albus?.q ?? []),
-  ...Array.from(w.Quills?.q ?? []),
-  ...Array.from(w.Quackback?.q ?? []),
-];
+const queued: IArguments[] = [w.Albus, w.Quills, w.Quackback].flatMap((g) =>
+  Array.from(g?.q ?? []),
+);
 const live = Object.assign(dispatch, queries);
 w.Albus = w.Quills = live;
 if (legacy) w.Quackback = live;
