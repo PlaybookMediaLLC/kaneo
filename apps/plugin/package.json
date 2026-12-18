@@ -1,0 +1,20 @@
+{
+  "name": "@kaneo/plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Albus MCP plugin manifests, skills, and registry metadata for Claude Code, Cursor, Codex, ChatGPT, VS Code, and Cline.",
+  "homepage": "https://usealbus.app",
+  "license": "MIT",
+  "scripts": {
+    "validate": "vp run validate:run",
+    "test": "vp run test:run",
+    "lint": "vp check .",
+    "typecheck": "vp run validate:run"
+  },
+  "devDependencies": {
+    "@kaneo/branding": "workspace:*",
+    "@kaneo/mcp": "workspace:*",
+    "vite-plus": "catalog:"
+  }
+}

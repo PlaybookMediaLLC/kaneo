@@ -1,0 +1,15 @@
+{
+	"name": "albus",
+	"description": "The Albus plugin: your support inbox, help center, feedback boards, roadmap, changelog, and project tasks in Claude.",
+	"owner": {
+		"name": "Albus",
+		"url": "https://usealbus.app"
+	},
+	"plugins": [
+		{
+			"name": "albus",
+			"source": "./",
+			"description": "Work with your Albus workspace and install the Albus widget in an app."
+		}
+	]
+}
