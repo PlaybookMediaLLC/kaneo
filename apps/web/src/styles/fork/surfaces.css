@@ -1,0 +1,159 @@
+/* Tier 2 surface polish via stable Base UI / coss data-slot hooks.
+   Unlayered rules intentionally sit above @layer utilities so they refine primitive
+   defaults without !important, while preserving --radius, custom portal --shadow-lg,
+   layout geometry, and explicit transition-none callers. */
+
+/* Floating overlays: layered ambient + key-border elevation across Kaneo & Quills,
+   yielding to workspace portal branding when inline --shadow-lg is provided. */
+:is(
+  [data-slot="menu-popup"],
+  [data-slot="menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"]
+):not([style*="--shadow-lg"]) {
+  box-shadow: var(--fork-shadow-menu);
+}
+
+[data-slot="select-popup"]:not([style*="--shadow-lg"])
+  > div:has(> [data-slot="select-list"]) {
+  box-shadow: var(--fork-shadow-menu);
+}
+
+[data-slot="popover-popup"]:not([style*="--shadow-lg"]) {
+  box-shadow: var(--fork-shadow-popover);
+}
+
+:is(
+  [data-slot="dialog-popup"],
+  [data-slot="alert-dialog-popup"],
+  [data-slot="command-dialog-popup"]
+):not([style*="--shadow-lg"]) {
+  box-shadow: var(--fork-shadow-dialog);
+}
+
+:is([data-slot="toast"], [data-slot="toast-popup"]) {
+  box-shadow: var(--fork-shadow-toast);
+}
+
+/* Unified backdrop scrim across modals, sheets, and command palette. */
+:is(
+  [data-slot="dialog-backdrop"],
+  [data-slot="alert-dialog-backdrop"],
+  [data-slot="sheet-backdrop"],
+  [data-slot="command-dialog-backdrop"]
+) {
+  background-color: --alpha(var(--color-black) / 40%);
+  backdrop-filter: blur(5px) saturate(1.1);
+}
+
+.dark
+  :is(
+    [data-slot="dialog-backdrop"],
+    [data-slot="alert-dialog-backdrop"],
+    [data-slot="sheet-backdrop"],
+    [data-slot="command-dialog-backdrop"]
+  ) {
+  background-color: --alpha(var(--color-black) / 50%);
+}
+
+/* Responsive highlight transitions on menu, select, and command rows. */
+:is(
+  [data-slot="menu-item"],
+  [data-slot="menu-checkbox-item"],
+  [data-slot="menu-radio-item"],
+  [data-slot="menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"],
+  [data-slot="select-item"],
+  [data-slot="command-item"]
+) {
+  transition:
+    background-color 80ms var(--ease-out),
+    color 80ms var(--ease-out);
+}
+
+/* Fluid drawer easing for slide-over sheets (respects transition-none & reduced-motion). */
+[data-slot="sheet-popup"]:not(:where(.transition-none)) {
+  transition-timing-function: var(--ease-drawer);
+  transition-duration: 240ms;
+}
+
+/* Physical keycap bevel for keyboard shortcut hints. */
+[data-slot="kbd"] {
+  box-shadow: var(--fork-kbd-shadow);
+}
+
+/* Smooth hover & press feedback gated to fine pointers so touch never sticks hover. */
+@media (hover: hover) and (pointer: fine) {
+  [data-slot="button"]:not(:where(.transition-none)) {
+    transition-property:
+      box-shadow, scale, background-color, border-color, color, opacity;
+    transition-duration: 140ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  [data-slot="sidebar-menu-button"],
+  [data-slot="sidebar-menu-sub-button"] {
+    transition-property: width, height, padding, background-color, color;
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  :is(
+      [data-slot="input-control"],
+      [data-slot="textarea-control"],
+      [data-slot="input-group"]
+    ):not(:has(:disabled)):not(:has(:focus-visible)):not(
+      :has([aria-invalid="true"])
+    ):hover {
+    border-color: color-mix(in srgb, var(--foreground) 18%, var(--input));
+  }
+
+  [data-slot="select-trigger"]:not(.border-transparent):not(
+      [data-disabled]
+    ):not(:focus-visible):not([aria-invalid="true"]):hover {
+    border-color: color-mix(in srgb, var(--foreground) 18%, var(--input));
+  }
+}
+
+/* Table headers: crisp quiet legibility. */
+[data-slot="table-head"] {
+  letter-spacing: 0.01em;
+}
+
+/* Keyboard-triggered instant overlays stay strictly zero-duration. */
+:is(
+  [data-slot="tooltip-popup"],
+  [data-slot="popover-popup"],
+  [data-slot="menu-popup"],
+  [data-slot="menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"],
+  [data-slot="select-popup"],
+  [data-slot="sheet-popup"]
+)[data-instant] {
+  transition-duration: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot="button"],
+    [data-slot="sidebar-menu-button"],
+    [data-slot="sidebar-menu-sub-button"],
+    [data-slot="menu-item"],
+    [data-slot="menu-checkbox-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-sub-trigger"],
+    [data-slot="context-menu-item"],
+    [data-slot="context-menu-checkbox-item"],
+    [data-slot="context-menu-radio-item"],
+    [data-slot="context-menu-sub-trigger"],
+    [data-slot="select-item"],
+    [data-slot="command-item"],
+    [data-slot="table-row"]
+  ) {
+    transition-duration: 0ms;
+  }
+}

@@ -3,6 +3,8 @@
 	"forkOwned": [
 		"apps/api/src/quills",
 		"apps/web/src/quills",
+		"apps/web/src/styles/fork",
+		"apps/web/vite-plugins/fork-styles",
 		"apps/web/src/routes/portal",
 		"apps/web/src/routes/quills",
 		"apps/web/src/routes/_layout/_authenticated/dashboard/workspace/$workspaceId/quills",
@@ -241,7 +243,7 @@
 		{
 			"file": "apps/web/vite.config.ts",
 			"state": "existing",
-			"lines": "fork-branding plugin (folding apps/web/src and packages/libs/src) and quills-upstream-side-effect-free plugin marking src/quills/ui/upstream.ts side-effect-free",
+			"lines": "fork-branding plugin (folding apps/web/src and packages/libs/src), quills-upstream-side-effect-free plugin marking src/quills/ui/upstream.ts side-effect-free, and forkStyles() injecting src/styles/fork/index.css into src/index.css before Tailwind",
 			"plannedChange": "none"
 		},
 		{

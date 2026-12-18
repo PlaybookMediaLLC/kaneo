@@ -1,0 +1,78 @@
+/* Tier 1 fork polish: CSS custom-property refinements.
+   Unlayered :root / .dark rules sit after upstream's definitions in the same compiled
+   bundle, so they win by source order with zero !important.
+   Portal branding (inline style on .portal-shell) and html[data-quills-shell] keep
+   higher specificity and remain unaffected. */
+
+:root {
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Two-tone workspace frame: subtly recessed sidebar against crisp white canvas. */
+  --sidebar: #f6f6f7;
+  --sidebar-border: --alpha(var(--color-black) / 7%);
+  --border: --alpha(var(--color-black) / 8.5%);
+
+  /* Kanban board depth & quiet hover separation. */
+  --board-lane: --alpha(var(--color-black) / 2.5%);
+  --board-card-border: --alpha(var(--color-black) / 9%);
+  --board-card-border-hover: --alpha(var(--color-black) / 18%);
+  --board-card-shadow:
+    0 1px 2px --alpha(var(--color-black) / 5%),
+    0 1px 1px -0.5px --alpha(var(--color-black) / 3%);
+
+  /* Calibrated floating surface elevations (ambient + crisp key border). */
+  --fork-shadow-menu:
+    0 1px 2px --alpha(var(--color-black) / 5%),
+    0 8px 24px -4px --alpha(var(--color-black) / 11%);
+  --fork-shadow-popover:
+    0 1px 2px --alpha(var(--color-black) / 5%),
+    0 10px 28px -6px --alpha(var(--color-black) / 12%);
+  --fork-shadow-dialog:
+    0 2px 6px --alpha(var(--color-black) / 6%),
+    0 18px 48px -12px --alpha(var(--color-black) / 18%);
+  --fork-shadow-toast:
+    0 2px 6px --alpha(var(--color-black) / 6%),
+    0 10px 28px -8px --alpha(var(--color-black) / 14%);
+  --fork-kbd-shadow: inset 0 -1px 0 --alpha(var(--color-black) / 12%);
+}
+
+.dark {
+  /* Wider dark elevation ladder derived from --background so html.dark[data-quills-shell]
+     keeps its own base tone while Kaneo gets clear frame < canvas < card < popover steps. */
+  --sidebar: #0e0e10;
+  --background: #151517;
+  --card: color-mix(in srgb, var(--background) 96.5%, var(--color-white));
+  --popover: color-mix(in srgb, var(--background) 94%, var(--color-white));
+  --code: color-mix(in srgb, var(--background) 97.5%, var(--color-white));
+  --muted-foreground: #8f8f96;
+  --border: --alpha(var(--color-white) / 8%);
+  --input: --alpha(var(--color-white) / 10%);
+  --sidebar-border: --alpha(var(--color-white) / 6%);
+
+  /* Kanban cards: subtle specular top hairline (cards lack coss's ::before highlight). */
+  --board-lane: --alpha(var(--color-black) / 24%);
+  --board-card: #1b1b1e;
+  --board-card-border: --alpha(var(--color-white) / 6.5%);
+  --board-card-border-hover: --alpha(var(--color-white) / 16%);
+  --board-card-selected: #232327;
+  --board-card-selected-border: --alpha(var(--color-white) / 22%);
+  --board-card-shadow:
+    inset 0 1px 0 --alpha(var(--color-white) / 5%),
+    0 1px 2px --alpha(var(--color-black) / 38%),
+    0 4px 12px -4px --alpha(var(--color-black) / 55%);
+
+  /* Coss overlays already render a dark top hairline via ::before; keep shadows outer-only. */
+  --fork-shadow-menu:
+    0 1px 2px --alpha(var(--color-black) / 42%),
+    0 12px 32px -6px --alpha(var(--color-black) / 62%);
+  --fork-shadow-popover:
+    0 2px 4px --alpha(var(--color-black) / 42%),
+    0 14px 36px -8px --alpha(var(--color-black) / 64%);
+  --fork-shadow-dialog:
+    0 4px 10px --alpha(var(--color-black) / 48%),
+    0 24px 64px -16px --alpha(var(--color-black) / 74%);
+  --fork-shadow-toast:
+    0 2px 6px --alpha(var(--color-black) / 42%),
+    0 12px 32px -8px --alpha(var(--color-black) / 60%);
+  --fork-kbd-shadow: inset 0 -1px 0 --alpha(var(--color-black) / 45%);
+}

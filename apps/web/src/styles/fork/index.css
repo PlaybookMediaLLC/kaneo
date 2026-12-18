@@ -1,0 +1,8 @@
+/* Fork-owned stylesheet entrypoint, injected into apps/web/src/index.css at build time
+   by apps/web/vite-plugins/fork-styles so upstream index.css stays merge-conflict-free.
+   Order matters: tokens -> base -> surfaces -> quills-shell -> editor. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./surfaces.css";
+@import "./quills-shell.css";
+@import "./editor.css";
