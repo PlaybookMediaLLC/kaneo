@@ -385,7 +385,7 @@ async function dispatch(input: DispatchOptions): Promise<EmailResult> {
   const threadingHeaders = buildThreadingHeaders(options);
 
   // Defense in depth: the synthetic anonymous placeholder domain
-  // (temp-<id>@anon.quills.io) is never deliverable. Callers sanitize via
+  // (temp-<id>@anon.usealbus.app) is never deliverable. Callers sanitize via
   // realEmail(), but if one slips through, drop it here rather than bounce.
   if (isSyntheticAnonEmail(options.to)) {
     log.warn("refusing to send to synthetic anonymous address");

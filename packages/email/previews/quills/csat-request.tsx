@@ -11,10 +11,10 @@ Preview.PreviewProps = {
   workspaceName: "Acme",
   promptText: "How helpful was your conversation with our team?",
   ratingUrls: [
-    "https://app.quills.io/feedback/rating?rating=1",
-    "https://app.quills.io/feedback/rating?rating=2",
-    "https://app.quills.io/feedback/rating?rating=3",
-    "https://app.quills.io/feedback/rating?rating=4",
-    "https://app.quills.io/feedback/rating?rating=5",
+    "https://app.usealbus.app/feedback/rating?rating=1",
+    "https://app.usealbus.app/feedback/rating?rating=2",
+    "https://app.usealbus.app/feedback/rating?rating=3",
+    "https://app.usealbus.app/feedback/rating?rating=4",
+    "https://app.usealbus.app/feedback/rating?rating=5",
   ],
 } satisfies ComponentProps<typeof CsatRequestEmail>;

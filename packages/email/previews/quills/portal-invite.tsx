@@ -9,6 +9,6 @@ export default function Preview(
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  inviteLink: "https://app.quills.io/portal/invite/preview",
+  inviteLink: "https://app.usealbus.app/portal/invite/preview",
   personalMessage: "We would love your feedback on the next release.",
 } satisfies ComponentProps<typeof PortalInviteEmail>;

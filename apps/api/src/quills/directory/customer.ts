@@ -190,7 +190,8 @@ export const person = z.object({
 /** Lead rows carry a synthetic account email that must never render. */
 export const realEmail = (email: string | null) => {
   const trimmed = email?.trim();
-  return trimmed && !/@anon\.(quills|quackback)\.io$/i.test(trimmed)
+  return trimmed &&
+    !/@anon\.(usealbus\.app|quills\.io|quackback\.io)$/i.test(trimmed)
     ? trimmed
     : null;
 };

@@ -7,8 +7,8 @@ export default function Preview(props: ComponentProps<typeof PostUpdateEmail>) {
 
 Preview.PreviewProps = {
   organizationName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
   postTitle: "Export the monthly report to CSV",
-  postUrl: "https://app.quills.io/posts/export-to-csv",
+  postUrl: "https://app.usealbus.app/posts/export-to-csv",
   body: "CSV export is live for every plan.\n\nOpen any report and choose Export.",
 } satisfies ComponentProps<typeof PostUpdateEmail>;

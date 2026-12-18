@@ -31,8 +31,9 @@ display-name support; `to` must be an email address.
 
 ## Local adaptations
 
-- Product links, the default logo URL, and the anonymous address domain use
-  `quills.io`; fixtures and domain-guard tests match.
+- Product links and the default logo URL use `quills.io`. The anonymous address
+  domain is `anon.usealbus.app`; legacy `anon.quills.io` and `anon.quackback.io`
+  placeholders are still treated as synthetic.
 
 - Logger imports and mocks use `@kaneo/logger`. That workspace dependency must be
   delivered with this package. Its ESM build and declarations are required for

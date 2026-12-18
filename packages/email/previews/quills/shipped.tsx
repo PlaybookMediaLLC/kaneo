@@ -7,9 +7,9 @@ export default function Preview(props: ComponentProps<typeof ShippedEmail>) {
 
 Preview.PreviewProps = {
   organizationName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   entryTitle: "Calendar subscriptions are here",
-  entryUrl: "https://app.quills.io/changelog/calendar-subscriptions",
+  entryUrl: "https://app.usealbus.app/changelog/calendar-subscriptions",
   requestTitle: "Add calendar subscriptions",
 } satisfies ComponentProps<typeof ShippedEmail>;

@@ -11,5 +11,5 @@ Preview.PreviewProps = {
   workspaceName: "Acme",
   senderName: "Maya Chen",
   snippet:
-    '<script src="https://app.quills.io/messenger.js" data-workspace="acme" async></script>',
+    '<script src="https://app.usealbus.app/messenger.js" data-workspace="acme" async></script>',
 } satisfies ComponentProps<typeof MessengerInstallEmail>;

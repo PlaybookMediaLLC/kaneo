@@ -10,5 +10,5 @@ export default function Preview(
 Preview.PreviewProps = {
   workspaceName: "Acme",
   variant: "closed",
-  viewUrl: "https://app.quills.io/conversations/128",
+  viewUrl: "https://app.usealbus.app/conversations/128",
 } satisfies ComponentProps<typeof ConversationClosedEmail>;

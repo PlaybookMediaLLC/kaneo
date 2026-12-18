@@ -117,11 +117,14 @@ describe("checkVerificationRecord", () => {
   it("gives up after five seconds and counts that as no answer", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      let reject: (error: Error) => void = () => {};
+      const pending: Array<(error: Error) => void> = [];
       dns.resolveTxt.mockImplementation(
-        () => new Promise((_resolve, fail) => (reject = fail)),
+        () => new Promise((_resolve, fail) => pending.push(fail)),
       );
-      dns.cancel.mockImplementation(() => reject(failure("ECANCELLED")));
+      // Resolver.cancel rejects every outstanding query.
+      dns.cancel.mockImplementation(() =>
+        pending.forEach((reject) => reject(failure("ECANCELLED"))),
+      );
       const outcome = checkVerificationRecord("slow.example.com", "proof");
       await vi.advanceTimersByTimeAsync(5000);
       expect(await outcome).toBe("unanswered");
@@ -130,6 +133,61 @@ describe("checkVerificationRecord", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  const answers = (byName: Record<string, string[][] | string>) =>
+    dns.resolveTxt.mockImplementation(async (name) => {
+      const answer = byName[name] ?? "ENOTFOUND";
+      if (typeof answer === "string") throw failure(answer);
+      return answer;
+    });
+
+  it("verifies with the Albus record name", async () => {
+    answers({ "_albus-verification.a.example.com": [["proof"]] });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "verified",
+    );
+  });
+
+  it("keeps verifying a domain that still publishes the pre-rebrand record name", async () => {
+    answers({ "_quills-verification.a.example.com": [["proof"]] });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "verified",
+    );
+  });
+
+  it("is missing only when both names answer without the value", async () => {
+    answers({ "_quills-verification.a.example.com": [["other"]] });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "missing",
+    );
+  });
+
+  it("is unanswered when one name has no record and the other times out", async () => {
+    answers({ "_albus-verification.a.example.com": "ETIMEOUT" });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "unanswered",
+    );
+  });
+
+  it("stays verified by the legacy name while the Albus name times out", async () => {
+    answers({
+      "_albus-verification.a.example.com": "ETIMEOUT",
+      "_quills-verification.a.example.com": [["proof"]],
+    });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "verified",
+    );
+  });
+
+  it("is unanswered when both names time out", async () => {
+    answers({
+      "_albus-verification.a.example.com": "ETIMEOUT",
+      "_quills-verification.a.example.com": "ESERVFAIL",
+    });
+    expect(await checkVerificationRecord("a.example.com", "proof")).toBe(
+      "unanswered",
+    );
   });
 });
 
@@ -154,7 +212,7 @@ describe.skipIf(!url)("Albus custom domain check job", () => {
     await request(domain);
     await h.drain(h.a);
     expect(dns.resolveTxt).toHaveBeenCalledWith(
-      `_quills-verification.${domain}`,
+      `_albus-verification.${domain}`,
     );
     expect(await row()).toMatchObject({
       domain,

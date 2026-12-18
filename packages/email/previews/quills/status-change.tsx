@@ -9,10 +9,10 @@ export default function Preview(
 
 Preview.PreviewProps = {
   organizationName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   postTitle: "Add calendar subscriptions",
-  postUrl: "https://app.quills.io/feedback/calendar-subscriptions",
+  postUrl: "https://app.usealbus.app/feedback/calendar-subscriptions",
   previousStatus: "planned",
   newStatus: "in_progress",
 } satisfies ComponentProps<typeof StatusChangeEmail>;
