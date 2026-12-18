@@ -114,6 +114,7 @@ export interface ImapFolderCursor {
   uidValidity: string | number;
   lastUid: number;
   highestModseq?: string;
+  backfillUid?: number;
 }
 
 export interface MailboxSyncCursor {

@@ -26,6 +26,23 @@ import { TeamStateView } from "./team-state-view";
 const TYPES = [
   { type: "post_status_changed", labelKey: "team.notifications.statusChanges" },
   { type: "comment_created", labelKey: "team.notifications.comments" },
+  {
+    type: "conversation_assigned",
+    labelKey: "team.notifications.conversationAssigned",
+  },
+  {
+    type: "note_mention",
+    labelKey: "team.notifications.conversationMention",
+  },
+  {
+    type: "customer_reply_assigned",
+    labelKey: "team.notifications.conversationReply",
+  },
+  { type: "ticket_assigned", labelKey: "team.notifications.ticketAssigned" },
+  { type: "ticket_watch", labelKey: "team.notifications.ticketWatch" },
+  { type: "promised_reply_breach", labelKey: "team.notifications.slaBreach" },
+  { type: "mailbox_alert", labelKey: "team.notifications.mailboxAlert" },
+  { type: "ai_budget_alert", labelKey: "team.notifications.aiBudgetAlert" },
 ] as const;
 
 export interface NotificationSettingsProps {

@@ -763,6 +763,21 @@ const inbound = defineQuillsRoute({
               )?.slice(0, 500) || null,
             visitorEmail: effectiveRequester.address,
             waitingSince: now,
+            promisedReplyAt: !quarantined
+              ? await (async () => {
+                  const { getWaitTimeEstimate } =
+                    await import("../support/wait-estimate");
+                  const wait = await getWaitTimeEstimate(db, {
+                    allowCacheWrite: true,
+                  });
+                  if (!wait || wait.medianMinutes <= 0) return null;
+                  const budgetMinutes = Math.min(
+                    48 * 60,
+                    Math.max(60, Math.ceil(wait.medianMinutes * 2)),
+                  );
+                  return new Date(now.getTime() + budgetMinutes * 60_000);
+                })()
+              : null,
             forwardParseFailed: Boolean(forwardParsed?.parseFailed),
           })
           .returning(threadColumns)

@@ -66,6 +66,10 @@ export const actionSchema = z.object({
       "One-line description of the action, written when it was proposed",
     example: "Close the conversation",
   }),
+  args: z.record(z.string(), z.unknown()).optional().openapi({
+    description:
+      "Redacted proposed tool arguments shown on the approval card alongside previewDiff.",
+  }),
   previewDiff: previewDiffSchema,
   procedureId: z.string().nullable().openapi({
     description:

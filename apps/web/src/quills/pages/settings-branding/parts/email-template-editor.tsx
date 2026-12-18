@@ -1,4 +1,5 @@
 import { EmailTemplateFields } from "./email-template-fields";
+import { EmailTemplateToolbar } from "./email-template-toolbar";
 import { useEmailTemplateEditor } from "../use-email-template-editor";
 
 import {
@@ -17,8 +18,8 @@ export interface EmailTemplateEditorProps {
 }
 
 /**
- * Split-pane visual block + raw HTML email template editor with sandboxed live preview
- * and rate-limited Send Test (#332). Preview and Send Test invoke the exact same renderer.
+ * Split-pane visual block + raw HTML email template editor with brand switcher,
+ * Load/Save persistence, sandboxed live preview, and rate-limited Send Test (#332).
  */
 export function EmailTemplateEditor({
   workspaceId,
@@ -26,36 +27,14 @@ export function EmailTemplateEditor({
   hidePoweredBy,
   disabled,
 }: EmailTemplateEditorProps) {
-  const {
-    t,
-    baseId,
-    mode,
-    setMode,
-    subject,
-    setSubject,
-    heading,
-    setHeading,
-    body,
-    setBody,
-    buttonLabel,
-    setButtonLabel,
-    buttonUrl,
-    setButtonUrl,
-    htmlBody,
-    setHtmlBody,
-    previewHtml,
-    testTo,
-    setTestTo,
-    status,
-    busy,
-    handlePreview,
-    handleSendTest,
-  } = useEmailTemplateEditor({
+  const editor = useEmailTemplateEditor({
     workspaceId,
     brandName,
     hidePoweredBy,
     disabled,
   });
+  const { t, baseId, mode, setMode, subject, setSubject, busy, status } =
+    editor;
 
   return (
     <SettingsSection
@@ -66,6 +45,17 @@ export function EmailTemplateEditor({
           <p className="text-sm text-muted-foreground">
             {t("settings-workspace.branding.emailTemplates.description")}
           </p>
+          <EmailTemplateToolbar
+            brands={editor.brands}
+            selectedBrandId={editor.selectedBrandId}
+            setSelectedBrandId={editor.setSelectedBrandId}
+            templateKey={editor.templateKey}
+            setTemplateKey={editor.setTemplateKey}
+            disabled={disabled}
+            busy={busy}
+            onLoad={() => void editor.handleLoad()}
+            onSave={() => void editor.handleSave()}
+          />
           <div className="flex gap-2">
             <Button
               type="button"
@@ -101,21 +91,19 @@ export function EmailTemplateEditor({
                 />
               </div>
               <EmailTemplateFields
-                {...{
-                  mode,
-                  baseId,
-                  disabled,
-                  heading,
-                  body,
-                  buttonLabel,
-                  buttonUrl,
-                  htmlBody,
-                  setHeading,
-                  setBody,
-                  setButtonLabel,
-                  setButtonUrl,
-                  setHtmlBody,
-                }}
+                mode={mode}
+                baseId={baseId}
+                disabled={disabled}
+                heading={editor.heading}
+                body={editor.body}
+                buttonLabel={editor.buttonLabel}
+                buttonUrl={editor.buttonUrl}
+                htmlBody={editor.htmlBody}
+                setHeading={editor.setHeading}
+                setBody={editor.setBody}
+                setButtonLabel={editor.setButtonLabel}
+                setButtonUrl={editor.setButtonUrl}
+                setHtmlBody={editor.setHtmlBody}
               />
 
               <div className="flex flex-wrap items-end gap-2 pt-2">
@@ -124,7 +112,7 @@ export function EmailTemplateEditor({
                   size="sm"
                   variant="outline"
                   disabled={disabled || busy}
-                  onClick={() => void handlePreview()}
+                  onClick={() => void editor.handlePreview()}
                 >
                   {t("settings-workspace.branding.emailTemplates.preview")}
                 </Button>
@@ -137,15 +125,15 @@ export function EmailTemplateEditor({
                     placeholder={t(
                       "settings-workspace.branding.emailTemplates.sendTestTo",
                     )}
-                    value={testTo}
+                    value={editor.testTo}
                     disabled={disabled}
-                    onChange={(e) => setTestTo(e.target.value)}
+                    onChange={(e) => editor.setTestTo(e.target.value)}
                   />
                   <Button
                     type="button"
                     size="sm"
-                    disabled={disabled || busy || !testTo.trim()}
-                    onClick={() => void handleSendTest()}
+                    disabled={disabled || busy || !editor.testTo.trim()}
+                    onClick={() => void editor.handleSendTest()}
                   >
                     {t("settings-workspace.branding.emailTemplates.sendTest")}
                   </Button>
@@ -166,13 +154,13 @@ export function EmailTemplateEditor({
             </div>
 
             <div className="min-h-[260px] overflow-hidden rounded-md border border-border bg-muted/20">
-              {previewHtml ? (
+              {editor.previewHtml ? (
                 <iframe
                   title={t(
                     "settings-workspace.branding.emailTemplates.previewTitle",
                   )}
                   sandbox=""
-                  srcDoc={previewHtml}
+                  srcDoc={editor.previewHtml}
                   className="h-[320px] w-full border-0 bg-background"
                 />
               ) : (

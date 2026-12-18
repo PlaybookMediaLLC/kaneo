@@ -1,16 +1,25 @@
+import { sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { apiRouter, z, type BaseVariables } from "../../../openapi";
+import {
+  loadCanonicalWorkspaceMembers,
+  mapFullImportError,
+} from "./full-export-helpers";
 import { settings } from "../../../database/quills/schema/auth";
 import {
   exportRuns,
   exportSchedules,
 } from "../../../database/quills/schema/export-runs";
 import { defineQuillsRoute } from "../../framework/define-route";
+import { isWorkspaceQuillsStorageKey, readObject } from "../../framework/files";
 import {
   sealCredentials,
   validateWebhookUrl,
 } from "../../framework/integration-config";
-import { exportWorkspaceZipBundle } from "../zip-bundle";
+import {
+  exportWorkspaceZipBundle,
+  importWorkspaceZipBundle,
+} from "../zip-bundle";
 import {
   CADENCES,
   fullExportBody,
@@ -27,6 +36,8 @@ function computeNextRunAt(
   return new Date(from.getTime() + days * 86_400_000);
 }
 
+const MAX_ATTACHMENT_EXPORT_BYTES = 10 * 1024 * 1024;
+
 const fullExportZip = defineQuillsRoute({
   method: "post",
   path: "/transfer/full-export",
@@ -34,7 +45,7 @@ const fullExportZip = defineQuillsRoute({
   summary:
     "Export the full workspace as a portable .zip archive (NDJSON + Markdown KB + manifest)",
   description:
-    "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), and articles/<slug>.md for live KB articles, and returns it inline as base64. Operational tables such as events, jobs and rate limits are left out, and attachment bytes are not included. The request builds the whole archive before it answers. Records a completed export run, which appears in `listQuillsExportRuns` but has no downloadable file, and an `export.finished` event. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
+    "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), articles/<slug>.md for live KB articles, and bounded attachment bytes from storage when available, returning it inline as base64. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
   action: "manage_settings",
   alsoRequires: ["view_revenue"],
   sessionOnly: true,
@@ -55,9 +66,30 @@ const fullExportZip = defineQuillsRoute({
     const slug = workspace?.slug ?? actor.workspaceId;
     const sinceDate = body.since ? new Date(body.since) : null;
     let bundle: Awaited<ReturnType<typeof exportWorkspaceZipBundle>>;
+    let totalAttachmentBytes = 0;
+    const MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
     try {
       bundle = await exportWorkspaceZipBundle(db, actor.workspaceId, {
         since: sinceDate,
+        readFileBytes: async (storageKey) => {
+          if (!isWorkspaceQuillsStorageKey(storageKey, actor.workspaceId)) {
+            return null;
+          }
+          if (totalAttachmentBytes >= MAX_TOTAL_ATTACHMENT_BYTES) return null;
+          try {
+            const bytes = await readObject(
+              storageKey,
+              Math.min(
+                MAX_ATTACHMENT_EXPORT_BYTES,
+                MAX_TOTAL_ATTACHMENT_BYTES - totalAttachmentBytes,
+              ),
+            );
+            if (bytes) totalAttachmentBytes += bytes.byteLength;
+            return bytes;
+          } catch {
+            return null;
+          }
+        },
       });
     } catch (err) {
       if (err instanceof Error && /exceeds/i.test(err.message)) {
@@ -172,84 +204,80 @@ const setSchedule = defineQuillsRoute({
     },
   }),
   handler: async ({ db, body }) => {
-    let parsedEndpoint: URL;
-    try {
-      parsedEndpoint = new URL(body.destinationEndpoint);
-    } catch {
-      throw new HTTPException(400, { message: "Invalid destination endpoint" });
-    }
-    if (
-      parsedEndpoint.protocol !== "https:" ||
-      parsedEndpoint.username ||
-      parsedEndpoint.password ||
-      parsedEndpoint.search ||
-      parsedEndpoint.hash
-    ) {
-      throw new HTTPException(400, {
-        message: "Destination endpoint must be a clean https:// URL",
-      });
-    }
-    try {
-      await validateWebhookUrl(body.destinationEndpoint);
-    } catch {
-      throw new HTTPException(400, {
-        message: "Destination endpoint is not allowed (SSRF protection)",
-      });
-    }
+    await assertCleanExportEndpoint(body.destinationEndpoint);
     const sealed = sealCredentials({
       accessKeyId: body.accessKey,
       secretAccessKey: body.secretAccessKey,
     });
     const now = new Date();
     const nextRunAt = body.enabled ? computeNextRunAt(body.cadence, now) : null;
+    const payload = {
+      enabled: body.enabled,
+      cadence: body.cadence,
+      destinationEndpoint: body.destinationEndpoint,
+      bucket: body.bucket,
+      prefix: body.prefix,
+      region: body.region,
+      sealedCredentials: sealed,
+      nextRunAt,
+      updatedAt: now,
+    };
     const [saved] = await db
       .insert(exportSchedules)
-      .values({
-        enabled: body.enabled,
-        cadence: body.cadence,
-        destinationEndpoint: body.destinationEndpoint,
-        bucket: body.bucket,
-        prefix: body.prefix,
-        region: body.region,
-        sealedCredentials: sealed,
-        nextRunAt,
-        updatedAt: now,
-      })
+      .values(payload)
       .onConflictDoUpdate({
         target: exportSchedules.workspaceId,
-        set: {
-          enabled: body.enabled,
-          cadence: body.cadence,
-          destinationEndpoint: body.destinationEndpoint,
-          bucket: body.bucket,
-          prefix: body.prefix,
-          region: body.region,
-          sealedCredentials: sealed,
-          nextRunAt,
-          updatedAt: now,
-        },
+        set: payload,
       })
       .returning();
-
-    return {
-      schedule: {
-        id: saved!.id,
-        enabled: saved!.enabled,
-        cadence: saved!.cadence,
-        destinationEndpoint: saved!.destinationEndpoint,
-        bucket: saved!.bucket,
-        prefix: saved!.prefix,
-        region: saved!.region,
-        hasCredentials: true,
-        lastRunAt: saved!.lastRunAt,
-        nextRunAt: saved!.nextRunAt,
-        lastStatus: saved!.lastStatus,
-        lastError: saved!.lastError,
-        updatedAt: saved!.updatedAt,
-      },
-    };
+    return { schedule: toScheduleView(saved!) };
   },
 });
+
+async function assertCleanExportEndpoint(endpoint: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    throw new HTTPException(400, { message: "Invalid destination endpoint" });
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new HTTPException(400, {
+      message: "Destination endpoint must be a clean https:// URL",
+    });
+  }
+  try {
+    await validateWebhookUrl(endpoint);
+  } catch {
+    throw new HTTPException(400, {
+      message: "Destination endpoint is not allowed (SSRF protection)",
+    });
+  }
+}
+
+function toScheduleView(row: typeof exportSchedules.$inferSelect) {
+  return {
+    id: row.id,
+    enabled: row.enabled,
+    cadence: row.cadence,
+    destinationEndpoint: row.destinationEndpoint,
+    bucket: row.bucket,
+    prefix: row.prefix,
+    region: row.region,
+    hasCredentials: true,
+    lastRunAt: row.lastRunAt,
+    nextRunAt: row.nextRunAt,
+    lastStatus: row.lastStatus,
+    lastError: row.lastError,
+    updatedAt: row.updatedAt,
+  };
+}
 
 const deleteSchedule = defineQuillsRoute({
   method: "delete",
@@ -281,8 +309,86 @@ const deleteSchedule = defineQuillsRoute({
   },
 });
 
+const fullImportZip = defineQuillsRoute({
+  method: "post",
+  path: "/transfer/full-import",
+  operationId: "importQuillsWorkspaceZip",
+  summary: "Restore a portable workspace .zip archive into this workspace",
+  description:
+    "Validates and restores a portable workspace .zip archive generated by `exportQuillsWorkspaceZip` into an empty workspace, supporting `dryRun` preview (rolled back via savepoint). Requires an interactive session plus `manage_settings` and `view_revenue`.",
+  action: "manage_settings",
+  alsoRequires: ["view_revenue"],
+  sessionOnly: true,
+  body: z.object({
+    zipBase64: z.string().min(4).max(32_000_000).openapi({
+      description: "Base64-encoded PKZIP workspace archive.",
+    }),
+    dryRun: z.boolean().optional().openapi({
+      description:
+        "When true, validates and plans the import inside a rolled-back savepoint without committing rows.",
+      example: false,
+    }),
+  }),
+  response: z.object({
+    dryRun: z.boolean(),
+    restoredFileCount: z.number().int(),
+    tablesImported: z.number().int(),
+  }),
+  responseDescription: "Summary of the restored workspace archive",
+  errors: {
+    400: "Archive is malformed, invalid, or references disallowed storage keys",
+    409: "Target workspace is not empty",
+  },
+  event: {
+    none: "importWorkspaceArchive records workspace.imported inside the transaction with the restored actor",
+  },
+  handler: async ({ db, actor, body }) => {
+    const [ws] = await db
+      .select({ name: settings.name, slug: settings.slug })
+      .from(settings)
+      .limit(1);
+    const members = await loadCanonicalWorkspaceMembers(
+      actor.workspaceId,
+      actor.userId,
+    );
+    const zipBytes = Buffer.from(body.zipBase64, "base64");
+    const dryRun = Boolean(body.dryRun);
+    await db.execute(sql`SAVEPOINT quills_zip_import`);
+    try {
+      const outcome = await importWorkspaceZipBundle(db, actor, zipBytes, {
+        workspaceId: actor.workspaceId,
+        members,
+        workspace: {
+          name: ws?.name ?? "Workspace",
+          slug: ws?.slug ?? actor.workspaceId,
+        },
+        dryRun,
+      });
+      if (dryRun) {
+        await db.execute(sql`ROLLBACK TO SAVEPOINT quills_zip_import`);
+      }
+      await db.execute(sql`RELEASE SAVEPOINT quills_zip_import`);
+      return {
+        dryRun,
+        restoredFileCount: outcome.restoredFileCount,
+        tablesImported: Object.keys(outcome.manifest.tableCounts ?? {}).length,
+      };
+    } catch (err) {
+      try {
+        await db.execute(sql`ROLLBACK TO SAVEPOINT quills_zip_import`);
+        await db.execute(sql`RELEASE SAVEPOINT quills_zip_import`);
+      } catch {
+        // Outer transaction already aborted; rethrow original error.
+        throw err;
+      }
+      mapFullImportError(err);
+    }
+  },
+});
+
 export default apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(...fullExportZip)
+  .openapi(...fullImportZip)
   .openapi(...getSchedule)
   .openapi(...setSchedule)
   .openapi(...deleteSchedule);

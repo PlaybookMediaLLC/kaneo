@@ -1,4 +1,6 @@
-import { Trash2, X } from "lucide-react";
+import { AlertCircle, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { client } from "../../../api/client";
 import { useConversationComposer } from "../use-conversation-composer";
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
 import { AttachmentPicker } from "../../../ui/attachment-picker";
@@ -7,7 +9,7 @@ import { EmojiMenu } from "../../../ui/inbox/emoji-menu";
 import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { pastedScreenshots } from "../pasted-screenshots";
+import { extractDataUrlImages, pastedScreenshots } from "../pasted-screenshots";
 import { FollowUpButton } from "./follow-up-button";
 import { ReplyFollowUps } from "./reply-follow-ups";
 import { MacroSuggestions } from "./macro-suggestions";
@@ -25,6 +27,7 @@ export interface ConversationComposerProps {
   isEmailChannel?: boolean;
   mailboxId?: string | null;
   defaultTo?: readonly string[];
+  defaultCc?: readonly string[];
   people?: readonly Teammate[];
   viewers?: readonly ThreadViewer[];
   onReplyingChange?: (replying: boolean) => void;
@@ -37,6 +40,40 @@ export function ConversationComposer(props: ConversationComposerProps) {
   const c = useConversationComposer(props);
   const { busy, replies, followUps } = c;
   const replying = c.can.reply && c.effectiveMode === "reply";
+  const [draftWarnings, setDraftWarnings] = useState<
+    Array<{ kind: string; message: string }>
+  >([]);
+
+  useEffect(() => {
+    const draft = c.text.trim();
+    if (!replying || draft.length < 12) {
+      setDraftWarnings([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void client["quills"][":workspaceId"]["conversations"][":conversationId"][
+        "check-draft"
+      ]
+        .$post({
+          param: {
+            workspaceId: props.workspaceId,
+            conversationId: props.conversationId,
+          },
+          json: { draft },
+        })
+        .then(async (res) => {
+          if (!res.ok || cancelled) return;
+          const body = await res.json();
+          if (!cancelled) setDraftWarnings(body.warnings ?? []);
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [c.text, replying, props.workspaceId, props.conversationId]);
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pb-4">
@@ -74,11 +111,13 @@ export function ConversationComposer(props: ConversationComposerProps) {
         onPaste={
           c.team.permissions.create
             ? (event) => {
-                const pastedImages = pastedScreenshots(
-                  event.clipboardData.items,
-                );
+                const pastedImages = [
+                  ...pastedScreenshots(event.clipboardData.items),
+                  ...extractDataUrlImages(event.clipboardData),
+                ];
                 if (pastedImages.length > 0) {
-                  if (!event.clipboardData?.getData("text/plain")) {
+                  const plain = event.clipboardData?.getData("text/plain");
+                  if (!plain || plain.trim().startsWith("data:image/")) {
                     event.preventDefault();
                   }
                   c.setFiles((prev) => [...prev, ...pastedImages].slice(0, 10));
@@ -135,6 +174,22 @@ export function ConversationComposer(props: ConversationComposerProps) {
               </div>
             ) : null}
             {replying && <ReplyFollowUps followUps={followUps} busy={busy} />}
+            {draftWarnings.length > 0 && replying ? (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200"
+              >
+                <AlertCircle
+                  className="mt-0.5 size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <div className="space-y-0.5">
+                  {draftWarnings.map((w) => (
+                    <p key={w.kind}>{w.message}</p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <ReplyGuardrailBanner
               internalWarning={c.internalWarning}
               confirmingSend={c.pendingConfirm !== null}

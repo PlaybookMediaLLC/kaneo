@@ -1,4 +1,9 @@
 import { Icon } from "./Icon.js";
+import {
+  MyRequestsView,
+  type MyReleaseUpdate,
+  type MyRequestItem,
+} from "./MyRequestsView.js";
 import { messageTime } from "./message-time.js";
 import { useAction } from "./useAction.js";
 import type { RequestActivity, WidgetViewProps } from "./types.js";
@@ -6,11 +11,15 @@ import { useLocale, useT } from "./i18n/useT.js";
 
 export function ActivityView({
   activities,
+  myRequests = [],
+  myReleases = [],
   onOpen,
   onRead,
   offline,
 }: {
   activities: readonly RequestActivity[];
+  myRequests?: readonly MyRequestItem[];
+  myReleases?: readonly MyReleaseUpdate[];
   onOpen: (id: string) => void;
   onRead?: WidgetViewProps["onReadActivity"];
   offline: boolean;
@@ -18,13 +27,20 @@ export function ActivityView({
   const t = useT();
   const locale = useLocale();
   const action = useAction();
+  const hasAny =
+    activities.length > 0 || myRequests.length > 0 || myReleases.length > 0;
   return (
     <section className="qb-activity-view">
       <h1>{t("Activity")}</h1>
       <p className="qb-section-description">
         {t("Replies and progress on requests you follow.")}
       </p>
-      {!activities.length && (
+      <MyRequestsView
+        items={myRequests}
+        releases={myReleases}
+        onOpenPost={onOpen}
+      />
+      {!hasAny && (
         <p className="qb-empty">
           {t("Follow a request to see its updates here.")}
         </p>

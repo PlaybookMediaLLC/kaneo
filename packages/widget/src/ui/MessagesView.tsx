@@ -1,5 +1,6 @@
 import { ContactEmailCard } from "./ContactEmailCard.js";
 import { Icon } from "./Icon.js";
+import { formatCustomerStatus } from "./customer-status.js";
 import type { Conversation, ContactEmail, WidgetViewProps } from "./types.js";
 import { useT } from "./i18n/useT.js";
 
@@ -50,6 +51,15 @@ export function MessagesView({
               </span>
               <span>
                 <strong>{conversation.title}</strong>
+                {conversation.customerStatus ? (
+                  <small className="qb-conversation-status">
+                    {formatCustomerStatus(conversation.customerStatus)}
+                    {conversation.updatedAt &&
+                    !Number.isNaN(new Date(conversation.updatedAt).getTime())
+                      ? ` · ${new Date(conversation.updatedAt).toLocaleDateString()}`
+                      : ""}
+                  </small>
+                ) : null}
                 <small>
                   {last?.fromAssistant && (
                     <b>{last.author || t("Assistant")} · </b>

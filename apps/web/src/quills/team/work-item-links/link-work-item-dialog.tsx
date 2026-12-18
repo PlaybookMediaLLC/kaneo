@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateWorkItemLink } from "../../hooks/team/use-create-work-item-link";
-import { StateView } from "../../ui/state-view";
 import {
   Button,
   Dialog,
@@ -16,6 +15,13 @@ import {
   useGlobalSearch,
 } from "../../ui/upstream";
 import { useTeamRuntime } from "../runtime";
+import {
+  LinkTaskSearchResults,
+  LinkWorkItemOptionGrid,
+  type LinkRelation,
+  type LinkSyncMode,
+  type TargetType,
+} from "./link-work-item-parts";
 
 export interface LinkWorkItemDialogProps {
   workspaceId: string;
@@ -24,7 +30,7 @@ export interface LinkWorkItemDialogProps {
   onClose: () => void;
 }
 
-/** Searches accessible Kaneo tasks and creates a unified `work_item_link` row. */
+/** Links a work item to any Kaneo task, post, ticket, conversation, GitHub issue, or external ref (#297). */
 export function LinkWorkItemDialog({
   workspaceId,
   sourceType,
@@ -34,18 +40,41 @@ export function LinkWorkItemDialog({
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
   const inputId = useId();
+  const [targetType, setTargetType] = useState<TargetType>("task");
+  const [relation, setRelation] = useState<LinkRelation>("implements");
+  const [syncMode, setSyncMode] = useState<LinkSyncMode>("both");
   const [query, setQuery] = useState("");
   const q = useDebouncedValue(query.trim(), 250);
   const search = useGlobalSearch({
-    q,
+    q: targetType === "task" ? q : "",
     type: "tasks",
     workspaceId,
     limit: 10,
   });
   const createLink = useCreateWorkItemLink(team.viewer);
-  const tasks = (search.data?.results ?? []).filter(
-    (result) => result.type === "task",
-  );
+  const tasks =
+    targetType === "task"
+      ? (search.data?.results ?? []).filter((result) => result.type === "task")
+      : [];
+
+  const submitTarget = (targetId: string) => {
+    const trimmed = targetId.trim();
+    if (!trimmed) return;
+    createLink.mutate(
+      {
+        param: { workspaceId },
+        json: {
+          sourceType,
+          sourceId,
+          targetType,
+          targetId: trimmed,
+          relation,
+          syncMode,
+        },
+      },
+      { onSuccess: onClose },
+    );
+  };
 
   return (
     <Dialog
@@ -59,15 +88,35 @@ export function LinkWorkItemDialog({
           <DialogTitle>{t("team-post.linkTaskTitle")}</DialogTitle>
           <DialogDescription>{t("team-post.linkTaskText")}</DialogDescription>
         </DialogHeader>
+        <LinkWorkItemOptionGrid
+          targetType={targetType}
+          relation={relation}
+          syncMode={syncMode}
+          onTargetTypeChange={(v) => {
+            setTargetType(v);
+            setQuery("");
+          }}
+          onRelationChange={setRelation}
+          onSyncModeChange={setSyncMode}
+        />
         <Field>
           <FieldLabel htmlFor={inputId}>
-            {t("team-post.linkTaskSearch")}
+            {targetType === "task"
+              ? t("team-post.linkTaskSearch")
+              : t("team-post.workLinks.targetIdLabel")}
           </FieldLabel>
           <Input
             id={inputId}
-            type="search"
+            type={targetType === "task" ? "search" : "text"}
             autoComplete="off"
             autoFocus
+            placeholder={
+              targetType === "gh_issue"
+                ? "owner/repo#123"
+                : targetType === "task"
+                  ? undefined
+                  : t("team-post.workLinks.targetIdPlaceholder")
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -77,58 +126,26 @@ export function LinkWorkItemDialog({
             {t("team-post.workLinks.failed")}
           </p>
         ) : null}
-        {q ? (
-          <StateView
+        {targetType !== "task" ? (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!query.trim()}
+              loading={createLink.isPending}
+              onClick={() => submitTarget(query)}
+            >
+              {t("team-post.workLinks.createLink")}
+            </Button>
+          </div>
+        ) : q ? (
+          <LinkTaskSearchResults
             loading={search.isLoading}
-            problem={search.error ? { kind: "failed" } : null}
-            empty={!tasks.length}
-            emptyDescription={t("team-post.linkTaskNone")}
-          >
-            <ul className="grid gap-1">
-              {tasks.map((task) => {
-                const key =
-                  task.projectSlug && task.taskNumber
-                    ? `${task.projectSlug}-${task.taskNumber}`
-                    : "";
-                return (
-                  <li key={task.id}>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start"
-                      disabled={createLink.isPending}
-                      aria-label={t("team-post.linkTaskPick", {
-                        key,
-                        title: task.title,
-                      })}
-                      onClick={() =>
-                        createLink.mutate(
-                          {
-                            param: { workspaceId },
-                            json: {
-                              sourceType,
-                              sourceId,
-                              targetType: "task",
-                              targetId: task.id,
-                              relation: "implements",
-                              syncMode: "both",
-                            },
-                          },
-                          { onSuccess: onClose },
-                        )
-                      }
-                    >
-                      {key ? (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {key}
-                        </span>
-                      ) : null}
-                      <span className="truncate">{task.title}</span>
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </StateView>
+            hasError={Boolean(search.error)}
+            pending={createLink.isPending}
+            tasks={tasks}
+            onPick={submitTarget}
+          />
         ) : null}
       </DialogPopup>
     </Dialog>

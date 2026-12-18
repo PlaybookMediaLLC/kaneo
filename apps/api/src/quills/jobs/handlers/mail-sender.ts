@@ -16,9 +16,18 @@ export interface WorkspaceMailContext {
   showPoweredBy: boolean;
   logoUrl?: string;
   brandName: string;
+  brandId?: typeof brands.$inferSelect.id;
+  primaryColor?: string;
+  accentColor?: string;
+  footerText?: string;
 }
 
 type MailModule = "support" | "feedback" | "changelog";
+type MailConversationRef = Pick<
+  typeof conversations.$inferSelect,
+  "channelAccountId" | "assignedTeamId"
+> &
+  Partial<Pick<typeof conversations.$inferSelect, "productId">>;
 
 function ownVerifiedAddress(
   rows: Array<{ address: string | null; domain: string }>,
@@ -40,9 +49,14 @@ async function productMail(
   const [product] = await db
     .select({
       name: supportProducts.name,
+      brandId: brands.id,
       brand: brands.name,
       logo: brands.logoKey,
       address: brands.fromEmail,
+      primaryColor: brands.primaryColor,
+      accentColor: brands.accentColor,
+      footerText: brands.footerText,
+      hidePoweredBy: brands.hidePoweredBy,
     })
     .from(supportProducts)
     .leftJoin(brands, eq(brands.id, supportProducts.brandId))
@@ -72,6 +86,24 @@ async function productMail(
       : undefined,
   };
 }
+
+async function defaultBrandRow(db: Database) {
+  const [row] = await db
+    .select({
+      id: brands.id,
+      name: brands.name,
+      logoKey: brands.logoKey,
+      primaryColor: brands.primaryColor,
+      accentColor: brands.accentColor,
+      footerText: brands.footerText,
+      hidePoweredBy: brands.hidePoweredBy,
+    })
+    .from(brands)
+    .where(eq(brands.isDefault, true))
+    .limit(1);
+  return row;
+}
+
 async function queryVerifiedSendingAccounts(db: Database) {
   return db
     .select({
@@ -98,62 +130,118 @@ async function queryVerifiedSendingAccounts(db: Database) {
     .limit(20);
 }
 
+type VerifiedAccount = Awaited<
+  ReturnType<typeof queryVerifiedSendingAccounts>
+>[number];
+
+function rankSenderCandidates(
+  verifiedAccounts: VerifiedAccount[],
+  module: MailModule,
+  hasProduct: boolean,
+  conversation?: MailConversationRef,
+) {
+  const defaults = hasProduct ? [] : verifiedAccounts;
+  const byAccount = conversation?.channelAccountId
+    ? verifiedAccounts.filter((r) => r.id === conversation.channelAccountId)
+    : [];
+  const byTeam = conversation?.assignedTeamId
+    ? verifiedAccounts.filter(
+        (r) =>
+          r.module === "support" &&
+          r.owningTeamId === conversation.assignedTeamId,
+      )
+    : [];
+  return [
+    ...byAccount,
+    ...byTeam,
+    ...defaults.filter((r) => r.module === module),
+    ...defaults,
+  ];
+}
+
+function firstDefined<T>(
+  ...values: Array<T | null | undefined>
+): T | undefined {
+  return values.find((v): v is T => v !== null && v !== undefined);
+}
+
+function firstText(...values: Array<string | null | undefined>): string {
+  return (
+    values.map((v) => v?.trim()).find((v): v is string => Boolean(v)) ?? ""
+  );
+}
+
+function resolveBrandDisplay(args: {
+  product: Awaited<ReturnType<typeof productMail>>;
+  defaultBrand: Awaited<ReturnType<typeof defaultBrandRow>>;
+  ws:
+    | {
+        name: string;
+        headerDisplayName: string | null;
+        logoKey: string | null;
+        showPoweredBy: boolean;
+      }
+    | undefined;
+}) {
+  const { product, defaultBrand, ws } = args;
+  const hidePoweredBy =
+    firstDefined(product?.hidePoweredBy, defaultBrand?.hidePoweredBy) ?? false;
+  return {
+    showPoweredBy: ws?.showPoweredBy !== false && !hidePoweredBy,
+    brandId: firstDefined(product?.brandId, defaultBrand?.id),
+    primaryColor: firstDefined(
+      product?.primaryColor,
+      defaultBrand?.primaryColor,
+    ),
+    accentColor: firstDefined(product?.accentColor, defaultBrand?.accentColor),
+    footerText: firstDefined(product?.footerText, defaultBrand?.footerText),
+    brandName: firstText(
+      product?.brand,
+      product?.name,
+      defaultBrand?.name,
+      ws?.headerDisplayName,
+      ws?.name,
+    ),
+  };
+}
+
 /**
  * Resolve the verified custom sender identity for a workspace module (or undefined for default
- * platform EMAIL_FROM), plus white-label showPoweredBy and durable workspace logoUrl.
+ * platform EMAIL_FROM), plus white-label showPoweredBy, durable workspace logoUrl, and brand styling.
  */
 export async function resolveWorkspaceMailContext(
   db: Database,
   workspaceId: string,
   module: MailModule,
-  conversation?: Pick<
-    typeof conversations.$inferSelect,
-    "channelAccountId" | "assignedTeamId"
-  > &
-    Partial<Pick<typeof conversations.$inferSelect, "productId">>,
+  conversation?: MailConversationRef,
 ): Promise<WorkspaceMailContext> {
-  const [[ws], verifiedAccounts] = await Promise.all([
-    db
-      .select({
-        name: settings.name,
-        headerDisplayName: settings.headerDisplayName,
-        logoKey: settings.logoKey,
-        showPoweredBy: settings.showPoweredBy,
-      })
-      .from(settings)
-      .limit(1),
-    queryVerifiedSendingAccounts(db),
-  ]);
-
+  const [ws] = await db
+    .select({
+      name: settings.name,
+      headerDisplayName: settings.headerDisplayName,
+      logoKey: settings.logoKey,
+      showPoweredBy: settings.showPoweredBy,
+    })
+    .from(settings)
+    .limit(1);
+  const verifiedAccounts = await queryVerifiedSendingAccounts(db);
+  const defaultBrand = await defaultBrandRow(db);
   const product = await productMail(db, conversation?.productId ?? null);
-  const defaults = product ? [] : verifiedAccounts;
-  const candidates = [
-    ...(conversation?.channelAccountId
-      ? verifiedAccounts.filter((r) => r.id === conversation.channelAccountId)
-      : []),
-    ...(conversation?.assignedTeamId
-      ? verifiedAccounts.filter(
-          (r) =>
-            r.module === "support" &&
-            r.owningTeamId === conversation.assignedTeamId,
-        )
-      : []),
-    ...defaults.filter((r) => r.module === module),
-    ...defaults,
-  ];
-
-  const logoUrl = await productLogo(workspaceId, product?.logo, ws?.logoKey);
-
+  const candidates = rankSenderCandidates(
+    verifiedAccounts,
+    module,
+    Boolean(product),
+    conversation,
+  );
+  const logoUrl = await productLogo(
+    workspaceId,
+    product?.logo ?? defaultBrand?.logoKey,
+    ws?.logoKey,
+  );
   return {
     from: product?.from ?? ownVerifiedAddress(candidates),
-    showPoweredBy: ws?.showPoweredBy !== false,
     logoUrl,
-    brandName:
-      product?.brand ||
-      product?.name ||
-      ws?.headerDisplayName?.trim() ||
-      ws?.name ||
-      "",
+    ...resolveBrandDisplay({ product, defaultBrand, ws }),
   };
 }
 

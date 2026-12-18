@@ -1011,21 +1011,37 @@ export function conversationRoutes(audience: Customer) {
             : {}),
         },
       };
-      if (extra.followUpTicketId) {
-        return [
-          csatEvent,
-          {
-            type: "ticket.created" as const,
-            entityType: "ticket" as const,
-            entityId: extra.followUpTicketId,
-            payload: {
-              source: "low_csat",
-              conversationId: params.conversationId,
-            },
+      const events: Array<{
+        type: "conversation.csat_submitted" | "csat.low" | "ticket.created";
+        entityType: "conversation" | "ticket";
+        entityId: string;
+        payload: Record<string, string>;
+      }> = [csatEvent];
+      if (extra.isLow) {
+        events.push({
+          type: "csat.low",
+          entityType: "conversation",
+          entityId: params.conversationId,
+          payload: {
+            rating: String(result.rating),
+            ...(extra.followUpTicketId
+              ? { followUpTicketId: extra.followUpTicketId }
+              : {}),
           },
-        ];
+        });
       }
-      return csatEvent;
+      if (extra.followUpTicketId) {
+        events.push({
+          type: "ticket.created",
+          entityType: "ticket",
+          entityId: extra.followUpTicketId,
+          payload: {
+            source: "low_csat",
+            conversationId: params.conversationId,
+          },
+        });
+      }
+      return events.length === 1 ? csatEvent : events;
     },
     handler: async ({ db, caller, params, body }) => {
       await requireSurface(db, audience, caller, "messenger");

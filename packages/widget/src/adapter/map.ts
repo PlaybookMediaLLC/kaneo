@@ -220,13 +220,24 @@ export function toMessage(
 }
 
 export function toConversation(
-  conversation: ApiConversation,
+  conversation: ApiConversation & {
+    customerStatus?: string | null;
+    lastMessageAt?: string | null;
+    updatedAt?: string | null;
+  },
   messages: readonly ApiMessage[],
 ): Conversation {
   return {
     id: conversation.id,
     ...(conversation.handedOff && { handedOff: true }),
     ...(conversation.assistantPending && { assistantPending: true }),
+    ...(conversation.customerStatus && {
+      customerStatus: conversation.customerStatus,
+    }),
+    ...((conversation.lastMessageAt || conversation.updatedAt) && {
+      updatedAt:
+        conversation.lastMessageAt ?? conversation.updatedAt ?? undefined,
+    }),
     title: conversation.subject ?? conversation.preview ?? "Conversation",
     unreadCount: conversation.unreadCount,
     messages: messages.map(toMessage),

@@ -61,7 +61,8 @@ export function createPanel(opts: PanelOptions): PanelHandle {
     if (v === false) params.append("hideTab", k);
   }
   const qs = params.toString();
-  const url = qs ? `${opts.widgetUrl}?${qs}` : opts.widgetUrl;
+  const [baseUrl, hash] = opts.widgetUrl.split("#");
+  const url = `${baseUrl}${qs ? `?${qs}` : ""}${hash ? `#${hash}` : ""}`;
 
   const backdrop = document.createElement("div");
   backdrop.className = "quackback-backdrop";

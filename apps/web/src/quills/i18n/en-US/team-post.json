@@ -203,7 +203,19 @@
 		},
 		"stateOpen": "Open",
 		"stateClosed": "Closed",
-		"failed": "Could not update linked work items."
+		"failed": "Could not update linked work items.",
+		"targetTypeLabel": "Item type",
+		"relationLabel": "Relation",
+		"syncModeLabel": "Sync",
+		"targetIdLabel": "Item ID or external reference",
+		"targetIdPlaceholder": "Enter ID or URL",
+		"createLink": "Add link",
+		"relations": {
+			"implements": "Implements",
+			"duplicates": "Duplicates",
+			"blocks": "Blocks",
+			"relates_to": "Relates to"
+		}
 	},
 	"writeComment": "Write a comment…"
 }

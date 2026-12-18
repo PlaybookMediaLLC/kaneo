@@ -15,6 +15,10 @@ import {
   listQuery,
   params,
 } from "./pending-actions-schema";
+import {
+  redactApprovalArgs,
+  redactPreviewDiff,
+} from "./pending-actions-redact";
 
 // Actions the assistant proposed. Approval runs the tool in the approver's request: the route
 // checks the approver's quills:update (and API-key scope), which is every write tool's action,
@@ -105,13 +109,18 @@ const listActions = defineQuillsRoute({
         eq(assistantPendingActions.conversationId, query.conversationId),
       query.ticketId && eq(assistantPendingActions.ticketId, query.ticketId),
     ];
+    const rows = await db
+      .select({ ...columns, args: assistantPendingActions.args })
+      .from(assistantPendingActions)
+      .where(and(...where))
+      .orderBy(desc(assistantPendingActions.proposedAt))
+      .limit(query.limit);
     return {
-      items: await db
-        .select(columns)
-        .from(assistantPendingActions)
-        .where(and(...where))
-        .orderBy(desc(assistantPendingActions.proposedAt))
-        .limit(query.limit),
+      items: rows.map((row) => ({
+        ...row,
+        previewDiff: redactPreviewDiff(row.previewDiff),
+        args: redactApprovalArgs(row.args),
+      })),
     };
   },
 });
@@ -130,11 +139,15 @@ const getAction = defineQuillsRoute({
   errors: { 404: "No proposed action with this ID in the workspace" },
   handler: async ({ db, params }) => {
     const [row] = await db
-      .select(columns)
+      .select({ ...columns, args: assistantPendingActions.args })
       .from(assistantPendingActions)
       .where(eq(assistantPendingActions.id, params.actionId));
     if (!row) throw notFound();
-    return row;
+    return {
+      ...row,
+      previewDiff: redactPreviewDiff(row.previewDiff),
+      args: redactApprovalArgs(row.args),
+    };
   },
 });
 

@@ -230,6 +230,29 @@ function namespace(
   return `${applyKeyPrefix(keyPrefix, segments.join("/"))}/`;
 }
 
+/** Verifies that a storage key lives strictly inside `workspaceId`'s Quills prefix. */
+export function isWorkspaceQuillsStorageKey(
+  storageKey: string,
+  workspaceId: string,
+): boolean {
+  if (!storageKey || storageKey.includes("..") || storageKey.includes("\\")) {
+    return false;
+  }
+  let keyPrefix = "";
+  if (getStorageDriver() !== "local") {
+    try {
+      keyPrefix = quillsStorageConfig().keyPrefix ?? "";
+    } catch {
+      return false;
+    }
+  }
+  const expectedPrefix = `${applyKeyPrefix(
+    keyPrefix,
+    `workspace/${sanitizePathSegment(workspaceId)}/quills`,
+  )}/`;
+  return storageKey.startsWith(expectedPrefix);
+}
+
 const MAX_WIDGET_ICON_BYTES = 512 * 1024;
 const RESTRICTED_RASTER_LIMITS: Partial<
   Record<Purpose, { maxBytes: number; message: string }>

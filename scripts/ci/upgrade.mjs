@@ -96,6 +96,24 @@ if (mode === "seed") {
     "POST",
     { ...input, key: upload.key },
   );
+  let quillsPost = null;
+  const boardsRes = await client.response(`/api/quills/${workspace.id}/boards`);
+  if (boardsRes.status === 200) {
+    const boardsBody = await boardsRes.json();
+    const board = (boardsBody.boards ?? boardsBody.items ?? boardsBody)[0];
+    if (board?.id) {
+      const createdPost = await client.json(
+        `/api/quills/${workspace.id}/posts`,
+        "POST",
+        {
+          boardId: board.id,
+          title: "Upgrade smoke feedback post",
+          content: "Retained across Kaneo + Quills schema upgrades",
+        },
+      );
+      quillsPost = createdPost.post ?? createdPost;
+    }
+  }
   await writeFile(
     stateFile,
     JSON.stringify({
@@ -106,11 +124,12 @@ if (mode === "seed") {
       task,
       comment,
       asset,
+      quillsPost,
     }),
     { mode: 0o600 },
   );
   console.log(
-    "Previous release seeded with account, membership, project, task, comment and image",
+    "Previous release seeded with account, membership, project, task, comment, image, and Quills feedback data",
   );
 } else {
   const fixture = JSON.parse(await readFile(stateFile, "utf8"));
@@ -169,7 +188,18 @@ if (mode === "seed") {
     (await client.json(`/api/task/${task.id}`)).status,
     "in-progress",
   );
+  if (fixture.quillsPost?.id) {
+    const postRes = await client.json(
+      `/api/quills/${fixture.workspace.id}/posts/${fixture.quillsPost.id}`,
+    );
+    const post = postRes.post ?? postRes;
+    assert.equal(
+      post.title,
+      fixture.quillsPost.title,
+      "Quills feedback post title changed during upgrade",
+    );
+  }
   console.log(
-    "Upgrade preserved credentials, membership, task data, comments and private image bytes; writes still work",
+    "Upgrade preserved credentials, membership, task data, comments, private image bytes, and Quills feedback data; writes still work",
   );
 }

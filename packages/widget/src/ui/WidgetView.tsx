@@ -63,6 +63,8 @@ function WidgetViewBody({
   updates = [],
   conversations = [],
   activities = [],
+  myRequests = [],
+  myReleases = [],
   onReadActivity,
   contactEmail,
   onRequestContactEmail,
@@ -413,6 +415,8 @@ function WidgetViewBody({
         {route.activity ? (
           <ActivityView
             activities={activities}
+            myRequests={myRequests}
+            myReleases={myReleases}
             onRead={onReadActivity}
             offline={offline}
             onOpen={(id) => open("feedback", id)}

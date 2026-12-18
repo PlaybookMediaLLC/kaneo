@@ -453,6 +453,7 @@ export const changeSchema = z.object({
     "survey.deleted",
     // Wave 3 (#302, #314, #315): AI budgets, honest resolutions, KB freshness & search synonyms.
     "settings.ai_budget_updated",
+    "assistant.budget_exceeded",
     "settings.ai_provider_keys_updated",
     "assistant.resolution_feedback_recorded",
     "help_center.article_freshness_updated",

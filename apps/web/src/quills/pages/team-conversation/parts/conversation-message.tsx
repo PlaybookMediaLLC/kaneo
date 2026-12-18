@@ -53,6 +53,39 @@ function messageAuthor(
   };
 }
 
+function MessagePlainBody({
+  workspaceId,
+  content,
+  isSystem,
+}: {
+  workspaceId: string;
+  content: string;
+  isSystem: boolean;
+}) {
+  const { t } = useTranslation("quills");
+  const prevMatch = isSystem
+    ? /^Follow-up to closed conversation (conversation_[a-z0-9]+)\.?$/i.exec(
+        content.trim(),
+      )
+    : null;
+  if (prevMatch?.[1]) {
+    return (
+      <p className="whitespace-pre-wrap">
+        {t("team-conversations.followUpFrom", {
+          defaultValue: "Follow-up to closed conversation ",
+        })}
+        <Link
+          to={teamHref(workspaceId, `/conversations/${prevMatch[1]}`)}
+          className="underline underline-offset-4"
+        >
+          {prevMatch[1]}
+        </Link>
+      </p>
+    );
+  }
+  return <p className="whitespace-pre-wrap">{content}</p>;
+}
+
 export function ConversationMessage(props: ConversationMessageProps) {
   const { message, onRedact } = props;
   const { t } = useTranslation("quills");
@@ -87,7 +120,11 @@ export function ConversationMessage(props: ConversationMessageProps) {
           quotedHtml={message.quotedHtml}
         />
       ) : message.content ? (
-        <p className="whitespace-pre-wrap">{message.content}</p>
+        <MessagePlainBody
+          workspaceId={props.workspaceId}
+          content={message.content}
+          isSystem={message.senderType === "system"}
+        />
       ) : null}
       {message.fromAssistant && message.citations?.length ? (
         <Collapsible className="mt-1 text-xs">

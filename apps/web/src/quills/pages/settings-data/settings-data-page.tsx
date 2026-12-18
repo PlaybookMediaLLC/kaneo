@@ -11,6 +11,7 @@ import { DeleteWorkspaceRow } from "./parts/delete-workspace-row";
 import { DownloadButton } from "./parts/download-button";
 import { ExportDialog } from "./parts/export-dialog";
 import { ImportSheet } from "./parts/import-sheet";
+import { PortableZipExportSection } from "./parts/portable-zip-export-section";
 import { RunRow } from "./parts/run-row";
 import { WipeDataRow } from "./parts/wipe-data-row";
 
@@ -102,6 +103,10 @@ export function SettingsDataPage({ workspaceId }: SettingsDataPageProps) {
               })}
             </SettingsCard>
           </SettingsSection>
+          <PortableZipExportSection
+            workspaceId={workspaceId}
+            disabled={!team.permissions.manageSettings}
+          />
           <SettingsSection title={t("settings-connections.data.danger")}>
             <SettingsCard tone="danger">
               <WipeDataRow

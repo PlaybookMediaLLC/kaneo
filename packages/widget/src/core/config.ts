@@ -126,12 +126,13 @@ export async function fetchServerConfig(
   workspace?: string,
   signal?: AbortSignal,
   baseUrl?: string,
+  onError?: () => void,
 ): Promise<ServerConfig | null> {
   try {
     const url = `${widgetBase(instanceUrl, workspace, baseUrl)}/config.json?sdk=${encodeURIComponent(SDK_VERSION)}`;
     const res = await fetch(url, { signal, credentials: "omit" });
     if (res.status === 404) return null;
-    if (!res.ok) return {};
+    if (!res.ok) throw 0;
     // The Quills API wraps the config as { enabled, config }; config is null while the widget is off.
     const body: unknown = await res.json();
     if ((body as { enabled?: unknown } | null)?.enabled === false) return null;
@@ -150,6 +151,7 @@ export async function fetchServerConfig(
     } = parsed.data;
     return config;
   } catch {
+    if (!signal?.aborted) onError?.();
     return {};
   }
 }

@@ -3117,6 +3117,15 @@
 			"toast": {
 				"testEmailError": "Не удалось отправить тестовое письмо.",
 				"testEmailSent": "Тестовое письмо отправлено на {{to}}"
+			},
+			"doctor": {
+				"aiProvider": "AI provider",
+				"email": "Outbound email",
+				"inboundEmail": "Inbound email",
+				"pgvector": "PostgreSQL pgvector",
+				"publicUrl": "Public URL",
+				"storage": "Object storage",
+				"title": "First-Run Doctor"
 			}
 		},
 		"adminOverview": {

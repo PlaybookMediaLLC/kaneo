@@ -355,6 +355,12 @@ function endpointVisibleSql(
         AND b.deleted_at IS NULL
         AND NOT ${boardDenied}
     ))
+    AND (${typeCol} <> 'ticket' OR EXISTS (
+      SELECT 1 FROM ${tickets} t
+      WHERE t.workspace_id = ${workItemLinks.workspaceId}
+        AND t.id::text = ${idCol}
+        AND t.deleted_at IS NULL
+    ))
   )`;
 }
 

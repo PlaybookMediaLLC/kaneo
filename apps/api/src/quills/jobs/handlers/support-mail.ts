@@ -1069,6 +1069,9 @@ async function csatConversation(
     conversation?.channel !== "email" ||
     conversation.status !== "closed" ||
     conversation.endReason === "spam" ||
+    conversation.endReason === "merged" ||
+    conversation.endReason === "abandoned" ||
+    payloadOf(event).autoClosed === "true" ||
     conversation.csatRating !== null ||
     event.actorId === conversation.visitorPrincipalId
   )
@@ -1462,6 +1465,124 @@ async function ackCopy(
 }
 
 /** Support entries for jobs/fanout.ts#subscribers. */
+function appendCsatRatingLinksIfMissing(
+  rendered: { subject: string; html: string; text: string },
+  ratingUrls: readonly string[],
+) {
+  if (ratingUrls.some((url) => rendered.html.includes(url))) return rendered;
+  const linksHtml = ratingUrls
+    .map((url, idx) => `<a href="${url}" style="margin:0 6px;">${idx + 1}★</a>`)
+    .join(" ");
+  const linksText = ratingUrls
+    .map((url, idx) => `${idx + 1}/5: ${url}`)
+    .join("\n");
+  return {
+    subject: rendered.subject,
+    html: `${rendered.html}<p style="margin-top:16px;">Rate your experience: ${linksHtml}</p>`,
+    text: `${rendered.text}\n\nRate your experience:\n${linksText}`,
+  };
+}
+
+async function sendCsatPayload(args: {
+  address: string;
+  brandOverride: { subject: string; html: string; text: string } | null;
+  mailCtx: Awaited<ReturnType<typeof resolveWorkspaceMailContext>>;
+  workspace: { id: string; name: string };
+  conversationId: string;
+  ratingUrls: readonly [string, string, string, string, string];
+}) {
+  if (args.brandOverride?.html) {
+    const { getEmailFrom } = await import("@kaneo/email/quills");
+    const withLinks = appendCsatRatingLinksIfMissing(
+      args.brandOverride,
+      args.ratingUrls,
+    );
+    return sendRawEmail({
+      from: args.mailCtx.from ?? (getEmailFrom() as never),
+      to: args.address,
+      subject: withLinks.subject,
+      html: withLinks.html,
+      text: withLinks.text,
+    });
+  }
+  return sendCsatRequestEmail({
+    to: args.address,
+    promptText: "How would you rate the help you received?",
+    ratingUrls: args.ratingUrls,
+    workspaceName: args.mailCtx.brandName || args.workspace.name,
+    logoUrl: args.mailCtx.logoUrl,
+    showPoweredBy: args.mailCtx.showPoweredBy,
+    from: args.mailCtx.from,
+    conversationId: args.conversationId,
+  });
+}
+
+function buildCsatTemplateVars(
+  subject: string | null,
+  workspaceName: string,
+  ratingUrls: readonly string[],
+) {
+  const at = (idx: number) => ratingUrls[idx] ?? "";
+  return {
+    subject: subject ?? "Your recent conversation",
+    workspaceName,
+    ratingUrl: at(4) || at(0),
+    rating1Url: at(0),
+    rating2Url: at(1),
+    rating3Url: at(2),
+    rating4Url: at(3),
+    rating5Url: at(4),
+  };
+}
+
+async function buildCsatMail(db: Database, event: DeliveryEvent) {
+  const ready = await csatConversation(db, event, { stampCooldown: true });
+  if (!ready?.workspace || !ready.to) return undefined;
+  const { conversation, workspace, to } = ready;
+  const token = await mintCsatToken(
+    db,
+    conversation.id,
+    conversation.visitorPrincipalId,
+  );
+  const ratingUrls = csatRatingUrls(workspace.id, token);
+  const mailCtx = await resolveWorkspaceMailContext(
+    db,
+    workspace.id,
+    "support",
+    conversation,
+  );
+  const { applyBrandEmailTemplate } = await import("./brand-template-override");
+  const brandOverride = mailCtx.brandId
+    ? await applyBrandEmailTemplate({
+        db,
+        ctx: mailCtx,
+        templateKey: "csat_request",
+        variables: buildCsatTemplateVars(
+          conversation.subject,
+          mailCtx.brandName || workspace.name,
+          ratingUrls,
+        ),
+        fallback: { subject: "", html: "", text: "" },
+      })
+    : null;
+  return {
+    type: "csat_request",
+    emailType: "CsatRequestEmail",
+    to,
+    conversationId: conversation.id,
+    ledgerKey: `mail:csat:${conversation.id}`,
+    send: (address: string) =>
+      sendCsatPayload({
+        address,
+        brandOverride,
+        mailCtx,
+        workspace,
+        conversationId: conversation.id,
+        ratingUrls,
+      }),
+  };
+}
+
 export const supportSubscribers: Partial<Record<string, Subscribers>> = {
   "message.created": {
     recipients: async (db, event) => {
@@ -1724,43 +1845,7 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
     recipients: noRecipients,
     direct: async (db, event) => Boolean(await csatConversation(db, event)),
     directDelay: async (db) => (await readCsatSettings(db)).delayMinutes * 60,
-    mail: async (db, event) => {
-      const ready = await csatConversation(db, event, {
-        stampCooldown: true,
-      });
-      if (!ready?.workspace || !ready.to) return undefined;
-      const { conversation, workspace, to } = ready;
-      // ponytail: a replay of a finished delivery mints a token it never sends; it expires in 30 days.
-      const token = await mintCsatToken(
-        db,
-        conversation.id,
-        conversation.visitorPrincipalId,
-      );
-      const mailCtx = await resolveWorkspaceMailContext(
-        db,
-        workspace.id,
-        "support",
-        conversation,
-      );
-      return {
-        type: "csat_request",
-        emailType: "CsatRequestEmail",
-        to,
-        conversationId: conversation.id,
-        ledgerKey: `mail:csat:${conversation.id}`,
-        send: (address) =>
-          sendCsatRequestEmail({
-            to: address,
-            promptText: "How would you rate the help you received?",
-            ratingUrls: csatRatingUrls(workspace.id, token),
-            workspaceName: mailCtx.brandName || workspace.name,
-            logoUrl: mailCtx.logoUrl,
-            showPoweredBy: mailCtx.showPoweredBy,
-            from: mailCtx.from,
-            conversationId: conversation.id,
-          }),
-      };
-    },
+    mail: buildCsatMail,
   },
   "ticket.status_changed": {
     recipients: watchers,
@@ -1828,6 +1913,10 @@ export const supportSubscribers: Partial<Record<string, Subscribers>> = {
         title: clip(`Webhook failing (${count} consecutive errors)`, 255),
         body: clip(`${hook.url} — ${err}`, 500),
       };
+    },
+    mail: async (db, event) => {
+      const { buildWebhookFailingMail } = await import("./operational-alerts");
+      return buildWebhookFailingMail(db, event);
     },
   },
   // Teammate hourly/daily unread notification summary email (#321).

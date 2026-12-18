@@ -8,6 +8,7 @@ import {
 import type { Conversation } from "../../support/conversation-model";
 import { withinOfficeHours } from "../../support/presence";
 import { readSettingsKey } from "../../feedback/settings-json";
+import { parseJson } from "../../settings/area";
 import { readConfig } from "../settings";
 import { resolveEffectiveReleaseForConversation } from "./release-resolver";
 
@@ -88,30 +89,34 @@ export function agentMayReply(conversation: Conversation) {
   );
 }
 
+async function widgetAgentAllowedNow(
+  db: Database,
+  live: ReturnType<typeof readConfig>,
+) {
+  if (!live.agent.enabled || !live.agent.channels.includes("widget")) {
+    return false;
+  }
+  if (live.agent.schedule !== "outside_office_hours") return true;
+  return !withinOfficeHours(
+    await readSettingsKey(db, "metadata", "officeHours"),
+    new Date(),
+  );
+}
+
 /** Admission and delivery use the same live controls, even with a pinned release. */
 export async function customerPolicy(db: Database, conversation: Conversation) {
   const [row] = await db
     .select({
       config: settings.assistantConfig,
       revision: settings.assistantConfigRevision,
+      featureFlags: settings.featureFlags,
     })
     .from(settings)
     .limit(1);
-  if (!row) return null;
+  if (!row || parseJson(row.featureFlags).ai === false) return null;
   const widget = widgetChat(conversation);
   const live = readConfig(row.config);
-  if (widget) {
-    if (!live.agent.enabled || !live.agent.channels.includes("widget"))
-      return null;
-    if (
-      live.agent.schedule === "outside_office_hours" &&
-      withinOfficeHours(
-        await readSettingsKey(db, "metadata", "officeHours"),
-        new Date(),
-      )
-    )
-      return null;
-  }
+  if (widget && !(await widgetAgentAllowedNow(db, live))) return null;
   const release = await resolveEffectiveReleaseForConversation(
     db,
     conversation.workspaceId,

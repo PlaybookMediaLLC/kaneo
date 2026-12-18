@@ -1,4 +1,4 @@
-import { RefreshCw, Unplug } from "lucide-react";
+import { RefreshCw, Settings2, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ListMailboxesResponse } from "../../../api/team/list-mailboxes";
 import { Button, Label, Switch } from "../../../ui/upstream";
@@ -14,10 +14,11 @@ export interface MailboxRowActionsProps {
   syncPending: boolean;
   onReconnect: () => void;
   reconnectPending: boolean;
+  onConfigureClick?: () => void;
   onDisconnectClick: () => void;
 }
 
-/** Action bar for one connected mailbox row (AI toggle on shared mailboxes, sync, reconnect, disconnect). */
+/** Action bar for one connected mailbox row (AI toggle on shared mailboxes, sync, health/alerts settings, reconnect, disconnect). */
 export function MailboxRowActions({
   mailbox,
   canEdit,
@@ -27,6 +28,7 @@ export function MailboxRowActions({
   syncPending,
   onReconnect,
   reconnectPending,
+  onConfigureClick,
   onDisconnectClick,
 }: MailboxRowActionsProps) {
   const { t } = useTranslation("quills");
@@ -54,6 +56,12 @@ export function MailboxRowActions({
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
           {t("settings-conversations.email.mailboxes.syncNow")}
+        </Button>
+      ) : null}
+      {onConfigureClick ? (
+        <Button variant="outline" size="sm" onClick={onConfigureClick}>
+          <Settings2 className="size-3.5" aria-hidden="true" />
+          {t("settings-conversations.email.mailboxes.configure")}
         </Button>
       ) : null}
       {mailbox.provider !== "imap" ? (

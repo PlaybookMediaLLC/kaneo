@@ -16,7 +16,7 @@ import { mailTags } from "../../framework/signed";
 import { quillsReaders } from "../../framework/platform-reads";
 import { loadEvent, subscribers } from "../fanout";
 import { claimDelivery, settleDelivery } from "../ledger";
-import { wants } from "../preferences";
+import { shouldDeferEmailToDigest, wants } from "../preferences";
 import { finishQuillsJob } from "../queue";
 import { customerPostAddress } from "./support-mail";
 
@@ -111,8 +111,11 @@ export async function runMailJob(workspaceId: string, job: JobQueueRow) {
       .select({ userId: principal.kaneoUserId })
       .from(principal)
       .where(eq(principal.id, principalId));
-    if (recipient?.userId)
+    if (recipient?.userId) {
+      if (await shouldDeferEmailToDigest(db, principalId, content.type))
+        return undefined;
       return { content, to: null, userId: recipient.userId, customer: null };
+    }
     // A customer recipient only for an entry that mails customers.
     return recipient && entry.customers
       ? { content, to: null, userId: null, customer: principalId }

@@ -61,6 +61,13 @@ function useActions({
     ...common,
     choose("tag", t("team-conversations.bulk.tag")),
     choose("snooze", t("team-conversations.snooze")),
+    {
+      id: "mark_spam",
+      label: t("team-conversations.bulk.markSpam", {
+        defaultValue: "Mark as spam",
+      }),
+      run: () => run({ type: "mark_spam" }),
+    },
   ];
 }
 

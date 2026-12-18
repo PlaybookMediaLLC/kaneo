@@ -167,6 +167,7 @@ export function createSDK(): SDK {
   let analyticsConfig: { instanceUrl: string; deviceTracking: boolean } | null =
     null;
   let pendingDevice: string | null = null;
+  let pendingResumeToken: string | null = null;
   const emitter = createEmitter();
   let unreadCount = 0;
   /** The host's theme choice (init `theme` or setTheme); null follows the workspace setting. */
@@ -209,16 +210,12 @@ export function createSDK(): SDK {
   function triggerLoadError(code: string, message: string): void {
     fail(code, message);
     loadErrorCb?.({ code, message });
-    if (
-      config?.fallbackEmail &&
-      !fallbackLink &&
-      typeof document !== "undefined"
-    ) {
+    if (config?.fallbackEmail && !fallbackLink && hasDom()) {
       const a = document.createElement("a");
       a.href = `mailto:${config.fallbackEmail}`;
-      a.textContent = "Email us instead";
-      a.setAttribute("data-quills-fallback", "true");
-      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:99px;background:#111827;color:#fff;font:500 14px system-ui;text-decoration:none;box-shadow:0 4px 14px #0003`;
+      a.textContent = "Email us";
+      a.dataset.quillsFallback = "true";
+      a.style.cssText = `position:fixed;z-index:2147483647;bottom:16px;${placement}:16px;border-radius:20px;padding:8px 14px;background:#111;color:#fff`;
       document.body.appendChild(a);
       fallbackLink = a;
     }
@@ -488,15 +485,51 @@ export function createSDK(): SDK {
     return queryEl(ref);
   }
 
+  function readResumeToken(): string | null {
+    const h = hasDom() ? location.hash : "";
+    const m = /(?:^#|&)quills_resume=([^&]+)/.exec(h);
+    if (!m?.[1]) return null;
+    try {
+      history.replaceState(
+        null,
+        "",
+        location.href.split("#")[0] + h.replace(m[0], "").replace(/^&/, "#"),
+      );
+    } catch {
+      return m[1];
+    }
+    return m[1];
+  }
+
+  function resolveResumeWidgetUrl(): string {
+    const base = baseFor();
+    const u = config!.baseUrl ? `${base}/` : base;
+    const t = pendingResumeToken ?? readResumeToken();
+    pendingResumeToken = null;
+    return t ? `${u}#quills_resume=${t}` : u;
+  }
+
+  function armLoadTimeout(): void {
+    if (ready || loadTimer !== null || (!loadErrorCb && !config!.fallbackEmail))
+      return;
+    const timeoutMs = config!.loadTimeoutMs ?? 3000;
+    const gen = initGeneration;
+    loadTimer = setTimeout(() => {
+      loadTimer = null;
+      if (config && initGeneration === gen && !ready) {
+        triggerLoadError("LOAD_TIMEOUT", "Load timeout");
+      }
+    }, timeoutMs) as unknown as number;
+  }
+
   function ensurePanel(): PanelHandle {
     if (panel) return panel;
     cancelPanelPreload();
     const container = config!.container
       ? (resolveElement(config!.container) ?? undefined)
       : undefined;
-    const base = baseFor();
     const createdPanel = createPanel({
-      widgetUrl: config!.baseUrl ? `${base}/` : base,
+      widgetUrl: resolveResumeWidgetUrl(),
       placement,
       defaultBoard: config!.defaultBoard,
       product: config!.product,
@@ -512,20 +545,7 @@ export function createSDK(): SDK {
       onBackdropClick: () => dispatch("close"),
     });
     panel = createdPanel;
-    if (
-      !ready &&
-      loadTimer === null &&
-      (loadErrorCb || config!.fallbackEmail)
-    ) {
-      const timeoutMs = config!.loadTimeoutMs ?? 3000;
-      const gen = initGeneration;
-      loadTimer = setTimeout(() => {
-        loadTimer = null;
-        if (config && initGeneration === gen && !ready) {
-          triggerLoadError("LOAD_TIMEOUT", "Load timeout");
-        }
-      }, timeoutMs) as unknown as number;
-    }
+    armLoadTimeout();
     bridge = createBridge({
       getIframe: () => createdPanel.iframe,
       origin: iframeOrigin(),
@@ -721,6 +741,11 @@ export function createSDK(): SDK {
       active.workspace,
       controller.signal,
       active.baseUrl,
+      () => {
+        if (initGeneration === gen && config && !ready) {
+          triggerLoadError("CONFIG_LOAD_ERROR", "Config load error");
+        }
+      },
     )
       .then((serverConfig) => {
         if (initGeneration !== gen || !config) return;
@@ -860,15 +885,20 @@ export function createSDK(): SDK {
         }
         placement = next.placement ?? "right";
         createLauncherIfNeeded();
+        pendingResumeToken = readResumeToken();
         if (config.identity !== undefined) {
           sendIdentity(config.identity);
-        } else if (!pendingIdentifyPresent && !identifying) {
+        } else if (
+          !pendingResumeToken &&
+          !pendingIdentifyPresent &&
+          !identifying
+        ) {
           sendIdentity({ anonymous: true });
         }
         // Facade-first (#316): by default (`preload: "interaction"`), make zero network requests
         // and mount no iframe until the visitor interacts or the host calls `open()`.
         // Inline containers and explicit `preload: "idle"` opt-ins still boot proactively.
-        if (next.container) {
+        if (next.container || pendingResumeToken) {
           loadServerConfig(gen);
           dispatch("open");
         } else if (next.preload === "idle") {

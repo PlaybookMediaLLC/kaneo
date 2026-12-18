@@ -198,6 +198,7 @@ const widgetConfig = defineQuillsRoute({
         showPoweredBy: settings.showPoweredBy,
         widgetConfig: settings.widgetConfig,
         brandingConfig: settings.brandingConfig,
+        featureFlags: settings.featureFlags,
       })
       .from(settings)
       .limit(1);

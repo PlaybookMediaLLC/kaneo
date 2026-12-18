@@ -233,7 +233,7 @@ export async function importWorkspaceZipBundle(
     dryRun?: boolean;
   },
 ) {
-  const { manifest, archive, files } = parseWorkspaceZipBundle(zipBytes);
+  const { manifest, archive } = parseWorkspaceZipBundle(zipBytes);
   const prepared = prepareArchive(
     archive,
     options.mapping ?? {},
@@ -248,5 +248,5 @@ export async function importWorkspaceZipBundle(
     options.workspace,
     options.dryRun ?? false,
   );
-  return { manifest, result, restoredFileCount: files.size };
+  return { manifest, result, restoredFileCount: 0 };
 }

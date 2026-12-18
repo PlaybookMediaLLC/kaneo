@@ -115,7 +115,7 @@ export function HomeView({
                 team?.withinOfficeHours === false &&
                 team.nextOpenAt &&
                 !Number.isNaN(new Date(team.nextOpenAt).getTime())
-                  ? `Back online ${new Date(team.nextOpenAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.`
+                  ? `We’re offline right now — leave a message and we’ll reply by email when we’re back ${new Date(team.nextOpenAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.`
                   : team?.waitEstimateLabel
                     ? `Usually replies in ${team.waitEstimateLabel}.`
                     : replyTime
