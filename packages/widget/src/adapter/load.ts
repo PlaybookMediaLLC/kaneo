@@ -1,24 +1,25 @@
 import { ApiError, type Api } from "./api.js";
+import { loadArticle, loadHelpSurface } from "./load-help.js";
 import {
   mergeMessages,
-  toArticle,
   toComment,
   toConversation,
   toMessage,
   toPost,
   toUpdate,
-  type ApiArticle,
   type ApiChangelogEntry,
   type ApiComment,
   type ApiConversation,
   type ApiMessage,
   type ApiPost,
 } from "./map.js";
+export { loadArticle };
 import type {
   Conversation,
   FeedbackField,
   FeedbackPost,
   HelpArticle,
+  HelpCategory,
   UpdateEntry,
 } from "../ui/types.js";
 
@@ -33,6 +34,7 @@ export interface Snapshot {
   feedback: FeedbackPost[];
   updates: UpdateEntry[];
   articles: HelpArticle[];
+  helpCategories: HelpCategory[];
   conversations: Conversation[];
   /** The surfaces that loaded for this visitor; the view gets actions only for these. */
   available: Surfaces;
@@ -47,6 +49,7 @@ export const emptySnapshot: Snapshot = {
   feedback: [],
   updates: [],
   articles: [],
+  helpCategories: [],
   conversations: [],
   available: none,
 };
@@ -193,7 +196,7 @@ export async function loadSnapshot(
   signal?: AbortSignal,
 ): Promise<Snapshot> {
   const { surfaces, locale, boardId, boardIds, categories } = options;
-  const [feedback, updates, articles, conversations] = await Promise.all([
+  const [feedback, updates, help, conversations] = await Promise.all([
     surface(surfaces.feedback, () =>
       loadFeedback(api, boardId, boardIds, signal),
     ),
@@ -207,26 +210,24 @@ export async function loadSnapshot(
       );
       return entries.map(toUpdate);
     }),
-    surface(surfaces.help, async () => {
-      const { articles } = await api.request<{ articles: ApiArticle[] }>(
-        "GET",
-        `/widget/help/articles${query({ limit: LIMITS.articles, locale })}`,
-        undefined,
-        signal,
-      );
-      return articles.map(toArticle);
-    }),
+    surfaces.help
+      ? loadHelpSurface(api, locale, LIMITS.articles, signal).catch((error) => {
+          if (unavailable(error)) return null;
+          throw error;
+        })
+      : Promise.resolve(null),
     surface(surfaces.messenger, () => loadConversations(api, signal)),
   ]);
   return {
     feedback: feedback ?? [],
     updates: updates ?? [],
-    articles: articles ?? [],
+    articles: help?.articles ?? [],
+    helpCategories: help?.categories ?? [],
     conversations: conversations ?? [],
     available: {
       feedback: feedback !== null,
       changelog: updates !== null,
-      help: articles !== null,
+      help: help !== null,
       messenger: conversations !== null,
     },
   };
@@ -305,23 +306,6 @@ export async function loadUpdate(
     if (!matches) return null;
   }
   return toUpdate(entry);
-}
-
-/** An article with its body, by ID or slug. */
-export async function loadArticle(
-  api: Api,
-  ref: string,
-  locale?: string,
-  signal?: AbortSignal,
-) {
-  return toArticle(
-    await api.request<ApiArticle>(
-      "GET",
-      `/widget/help/articles/${encodeURIComponent(ref)}${query({ locale })}`,
-      undefined,
-      signal,
-    ),
-  );
 }
 
 /**

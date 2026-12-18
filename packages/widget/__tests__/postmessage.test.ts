@@ -109,9 +109,46 @@ it.each([
       statusId: null,
     },
   },
+  {
+    type: "quackback:announce",
+    entryId: "ent_123",
+    title: "Spring release",
+    open: false,
+    excerpt: "New dark mode and faster sync.",
+    coverImageUrl: "https://cdn.example.com/cover.jpg",
+    categoryName: "New",
+    categoryColor: "#16a34a",
+    style: "card",
+    cta: "Read more",
+  },
 ])("forwards validated messages: %j", (data) => {
   send(data);
   expect(receive).toHaveBeenCalledExactlyOnceWith(data);
+});
+it("strips malformed optional announce fields while rejecting invalid entryId", () => {
+  send({
+    type: "quackback:announce",
+    entryId: "../bad",
+    title: "Nope",
+    open: false,
+  });
+  expect(receive).not.toHaveBeenCalled();
+
+  send({
+    type: "quackback:announce",
+    entryId: "ent_ok",
+    title: "Valid release",
+    open: false,
+    categoryColor: "red;background:url(evil)",
+    style: "popup",
+    excerpt: "x".repeat(241),
+  });
+  expect(receive).toHaveBeenCalledExactlyOnceWith({
+    type: "quackback:announce",
+    entryId: "ent_ok",
+    title: "Valid release",
+    open: false,
+  });
 });
 it("disposes listeners and isolates subscriber errors", () => {
   bridge.onMessage(() => {

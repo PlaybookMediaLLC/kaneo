@@ -270,8 +270,15 @@ describe.skipIf(!url)("Albus changelog engagement and my feedback", () => {
     await entryIn(env.b, "now");
     expect((await unread(env.customerA)).body).toEqual({
       count: 1,
-      announce: { id: shipped, title: row!.title },
+      announce: {
+        id: shipped,
+        title: row!.title,
+        excerpt: "Shipped",
+        featuredImageUrl: null,
+        category: null,
+      },
       autoOpen: false,
+      announcementStyle: "card",
     });
 
     const announced = await call("PUT", "/portal/changelog/announced", {
@@ -283,6 +290,7 @@ describe.skipIf(!url)("Albus changelog engagement and my feedback", () => {
       count: 1,
       announce: null,
       autoOpen: false,
+      announcementStyle: "card",
     });
     // Customer B keeps its own mark.
     expect((await unread(env.customerB)).body).toMatchObject({

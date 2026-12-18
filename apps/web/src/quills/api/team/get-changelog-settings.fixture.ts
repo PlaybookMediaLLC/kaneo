@@ -8,6 +8,7 @@ export const getChangelogSettingsFixture = {
         autoSubscribe: false,
         emailsDisabled: false,
         widgetAutoOpen: false,
+        widgetAnnouncementStyle: "card",
       },
       ...overrides,
     }) satisfies GetChangelogSettingsResponse,

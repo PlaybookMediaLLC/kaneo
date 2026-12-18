@@ -12,9 +12,23 @@ import { useUpdatePortalSettings } from "../../hooks/team/use-update-portal-sett
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
 import { PageFrame } from "../../ui/page-frame";
+import { SettingSelect } from "../../ui/setting-select";
 import { SettingSwitchRow } from "../../ui/setting-switch-row";
 import { TagList } from "../../ui/tag-list";
-import { SettingsCard, SettingsPage, SettingsSection } from "../../ui/upstream";
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from "../../ui/upstream";
+
+type AnnouncementStyle = "card" | "whisper" | "none";
+
+const ANNOUNCEMENT_STYLES: readonly (readonly [AnnouncementStyle, string])[] = [
+  ["card", "settings-product.changelog.announcementStyles.card"],
+  ["whisper", "settings-product.changelog.announcementStyles.whisper"],
+  ["none", "settings-product.changelog.announcementStyles.none"],
+];
 
 export interface SettingsChangelogPageProps {
   workspaceId: string;
@@ -105,6 +119,31 @@ export function SettingsChangelogPage({
                   });
                 }}
               />
+              <SettingsRow
+                title={t("settings-product.changelog.announcementStyle")}
+                description={t(
+                  "settings-product.changelog.announcementStyleText",
+                )}
+              >
+                <SettingSelect
+                  label={t("settings-product.changelog.announcementStyle")}
+                  value={
+                    (settings.data?.widgetAnnouncementStyle ??
+                      "card") as AnnouncementStyle
+                  }
+                  options={ANNOUNCEMENT_STYLES.map(([value, key]) => ({
+                    value,
+                    label: t(key),
+                  }))}
+                  disabled={!manage}
+                  onValueChange={async (widgetAnnouncementStyle) => {
+                    await updateSettings.mutateAsync({
+                      param,
+                      json: { widgetAnnouncementStyle },
+                    });
+                  }}
+                />
+              </SettingsRow>
             </SettingsCard>
           </SettingsSection>
           <TagList

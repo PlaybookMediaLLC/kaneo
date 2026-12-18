@@ -289,6 +289,11 @@ const pt_BR: Catalog = {
   "Could not connect to a person. Please try again.":
     "Não foi possível conectar com uma pessoa. Tente novamente.",
   Support: "Suporte",
+  Subscribe: "Inscrever-se",
+  Subscribed: "Inscrito",
+  Trending: "Em alta",
+  "Your email": "Seu e-mail",
+  "Filter feedback": "Filtrar feedback",
 };
 
 export default pt_BR;

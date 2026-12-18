@@ -35,6 +35,7 @@ import {
   identitySchema,
   isRec,
   isSafeHttpUrl,
+  parseHttp,
   themeSchema,
   type RuntimeInitOptions,
 } from "./options.js";
@@ -109,16 +110,21 @@ export function createSDK(): SDK {
     logoutResolve = null;
     if (!skipResolve) fn?.();
   }
+  const UNREAD_ATTR = "data-quills-unread";
   function clearBound(): void {
     if (!bound) return;
     bound.el.removeEventListener("click", bound.onClick);
-    bound.el.removeAttribute("data-quills-unread");
+    bound.el.removeAttribute(UNREAD_ATTR);
     bound = null;
   }
+  const errResult = (error: string): IdentifyResult => ({
+    success: false,
+    user: null,
+    error,
+  });
   function settlePending(error: string): void {
     writes.cancel();
-    for (const settle of [sentResult, queuedResult])
-      settle?.({ success: false, user: null, error });
+    for (const settle of [sentResult, queuedResult]) settle?.(errResult(error));
     sentResult = queuedResult = null;
     pendingIdentify = null;
     pendingIdentifyPresent = false;
@@ -218,7 +224,7 @@ export function createSDK(): SDK {
       a.href = `mailto:${config.fallbackEmail}`;
       a.textContent = "Email us instead";
       a.setAttribute("data-quills-fallback", "true");
-      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:99px;background:#111827;color:#fff;font:500 14px system-ui;text-decoration:none;box-shadow:0 4px 14px #0003`;
+      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:99px;background:#111827;color:#fff;font:600 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px #0002`;
       document.body.appendChild(a);
       fallbackLink = a;
     }
@@ -343,7 +349,7 @@ export function createSDK(): SDK {
         if (loggingOut) break;
         unreadCount = count;
         launcher?.setUnread(count);
-        bound?.el.setAttribute("data-quills-unread", String(count));
+        bound?.el.setAttribute(UNREAD_ATTR, String(count));
         emitter.emit("unread", { count });
         changed();
         break;
@@ -373,7 +379,7 @@ export function createSDK(): SDK {
         const settle = sentResult;
         sentResult = null;
         if (pendingIdentifyPresent) {
-          settle?.({ success: false, user: null, error: "Superseded" });
+          settle?.(errResult("Superseded"));
           flushIdentity();
           break;
         }
@@ -417,9 +423,9 @@ export function createSDK(): SDK {
         >;
         if (loggingOut) break;
         emitter.emit("announcement", { entryId: m.entryId, title: m.title });
-        const mode = config?.announcements ?? "whisper";
+        const mode = config?.announcements ?? m.style ?? "card";
         const target = { view: "changelog" as const, entryId: m.entryId };
-        if (mode === "none" || panelOpen) break;
+        if (panelOpen || config?.announcements === "none") break;
         if (m.open || mode === "full") {
           if (!announcedOpen && document.visibilityState === "visible") {
             announcedOpen = true;
@@ -427,12 +433,18 @@ export function createSDK(): SDK {
           }
           break;
         }
+        if (mode === "none") break;
+        const card =
+          mode === "card" && (m.coverImageUrl || m.excerpt) ? m : undefined;
         launcher?.announce(
-          launcherCopy(config?.locale ?? navigator.language).newUpdate.replace(
-            "{title}",
-            m.title,
-          ),
+          card
+            ? m.title
+            : launcherCopy(
+                config?.locale ?? navigator.language,
+              ).newUpdate.replace("{title}", m.title),
           () => dispatch("open", target),
+          undefined,
+          card,
         );
         break;
       }
@@ -469,13 +481,13 @@ export function createSDK(): SDK {
       cancelPreload = null;
       if (!panel) ensurePanel();
     };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(run, { timeout: 2500 });
-      cancelPreload = () => w.cancelIdleCallback?.(id);
-    } else {
-      const id = setTimeout(run, 200);
-      cancelPreload = () => clearTimeout(id);
-    }
+    const ric =
+      typeof w.requestIdleCallback === "function"
+        ? w.requestIdleCallback
+        : null;
+    const id = ric ? ric(run, { timeout: 2500 }) : w.setTimeout(run, 200);
+    cancelPreload = () =>
+      ric ? w.cancelIdleCallback?.(id) : w.clearTimeout(id);
   }
 
   function cancelPanelPreload(): void {
@@ -496,19 +508,12 @@ export function createSDK(): SDK {
       : undefined;
     const base = baseFor();
     const createdPanel = createPanel({
+      ...config!,
       widgetUrl: config!.baseUrl ? `${base}/` : base,
       placement,
-      defaultBoard: config!.defaultBoard,
-      product: config!.product,
-      allowedBoards: config!.allowedBoards,
-      changelogCategories: config!.changelogCategories,
-      mode: config!.mode,
-      initialView: config!.initialView,
-      tabs: config!.tabs,
       container,
       // The open panel covers the launcher; closing belongs inside the iframe. Inline has neither.
       showCloseButton: !container,
-      locale: config!.locale,
       onBackdropClick: () => dispatch("close"),
     });
     panel = createdPanel;
@@ -566,7 +571,7 @@ export function createSDK(): SDK {
     launcher?.announce(null);
     currentUser = null;
     // Only the latest queued identity is sent; an older queued one settles as superseded.
-    queuedResult?.({ success: false, user: null, error: "Superseded" });
+    queuedResult?.(errResult("Superseded"));
     const result = new Promise<IdentifyResult>((resolve) => {
       queuedResult = resolve;
     });
@@ -588,12 +593,11 @@ export function createSDK(): SDK {
       mode === "dark" || ((mode === "auto" || mode === "user") && prefersDark);
     launcher.setColors({
       backgroundColor:
-        (dark ? (t.darkPrimary ?? t.lightPrimary) : t.lightPrimary) ??
-        undefined,
+        (dark ? t.darkPrimary : undefined) ?? t.lightPrimary ?? undefined,
       foregroundColor:
-        (dark
-          ? (t.darkPrimaryForeground ?? t.lightPrimaryForeground)
-          : t.lightPrimaryForeground) ?? undefined,
+        (dark ? t.darkPrimaryForeground : undefined) ??
+        t.lightPrimaryForeground ??
+        undefined,
     });
   }
 
@@ -749,21 +753,21 @@ export function createSDK(): SDK {
       });
   }
 
+  const noMatch = (code: string, ref: unknown) =>
+    fail(code, `No element matches ${String(ref)}`);
+
   function bindCustomLauncher(
     target: { selector: string } | { element: Element },
   ): void {
     const el = "element" in target ? target.element : queryEl(target.selector);
-    if (!el) {
-      fail(
+    if (!el)
+      return noMatch(
         "LAUNCHER_NOT_FOUND",
-        `No element matches ${"selector" in target ? target.selector : "element"}`,
+        "selector" in target ? target.selector : "element",
       );
-      return;
-    }
     const onClick = () => dispatch("toggle");
     el.addEventListener("click", onClick);
-    if (unreadCount > 0)
-      el.setAttribute("data-quills-unread", String(unreadCount));
+    if (unreadCount > 0) el.setAttribute(UNREAD_ATTR, String(unreadCount));
     bound = { el, onClick };
   }
 
@@ -819,10 +823,7 @@ export function createSDK(): SDK {
       case "init": {
         const next = initOptionsSchema.parse(a);
         if (next.container && !resolveElement(next.container))
-          return fail(
-            "CONTAINER_NOT_FOUND",
-            `No element matches ${String(next.container)}`,
-          );
+          return noMatch("CONTAINER_NOT_FOUND", next.container);
         if (typeof next.launcher === "object" && "selector" in next.launcher) {
           try {
             document.querySelector(next.launcher.selector);
@@ -836,10 +837,12 @@ export function createSDK(): SDK {
         // Validate before destroy so a bad re-init leaves the working instance intact.
         if (config) dispatch("destroy");
         const gen = ++initGeneration;
-        loggingOut = false;
-        configLoaded = false;
-        serverDisabled = false;
-        revealElapsed = false;
+        loggingOut =
+          configLoaded =
+          serverDisabled =
+          revealElapsed =
+          announcedOpen =
+            false;
         const resolvedLocale = next.locale ?? pendingLocale ?? undefined;
         pendingLocale = resolvedLocale ?? null;
         config = resolvedLocale ? { ...next, locale: resolvedLocale } : next;
@@ -847,11 +850,9 @@ export function createSDK(): SDK {
           isRec(a) && typeof a.onLoadError === "function"
             ? (a.onLoadError as (e: { code: string; message: string }) => void)
             : null;
-        if (isRec(a) && typeof a.onNavigate === "function") {
+        if (isRec(a) && typeof a.onNavigate === "function")
           navigateHandler = a.onNavigate as (url: string) => void;
-        }
         if (next.theme !== undefined) hostTheme = next.theme;
-        announcedOpen = false;
         // Only an explicit option changes the host's choice, so a withdrawal
         // made before init, or before a re-init, is never silently undone.
         if (process.env.QUILLS_BROWSER_IIFE !== "true") {
@@ -860,22 +861,21 @@ export function createSDK(): SDK {
         }
         placement = next.placement ?? "right";
         createLauncherIfNeeded();
-        if (config.identity !== undefined) {
-          sendIdentity(config.identity);
-        } else if (!pendingIdentifyPresent && !identifying) {
+        if (config.identity !== undefined) sendIdentity(config.identity);
+        else if (!pendingIdentifyPresent && !identifying)
           sendIdentity({ anonymous: true });
-        }
         // Facade-first (#316): by default (`preload: "interaction"`), make zero network requests
         // and mount no iframe until the visitor interacts or the host calls `open()`.
         // Inline containers and explicit `preload: "idle"` opt-ins still boot proactively.
-        if (next.container) {
+        if (
+          next.container ||
+          next.preload === "idle" ||
+          getBakedConfig(next.instanceUrl) !== undefined
+        ) {
+          if (!next.container && next.preload === "idle")
+            schedulePanelPreload();
           loadServerConfig(gen);
-          dispatch("open");
-        } else if (next.preload === "idle") {
-          schedulePanelPreload();
-          loadServerConfig(gen);
-        } else if (getBakedConfig(next.instanceUrl) !== undefined) {
-          loadServerConfig(gen);
+          if (next.container) dispatch("open");
         } else {
           revealElapsed = true;
           launcher?.reveal();
@@ -908,7 +908,7 @@ export function createSDK(): SDK {
         announcedOpen = false;
         launcher?.setUnread(0);
         launcher?.announce(null);
-        bound?.el.removeAttribute("data-quills-unread");
+        bound?.el.removeAttribute(UNREAD_ATTR);
         if (process.env.QUILLS_BROWSER_IIFE !== "true") {
           stopTracking();
           clearDeviceId();
@@ -1003,12 +1003,10 @@ export function createSDK(): SDK {
           if (created) {
             if (unreadCount > 0) created.setUnread(unreadCount);
             if (panelOpen) created.setOpen(true);
-            if (lastServerConfig) {
+            if (lastServerConfig)
               applyLauncherServerConfig(created, lastServerConfig);
+            if (lastServerConfig || !configAbort || revealElapsed)
               created.reveal();
-            } else if (!configAbort || revealElapsed) {
-              created.reveal();
-            }
           }
         } else {
           launcher.setHidden(false);
@@ -1036,17 +1034,16 @@ export function createSDK(): SDK {
       }
       case "setPageContext": {
         const ctx = a as { pathname?: string; url?: string } | null | undefined;
+        const u =
+          ctx && typeof ctx.url === "string" ? parseHttp(ctx.url) : null;
         if (!ctx) customPageUrl = null;
-        else if (typeof ctx.url === "string" && isSafeHttpUrl(ctx.url)) {
-          const u = new URL(ctx.url);
-          customPageUrl = u.origin + u.pathname;
-        } else if (typeof ctx.pathname === "string" && hasDom()) {
+        else if (u) customPageUrl = u.origin + u.pathname;
+        else if (typeof ctx.pathname === "string" && hasDom()) {
           const p =
             (ctx.pathname.startsWith("/") ? "" : "/") +
             ctx.pathname.split(/[?#]/)[0];
-          customPageUrl = /^https?:$/.test(window.location.protocol)
-            ? window.location.origin + p
-            : p;
+          const loc = window.location;
+          customPageUrl = /^https?:$/.test(loc.protocol) ? loc.origin + p : p;
         }
         sendContext();
         return;
@@ -1072,38 +1069,46 @@ export function createSDK(): SDK {
           (a as { clearConversationData?: unknown } | undefined)
             ?.clearConversationData === true;
         clearLogoutWait();
-        loggingOut = false;
         clearBound();
         settlePending("Destroyed");
-        unreadCount = 0;
-        hostTheme = pendingLocale = lastServerConfig = null;
-        serverTheme = undefined;
-        launcherHidden = serverDisabled = revealElapsed = false;
-        initGeneration += 1;
-        configLoaded = false;
-        config = null;
         configAbort?.abort();
-        configAbort = null;
         if (revealTimer !== null) clearTimeout(revealTimer);
-        revealTimer = null;
         clearLoadFallback();
-        loadErrorCb = null;
-        navigateHandler = null;
-        customPageUrl = null;
         cancelPanelPreload();
+        unreadCount = 0;
+        initGeneration += 1;
+        loggingOut =
+          launcherHidden =
+          serverDisabled =
+          revealElapsed =
+          configLoaded =
+          panelOpen =
+            false;
+        serverTheme = undefined;
+        hostTheme =
+          pendingLocale =
+          lastServerConfig =
+          config =
+          configAbort =
+          revealTimer =
+          loadErrorCb =
+          navigateHandler =
+          customPageUrl =
+          metadata =
+          pendingOpen =
+          currentUser =
+            null;
         const oldBridge = bridge;
         const wasReady = ready;
         const teardown = detachFrame(true, clearData);
         launcher?.remove();
+        launcher = null;
         if (process.env.QUILLS_BROWSER_IIFE !== "true") {
           stopTracking();
           if (clearData) clearDeviceId();
           analyticsConfig = null;
         }
         if (clearData) clearGreetingDismissed();
-        launcher = null;
-        metadata = pendingOpen = currentUser = null;
-        panelOpen = false;
         placement = "right";
         if (!clearData) {
           teardown();

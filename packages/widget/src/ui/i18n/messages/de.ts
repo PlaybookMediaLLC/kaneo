@@ -292,6 +292,11 @@ const de: Catalog = {
   "Could not connect to a person. Please try again.":
     "Verbindung zu einer Person fehlgeschlagen. Bitte versuchen Sie es erneut.",
   Support: "Support",
+  Subscribe: "Abonnieren",
+  Subscribed: "Abonniert",
+  Trending: "Beliebt",
+  "Your email": "Ihre E-Mail",
+  "Filter feedback": "Feedback filtern",
 };
 
 export default de;

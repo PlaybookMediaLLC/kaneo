@@ -50,20 +50,16 @@ function copyChecked(
 const isBool = (v: unknown) => typeof v === "boolean";
 const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
+const IIFE = process.env.QUILLS_BROWSER_IIFE === "true";
 const THEME_KEYS =
   "lightPrimary lightPrimaryForeground darkPrimary darkPrimaryForeground".split(
     " ",
   );
-const TAB_KEYS = "feedback changelog help chat messenger tickets home".split(
-  " ",
-);
-const BOOL_KEYS = (
-  process.env.QUILLS_BROWSER_IIFE === "true"
-    ? "imageUploadsInWidget hmacRequired showPoweredBy"
-    : "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy"
+const STR_KEYS = (
+  IIFE
+    ? "launcherGreeting launcherLabel launcherIconUrl"
+    : "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl"
 ).split(" ");
-const STR_KEYS =
-  "launcherGreeting launcherLabel launcherIconUrl brandName logoUrl".split(" ");
 
 /** Unknown config fields are ignored; malformed known fields fail closed. */
 export const serverConfigSchema = {
@@ -86,14 +82,30 @@ export const serverConfigSchema = {
         t.themeMode = raw.theme.themeMode as "light" | "dark" | "user";
       out.theme = t;
     }
-    if (raw.tabs !== undefined) {
+    if (!IIFE && raw.tabs !== undefined) {
       const tabs: NonNullable<ServerConfig["tabs"]> = {};
-      if (!isRec(raw.tabs) || !copyChecked(raw.tabs, tabs, TAB_KEYS, isBool))
+      if (
+        !isRec(raw.tabs) ||
+        !copyChecked(
+          raw.tabs,
+          tabs,
+          "feedback changelog help chat messenger tickets home".split(" "),
+          isBool,
+        )
+      )
         return fail;
       out.tabs = tabs;
     }
     if (
-      !copyChecked(raw, out as Record<string, unknown>, BOOL_KEYS, isBool) ||
+      (!IIFE &&
+        !copyChecked(
+          raw,
+          out as Record<string, unknown>,
+          "imageUploadsInWidget hmacRequired visitorAnalytics visitorDeviceTracking showPoweredBy".split(
+            " ",
+          ),
+          isBool,
+        )) ||
       !copyChecked(raw, out as Record<string, unknown>, STR_KEYS, isNullStr)
     )
       return fail;

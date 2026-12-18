@@ -298,6 +298,11 @@ const pl: Catalog = {
   "Could not connect to a person. Please try again.":
     "Nie udało się połączyć z człowiekiem. Spróbuj ponownie.",
   Support: "Wsparcie",
+  Subscribe: "Subskrybuj",
+  Subscribed: "Subskrybowano",
+  Trending: "Popularne",
+  "Your email": "Twój e-mail",
+  "Filter feedback": "Filtruj opinie",
 };
 
 export default pl;

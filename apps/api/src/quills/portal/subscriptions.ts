@@ -16,6 +16,7 @@ import {
   visibleBoards,
   type Customer,
 } from "./feedback/viewer";
+import { realEmail } from "../directory/customer";
 import { unfollowPost } from "../delivery/post-subscriptions";
 import { requirePortalAccess } from "./gate";
 
@@ -213,15 +214,19 @@ async function changelogCaller(
   if (!viewer.tabs.changelog) throw hidden("Changelog");
   const [me] = caller.principalId
     ? await db
-        .select({ type: principal.type })
+        .select({ type: principal.type, contactEmail: principal.contactEmail })
         .from(principal)
         .where(eq(principal.id, caller.principalId))
     : [];
-  return me?.type === "user";
+  return (
+    me?.type === "user" ||
+    (me?.type === "anonymous" && Boolean(realEmail(me.contactEmail ?? null)))
+  );
 }
 const identifiedOnly = () =>
   new HTTPException(403, {
-    message: "Only a visitor that the host app identified subscribes",
+    message:
+      "Only an identified visitor or a visitor with a verified email subscribes",
   });
 const where = (audience: Customer) =>
   audience === "portal" ? "Portal" : "Widget or its changelog tab";
@@ -242,7 +247,7 @@ const getChangelogSubscription = (audience: Customer) =>
     summary: "Get the caller's changelog subscription",
     description:
       audience === "widget"
-        ? "Returns whether the caller gets updates about new changelog entries. subscribed is false for an anonymous visitor. 404 while the widget or the portal's changelog tab is off. Send the widget session token as `Authorization: Bearer <token>`."
+        ? "Returns whether the caller gets updates about new changelog entries. subscribed is false for an anonymous visitor without a verified contact email. 404 while the widget or the portal's changelog tab is off. Send the widget session token as `Authorization: Bearer <token>`."
         : "Returns whether the caller gets updates about new changelog entries; false for a caller without a sign-in or a profile. Works without sign-in; a session cookie signs the caller in.",
     action: "read",
     response: z.object({
@@ -285,7 +290,7 @@ const subscribeChangelog = (audience: Customer) =>
         ? "subscribeQuillsMyChangelog"
         : "subscribeQuillsWidgetChangelog",
     summary: "Subscribe the caller to the changelog",
-    description: `Subscribes the caller to updates about new changelog entries. An explicit subscribe also undoes an earlier unsubscribe; a retry changes nothing. Records no event. Limited to 30 requests per 10 minutes per client IP and workspace.${audience === "widget" ? " Only a visitor that the host app identified, so updates reach their address. Send the widget session token as `Authorization: Bearer <token>`." : " The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."}`,
+    description: `Subscribes the caller to updates about new changelog entries. An explicit subscribe also undoes an earlier unsubscribe; a retry changes nothing. Records no event. Limited to 30 requests per 10 minutes per client IP and workspace.${audience === "widget" ? " Requires an identified visitor or an anonymous visitor with a verified contact email, so updates reach a confirmed address. Send the widget session token as `Authorization: Bearer <token>`." : " The caller authenticates with their session cookie; the first write creates their customer profile in the workspace."}`,
     action: "update",
     rateLimit: { limit: 30, windowSeconds: 600 },
     response: z.object({
@@ -298,7 +303,7 @@ const subscribeChangelog = (audience: Customer) =>
       403:
         audience === "portal"
           ? "The account is blocked or a private portal does not admit the caller"
-          : "The account is blocked, a private portal does not admit the caller, or the visitor is anonymous",
+          : "The account is blocked, a private portal does not admit the caller, or the visitor is anonymous without a verified contact email",
       404: `${where(audience)} is off`,
     },
     event: personal,
@@ -336,7 +341,7 @@ const unsubscribeChangelog = (audience: Customer) =>
     description: `Ends the caller's changelog subscription. Keeps the row with an unsubscribe time, so an import or auto-subscribe never subscribes the caller again. A retry changes nothing; records no event. ${
       audience === "portal"
         ? "The caller authenticates with their session cookie."
-        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous visitor gets changed false."
+        : "Send the widget session token as `Authorization: Bearer <token>`; an anonymous visitor without a verified contact email gets changed false."
     }`,
     action: "update",
     response: z.object({

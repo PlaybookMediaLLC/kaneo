@@ -9,23 +9,45 @@ afterEach(cleanup);
 // Changelog engagement over the real widget routes (RFC 0003, feature 15): reactions, the read
 // mark and the unread count that the launcher badge shows.
 
-it("maps reactions and the unread flag, offering the common emoji", () => {
+it("maps reactions, cover art, categories, linked post voters, and unread flag", () => {
   const update = toUpdate({
     id: "e1",
     title: "Exports",
     content: "CSV export.",
     publishedAt: "2026-11-02T12:00:00.000Z",
     author: null,
-    linkedPosts: [],
-    requesterCount: 0,
+    featuredImageUrl: "https://cdn.example.com/exports.png",
+    categories: [{ id: "cat_1", name: "New", color: "#16a34a" }],
+    linkedPosts: [
+      {
+        id: "p1",
+        title: "Export to CSV",
+        stage: "shipped",
+        voters: [{ name: "Maya", avatarUrl: "https://cdn.example.com/m.png" }],
+      },
+    ],
+    requesterCount: 12,
     reactions: [{ emoji: "🚀", count: 2, reacted: true }],
     unread: true,
   });
   expect(update.unread).toBe(true);
+  expect(update.featuredImageUrl).toBe("https://cdn.example.com/exports.png");
+  expect(update.categories).toEqual([
+    { id: "cat_1", name: "New", color: "#16a34a" },
+  ]);
+  expect(update.linkedPosts).toEqual([
+    {
+      id: "p1",
+      title: "Export to CSV",
+      stage: "shipped",
+      voters: [{ name: "Maya", avatarUrl: "https://cdn.example.com/m.png" }],
+    },
+  ]);
   expect(update.reactions).toEqual([
     { emoji: "👍", count: 0, reacted: false },
     { emoji: "❤️", count: 0, reacted: false },
     { emoji: "🎉", count: 0, reacted: false },
+    { emoji: "🔥", count: 0, reacted: false },
     { emoji: "🚀", count: 2, reacted: true },
   ]);
 });

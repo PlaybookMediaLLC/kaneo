@@ -481,6 +481,7 @@ export const FEEDBACK_REACTION_EMOJIS = [
   "👍",
   "❤️",
   "🎉",
+  "🔥",
   "😄",
   "😕",
   "👀",

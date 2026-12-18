@@ -197,4 +197,48 @@ describe("TeamChangelogEntryPage", () => {
       view.getByRole("button", { name: "Back to the changelog" }),
     ).toBeInTheDocument();
   });
+
+  it("saves a valid cover image URL, blocks invalid URLs, and allows clearing", async () => {
+    const api = mockApi();
+    api.reply(entry);
+    api.reply(getAssistantSettingsFixture.ok());
+    const view = renderPage(TeamChangelogEntryPage, meta);
+    const coverInput = await view.findByRole("textbox", {
+      name: "Cover image URL",
+    });
+
+    // Rejects unsafe URL scheme without calling update API.
+    fireEvent.change(coverInput, { target: { value: "javascript:alert(1)" } });
+    expect(await view.findByRole("alert")).toHaveTextContent(
+      "Enter a full URL starting with http:// or https://.",
+    );
+
+    // Valid https URL previews and autosaves.
+    const url = "https://cdn.example.com/release.png";
+    api.reply({ ...entry, featuredImageUrl: url });
+    fireEvent.change(coverInput, { target: { value: url } });
+    await waitFor(
+      () => expect(api.calls("updateQuillsChangelogEntry")).toHaveLength(1),
+      saved,
+    );
+    expect(await api.calls("updateQuillsChangelogEntry")[0]!.json()).toEqual({
+      title: "November release",
+      content: "- Faster boards",
+      featuredImageUrl: url,
+    });
+    expect(view.container.querySelector(`img[src="${url}"]`)).not.toBeNull();
+
+    // Clearing the cover image sends featuredImageUrl: null.
+    api.reply({ ...entry, featuredImageUrl: null });
+    fireEvent.click(view.getByRole("button", { name: "Remove cover image" }));
+    await waitFor(
+      () => expect(api.calls("updateQuillsChangelogEntry")).toHaveLength(2),
+      saved,
+    );
+    expect(await api.calls("updateQuillsChangelogEntry")[1]!.json()).toEqual({
+      title: "November release",
+      content: "- Faster boards",
+      featuredImageUrl: null,
+    });
+  });
 });
