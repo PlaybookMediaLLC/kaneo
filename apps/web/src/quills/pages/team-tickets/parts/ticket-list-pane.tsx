@@ -46,20 +46,22 @@ export interface TicketListPaneProps {
   onNew?: () => void;
 }
 
+const option = (value: string, label: string, icon: ReactNode) => (
+  <MenuRadioItem key={value} value={value}>
+    {icon}
+    {label}
+  </MenuRadioItem>
+);
+
 /** The list pane of the tickets: the title, the status filter menu, New ticket, search and the rows. */
 export function TicketListPane(props: TicketListPaneProps) {
   const { t } = useTranslation("quills");
+  const newLabel = t("team-tickets.new.title");
   const team = useTeamRuntime();
   const patch = useSearchPatch();
   const { scope, list } = props;
   const title = t(scope.mine ? "team-tickets.mine" : "team-tickets.title");
 
-  const filter = (value: string, label: string, icon: ReactNode) => (
-    <MenuRadioItem key={value} value={value}>
-      {icon}
-      {label}
-    </MenuRadioItem>
-  );
   return (
     <ListPane
       title={title}
@@ -71,7 +73,23 @@ export function TicketListPane(props: TicketListPaneProps) {
             value={scope.productId}
             onChange={(productId) => patch({ productId })}
           />
-          <NewTicketButton onNew={props.onNew} />
+          {props.onNew ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={newLabel}
+                    onClick={props.onNew}
+                  />
+                }
+              >
+                <SquarePen aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{newLabel}</TooltipContent>
+            </Tooltip>
+          ) : null}
         </>
       }
       filters={
@@ -81,11 +99,11 @@ export function TicketListPane(props: TicketListPaneProps) {
             patch({ status: value === "open" ? undefined : String(value) })
           }
         >
-          {filter("open", t("team-tickets.open"), <Inbox aria-hidden="true" />)}
-          {filter("all", t("team-tickets.all"), <Layers aria-hidden="true" />)}
+          {option("open", t("team-tickets.open"), <Inbox aria-hidden="true" />)}
+          {option("all", t("team-tickets.all"), <Layers aria-hidden="true" />)}
           {props.statuses.length ? <MenuSeparator /> : null}
           {props.statuses.map((status) =>
-            filter(
+            option(
               status.id,
               status.name,
               <PostStatusIcon
@@ -150,32 +168,5 @@ export function TicketListPane(props: TicketListPaneProps) {
         </div>
       ) : null}
     </ListPane>
-  );
-}
-
-function NewTicketButton(props: Pick<TicketListPaneProps, "onNew">) {
-  const { t } = useTranslation("quills");
-  const newLabel = t("team-tickets.new.title");
-  return (
-    <>
-      {" "}
-      {props.onNew ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={newLabel}
-                onClick={props.onNew}
-              />
-            }
-          >
-            <SquarePen aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>{newLabel}</TooltipContent>
-        </Tooltip>
-      ) : null}
-    </>
   );
 }

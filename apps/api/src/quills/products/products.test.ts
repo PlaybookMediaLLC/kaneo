@@ -81,7 +81,12 @@ async function call(
   );
   return { status: response.status, data: await response.json() };
 }
-describe("Workspace support products", () => {
+// The packages job has no Postgres service. The Quills database job must run
+// these contracts and fail setup if its database was not provisioned.
+const databaseTests = describe.runIf(
+  Boolean(url) || process.env.REQUIRE_DB_TESTS === "1",
+);
+databaseTests("Workspace support products", () => {
   beforeAll(async () => {
     if (!url) throw Error("QUILLS_TEST_DATABASE_URL is required");
     pool = new Pool({ connectionString: url, max: 5 });
