@@ -13,6 +13,7 @@ import {
   Dialog,
   DialogTitle,
   DialogTrigger,
+  Input,
   Kbd,
 } from "../ui/upstream";
 import { usePortalRuntime } from "./runtime";
@@ -90,8 +91,9 @@ export function PortalSearch({ workspaceId }: PortalSearchProps) {
             aria-hidden="true"
             className="size-4 text-muted-foreground"
           />
-          <input
-            className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          <Input
+            unstyled
+            className="min-w-0 flex-1 [&_input]:h-12 [&_input]:px-0 [&_input]:text-sm"
             aria-label={t("core.searchLabel")}
             placeholder={t("core.searchPlaceholder")}
             value={query}

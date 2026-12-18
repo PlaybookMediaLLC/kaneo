@@ -10,6 +10,7 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { NameDialog } from "../../../ui/name-dialog";
 import {
+  Button,
   Menu,
   MenuCheckboxItem,
   MenuItem,
@@ -24,26 +25,23 @@ export interface PostTagsProps {
   post: GetPostResponse;
 }
 
-/**
- * The tag chips of a request, each with a remove button, and the "+" menu that adds a tag or
- * creates one. Creating a tag needs the settings permission.
- */
-export function PostTags({ workspaceId, post }: PostTagsProps) {
-  const { t } = useTranslation("quills");
-  const team = useTeamRuntime();
-  const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+function usePostTagActions(
+  workspaceId: string,
+  post: GetPostResponse,
+  open: boolean,
+  failMessage: string,
+) {
+  const { viewer } = useTeamRuntime();
   // ponytail: the first 100 tags (the API maximum), loaded when the tag menu opens.
   const tags = useListTags(
     {
       param: { workspaceId: open ? workspaceId : "" },
       query: { limit: "100" },
     },
-    team.viewer,
+    viewer,
   );
-  const setTags = useSetPostTags(team.viewer);
-  const createTag = useCreateTag(team.viewer);
-  const locked = !team.permissions.update;
+  const setTags = useSetPostTags(viewer);
+  const createTag = useCreateTag(viewer);
   // A pending change shows at once; the refreshed post confirms it.
   const tagIds = setTags.isPending
     ? setTags.variables.json.tagIds
@@ -51,7 +49,7 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
   const save = (next: string[]) =>
     setTags.mutate(
       { param: { workspaceId, postId: post.id }, json: { tagIds: next } },
-      { onError: () => toast.error(t("core.problem.failed")) },
+      { onError: () => toast.error(failMessage) },
     );
   const toggle = (id: string) =>
     save(
@@ -59,6 +57,44 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
         ? tagIds.filter((tag) => tag !== id)
         : [...tagIds, id],
     );
+  const createAndAssign = async (
+    name: string,
+  ): Promise<PortalProblem | void> => {
+    try {
+      const tag = await createTag.mutateAsync({
+        param: { workspaceId },
+        json: { name },
+      });
+      save([...tagIds, tag.id]);
+    } catch (error) {
+      return error as PortalProblem;
+    }
+  };
+  return {
+    tags,
+    tagIds,
+    pending: setTags.isPending,
+    toggle,
+    createAndAssign,
+  };
+}
+
+/**
+ * The tag chips of a request, each with a remove button, and the "+" menu that adds a tag or
+ * creates one. Creating a tag needs the settings permission.
+ */
+export function PostTags({ workspaceId, post }: PostTagsProps) {
+  const { t } = useTranslation("quills");
+  const { permissions } = useTeamRuntime();
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const { tags, tagIds, pending, toggle, createAndAssign } = usePostTagActions(
+    workspaceId,
+    post,
+    open,
+    t("core.problem.failed"),
+  );
+  const locked = !permissions.update;
   return (
     <>
       {post.tags
@@ -70,15 +106,17 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
           >
             {tag.name}
             {locked ? null : (
-              <button
+              <Button
                 type="button"
-                className="relative touch-hitbox rounded-full p-0.5 text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-64"
+                variant="ghost"
+                size="icon-xs"
+                className="relative size-5 touch-hitbox rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
                 aria-label={t("team-post.removeTag", { tag: tag.name })}
-                disabled={setTags.isPending}
+                disabled={pending}
                 onClick={() => toggle(tag.id)}
               >
                 <X aria-hidden="true" className="size-3" />
-              </button>
+              </Button>
             )}
           </span>
         ))}
@@ -90,7 +128,7 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
                 variant="secondary"
                 className="rounded-full"
                 label={t("team-post.editTags")}
-                disabled={setTags.isPending}
+                disabled={pending}
               />
             }
           >
@@ -111,7 +149,7 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
                 {tag.name}
               </MenuCheckboxItem>
             ))}
-            {team.permissions.manageSettings ? (
+            {permissions.manageSettings ? (
               <>
                 <MenuSeparator />
                 <MenuItem onClick={() => setCreating(true)}>
@@ -132,17 +170,10 @@ export function PostTags({ workspaceId, post }: PostTagsProps) {
         maxLength={50}
         submitKey="team-post.createTagSubmit"
         taken={t("team-post.tagTaken")}
-        onSubmit={async (name): Promise<PortalProblem | void> => {
-          try {
-            const tag = await createTag.mutateAsync({
-              param: { workspaceId },
-              json: { name },
-            });
-            setCreating(false);
-            save([...tagIds, tag.id]);
-          } catch (error) {
-            return error as PortalProblem;
-          }
+        onSubmit={async (name) => {
+          const problem = await createAndAssign(name);
+          if (!problem) setCreating(false);
+          return problem;
         }}
       />
     </>

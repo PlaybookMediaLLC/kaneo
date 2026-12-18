@@ -4,7 +4,7 @@ import { useListBoards } from "../../../hooks/team/use-list-boards";
 import { useListHelpCenterCategories } from "../../../hooks/team/use-list-help-center-categories";
 import type { ListBoardsResponse } from "../../../api/team/list-boards";
 import type { ListHelpCenterCategoriesResponse } from "../../../api/team/list-help-center-categories";
-import { Button, Label } from "../../../ui/upstream";
+import { Button, Checkbox, Label } from "../../../ui/upstream";
 import { SettingSelect } from "../../../ui/setting-select";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
@@ -147,10 +147,9 @@ export function ProductDestinations(props: ProductDestinationsProps) {
       {!current && (
         <>
           <Label>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={adopt}
-              onChange={(e) => setAdopt(e.target.checked)}
+              onCheckedChange={(checked) => setAdopt(checked === true)}
             />
             {t("settings-workspace.products.adopt")}
           </Label>

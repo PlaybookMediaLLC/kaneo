@@ -29,16 +29,18 @@ it("preserves board selections across pages and can remove all filters", async (
     teamElement(<WebhookManagement workspaceId="w1" />, {}, "w1"),
   );
   fireEvent.click(await view.findByRole("button", { name: "New webhook" }));
-  fireEvent.click(await view.findByLabelText("First board"));
+  fireEvent.click(await view.findByRole("checkbox", { name: "First board" }));
   fireEvent.click(view.getByRole("button", { name: "Next boards" }));
-  fireEvent.click(await view.findByLabelText("Last board"));
+  fireEvent.click(await view.findByRole("checkbox", { name: "Last board" }));
   expect(
     new URL(api.calls("listQuillsBoards")[1]!.url).searchParams.get("offset"),
   ).toBe("100");
   expect(view.getByText("2 boards selected")).toBeVisible();
   fireEvent.click(view.getByRole("button", { name: "Previous boards" }));
-  expect(await view.findByLabelText("First board")).toBeChecked();
+  expect(
+    await view.findByRole("checkbox", { name: "First board" }),
+  ).toBeChecked();
   fireEvent.click(view.getByRole("button", { name: "Clear board filters" }));
-  expect(view.getByLabelText("First board")).not.toBeChecked();
+  expect(view.getByRole("checkbox", { name: "First board" })).not.toBeChecked();
   expect(view.getByText("0 boards selected")).toBeVisible();
 });

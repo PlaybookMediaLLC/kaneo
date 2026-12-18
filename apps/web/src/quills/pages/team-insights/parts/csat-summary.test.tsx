@@ -18,5 +18,8 @@ it("distinguishes an empty email cohort from zero negative ratings", () => {
   expect(view.getByText("80%")).toBeVisible();
   expect(view.getByText("0%")).toBeVisible();
   expect(view.getByText("—")).toBeVisible();
-  expect(view.getByLabelText("5 out of 5")).toHaveAttribute("value", "4");
+  expect(view.getByLabelText("5 out of 5")).toHaveAttribute(
+    "aria-valuenow",
+    "4",
+  );
 });

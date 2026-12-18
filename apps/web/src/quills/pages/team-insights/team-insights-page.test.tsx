@@ -85,12 +85,17 @@ describe("TeamInsightsPage", () => {
       );
       api.reply(listSettingsFixture.ok());
       const view = renderPage(TeamInsightsPage, meta);
-      expect(await view.findByLabelText("Billing")).toHaveAttribute(
-        "value",
+      expect(
+        await view.findByRole("meter", { name: "Billing" }),
+      ).toHaveAttribute("aria-valuenow", "3");
+      expect(view.getByRole("meter", { name: "Billing" })).toHaveAttribute(
+        "aria-valuemax",
         "3",
       );
-      expect(view.getByLabelText("Billing")).toHaveAttribute("max", "3");
-      expect(view.getByLabelText("Negative")).toHaveAttribute("max", "4");
+      expect(view.getByRole("meter", { name: "Negative" })).toHaveAttribute(
+        "aria-valuemax",
+        "4",
+      );
       expect(view.getByRole("row", { name: "Nov 9 4 6" })).toBeInTheDocument();
       expect(view.getByRole("link", { name: /Dark mode/ })).toHaveAttribute(
         "href",

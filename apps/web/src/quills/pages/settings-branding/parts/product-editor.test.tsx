@@ -20,10 +20,14 @@ it("keeps an incomplete board pair from creating a product", async () => {
       />,
     ),
   );
-  fireEvent.click(await view.findByLabelText("Connect existing boards"));
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Connect existing boards" }),
+  );
   await view.findByRole("combobox", { name: "Public feedback board" });
   expect(view.queryByRole("button", { name: "Save product" })).toBeNull();
-  fireEvent.click(view.getByLabelText("Connect existing boards"));
+  fireEvent.click(
+    view.getByRole("checkbox", { name: "Connect existing boards" }),
+  );
   expect(view.getByRole("button", { name: "Save product" })).toBeEnabled();
 });
 

@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
 import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../ui/upstream";
+import {
   ProjectStatusMapRow,
   type MultiTaskPolicy,
   type StatusMapRowValue,
@@ -30,31 +37,31 @@ export function ProjectStatusMapTable({
   const { t } = useTranslation("quills");
 
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr>
-            <th scope="col" className={th}>
+    <div className="rounded-md border border-border">
+      <Table className="border-collapse">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.columnHead")}
-            </th>
-            <th scope="col" className={th}>
+            </TableHead>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.postStatusHead")}
-            </th>
-            <th scope="col" className={th}>
+            </TableHead>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.ticketStatusHead")}
-            </th>
-            <th scope="col" className={th}>
+            </TableHead>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.directionHead")}
-            </th>
-            <th scope="col" className={th}>
+            </TableHead>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.policyHead")}
-            </th>
-            <th scope="col" className={th}>
+            </TableHead>
+            <TableHead scope="col" className={th}>
               {t("settings-product.statusSync.reopenHead")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, index) => (
             <ProjectStatusMapRow
               key={row.columnId}
@@ -65,8 +72,8 @@ export function ProjectStatusMapTable({
               onChange={(patch) => onChangeRow(index, patch)}
             />
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

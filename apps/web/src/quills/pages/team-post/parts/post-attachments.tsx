@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { getFile } from "../../../api/team/get-file";
 import type { GetPostResponse } from "../../../api/team/get-post";
 import { openDownload } from "../../../core/open-download";
+import { Button } from "../../../ui/upstream";
 
 export interface PostAttachmentsProps {
   workspaceId: string;
@@ -42,16 +43,18 @@ export function PostAttachments({ workspaceId, post }: PostAttachmentsProps) {
       <ul className="grid gap-1">
         {post.attachments.map((file) => (
           <li key={file.id}>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               disabled={opening === file.id}
               onClick={() => void open(file.id)}
               aria-label={t("team-post.attachments.open", { name: file.name })}
-              className="inline-flex max-w-full items-center gap-1 rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              className="h-auto max-w-full p-0 font-normal underline underline-offset-2"
             >
               <Paperclip aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="truncate">{file.name}</span>
-            </button>
+            </Button>
             {failed === file.id ? (
               <span role="alert" className="ms-2 text-xs">
                 {t("team-post.attachments.failed")}

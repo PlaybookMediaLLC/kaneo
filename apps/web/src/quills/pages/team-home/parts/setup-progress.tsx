@@ -1,7 +1,16 @@
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "../../../ui/inbox/icon-button";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/upstream";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from "../../../ui/upstream";
 
 export interface SetupProgressProps {
   total: number;
@@ -27,9 +36,11 @@ export function SetupProgress({
           id="team-setup-checklist"
           className="min-w-0 flex-1 text-sm font-medium"
         >
-          <button
+          <Button
             type="button"
-            className="flex items-center gap-1 text-start"
+            variant="ghost"
+            size="xs"
+            className="-ms-1.5 h-auto px-1.5 py-0.5 text-sm font-medium"
             aria-expanded={!collapsed}
             onClick={toggle}
           >
@@ -38,7 +49,7 @@ export function SetupProgress({
               className={collapsed ? "size-4 -rotate-90" : "size-4"}
             />
             {t("team.setup.title")}
-          </button>
+          </Button>
         </h2>
         <span className="text-xs text-muted-foreground tabular-nums">
           {new Intl.NumberFormat(i18n.language, { style: "percent" }).format(
@@ -61,12 +72,11 @@ export function SetupProgress({
           </MenuPopup>
         </Menu>
       </div>
-      <progress
-        className="h-1 w-full overflow-hidden rounded-full bg-muted accent-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-foreground/70"
-        max={total}
-        value={done}
-        aria-label={t("team.setup.title")}
-      />
+      <Progress max={total} value={done} aria-label={t("team.setup.title")}>
+        <ProgressTrack className="h-1 bg-muted">
+          <ProgressIndicator className="rounded-full bg-foreground/70" />
+        </ProgressTrack>
+      </Progress>
     </>
   );
 }

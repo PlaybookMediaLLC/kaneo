@@ -151,11 +151,13 @@ export function EmailHtmlBody({
       />
       {hasQuoted ? (
         <div>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="xs"
             aria-expanded={showQuoted}
             onClick={() => setShowQuoted((prev) => !prev)}
-            className="inline-flex min-h-6 items-center gap-1 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
           >
             {showQuoted ? (
               <ChevronDown className="size-3.5" aria-hidden="true" />
@@ -167,7 +169,7 @@ export function EmailHtmlBody({
                 ? "team-conversations.mailbox.hideQuoted"
                 : "team-conversations.mailbox.showQuoted",
             )}
-          </button>
+          </Button>
           {showQuoted ? (
             quotedSanitized ? (
               <iframe

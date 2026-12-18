@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogPanel,
   Input,
+  Label,
 } from "../upstream";
 import { parseWakeTime, snoozeOptions, wakeLabel } from "./snooze-time";
 
@@ -86,7 +87,7 @@ export function SnoozePicker({
                       form.setValue("date", "");
                     }}
                   />
-                  <label className="grid gap-1 text-sm">
+                  <Label className="grid gap-1 font-normal">
                     {t("team-conversations.wake.pick")}
                     <Input
                       type="datetime-local"
@@ -98,7 +99,7 @@ export function SnoozePicker({
                         form.setValue("text", "");
                       }}
                     />
-                  </label>
+                  </Label>
                   {invalid && (
                     <p role="alert" className="text-sm text-destructive">
                       {t("team-conversations.wake.invalid")}

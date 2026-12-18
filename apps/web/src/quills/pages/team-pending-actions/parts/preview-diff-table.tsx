@@ -1,4 +1,12 @@
 import { useTranslation } from "react-i18next";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../ui/upstream";
 import type { PendingActionItem } from "../pending-action.type";
 
 export interface PreviewDiffTableProps {
@@ -13,40 +21,42 @@ export function PreviewDiffTable({ previewDiff }: PreviewDiffTableProps) {
   const { t } = useTranslation("quills");
   if (previewDiff.fields.length === 0) return null;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="rounded-lg border border-border">
       <div className="border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
         {t("ai-studio.pendingActions.previewChanges", {
           count: previewDiff.recordCount,
         })}
       </div>
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="px-3 py-1.5 font-medium">
+      <Table className="text-left text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="h-auto px-3 py-1.5">
               {t("ai-studio.pendingActions.fieldHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="h-auto px-3 py-1.5">
               {t("ai-studio.pendingActions.beforeHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="h-auto px-3 py-1.5">
               {t("ai-studio.pendingActions.afterHeader")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border font-mono">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="font-mono">
           {previewDiff.fields.map((diff) => (
-            <tr key={diff.field}>
-              <td className="px-3 py-1.5">{diff.field}</td>
-              <td className="px-3 py-1.5 text-muted-foreground">
+            <TableRow key={diff.field}>
+              <TableCell className="whitespace-normal px-3 py-1.5 leading-normal">
+                {diff.field}
+              </TableCell>
+              <TableCell className="whitespace-normal px-3 py-1.5 leading-normal text-muted-foreground">
                 {formatPreviewValue(diff.before)}
-              </td>
-              <td className="px-3 py-1.5 font-medium">
+              </TableCell>
+              <TableCell className="whitespace-normal px-3 py-1.5 font-medium leading-normal">
                 {formatPreviewValue(diff.after)}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

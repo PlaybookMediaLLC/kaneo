@@ -2,7 +2,18 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { GetEmailAutoAckResponse } from "../../../api/team/get-email-auto-ack";
 import { useBlocker } from "@tanstack/react-router";
-import { Textarea, Input, ConfirmDialog } from "../../../ui/upstream";
+import {
+  ConfirmDialog,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "../../../ui/upstream";
 
 export type AckTemplateFieldsProps = {
   dirty: boolean;
@@ -67,9 +78,13 @@ export function AckTemplateFields(props: AckTemplateFieldsProps) {
   const { settings, subject, body, edit } = props;
   const { t, conversation, blocker, preview, input, text, focus, insert } =
     useTemplateEditor(props);
+  const variableItems = settings.variables.map((key) => ({
+    value: key,
+    label: key,
+  }));
   return (
     <>
-      <label className="grid gap-1">
+      <Label className="grid gap-1">
         {t("settings-conversations.email.autoAck.subject")}
         <Input
           ref={input}
@@ -79,8 +94,8 @@ export function AckTemplateFields(props: AckTemplateFieldsProps) {
           onFocus={() => focus("subject")}
           onChange={(event) => edit({ subject: event.target.value })}
         />
-      </label>
-      <label className="grid gap-1">
+      </Label>
+      <Label className="grid gap-1">
         {t("settings-conversations.email.autoAck.body")}
         <Textarea
           ref={text}
@@ -90,22 +105,32 @@ export function AckTemplateFields(props: AckTemplateFieldsProps) {
           onFocus={() => focus("body")}
           onChange={(event) => edit({ body: event.target.value })}
         />
-      </label>
-      <select
-        aria-label={t("settings-conversations.email.autoAck.insert")}
-        className="w-fit max-w-full rounded-md border bg-background p-2"
-        value=""
-        onChange={(event) => insert(event.target.value)}
+      </Label>
+      <Select
+        items={variableItems}
+        value={null}
+        onValueChange={(value) => {
+          if (value) insert(value);
+        }}
       >
-        <option value="">
-          {t("settings-conversations.email.autoAck.insert")}
-        </option>
-        {settings.variables.map((key) => (
-          <option key={key} value={key}>
-            {key}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger
+          aria-label={t("settings-conversations.email.autoAck.insert")}
+          className="w-fit max-w-full"
+        >
+          <SelectValue
+            placeholder={t("settings-conversations.email.autoAck.insert")}
+          />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} finalFocus={false}>
+          <SelectGroup>
+            {variableItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
       <section
         className="grid gap-2 rounded-lg bg-muted/50 p-4 wrap-anywhere"
         aria-label={t("settings-conversations.email.autoAck.preview")}

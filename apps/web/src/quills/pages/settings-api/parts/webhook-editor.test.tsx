@@ -37,9 +37,9 @@ it("refetches changed URL and events while retaining off-page board filters", as
   expect(url).toHaveValue(stored.url);
   fireEvent.change(url, { target: { value: changed.url } });
   fireEvent.click(view.getByText("post"));
-  fireEvent.click(view.getByLabelText("post.created"));
+  fireEvent.click(view.getByRole("checkbox", { name: "post.created" }));
   fireEvent.click(view.getByText("comment"));
-  fireEvent.click(view.getByLabelText("comment.created"));
+  fireEvent.click(view.getByRole("checkbox", { name: "comment.created" }));
   fireEvent.click(view.getByRole("button", { name: "Save webhook" }));
   await waitFor(() => expect(view.queryByLabelText("Endpoint URL")).toBeNull());
   expect(view.getByText(changed.url)).toBeVisible();

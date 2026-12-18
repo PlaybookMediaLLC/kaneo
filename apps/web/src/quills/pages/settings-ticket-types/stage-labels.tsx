@@ -3,7 +3,7 @@ import { PortalForm } from "../../ui/portal-form";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../team/runtime";
 import { TeamStateView } from "../../team/team-state-view";
-import { Input } from "../../ui/upstream";
+import { Input, Label } from "../../ui/upstream";
 import { useGetTicketStageLabels } from "../../hooks/team/use-get-ticket-stage-labels";
 import { useSetTicketStageLabels } from "../../hooks/team/use-set-ticket-stage-labels";
 import { stages } from "./ticket-form";
@@ -44,7 +44,7 @@ export function StageLabels() {
           {(form) => (
             <>
               {stages.map((stage) => (
-                <label key={stage}>
+                <Label key={stage} className="grid gap-1">
                   {captions[stage]}
                   <Input
                     {...form.register(stage, { onChange: () => save.reset() })}
@@ -57,7 +57,7 @@ export function StageLabels() {
                       {form.formState.errors[stage]?.message}
                     </span>
                   )}
-                </label>
+                </Label>
               ))}
               {save.isSuccess && <p role="status">{t("ticketForms.saved")}</p>}
             </>

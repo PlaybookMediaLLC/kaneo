@@ -4,6 +4,7 @@ import {
 } from "nucleo-ui-essential-outline-18";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button, Label } from "./upstream";
 
 export interface AttachmentPickerProps {
   /** Files that are already saved, such as on an edited post. */
@@ -49,9 +50,9 @@ export function AttachmentPicker(props: AttachmentPickerProps) {
   ];
   return (
     <div className="portal-attachments flex min-w-0 flex-wrap items-center gap-1.5">
-      <label
+      <Label
         title={t("feedback.attachHint")}
-        className="relative flex size-7 cursor-pointer touch-hitbox items-center justify-center rounded-md text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted hover:text-foreground has-disabled:pointer-events-none has-disabled:opacity-50"
+        className="relative flex size-7 cursor-pointer touch-hitbox items-center justify-center gap-0 rounded-md text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted hover:text-foreground has-disabled:pointer-events-none has-disabled:opacity-50"
       >
         <IconPaperclipOutline18 aria-hidden="true" className="size-4" />
         <input
@@ -68,7 +69,7 @@ export function AttachmentPicker(props: AttachmentPickerProps) {
             choose(chosen);
           }}
         />
-      </label>
+      </Label>
       <span id={hintId} className="sr-only">
         {t("feedback.attachHint")}
       </span>
@@ -78,18 +79,20 @@ export function AttachmentPicker(props: AttachmentPickerProps) {
           className="flex max-w-48 items-center gap-0.5 rounded-md bg-muted py-0.5 ps-2 text-xs"
         >
           <span className="truncate">{chip.name}</span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             disabled={props.disabled}
             aria-label={t("feedback.removeFile", { name: chip.name })}
-            className="relative grid size-6 touch-hitbox place-items-center rounded text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground"
+            className="relative size-6 touch-hitbox rounded text-muted-foreground hover:text-foreground"
             onClick={() => {
               setTooMany(false);
               chip.remove();
             }}
           >
             <IconXmarkOutline18 aria-hidden="true" className="size-3" />
-          </button>
+          </Button>
         </span>
       ))}
       {tooMany ? (

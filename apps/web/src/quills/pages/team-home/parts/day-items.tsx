@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
-import { cn } from "../../../ui/upstream";
+import { Button, cn } from "../../../ui/upstream";
 import type { Entry } from "../week";
 
 export interface DayItemsProps {
@@ -55,16 +55,18 @@ export function DayItems({ items, today, show, onToggle }: DayItemsProps) {
         );
       })}
       {items.length > 2 && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="xs"
           aria-expanded={show}
           onClick={onToggle}
-          className="min-h-6 rounded-sm px-2 text-start text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="justify-start px-2 text-muted-foreground hover:text-foreground"
         >
           {show
             ? t("team.desk.fewer")
             : t("team.desk.dayMore", { count: items.length - 2 })}
-        </button>
+        </Button>
       )}
     </div>
   );

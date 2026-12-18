@@ -15,8 +15,8 @@ it("exposes progress and expands with a named button", () => {
       />,
     ),
   );
-  expect(view.getByRole("progressbar")).toHaveAttribute("value", "1");
-  expect(view.getByRole("progressbar")).toHaveAttribute("max", "4");
+  expect(view.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  expect(view.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "4");
   const trigger = view.getByRole("button", {
     name: "Set up your support desk",
   });

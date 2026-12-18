@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { Meter, MeterIndicator, MeterTrack } from "../../../ui/upstream";
 
 export interface MeterListProps {
   titleKey: string;
@@ -25,16 +26,19 @@ export function MeterList({ titleKey, emptyKey, items, max }: MeterListProps) {
               key={item.id}
               className="grid grid-cols-[minmax(0,10rem)_1fr_3rem] items-center gap-3 text-sm"
             >
-              <label htmlFor={`${id}-${item.id}`} className="truncate">
+              <span id={`${id}-${item.id}`} className="truncate">
                 {item.label}
-              </label>
-              <meter
-                id={`${id}-${item.id}`}
-                className="h-2 w-full"
+              </span>
+              <Meter
+                aria-labelledby={`${id}-${item.id}`}
                 min={0}
                 max={max}
                 value={item.value}
-              />
+              >
+                <MeterTrack className="h-2 rounded-full">
+                  <MeterIndicator className="rounded-full" />
+                </MeterTrack>
+              </Meter>
               <span className="text-right tabular-nums">{item.value}</span>
             </li>
           ))}

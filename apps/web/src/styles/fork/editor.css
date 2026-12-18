@@ -1,0 +1,29 @@
+/* Fork-owned Tiptap / ProseMirror refinements and upstreamable editor fixes
+   (moved out of upstream apps/web/src/index.css so upstream merges stay conflict-free). */
+
+@layer components {
+  .kaneo-mention-list {
+    min-width: min(12rem, var(--mention-max-width, 100vw));
+    max-width: var(--mention-max-width, 100vw);
+    max-height: min(16rem, var(--mention-max-height, 100vh));
+  }
+
+  .kaneo-comment-editor-prose blockquote {
+    margin: 0.5rem 0;
+    border-left: 2px solid var(--border);
+    padding-left: 0.75rem;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+  }
+
+  .kaneo-comment-editor-prose blockquote > p + p {
+    margin-top: 0.75rem;
+  }
+
+  .kaneo-tiptap-slash-menu,
+  .kaneo-mention-list,
+  .kaneo-tiptap-bubble,
+  .kaneo-comment-editor-bubble,
+  .kaneo-embed-composer {
+    box-shadow: var(--fork-shadow-popover);
+  }
+}

@@ -13,7 +13,13 @@ import {
 import { PanelSection } from "../../../ui/inbox/panel-section";
 import { PropertyRow } from "../../../ui/inbox/property-row";
 import { PropertySelect } from "../../../ui/inbox/property-select";
-import { Button, ConfirmDialog, Input, Textarea } from "../../../ui/upstream";
+import {
+  Button,
+  ConfirmDialog,
+  Input,
+  Label,
+  Textarea,
+} from "../../../ui/upstream";
 import type { AiDraftMap } from "../ai-draft-tracker";
 import { DESCRIPTION_MAX, SLUG_MAX, type ArticleDraft } from "../article-save";
 import { ArticleSidebarMeta } from "./article-sidebar-meta";
@@ -104,12 +110,12 @@ export function ArticlePropertiesSidebar(props: ArticlePropertiesSidebarProps) {
           />
         </PropertyRow>
         <div className="grid gap-1.5">
-          <label
+          <Label
             htmlFor="hc-article-slug"
             className="text-xs font-medium text-muted-foreground"
           >
             {t("team-help-center.sidebar.slug")}
-          </label>
+          </Label>
           <Input
             id="hc-article-slug"
             dir="ltr"
@@ -126,12 +132,12 @@ export function ArticlePropertiesSidebar(props: ArticlePropertiesSidebarProps) {
           ) : null}
         </div>
         <div className="grid gap-1.5">
-          <label
+          <Label
             htmlFor="hc-article-description"
             className="text-xs font-medium text-muted-foreground"
           >
             {t("team-help-center.sidebar.description")}
-          </label>
+          </Label>
           <Textarea
             id="hc-article-description"
             rows={3}

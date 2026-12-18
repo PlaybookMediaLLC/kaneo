@@ -3,7 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useListBoards } from "../../../hooks/team/use-list-boards";
 import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
-import { Button } from "../../../ui/upstream";
+import {
+  Button,
+  Checkbox,
+  Fieldset,
+  FieldsetLegend,
+  Label,
+} from "../../../ui/upstream";
 export interface WebhookBoardFilterProps {
   ids: string[];
   onChange: (ids: string[]) => void;
@@ -21,8 +27,10 @@ export function WebhookBoardFilter({ ids, onChange }: WebhookBoardFilterProps) {
   );
   const next = boards.data?.nextOffset;
   return (
-    <fieldset>
-      <legend className="font-medium">{t("hooks.boards")}</legend>
+    <Fieldset className="max-w-none gap-2">
+      <FieldsetLegend className="font-medium">
+        {t("hooks.boards")}
+      </FieldsetLegend>
       <div className="flex items-center justify-between">
         <span role="status">
           {t("hooks.boardCount", { count: ids.length })}
@@ -45,20 +53,22 @@ export function WebhookBoardFilter({ ids, onChange }: WebhookBoardFilterProps) {
       >
         <div className="max-h-48 overflow-y-auto">
           {boards.data?.items.map((board) => (
-            <label key={board.id} className="flex items-center gap-2 py-1">
-              <input
-                type="checkbox"
+            <Label
+              key={board.id}
+              className="flex items-center gap-2 py-1 font-normal"
+            >
+              <Checkbox
                 checked={ids.includes(board.id)}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   onChange(
-                    event.currentTarget.checked
+                    checked === true
                       ? [...ids, board.id]
                       : ids.filter((id) => id !== board.id),
                   )
                 }
               />
               {board.name}
-            </label>
+            </Label>
           ))}
         </div>
       </TeamStateView>
@@ -84,6 +94,6 @@ export function WebhookBoardFilter({ ids, onChange }: WebhookBoardFilterProps) {
           </Button>
         )}
       </div>
-    </fieldset>
+    </Fieldset>
   );
 }

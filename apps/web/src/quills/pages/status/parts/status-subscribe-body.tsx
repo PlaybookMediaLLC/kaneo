@@ -1,7 +1,13 @@
 import { useTranslation } from "react-i18next";
 import type { GetPublicStatusPageResponse } from "../../../api/status/get-public-status-page";
 import { PortalOtpSignIn } from "../../../portal/portal-otp-sign-in";
-import { Button, Checkbox } from "../../../ui/upstream";
+import {
+  Button,
+  Checkbox,
+  Label,
+  Radio,
+  RadioGroup,
+} from "../../../ui/upstream";
 
 type StatusComponent =
   GetPublicStatusPageResponse["ungroupedComponents"][number];
@@ -45,31 +51,28 @@ export function StatusSubscribeBody({
 
   return (
     <div className="space-y-3 text-sm">
-      <label className="flex items-center gap-2">
-        <input
-          type="radio"
-          name="status-scope"
-          checked={scope === "page"}
-          onChange={() => onScopeChange("page")}
-        />
-        <span>{t("status.subscribe.allComponents")}</span>
-      </label>
-      {components.length > 0 ? (
-        <label className="flex items-center gap-2">
-          <input
-            type="radio"
-            name="status-scope"
-            checked={scope === "components"}
-            onChange={() => onScopeChange("components")}
-          />
-          <span>{t("status.subscribe.selectedComponents")}</span>
-        </label>
-      ) : null}
+      <RadioGroup
+        value={scope}
+        onValueChange={(value) => {
+          if (value === "page" || value === "components") onScopeChange(value);
+        }}
+      >
+        <Label className="font-normal">
+          <Radio value="page" />
+          <span>{t("status.subscribe.allComponents")}</span>
+        </Label>
+        {components.length > 0 ? (
+          <Label className="font-normal">
+            <Radio value="components" />
+            <span>{t("status.subscribe.selectedComponents")}</span>
+          </Label>
+        ) : null}
+      </RadioGroup>
       {scope === "components" && components.length > 0 ? (
         <ul className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
           {components.map((component) => (
             <li key={component.id}>
-              <label className="flex items-center gap-2">
+              <Label className="font-normal">
                 <Checkbox
                   checked={selectedIds.includes(component.id)}
                   onCheckedChange={(checked) =>
@@ -77,7 +80,7 @@ export function StatusSubscribeBody({
                   }
                 />
                 <span>{component.name}</span>
-              </label>
+              </Label>
             </li>
           ))}
         </ul>
