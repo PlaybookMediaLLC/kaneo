@@ -1,6 +1,7 @@
 import { accentStyle } from "../adapter/use-product.js";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.js";
+import { BrandMark } from "./BrandMark.js";
 import { HomeView } from "./HomeView.js";
 import { MessagesView } from "./MessagesView.js";
 import { HelpView } from "./HelpView.js";
@@ -52,6 +53,8 @@ export function WidgetView(props: WidgetViewProps) {
 function WidgetViewBody({
   brandName = "",
   brandAccent,
+  logoUrl,
+  aiEnabled = false,
   showPoweredBy = true,
   dir,
   identified = false,
@@ -60,6 +63,7 @@ function WidgetViewBody({
   tabs: enabledTabs,
   feedback = [],
   articles = [],
+  helpCategories,
   updates = [],
   conversations = [],
   activities = [],
@@ -161,7 +165,8 @@ function WidgetViewBody({
     nav.navigate(next);
     setNotice("");
   };
-  const compose = (kind: "message" | "feedback") => {
+  const compose = (kind: "message" | "feedback", initialDraft?: string) => {
+    if (initialDraft) draftStore.change(kind, initialDraft);
     nav.go({ tab, composer: kind });
     setNotice("");
   };
@@ -226,6 +231,24 @@ function WidgetViewBody({
     tab === "updates"
       ? updates.find((item) => item.id === selected)
       : undefined;
+  const [heroFailed, setHeroFailed] = useState(false);
+  useEffect(() => setHeroFailed(false), [update?.id, update?.featuredImageUrl]);
+  const updateHasHero = Boolean(
+    !heroFailed &&
+    update?.featuredImageUrl &&
+    safeMediaUrl(update.featuredImageUrl),
+  );
+  const updateId = update?.id;
+  const [readerScrolled, setReaderScrolled] = useState(false);
+  useEffect(() => {
+    setReaderScrolled(false);
+    const el = nav.content.current;
+    if (!updateId || !el) return;
+    const onScroll = () => setReaderScrolled(el.scrollTop > 64);
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [updateId, nav.content]);
   const conversation =
     tab === "messages"
       ? conversations.find((item) => item.id === selected)
@@ -328,7 +351,12 @@ function WidgetViewBody({
         }
       }}
     >
-      <header className="qb-header">
+      <header
+        className={
+          update && updateHasHero ? "qb-header qb-header-overlay" : "qb-header"
+        }
+        data-scrolled={update && readerScrolled ? "true" : undefined}
+      >
         {nav.canGoBack ? (
           <>
             <button
@@ -349,34 +377,35 @@ function WidgetViewBody({
                   ? t("Request")
                   : conversation
                     ? t("Conversation")
-                    : ""}
+                    : update && (readerScrolled || !updateHasHero)
+                      ? update.title
+                      : ""}
             </strong>
           </>
         ) : (
           <>
-            <span className="qb-brand-mark">
-              <Icon name="messages" />
-            </span>
+            <BrandMark logoUrl={logoUrl} />
             <strong>{displayBrand}</strong>
           </>
         )}
-        {!nav.canGoBack && (!!onReadActivity || activities.length > 0) && (
-          <button
-            type="button"
-            className="qb-icon-button qb-activity-trigger"
-            aria-label={
-              activities.some((item) => item.unread)
-                ? t("Activity, unread updates")
-                : t("Activity")
-            }
-            onClick={() => nav.go({ tab, activity: true })}
-          >
-            <Icon name="inbox" />
-            {activities.some((item) => item.unread) && (
-              <span className="qb-unread-dot" />
-            )}
-          </button>
-        )}
+        {(!nav.canGoBack || !!update) &&
+          (!!onReadActivity || activities.length > 0) && (
+            <button
+              type="button"
+              className="qb-icon-button qb-activity-trigger"
+              aria-label={
+                activities.some((item) => item.unread)
+                  ? t("Activity, unread updates")
+                  : t("Activity")
+              }
+              onClick={() => nav.go({ tab, activity: true })}
+            >
+              <Icon name="bell" />
+              {activities.some((item) => item.unread) && (
+                <span className="qb-unread-dot" />
+              )}
+            </button>
+          )}
         {article?.url && safeMediaUrl(article.url) && (
           <a
             className="qb-icon-button qb-external"
@@ -478,11 +507,19 @@ function WidgetViewBody({
         ) : update ? (
           <>
             <UpdateDetail
+              key={update.id}
               entry={update}
               posts={feedback}
               onOpenPost={(id) => open("feedback", id)}
               onReact={offline ? undefined : onReactToUpdate}
               onShare={offline ? undefined : onShareUpdate}
+              subscribed={updatesSubscribed}
+              onSubscribe={offline ? undefined : onSubscribeUpdates}
+              contactEmail={contactEmail}
+              onRequestContactEmail={onRequestContactEmail}
+              onConfirmContactEmail={onConfirmContactEmail}
+              onHeroError={() => setHeroFailed(true)}
+              offline={offline}
             />
             {update.unread && onReadUpdate && (
               <button
@@ -584,12 +621,19 @@ function WidgetViewBody({
             openUpdate={(id) => open("updates", id)}
             conversations={conversations}
             openConversation={(id) => open("messages", id)}
+            feedback={feedback}
+            openFeedback={(id) => open("feedback", id)}
+            onVoteFeedback={offline ? undefined : onVoteFeedback}
+            onReactToUpdate={offline ? undefined : onReactToUpdate}
+            onShareUpdate={offline ? undefined : onShareUpdate}
             teamAvailability={teamAvailability}
             team={team}
+            aiEnabled={aiEnabled}
             replyTime={replyTime}
             greeting={greeting}
             openPortal={onOpenPortal}
             changeAvatar={onChangeAvatar}
+            offline={offline}
             survey={
               survey &&
               onAnswerSurvey && (
@@ -616,6 +660,7 @@ function WidgetViewBody({
         ) : tab === "help" ? (
           <HelpView
             articles={articles}
+            categories={helpCategories}
             onOpen={(id) => open("help", id)}
             filters={helpFilters}
             onSearch={onSearchHelp}
@@ -652,6 +697,10 @@ function WidgetViewBody({
             onShare={offline ? undefined : onShareUpdate}
             subscribed={updatesSubscribed}
             onSubscribe={offline ? undefined : onSubscribeUpdates}
+            contactEmail={contactEmail}
+            onRequestContactEmail={onRequestContactEmail}
+            onConfirmContactEmail={onConfirmContactEmail}
+            offline={offline}
           />
         )}
       </div>

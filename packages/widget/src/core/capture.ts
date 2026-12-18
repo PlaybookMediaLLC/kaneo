@@ -51,13 +51,13 @@ function loadCaptureScript(url: string): Promise<CaptureGlobal> {
       if (cap?.capturePage) resolve(cap);
       else {
         pendingLoad = null;
-        reject(new Error("Capture init failed"));
+        reject(new Error("Capture failed"));
       }
     };
     script.onerror = () => {
       pendingLoad = null;
       script.remove();
-      reject(new Error("Capture load failed"));
+      reject(new Error("Capture failed"));
     };
     (document.head ?? document.documentElement).appendChild(script);
   });
@@ -170,9 +170,7 @@ export async function capturePage(
       ),
     );
   }
-  if (!captureScriptUrl) {
-    throw new Error("Screenshot capture URL is not configured.");
-  }
+  if (!captureScriptUrl) throw new Error("Capture failed");
   const helper = await loadCaptureScript(captureScriptUrl);
   return helper.capturePage!(own);
 }

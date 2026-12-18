@@ -1,5 +1,6 @@
 // Zero-dependency iframe boundary validators for the host facade (#316).
 
+import { parseHexColor } from "./contrast.js";
 import {
   isRec,
   isStr,
@@ -144,11 +145,16 @@ export type OutboundMessage =
       entryId: string;
       title: string;
       open: boolean;
+      excerpt?: string;
+      coverImageUrl?: string;
+      categoryName?: string;
+      categoryColor?: string;
+      style?: "card" | "whisper" | "none";
+      cta?: string;
     }
   | { type: "quackback:capture"; id: string }
   | EventMessage;
 
-const VIEWS = new Set<string>(WIDGET_VIEWS);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NO = { success: false as const };
 const ok = (data: OutboundMessage) => ({ success: true as const, data });
@@ -156,61 +162,9 @@ const ok = (data: OutboundMessage) => ({ success: true as const, data });
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isCount = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0;
-const hasStrs = (o: Record<string, unknown>, ...keys: string[]) =>
-  keys.every((k) => isStr(o[k]));
-
-function parseUser(v: unknown): WidgetUser | null {
-  if (
-    !isRec(v) ||
-    !hasStrs(v, "id", "name", "email") ||
-    !v.id ||
-    (v.avatarUrl !== undefined && v.avatarUrl !== null && !isStr(v.avatarUrl))
-  )
-    return null;
-  return {
-    id: v.id as string,
-    name: v.name as string,
-    email: v.email as string,
-    ...(v.avatarUrl !== undefined
-      ? { avatarUrl: v.avatarUrl as string | null }
-      : {}),
-  };
-}
-
-function parseWarnings(v: unknown): IdentifyWarning[] | null {
-  if (!Array.isArray(v)) return null;
-  const list: IdentifyWarning[] = [];
-  for (const item of v) {
-    if (!isRec(item) || !hasStrs(item, "code", "field")) return null;
-    list.push({ code: item.code as string, field: item.field as string });
-  }
-  return list;
-}
-
-function parseIdentifyFields(
-  raw: Record<string, unknown>,
-  requireUser: boolean,
-) {
-  if (!isBool(raw.success)) return null;
-  const user =
-    raw.user === null
-      ? { user: null }
-      : raw.user === undefined
-        ? requireUser
-          ? null
-          : {}
-        : ((u) => (u ? { user: u } : null))(parseUser(raw.user));
-  if (!user || (raw.error !== undefined && !isStr(raw.error))) return null;
-  const warnings =
-    raw.warnings === undefined ? undefined : parseWarnings(raw.warnings);
-  if (warnings === null) return null;
-  return {
-    success: raw.success,
-    ...user,
-    ...(raw.error !== undefined && { error: raw.error }),
-    ...(warnings !== undefined && { warnings }),
-  };
-}
+const isId = (v: unknown): v is string => isStr(v) && SAFE_ID.test(v);
+const optStr = (v: unknown) => v === undefined || isStr(v);
+const nullStr = (v: unknown) => v === null || isStr(v);
 
 const pickStrs = (o: Record<string, unknown>, keys: readonly string[]) => {
   const out: Record<string, string> = {};
@@ -221,6 +175,54 @@ const pickStrs = (o: Record<string, unknown>, keys: readonly string[]) => {
   return out;
 };
 
+function parseUser(v: unknown): WidgetUser | null {
+  if (!isRec(v)) return null;
+  const base = pickStrs(v, ["id", "name", "email"]);
+  if (!base || !base.id || (v.avatarUrl !== undefined && !nullStr(v.avatarUrl)))
+    return null;
+  return {
+    ...(base as Pick<WidgetUser, "id" | "name" | "email">),
+    ...(v.avatarUrl !== undefined && {
+      avatarUrl: v.avatarUrl as string | null,
+    }),
+  };
+}
+
+function parseWarnings(raw: unknown): IdentifyWarning[] | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) return null;
+  const warnings: IdentifyWarning[] = [];
+  for (const item of raw) {
+    const w = isRec(item) ? pickStrs(item, ["code", "field"]) : null;
+    if (!w) return null;
+    warnings.push(w as unknown as IdentifyWarning);
+  }
+  return warnings;
+}
+
+function parseIdentifyFields(
+  raw: Record<string, unknown>,
+  requireUser: boolean,
+) {
+  if (!isBool(raw.success) || !optStr(raw.error)) return null;
+  const user =
+    raw.user === null
+      ? { user: null }
+      : raw.user === undefined
+        ? requireUser
+          ? null
+          : {}
+        : ((u) => (u ? { user: u } : null))(parseUser(raw.user));
+  const warnings = parseWarnings(raw.warnings);
+  if (!user || warnings === null) return null;
+  return {
+    success: raw.success,
+    ...user,
+    ...(raw.error !== undefined && { error: raw.error as string }),
+    ...(warnings !== undefined && { warnings }),
+  };
+}
+
 function parseEventPayload(name: string, p: unknown): unknown {
   if (!isRec(p)) return null;
   switch (name) {
@@ -228,7 +230,11 @@ function parseEventPayload(name: string, p: unknown): unknown {
     case "close":
       return {};
     case "open": {
-      if (p.view !== undefined && (!isStr(p.view) || !VIEWS.has(p.view)))
+      if (
+        p.view !== undefined &&
+        (!isStr(p.view) ||
+          !(WIDGET_VIEWS as readonly string[]).includes(p.view))
+      )
         return null;
       const out: EventMap["open"] = {};
       if (p.view !== undefined) out.view = p.view as WidgetViewName;
@@ -250,9 +256,9 @@ function parseEventPayload(name: string, p: unknown): unknown {
       const board = isRec(p.board)
         ? pickStrs(p.board, ["id", "name", "slug"])
         : null;
-      if (!top || !board || (p.statusId !== null && !isStr(p.statusId)))
-        return null;
-      return { ...top, board, statusId: p.statusId };
+      return top && board && nullStr(p.statusId)
+        ? { ...top, board, statusId: p.statusId }
+        : null;
     }
     case "vote":
       return isStr(p.postId) &&
@@ -266,7 +272,7 @@ function parseEventPayload(name: string, p: unknown): unknown {
         : null;
     case "comment:created": {
       const ids = pickStrs(p, ["postId", "commentId"]);
-      return ids && (p.parentId === null || isStr(p.parentId))
+      return ids && nullStr(p.parentId)
         ? { ...ids, parentId: p.parentId }
         : null;
     }
@@ -301,86 +307,84 @@ export const outboundMessageSchema = {
     if (!isRec(raw) || !isStr(raw.type) || !raw.type.startsWith("quackback:"))
       return NO;
     const type = raw.type;
+    const wrap = (rest?: Record<string, unknown>) =>
+      ok({ type, ...rest } as OutboundMessage);
     switch (type.slice(10)) {
       case "ready":
       case "close":
       case "logout-complete":
-        return ok({ type } as OutboundMessage);
+        return wrap();
       case "navigate":
-        return isStr(raw.url)
-          ? ok({ type, url: raw.url } as OutboundMessage)
-          : NO;
+        return isStr(raw.url) ? wrap({ url: raw.url }) : NO;
       case "expand":
-        return isBool(raw.expanded)
-          ? ok({ type, expanded: raw.expanded } as OutboundMessage)
-          : NO;
+        return isBool(raw.expanded) ? wrap({ expanded: raw.expanded }) : NO;
       case "write-result": {
-        if (!isStr(raw.id) || !SAFE_ID.test(raw.id)) return NO;
-        if (raw.success === false)
-          return ok({
-            type: "quackback:write-result",
-            id: raw.id,
-            success: false,
-          });
-        if (
-          raw.success !== true ||
-          !isStr(raw.preview) ||
-          raw.preview.length > 202 ||
-          !isStr(raw.conversationId) ||
-          !SAFE_ID.test(raw.conversationId) ||
-          !isStr(raw.messageId) ||
-          !SAFE_ID.test(raw.messageId)
-        )
-          return NO;
-        return ok({
-          type: "quackback:write-result",
-          id: raw.id,
-          success: true,
-          conversationId: raw.conversationId,
-          messageId: raw.messageId,
-          preview: raw.preview,
-          avatarUrl: isStr(raw.avatarUrl) ? raw.avatarUrl : null,
-        });
+        const { id, success, preview, conversationId, messageId, avatarUrl } =
+          raw;
+        if (!isId(id)) return NO;
+        if (success === false) return wrap({ id, success });
+        return success === true &&
+          isStr(preview) &&
+          preview.length <= 202 &&
+          isId(conversationId) &&
+          isId(messageId)
+          ? wrap({
+              id,
+              success,
+              conversationId,
+              messageId,
+              preview,
+              avatarUrl: isStr(avatarUrl) ? avatarUrl : null,
+            })
+          : NO;
       }
       case "identify-result": {
         const base = parseIdentifyFields(raw, false);
-        return base ? ok({ type, ...base } as OutboundMessage) : NO;
+        return base ? wrap(base) : NO;
       }
       case "auth-change": {
         const user = raw.user === null ? null : parseUser(raw.user);
-        return raw.user !== null && !user
-          ? NO
-          : ok({ type, user } as OutboundMessage);
+        return raw.user !== null && !user ? NO : wrap({ user });
       }
       case "unread":
-        return isCount(raw.count)
-          ? ok({ type, count: raw.count } as OutboundMessage)
-          : NO;
-      case "announce":
-        return isStr(raw.entryId) &&
-          SAFE_ID.test(raw.entryId) &&
-          isStr(raw.title) &&
-          raw.title.length >= 1 &&
-          raw.title.length <= 300 &&
-          isBool(raw.open)
-          ? ok({
-              type,
-              entryId: raw.entryId,
-              title: raw.title,
-              open: raw.open,
-            } as OutboundMessage)
-          : NO;
+        return isCount(raw.count) ? wrap({ count: raw.count }) : NO;
+      case "announce": {
+        const { entryId, title, open, categoryColor, style } = raw;
+        if (
+          !isId(entryId) ||
+          !isStr(title) ||
+          !title.length ||
+          title.length > 300 ||
+          !isBool(open)
+        )
+          return NO;
+        const out: Record<string, unknown> = { entryId, title, open };
+        for (const [k, n] of [
+          ["excerpt", 240],
+          ["coverImageUrl", 2048],
+          ["categoryName", 48],
+          ["cta", 48],
+        ] as const) {
+          const v = raw[k];
+          if (isStr(v) && v.length <= n) out[k] = v;
+        }
+        if (
+          isStr(categoryColor) &&
+          categoryColor.startsWith("#") &&
+          parseHexColor(categoryColor)
+        )
+          out.categoryColor = categoryColor;
+        if (style === "card" || style === "whisper" || style === "none")
+          out.style = style;
+        return wrap(out);
+      }
       case "capture":
-        return isStr(raw.id) && SAFE_ID.test(raw.id)
-          ? ok({ type, id: raw.id } as OutboundMessage)
-          : NO;
+        return isId(raw.id) ? wrap({ id: raw.id }) : NO;
       case "event": {
         const payload = isStr(raw.name)
           ? parseEventPayload(raw.name, raw.payload)
           : null;
-        return payload
-          ? ok({ type, name: raw.name, payload } as OutboundMessage)
-          : NO;
+        return payload ? wrap({ name: raw.name, payload }) : NO;
       }
       default:
         return NO;

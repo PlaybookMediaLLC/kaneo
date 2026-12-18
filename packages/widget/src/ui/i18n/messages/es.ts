@@ -289,6 +289,11 @@ const es: Catalog = {
   "Could not connect to a person. Please try again.":
     "No se pudo conectar con una persona. Inténtalo de nuevo.",
   Support: "Soporte",
+  Subscribe: "Suscribirse",
+  Subscribed: "Suscrito",
+  Trending: "Tendencias",
+  "Your email": "Tu correo",
+  "Filter feedback": "Filtrar sugerencias",
 };
 
 export default es;

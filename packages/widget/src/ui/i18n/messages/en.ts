@@ -283,6 +283,11 @@ export const en = {
   "Could not connect to a person. Please try again.":
     "Could not connect to a person. Please try again.",
   Support: "Support",
+  Subscribe: "Subscribe",
+  Subscribed: "Subscribed",
+  Trending: "Trending",
+  "Your email": "Your email",
+  "Filter feedback": "Filter feedback",
 } as const;
 
 export type MessageKey = keyof typeof en;

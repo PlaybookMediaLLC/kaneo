@@ -97,13 +97,13 @@ export default defineConfig([
     minify: "terser",
     terserOptions: {
       ecma: 2022,
-      compress: { passes: 3 },
-      // Private panel and launcher handles only. Public commands, iframe
-      // payloads and DOM properties retain their wire names.
+      compress: { passes: 4, unsafe_arrows: true },
+      // Private panel, launcher, bridge and validator handles only. Public commands,
+      // iframe payloads, options and DOM properties retain their wire names.
       mangle: {
         properties: {
           regex:
-            /^(?:set(?:Open|Colors|Unread|Greeting|Label|Icon|Placement|Hidden|Expanded)|markReady|onIntent|onBackdropClick)$/,
+            /^(?:set(?:Open|Colors|Unread|Greeting|Label|Icon|Placement|Hidden|Expanded|Locale)|announce|reveal|markReady|onIntent|onBackdropClick|onMessage|dispose|receive|cancel|showCloseButton|getIframe|newUpdate|dispatch|safeParse|el|iframe|onClick|widgetUrl|show|hide|dismiss|visitor|timer|send|start)$/,
         },
       },
       format: { ascii_only: true, comments: /^!/ },

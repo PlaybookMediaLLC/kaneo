@@ -69,10 +69,10 @@ export interface InitOptions {
    */
   tabs?: Partial<Record<WidgetTabKey, boolean>>;
   /**
-   * How a new, unread update is announced: `whisper` (default) shows its title beside the
-   * launcher, `full` opens it once per visit, `none` only fires the `announcement` event.
+   * How a new, unread update is announced: `card` shows a visual release card above the launcher,
+   * `whisper` shows its title beside the launcher, `full` opens it once per visit, `none` only fires the `announcement` event.
    */
-  announcements?: "whisper" | "full" | "none";
+  announcements?: "card" | "whisper" | "full" | "none";
   /**
    * How much of the page address goes with feedback and messages: `path` (default) is the
    * origin and path, `origin` only the origin, `none` nothing. The query and fragment never go.

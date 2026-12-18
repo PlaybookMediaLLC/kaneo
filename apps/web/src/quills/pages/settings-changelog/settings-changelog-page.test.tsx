@@ -7,6 +7,7 @@ import { updateChangelogSettingsFixture } from "../../api/team/update-changelog-
 import { listChangelogCategoriesFixture } from "../../api/team/list-changelog-categories.fixture";
 import { updatePortalSettingsFixture } from "../../api/team/update-portal-settings.fixture";
 import { describePageContract } from "../../test/contracts";
+import { choose } from "../../test/actions";
 import { mockApi } from "../../test/mock-api";
 import { renderPage } from "../../test/render";
 import { meta } from "./meta";
@@ -139,6 +140,28 @@ describe("SettingsChangelogPage", () => {
     );
     expect(await api.calls("createQuillsChangelogCategory")[0]!.json()).toEqual(
       { name: "Security" },
+    );
+  });
+
+  it("saves widget announcement style changes and respects manage_settings permission", async () => {
+    ready();
+    api.reply(
+      updateChangelogSettingsFixture.ok({ widgetAnnouncementStyle: "whisper" }),
+    );
+    api.reply(
+      getChangelogSettingsFixture.ok({ widgetAnnouncementStyle: "whisper" }),
+    );
+    const view = renderPage(SettingsChangelogPage, meta);
+    const trigger = await view.findByRole("combobox", {
+      name: "Widget announcement style",
+    });
+    expect(trigger).toHaveTextContent("Visual card");
+    await choose("Widget announcement style", "Title pill");
+    await waitFor(() =>
+      expect(api.calls("updateQuillsChangelogSettings")).toHaveLength(1),
+    );
+    expect(await api.calls("updateQuillsChangelogSettings")[0]!.json()).toEqual(
+      { widgetAnnouncementStyle: "whisper" },
     );
   });
 });

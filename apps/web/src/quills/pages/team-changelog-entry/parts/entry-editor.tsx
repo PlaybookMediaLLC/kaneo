@@ -2,19 +2,17 @@ import { ChevronLeft } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GetChangelogEntryResponse } from "../../../api/team/get-changelog-entry";
-import { useCreateChangelogEntry } from "../../../hooks/team/use-create-changelog-entry";
-import { useUpdateChangelogEntry } from "../../../hooks/team/use-update-changelog-entry";
 import { useTeamRuntime } from "../../../team/runtime";
 import { IconButton } from "../../../ui/inbox/icon-button";
 import { Textarea, toast } from "../../../ui/upstream";
-import { missingField, saveBody, TITLE_MAX } from "../save-body";
-import { saveProblem } from "../save-problem";
-import { useAutosave } from "../use-autosave";
+import { missingField, TITLE_MAX } from "../save-body";
 import { AiMenu, type RewriteTarget } from "./ai-menu";
 import { BodyEditor } from "./body-editor";
+import { CoverImageField } from "./cover-image-field";
 import { EntryLanguages } from "./entry-languages";
 import { PublishPopover } from "./publish-popover";
 import { SaveIndicator } from "./save-indicator";
+import { useEntryAutosave } from "./use-entry-autosave";
 
 export interface EntryEditorProps {
   workspaceId: string;
@@ -38,43 +36,22 @@ export function EntryEditor({
 }: EntryEditorProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
-  const create = useCreateChangelogEntry(team.viewer);
-  const update = useUpdateChangelogEntry(team.viewer);
+  const initialCover = entry?.featuredImageUrl ?? "";
   const [text, setText] = useState({
     title: entry?.title ?? "",
     content: entry?.content ?? "",
+    featuredImageUrl: initialCover,
   });
   const body = useRef<HTMLTextAreaElement>(null);
-  // Set before the parent re-renders, so a save right after the create updates the entry.
-  const created = useRef<string | null>(null);
   // The API is the authority. Without the permission, the text is read-only.
   const canEdit =
     team.permissions.update && (entry !== null || team.permissions.create);
-  const autosave = useAutosave(text, async ({ title, content }) => {
-    const id = entry?.id ?? created.current;
-    const json = saveBody(title, content, !id);
-    if (!json) return false;
-    try {
-      if (id) {
-        await update.mutateAsync({ param: { workspaceId, entryId: id }, json });
-        return true;
-      }
-      const made = await create.mutateAsync({
-        param: { workspaceId },
-        json: {
-          ...json,
-          content: json.content ?? "",
-          publishState: { type: "draft" },
-        },
-      });
-      created.current = made.id;
-      onCreated(made);
-      return true;
-    } catch (error) {
-      const problem = saveProblem(error);
-      toast.error(t(problem.key), { description: problem.description });
-      throw error;
-    }
+  const autosave = useEntryAutosave({
+    workspaceId,
+    entry,
+    initialCover,
+    text,
+    onCreated,
   });
   const missing = missingField(text.title, text.content, !entry);
   const target = (): RewriteTarget => {
@@ -126,6 +103,13 @@ export function EntryEditor({
           value={text.title}
           onChange={(event) => setText({ ...text, title: event.target.value })}
           className="w-full text-3xl font-bold leading-tight tracking-tight md:text-4xl [&_textarea]:min-h-0 [&_textarea]:resize-none [&_textarea]:px-0"
+        />
+        <CoverImageField
+          value={text.featuredImageUrl}
+          onChange={(featuredImageUrl) =>
+            setText({ ...text, featuredImageUrl })
+          }
+          readOnly={!canEdit}
         />
         <BodyEditor
           value={text.content}

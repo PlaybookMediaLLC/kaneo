@@ -44,3 +44,15 @@ export const LeftAligned: Story = {
   args: { placement: "left", greeting: "Share your feedback" },
 };
 export const Open: Story = { args: { open: true, unread: 4 } };
+export const VisualReleaseCard: Story = {
+  args: {
+    unread: 1,
+    announce: {
+      title: "Visual Changelog Cards & In-App Updates",
+      excerpt:
+        "Announce product releases with cover images, reactions, and one-click email subscriptions.",
+      categoryName: "New",
+      categoryColor: "#16a34a",
+    },
+  },
+};

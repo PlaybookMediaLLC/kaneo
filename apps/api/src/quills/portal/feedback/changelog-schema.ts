@@ -29,6 +29,11 @@ export const entry = z.object({
       "Date shown for the entry: its display date when set, else when it was published",
     example: "2026-11-30T14:05:00.000Z",
   }),
+  featuredImageUrl: z.string().nullable().openapi({
+    description:
+      "Optional hero/cover image URL (http or https) for release cards and detail headers. Null when unset.",
+    example: "https://cdn.example.com/releases/linear-sync.png",
+  }),
   author: z
     .object({
       name: z.string().openapi({
@@ -82,6 +87,24 @@ export const entry = z.object({
             "Public stage of the post's status. Null for a closed status.",
           example: "shipped",
         }),
+        voters: z
+          .array(
+            z.object({
+              name: z.string().openapi({
+                description: "Voter display name",
+                example: "Alex Morgan",
+              }),
+              avatarUrl: z.string().nullable().openapi({
+                description: "Voter avatar URL (http or https). Null: none.",
+                example: "https://example.com/avatars/alex.png",
+              }),
+            }),
+          )
+          .optional()
+          .openapi({
+            description:
+              "Up to three sample voters for avatar stacks. Left out when the post's board hides vote counts.",
+          }),
       }),
     )
     .openapi({

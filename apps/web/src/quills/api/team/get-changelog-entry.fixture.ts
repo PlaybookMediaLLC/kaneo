@@ -9,6 +9,7 @@ export const getChangelogEntryFixture = {
         status: "draft",
         publishedAt: null,
         displayDate: null,
+        featuredImageUrl: null,
         segmentIds: [],
         viewCount: 0,
         createdAt: "2026-01-01T00:00:00.000Z",

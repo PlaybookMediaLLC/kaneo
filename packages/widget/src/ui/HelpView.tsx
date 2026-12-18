@@ -1,13 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.js";
+import { helpIconFor } from "./help-icons.js";
 import { SearchField } from "./SearchField.js";
 import { searchArticles, articleExcerpt, articleText } from "./search.js";
 import { HighlightedText } from "./HighlightedText.js";
-import type { HelpArticle, HelpFilters } from "./types.js";
+import type { HelpArticle, HelpCategory, HelpFilters } from "./types.js";
 import { useT } from "./i18n/useT.js";
+
+function buildCategoryRows(
+  articles: readonly HelpArticle[],
+  categories?: readonly HelpCategory[],
+) {
+  const counts = new Map<string, number>();
+  for (const article of articles) {
+    counts.set(article.category, (counts.get(article.category) ?? 0) + 1);
+  }
+  const seen = new Set<string>();
+  const rows: Array<{
+    key: string;
+    name: string;
+    slug?: string | null;
+    icon?: string | null;
+    count: number;
+  }> = [];
+  for (const cat of categories ?? []) {
+    const count = counts.get(cat.name) ?? 0;
+    if (count <= 0) continue;
+    seen.add(cat.name);
+    rows.push({
+      key: cat.id,
+      name: cat.name,
+      slug: cat.slug,
+      icon: cat.icon,
+      count,
+    });
+  }
+  for (const [name, count] of counts) {
+    if (seen.has(name)) continue;
+    rows.push({ key: name, name, count });
+  }
+  return rows;
+}
 
 export function HelpView({
   articles,
+  categories: serverCategories,
   onOpen,
   filters,
   onFilters,
@@ -15,6 +52,7 @@ export function HelpView({
   onSearchClick,
 }: {
   articles: readonly HelpArticle[];
+  categories?: readonly HelpCategory[];
   onOpen: (id: string) => void;
   filters: HelpFilters;
   onFilters: (filters: HelpFilters) => void;
@@ -66,7 +104,7 @@ export function HelpView({
     };
   }, [query, term]);
 
-  const categories = [...new Set(articles.map((article) => article.category))];
+  const categories = buildCategoryRows(articles, serverCategories);
   const localFiltered = searchArticles(articles, query, category);
   const usingRemote = Boolean(term && remote && remote.term === term);
   const filtered = usingRemote
@@ -98,23 +136,21 @@ export function HelpView({
         </button>
       )}
       {!term && !category
-        ? categories.map((name) => (
+        ? categories.map((item) => (
             <button
               type="button"
               className="qb-help-row"
-              key={name}
+              key={item.key}
               onClick={() => {
-                onFilters({ ...filters, category: name });
+                onFilters({ ...filters, category: item.name });
                 search.current?.focus();
               }}
             >
               <span className="qb-category-icon">
-                <Icon name="folder" />
+                <Icon name={helpIconFor(item.icon, item.slug, item.name)} />
               </span>
-              <span>{name}</span>
-              <small>
-                {articles.filter((article) => article.category === name).length}
-              </small>
+              <span>{item.name}</span>
+              <small>{item.count}</small>
               <Icon name="chevron" />
             </button>
           ))
@@ -147,23 +183,30 @@ export function HelpView({
               <Icon name="chevron" />
             </button>
           ))}
-      {!filtered.length && (
-        <div className="qb-empty" role={term ? "status" : undefined}>
-          <span className="qb-empty-icon">
-            <Icon name={term ? "search" : "help"} />
-          </span>
-          <h2>
-            {term
-              ? t("No articles match your search.")
-              : t("No help articles yet.")}
-          </h2>
-          <p>
-            {term
-              ? t("Try another word or clear your search.")
-              : t("Check back here for guides and answers.")}
-          </p>
-        </div>
+      {(!term && !category ? !categories.length : !filtered.length) && (
+        <HelpEmptyState hasTerm={Boolean(term)} />
       )}
+    </div>
+  );
+}
+
+function HelpEmptyState({ hasTerm }: { hasTerm: boolean }) {
+  const t = useT();
+  return (
+    <div className="qb-empty" role={hasTerm ? "status" : undefined}>
+      <span className="qb-empty-icon">
+        <Icon name={hasTerm ? "search" : "help"} />
+      </span>
+      <h2>
+        {hasTerm
+          ? t("No articles match your search.")
+          : t("No help articles yet.")}
+      </h2>
+      <p>
+        {hasTerm
+          ? t("Try another word or clear your search.")
+          : t("Check back here for guides and answers.")}
+      </p>
     </div>
   );
 }
