@@ -1,4 +1,7 @@
 {
+	"productPublic": "Share feedback",
+	"productMembers": "Signed-in feedback",
+	"productHelp": "Help center",
 	"content": "How can we help?",
 	"created": "Conversation started",
 	"loadMore": "Load more conversations",

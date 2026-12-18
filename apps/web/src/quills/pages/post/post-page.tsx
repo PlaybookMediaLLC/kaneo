@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { portalHref } from "../../core/portal-href";
+import { portalProduct, portalHref } from "../../core/portal-href";
 import { usePortalSignInHref } from "../../portal/use-portal-sign-in-href";
 import { useGetPortalPost } from "../../hooks/feedback/use-get-portal-post";
 import { useListPortalPostComments } from "../../hooks/feedback/use-list-portal-post-comments";
@@ -31,6 +31,7 @@ export function PostPage(props: PostPageProps) {
   const portal = usePortalRuntime();
   const signInHref = usePortalSignInHref(props.workspaceId);
   const { viewer } = portal;
+  const product = portalProduct(props.search);
   const postId = props.params.postId ?? "";
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -49,9 +50,11 @@ export function PostPage(props: PostPageProps) {
   const vote = useSetPortalVote(viewer);
   const follow = useSetPortalFollow(viewer);
   const currentVote = vote.data?.postId === post.data?.id ? vote.data : null;
-  const here = portalHref(props.workspaceId, `posts/${postId}`);
+  const here = portalHref(props.workspaceId, `posts/${postId}`, { product });
   const signIn =
-    viewer.kind === "user" ? undefined : signInHref(`posts/${postId}`);
+    viewer.kind === "user"
+      ? undefined
+      : signInHref(`posts/${postId}`, { product });
   const data = post.data;
 
   return (
@@ -67,7 +70,9 @@ export function PostPage(props: PostPageProps) {
             stage={data.stage}
             board={{
               name: data.board.name,
-              href: portalHref(props.workspaceId, `boards/${data.board.id}`),
+              href: portalHref(props.workspaceId, `boards/${data.board.id}`, {
+                product,
+              }),
             }}
             following={viewer.kind === "user" ? data.following : undefined}
             signInHref={signIn ?? undefined}
@@ -118,6 +123,7 @@ export function PostPage(props: PostPageProps) {
                     href={portalHref(
                       props.workspaceId,
                       `posts/${data.mergedInto.id}`,
+                      { product },
                     )}
                   >
                     {t("post.mergedInto", { title: data.mergedInto.title })}

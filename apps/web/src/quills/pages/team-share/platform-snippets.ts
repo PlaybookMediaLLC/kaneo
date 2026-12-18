@@ -23,7 +23,10 @@ export interface PlatformEmbedSpec {
   steps: PlatformEmbedStep[];
 }
 
-function normalizeOrigin(apiBase: string): { api: string; origin: string } {
+export function normalizeOrigin(apiBase: string): {
+  api: string;
+  origin: string;
+} {
   const clean = apiBase.trim().replace(/\/+$/, "");
   const api = clean.endsWith("/api") ? clean : `${clean}/api`;
   const origin = api.replace(/\/api$/, "");

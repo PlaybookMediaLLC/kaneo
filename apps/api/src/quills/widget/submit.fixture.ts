@@ -1,9 +1,11 @@
+import { enableMessenger } from "../support/customer/seed.fixture";
 import { fixture } from "../framework/contract";
 import { enableWidget, signIdentity } from "./seed.fixture";
 
 export const submitQuillsWidgetItem = fixture({
   seed: async (env) => {
     const secret = await enableWidget(env, env.a);
+    await enableMessenger(env, env.a);
     const foreignSecret = await enableWidget(env, env.b);
     const label = env.id("submit");
     const claims = {

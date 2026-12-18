@@ -19,6 +19,7 @@ import type { PortalBranding } from "../core/types";
 import { usePortalViewer } from "../core/use-portal-viewer";
 import { useEvaluateMyPortalAccess } from "../hooks/portal/use-evaluate-my-portal-access";
 import { useGetMyLanguagePreference } from "../hooks/portal/use-get-my-language-preference";
+import { useGetPortalProduct } from "../hooks/portal/use-get-portal-product";
 import { useGetPublicPortalConfig } from "../hooks/portal/use-get-public-portal-config";
 import { PortalShell } from "../ui/portal-shell";
 import { StateView } from "../ui/state-view";
@@ -89,6 +90,19 @@ export function PortalRoute() {
   });
   // The portal pages read the nav from the runtime, so this one fallback covers them all.
   const nav = navOf(config.data?.nav);
+  const product =
+    new URL(currentPath, "https://portal.invalid").searchParams.get(
+      "product",
+    ) ?? undefined;
+  const profile = useGetPortalProduct(
+    {
+      param: {
+        workspace: access.data?.granted ? workspaceId : "",
+        product: product ?? "",
+      },
+    },
+    viewer,
+  );
   const basePath = currentPath.split(/[?#]/)[0]!;
   const section =
     basePath.slice(portalHref(workspaceId).length).split("/")[1] ?? "";
@@ -148,6 +162,11 @@ export function PortalRoute() {
                 <PortalNavigation
                   workspaceId={workspaceId}
                   currentPath={basePath}
+                  product={product}
+                  productBoardId={
+                    profile.data?.publicBoardId ?? profile.data?.memberBoardId
+                  }
+                  collection={profile.data?.collection}
                   nav={nav}
                   onNavigate={(href) => void navigate({ href })}
                 />
@@ -165,13 +184,15 @@ export function PortalRoute() {
                       {t("core.signIn")}
                     </a>
                   ) : null}
-                  <Link
-                    className="hidden bg-primary text-primary-foreground hover:bg-primary/90 sm:inline-flex"
-                    to={portalHref(workspaceId)}
-                    search={{ openFeedback: 1 }}
-                  >
-                    {t("feedback.submit")}
-                  </Link>
+                  {!product && (
+                    <Link
+                      className="hidden bg-primary text-primary-foreground hover:bg-primary/90 sm:inline-flex"
+                      to={portalHref(workspaceId)}
+                      search={{ openFeedback: 1 }}
+                    >
+                      {t("feedback.submit")}
+                    </Link>
+                  )}
                 </>
               }
             >
@@ -189,7 +210,7 @@ export function PortalRoute() {
                 </p>
               ) : null}
               <Outlet />
-              {floatSubmit ? (
+              {!product && floatSubmit ? (
                 <Link
                   className="fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto w-fit rounded-full bg-primary px-5 py-3 font-medium text-primary-foreground shadow-lg outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden"
                   to={portalHref(workspaceId)}

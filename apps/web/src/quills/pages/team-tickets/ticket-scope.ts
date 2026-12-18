@@ -21,6 +21,7 @@ export type Teammate = ListPrincipalsResponse["items"][number];
 
 /** The ticket list in the address. An open ticket keeps it, so Back and J/K use the same list. */
 export const ticketSearch = z.object({
+  productId: z.string().max(80).optional(),
   view: z.literal("mine").optional().catch(undefined),
   status: z.string().max(100).optional().catch(undefined),
   // The router reads "?q=123" as a number, so the search text is coerced.
@@ -32,12 +33,16 @@ export const ticketSearch = z.object({
 /** The list that a ticket opens from: all tickets or the caller's, the status filter and the search. */
 export interface TicketScope {
   mine: boolean;
+  productId?: string;
   /** "open" (every open status), "all", or a ticket status ID. */
   status: string;
   q: string;
 }
 
 export const ticketScope = (search: Record<string, unknown>): TicketScope => ({
+  ...(typeof search.productId === "string"
+    ? { productId: search.productId }
+    : {}),
   mine: search.view === "mine",
   status:
     typeof search.status === "string" && search.status ? search.status : "open",
@@ -49,6 +54,7 @@ export const ticketQuery = (
   scope: TicketScope,
 ): ListTicketsRequest["query"] => ({
   sort: "priority",
+  ...(scope.productId ? { productId: scope.productId } : {}),
   limit: "50",
   ...(scope.mine ? { assignee: "me" } : {}),
   ...(scope.status === "open"
@@ -61,6 +67,7 @@ export const ticketQuery = (
 
 const query = (scope: TicketScope, creating = false) => {
   const search = new URLSearchParams();
+  if (scope.productId) search.set("productId", scope.productId);
   if (scope.mine) search.set("view", "mine");
   if (scope.status !== "open") search.set("status", scope.status);
   if (scope.q) search.set("q", scope.q);

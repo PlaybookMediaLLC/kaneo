@@ -64,7 +64,7 @@ async function solvePow(
 export function createApi(
   base: string,
   fetchImpl: typeof fetch = fetch,
-  options?: { widgetProxied?: boolean },
+  options?: { widgetProxied?: boolean; product?: string },
 ) {
   let token: string | null = null;
   async function request<T>(
@@ -78,10 +78,26 @@ export function createApi(
     isChallengeRetry = false,
   ): Promise<T> {
     const auth = bearer ?? token;
+    const scoped =
+      options?.product &&
+      /^\/widget\/(conversations|tickets|unread|submit|write|kb-search|help\/articles(?:\/[^/?]+)?)(\?|$)/.test(
+        path,
+      );
+    const target =
+      scoped && method === "GET"
+        ? path +
+          (path.includes("?") ? "&" : "?") +
+          "product=" +
+          encodeURIComponent(options!.product!)
+        : path;
+    const payload =
+      scoped && method === "POST" && typeof body === "object" && body !== null
+        ? { ...body, product: options?.product }
+        : body;
     const normalizedPath =
       options?.widgetProxied && path.startsWith("/widget/")
-        ? path.slice("/widget".length)
-        : path;
+        ? target.slice("/widget".length)
+        : target;
     let res: Response;
     try {
       res = await fetchImpl(`${base}${normalizedPath}`, {
@@ -94,7 +110,7 @@ export function createApi(
           ...(auth && { authorization: `Bearer ${auth}` }),
           ...extraHeaders,
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: payload === undefined ? undefined : JSON.stringify(payload),
       });
     } catch (error) {
       if (signal?.aborted) throw error;

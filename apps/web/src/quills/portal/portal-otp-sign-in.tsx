@@ -1,3 +1,4 @@
+import { portalReturnPath } from "../core/portal-return-path";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -80,7 +81,7 @@ export function PortalOtpSignIn() {
                   "/auth/sign-in?" +
                     new URLSearchParams({
                       challenge: "totp",
-                      redirect: window.location.pathname,
+                      redirect: portalReturnPath(window.location.href),
                     }),
                 );
                 return;

@@ -1,4 +1,7 @@
 {
+	"product": "Product",
+	"allProducts": "All products",
+	"noProduct": "No product",
 	"transcript": {
 		"pdf": "Export as PDF",
 		"markdown": "Export as Markdown",

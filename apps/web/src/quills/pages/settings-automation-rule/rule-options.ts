@@ -97,6 +97,8 @@ export function fieldOptions(
   switch (field) {
     case FIELD_TAGS:
       return { ops: multiple, choices: options.tags };
+    case "conversation.product":
+      return { ops: exact, type: "text" };
     case FIELD_TEAM:
       return { ops: exact, choices: options.teams };
     case FIELD_PRIORITY:

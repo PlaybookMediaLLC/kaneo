@@ -17,6 +17,7 @@ const FORWARDED_EVENTS: readonly EventName[] = [
 const OBSERVED_ATTRIBUTES = [
   "instance-url",
   "workspace",
+  "product",
   "base-url",
   "mode",
   "initial-view",
@@ -71,6 +72,7 @@ function parseLauncherAttr(
 const STRING_ATTRS: ReadonlyArray<readonly [string, string]> = [
   ["instance-url", "instanceUrl"],
   ["workspace", "workspace"],
+  ["product", "product"],
   ["base-url", "baseUrl"],
   ["initial-view", "initialView"],
   ["theme", "theme"],

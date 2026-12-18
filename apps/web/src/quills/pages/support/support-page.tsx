@@ -1,7 +1,9 @@
+import { ProductHeader } from "./product-header";
+import { useGetPortalProduct } from "../../hooks/portal/use-get-portal-product";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PortalProblem } from "../../core/types";
-import { portalHref } from "../../core/portal-href";
+import { portalProduct, portalHref } from "../../core/portal-href";
 import { useListMyConversations } from "../../hooks/support/use-list-my-conversations";
 import { useStartMyConversation } from "../../hooks/support/use-start-my-conversation";
 import { usePortalRuntime } from "../../portal/runtime";
@@ -22,16 +24,59 @@ export interface SupportPageProps {
   search: Record<string, unknown>;
 }
 export function SupportPage(props: SupportPageProps) {
+  const portal = usePortalRuntime();
+  const product = portalProduct(props.search);
+  const profile = useGetPortalProduct(
+    {
+      param: {
+        workspace: portal.access?.granted ? props.workspaceId : "",
+        product: product ?? "",
+      },
+    },
+    portal.viewer,
+  );
+  return (
+    <PageFrame
+      titleKey="support.title"
+      token="none"
+      tokenScope={undefined}
+      persistToken
+    >
+      <StateView
+        loading={portal.accessLoading || profile.isLoading}
+        problem={portal.accessProblem ?? profile.error}
+        onRetry={
+          profile.error ? () => void profile.refetch() : portal.retryAccess
+        }
+      >
+        {profile.data && (
+          <ProductHeader
+            workspaceId={props.workspaceId}
+            product={profile.data}
+          />
+        )}
+        <PortalGate
+          workspaceId={props.workspaceId}
+          currentPath={portalHref(props.workspaceId, "support", { product })}
+          audience={meta.audience}
+          portalEnabled
+          accessGranted={portal.access?.granted ?? false}
+          signedIn={portal.viewer.kind === "user"}
+        >
+          <ProductSupport key={product ?? ""} {...props} product={product} />
+        </PortalGate>
+      </StateView>
+    </PageFrame>
+  );
+}
+
+function ProductSupport(props: SupportPageProps & { product?: string }) {
   const { t } = useTranslation("quills");
   const portal = usePortalRuntime();
-  const workspace =
-    !portal.accessLoading &&
-    portal.access?.granted &&
-    portal.viewer.kind === "user"
-      ? props.workspaceId
-      : "";
+  const { product } = props;
+  const workspace = props.workspaceId;
   const conversations = useListMyConversations(
-    { param: { workspace }, query: { limit: "20" } },
+    { param: { workspace }, query: { limit: "20", product } },
     portal.viewer,
   );
   const start = useStartMyConversation(portal.viewer);
@@ -45,7 +90,7 @@ export function SupportPage(props: SupportPageProps) {
     try {
       const created = await start.mutateAsync({
         param: { workspace: props.workspaceId },
-        json: values,
+        json: { ...values, product },
       });
       idempotencyKey.current = crypto.randomUUID();
       setCreatedId(created.conversation.id);
@@ -55,79 +100,61 @@ export function SupportPage(props: SupportPageProps) {
   };
 
   return (
-    <PageFrame
-      titleKey="support.title"
-      token="none"
-      tokenScope={undefined}
-      persistToken
+    <StateView
+      loading={conversations.isLoading}
+      problem={conversations.error}
+      onRetry={() => void conversations.refetch()}
     >
-      <StateView
-        loading={portal.accessLoading}
-        problem={portal.accessProblem}
-        onRetry={portal.retryAccess}
+      <a
+        href={portalHref(props.workspaceId, "support/tickets", {
+          product,
+        })}
       >
-        <PortalGate
-          workspaceId={props.workspaceId}
-          currentPath={portalHref(props.workspaceId, "support")}
-          audience={meta.audience}
-          portalEnabled
-          accessGranted={portal.access?.granted ?? false}
-          signedIn={portal.viewer.kind === "user"}
-        >
-          <StateView
-            loading={conversations.isLoading}
-            problem={conversations.error}
-            onRetry={() => void conversations.refetch()}
+        {t("support.tickets")}
+      </a>
+      {createdId ? (
+        <ResultCard titleKey="support.created">
+          <a
+            href={portalHref(props.workspaceId, `conversations/${createdId}`, {
+              product,
+            })}
           >
-            <a href={portalHref(props.workspaceId, "support/tickets")}>
-              {t("support.tickets")}
-            </a>
-            {createdId ? (
-              <ResultCard titleKey="support.created">
-                <a
-                  href={portalHref(
-                    props.workspaceId,
-                    `conversations/${createdId}`,
-                  )}
-                >
-                  {t("support.openConversation", {
-                    subject: t("support.subjectMissing"),
-                  })}
-                </a>
-              </ResultCard>
-            ) : (
-              <>
-                <h2>{t("support.newConversation")}</h2>
-                <NewConversationForm
-                  idempotencyKey={idempotencyKey.current}
-                  onSubmit={submit}
-                />
-              </>
-            )}
-            {items.length ? (
-              <ConversationList
-                workspaceId={props.workspaceId}
-                conversations={items}
-              />
-            ) : (
-              <EmptyState
-                art={<ConversationsArt />}
-                title={t("empty.portalConversations.title")}
-                description={t("empty.portalConversations.body")}
-              />
-            )}
-            {conversations.hasNextPage ? (
-              <Button
-                type="button"
-                loading={conversations.isFetchingNextPage}
-                onClick={() => void conversations.fetchNextPage()}
-              >
-                {t("support.loadMore")}
-              </Button>
-            ) : null}
-          </StateView>
-        </PortalGate>
-      </StateView>
-    </PageFrame>
+            {t("support.openConversation", {
+              subject: t("support.subjectMissing"),
+            })}
+          </a>
+        </ResultCard>
+      ) : (
+        <>
+          <h2>{t("support.newConversation")}</h2>
+          <NewConversationForm
+            idempotencyKey={idempotencyKey.current}
+            onSubmit={submit}
+          />
+        </>
+      )}
+      {items.length ? (
+        <ConversationList
+          workspaceId={props.workspaceId}
+          product={product}
+          conversations={items}
+        />
+      ) : (
+        <EmptyState
+          art={<ConversationsArt />}
+          title={t("empty.portalConversations.title")}
+          description={t("empty.portalConversations.body")}
+        />
+      )}
+      {conversations.hasNextPage ? (
+        <Button
+          type="button"
+          loading={conversations.isFetchingNextPage}
+          onClick={() => void conversations.fetchNextPage()}
+        >
+          {t("support.loadMore")}
+        </Button>
+      ) : null}
+    </StateView>
   );
 }

@@ -95,7 +95,13 @@ export async function searchArticlesWithMeta(
   viewer: Viewer,
   text: string,
   limit: number,
-  record = true,
+  {
+    record = true,
+    categoryId,
+  }: {
+    record?: boolean;
+    categoryId?: typeof helpCenterArticles.$inferSelect.categoryId | null;
+  } = {},
 ) {
   const localized = viewer.locale !== DEFAULT_LOCALE;
   const source = localized ? helpCenterArticleTranslations : helpCenterArticles;
@@ -150,7 +156,10 @@ export async function searchArticlesWithMeta(
       )`;
 
   const rows = await visibleArticles(db, viewer, {
-    where: or(...matchClauses),
+    where: and(
+      categoryId ? eq(helpCenterArticles.categoryId, categoryId) : undefined,
+      or(...matchClauses),
+    ),
     orderBy: [sql`${rankExpr} desc`, asc(helpCenterArticles.id)],
     limit,
     content: true,
@@ -198,7 +207,7 @@ export async function searchArticles(
   limit: number,
   record = true,
 ) {
-  return (await searchArticlesWithMeta(db, viewer, text, limit, record))
+  return (await searchArticlesWithMeta(db, viewer, text, limit, { record }))
     .articles;
 }
 
@@ -282,7 +291,7 @@ const search = defineQuillsRoute({
       viewer,
       body.query,
       body.limit,
-      body.record,
+      { record: body.record },
     );
     return {
       locale: viewer.locale,

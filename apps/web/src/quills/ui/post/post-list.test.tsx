@@ -28,6 +28,7 @@ describe("PostList", () => {
     const view = renderComponent(
       <PostList
         posts={[post]}
+        product="shots"
         workspaceId="workspace_test_1"
         canVote
         canLoadMore
@@ -39,6 +40,10 @@ describe("PostList", () => {
     expect(
       view.getByRole("link", { name: "Export history" }),
     ).toBeInTheDocument();
+    expect(view.getByRole("link", { name: "Export history" })).toHaveAttribute(
+      "href",
+      "/portal/workspace_test_1/posts/post_test_1?product=shots",
+    );
     press(/^vote$/i);
     press(/load more posts/i);
     expect(onVote).toHaveBeenCalledWith(post, true);

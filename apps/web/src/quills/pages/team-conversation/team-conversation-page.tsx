@@ -78,6 +78,7 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
             workspaceId={workspaceId}
             context={context}
             views={views.data?.items ?? []}
+            products={views.data?.products}
             people={people}
             myPrincipalId={myPrincipalId}
             headingLevel={2}

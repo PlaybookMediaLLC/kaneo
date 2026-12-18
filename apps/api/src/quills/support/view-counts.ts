@@ -20,16 +20,17 @@ type PinnedView = {
 function inboxFilters(view: PinnedView) {
   const query: Record<string, unknown> = {};
   for (const { field, value } of view.filters.rules) {
+    if (["product", "team", "tag"].includes(field)) {
+      query[field + "Id"] = value;
+      continue;
+    }
     switch (field) {
       case "status":
       case "priority":
       case "source":
         query[field] = value;
         break;
-      case "team":
-      case "tag":
-        query[`${field}Id`] = value;
-        break;
+
       case "assignee":
         query.assignee = value === "me" ? "mine" : value;
         break;

@@ -3,6 +3,10 @@
 // A teammate on these routes is a customer. Board project links, the "team" tier, private and
 // pending content of others, deleted rows and test-customer content never reach a customer.
 import {
+  productBoards,
+  supportProducts,
+} from "../../../database/quills/schema/support-products";
+import {
   and,
   asc,
   eq,
@@ -237,6 +241,7 @@ export async function visibleBoards(db: Database, viewer: Viewer) {
     .where(
       and(
         isNull(boards.deletedAt),
+        sql`not exists (select 1 from ${productBoards} join ${supportProducts} on ${productBoards.productId}=${supportProducts.id} where ${productBoards.boardId}=${boards.id} and (not ${supportProducts.active} or (${productBoards.membersOnly} and not ${viewer.signedIn})))`,
         sql`not exists (select 1 from ${boardProjects} where ${eq(boardProjects.boardId, boards.id)})`,
       ),
     )

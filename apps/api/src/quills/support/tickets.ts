@@ -1,3 +1,8 @@
+import {
+  productFilter,
+  productOptions,
+  productOptionsSchema,
+} from "../products/model";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -105,6 +110,7 @@ const listTickets = defineQuillsRoute({
           "Only tickets assigned to this teammate: `me` for the caller, `unassigned` for tickets with no teammate assignee, or a principal ID (TypeID or UUID).",
         example: "me",
       }),
+    productId: productFilter,
     teamId: flexibleToTypeIdSchema("team").optional().openapi({
       description:
         "Only tickets assigned to this team. Accepts the TypeID or its UUID.",
@@ -147,6 +153,7 @@ const listTickets = defineQuillsRoute({
     }),
   }),
   response: z.object({
+    products: productOptionsSchema,
     items: z.array(ticketSchema).openapi({
       description: "Tickets on this page, in the requested sort order.",
     }),
@@ -172,7 +179,11 @@ const listTickets = defineQuillsRoute({
       actor,
       actions,
     );
-    return listTicketPage(db, actor, { ...query, allowedTeamIds });
+    const page = await listTicketPage(db, actor, { ...query, allowedTeamIds });
+    return {
+      ...page,
+      products: query.cursor ? undefined : await productOptions(db),
+    };
   },
 });
 

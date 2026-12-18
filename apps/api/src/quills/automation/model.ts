@@ -1,4 +1,5 @@
 // Route-module helper: framework/boundaries.test.ts checks its imports like a module that uses ../framework/define-route.
+import { supportProducts } from "../../database/quills/schema/support-products";
 import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { TypeId } from "@kaneo/ids";
 import { flexibleToTypeIdSchema } from "@kaneo/ids/zod";
@@ -27,6 +28,7 @@ import { resolveLiveTag, resolveTeam } from "../support/conversation-ops";
 
 /** Outbox events that start a live workflow. Each names one conversation: its entity or `payload.conversationId`. */
 export const TRIGGERS = [
+  "conversation.created",
   "conversation.status_changed",
   "conversation.assigned",
   "conversation.priority_changed",
@@ -45,6 +47,7 @@ export const FIELDS = [
   "conversation.priority",
   "conversation.tags",
   "conversation.team",
+  "conversation.product",
   "message.body",
   "message.sender",
   "link.relation",
@@ -86,7 +89,7 @@ const scalar = z.union([
   z.null(),
 ]);
 const fieldDescription =
-  "The value the condition reads: `conversation.status`, `conversation.channel`, `conversation.priority`, `conversation.tags` (the conversation's tag IDs), `conversation.team` (the assigned team ID), `message.body` and `message.sender` (the message that triggered the run; null when the event names no message), or `conversation.attr.<key>` for a custom conversation attribute.";
+  "The value the condition reads: `conversation.status`, `conversation.channel`, `conversation.priority`, `conversation.tags` (the conversation's tag IDs), `conversation.team` (the assigned team ID), `conversation.product` (the stable product slug), `message.body` and `message.sender` (the message that triggered the run; null when the event names no message), or `conversation.attr.<key>` for a custom conversation attribute.";
 const opDescription =
   "The comparison. `eq` and `neq`: equal or not equal (a number and a numeric string compare as numbers). `contains` and `not_contains`: case-insensitive substring of `value`. `contains_any` and `contains_all`: the text contains any or all of the `values` keywords, case-insensitive. `gt`, `gte`, `lt` and `lte`: numeric comparison. `includes_any` and `excludes_all`: a list field such as `conversation.tags` holds any of, or none of, the `values`. `is_set` and `is_empty`: the field has a value, or is null, empty or missing. A field without a value matches only `is_empty`.";
 const valueDescription =
@@ -666,6 +669,13 @@ export async function loadContext(
   conversation: Conversation,
   messageId?: TypeId<"conversation_msg">,
 ): Promise<ConditionContext> {
+  const [product] = conversation.productId
+    ? await db
+        .select({ slug: supportProducts.slug })
+        .from(supportProducts)
+        .where(eq(supportProducts.id, conversation.productId))
+        .limit(1)
+    : [];
   const tags = await db
     .select({ id: conversationTagAssignments.conversationTagId })
     .from(conversationTagAssignments)
@@ -692,6 +702,7 @@ export async function loadContext(
       priority: conversation.priority,
       tagIds: tags.map((tag) => tag.id),
       teamId: conversation.assignedTeamId,
+      product: product?.slug ?? null,
       attributes: conversation.customAttributes ?? {},
     },
     message: message ?? null,

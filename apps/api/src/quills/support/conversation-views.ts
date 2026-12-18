@@ -1,3 +1,5 @@
+import { productOptions, productOptionsSchema } from "../products/model";
+import { supportProducts } from "../../database/quills/schema/support-products";
 import {
   and,
   asc,
@@ -45,6 +47,16 @@ const fieldOf = (description: string) => ({
 });
 const rule = z
   .discriminatedUnion("field", [
+    z.object({
+      field: z
+        .literal("product")
+        .openapi(fieldOf("Originating support product.")),
+      value: id.openapi({
+        description:
+          "Support product ID, or unassigned for conversations without one.",
+        example: "unassigned",
+      }),
+    }),
     z.object({
       field: z
         .literal("status")
@@ -257,7 +269,7 @@ const ruleOut = z
   .object({
     field: z.string().openapi({
       description:
-        "Rule type: `status`, `priority`, `assignee`, `team`, `tag`, `source`, `waiting`, `unread`, `archived`, `kind`, `ticket_type`, `ticket_status_category`, `ticket_stage` or `attribute`.",
+        "Rule type: `status`, `priority`, `assignee`, `team`, `product`, `tag`, `source`, `waiting`, `unread`, `archived`, `kind`, `ticket_type`, `ticket_status_category`, `ticket_stage` or `attribute`.",
       example: "status",
     }),
     key: z.string().optional().openapi({
@@ -379,27 +391,33 @@ async function findView(
 }
 
 type Rule = z.output<typeof rule>;
-const rulePrefix = (r: Rule) =>
-  r.field === "tag"
-    ? "conversation_tag"
-    : r.field === "team"
-      ? "team"
-      : r.field === "assignee" && r.value !== "me" && r.value !== "unassigned"
-        ? "principal"
-        : undefined;
-
-/**
- * Tag, team and teammate rule values must name records of this workspace (404 otherwise).
- * Returns the rules with each ID in its canonical TypeID form, the form the lists return.
- */
-async function checkRules(db: Database, input: z.output<typeof filters>) {
-  const rules = input.rules.map((r): Rule => {
+function canonicalRules(input: z.output<typeof filters>) {
+  return input.rules.map((r): Rule => {
     const prefix = rulePrefix(r);
     if (!prefix) return r;
     const id = flexibleToTypeIdSchema(prefix).safeParse(r.value);
     if (!id.success) throw notFound("Rule value");
     return { ...r, value: id.data } as Rule;
   });
+}
+
+const rulePrefix = (r: Rule) =>
+  r.field === "product" && r.value !== "unassigned"
+    ? "support_product"
+    : r.field === "tag"
+      ? "conversation_tag"
+      : r.field === "team"
+        ? "team"
+        : r.field === "assignee" && r.value !== "me" && r.value !== "unassigned"
+          ? "principal"
+          : undefined;
+
+/**
+ * Tag, team and teammate rule values must name records of this workspace (404 otherwise).
+ * Returns the rules with each ID in its canonical TypeID form, the form the lists return.
+ */
+async function checkRules(db: Database, input: z.output<typeof filters>) {
+  const rules = canonicalRules(input);
   const ids = (prefix: string) => [
     ...new Set(
       rules.flatMap((r) =>
@@ -408,6 +426,16 @@ async function checkRules(db: Database, input: z.output<typeof filters>) {
     ),
   ];
   const tagIds = ids("conversation_tag");
+  const productIds = ids("support_product");
+  if (productIds.length)
+    requireAll(
+      productIds,
+      await db
+        .select({ id: supportProducts.id })
+        .from(supportProducts)
+        .where(inArray(supportProducts.id, productIds)),
+      "Rule value",
+    );
   const teamIds = ids("team");
   const people = ids("principal");
   if (tagIds.length)
@@ -465,6 +493,7 @@ const listViews = defineQuillsRoute({
   action: "read",
   callerActions: true,
   response: z.object({
+    products: productOptionsSchema,
     items: z
       .array(
         view.extend({
@@ -494,6 +523,7 @@ const listViews = defineQuillsRoute({
       items,
     );
     return {
+      products: await productOptions(db),
       items: items.map((item) => ({
         ...item,
         conversationCount: counts.get(item.id),

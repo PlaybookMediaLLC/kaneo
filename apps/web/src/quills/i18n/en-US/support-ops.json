@@ -256,6 +256,7 @@
 		},
 		"triggers": {
 			"conversation.status_changed": "Conversation status changed",
+			"conversation.created": "Conversation opened",
 			"conversation.assigned": "Conversation assigned",
 			"conversation.priority_changed": "Conversation priority changed",
 			"conversation.attribute_changed": "Conversation attribute changed",
@@ -315,6 +316,7 @@
 				"conversation.channel": "Conversation channel",
 				"conversation.priority": "Conversation priority",
 				"conversation.tags": "Conversation tags",
+				"conversation.product": "Product slug",
 				"conversation.team": "Conversation team",
 				"message.body": "Message body",
 				"message.sender": "Message sender",

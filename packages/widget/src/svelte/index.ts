@@ -19,6 +19,7 @@ function hasStructuralChange(
   return (
     next.instanceUrl !== current.instanceUrl ||
     next.workspace !== current.workspace ||
+    next.product !== current.product ||
     next.baseUrl !== current.baseUrl ||
     next.inline !== current.inline ||
     next.mode !== current.mode

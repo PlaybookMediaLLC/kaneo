@@ -5,6 +5,7 @@ import { TeamConversationsPage } from "@/quills/pages/team-conversations/team-co
 const searchSchema = z.object({
   ...composeSearchFields,
   status: z.string().max(20).optional(),
+  productId: z.string().max(80).optional(),
   savedView: z.string().max(200).optional(),
   channel: z.string().max(32).optional(),
   // The router reads "?q=42" as a number and "?new=true" as true.

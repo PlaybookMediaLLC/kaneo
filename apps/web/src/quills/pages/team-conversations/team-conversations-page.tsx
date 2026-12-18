@@ -111,6 +111,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
             workspaceId={workspaceId}
             context={context}
             views={views.data?.items ?? []}
+            products={views.data?.products}
             people={identity.people}
             myPrincipalId={identity.resolve(workspaceContext)}
             headingLevel={1}
@@ -165,6 +166,7 @@ export function TeamConversationsPage(props: TeamConversationsPageProps) {
       >
         {composing ? (
           <NewMessage
+            productId={listQuery(context, saved).productId}
             key={`${workspaceId}:${team.viewer.id}`}
             initial={draft}
             workspaceId={workspaceId}

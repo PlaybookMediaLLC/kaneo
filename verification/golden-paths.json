@@ -831,7 +831,10 @@
 				"PUT /api/quills/:workspaceId/boards/:boardId/projects/:projectId",
 				"PUT /api/quills/:workspaceId/posts/:postId/tasks/:taskId",
 				"GET /api/quills/:workspaceId/work-item-links",
-				"POST /api/quills/:workspaceId/work-item-links"
+				"POST /api/quills/:workspaceId/work-item-links",
+				"GET /api/quills/:workspaceId/settings/products",
+				"POST /api/quills/:workspaceId/settings/products",
+				"PATCH /api/quills/:workspaceId/settings/products/:productId"
 			],
 			"canonicalImplementation": "apps/api/src/quills/feedback/visibility.ts",
 			"protectedFiles": [
@@ -852,7 +855,12 @@
 				"apps/api/src/quills/support/assistant-buckets.ts",
 				"apps/api/src/quills/support/customer/assistant-feedback.ts",
 				"apps/api/src/quills/support/conversations.ts",
-				"apps/api/src/quills/support/conversation-transcript-pdf.ts"
+				"apps/api/src/quills/support/conversation-transcript-pdf.ts",
+				"apps/api/src/database/quills/schema/support-products.ts",
+				"apps/api/src/quills/products/model.ts",
+				"apps/api/src/quills/products/settings.ts",
+				"apps/api/src/quills/products/provision.ts",
+				"apps/web/src/quills/pages/settings-branding/parts/support-products.tsx"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/quills/framework/define-route.ts",
@@ -865,7 +873,9 @@
 				"quills.tickets",
 				"quills.board_projects",
 				"quills.post_tasks",
-				"quills.work_item_links"
+				"quills.work_item_links",
+				"quills.support_products",
+				"quills.support_product_boards"
 			],
 			"invariants": [
 				"INV-20",
@@ -888,7 +898,8 @@
 				"integration": [
 					"apps/api/src/quills/links/work-item-links.test.ts",
 					"apps/api/src/quills/widget/widget-agent.test.ts",
-					"apps/api/src/quills/support/conversations.test.ts"
+					"apps/api/src/quills/support/conversations.test.ts",
+					"apps/api/src/quills/products/products.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/founder-loop.test.mjs"]
@@ -988,7 +999,9 @@
 				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/messages",
 				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/handoff",
 				"POST /api/quills-public/:workspace/widget/conversations/:conversationId/resolution-feedback",
-				"POST /api/quills-public/:workspace/widget/write"
+				"POST /api/quills-public/:workspace/widget/write",
+				"GET /api/quills-public/:workspace/portal/products/:product",
+				"GET /api/quills-public/:workspace/widget/products/:product"
 			],
 			"canonicalImplementation": "apps/api/src/quills/public.ts",
 			"protectedFiles": [
@@ -1009,7 +1022,12 @@
 				"apps/api/src/quills/support/customer/handoff.ts",
 				"apps/api/src/quills/support/customer/magic-link.ts",
 				"apps/api/src/quills/widget/support/write.ts",
-				"apps/api/src/quills/widget/support/write-auth.ts"
+				"apps/api/src/quills/widget/support/write-auth.ts",
+				"apps/api/src/database/quills/schema/support-products.ts",
+				"apps/api/src/quills/products/model.ts",
+				"apps/api/src/quills/products/portal.ts",
+				"packages/widget/src/adapter/use-product.ts",
+				"apps/web/src/quills/pages/support/product-header.tsx"
 			],
 			"transitiveDependencies": [
 				"apps/api/src/utils/instance-admin-role.ts",
@@ -1029,7 +1047,9 @@
 				"quills.conversation_messages",
 				"quills.assistant_involvements",
 				"quills.ai_usage_log",
-				"quills.job_queue"
+				"quills.job_queue",
+				"quills.support_products",
+				"quills.support_product_boards"
 			],
 			"invariants": [
 				"INV-01",
@@ -1047,13 +1067,15 @@
 					"packages/widget/__tests__/adapter-host.test.tsx",
 					"tests/verification/adversarial-security.test.ts",
 					"tests/verification/incident-regressions.test.ts",
-					"packages/widget/__tests__/answer-feedback.test.tsx"
+					"packages/widget/__tests__/answer-feedback.test.tsx",
+					"packages/widget/__tests__/product.test.ts"
 				],
 				"property": ["tests/verification/property-and-boundary.test.ts"],
 				"integration": [
 					"apps/api/src/quills/portal/customer.test.ts",
 					"apps/api/src/quills/widget/widget.test.ts",
-					"apps/api/src/quills/widget/widget-agent.test.ts"
+					"apps/api/src/quills/widget/widget-agent.test.ts",
+					"apps/api/src/quills/products/products.test.ts"
 				],
 				"contract": ["apps/api/src/quills/framework/contract.test.ts"],
 				"e2e": ["tests/e2e/m6-whitelabel-and-roles.test.mjs"]

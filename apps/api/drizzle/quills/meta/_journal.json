@@ -575,6 +575,13 @@
 			"when": 1797539757019,
 			"tag": "0081_widget_pending_reference",
 			"breakpoints": true
+		},
+		{
+			"idx": 82,
+			"version": "7",
+			"when": 1797544524368,
+			"tag": "0082_support_products",
+			"breakpoints": true
 		}
 	]
 }

@@ -58,6 +58,8 @@ export interface RuntimeInitOptions {
   workspace?: string;
   placement?: "left" | "right";
   defaultBoard?: string;
+  /** Stable support product slug within this workspace. */
+  product?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
   container?: string | Element;
@@ -158,6 +160,10 @@ const CHECKS: ReadonlyArray<
     "instanceUrl",
     (v) => isStr(v) && isSafeHttpUrl(v),
     "instanceUrl must be an http(s) URL",
+  ],
+  [
+    "product",
+    (v) => isStr(v) && v.length <= 48 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v),
   ],
   ["workspace", (v) => isStr(v) && isWorkspaceRef(v)],
   [

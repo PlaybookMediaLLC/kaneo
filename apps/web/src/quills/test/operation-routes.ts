@@ -631,6 +631,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills/{workspaceId}/status/templates",
   },
   {
+    operationId: "createQuillsSupportProduct",
+    method: "POST",
+    path: "/api/quills/{workspaceId}/settings/products",
+  },
+  {
     operationId: "createQuillsSurvey",
     method: "POST",
     path: "/api/quills/{workspaceId}/surveys",
@@ -1761,6 +1766,11 @@ export const quillsOperationRoutes = [
     path: "/api/quills-public/{workspace}/portal/privacy/exports/{requestId}",
   },
   {
+    operationId: "getQuillsPortalProduct",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/portal/products/{product}",
+  },
+  {
     operationId: "getQuillsPortalSettings",
     method: "GET",
     path: "/api/quills/{workspaceId}/settings/portal",
@@ -2214,6 +2224,11 @@ export const quillsOperationRoutes = [
     operationId: "getQuillsWidgetPresence",
     method: "GET",
     path: "/api/quills-public/{workspace}/widget/presence",
+  },
+  {
+    operationId: "getQuillsWidgetProduct",
+    method: "GET",
+    path: "/api/quills-public/{workspace}/widget/products/{product}",
   },
   {
     operationId: "getQuillsWidgetSecret",
@@ -3004,6 +3019,11 @@ export const quillsOperationRoutes = [
     operationId: "listQuillsStatusTemplates",
     method: "GET",
     path: "/api/quills/{workspaceId}/status/templates",
+  },
+  {
+    operationId: "listQuillsSupportProducts",
+    method: "GET",
+    path: "/api/quills/{workspaceId}/settings/products",
   },
   {
     operationId: "listQuillsSurveys",
@@ -5139,6 +5159,11 @@ export const quillsOperationRoutes = [
     operationId: "updateQuillsStatusTemplate",
     method: "PATCH",
     path: "/api/quills/{workspaceId}/status/templates/{templateId}",
+  },
+  {
+    operationId: "updateQuillsSupportProduct",
+    method: "PATCH",
+    path: "/api/quills/{workspaceId}/settings/products/{productId}",
   },
   {
     operationId: "updateQuillsSurvey",

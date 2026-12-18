@@ -29,6 +29,7 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
     initializeDelay,
     instanceUrl,
     workspace,
+    product,
     baseUrl,
     mode,
     initialView,
@@ -117,6 +118,7 @@ export function useQuillsInit(options: UseQuillsInitOptions): void {
   }, [
     instanceUrl,
     workspace,
+    product,
     baseUrl,
     mode,
     initialView,

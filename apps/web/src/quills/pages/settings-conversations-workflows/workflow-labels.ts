@@ -12,6 +12,7 @@ const TRIGGER_TAGS_CHANGED = `${CONV}.tags_changed` as const;
 
 export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
   TRIGGER_STATUS_CHANGED,
+  "conversation.created",
   TRIGGER_ASSIGNED,
   TRIGGER_PRIORITY_CHANGED,
   TRIGGER_ATTRIBUTE_CHANGED,
@@ -26,6 +27,7 @@ export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
 export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
   [TRIGGER_STATUS_CHANGED]:
     "support-ops.workflows.triggers.conversation.status_changed",
+  "conversation.created": "support-ops.workflows.triggers.conversation.created",
   [TRIGGER_ASSIGNED]: "support-ops.workflows.triggers.conversation.assigned",
   [TRIGGER_PRIORITY_CHANGED]:
     "support-ops.workflows.triggers.conversation.priority_changed",
@@ -51,6 +53,7 @@ export const STANDARD_CONDITION_FIELDS = [
   FIELD_CHANNEL,
   FIELD_PRIORITY,
   FIELD_TAGS,
+  "conversation.product",
   FIELD_TEAM,
   "message.body",
   "message.sender",
@@ -73,6 +76,8 @@ export const STANDARD_CONDITION_FIELD_KEYS: Record<
   [FIELD_PRIORITY]:
     "support-ops.workflows.conditions.fields.conversation.priority",
   [FIELD_TAGS]: "support-ops.workflows.conditions.fields.conversation.tags",
+  "conversation.product":
+    "support-ops.workflows.conditions.fields.conversation.product",
   [FIELD_TEAM]: "support-ops.workflows.conditions.fields.conversation.team",
   "message.body": "support-ops.workflows.conditions.fields.message.body",
   "message.sender": "support-ops.workflows.conditions.fields.message.sender",

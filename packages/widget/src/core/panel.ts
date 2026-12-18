@@ -7,6 +7,8 @@ export interface PanelOptions {
   widgetUrl: string;
   placement: "left" | "right";
   defaultBoard?: string;
+  /** Stable support product slug within this workspace. */
+  product?: string;
   allowedBoards?: string[];
   changelogCategories?: string[];
   mode?: WidgetMode;
@@ -43,6 +45,7 @@ export function createPanel(opts: PanelOptions): PanelHandle {
 
   const params = new URLSearchParams();
   for (const [k, v] of [
+    ["product", opts.product],
     ["board", opts.defaultBoard],
     ["mode", opts.mode === "support" ? "support" : ""],
     ["view", opts.initialView],

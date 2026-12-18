@@ -1,3 +1,4 @@
+import { ProductFilter } from "../../team-conversations/product-filter";
 import { BulkList } from "../../inbox-bulk/bulk-list";
 import { SelectRow } from "../../inbox-bulk/select-row";
 import { Inbox, Layers, SquarePen } from "lucide-react";
@@ -52,7 +53,7 @@ export function TicketListPane(props: TicketListPaneProps) {
   const patch = useSearchPatch();
   const { scope, list } = props;
   const title = t(scope.mine ? "team-tickets.mine" : "team-tickets.title");
-  const newLabel = t("team-tickets.new.title");
+
   const filter = (value: string, label: string, icon: ReactNode) => (
     <MenuRadioItem key={value} value={value}>
       {icon}
@@ -64,23 +65,14 @@ export function TicketListPane(props: TicketListPaneProps) {
       title={title}
       headingLevel={props.headingLevel}
       actions={
-        props.onNew ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={newLabel}
-                  onClick={props.onNew}
-                />
-              }
-            >
-              <SquarePen aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{newLabel}</TooltipContent>
-          </Tooltip>
-        ) : null
+        <>
+          <ProductFilter
+            products={list.data?.pages[0]?.products}
+            value={scope.productId}
+            onChange={(productId) => patch({ productId })}
+          />
+          <NewTicketButton onNew={props.onNew} />
+        </>
       }
       filters={
         <MenuRadioGroup
@@ -158,5 +150,32 @@ export function TicketListPane(props: TicketListPaneProps) {
         </div>
       ) : null}
     </ListPane>
+  );
+}
+
+function NewTicketButton(props: Pick<TicketListPaneProps, "onNew">) {
+  const { t } = useTranslation("quills");
+  const newLabel = t("team-tickets.new.title");
+  return (
+    <>
+      {" "}
+      {props.onNew ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={newLabel}
+                onClick={props.onNew}
+              />
+            }
+          >
+            <SquarePen aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>{newLabel}</TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
   );
 }

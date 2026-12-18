@@ -69,6 +69,7 @@ interface Options {
   board?: string;
   /** Optional list of board IDs or slugs to scope feedback, roadmap, similar, AI draft, and activity. */
   allowedBoards?: readonly string[];
+  hostBoards?: readonly string[];
   /** Optional list of changelog category names or IDs to scope updates and read/announced watermarks. */
   changelogCategories?: readonly string[];
   /** Reports resolved board scope to WidgetHost (`undefined` unscoped, `null` loading, `string[]` resolved). */
@@ -107,6 +108,7 @@ export function useWidgetData({
   locale,
   board,
   allowedBoards,
+  hostBoards,
   changelogCategories,
   onScopedBoardIds,
   composeBoard,
@@ -237,7 +239,10 @@ export function useWidgetData({
     }
     const boardsPromise = loadBoards(api, signal).then(
       (items) => {
-        const scoped = scopeBoards(items, allowedBoards);
+        const scoped = scopeBoards(
+          scopeBoards(items, allowedBoards),
+          hostBoards,
+        );
         if (!signal.aborted) {
           setBoards(scoped);
           const ids = allowedBoards?.length

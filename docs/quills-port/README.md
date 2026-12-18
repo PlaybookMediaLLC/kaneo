@@ -1,5 +1,7 @@
 # Quills port plan: Quackback capability in Kaneo's API
 
+[Manage several support products in one workspace](multi-product-support.md)
+
 Status: all phases P0 to P10 are implemented in `apps/api/src/quills/`, with the widget client in
 `packages/widget`. Each slice's route table (`ROUTES.md` next to its code) lists what it ported,
 what it deferred and why.
