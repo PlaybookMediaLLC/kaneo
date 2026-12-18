@@ -12,6 +12,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import packageJson from "../../package.json";
+import { forkStyles } from "./vite-plugins/fork-styles";
 import { pluginRuntime } from "./vite-plugins/plugin-runtime";
 
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
@@ -95,6 +96,7 @@ export default defineConfig({
       // Keep co-located route tests out of the generated route tree.
       routeFileIgnorePattern: "\\.test\\.tsx?$",
     }),
+    forkStyles(),
     tailwindcss(),
     react(),
     babel({ presets: [reactCompilerPreset()] }),

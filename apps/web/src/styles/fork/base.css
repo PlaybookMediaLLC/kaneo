@@ -1,0 +1,47 @@
+/* Tier 1/2 base surface craft: typography wrapping, tabular numerals, selection, and scrollbars. */
+
+@layer base {
+  /* Use neutral --ring without forcing foreground color so selection stays legible on
+     both default canvases and inverted (bg-primary / bg-destructive) surfaces. */
+  ::selection {
+    background: color-mix(in srgb, var(--ring) 26%, transparent);
+  }
+
+  h1,
+  h2,
+  h3,
+  [data-slot="dialog-title"],
+  [data-slot="alert-dialog-title"],
+  [data-slot="sheet-title"],
+  [data-slot="empty-title"] {
+    text-wrap: balance;
+  }
+
+  [data-slot="dialog-description"],
+  [data-slot="alert-dialog-description"],
+  [data-slot="sheet-description"],
+  [data-slot="empty-description"] {
+    text-wrap: pretty;
+  }
+
+  /* Aligned tabular numerals for dense tables, badges, meters, and keycaps. */
+  [data-slot="table-cell"],
+  [data-slot="sidebar-menu-badge"],
+  [data-slot="kbd"],
+  [data-slot="progress-value"],
+  [data-slot="meter-value"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Match native WebKit scrollbars to coss ScrollArea thumbs (upstream styles track only). */
+  *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--foreground) 28%, transparent);
+  }
+}
