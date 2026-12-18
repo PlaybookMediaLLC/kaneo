@@ -13,9 +13,29 @@ import type { Conversation, AnswerVote } from "./types.js";
 import type { Draft } from "./useDrafts.js";
 import { useLocale, useT } from "./i18n/useT.js";
 
+import { formatCustomerStatus } from "./customer-status.js";
+
 function safeCitationHref(url: string): string | undefined {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
   return safeMediaUrl(url);
+}
+
+function formatConversationStatusSubtitle(
+  conversation: Conversation,
+  locale: string,
+): string | null {
+  if (!conversation.customerStatus) return null;
+  const label = formatCustomerStatus(conversation.customerStatus);
+  if (!conversation.updatedAt) return label;
+  const date = new Date(conversation.updatedAt);
+  if (Number.isNaN(date.getTime())) return label;
+  const formatted = date.toLocaleString(locale, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${label} · ${formatted}`;
 }
 
 export function ConversationView({
@@ -84,6 +104,11 @@ export function ConversationView({
         aria-label={conversation.title}
       >
         <h1>{conversation.title}</h1>
+        {formatConversationStatusSubtitle(conversation, locale) ? (
+          <p className="qb-section-description">
+            {formatConversationStatusSubtitle(conversation, locale)}
+          </p>
+        ) : null}
         {(conversation.unreadCount ?? 0) > 0 && onRead && (
           <button
             type="button"

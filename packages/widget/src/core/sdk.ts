@@ -35,6 +35,7 @@ import {
   identitySchema,
   isRec,
   isSafeHttpUrl,
+  isStr,
   parseHttp,
   themeSchema,
   type RuntimeInitOptions,
@@ -104,7 +105,7 @@ export function createSDK(): SDK {
   let logoutTimer: number | null = null;
   let logoutResolve: (() => void) | null = null;
   function clearLogoutWait(skipResolve = false): void {
-    if (logoutTimer !== null) clearTimeout(logoutTimer);
+    clearTimeout(logoutTimer ?? undefined);
     logoutTimer = null;
     const fn = logoutResolve;
     logoutResolve = null;
@@ -173,6 +174,7 @@ export function createSDK(): SDK {
   let analyticsConfig: { instanceUrl: string; deviceTracking: boolean } | null =
     null;
   let pendingDevice: string | null = null;
+  let pendingResumeToken: string | null = null;
   const emitter = createEmitter();
   let unreadCount = 0;
   /** The host's theme choice (init `theme` or setTheme); null follows the workspace setting. */
@@ -207,7 +209,7 @@ export function createSDK(): SDK {
   const fail = (code: string, message: string) =>
     emitter.emit("error", { code, message });
   function clearLoadFallback(): void {
-    if (loadTimer !== null) clearTimeout(loadTimer);
+    clearTimeout(loadTimer ?? undefined);
     loadTimer = null;
     fallbackLink?.remove();
     fallbackLink = null;
@@ -215,17 +217,14 @@ export function createSDK(): SDK {
   function triggerLoadError(code: string, message: string): void {
     fail(code, message);
     loadErrorCb?.({ code, message });
-    if (
-      config?.fallbackEmail &&
-      !fallbackLink &&
-      typeof document !== "undefined"
-    ) {
+    if (config?.fallbackEmail && !fallbackLink && hasDom()) {
       const a = document.createElement("a");
       a.href = `mailto:${config.fallbackEmail}`;
-      a.textContent = "Email us instead";
-      a.setAttribute("data-quills-fallback", "true");
-      a.style.cssText = `position:fixed;bottom:20px;${placement}:20px;z-index:2147483000;padding:10px 16px;border-radius:99px;background:#111827;color:#fff;font:600 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 12px #0002`;
-      document.body.appendChild(a);
+      a.textContent = "Email us";
+      a.dataset.quillsFallback = "true";
+      a.className = "quackback-a";
+      a.style.cssText = `position:fixed;z-index:2147483647;bottom:16px;${placement}:16px;color:#fff`;
+      document.body.append(a);
       fallbackLink = a;
     }
   }
@@ -496,8 +495,23 @@ export function createSDK(): SDK {
   }
 
   function resolveElement(ref: string | Element): Element | null {
-    if (typeof ref !== "string") return ref;
-    return queryEl(ref);
+    return isStr(ref) ? queryEl(ref) : ref;
+  }
+
+  function readResumeToken(): string | null {
+    const h = hasDom() ? location.hash : "";
+    const m = /(?:^#|&)quills_resume=([^&]+)/.exec(h);
+    if (!m?.[1]) return null;
+    try {
+      history.replaceState(
+        null,
+        "",
+        location.href.split("#")[0] + h.replace(m[0], "").replace(/^&/, "#"),
+      );
+    } catch {
+      /* ignore */
+    }
+    return m[1];
   }
 
   function ensurePanel(): PanelHandle {
@@ -507,9 +521,12 @@ export function createSDK(): SDK {
       ? (resolveElement(config!.container) ?? undefined)
       : undefined;
     const base = baseFor();
+    const u = config!.baseUrl ? `${base}/` : base;
+    const t = pendingResumeToken ?? readResumeToken();
+    pendingResumeToken = null;
     const createdPanel = createPanel({
       ...config!,
-      widgetUrl: config!.baseUrl ? `${base}/` : base,
+      widgetUrl: t ? `${u}#quills_resume=${t}` : u,
       placement,
       container,
       // The open panel covers the launcher; closing belongs inside the iframe. Inline has neither.
@@ -522,31 +539,30 @@ export function createSDK(): SDK {
       loadTimer === null &&
       (loadErrorCb || config!.fallbackEmail)
     ) {
-      const timeoutMs = config!.loadTimeoutMs ?? 3000;
       const gen = initGeneration;
       loadTimer = setTimeout(() => {
         loadTimer = null;
-        if (config && initGeneration === gen && !ready) {
+        if (config && initGeneration === gen && !ready)
           triggerLoadError("LOAD_TIMEOUT", "Load timeout");
-        }
-      }, timeoutMs) as unknown as number;
+      }, config!.loadTimeoutMs ?? 3000) as unknown as number;
     }
     bridge = createBridge({
       getIframe: () => createdPanel.iframe,
       origin: iframeOrigin(),
     });
     unsubBridge = bridge.onMessage(onIframeMessage);
-    mobileMql = window.matchMedia("(max-width: 760px)");
-    const mql = mobileMql;
-    mql.addEventListener("change", sendMobileState);
-    const onPopState = () => {
-      if (panelOpen || config?.container) sendContext();
-    };
-    window.addEventListener("popstate", onPopState);
-    mobileCleanup = () => {
-      mql.removeEventListener("change", sendMobileState);
-      window.removeEventListener("popstate", onPopState);
-    };
+    const mql = (mobileMql = matchMedia("(max-width:760px)"));
+    const ac = new AbortController();
+    const s = { signal: ac.signal };
+    mql.addEventListener("change", sendMobileState, s);
+    addEventListener(
+      "popstate",
+      () => {
+        if (panelOpen || config?.container) sendContext();
+      },
+      s,
+    );
+    mobileCleanup = () => ac.abort();
     return panel;
   }
 
@@ -586,11 +602,11 @@ export function createSDK(): SDK {
     const t = serverCfg.theme;
     if (!launcher || !t) return;
     const mode = hostTheme ?? t.themeMode ?? "user";
-    const prefersDark =
-      typeof matchMedia === "function" &&
-      matchMedia("(prefers-color-scheme: dark)").matches;
     const dark =
-      mode === "dark" || ((mode === "auto" || mode === "user") && prefersDark);
+      mode === "dark" ||
+      (mode !== "light" &&
+        typeof matchMedia === "function" &&
+        matchMedia("(prefers-color-scheme:dark)").matches);
     launcher.setColors({
       backgroundColor:
         (dark ? t.darkPrimary : undefined) ?? t.lightPrimary ?? undefined,
@@ -725,6 +741,11 @@ export function createSDK(): SDK {
       active.workspace,
       controller.signal,
       active.baseUrl,
+      () => {
+        if (initGeneration === gen && config && !ready) {
+          triggerLoadError("CONFIG_LOAD_ERROR", "Config load error");
+        }
+      },
     )
       .then((serverConfig) => {
         if (initGeneration !== gen || !config) return;
@@ -846,12 +867,10 @@ export function createSDK(): SDK {
         const resolvedLocale = next.locale ?? pendingLocale ?? undefined;
         pendingLocale = resolvedLocale ?? null;
         config = resolvedLocale ? { ...next, locale: resolvedLocale } : next;
-        loadErrorCb =
-          isRec(a) && typeof a.onLoadError === "function"
-            ? (a.onLoadError as (e: { code: string; message: string }) => void)
-            : null;
-        if (isRec(a) && typeof a.onNavigate === "function")
-          navigateHandler = a.onNavigate as (url: string) => void;
+        const fn = <T>(k: string): T | null =>
+          isRec(a) && typeof a[k] === "function" ? (a[k] as T) : null;
+        loadErrorCb = fn("onLoadError");
+        navigateHandler = fn("onNavigate") ?? navigateHandler;
         if (next.theme !== undefined) hostTheme = next.theme;
         // Only an explicit option changes the host's choice, so a withdrawal
         // made before init, or before a re-init, is never silently undone.
@@ -861,21 +880,29 @@ export function createSDK(): SDK {
         }
         placement = next.placement ?? "right";
         createLauncherIfNeeded();
-        if (config.identity !== undefined) sendIdentity(config.identity);
-        else if (!pendingIdentifyPresent && !identifying)
+        pendingResumeToken = readResumeToken();
+        if (config.identity !== undefined) {
+          sendIdentity(config.identity);
+        } else if (
+          !pendingResumeToken &&
+          !pendingIdentifyPresent &&
+          !identifying
+        ) {
           sendIdentity({ anonymous: true });
+        }
         // Facade-first (#316): by default (`preload: "interaction"`), make zero network requests
         // and mount no iframe until the visitor interacts or the host calls `open()`.
-        // Inline containers and explicit `preload: "idle"` opt-ins still boot proactively.
+        // Inline containers, resume tokens, and explicit `preload: "idle"` opt-ins still boot proactively.
         if (
           next.container ||
+          pendingResumeToken ||
           next.preload === "idle" ||
           getBakedConfig(next.instanceUrl) !== undefined
         ) {
-          if (!next.container && next.preload === "idle")
+          if (!next.container && !pendingResumeToken && next.preload === "idle")
             schedulePanelPreload();
           loadServerConfig(gen);
-          if (next.container) dispatch("open");
+          if (next.container || pendingResumeToken) dispatch("open");
         } else {
           revealElapsed = true;
           launcher?.reveal();
@@ -983,7 +1010,7 @@ export function createSDK(): SDK {
         return;
       }
       case "setLocale": {
-        if (typeof a !== "string" || !a || a.length > 35)
+        if (!isStr(a) || !a || a.length > 35)
           return fail("INVALID_OPTIONS", "Invalid locale");
         pendingLocale = a;
         if (config) config = { ...config, locale: a };
@@ -1034,15 +1061,14 @@ export function createSDK(): SDK {
       }
       case "setPageContext": {
         const ctx = a as { pathname?: string; url?: string } | null | undefined;
-        const u =
-          ctx && typeof ctx.url === "string" ? parseHttp(ctx.url) : null;
+        const u = ctx && isStr(ctx.url) ? parseHttp(ctx.url) : null;
         if (!ctx) customPageUrl = null;
         else if (u) customPageUrl = u.origin + u.pathname;
-        else if (typeof ctx.pathname === "string" && hasDom()) {
+        else if (isStr(ctx.pathname) && hasDom()) {
           const p =
             (ctx.pathname.startsWith("/") ? "" : "/") +
             ctx.pathname.split(/[?#]/)[0];
-          const loc = window.location;
+          const loc = location;
           customPageUrl = /^https?:$/.test(loc.protocol) ? loc.origin + p : p;
         }
         sendContext();
@@ -1110,16 +1136,12 @@ export function createSDK(): SDK {
         }
         if (clearData) clearGreetingDismissed();
         placement = "right";
-        if (!clearData) {
+        if (!clearData || !wasReady || !oldBridge) {
           teardown();
           changed();
-          return;
+          return clearData ? Promise.resolve() : undefined;
         }
         changed();
-        if (!wasReady || !oldBridge) {
-          teardown();
-          return Promise.resolve();
-        }
         return new Promise<void>((resolve) => {
           let done = false;
           let unsub: (() => void) | null = null;

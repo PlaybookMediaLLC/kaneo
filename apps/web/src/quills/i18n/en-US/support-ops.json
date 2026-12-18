@@ -265,7 +265,9 @@
 			"message.note_created": "Private note created",
 			"link.created": "Work item link created",
 			"link.deleted": "Work item link deleted",
-			"link.state_changed": "Linked work item state changed"
+			"link.state_changed": "Linked work item state changed",
+			"csat.low": "Low CSAT rating submitted",
+			"webhook.failing": "Webhook delivery failing"
 		},
 		"nodeTypes": {
 			"trigger": "Trigger",

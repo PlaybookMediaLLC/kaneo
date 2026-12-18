@@ -1,5 +1,5 @@
 import { SDK_VERSION } from "../version.js";
-import { isRec } from "./options.js";
+import { isBool, isNullStr, isRec } from "./options.js";
 
 declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
 
@@ -47,8 +47,6 @@ function copyChecked(
   }
   return true;
 }
-const isBool = (v: unknown) => typeof v === "boolean";
-const isNullStr = (v: unknown) => v === null || typeof v === "string";
 
 const IIFE = process.env.QUILLS_BROWSER_IIFE === "true";
 const THEME_KEYS =
@@ -138,19 +136,18 @@ export async function fetchServerConfig(
   workspace?: string,
   signal?: AbortSignal,
   baseUrl?: string,
+  onError?: () => void,
 ): Promise<ServerConfig | null> {
   try {
     const url = `${widgetBase(instanceUrl, workspace, baseUrl)}/config.json?sdk=${encodeURIComponent(SDK_VERSION)}`;
     const res = await fetch(url, { signal, credentials: "omit" });
     if (res.status === 404) return null;
-    if (!res.ok) return {};
+    if (!res.ok) throw 0;
     // The Quills API wraps the config as { enabled, config }; config is null while the widget is off.
     const body: unknown = await res.json();
     if ((body as { enabled?: unknown } | null)?.enabled === false) return null;
     const parsed = serverConfigSchema.safeParse(
-      body && typeof body === "object" && "config" in body
-        ? (body as { config?: unknown }).config
-        : body,
+      isRec(body) && "config" in body ? body.config : body,
     );
     if (!parsed.success) return {};
     if (process.env.QUILLS_BROWSER_IIFE === "true") return parsed.data;
@@ -162,6 +159,7 @@ export async function fetchServerConfig(
     } = parsed.data;
     return config;
   } catch {
+    if (!signal?.aborted) onError?.();
     return {};
   }
 }

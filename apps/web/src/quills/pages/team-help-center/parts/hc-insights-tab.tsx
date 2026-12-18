@@ -59,7 +59,43 @@ export function HcInsightsTab({ workspaceId, onDraft }: HcInsightsTabProps) {
           {insights.data && <HcMetrics data={insights.data} />}{" "}
           <HcInsightsTables
             {...rows}
+            zeroClickQueries={insights.data?.zeroClickQueries ?? []}
             create={permissions.create ? onDraft : undefined}
+            onAddSynonym={
+              permissions.update
+                ? (term) => {
+                    const target = window.prompt(
+                      t("hcInsights.addSynonymPrompt", {
+                        defaultValue: `Add synonym(s) for "${term}" (comma-separated):`,
+                        term,
+                      }),
+                    );
+                    if (!target?.trim()) return;
+                    const list = target
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    if (!list.length) return;
+                    void createSyn
+                      .mutateAsync({
+                        param: { workspaceId },
+                        json: { term, synonyms: list },
+                      })
+                      .then(() =>
+                        toast.success(
+                          t("content-admin.hc.insights.synonymSaved"),
+                        ),
+                      )
+                      .catch(() =>
+                        toast.error(
+                          t("hcInsights.addSynonymFailed", {
+                            defaultValue: "Could not save synonym.",
+                          }),
+                        ),
+                      );
+                  }
+                : undefined
+            }
             inspect={inspect}
           />
           {article && (

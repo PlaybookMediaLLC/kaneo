@@ -1,6 +1,6 @@
 import { createSDK } from "./core/sdk.js";
 import type { ServerConfig } from "./core/config.js";
-import { isWorkspaceRef, parseHttp } from "./core/options.js";
+import { isRec, isStr, isWorkspaceRef, parseHttp } from "./core/options.js";
 import { watchHistory } from "./core/tracker.js";
 
 declare global {
@@ -22,16 +22,17 @@ if (!el) {
     "script[data-albus-workspace],script[data-quills-workspace]",
     'script[src*="/api/quills-public/"][src*="/widget/sdk.js"]',
     'script[data-workspace][src*="sdk.js"]',
-    'script[src*="/widget/sdk.js"],script[src*="/widget/"][src*=".js"]',
+    'script[src*="/widget/"][src*=".js"]',
   ]) {
     if ((el = doc.querySelector(s))) break;
   }
 }
 const src = el?.src ?? "";
+const su = src ? parseHttp(src) : null;
+const sp = su ? su.origin + su.pathname : "";
 const served =
-  /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js(?:[?#]|$)/.exec(
-    src,
-  ) ?? /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js(?:[?#]|$)/.exec(src);
+  /^(.*)\/api\/quills-public\/([A-Za-z0-9_-]+)\/widget\/sdk\.js$/.exec(sp) ??
+  /^(https?:\/\/[^/]+)\/widget\/([A-Za-z0-9_-]+)\.js$/.exec(sp);
 const ds = el?.dataset;
 const pick = (...ks: string[]) =>
   (ks.map((k) => ds?.[k]).find(Boolean) ?? "").trim();
@@ -52,7 +53,7 @@ const bakedUrl =
 const bakedWs = dataWs ?? served?.[2];
 const bakedBase =
   !served && !rawUrl && !rawWs && !w.__QUACKBACK_URL__
-    ? /^(https?:\/\/[^/]+(?:\/[^?#]*?)?)\/sdk\.js(?:[?#]|$)/.exec(src)?.[1]
+    ? /^(.*)\/sdk\.js$/.exec(sp)?.[1]
     : undefined;
 
 const tokenUrl = ds?.tokenUrl?.trim() || "";
@@ -99,7 +100,7 @@ function attach(): void {
         .then((r) => (r.status === 204 || !r.ok ? null : r.json()))
         .then((d: { token?: unknown; ssoToken?: unknown } | null) => {
           const t = d?.token ?? d?.ssoToken;
-          if (active && typeof t === "string" && t.trim())
+          if (active && isStr(t) && t.trim())
             send("identify", { ssoToken: t.trim() });
         })
         .catch(() => {});
@@ -122,10 +123,7 @@ function attach(): void {
 
 let bootSuppressed = false;
 function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
-  if (
-    typeof cmd === "string" &&
-    Object.prototype.hasOwnProperty.call(queries, cmd)
-  )
+  if (isStr(cmd) && Object.prototype.hasOwnProperty.call(queries, cmd))
     return queries[cmd as keyof typeof queries]();
   if (cmd === "destroy") {
     bootSuppressed = true;
@@ -133,7 +131,7 @@ function dispatch(cmd: unknown, a?: unknown, b?: unknown): unknown {
   }
   if (cmd === "init") {
     bootSuppressed = true;
-    const o = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+    const o = isRec(a) ? a : {};
     const attrs: Record<string, unknown> = {};
     if (ds) {
       for (const k of "placement mode initialView fallbackEmail preload".split(

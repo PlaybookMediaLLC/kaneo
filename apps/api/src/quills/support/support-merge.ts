@@ -33,6 +33,10 @@ import {
   type ReparentedLinkRecord,
 } from "../links/lifecycle";
 import { findConversation, preview } from "./conversation-model";
+import {
+  assertConversationVisible,
+  conversationVisibilitySql,
+} from "./visibility";
 
 // Reversible conversation and ticket merges (#322):
 // - Preview detects cross-requester and cross-company merges, message & attachment counts.
@@ -403,6 +407,8 @@ async function undoOneConversationMerge(
     .select({
       id: conversations.id,
       mergedInto: conversations.mergedIntoConversationId,
+      visibility: conversations.visibility,
+      ownerPrincipalId: conversations.ownerPrincipalId,
     })
     .from(conversations)
     .where(inArray(conversations.id, lockedIds as never[]))
@@ -410,6 +416,14 @@ async function undoOneConversationMerge(
     .for("update");
   const targetRow = lockedConvs.find((c) => c.id === row.targetId);
   const sourceRow = lockedConvs.find((c) => c.id === row.sourceId);
+  if (actorPrincipalId) {
+    const actorRef = { principalId: actorPrincipalId as never };
+    for (const conv of lockedConvs) {
+      await assertConversationVisible(db, conv, actorRef, {
+        requireReply: true,
+      });
+    }
+  }
   if (targetRow?.mergedInto) {
     throw new HTTPException(409, {
       message: "Undo the later merge on the target conversation first",
@@ -801,6 +815,11 @@ const previewTicketMerge = defineQuillsRoute({
         "Number of ticket-scoped messages and notes that would move to the target.",
       example: 4,
     }),
+    attachmentsToMove: z.number().openapi({
+      description:
+        "Number of attachments on source ticket messages that would move to the target.",
+      example: 2,
+    }),
     crossRequester: z.boolean().openapi({
       description:
         "Whether any source ticket has a different requester than the target, both set.",
@@ -808,7 +827,7 @@ const previewTicketMerge = defineQuillsRoute({
     }),
     crossCompany: z.boolean().openapi({
       description:
-        "Whether any source ticket's company differs from the target ticket's company, both set.",
+        "Whether any source ticket's company (or requester's company fallback) differs from the target's, both set.",
       example: false,
     }),
     requiresConfirmation: z.boolean().openapi({
@@ -825,16 +844,41 @@ const previewTicketMerge = defineQuillsRoute({
   event: { none: "Read-only preview writes nothing" },
   handler: async ({ db, body }) => {
     const target = await findTicket(db, body.targetTicketId);
-    let crossRequester = false;
-    let crossCompany = false;
-    let messagesToMove = 0;
-    for (const srcId of Array.from(new Set(body.sourceTicketIds))) {
+    const distinctSourceIds = Array.from(new Set(body.sourceTicketIds));
+    const sources: Array<Awaited<ReturnType<typeof findTicket>>> = [];
+    for (const srcId of distinctSourceIds) {
       if (srcId === body.targetTicketId) {
         throw new HTTPException(400, {
           message: "Cannot merge a ticket into itself",
         });
       }
-      const src = await findTicket(db, srcId);
+      sources.push(await findTicket(db, srcId));
+    }
+    const requesterIds = [
+      ...(target.requesterPrincipalId ? [target.requesterPrincipalId] : []),
+      ...sources
+        .map((s) => s.requesterPrincipalId)
+        .filter((id): id is NonNullable<typeof id> => Boolean(id)),
+    ];
+    const reqCompanies = requesterIds.length
+      ? new Map(
+          (
+            await db
+              .select({ id: principal.id, companyId: principal.companyId })
+              .from(principal)
+              .where(inArray(principal.id, requesterIds))
+          ).map((r) => [r.id, r.companyId]),
+        )
+      : new Map<string, string | null>();
+    const targetCompany =
+      target.companyId ??
+      (target.requesterPrincipalId
+        ? (reqCompanies.get(target.requesterPrincipalId) ?? null)
+        : null);
+
+    let crossRequester = false;
+    let crossCompany = false;
+    for (const src of sources) {
       if (
         src.requesterPrincipalId &&
         target.requesterPrincipalId &&
@@ -842,23 +886,42 @@ const previewTicketMerge = defineQuillsRoute({
       ) {
         crossRequester = true;
       }
-      if (
-        src.companyId &&
-        target.companyId &&
-        src.companyId !== target.companyId
-      ) {
+      const srcCompany =
+        src.companyId ??
+        (src.requesterPrincipalId
+          ? (reqCompanies.get(src.requesterPrincipalId) ?? null)
+          : null);
+      if (srcCompany && targetCompany && srcCompany !== targetCompany) {
         crossCompany = true;
       }
-      const [countRow] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(conversationMessages)
-        .where(eq(conversationMessages.ticketId, src.id));
-      messagesToMove += countRow?.count ?? 0;
     }
+    const msgRows = distinctSourceIds.length
+      ? await db
+          .select({ id: conversationMessages.id })
+          .from(conversationMessages)
+          .where(inArray(conversationMessages.ticketId, distinctSourceIds))
+      : [];
+    const messagesToMove = msgRows.length;
+    const [attRow] =
+      msgRows.length > 0
+        ? await db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(files)
+            .where(
+              and(
+                inArray(
+                  files.messageId,
+                  msgRows.map((m) => m.id),
+                ),
+                isNull(files.deletedAt),
+              ),
+            )
+        : [];
     return {
       targetTicketId: target.id,
-      sourceCount: new Set(body.sourceTicketIds).size,
+      sourceCount: distinctSourceIds.length,
       messagesToMove,
+      attachmentsToMove: attRow?.count ?? 0,
       crossRequester,
       crossCompany,
       requiresConfirmation: crossRequester || crossCompany,
@@ -1164,114 +1227,9 @@ const undoTicketMerge = defineQuillsRoute({
     payload: { sourceId: result.sourceId, targetId: result.targetId },
   }),
   handler: async ({ db, actor, params }) => {
-    const [row] = await db
-      .select()
-      .from(supportMergeRecords)
-      .where(
-        and(
-          eq(supportMergeRecords.id, params.mergeId),
-          eq(supportMergeRecords.entityKind, "ticket"),
-        ),
-      )
-      .for("update");
-    if (!row)
-      throw new HTTPException(404, { message: "Merge record not found" });
-    if (row.undoneAt) {
-      throw new HTTPException(409, { message: "Merge was already undone" });
-    }
-    const lockedIds = [row.sourceId, row.targetId].sort();
-    const lockedTickets = await db
-      .select({ id: tickets.id, mergedInto: tickets.mergedIntoTicketId })
-      .from(tickets)
-      .where(inArray(tickets.id, lockedIds as never[]))
-      .orderBy(tickets.id)
-      .for("update");
-    const targetTicket = lockedTickets.find((t) => t.id === row.targetId);
-    const sourceTicket = lockedTickets.find((t) => t.id === row.sourceId);
-    if (targetTicket?.mergedInto) {
-      throw new HTTPException(409, {
-        message: "Undo the later merge on the target ticket first",
-      });
-    }
-    if (
-      sourceTicket &&
-      sourceTicket.mergedInto &&
-      sourceTicket.mergedInto !== row.targetId
-    ) {
-      throw new HTTPException(409, {
-        message: "Source ticket is now merged into a different target",
-      });
-    }
-    const snap = row.snapshot;
-    if (snap.movedMessageIds.length) {
-      await db
-        .update(conversationMessages)
-        .set({ ticketId: row.sourceId as never })
-        .where(
-          and(
-            eq(conversationMessages.ticketId, row.targetId as never),
-            inArray(conversationMessages.id, snap.movedMessageIds as never[]),
-          ),
-        );
-    }
-    if (snap.targetNoticeMessageId) {
-      await db
-        .delete(conversationMessages)
-        .where(
-          eq(conversationMessages.id, snap.targetNoticeMessageId as never),
-        );
-    }
-    if (snap.addedParticipantIds?.length) {
-      await db
-        .delete(ticketSubscriptions)
-        .where(
-          and(
-            eq(ticketSubscriptions.ticketId, row.targetId as never),
-            inArray(
-              ticketSubscriptions.principalId,
-              snap.addedParticipantIds as never[],
-            ),
-          ),
-        );
-    }
-    if (snap.linkedConversationMergeId) {
-      const [linkedMerge] = await db
-        .select({ undoneAt: supportMergeRecords.undoneAt })
-        .from(supportMergeRecords)
-        .where(eq(supportMergeRecords.id, snap.linkedConversationMergeId))
-        .limit(1);
-      if (linkedMerge && !linkedMerge.undoneAt) {
-        await undoOneConversationMerge(
-          db,
-          actor.principalId,
-          snap.linkedConversationMergeId,
-        );
-      }
-    }
-    if (snap.reparentedWorkItemLinks?.length) {
-      await restoreReparentedLinks(
-        db,
-        "ticket",
-        row.sourceId,
-        row.targetId,
-        snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
-      );
-    }
-    await db
-      .update(tickets)
-      .set({
-        ...(snap.sourceBefore.statusId && {
-          statusId: snap.sourceBefore.statusId as never,
-        }),
-        resolvedAt: snap.sourceBefore.resolvedAt
-          ? new Date(snap.sourceBefore.resolvedAt)
-          : null,
-        mergedIntoTicketId: null,
-        mergedAt: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(tickets.id, row.sourceId as never));
-
+    const row = await loadLockedTicketMerge(db, params.mergeId);
+    await assertTicketUndoSafe(db, row.sourceId, row.targetId);
+    await restoreTicketMergeSnapshot(db, actor.principalId, row);
     const [updated] = await db
       .update(supportMergeRecords)
       .set({
@@ -1279,7 +1237,208 @@ const undoTicketMerge = defineQuillsRoute({
         undoneByPrincipalId: actor.principalId as never,
       })
       .where(eq(supportMergeRecords.id, row.id))
-      .returning({
+      .returning(MERGE_RECORD_COLUMNS);
+    return updated!;
+  },
+});
+
+const MERGE_RECORD_COLUMNS = {
+  id: supportMergeRecords.id,
+  entityKind: supportMergeRecords.entityKind,
+  sourceId: supportMergeRecords.sourceId,
+  targetId: supportMergeRecords.targetId,
+  crossRequester: supportMergeRecords.crossRequester,
+  crossCompany: supportMergeRecords.crossCompany,
+  notifyRequester: supportMergeRecords.notifyRequester,
+  mergedByPrincipalId: supportMergeRecords.mergedByPrincipalId,
+  undoneAt: supportMergeRecords.undoneAt,
+  undoneByPrincipalId: supportMergeRecords.undoneByPrincipalId,
+  createdAt: supportMergeRecords.createdAt,
+};
+
+async function loadLockedTicketMerge(db: Database, mergeId: string) {
+  const [row] = await db
+    .select()
+    .from(supportMergeRecords)
+    .where(
+      and(
+        eq(supportMergeRecords.id, mergeId as never),
+        eq(supportMergeRecords.entityKind, "ticket"),
+      ),
+    )
+    .for("update");
+  if (!row) throw new HTTPException(404, { message: "Merge record not found" });
+  if (row.undoneAt) {
+    throw new HTTPException(409, { message: "Merge was already undone" });
+  }
+  return row;
+}
+
+async function assertTicketUndoSafe(
+  db: Database,
+  sourceId: string,
+  targetId: string,
+) {
+  const lockedIds = [sourceId, targetId].sort();
+  const lockedTickets = await db
+    .select({ id: tickets.id, mergedInto: tickets.mergedIntoTicketId })
+    .from(tickets)
+    .where(inArray(tickets.id, lockedIds as never[]))
+    .orderBy(tickets.id)
+    .for("update");
+  const targetTicket = lockedTickets.find((t) => t.id === targetId);
+  const sourceTicket = lockedTickets.find((t) => t.id === sourceId);
+  if (targetTicket?.mergedInto) {
+    throw new HTTPException(409, {
+      message: "Undo the later merge on the target ticket first",
+    });
+  }
+  if (sourceTicket?.mergedInto && sourceTicket.mergedInto !== targetId) {
+    throw new HTTPException(409, {
+      message: "Source ticket is now merged into a different target",
+    });
+  }
+}
+
+async function restoreTicketMergeSnapshot(
+  db: Database,
+  principalId: string,
+  row: typeof supportMergeRecords.$inferSelect,
+) {
+  const snap = row.snapshot;
+  if (snap.movedMessageIds.length) {
+    await db
+      .update(conversationMessages)
+      .set({ ticketId: row.sourceId as never })
+      .where(
+        and(
+          eq(conversationMessages.ticketId, row.targetId as never),
+          inArray(conversationMessages.id, snap.movedMessageIds as never[]),
+        ),
+      );
+  }
+  if (snap.targetNoticeMessageId) {
+    await db
+      .delete(conversationMessages)
+      .where(eq(conversationMessages.id, snap.targetNoticeMessageId as never));
+  }
+  if (snap.addedParticipantIds?.length) {
+    await db
+      .delete(ticketSubscriptions)
+      .where(
+        and(
+          eq(ticketSubscriptions.ticketId, row.targetId as never),
+          inArray(
+            ticketSubscriptions.principalId,
+            snap.addedParticipantIds as never[],
+          ),
+        ),
+      );
+  }
+  await restoreTicketMergeLinkedState(db, principalId, row);
+}
+
+async function restoreTicketMergeLinkedState(
+  db: Database,
+  principalId: string,
+  row: typeof supportMergeRecords.$inferSelect,
+) {
+  const snap = row.snapshot;
+  if (snap.linkedConversationMergeId) {
+    const [linkedMerge] = await db
+      .select({ undoneAt: supportMergeRecords.undoneAt })
+      .from(supportMergeRecords)
+      .where(eq(supportMergeRecords.id, snap.linkedConversationMergeId))
+      .limit(1);
+    if (linkedMerge && !linkedMerge.undoneAt) {
+      await undoOneConversationMerge(
+        db,
+        principalId as never,
+        snap.linkedConversationMergeId,
+      );
+    }
+  }
+  if (snap.reparentedWorkItemLinks?.length) {
+    await restoreReparentedLinks(
+      db,
+      "ticket",
+      row.sourceId,
+      row.targetId,
+      snap.reparentedWorkItemLinks as ReparentedLinkRecord[],
+    );
+  }
+  await db
+    .update(tickets)
+    .set({
+      ...(snap.sourceBefore.statusId && {
+        statusId: snap.sourceBefore.statusId as never,
+      }),
+      resolvedAt: snap.sourceBefore.resolvedAt
+        ? new Date(snap.sourceBefore.resolvedAt)
+        : null,
+      mergedIntoTicketId: null,
+      mergedAt: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(tickets.id, row.sourceId as never));
+}
+
+const listConversationMerges = defineQuillsRoute({
+  method: "get",
+  path: "/conversations/merges",
+  operationId: "listQuillsConversationMerges",
+  summary: "List recent conversation merges in the workspace",
+  description:
+    "Returns up to 50 recent conversation merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+  action: "read",
+  response: z.object({
+    items: z.array(mergeRecordSchema),
+  }),
+  responseDescription: "Recent conversation merge records",
+  handler: async ({ db, actor }) => {
+    const raw = await db
+      .select(MERGE_RECORD_COLUMNS)
+      .from(supportMergeRecords)
+      .where(eq(supportMergeRecords.entityKind, "conversation"))
+      .orderBy(desc(supportMergeRecords.createdAt))
+      .limit(100);
+    if (raw.length === 0) return { items: [] };
+    const convIds = Array.from(
+      new Set(raw.flatMap((r) => [r.sourceId, r.targetId])),
+    );
+    const visibleRows = await db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(
+          inArray(conversations.id, convIds as never[]),
+          conversationVisibilitySql(actor.principalId),
+        ),
+      );
+    const visibleSet = new Set<string>(visibleRows.map((r) => r.id));
+    return {
+      items: raw
+        .filter((r) => visibleSet.has(r.sourceId) && visibleSet.has(r.targetId))
+        .slice(0, 50),
+    };
+  },
+});
+
+const listTicketMerges = defineQuillsRoute({
+  method: "get",
+  path: "/tickets/merges",
+  operationId: "listQuillsTicketMerges",
+  summary: "List recent ticket merges in the workspace",
+  description:
+    "Returns up to 50 recent ticket merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+  action: "read",
+  response: z.object({
+    items: z.array(mergeRecordSchema),
+  }),
+  responseDescription: "Recent ticket merge records",
+  handler: async ({ db }) => {
+    const items = await db
+      .select({
         id: supportMergeRecords.id,
         entityKind: supportMergeRecords.entityKind,
         sourceId: supportMergeRecords.sourceId,
@@ -1291,14 +1450,19 @@ const undoTicketMerge = defineQuillsRoute({
         undoneAt: supportMergeRecords.undoneAt,
         undoneByPrincipalId: supportMergeRecords.undoneByPrincipalId,
         createdAt: supportMergeRecords.createdAt,
-      });
-    return updated!;
+      })
+      .from(supportMergeRecords)
+      .where(eq(supportMergeRecords.entityKind, "ticket"))
+      .orderBy(desc(supportMergeRecords.createdAt))
+      .limit(50);
+    return { items };
   },
 });
 
 export const conversationMergeRouter = apiRouter<
   BaseVariables & { workspaceId: string }
 >()
+  .openapi(...listConversationMerges)
   .openapi(...previewConversationMerge)
   .openapi(...mergeConversations)
   .openapi(...undoConversationMerge);
@@ -1306,6 +1470,7 @@ export const conversationMergeRouter = apiRouter<
 export const ticketMergeRouter = apiRouter<
   BaseVariables & { workspaceId: string }
 >()
+  .openapi(...listTicketMerges)
   .openapi(...previewTicketMerge)
   .openapi(...mergeTickets)
   .openapi(...undoTicketMerge);

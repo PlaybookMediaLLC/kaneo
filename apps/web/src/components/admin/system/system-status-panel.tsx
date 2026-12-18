@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import useAdminSystemStatus from "@/hooks/queries/admin/use-admin-system-status";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { DoctorSection } from "./doctor-section";
 import { EmailSection } from "./email-section";
 import { InstanceSection } from "./instance-section";
 import { IntegrationsSection } from "./integrations-section";
@@ -65,6 +66,7 @@ function SystemStatusPanel() {
       {data ? (
         <>
           <InstanceSection system={data} />
+          <DoctorSection checks={data.doctor} />
           <EmailSection email={data.email} />
           <SignInSection auth={data.auth} />
           <IntegrationsSection integrations={data.integrations} />

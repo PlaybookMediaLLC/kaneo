@@ -6,6 +6,7 @@ import { CustomerSection } from "./customer-section";
 import { type EmailAuth, EmailSecuritySection } from "./email-security-section";
 import { ForwardParseWarning } from "./forward-parse-warning";
 import { LinksSection } from "./links-section";
+import { MagicLinksSection } from "./magic-links-section";
 import { PreviousConversations } from "./previous-conversations";
 import { AssistantActivity } from "./assistant-activity";
 import { SummarySection } from "./summary-section";
@@ -71,6 +72,10 @@ export function ConversationProperties({
         visitorPrincipalId={conversation.visitorPrincipalId}
         customerName={customerName}
         subject={conversation.subject}
+      />
+      <MagicLinksSection
+        workspaceId={workspaceId}
+        conversationId={conversation.id}
       />
       <CustomerSection
         workspaceId={workspaceId}

@@ -51,6 +51,8 @@ function nudgeContrast(from: Rgb, against: Rgb, minRatio: number): Rgb {
   return contrastRatio(nudged, against) >= minRatio ? nudged : anchor;
 }
 
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
+
 export function ensureAccessibleForeground(
   backgroundHex: string | undefined,
   preferredFgHex?: string,
@@ -59,6 +61,12 @@ export function ensureAccessibleForeground(
   const bg = parseHexColor(backgroundHex);
   if (!bg) return preferredFgHex ?? "#ffffff";
   const pref = parseHexColor(preferredFgHex);
+  if (process.env.QUILLS_BROWSER_IIFE === "true") {
+    if (pref && contrastRatio(pref, bg) >= minRatio) return preferredFgHex!;
+    return contrastRatio(WHITE, bg) >= contrastRatio(BLACK, bg)
+      ? "#ffffff"
+      : "#000000";
+  }
   if (!pref) return toHex(bestAnchor(bg));
   return toHex(
     contrastRatio(pref, bg) >= minRatio

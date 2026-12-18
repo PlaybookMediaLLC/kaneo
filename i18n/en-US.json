@@ -3012,6 +3012,15 @@
 				"not_configured": "Not configured",
 				"down": "Down"
 			},
+			"doctor": {
+				"title": "First-Run Doctor",
+				"publicUrl": "Public URL",
+				"pgvector": "PostgreSQL pgvector",
+				"storage": "Object storage",
+				"email": "Outbound email",
+				"inboundEmail": "Inbound email",
+				"aiProvider": "AI provider"
+			},
 			"instance": {
 				"title": "Instance",
 				"version": "Kaneo version",

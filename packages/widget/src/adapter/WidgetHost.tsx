@@ -13,6 +13,7 @@ import { loadArticle, type Surfaces } from "./load.js";
 import { writes } from "./writes.js";
 import { useWidgetSurvey } from "./surveys.js";
 import { useWidgetActivity } from "./activity.js";
+import { useWidgetMyRequests } from "./my-requests.js";
 import { useWidgetContactEmail } from "./contact-email.js";
 import { openPortalSignedIn } from "./portal-link.js";
 import { useUpdatesSubscription } from "./updates-subscription.js";
@@ -285,7 +286,12 @@ export function WidgetHost({
     const resumeMatch = /(?:^#|&)quills_resume=([^&]+)/.exec(hash);
     const resumeAbort = new AbortController();
     if (resumeMatch?.[1]) {
-      const resumeToken = decodeURIComponent(resumeMatch[1]);
+      let resumeToken: string | null = null;
+      try {
+        resumeToken = decodeURIComponent(resumeMatch[1]);
+      } catch {
+        resumeToken = null;
+      }
       try {
         window.history.replaceState(
           null,
@@ -295,21 +301,23 @@ export function WidgetHost({
       } catch {
         // ignore sandboxed history errors
       }
-      void api
-        .resumeConversation(resumeToken, resumeAbort.signal)
-        .then((res) => {
-          setActive(true);
-          visitor.resume(res.sessionToken);
-          setPending(
-            navigationFor({
-              view: "messages",
-              conversationId: res.conversationId,
-            }),
-          );
-        })
-        .catch(() => {
-          // expired or invalid token falls back silently
-        });
+      if (resumeToken) {
+        void api
+          .resumeConversation(resumeToken, resumeAbort.signal)
+          .then((res) => {
+            setActive(true);
+            visitor.resume(res.sessionToken);
+            setPending(
+              navigationFor({
+                view: "messages",
+                conversationId: res.conversationId,
+              }),
+            );
+          })
+          .catch(() => {
+            // expired or invalid token falls back silently
+          });
+      }
     }
     return () => {
       resumeAbort.abort();
@@ -444,6 +452,13 @@ export function WidgetHost({
     },
     scopedBoardIds,
   });
+  const myRequests = useWidgetMyRequests({
+    api,
+    session: ready ? visitor.session : null,
+    identified: visitor.identified,
+    active,
+    scopedBoardIds,
+  });
 
   const updatesSubscription = useUpdatesSubscription(
     api,
@@ -552,6 +567,7 @@ export function WidgetHost({
       })}
       {...survey}
       {...activity}
+      {...myRequests}
       {...contact}
       {...updatesSubscription}
       {...team}

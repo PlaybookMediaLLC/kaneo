@@ -177,21 +177,38 @@ const record = defineQuillsRoute({
           : {}),
       },
     };
-    if (extra.followUpTicketId) {
-      return [
-        csatEvent,
-        {
-          type: "ticket.created" as const,
-          entityType: "ticket" as const,
-          entityId: extra.followUpTicketId,
-          payload: {
-            source: "low_csat",
-            conversationId: result.conversationId,
-          },
+    const events: Array<{
+      type: "conversation.csat_submitted" | "csat.low" | "ticket.created";
+      entityType: "conversation" | "ticket";
+      entityId: string;
+      payload: Record<string, string>;
+    }> = [csatEvent];
+    if (extra.isLow) {
+      events.push({
+        type: "csat.low",
+        entityType: "conversation",
+        entityId: result.conversationId,
+        payload: {
+          rating: String(result.rating),
+          via: "email",
+          ...(extra.followUpTicketId
+            ? { followUpTicketId: extra.followUpTicketId }
+            : {}),
         },
-      ];
+      });
     }
-    return csatEvent;
+    if (extra.followUpTicketId) {
+      events.push({
+        type: "ticket.created",
+        entityType: "ticket",
+        entityId: extra.followUpTicketId,
+        payload: {
+          source: "low_csat",
+          conversationId: result.conversationId,
+        },
+      });
+    }
+    return events.length === 1 ? csatEvent : events;
   },
   handler: async ({ db, body }) => {
     const conversation = await liveClaims(db, body.token, true);

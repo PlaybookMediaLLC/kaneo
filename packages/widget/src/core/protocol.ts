@@ -2,6 +2,9 @@
 
 import { parseHexColor } from "./contrast.js";
 import {
+  isBool,
+  isNullStr,
+  isOptStr,
   isRec,
   isStr,
   WIDGET_TAB_KEYS,
@@ -159,16 +162,13 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NO = { success: false as const };
 const ok = (data: OutboundMessage) => ({ success: true as const, data });
 
-const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isCount = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0;
 const isId = (v: unknown): v is string => isStr(v) && SAFE_ID.test(v);
-const optStr = (v: unknown) => v === undefined || isStr(v);
-const nullStr = (v: unknown) => v === null || isStr(v);
 
-const pickStrs = (o: Record<string, unknown>, keys: readonly string[]) => {
+const pickStrs = (o: Record<string, unknown>, keys: string) => {
   const out: Record<string, string> = {};
-  for (const k of keys) {
+  for (const k of keys.split(" ")) {
     if (!isStr(o[k])) return null;
     out[k] = o[k];
   }
@@ -177,8 +177,12 @@ const pickStrs = (o: Record<string, unknown>, keys: readonly string[]) => {
 
 function parseUser(v: unknown): WidgetUser | null {
   if (!isRec(v)) return null;
-  const base = pickStrs(v, ["id", "name", "email"]);
-  if (!base || !base.id || (v.avatarUrl !== undefined && !nullStr(v.avatarUrl)))
+  const base = pickStrs(v, "id name email");
+  if (
+    !base ||
+    !base.id ||
+    (v.avatarUrl !== undefined && !isNullStr(v.avatarUrl))
+  )
     return null;
   return {
     ...(base as Pick<WidgetUser, "id" | "name" | "email">),
@@ -193,7 +197,7 @@ function parseWarnings(raw: unknown): IdentifyWarning[] | null | undefined {
   if (!Array.isArray(raw)) return null;
   const warnings: IdentifyWarning[] = [];
   for (const item of raw) {
-    const w = isRec(item) ? pickStrs(item, ["code", "field"]) : null;
+    const w = isRec(item) ? pickStrs(item, "code field") : null;
     if (!w) return null;
     warnings.push(w as unknown as IdentifyWarning);
   }
@@ -204,7 +208,7 @@ function parseIdentifyFields(
   raw: Record<string, unknown>,
   requireUser: boolean,
 ) {
-  if (!isBool(raw.success) || !optStr(raw.error)) return null;
+  if (!isBool(raw.success) || !isOptStr(raw.error)) return null;
   const user =
     raw.user === null
       ? { user: null }
@@ -238,12 +242,9 @@ function parseEventPayload(name: string, p: unknown): unknown {
         return null;
       const out: EventMap["open"] = {};
       if (p.view !== undefined) out.view = p.view as WidgetViewName;
-      for (const k of [
-        "postId",
-        "articleId",
-        "entryId",
-        "conversationId",
-      ] as const) {
+      for (const k of "postId articleId entryId conversationId".split(
+        " ",
+      ) as Array<"postId" | "articleId" | "entryId" | "conversationId">) {
         if (p[k] !== undefined) {
           if (!isStr(p[k])) return null;
           out[k] = p[k];
@@ -252,11 +253,9 @@ function parseEventPayload(name: string, p: unknown): unknown {
       return out;
     }
     case "post:created": {
-      const top = pickStrs(p, ["id", "title"]);
-      const board = isRec(p.board)
-        ? pickStrs(p.board, ["id", "name", "slug"])
-        : null;
-      return top && board && nullStr(p.statusId)
+      const top = pickStrs(p, "id title");
+      const board = isRec(p.board) ? pickStrs(p.board, "id name slug") : null;
+      return top && board && isNullStr(p.statusId)
         ? { ...top, board, statusId: p.statusId }
         : null;
     }
@@ -271,8 +270,8 @@ function parseEventPayload(name: string, p: unknown): unknown {
           }
         : null;
     case "comment:created": {
-      const ids = pickStrs(p, ["postId", "commentId"]);
-      return ids && nullStr(p.parentId)
+      const ids = pickStrs(p, "postId commentId");
+      return ids && isNullStr(p.parentId)
         ? { ...ids, parentId: p.parentId }
         : null;
     }
@@ -284,11 +283,11 @@ function parseEventPayload(name: string, p: unknown): unknown {
         : null;
     }
     case "email-submitted":
-      return pickStrs(p, ["email"]);
+      return pickStrs(p, "email");
     case "conversation:started":
     case "message:sent":
     case "agent:handoff":
-      return pickStrs(p, ["conversationId", "messageId"]);
+      return pickStrs(p, "conversationId messageId");
     case "unread":
       return isCount(p.count) ? { count: p.count } : null;
     case "presence":

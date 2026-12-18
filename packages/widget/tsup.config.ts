@@ -102,8 +102,9 @@ export default defineConfig([
       // iframe payloads, options and DOM properties retain their wire names.
       mangle: {
         properties: {
+          builtins: true,
           regex:
-            /^(?:set(?:Open|Colors|Unread|Greeting|Label|Icon|Placement|Hidden|Expanded|Locale)|announce|reveal|markReady|onIntent|onBackdropClick|onMessage|dispose|receive|cancel|showCloseButton|getIframe|newUpdate|dispatch|safeParse|el|iframe|onClick|widgetUrl|show|hide|dismiss|visitor|timer|send|start)$/,
+            /^(?:set(?:Open|Colors|Unread|Greeting|Label|Icon|Placement|Hidden|Expanded|Locale)|announce|reveal|markReady|onIntent|onBackdropClick|onMessage|dispose|receive|cancel|showCloseButton|getIframe|newUpdate|dispatch|safeParse|el|iframe|onClick|widgetUrl|show|hide|dismiss|visitor|timer|send|start|foregroundColor|badge|card|on|off|emit|destroy)$/,
         },
       },
       format: { ascii_only: true, comments: /^!/ },

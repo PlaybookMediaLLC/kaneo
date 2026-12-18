@@ -6,6 +6,7 @@ import {
   z,
   type BaseVariables,
 } from "../../openapi";
+import { assistantInvolvements } from "../../database/quills/schema/assistant";
 import { conversations } from "../../database/quills/schema/conversation";
 import { feedbackSignals } from "../../database/quills/schema/feedback-signals";
 import { postComments, posts } from "../../database/quills/schema/posts";
@@ -16,7 +17,7 @@ import { conversationVisibilitySql } from "../support/visibility";
 import { loadCustomer } from "./customer";
 
 // Unified cross-channel customer timeline (#309): reads conversations, tickets, feedback posts,
-// comments, feedback signals, and survey responses in one chronological feed without duplicating data.
+// comments, feedback signals, survey responses, and AI turns in one chronological feed without duplicating data.
 
 export const TIMELINE_KINDS = [
   "conversation",
@@ -25,12 +26,13 @@ export const TIMELINE_KINDS = [
   "comment",
   "signal",
   "survey",
+  "ai_turn",
 ] as const;
 
 const timelineItemSchema = z.object({
   kind: z.enum(TIMELINE_KINDS).openapi({
     description:
-      "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey.",
+      "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey; `ai_turn`: an AI assistant involvement on one of their conversations.",
     example: "conversation",
   }),
   id: z.string().openapi({
@@ -317,6 +319,46 @@ const getTimeline = defineQuillsRoute({
           status: null,
           createdAt: r.createdAt,
           updatedAt: r.createdAt,
+        });
+      }
+    }
+
+    if (want("ai_turn")) {
+      const rows = await db
+        .select({
+          id: assistantInvolvements.id,
+          status: assistantInvolvements.status,
+          handoffReason: assistantInvolvements.handoffReason,
+          subject: conversations.subject,
+          createdAt: assistantInvolvements.createdAt,
+          updatedAt: assistantInvolvements.endedAt,
+        })
+        .from(assistantInvolvements)
+        .innerJoin(
+          conversations,
+          eq(conversations.id, assistantInvolvements.conversationId),
+        )
+        .where(
+          and(
+            eq(conversations.visitorPrincipalId, params.principalId),
+            isNull(conversations.mergedIntoConversationId),
+            conversationVisibilitySql(actor.principalId),
+          ),
+        )
+        .orderBy(desc(assistantInvolvements.createdAt))
+        .limit(perSource);
+      for (const r of rows) {
+        items.push({
+          kind: "ai_turn",
+          id: r.id,
+          title: r.subject ? `AI: ${r.subject}` : "AI assistant turn",
+          preview: r.handoffReason
+            ? `Handoff (${r.handoffReason})`
+            : `Status: ${r.status}`,
+          channel: "ai",
+          status: r.status,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt ?? r.createdAt,
         });
       }
     }

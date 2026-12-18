@@ -253,11 +253,61 @@ export async function commitCustomerTurn(
   }
   if (decision.outcome === "handoff")
     return handoff(db, current, decision, trace.attemptedSteps);
-  const draft =
-    turn.channelSettings.mode === "draft" ||
-    turn.budgetCheck.degradedMode === "draft_mode";
+  const budgetTriggered = turn.budgetCheck.degradedMode === "draft_mode";
+  const draft = turn.channelSettings.mode === "draft" || budgetTriggered;
   if (draft) await saveDraft(db, turn, decision, trace.sources);
   else await publishAnswer(db, turn, decision);
+  if (budgetTriggered) {
+    await emitBudgetExceededOnce(
+      db,
+      current.workspaceId,
+      turn.budgetCheck.reason ?? undefined,
+    );
+  }
+  await persistInvolvementTurn(db, turn, current.id, decision, draft);
+}
+
+async function emitBudgetExceededOnce(
+  db: Database,
+  workspaceId: string,
+  reason: string | undefined,
+) {
+  const period = reason?.includes("month") ? "monthly" : "daily";
+  const now = new Date();
+  const bucket =
+    period === "monthly"
+      ? now.toISOString().slice(0, 7)
+      : now.toISOString().slice(0, 10);
+  const expiresAt = new Date(
+    now.getTime() + (period === "monthly" ? 35 : 2) * 86_400_000,
+  );
+  const { kvStore } = await import("../../../database/quills/schema/kv");
+  const inserted = await db
+    .insert(kvStore)
+    .values({
+      workspaceKey: "_",
+      key: `assistant:budget-alert:${period}:${bucket}`,
+      value: { period, bucket },
+      expiresAt,
+    })
+    .onConflictDoNothing()
+    .returning({ key: kvStore.key });
+  if (inserted.length === 0) return;
+  await recordQuillsChange(db, null, {
+    type: "assistant.budget_exceeded",
+    entityType: "settings",
+    entityId: workspaceId,
+    payload: { period },
+  });
+}
+
+async function persistInvolvementTurn(
+  db: Database,
+  turn: CustomerTurn,
+  conversationId: Conversation["id"],
+  decision: CustomerDecision,
+  draft: boolean,
+) {
   const changes = {
     pendingMessageId: null,
     sources: decision.citations,
@@ -275,7 +325,7 @@ export async function commitCustomerTurn(
       ...changes,
       turnCount: draft ? 0 : 1,
       triggeredBy: "first_touch",
-      conversationId: current.id,
+      conversationId,
     });
   }
 }

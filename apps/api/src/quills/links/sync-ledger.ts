@@ -120,19 +120,27 @@ export async function isEchoOfLastWrite(
     .orderBy(desc(syncLedger.createdAt))
     .limit(1);
 
+  function sameVersion(a: string, b: string): boolean {
+    if (a === b) return true;
+    const msA = Date.parse(a);
+    const msB = Date.parse(b);
+    return Number.isFinite(msA) && Number.isFinite(msB) && msA === msB;
+  }
+
   if (!latest || Date.now() - latest.createdAt.getTime() > ECHO_WINDOW_MS) {
     return false;
   }
   if (latest.origin === input.incomingOrigin) {
     return (
-      !input.incomingVersion || latest.entityVersion === input.incomingVersion
+      !input.incomingVersion ||
+      sameVersion(latest.entityVersion, input.incomingVersion)
     );
   }
   return Boolean(
     input.providerRef &&
     latest.providerRef === input.providerRef &&
     input.incomingVersion &&
-    latest.entityVersion === input.incomingVersion,
+    sameVersion(latest.entityVersion, input.incomingVersion),
   );
 }
 

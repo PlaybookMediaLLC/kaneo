@@ -98,6 +98,10 @@ import { normalizeInvitationRole } from "./workspace-members/normalize-invitatio
 import { hideInaccessibleInvitationProjects } from "./project-access/hide-inaccessible-invitation-projects";
 import assertManagedProfileUnchanged from "./user/controllers/assert-managed-profile-unchanged";
 import { hideInvitationsFromNonInviters } from "./utils/hide-invitations-from-non-inviters";
+import {
+  extractOidcGroups,
+  reconcileOidcGroupRoles,
+} from "./utils/oidc-group-sync";
 import { assertOwnerInvitationResendAllowed } from "./utils/assert-owner-invitation-resend-allowed";
 import {
   assertNativeAuthApiKeyAllowed,
@@ -1415,6 +1419,29 @@ export const auth = betterAuth({
               code: typeof code === "string" ? code : undefined,
             });
           });
+          const claimName =
+            process.env.CUSTOM_OAUTH_GROUPS_CLAIM?.trim() || "groups";
+          const rawGroupsClaim = Object.hasOwn(profile, claimName)
+            ? profile[claimName]
+            : undefined;
+          if (
+            Array.isArray(rawGroupsClaim) ||
+            typeof rawGroupsClaim === "string"
+          ) {
+            const oidcGroups = extractOidcGroups(profile, claimName);
+            await reconcileOidcGroupRoles(
+              ctx.context.newSession.user.id,
+              oidcGroups,
+            ).catch((error) => {
+              const cause =
+                (error as { cause?: unknown } | null)?.cause ?? error;
+              const code = (cause as { code?: unknown } | null)?.code;
+              console.error("OIDC group role sync failed:", {
+                error: error instanceof Error ? error.name : typeof error,
+                code: typeof code === "string" ? code : undefined,
+              });
+            });
+          }
         }
       }
 

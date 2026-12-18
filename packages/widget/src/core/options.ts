@@ -125,20 +125,25 @@ function parseScopeList(v: unknown, field: string): string[] {
   });
 }
 
-const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+export const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+export const isNullStr = (v: unknown): v is string | null =>
+  v === null || isStr(v);
 const ENUMS: Record<string, readonly string[]> = {
-  placement: ["left", "right"],
-  announcements: ["card", "whisper", "full", "none"],
-  pageUrl: ["path", "origin", "none"],
-  preload: ["interaction", "idle"],
-  mode: ["full", "support"],
-  theme: ["auto", "light", "dark"],
+  placement: "left right".split(" "),
+  announcements: "card whisper full none".split(" "),
+  pageUrl: "path origin none".split(" "),
+  preload: "interaction idle".split(" "),
+  mode: "full support".split(" "),
+  theme: "auto light dark".split(" "),
   initialView: WIDGET_VIEWS,
 };
 
 export const themeSchema = makeSchema<ThemeOption>((v) =>
   isStr(v) && ENUMS.theme!.includes(v) ? (v as ThemeOption) : bad("theme"),
 );
+
+export const isOptStr = (v: unknown): v is string | undefined =>
+  v === undefined || isStr(v);
 
 function parseIdentity(v: unknown): RuntimeIdentity {
   if (!isRec(v)) bad("identity");
@@ -147,8 +152,8 @@ function parseIdentity(v: unknown): RuntimeIdentity {
   if (
     isNonEmpty(v.id) &&
     isNonEmpty(v.email) &&
-    (v.name === undefined || isStr(v.name)) &&
-    (v.avatarURL === undefined || isStr(v.avatarURL))
+    isOptStr(v.name) &&
+    isOptStr(v.avatarURL)
   ) {
     return { ...v } as RuntimeIdentity;
   }
@@ -180,8 +185,7 @@ const CHECKS: ReadonlyArray<
     "fallbackEmail",
     (v) =>
       isStr(v) &&
-      v.length >= 3 &&
-      v.length <= 320 &&
+      inRange(v.length, 3, 320) &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
   ],
   ["loadTimeoutMs", (v) => inRange(v, 250, 30000)],
@@ -222,7 +226,9 @@ function parseInitOptions(v: unknown): RuntimeInitOptions {
   if (!out.baseUrl && !(out.instanceUrl && out.workspace)) {
     bad(out.instanceUrl ? "workspace" : "instanceUrl");
   }
-  for (const k of ["allowedBoards", "changelogCategories"] as const) {
+  for (const k of "allowedBoards changelogCategories".split(" ") as Array<
+    "allowedBoards" | "changelogCategories"
+  >) {
     if (v[k] !== undefined) out[k] = parseScopeList(v[k], k);
   }
   for (const [k, allowed] of Object.entries(ENUMS)) {
@@ -236,7 +242,7 @@ function parseInitOptions(v: unknown): RuntimeInitOptions {
   if (v.offset !== undefined) {
     if (!isRec(v.offset)) bad("offset");
     const offset: { bottom?: number; side?: number } = {};
-    for (const k of ["bottom", "side"] as const) {
+    for (const k of "bottom side".split(" ") as Array<"bottom" | "side">) {
       if (v.offset[k] !== undefined) {
         if (!isPx(v.offset[k])) bad(`offset.${k}`);
         offset[k] = v.offset[k];

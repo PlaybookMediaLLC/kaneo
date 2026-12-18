@@ -241,6 +241,17 @@ describe.skipIf(!url)(
         "dana@enterprise.test",
       );
 
+      // 1b. GitHub issue sync PII-safe loader never leaks seeded email or customer display name (#305)
+      const { loadPiiSafeTaskCustomerContext } =
+        await import("../plugins/github/services/customer-context");
+      const ghContext = await loadPiiSafeTaskCustomerContext(taskId);
+      expect(ghContext).not.toBeNull();
+      const ghBody = formatIssueBody("Implement SAML", taskId, ghContext);
+      expect(ghBody).toContain("Enterprise Co");
+      expect(ghBody).toContain("Enterprise SAML Login");
+      expect(ghBody).not.toContain("dana@enterprise.test");
+      expect(ghBody).not.toContain("Dana Buyer");
+
       // 2. Member WITHOUT access to projectId is denied (private project boundary enforced by route `project:` check)
       const noProjectUser = await restrictedMember(env, [], "member");
       const deniedRes = await teamJson(
@@ -432,7 +443,28 @@ describe.skipIf(!url)(
       ]);
       expect(setupRead.body.modules.surveys).toBe(true);
 
-      // 4. Switch to full preset -> enables everything cleanly
+      // 4. Turning off helpCenter, changelog, and ai hides those widget surfaces & AI (#307)
+      await teamJson("PUT", "/settings/widget", { body: { enabled: true } });
+      await teamJson("PUT", "/settings/labs", {
+        body: { helpCenter: false, changelog: false, ai: false },
+      });
+      const widgetCfgOff = await app.request(
+        `http://test/quills-public/${contractEnv().a}/widget/config.json`,
+      );
+      expect(widgetCfgOff.status).toBe(200);
+      const widgetCfgOffBody = (await widgetCfgOff.json()) as {
+        enabled: boolean;
+        config: {
+          tabs: { help: boolean; changelog: boolean };
+          ai: boolean;
+        };
+      };
+      expect(widgetCfgOffBody.enabled).toBe(true);
+      expect(widgetCfgOffBody.config.tabs.help).toBe(false);
+      expect(widgetCfgOffBody.config.tabs.changelog).toBe(false);
+      expect(widgetCfgOffBody.config.ai).toBe(false);
+
+      // 5. Switch to full preset -> enables everything cleanly
       const fullRes = await teamJson("POST", "/settings/preset", {
         body: { preset: "full" },
       });
@@ -440,6 +472,14 @@ describe.skipIf(!url)(
       expect(fullRes.body.modules.supportTickets).toBe(true);
       expect(fullRes.body.modules.ai).toBe(true);
       expect(fullRes.body.modules.statusPage).toBe(true);
+    });
+
+    it("#302 pricing plan definitions and billing schema enforce zero voter or board caps", async () => {
+      const { workspaceBillingSchema } = await import("../billing/response");
+      const shapeKeys = Object.keys(workspaceBillingSchema.shape);
+      expect(shapeKeys.some((k) => /voter|boardCap|maxBoards/i.test(k))).toBe(
+        false,
+      );
     });
   },
 );

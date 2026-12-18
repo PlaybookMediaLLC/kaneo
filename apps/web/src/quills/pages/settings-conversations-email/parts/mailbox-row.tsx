@@ -15,6 +15,7 @@ import {
   type StatusTone,
 } from "../../../ui/upstream";
 import { MailboxRowActions } from "./mailbox-row-actions";
+import { MailboxSettingsDialog } from "./mailbox-settings-dialog";
 
 export type MailboxItem = ListMailboxesResponse["items"][number];
 
@@ -65,7 +66,7 @@ function renderMailboxBadges(mailbox: MailboxItem, t: (k: string) => string) {
   );
 }
 
-/** One connected mailbox row with health status, AI toggle (shared only), sync, reconnect, and safe disconnect. */
+/** One connected mailbox row with health status, AI toggle (shared only), sync, alerts settings, reconnect, and safe disconnect. */
 export function MailboxRow({ workspaceId, mailbox }: MailboxRowProps) {
   const { t } = useTranslation("quills");
   const team = useTeamRuntime();
@@ -74,6 +75,7 @@ export function MailboxRow({ workspaceId, mailbox }: MailboxRowProps) {
   const disconnect = useDisconnectMailbox(team.viewer);
   const update = useUpdateMailbox(team.viewer);
   const [confirming, setConfirming] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
   const param = { workspaceId, mailboxId: mailbox.id };
   const isShared = mailbox.accountKind === "shared";
   const canEdit = isShared
@@ -122,9 +124,16 @@ export function MailboxRow({ workspaceId, mailbox }: MailboxRowProps) {
               },
             )
           }
+          onConfigureClick={() => setConfiguring(true)}
           onDisconnectClick={() => setConfirming(true)}
         />
       </SettingsRow>
+      <MailboxSettingsDialog
+        workspaceId={workspaceId}
+        mailbox={mailbox}
+        open={configuring}
+        onOpenChange={setConfiguring}
+      />
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

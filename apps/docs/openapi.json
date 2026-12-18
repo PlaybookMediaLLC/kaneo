@@ -78217,10 +78217,11 @@
                             "type": "string",
                             "enum": [
                               "email_match",
+                              "external_id_match",
                               "name_and_company_match",
                               "name_match"
                             ],
-                            "description": "Why the pair matched. `email_match`: same email; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
+                            "description": "Why the pair matched. `email_match`: same primary or secondary email; `external_id_match`: same external ID; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
                             "example": "email_match"
                           },
                           "confidence": {
@@ -78229,7 +78230,7 @@
                               "high",
                               "medium"
                             ],
-                            "description": "How likely the pair is the same person. `high` for an email match or a name and company match; `medium` for a name match alone.",
+                            "description": "How likely the pair is the same person. `high` for an email, external ID, or name and company match; `medium` for a name match alone.",
                             "example": "high"
                           },
                           "primaryPrincipalId": {
@@ -82009,7 +82010,8 @@
                 "post",
                 "comment",
                 "signal",
-                "survey"
+                "survey",
+                "ai_turn"
               ],
               "description": "Only items of this kind: `conversation`, `ticket`, `post`, `comment`, `signal` or `survey`. Omit for every kind.",
               "example": "ticket"
@@ -82055,9 +82057,10 @@
                               "post",
                               "comment",
                               "signal",
-                              "survey"
+                              "survey",
+                              "ai_turn"
                             ],
-                            "description": "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey.",
+                            "description": "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey; `ai_turn`: an AI assistant involvement on one of their conversations.",
                             "example": "conversation"
                           },
                           "id": {
@@ -110257,6 +110260,7 @@
                           "board.settings_updated",
                           "survey.deleted",
                           "settings.ai_budget_updated",
+                          "assistant.budget_exceeded",
                           "settings.ai_provider_keys_updated",
                           "assistant.resolution_feedback_recorded",
                           "help_center.article_freshness_updated",
@@ -110827,6 +110831,7 @@
                         "board.settings_updated",
                         "survey.deleted",
                         "settings.ai_budget_updated",
+                        "assistant.budget_exceeded",
                         "settings.ai_provider_keys_updated",
                         "assistant.resolution_feedback_recorded",
                         "help_center.article_freshness_updated",
@@ -111555,6 +111560,7 @@
                         "board.settings_updated",
                         "survey.deleted",
                         "settings.ai_budget_updated",
+                        "assistant.budget_exceeded",
                         "settings.ai_provider_keys_updated",
                         "assistant.resolution_feedback_recorded",
                         "help_center.article_freshness_updated",
@@ -138787,6 +138793,163 @@
         }
       }
     },
+    "/quills/{workspaceId}/tickets/merges": {
+      "get": {
+        "operationId": "listQuillsTicketMerges",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "List recent ticket merges in the workspace",
+        "description": "Returns up to 50 recent ticket merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent ticket merge records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Merge record ID, a UUID. Use it to undo the merge.",
+                            "example": "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe"
+                          },
+                          "entityKind": {
+                            "type": "string",
+                            "enum": [
+                              "conversation",
+                              "ticket"
+                            ],
+                            "description": "What was merged. `conversation`: a conversation into another; `ticket`: a ticket into another.",
+                            "example": "conversation"
+                          },
+                          "sourceId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that was merged away (the source).",
+                            "example": "conversation_01m8rzbm5kfqfrqfj1rjzd94ch"
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that the source was merged into (the target).",
+                            "example": "conversation_01m8rzbm5kfqfrqfhr5vnf92pk"
+                          },
+                          "crossRequester": {
+                            "type": "boolean",
+                            "description": "Whether the source and target had different requesters.",
+                            "example": false
+                          },
+                          "crossCompany": {
+                            "type": "boolean",
+                            "description": "Whether the source and target belonged to different companies, both known.",
+                            "example": false
+                          },
+                          "notifyRequester": {
+                            "type": "boolean",
+                            "description": "Whether the merge notices in the conversations were posted as customer-visible system messages rather than internal notes. A ticket's own merge note is always internal.",
+                            "example": false
+                          },
+                          "mergedByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who merged. Null when that principal was deleted.",
+                            "example": "principal_01m8rzbm5kfqfrqfhab8sk7x9b"
+                          },
+                          "undoneAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "Time the merge was undone, in ISO 8601 UTC. Null while it's in place.",
+                            "example": null
+                          },
+                          "undoneByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who undid the merge. Null while it's in place or when that principal was deleted.",
+                            "example": null
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the merge, in ISO 8601 UTC.",
+                            "example": "2026-12-16T09:26:53.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityKind",
+                          "sourceId",
+                          "targetId",
+                          "crossRequester",
+                          "crossCompany",
+                          "notifyRequester",
+                          "mergedByPrincipalId",
+                          "undoneAt",
+                          "undoneByPrincipalId",
+                          "createdAt"
+                        ],
+                        "description": "A reversible merge of one conversation or ticket into another, with what's needed to undo it kept on the server."
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/tickets/merge/preview": {
       "post": {
         "operationId": "previewQuillsTicketMerge",
@@ -138867,6 +139030,11 @@
                       "description": "Number of ticket-scoped messages and notes that would move to the target.",
                       "example": 4
                     },
+                    "attachmentsToMove": {
+                      "type": "number",
+                      "description": "Number of attachments on source ticket messages that would move to the target.",
+                      "example": 2
+                    },
                     "crossRequester": {
                       "type": "boolean",
                       "description": "Whether any source ticket has a different requester than the target, both set.",
@@ -138874,7 +139042,7 @@
                     },
                     "crossCompany": {
                       "type": "boolean",
-                      "description": "Whether any source ticket's company differs from the target ticket's company, both set.",
+                      "description": "Whether any source ticket's company (or requester's company fallback) differs from the target's, both set.",
                       "example": false
                     },
                     "requiresConfirmation": {
@@ -138887,6 +139055,7 @@
                     "targetTicketId",
                     "sourceCount",
                     "messagesToMove",
+                    "attachmentsToMove",
                     "crossRequester",
                     "crossCompany",
                     "requiresConfirmation"
@@ -157380,6 +157549,163 @@
           },
           "409": {
             "description": "The version is stale or an attribute is archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/conversations/merges": {
+      "get": {
+        "operationId": "listQuillsConversationMerges",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "List recent conversation merges in the workspace",
+        "description": "Returns up to 50 recent conversation merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent conversation merge records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Merge record ID, a UUID. Use it to undo the merge.",
+                            "example": "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe"
+                          },
+                          "entityKind": {
+                            "type": "string",
+                            "enum": [
+                              "conversation",
+                              "ticket"
+                            ],
+                            "description": "What was merged. `conversation`: a conversation into another; `ticket`: a ticket into another.",
+                            "example": "conversation"
+                          },
+                          "sourceId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that was merged away (the source).",
+                            "example": "conversation_01m8rzbm5kfqfrqfj1rjzd94ch"
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that the source was merged into (the target).",
+                            "example": "conversation_01m8rzbm5kfqfrqfhr5vnf92pk"
+                          },
+                          "crossRequester": {
+                            "type": "boolean",
+                            "description": "Whether the source and target had different requesters.",
+                            "example": false
+                          },
+                          "crossCompany": {
+                            "type": "boolean",
+                            "description": "Whether the source and target belonged to different companies, both known.",
+                            "example": false
+                          },
+                          "notifyRequester": {
+                            "type": "boolean",
+                            "description": "Whether the merge notices in the conversations were posted as customer-visible system messages rather than internal notes. A ticket's own merge note is always internal.",
+                            "example": false
+                          },
+                          "mergedByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who merged. Null when that principal was deleted.",
+                            "example": "principal_01m8rzbm5kfqfrqfhab8sk7x9b"
+                          },
+                          "undoneAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "Time the merge was undone, in ISO 8601 UTC. Null while it's in place.",
+                            "example": null
+                          },
+                          "undoneByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who undid the merge. Null while it's in place or when that principal was deleted.",
+                            "example": null
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the merge, in ISO 8601 UTC.",
+                            "example": "2026-12-16T09:26:53.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityKind",
+                          "sourceId",
+                          "targetId",
+                          "crossRequester",
+                          "crossCompany",
+                          "notifyRequester",
+                          "mergedByPrincipalId",
+                          "undoneAt",
+                          "undoneByPrincipalId",
+                          "createdAt"
+                        ],
+                        "description": "A reversible merge of one conversation or ticket into another, with what's needed to undo it kept on the server."
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
             "content": {
               "application/json": {
                 "schema": {
@@ -187437,7 +187763,7 @@
           "Data transfer and jobs"
         ],
         "summary": "Export the full workspace as a portable .zip archive (NDJSON + Markdown KB + manifest)",
-        "description": "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), and articles/<slug>.md for live KB articles, and returns it inline as base64. Operational tables such as events, jobs and rate limits are left out, and attachment bytes are not included. The request builds the whole archive before it answers. Records a completed export run, which appears in `listQuillsExportRuns` but has no downloadable file, and an `export.finished` event. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
+        "description": "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), articles/<slug>.md for live KB articles, and bounded attachment bytes from storage when available, returning it inline as base64. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
         "parameters": [
           {
             "schema": {
@@ -187611,6 +187937,127 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/transfer/full-import": {
+      "post": {
+        "operationId": "importQuillsWorkspaceZip",
+        "tags": [
+          "Data transfer and jobs"
+        ],
+        "summary": "Restore a portable workspace .zip archive into this workspace",
+        "description": "Validates and restores a portable workspace .zip archive generated by `exportQuillsWorkspaceZip` into an empty workspace, supporting `dryRun` preview (rolled back via savepoint). Requires an interactive session plus `manage_settings` and `view_revenue`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "zipBase64": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 32000000,
+                    "description": "Base64-encoded PKZIP workspace archive."
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "When true, validates and plans the import inside a rolled-back savepoint without committing rows.",
+                    "example": false
+                  }
+                },
+                "required": [
+                  "zipBase64"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Summary of the restored workspace archive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dryRun": {
+                      "type": "boolean"
+                    },
+                    "restoredFileCount": {
+                      "type": "integer"
+                    },
+                    "tablesImported": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "dryRun",
+                    "restoredFileCount",
+                    "tablesImported"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Archive is malformed, invalid, or references disallowed storage keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Target workspace is not empty",
             "content": {
               "application/json": {
                 "schema": {
@@ -189431,7 +189878,9 @@
                       "message.note_created",
                       "link.created",
                       "link.deleted",
-                      "link.state_changed"
+                      "link.state_changed",
+                      "csat.low",
+                      "webhook.failing"
                     ],
                     "description": "The event that starts the workflow. `conversation.status_changed`, `conversation.assigned`, `conversation.priority_changed`, `conversation.attribute_changed` and `conversation.tags_changed`: the conversation's status, assignment, priority, a custom attribute or its tags changed. `message.created`: a new message. `message.note_created`: a new private note. Changes that a workflow run or a scheduled sweep makes never start a run.",
                     "example": "message.created"
@@ -193043,7 +193492,9 @@
                       "message.note_created",
                       "link.created",
                       "link.deleted",
-                      "link.state_changed"
+                      "link.state_changed",
+                      "csat.low",
+                      "webhook.failing"
                     ],
                     "description": "The event that starts the workflow. `conversation.status_changed`, `conversation.assigned`, `conversation.priority_changed`, `conversation.attribute_changed` and `conversation.tags_changed`: the conversation's status, assignment, priority, a custom attribute or its tags changed. `message.created`: a new message. `message.note_created`: a new private note. Changes that a workflow run or a scheduled sweep makes never start a run. Leave it out to keep the current trigger.",
                     "example": "message.created"
@@ -209662,6 +210113,11 @@
                             "description": "One-line description of the action, written when it was proposed",
                             "example": "Close the conversation"
                           },
+                          "args": {
+                            "type": "object",
+                            "additionalProperties": {},
+                            "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
+                          },
                           "previewDiff": {
                             "type": [
                               "object",
@@ -209963,6 +210419,11 @@
                       "type": "string",
                       "description": "One-line description of the action, written when it was proposed",
                       "example": "Close the conversation"
+                    },
+                    "args": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
                       "type": [
@@ -210271,6 +210732,11 @@
                           "type": "string",
                           "description": "One-line description of the action, written when it was proposed",
                           "example": "Close the conversation"
+                        },
+                        "args": {
+                          "type": "object",
+                          "additionalProperties": {},
+                          "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {
                           "type": [
@@ -210901,6 +211367,7 @@
                             "board.settings_updated",
                             "survey.deleted",
                             "settings.ai_budget_updated",
+                            "assistant.budget_exceeded",
                             "settings.ai_provider_keys_updated",
                             "assistant.resolution_feedback_recorded",
                             "help_center.article_freshness_updated",
@@ -211135,6 +211602,11 @@
                       "type": "string",
                       "description": "One-line description of the action, written when it was proposed",
                       "example": "Close the conversation"
+                    },
+                    "args": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
                       "type": [
@@ -211489,6 +211961,11 @@
                           "type": "string",
                           "description": "One-line description of the action, written when it was proposed",
                           "example": "Close the conversation"
+                        },
+                        "args": {
+                          "type": "object",
+                          "additionalProperties": {},
+                          "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {
                           "type": [
@@ -212119,6 +212596,7 @@
                             "board.settings_updated",
                             "survey.deleted",
                             "settings.ai_budget_updated",
+                            "assistant.budget_exceeded",
                             "settings.ai_provider_keys_updated",
                             "assistant.resolution_feedback_recorded",
                             "help_center.article_freshness_updated",

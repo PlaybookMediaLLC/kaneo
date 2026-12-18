@@ -3060,6 +3060,15 @@
 			"toast": {
 				"testEmailError": "Não foi possível enviar o e-mail de teste.",
 				"testEmailSent": "E-mail de teste enviado para {{to}}"
+			},
+			"doctor": {
+				"aiProvider": "AI provider",
+				"email": "Outbound email",
+				"inboundEmail": "Inbound email",
+				"pgvector": "PostgreSQL pgvector",
+				"publicUrl": "Public URL",
+				"storage": "Object storage",
+				"title": "First-Run Doctor"
 			}
 		},
 		"adminOverview": {

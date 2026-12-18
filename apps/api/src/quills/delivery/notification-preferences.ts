@@ -241,9 +241,26 @@ const updatePreferences = defineQuillsRoute({
           ]),
         ),
     };
+    let insertDigest = body.digestFrequency;
+    if (insertDigest === undefined) {
+      const raw = await readSettingsKey(db, "metadata", "notificationDefaults");
+      const rawDigest =
+        raw && typeof raw === "object"
+          ? (raw as { digestFrequency?: unknown }).digestFrequency
+          : undefined;
+      if (rawDigest === "hourly" || rawDigest === "daily") {
+        insertDigest = rawDigest;
+      }
+    }
     const [row] = await db
       .insert(notificationPreferences)
-      .values({ principalId: actor.principalId, ...fields })
+      .values({
+        principalId: actor.principalId,
+        ...fields,
+        ...(insertDigest !== undefined
+          ? { digestFrequency: insertDigest }
+          : {}),
+      })
       .onConflictDoUpdate({
         target: [
           notificationPreferences.workspaceId,

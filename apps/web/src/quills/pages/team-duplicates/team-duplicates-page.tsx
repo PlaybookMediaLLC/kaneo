@@ -16,6 +16,7 @@ import type { Suggestion } from "./parts/suggestion-detail";
 import { SuggestionList, type SuggestionFilter } from "./parts/suggestion-list";
 import { SuggestionListRow } from "./parts/suggestion-list-row";
 import { SuggestionView } from "./parts/suggestion-view";
+import { HygieneSignalsSection } from "./parts/hygiene-signals-section";
 import { EmptyState } from "../../ui/empty-state";
 import { DuplicatesArt } from "../../ui/illustrations/duplicates-art";
 
@@ -137,6 +138,7 @@ export function TeamDuplicatesPage({ workspaceId }: TeamDuplicatesPageProps) {
           }}
           message={message}
         >
+          <HygieneSignalsSection workspaceId={workspaceId} />
           <TeamStateView
             loading={list.isLoading}
             problem={list.error ?? null}

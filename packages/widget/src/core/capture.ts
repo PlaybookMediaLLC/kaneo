@@ -41,27 +41,25 @@ function loadCaptureScript(url: string): Promise<CaptureGlobal> {
   if (window.__QUILLS_CAPTURE__?.capturePage) {
     return Promise.resolve(window.__QUILLS_CAPTURE__);
   }
-  if (pendingLoad) return pendingLoad;
-  pendingLoad = new Promise<CaptureGlobal>((resolve, reject) => {
+  return (pendingLoad ??= new Promise<CaptureGlobal>((resolve, reject) => {
+    const fail = () => {
+      pendingLoad = null;
+      reject(new Error("Capture failed"));
+    };
     const script = document.createElement("script");
     script.src = url;
     script.async = true;
     script.onload = () => {
       const cap = window.__QUILLS_CAPTURE__;
       if (cap?.capturePage) resolve(cap);
-      else {
-        pendingLoad = null;
-        reject(new Error("Capture failed"));
-      }
+      else fail();
     };
     script.onerror = () => {
-      pendingLoad = null;
       script.remove();
-      reject(new Error("Capture failed"));
+      fail();
     };
-    (document.head ?? document.documentElement).appendChild(script);
-  });
-  return pendingLoad;
+    (document.head ?? document.documentElement).append(script);
+  }));
 }
 
 /** The box has an area and some of it is inside the `width` by `height` viewport. */

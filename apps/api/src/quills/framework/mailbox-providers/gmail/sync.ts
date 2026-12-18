@@ -1,14 +1,17 @@
-import type { MailboxFolderRole } from "../../../../database/quills/types";
-import { MAX_RAW_EML_BYTES } from "../../../inbound/mime-parser";
 import { providerFetchJson } from "../http";
 import {
   type MailboxAdapterContext,
   type MailboxOAuthCredentials,
-  type ProviderMessageEnvelope,
   type ProviderStateDelta,
   type ProviderSyncBatch,
   MailboxProviderError,
 } from "../types";
+import {
+  drainGmailBackfill,
+  fetchGmailMessageBatch,
+  fetchSnoozedThreads,
+  listGmailWindowIds,
+} from "./backfill";
 
 const GMAIL_BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -25,101 +28,18 @@ interface GmailHistoryEntry {
   }>;
 }
 
+interface GmailCandidateResult {
+  candidateIds: string[];
+  stateDeltas: ProviderStateDelta[];
+  nextHistoryId: string | undefined;
+  nextPageToken?: string;
+  pendingHistoryId?: string;
+  initialWindowPageToken?: string;
+  completedInitialWindow?: boolean;
+}
+
 function authHeader(accessToken: string) {
   return { authorization: `Bearer ${accessToken}` };
-}
-
-function classifyFolder(labels: readonly string[]): MailboxFolderRole {
-  if (labels.includes("SPAM")) return "spam";
-  if (labels.includes("DRAFT")) return "drafts";
-  if (labels.includes("SENT") && !labels.includes("INBOX")) return "sent";
-  if (labels.includes("INBOX")) return "inbox";
-  return "archive";
-}
-
-async function fetchSnoozedThreads(accessToken: string): Promise<Set<string>> {
-  const res = await providerFetchJson<{ threads?: Array<{ id?: string }> }>({
-    provider: "gmail",
-    url: `${GMAIL_BASE}/threads?q=${encodeURIComponent("in:snoozed")}&maxResults=100`,
-    headers: authHeader(accessToken),
-  });
-  return new Set(
-    (res.threads ?? [])
-      .map((t) => t.id)
-      .filter((id): id is string => Boolean(id)),
-  );
-}
-
-function buildFetchedEnvelope(
-  id: string,
-  res: {
-    threadId?: string;
-    labelIds?: string[];
-    raw?: string;
-  },
-  snoozedThreads: ReadonlySet<string>,
-): ProviderMessageEnvelope {
-  const labels = res.labelIds ?? [];
-  const isSnoozed = Boolean(res.threadId && snoozedThreads.has(res.threadId));
-  if (labels.includes("DRAFT") || labels.includes("TRASH")) {
-    return {
-      externalMessageId: id,
-      externalThreadId: res.threadId ?? null,
-      folderRole: "drafts",
-      isRead: true,
-      isStarred: false,
-      isSnoozed: false,
-      skipReason: "draft",
-    };
-  }
-  const rawBytes = res.raw
-    ? new Uint8Array(Buffer.from(res.raw, "base64url"))
-    : new Uint8Array(0);
-  const base: ProviderMessageEnvelope = {
-    externalMessageId: id,
-    externalThreadId: res.threadId ?? null,
-    folderRole: classifyFolder(labels),
-    isRead: !labels.includes("UNREAD"),
-    isStarred: labels.includes("STARRED"),
-    isSnoozed,
-    sizeBytes: rawBytes.byteLength,
-  };
-  return rawBytes.byteLength > MAX_RAW_EML_BYTES
-    ? { ...base, skipReason: "oversize" }
-    : { ...base, rawBytes };
-}
-
-async function fetchRawMessage(
-  accessToken: string,
-  id: string,
-  snoozedThreads: ReadonlySet<string>,
-): Promise<ProviderMessageEnvelope> {
-  try {
-    const res = await providerFetchJson<{
-      id: string;
-      threadId?: string;
-      labelIds?: string[];
-      sizeEstimate?: number;
-      raw?: string;
-    }>({
-      provider: "gmail",
-      url: `${GMAIL_BASE}/messages/${encodeURIComponent(id)}?format=raw`,
-      headers: authHeader(accessToken),
-    });
-    return buildFetchedEnvelope(id, res, snoozedThreads);
-  } catch (error) {
-    if (error instanceof MailboxProviderError && error.code === "not_found") {
-      return {
-        externalMessageId: id,
-        folderRole: "inbox",
-        isRead: true,
-        isStarred: false,
-        isSnoozed: false,
-        skipReason: "not_found",
-      };
-    }
-    throw error;
-  }
 }
 
 function pushLabelAddedDeltas(
@@ -170,7 +90,6 @@ function collectHistoryChanges(
 ) {
   const addedIds = new Set<string>();
   const stateDeltas: ProviderStateDelta[] = [];
-
   for (const entry of history) {
     for (const item of entry.messagesAdded ?? []) {
       if (item.message?.id) addedIds.add(item.message.id);
@@ -188,36 +107,6 @@ function collectHistoryChanges(
     }
   }
   return { addedIds: [...addedIds], stateDeltas };
-}
-
-async function listBoundedLookbackIds(
-  accessToken: string,
-  maxMessages: number,
-): Promise<{ ids: string[]; historyId: string }> {
-  const [profile, list] = await Promise.all([
-    providerFetchJson<{ historyId: string }>({
-      provider: "gmail",
-      url: `${GMAIL_BASE}/profile`,
-      headers: authHeader(accessToken),
-    }),
-    providerFetchJson<{ messages?: Array<{ id?: string }> }>({
-      provider: "gmail",
-      url: `${GMAIL_BASE}/messages?includeSpamTrash=true&maxResults=${Math.min(maxMessages, 100)}&q=${encodeURIComponent("-in:trash -in:drafts")}`,
-      headers: authHeader(accessToken),
-    }),
-  ]);
-  const ids = (list.messages ?? [])
-    .map((m) => m.id)
-    .filter((id): id is string => Boolean(id));
-  return { ids, historyId: profile.historyId };
-}
-
-interface GmailCandidateResult {
-  candidateIds: string[];
-  stateDeltas: ProviderStateDelta[];
-  nextHistoryId: string | undefined;
-  nextPageToken?: string;
-  pendingHistoryId?: string;
 }
 
 async function fetchGmailHistoryCandidates(args: {
@@ -257,10 +146,12 @@ async function fetchGmailHistoryCandidates(args: {
     };
   } catch (error) {
     if (error instanceof MailboxProviderError && error.code === "not_found") {
-      const fb = await listBoundedLookbackIds(
-        args.accessToken,
-        args.maxMessages,
-      );
+      const fb = await listGmailWindowIds({
+        accessToken: args.accessToken,
+        maxMessages: args.maxMessages,
+        query: "newer_than:30d -in:trash -in:drafts",
+        includeProfile: true,
+      });
       return {
         candidateIds: fb.ids,
         stateDeltas: [],
@@ -271,102 +162,132 @@ async function fetchGmailHistoryCandidates(args: {
   }
 }
 
-async function resolveGmailCandidates(args: {
-  accessToken: string;
-  historyId: string | undefined;
-  maxMessages: number;
-  snoozedThreads: ReadonlySet<string>;
-  prevSnoozed: ReadonlySet<string>;
-  pendingIds: string[];
-  pageToken: string | undefined;
-  pendingHistoryId: string | undefined;
-}): Promise<GmailCandidateResult> {
-  if (!args.historyId) {
-    const initial = await listBoundedLookbackIds(
-      args.accessToken,
-      args.maxMessages,
-    );
+async function resolveGmailCandidates(
+  ctx: MailboxAdapterContext,
+  accessToken: string,
+  snoozedThreads: ReadonlySet<string>,
+): Promise<GmailCandidateResult> {
+  const c = ctx.cursor;
+  const initialPageToken =
+    typeof c.gmailInitialPageToken === "string"
+      ? c.gmailInitialPageToken
+      : undefined;
+  if (!c.gmailHistoryId || (!c.initialWindowDone && initialPageToken)) {
+    const initial = await listGmailWindowIds({
+      accessToken,
+      maxMessages: ctx.maxMessages,
+      query: "newer_than:30d -in:trash -in:drafts",
+      pageToken: initialPageToken,
+      includeProfile: !c.gmailHistoryId,
+    });
     return {
       candidateIds: initial.ids,
       stateDeltas: [],
-      nextHistoryId: initial.historyId,
+      nextHistoryId: c.gmailHistoryId ?? initial.historyId,
+      initialWindowPageToken: initial.nextPageToken,
+      completedInitialWindow: !initial.nextPageToken,
     };
   }
-  if (args.pendingIds.length > 0) {
+  const pendingIds = Array.isArray(c.gmailPendingIds)
+    ? (c.gmailPendingIds as string[])
+    : [];
+  const pageToken =
+    typeof c.gmailPageToken === "string" ? c.gmailPageToken : undefined;
+  const pendingHistoryId =
+    typeof c.gmailPendingHistoryId === "string"
+      ? c.gmailPendingHistoryId
+      : undefined;
+  if (pendingIds.length > 0) {
     return {
-      candidateIds: args.pendingIds,
+      candidateIds: pendingIds,
       stateDeltas: [],
-      nextHistoryId: args.historyId,
-      nextPageToken: args.pageToken,
-      pendingHistoryId: args.pendingHistoryId,
+      nextHistoryId: c.gmailHistoryId,
+      nextPageToken: pageToken,
+      pendingHistoryId,
     };
   }
-  return fetchGmailHistoryCandidates({ ...args, historyId: args.historyId });
+  return fetchGmailHistoryCandidates({
+    accessToken,
+    historyId: c.gmailHistoryId,
+    maxMessages: ctx.maxMessages,
+    snoozedThreads,
+    prevSnoozed: new Set<string>(c.gmailSnoozedThreadIds ?? []),
+    pageToken,
+    pendingHistoryId,
+  });
 }
 
-async function fetchGmailMessageBatch(
-  accessToken: string,
-  ids: readonly string[],
-  snoozedThreads: ReadonlySet<string>,
-) {
-  const messages: ProviderMessageEnvelope[] = [];
-  const poisonMessages: Array<{
-    externalMessageId: string;
-    errorCode: string;
-  }> = [];
-  for (const id of ids) {
-    const env = await fetchRawMessage(accessToken, id, snoozedThreads);
-    if (env.skipReason === "oversize") {
-      poisonMessages.push({ externalMessageId: id, errorCode: "oversize" });
-    } else if (!env.skipReason) {
-      messages.push(env);
-    }
-  }
-  return { messages, poisonMessages };
+async function resolveGmailBackfill(args: {
+  ctx: MailboxAdapterContext;
+  accessToken: string;
+  resolved: GmailCandidateResult;
+  slice: readonly string[];
+  remainingIds: readonly string[];
+}) {
+  const { ctx, resolved, slice, remainingIds } = args;
+  const initialWindowDone = resolved.initialWindowPageToken
+    ? false
+    : Boolean(
+        ctx.cursor.initialWindowDone ||
+        resolved.completedInitialWindow ||
+        remainingIds.length === 0,
+      );
+  const startBackfill =
+    Boolean(resolved.completedInitialWindow) &&
+    remainingIds.length === 0 &&
+    ctx.cursor.backfillComplete === undefined;
+  const backfillComplete = startBackfill ? false : ctx.cursor.backfillComplete;
+  const backfillCursor = startBackfill
+    ? "start"
+    : (ctx.cursor.backfillCursor ?? null);
+  const canDrain = remainingIds.length === 0 && !resolved.nextPageToken;
+  const backfill = canDrain
+    ? await drainGmailBackfill({
+        accessToken: args.accessToken,
+        initialWindowDone,
+        backfillComplete,
+        backfillCursor,
+        budget: Math.max(0, ctx.maxMessages - slice.length),
+        slice,
+      })
+    : { ids: [], backfillCursor, backfillComplete };
+  return { initialWindowDone, backfill };
 }
 
 /**
- * Gmail incremental delta sync:
- * - Uses `history.list` with full `nextPageToken` + pending-ID draining so >25-message
- *   bursts never advance `gmailHistoryId` past uningested emails (#301).
- * - Falls back to bounded `includeSpamTrash=true` lookback on `404` expired historyId.
- * - Reconciles Gmail snooze via `threads.list?q=in:snoozed` and skips vanished `404` messages.
+ * Gmail incremental delta sync (#301): 30-day initial window + bounded background
+ * history backfill, full nextPageToken draining, expired historyId fallback, and snooze reconciliation.
  */
 export async function syncGmailDelta(
   ctx: MailboxAdapterContext,
 ): Promise<ProviderSyncBatch> {
-  const creds = ctx.credentials as MailboxOAuthCredentials;
-  const snoozedThreads = await fetchSnoozedThreads(creds.accessToken);
-  const resolved = await resolveGmailCandidates({
-    accessToken: creds.accessToken,
-    historyId: ctx.cursor.gmailHistoryId,
-    maxMessages: ctx.maxMessages,
-    snoozedThreads,
-    prevSnoozed: new Set<string>(ctx.cursor.gmailSnoozedThreadIds ?? []),
-    pendingIds: Array.isArray(ctx.cursor.gmailPendingIds)
-      ? (ctx.cursor.gmailPendingIds as string[])
-      : [],
-    pageToken:
-      typeof ctx.cursor.gmailPageToken === "string"
-        ? ctx.cursor.gmailPageToken
-        : undefined,
-    pendingHistoryId:
-      typeof ctx.cursor.gmailPendingHistoryId === "string"
-        ? ctx.cursor.gmailPendingHistoryId
-        : undefined,
-  });
-  const slice = resolved.candidateIds.slice(0, ctx.maxMessages);
-  const remainingIds = resolved.candidateIds.slice(ctx.maxMessages);
-  const { messages, poisonMessages } = await fetchGmailMessageBatch(
-    creds.accessToken,
-    slice,
+  const { accessToken } = ctx.credentials as MailboxOAuthCredentials;
+  const snoozedThreads = await fetchSnoozedThreads(accessToken);
+  const resolved = await resolveGmailCandidates(
+    ctx,
+    accessToken,
     snoozedThreads,
   );
-  const hasMore = remainingIds.length > 0 || Boolean(resolved.nextPageToken);
-  const finalHistoryId = hasMore
-    ? resolved.nextHistoryId
-    : (resolved.pendingHistoryId ?? resolved.nextHistoryId);
-
+  const slice = resolved.candidateIds.slice(0, ctx.maxMessages);
+  const remainingIds = resolved.candidateIds.slice(ctx.maxMessages);
+  const { initialWindowDone, backfill } = await resolveGmailBackfill({
+    ctx,
+    accessToken,
+    resolved,
+    slice,
+    remainingIds,
+  });
+  const { messages, poisonMessages } = await fetchGmailMessageBatch(
+    accessToken,
+    [...slice, ...backfill.ids],
+    snoozedThreads,
+  );
+  const hasHistoryMore =
+    remainingIds.length > 0 || Boolean(resolved.nextPageToken);
+  const hasMore =
+    hasHistoryMore ||
+    Boolean(resolved.initialWindowPageToken) ||
+    backfill.backfillComplete === false;
   return {
     messages,
     stateDeltas: resolved.stateDeltas,
@@ -374,12 +295,19 @@ export async function syncGmailDelta(
     hasMore,
     nextCursor: {
       ...ctx.cursor,
-      gmailHistoryId: finalHistoryId,
+      gmailHistoryId: hasHistoryMore
+        ? resolved.nextHistoryId
+        : (resolved.pendingHistoryId ?? resolved.nextHistoryId),
       gmailPendingIds: remainingIds.length ? remainingIds : undefined,
-      gmailPageToken: hasMore ? resolved.nextPageToken : undefined,
-      gmailPendingHistoryId: hasMore ? resolved.pendingHistoryId : undefined,
+      gmailPageToken: hasHistoryMore ? resolved.nextPageToken : undefined,
+      gmailPendingHistoryId: hasHistoryMore
+        ? resolved.pendingHistoryId
+        : undefined,
+      gmailInitialPageToken: resolved.initialWindowPageToken,
       gmailSnoozedThreadIds: [...snoozedThreads],
-      initialWindowDone: true,
+      initialWindowDone,
+      backfillCursor: backfill.backfillCursor,
+      backfillComplete: backfill.backfillComplete,
     },
   };
 }

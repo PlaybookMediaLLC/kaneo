@@ -84,7 +84,31 @@ export async function handleTaskStatusChanged(
           issueNumber,
           { state: value === "closed" ? "closed" : "open" },
         );
-        return response?.updated_at;
+        const updatedAt = response?.updated_at;
+        if (updatedAt) {
+          const { default: platformDb } = await import("../../../database");
+          const { projectTable } = await import("../../../database/schema");
+          const { eq } = await import("drizzle-orm");
+          const [proj] = await platformDb
+            .select({ workspaceId: projectTable.workspaceId })
+            .from(projectTable)
+            .where(eq(projectTable.id, event.projectId))
+            .limit(1);
+          if (proj?.workspaceId) {
+            const { recordExternalOutboundSync } =
+              await import("../../sync/record-external-outbound");
+            await recordExternalOutboundSync({
+              workspaceId: proj.workspaceId,
+              providerType: "gitea",
+              externalId: `${repositoryOwner}/${repositoryName}#${issueNumber}`,
+              entityVersion: updatedAt,
+              origin: `gitea:${repositoryOwner}/${repositoryName}#${issueNumber}`,
+              taskId: event.taskId,
+              toStatus: value,
+            });
+          }
+        }
+        return updatedAt;
       },
       readState,
       { type: "gitea", config: JSON.stringify(config) },

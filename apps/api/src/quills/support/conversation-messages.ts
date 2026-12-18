@@ -39,7 +39,10 @@ import {
   type QuillsActor,
 } from "../framework/define-route";
 
-import { queueMailboxDraftDelete } from "../framework/mailbox-bridge";
+import {
+  queueMailboxDraftDelete,
+  queueMailboxStateSync,
+} from "../framework/mailbox-bridge";
 import { memberUserIds } from "../framework/platform-reads";
 import {
   conflict,
@@ -998,6 +1001,11 @@ const markRead = defineQuillsRoute({
       .set({ agentLastReadAt: new Date() })
       .where(eq(conversations.id, conversation.id))
       .returning({ agentLastReadAt: conversations.agentLastReadAt });
+    await queueMailboxStateSync(db, conversation.mailboxId, {
+      kind: "read",
+      conversationId: conversation.id,
+      read: true,
+    });
     return {
       conversationId: conversation.id,
       agentLastReadAt: row!.agentLastReadAt,
@@ -1047,6 +1055,13 @@ const markUnread = defineQuillsRoute({
           ),
         )
         .returning({ agentLastReadAt: conversations.agentLastReadAt });
+      if (moved.length > 0) {
+        await queueMailboxStateSync(db, conversation.mailboxId, {
+          kind: "read",
+          conversationId: conversation.id,
+          read: false,
+        });
+      }
       return {
         conversationId: conversation.id,
         agentLastReadAt: null,
@@ -1066,6 +1081,13 @@ const markUnread = defineQuillsRoute({
         ),
       )
       .returning({ agentLastReadAt: conversations.agentLastReadAt });
+    if (moved.length > 0) {
+      await queueMailboxStateSync(db, conversation.mailboxId, {
+        kind: "read",
+        conversationId: conversation.id,
+        read: false,
+      });
+    }
     return {
       conversationId: conversation.id,
       agentLastReadAt:

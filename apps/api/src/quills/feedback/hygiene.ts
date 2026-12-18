@@ -101,14 +101,24 @@ export function computeFairDemandScore(voters: readonly FairVoterInput[]) {
   };
 }
 
+const NEW_ACCOUNT_BURST_THRESHOLD = 5;
+const NEW_ACCOUNT_AGE_HOURS = 24;
+
 /**
- * Checks whether a post received >= VOTE_BURST_THRESHOLD votes in the last 10 minutes (#304).
+ * Checks whether a post received a vote burst in the last 10 minutes (#304):
+ * either >= VOTE_BURST_THRESHOLD total votes OR >= 5 votes from newly created (<24h) accounts.
  * When triggered, flags voteBurstFlaggedAt and records voteBurstCount.
  */
 export async function checkVoteBurst(db: Database, postId: PostId) {
   const windowStart = new Date(Date.now() - VOTE_BURST_WINDOW_MINUTES * 60_000);
+  const newAccountCutoff = new Date(
+    Date.now() - NEW_ACCOUNT_AGE_HOURS * 3_600_000,
+  );
   const [recent] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({
+      count: sql<number>`count(*)::int`,
+      newAccountCount: sql<number>`count(*) filter (where ${principal.createdAt} >= ${newAccountCutoff})::int`,
+    })
     .from(postVotes)
     .innerJoin(principal, eq(principal.id, postVotes.principalId))
     .where(
@@ -119,7 +129,11 @@ export async function checkVoteBurst(db: Database, postId: PostId) {
       ),
     );
   const recentCount = recent?.count ?? 0;
-  if (recentCount >= VOTE_BURST_THRESHOLD) {
+  const newAccountCount = recent?.newAccountCount ?? 0;
+  if (
+    recentCount >= VOTE_BURST_THRESHOLD ||
+    newAccountCount >= NEW_ACCOUNT_BURST_THRESHOLD
+  ) {
     await db
       .update(posts)
       .set({

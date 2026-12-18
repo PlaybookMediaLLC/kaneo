@@ -14,6 +14,7 @@ import { ProjectStatusSyncCard } from "../../team/status-sync/project-status-syn
 import { BoardsSection } from "./parts/boards-section";
 import { ScoringSection } from "./parts/scoring-section";
 import { TagsSection } from "./parts/tags-section";
+import { WorkspaceModulesSection } from "./parts/workspace-modules-section";
 
 export interface SettingsFeedbackPageProps {
   workspaceId: string;
@@ -97,6 +98,7 @@ export function SettingsFeedbackPage({
             workspaceId={workspaceId}
             factors={factors.data?.factors ?? []}
           />
+          <WorkspaceModulesSection workspaceId={workspaceId} />
         </TeamStateView>
       </SettingsPage>
     </PageFrame>

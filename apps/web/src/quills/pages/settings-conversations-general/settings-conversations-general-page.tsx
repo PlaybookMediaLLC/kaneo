@@ -25,6 +25,7 @@ import {
 } from "../../ui/upstream";
 import { AutomationSection } from "./parts/automation-section";
 import { OfficeHoursSection } from "./parts/office-hours-section";
+import { ReopenAndNotificationsSection } from "./parts/reopen-and-notifications-section";
 
 export interface SettingsConversationsGeneralPageProps {
   workspaceId: string;
@@ -184,6 +185,10 @@ export function SettingsConversationsGeneralPage({
               />
             </SettingsCard>
           </SettingsSection>
+          <ReopenAndNotificationsSection
+            workspaceId={workspaceId}
+            disabled={locked}
+          />
         </TeamStateView>
       </SettingsPage>
     </PageFrame>

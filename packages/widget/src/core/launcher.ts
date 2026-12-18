@@ -88,26 +88,33 @@ function safeIconUrl(raw: string | null | undefined): string | null {
     : null;
 }
 
-function rectsOverlap(a: DOMRect, b: DOMRect, margin = 8): boolean {
-  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0)
-    return false;
-  return !(
-    a.right + margin < b.left ||
-    a.left - margin > b.right ||
-    a.bottom + margin < b.top ||
-    a.top - margin > b.bottom
+function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
+  return (
+    a.width > 0 &&
+    a.height > 0 &&
+    b.width > 0 &&
+    b.height > 0 &&
+    !(
+      a.right + 8 < b.left ||
+      a.left - 8 > b.right ||
+      a.bottom + 8 < b.top ||
+      a.top - 8 > b.bottom
+    )
   );
 }
 
 const GREETING_DISMISS_KEY = "quackback:launcher-greeting-dismissed";
+const store = <T>(fn: () => T): T | null => {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+};
 
 /** Clears the host sessionStorage greeting dismissal flag during logout/teardown. */
 export function clearGreetingDismissed(): void {
-  try {
-    sessionStorage.removeItem(GREETING_DISMISS_KEY);
-  } catch {
-    /* private mode */
-  }
+  store(() => sessionStorage.removeItem(GREETING_DISMISS_KEY));
 }
 
 declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
@@ -135,14 +142,10 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   const contained = process.env.QUILLS_BROWSER_IIFE !== "true" && !!opts.root;
   const edge = contained ? "0px" : `${opts.offset?.side ?? 20}px`;
   const bottom = contained ? 0 : (opts.offset?.bottom ?? 20);
-  const greetingDismissed = (): boolean => {
-    if (contained) return localDismissed;
-    try {
-      return sessionStorage.getItem(GREETING_DISMISS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  };
+  const greetingDismissed = (): boolean =>
+    contained
+      ? localDismissed
+      : store(() => sessionStorage.getItem(GREETING_DISMISS_KEY)) === "1";
 
   const mk = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -163,7 +166,8 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     i.referrerPolicy = "no-referrer";
     return i;
   };
-  const attr = (n: Element, k: string, v: string) => n.setAttribute(k, v);
+  const attr = (n: Element, k: string, v: string | null) =>
+    v === null ? n.removeAttribute(k) : n.setAttribute(k, v);
   const on = (
     t: EventTarget,
     e: string,
@@ -199,18 +203,16 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     "position:relative;display:flex;width:22px;height:22px;flex-shrink:0",
   );
   wrapper.innerHTML = MESSENGER_ICON;
-  btn.appendChild(wrapper);
 
   const labelSpan = mk(
     "span",
     "display:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
   );
-  btn.appendChild(labelSpan);
 
   // Unread-count badge, top-right of the button. High-contrast red (#dc2626 on #fff >= 4.8:1).
   const badge = mk("span", "display:none", "quackback-u");
   attr(badge, "aria-hidden", "true");
-  btn.appendChild(badge);
+  btn.append(wrapper, labelSpan, badge);
 
   const renderBadge = () => {
     badge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
@@ -244,8 +246,6 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     "order:-1;width:28px;height:28px;border-radius:50%;object-fit:cover;display:none",
   );
   on(avatar, "error", () => showEl(avatar, false));
-  const setA = (n: Element, k: string, v: string | null) =>
-    v ? attr(n, k, v) : n.removeAttribute(k);
   const fillCard = (c: AnnouncementCard) => {
     const body = mk("span", "", "quackback-c");
     const cover = safeIconUrl(c.coverImageUrl);
@@ -253,7 +253,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       const img = mkImg();
       img.onerror = () => img.remove();
       img.src = cover;
-      body.appendChild(img);
+      body.append(img);
     }
     const pill = mk("em");
     pill.append(
@@ -272,8 +272,8 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     const card = announcement?.card;
     bubble.classList.toggle("quackback-card", !!card);
     attr(bubble, "role", card ? "region" : "status");
-    setA(bubble, "aria-label", card ? card.title : null);
-    setA(bubble, "aria-live", card ? null : "polite");
+    attr(bubble, "aria-label", card ? card.title : null);
+    attr(bubble, "aria-live", card ? null : "polite");
     if (card) {
       showEl(avatar, false);
       fillCard(card);
@@ -293,15 +293,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       announcement = null;
       return renderGreeting();
     }
-    if (contained) {
-      localDismissed = true;
-    } else {
-      try {
-        sessionStorage.setItem(GREETING_DISMISS_KEY, "1");
-      } catch {
-        greetingText = null;
-      }
-    }
+    if (contained) localDismissed = true;
+    else if (
+      store(() => sessionStorage.setItem(GREETING_DISMISS_KEY, "1")) === null
+    )
+      greetingText = null;
     renderGreeting();
   };
   on(bubbleClose, "click", dismissGreeting);
@@ -315,7 +311,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   // Keep bubbleText first and bubbleClose last for existing DOM contracts.
   bubble.append(bubbleText, avatar, bubbleClose);
   const mount = (contained ? opts.root : null) ?? doc.body;
-  mount.appendChild(bubble);
+  mount.append(bubble);
 
   on(btn, "click", opts.onClick);
   if (opts.onIntent) {
@@ -329,6 +325,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
   let occlusionRaf = 0;
   if (!contained) {
     const occ = "quackback-occluded";
+    const rectOf = (n: Element) => n.getBoundingClientRect();
     const checkOcclusion = (
       target?: EventTarget | null,
       ignoreActiveElement = false,
@@ -340,22 +337,20 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
           : ignoreActiveElement
             ? null
             : active;
-      const btnRect = btn.getBoundingClientRect();
+      const btnRect = rectOf(btn);
       const bubbleRect =
-        bubble.style.display !== "none" ? bubble.getBoundingClientRect() : null;
+        bubble.style.display !== "none" ? rectOf(bubble) : null;
       let hideBtn = false;
       let hideBubble = false;
       const test = (node: Element) => {
         if (btn.contains(node) || bubble.contains(node)) return;
-        const rect = node.getBoundingClientRect();
-        if (rectsOverlap(btnRect, rect)) hideBtn = true;
-        if (bubbleRect && rectsOverlap(bubbleRect, rect)) hideBubble = true;
+        const r = rectOf(node);
+        if (rectsOverlap(btnRect, r)) hideBtn = true;
+        if (bubbleRect && rectsOverlap(bubbleRect, r)) hideBubble = true;
       };
       if (
         el instanceof HTMLElement &&
-        el.matches(
-          'input,textarea,select,[contenteditable=""],[contenteditable="true"]',
-        )
+        (el.isContentEditable || el.matches("input,textarea,select"))
       ) {
         test(el);
       }
@@ -400,7 +395,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     wrapper.innerHTML = MESSENGER_ICON;
   };
 
-  mount.appendChild(btn);
+  mount.append(btn);
+
+  const syncInert = () => {
+    btn.inert = !revealed || isOpen || isHidden;
+  };
 
   return {
     el: btn,
@@ -408,7 +407,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       isOpen = open;
       if (open && announcement?.once) announcement = null;
       btn.style.visibility = open ? "hidden" : "visible";
-      btn.inert = !revealed || open || isHidden;
+      syncInert();
       attr(btn, "aria-expanded", String(open));
       syncAriaLabel();
       renderBadge();
@@ -436,8 +435,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     announce(text, onClick, avatarUrl, card) {
       const url = safeIconUrl(avatarUrl);
       showEl(avatar, !!(url && !card), "block");
-      if (url) avatar.src = url;
-      else avatar.removeAttribute("src");
+      attr(avatar, "src", url);
       announcement =
         text && onClick
           ? { text, onClick, once: avatarUrl !== undefined, card }
@@ -449,17 +447,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       const show = labelText.length > 0;
       labelSpan.textContent = labelText;
       showEl(labelSpan, show, "block");
-      Object.assign(
-        btn.style,
-        show
-          ? {
-              width: "auto",
-              borderRadius: "20px",
-              padding: "0 16px 0 10px",
-              gap: "8px",
-            }
-          : { width: "40px", borderRadius: "50%", padding: "0", gap: "0" },
-      );
+      const s = btn.style;
+      s.width = show ? "auto" : "40px";
+      s.borderRadius = show ? "20px" : "50%";
+      s.padding = show ? "0 16px 0 10px" : "0";
+      s.gap = show ? "8px" : "0";
       syncAriaLabel();
     },
     setIcon(url) {
@@ -496,13 +488,13 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     },
     reveal() {
       revealed = true;
-      btn.inert = isOpen || isHidden;
+      syncInert();
       btn.style.opacity = "1";
     },
     setHidden(hidden) {
       isHidden = hidden;
       showEl(btn, !hidden);
-      btn.inert = !revealed || isOpen || hidden;
+      syncInert();
       renderGreeting();
     },
     remove() {

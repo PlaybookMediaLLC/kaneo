@@ -220,14 +220,31 @@ export async function applyInboundExternalStatus(
   changedTickets: { ticketId: string; statusId: string }[];
 }> {
   const providerRef = `${input.providerType}:${input.externalId}`;
+  const ver = input.at.toISOString();
   const isEcho = await isEchoOfLastWrite(db, {
     entityType: input.providerType === "github" ? "gh_issue" : "external",
     entityId: input.externalId,
     incomingOrigin: providerRef,
-    incomingVersion: input.at.toISOString(),
+    incomingVersion: ver,
     providerRef,
   });
-  if (isEcho) return { changed: [], changedTickets: [] };
+  if (isEcho) {
+    await recordSyncHops(db, [
+      {
+        hopKey: `dropped-echo:${providerRef}:${ver}`,
+        eventId: `${providerRef}:${ver}`,
+        entityType: input.providerType === "github" ? "gh_issue" : "external",
+        entityId: input.externalId,
+        entityVersion: ver,
+        origin: providerRef,
+        providerRef,
+        direction: "inbound",
+        status: "dropped_echo",
+        details: { source: input.providerType, reason: "echo_of_last_write" },
+      },
+    ]);
+    return { changed: [], changedTickets: [] };
+  }
 
   const postTarget = await resolvePostTarget(db, input.config, input.status);
   const ticketTarget = await resolveTicketTarget(

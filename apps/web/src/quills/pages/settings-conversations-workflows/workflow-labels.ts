@@ -24,6 +24,8 @@ export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
   "link.created",
   "link.deleted",
   "link.state_changed",
+  "csat.low",
+  "webhook.failing",
 ];
 
 export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
@@ -42,6 +44,8 @@ export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
   "link.created": "support-ops.workflows.triggers.link.created",
   "link.deleted": "support-ops.workflows.triggers.link.deleted",
   "link.state_changed": "support-ops.workflows.triggers.link.state_changed",
+  "csat.low": "support-ops.workflows.triggers.csat.low",
+  "webhook.failing": "support-ops.workflows.triggers.webhook.failing",
 };
 
 export const FIELD_STATUS = `${CONV}.status` as const;

@@ -181,6 +181,8 @@ export interface Conversation {
   assistantPending?: boolean;
   id: string;
   title: string;
+  customerStatus?: string;
+  updatedAt?: string;
   unreadCount?: number;
   articleId?: string;
   messages: ReadonlyArray<{
@@ -246,6 +248,8 @@ export interface WidgetViewProps {
   updates?: readonly UpdateEntry[];
   conversations?: readonly Conversation[];
   activities?: readonly RequestActivity[];
+  myRequests?: readonly import("./MyRequestsView.js").MyRequestItem[];
+  myReleases?: readonly import("./MyRequestsView.js").MyReleaseUpdate[];
   /** Anonymous visitors only: the "Get replies by email" card in Messages. */
   contactEmail?: ContactEmail;
   /** Mails a code to the address; resolves after the API accepts it. */

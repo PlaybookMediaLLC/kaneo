@@ -1,7 +1,17 @@
 import type { GetNotificationPreferencesResponse } from "../api/team/get-notification-preferences";
 
-/** The notification types that Quills sends today (apps/api/src/quills/jobs/fanout.ts). */
-export type NotificationType = "post_status_changed" | "comment_created";
+/** The notification types that Quills sends (apps/api/src/quills/jobs/preferences.ts). */
+export type NotificationType =
+  | "post_status_changed"
+  | "comment_created"
+  | "conversation_assigned"
+  | "note_mention"
+  | "customer_reply_assigned"
+  | "ticket_assigned"
+  | "ticket_watch"
+  | "promised_reply_breach"
+  | "mailbox_alert"
+  | "ai_budget_alert";
 export type Channel = "inApp" | "email" | "push" | "slackDm";
 
 /** The stored preferences, or the stored preferences with a change that is being saved. */
@@ -18,26 +28,58 @@ export interface ShownPreferences {
   }[];
 }
 
-const legacy = {
+const legacy: Partial<
+  Record<NotificationType, "emailStatusChange" | "emailNewComment">
+> = {
   post_status_changed: "emailStatusChange",
   comment_created: "emailNewComment",
-} as const;
+};
+
+const QUIET_DEFAULTS: Partial<
+  Record<NotificationType, Record<Channel, boolean>>
+> = {
+  note_mention: { inApp: true, email: true, push: true, slackDm: true },
+  conversation_assigned: {
+    inApp: true,
+    email: true,
+    push: true,
+    slackDm: true,
+  },
+  customer_reply_assigned: {
+    inApp: true,
+    email: true,
+    push: true,
+    slackDm: true,
+  },
+  ticket_assigned: { inApp: true, email: true, push: true, slackDm: true },
+  ticket_watch: { inApp: true, email: false, push: false, slackDm: false },
+  promised_reply_breach: {
+    inApp: true,
+    email: true,
+    push: false,
+    slackDm: false,
+  },
+  mailbox_alert: { inApp: true, email: true, push: false, slackDm: false },
+  ai_budget_alert: { inApp: true, email: true, push: false, slackDm: false },
+};
 
 /**
  * The value that the API applies (`wants` in apps/api/src/quills/jobs/preferences.ts): the matrix
  * cell, else the legacy mail flag for email, else quiet defaults (push/slackDm off, inApp on).
  */
-export const effective = (
+export function effective(
   prefs: ShownPreferences,
   type: NotificationType,
   channel: Channel,
-) =>
-  prefs.matrix.find((cell) => cell.type === type)?.[channel] ??
-  (channel === "email"
-    ? prefs[legacy[type]]
-    : channel === "inApp"
-      ? true
-      : false);
+): boolean {
+  const cell = prefs.matrix.find((entry) => entry.type === type)?.[channel];
+  if (cell !== undefined && cell !== null) return cell;
+  const legacyKey = legacy[type];
+  if (channel === "email" && legacyKey) return prefs[legacyKey];
+  const quiet = QUIET_DEFAULTS[type];
+  if (quiet) return quiet[channel];
+  return channel === "inApp";
+}
 
 /** The full matrix with one cell changed. The API replaces the stored matrix, so keep every other cell. */
 export function withCell(

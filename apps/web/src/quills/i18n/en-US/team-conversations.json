@@ -368,6 +368,8 @@
 		"shareTitle": "Share private conversation",
 		"shareDescription": "Grant selected teammates access to this private email thread.",
 		"shareTeammate": "Teammate",
+		"shareTeammateOrTeam": "Teammate or team",
+		"shareTeamPrefix": "Team",
 		"shareCanReply": "Allow teammate to reply",
 		"shareAdd": "Add access",
 		"shareRevoke": "Revoke",

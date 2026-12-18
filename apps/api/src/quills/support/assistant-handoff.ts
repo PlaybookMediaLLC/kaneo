@@ -94,8 +94,11 @@ async function summarize(
   name: string,
   details: Handoff,
 ) {
-  const [question] = await db
-    .select({ text: conversationMessages.content })
+  const visitorMsgs = await db
+    .select({
+      id: conversationMessages.id,
+      content: conversationMessages.content,
+    })
     .from(conversationMessages)
     .where(
       and(
@@ -109,11 +112,14 @@ async function summarize(
       desc(conversationMessages.createdAt),
       desc(conversationMessages.id),
     )
-    .limit(1);
+    .limit(50);
+  const question = visitorMsgs[0];
+  const { extractProvidedFacts } = await import("./conversation-handoff");
+  const facts = extractProvidedFacts([...visitorMsgs].reverse());
   const { note } = buildHandoffSummary({
     agentName: name,
     customerQuestion:
-      question?.text ?? conversation.subject ?? "Help requested",
+      question?.content ?? conversation.subject ?? "Help requested",
     ...details,
     sourcesConsulted: (details.sources ?? []).map(({ id, title, url }) => ({
       id,
@@ -121,7 +127,12 @@ async function summarize(
       url: url ?? "",
     })),
   });
-  await systemNotice(db, conversation.id, note, {
+  const factBlock = facts.length
+    ? `\n\nAlready provided by customer:\n${facts
+        .map((f) => `- ${f.kind.replace(/_/g, " ")}: ${f.value}`)
+        .join("\n")}`
+    : "";
+  await systemNotice(db, conversation.id, `${note}${factBlock}`, {
     internal: true,
     event: { kind: "assistant_handoff" },
   });
