@@ -7,6 +7,6 @@ export default function Preview(props: ComponentProps<typeof MagicLinkEmail>) {
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  signInUrl: "https://app.quills.io/sign-in/preview",
+  signInUrl: "https://app.usealbus.app/sign-in/preview",
   code: "482913",
 } satisfies ComponentProps<typeof MagicLinkEmail>;

@@ -14,7 +14,7 @@ const pending: CustomDomain = {
   checkResult: "missing",
   record: {
     type: "TXT",
-    name: "_quills-verification.feedback.acme.com",
+    name: "_albus-verification.feedback.acme.com",
     value: "token123",
   },
 };
@@ -36,7 +36,7 @@ describe("DomainRow", () => {
     const view = render({});
     expect(view.getByText("Record not found")).toBeInTheDocument();
     expect(view.getByRole("group", { name: "Name" })).toHaveTextContent(
-      "_quills-verification.feedback.acme.com",
+      "_albus-verification.feedback.acme.com",
     );
     expect(view.getByRole("group", { name: "Value" })).toHaveTextContent(
       "token123",

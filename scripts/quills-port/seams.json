@@ -69,8 +69,20 @@
 		{
 			"file": "apps/web/src/components/app-sidebar.tsx",
 			"state": "existing",
-			"lines": "1 import + 1 <QuillsSidebarEntry /> element after <NavMain />",
-			"plannedChange": "none. RFC 0003 navigation seam, RFC 0004 target: the entry links to the teammate app at /feedback/{id} and lives in apps/web/src/quills/team/sidebar-entry.tsx. Team pages add their views to apps/web/src/quills/team/nav.ts, not to the sidebar"
+			"lines": "1 import + 1 <QuillsSidebarEntry /> element in <SidebarHeader> below <WorkspaceSwitcher />",
+			"plannedChange": "none. Renders the symmetric Projects | Feedback product switcher from apps/web/src/quills/team/sidebar-entry.tsx; team views stay in apps/web/src/quills/team/nav.ts"
+		},
+		{
+			"file": "apps/web/src/routes/_layout/_authenticated/dashboard/index.tsx",
+			"state": "existing",
+			"lines": "1 import + resolveDashboardLanding call restoring the caller's last Feedback route when authorized",
+			"plannedChange": "none. Landing resolution and fail-closed readQuills verification live in apps/web/src/quills/team/resolve-dashboard-landing.ts"
+		},
+		{
+			"file": "apps/web/src/components/nav-secondary.tsx",
+			"state": "existing",
+			"lines": "Albus support widget footer trigger (Help & Support)",
+			"plannedChange": "none. Avoids colliding with the workspace Feedback product switcher"
 		},
 		{
 			"file": "apps/web/src/hooks/use-user-websocket.ts",

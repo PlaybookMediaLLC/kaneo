@@ -5,6 +5,7 @@ import { renderComponent } from "../../../test/render";
 import { EmailTemplateEditor } from "./email-template-editor";
 it("renders returned HTML only in a sandboxed preview and keeps the draft after an error", async () => {
   const api = mockApi();
+  api.reply({ brands: [] });
   api.reply({ html: "<p>Preview</p>" });
   const view = renderComponent(
     <EmailTemplateEditor workspaceId="w1" brandName="Acme" />,

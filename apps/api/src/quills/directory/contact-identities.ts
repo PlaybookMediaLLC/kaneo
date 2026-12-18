@@ -778,15 +778,20 @@ const listDuplicates = defineQuillsRoute({
       .array(
         z.object({
           reason: z
-            .enum(["email_match", "name_and_company_match", "name_match"])
+            .enum([
+              "email_match",
+              "external_id_match",
+              "name_and_company_match",
+              "name_match",
+            ])
             .openapi({
               description:
-                "Why the pair matched. `email_match`: same email; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
+                "Why the pair matched. `email_match`: same primary or secondary email; `external_id_match`: same external ID; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
               example: "email_match",
             }),
           confidence: z.enum(["high", "medium"]).openapi({
             description:
-              "How likely the pair is the same person. `high` for an email match or a name and company match; `medium` for a name match alone.",
+              "How likely the pair is the same person. `high` for an email, external ID, or name and company match; `medium` for a name match alone.",
             example: "high",
           }),
           primaryPrincipalId: z.string().openapi({
@@ -831,6 +836,7 @@ const listDuplicates = defineQuillsRoute({
         type: principal.type,
         displayName: principal.displayName,
         contactEmail: principal.contactEmail,
+        externalId: user.externalId,
         companyId: principal.companyId,
         userName: user.name,
         userEmail: user.email,
@@ -841,26 +847,62 @@ const listDuplicates = defineQuillsRoute({
       .where(and(isCustomer, isNull(principal.mergedIntoPrincipalId)))
       .limit(500);
 
+    const rowById = new Map(rows.map((r) => [r.id, r]));
+    const identities = rows.length
+      ? await db
+          .select({
+            principalId: contactIdentities.principalId,
+            kind: contactIdentities.kind,
+            value: contactIdentities.value,
+          })
+          .from(contactIdentities)
+          .where(
+            inArray(
+              contactIdentities.principalId,
+              rows.map((r) => r.id),
+            ),
+          )
+      : [];
+
     const byEmail = new Map<string, typeof rows>();
+    const byExternalId = new Map<string, typeof rows>();
     const byName = new Map<string, typeof rows>();
+    const addTo = (
+      map: Map<string, typeof rows>,
+      key: string,
+      row: (typeof rows)[number],
+    ) => {
+      const list = map.get(key) ?? [];
+      if (!list.some((item) => item.id === row.id)) {
+        list.push(row);
+        map.set(key, list);
+      }
+    };
+
     for (const r of rows) {
       const em = (r.userEmail ?? r.contactEmail)?.trim().toLowerCase();
-      if (em) {
-        const list = byEmail.get(em) ?? [];
-        list.push(r);
-        byEmail.set(em, list);
-      }
+      if (em) addTo(byEmail, em, r);
+      const ext = r.externalId?.trim().toLowerCase();
+      if (ext) addTo(byExternalId, ext, r);
       const nm = (r.userName ?? r.displayName ?? "").trim().toLowerCase();
-      if (nm && nm !== "anonymous") {
-        const list = byName.get(nm) ?? [];
-        list.push(r);
-        byName.set(nm, list);
-      }
+      if (nm && nm !== "anonymous") addTo(byName, nm, r);
+    }
+    for (const ident of identities) {
+      const r = rowById.get(ident.principalId);
+      if (!r) continue;
+      const val = ident.value.trim().toLowerCase();
+      if (!val) continue;
+      if (ident.kind === "email") addTo(byEmail, val, r);
+      if (ident.kind === "external_id") addTo(byExternalId, val, r);
     }
 
     const seenPairs = new Set<string>();
     const items: Array<{
-      reason: "email_match" | "name_and_company_match" | "name_match";
+      reason:
+        | "email_match"
+        | "external_id_match"
+        | "name_and_company_match"
+        | "name_match";
       confidence: "high" | "medium";
       primaryPrincipalId: string;
       duplicatePrincipalId: string;
@@ -873,7 +915,11 @@ const listDuplicates = defineQuillsRoute({
     const pushPair = (
       a: (typeof rows)[number],
       b: (typeof rows)[number],
-      reason: "email_match" | "name_and_company_match" | "name_match",
+      reason:
+        | "email_match"
+        | "external_id_match"
+        | "name_and_company_match"
+        | "name_match",
       confidence: "high" | "medium",
     ) => {
       const key = [a.id, b.id].sort().join(":");
@@ -897,6 +943,11 @@ const listDuplicates = defineQuillsRoute({
     for (const group of byEmail.values()) {
       for (let i = 1; i < group.length; i++) {
         pushPair(group[0]!, group[i]!, "email_match", "high");
+      }
+    }
+    for (const group of byExternalId.values()) {
+      for (let i = 1; i < group.length; i++) {
+        pushPair(group[0]!, group[i]!, "external_id_match", "high");
       }
     }
     for (const group of byName.values()) {

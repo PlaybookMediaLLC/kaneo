@@ -217,6 +217,11 @@ jobs:
           # When set, they take precedence over the same keys in KANEO_DEPLOY_ENV.
           DO_APP_DOMAIN: ${{ vars.DO_APP_DOMAIN }}
           DO_APP_ALIASES: ${{ vars.DO_APP_ALIASES }}
+          # Albus mail addresses ("Sends from" and the inbox domain), as environment variables so a
+          # rebrand needs no secret edit. When set, they take precedence over KANEO_DEPLOY_ENV.
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+          EMAIL_INBOUND_DOMAIN: ${{ vars.EMAIL_INBOUND_DOMAIN }}
         run: |
           umask 077
           # node --env-file never overrides a variable that is set, even to an empty string, so an
@@ -238,6 +243,9 @@ jobs:
           [ -n "$SUPPORT_WIDGET_WORKSPACE" ] || unset SUPPORT_WIDGET_WORKSPACE
           [ -n "$SUPPORT_WIDGET_INSTANCE_URL" ] || unset SUPPORT_WIDGET_INSTANCE_URL
           [ -n "$SUPPORT_WIDGET_SECRET" ] || unset SUPPORT_WIDGET_SECRET
+          [ -n "$EMAIL_FROM" ] || unset EMAIL_FROM
+          [ -n "$SMTP_FROM" ] || unset SMTP_FROM
+          [ -n "$EMAIL_INBOUND_DOMAIN" ] || unset EMAIL_INBOUND_DOMAIN
           env_file="$RUNNER_TEMP/kaneo-deploy.env"
           trap 'rm -f "$env_file"' EXIT
           printf '%s' "$DEPLOY_ENV" > "$env_file"

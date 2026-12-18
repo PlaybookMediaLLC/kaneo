@@ -13,6 +13,13 @@ vi.mock("../../../../apps/api/src/database", () => ({
       taskTable: { findFirst: async () => ({ status: m.status }) },
       columnTable: { findFirst: async () => undefined },
     },
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => [],
+        }),
+      }),
+    }),
   },
 }));
 vi.mock(

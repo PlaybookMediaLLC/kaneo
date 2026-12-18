@@ -11,6 +11,7 @@ import {
 import { conversationAttributeDefinitions } from "../../database/quills/schema/conversation-attributes";
 import { teams } from "../../database/quills/schema/teams";
 import type { Database, QuillsActor } from "../framework/define-route";
+import { queueMailboxStateSync } from "../framework/mailbox-bridge";
 import {
   attributeEntries,
   conflict,
@@ -149,7 +150,17 @@ export async function setArchived(
   archived: boolean,
 ) {
   if ((conversation.archivedAt !== null) === archived) return false;
-  await update(db, conversation, { archivedAt: archived ? new Date() : null });
+  const folderRole = archived ? ("archive" as const) : ("inbox" as const);
+  await update(db, conversation, {
+    archivedAt: archived ? new Date() : null,
+    ...(conversation.mailboxId ? { mailboxFolderRole: folderRole } : {}),
+  });
+  await queueMailboxStateSync(db, conversation.mailboxId, {
+    kind: "move",
+    conversationId: conversation.id,
+    folderRole,
+    fromFolderRole: conversation.mailboxFolderRole,
+  });
   return true;
 }
 
@@ -205,7 +216,23 @@ export async function endConversation(
     endNote: note,
     // An agent's own spam filing is manual; any other end clears a stale marker.
     spamReason: reason === "spam" ? "manual" : null,
+    ...(reason === "spam"
+      ? {
+          aiExcluded: true,
+          ...(conversation.mailboxId
+            ? { mailboxFolderRole: "spam" as const }
+            : {}),
+        }
+      : {}),
   });
+  if (reason === "spam") {
+    await queueMailboxStateSync(db, conversation.mailboxId, {
+      kind: "move",
+      conversationId: conversation.id,
+      folderRole: "spam",
+      fromFolderRole: conversation.mailboxFolderRole,
+    });
+  }
   if (conversation.status !== "closed")
     await systemNotice(db, conversation.id, "Conversation ended", {
       event: { kind: "chat_ended" },
@@ -226,6 +253,14 @@ export async function restoreFromSpam(
     endReason: null,
     endNote: null,
     spamReason: null,
+    aiExcluded: false,
+    ...(conversation.mailboxId ? { mailboxFolderRole: "inbox" as const } : {}),
+  });
+  await queueMailboxStateSync(db, conversation.mailboxId, {
+    kind: "move",
+    conversationId: conversation.id,
+    folderRole: "inbox",
+    fromFolderRole: "spam",
   });
   await systemNotice(db, conversation.id, "Conversation restored from spam", {
     internal: true,

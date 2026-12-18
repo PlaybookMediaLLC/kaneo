@@ -27,19 +27,16 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 }
 
 const WHITE: Rgb = [255, 255, 255];
-const NEAR_BLACK: Rgb = [0, 0, 0];
+const BLACK: Rgb = [0, 0, 0];
 const clampByte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
 const toHex = (rgb: Rgb) =>
   `#${rgb.map((n) => clampByte(n).toString(16).padStart(2, "0")).join("")}`;
-const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [
-  clampByte(a[0] + (b[0] - a[0]) * t),
-  clampByte(a[1] + (b[1] - a[1]) * t),
-  clampByte(a[2] + (b[2] - a[2]) * t),
-];
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb =>
+  a.map((v, i) => clampByte(v + (b[i]! - v) * t)) as unknown as Rgb;
 const bestAnchor = (against: Rgb): Rgb =>
-  contrastRatio(WHITE, against) >= contrastRatio(NEAR_BLACK, against)
+  contrastRatio(WHITE, against) >= contrastRatio(BLACK, against)
     ? WHITE
-    : NEAR_BLACK;
+    : BLACK;
 
 function nudgeContrast(from: Rgb, against: Rgb, minRatio: number): Rgb {
   const anchor = bestAnchor(against);
@@ -54,6 +51,8 @@ function nudgeContrast(from: Rgb, against: Rgb, minRatio: number): Rgb {
   return contrastRatio(nudged, against) >= minRatio ? nudged : anchor;
 }
 
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
+
 export function ensureAccessibleForeground(
   backgroundHex: string | undefined,
   preferredFgHex?: string,
@@ -62,6 +61,12 @@ export function ensureAccessibleForeground(
   const bg = parseHexColor(backgroundHex);
   if (!bg) return preferredFgHex ?? "#ffffff";
   const pref = parseHexColor(preferredFgHex);
+  if (process.env.QUILLS_BROWSER_IIFE === "true") {
+    if (pref && contrastRatio(pref, bg) >= minRatio) return preferredFgHex!;
+    return contrastRatio(WHITE, bg) >= contrastRatio(BLACK, bg)
+      ? "#ffffff"
+      : "#000000";
+  }
   if (!pref) return toHex(bestAnchor(bg));
   return toHex(
     contrastRatio(pref, bg) >= minRatio

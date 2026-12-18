@@ -18,7 +18,7 @@ const portal = {
   checkResult: null,
   record: {
     type: "TXT" as const,
-    name: "_quills-verification.feedback.acme.com",
+    name: "_albus-verification.feedback.acme.com",
     value: "token123",
   },
 };

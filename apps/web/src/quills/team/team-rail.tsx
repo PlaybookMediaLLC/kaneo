@@ -23,7 +23,7 @@ import {
 
 export interface TeamRailProps extends Pick<
   WorkspaceSwitcherProps,
-  "workspaceName" | "workspaceLogo" | "workspaceRole"
+  "userId" | "workspaceName" | "workspaceLogo" | "workspaceRole"
 > {
   workspaceId: string;
   mode: ShellMode;
@@ -40,7 +40,7 @@ const item =
 /**
  * The thin column at the far left of the teammate app: the workspace, the Conversations,
  * Requests and Workspace sections, Settings, the bell, Support and the account. The sidebar
- * beside it lists the views of the current section. A warning dot marks a section with work.
+ * beside it lists the product switcher and views of the current section.
  */
 export function TeamRail({
   workspaceId,
@@ -93,7 +93,11 @@ export function TeamRail({
   return (
     <div className="flex h-full w-13 shrink-0 flex-col items-center gap-2 pt-2 pb-3">
       <div className="flex h-11 items-center">
-        <WorkspaceSwitcher workspaceId={workspaceId} {...workspace} />
+        <WorkspaceSwitcher
+          workspaceId={workspaceId}
+          onNavigate={onNavigate}
+          {...workspace}
+        />
       </div>
       <nav
         aria-label={t("team.rail")}

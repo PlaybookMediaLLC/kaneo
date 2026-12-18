@@ -1,6 +1,7 @@
 import { ensureStyles, svgIcon } from "./style.js";
 import { ensureAccessibleForeground } from "./contrast.js";
 import { launcherCopy } from "./launcher-copy.js";
+import { parseHttp } from "./options.js";
 
 export interface LauncherOptions {
   placement: "left" | "right";
@@ -19,6 +20,15 @@ export interface LauncherOptions {
   locale?: string;
 }
 
+export interface AnnouncementCard {
+  title: string;
+  excerpt?: string;
+  coverImageUrl?: string;
+  categoryName?: string;
+  categoryColor?: string;
+  cta?: string;
+}
+
 export interface LauncherHandle {
   el: HTMLButtonElement;
   setOpen(open: boolean): void;
@@ -35,11 +45,12 @@ export interface LauncherHandle {
    *  only while closed and not dismissed this browser session; clicking it opens
    *  the widget. Driven by the server config. */
   setGreeting(text: string | null | undefined): void;
-  /** A one-off bubble (a new update) over the greeting; null removes it. Dismissal lasts this page. */
+  /** A one-off bubble or visual release card over the greeting; null removes it. Dismissal lasts this page. */
   announce(
     text: string | null,
     onClick?: () => void,
     avatarUrl?: string | null,
+    card?: AnnouncementCard,
   ): void;
   /** Text label beside the icon — turns the circular button into a pill.
    *  Empty/unset restores the icon-only circle. Driven by the server config. */
@@ -59,7 +70,7 @@ export interface LauncherHandle {
 
 // Default launcher colors — shown briefly before the server theme fetch
 // completes, or as the permanent colors if the fetch fails.
-const DEFAULT_BG = "#ffffff";
+const DEFAULT_BG = "#fff";
 const DEFAULT_FG = "#171717";
 
 const MESSENGER_ICON = svgIcon(22, "chat");
@@ -68,44 +79,49 @@ function safeIconUrl(raw: string | null | undefined): string | null {
   const s = raw?.trim();
   if (!s) return null;
   if (s.startsWith("/")) return /^\/[^/\\]/.test(s) ? s : null;
-  try {
-    const u = new URL(s);
-    if (
-      u.protocol === "https:" ||
-      (u.protocol === "http:" &&
-        (u.hostname === "localhost" || u.hostname === "127.0.0.1"))
-    )
-      return u.href;
-  } catch {
-    /* invalid URL */
-  }
-  return null;
+  const u = parseHttp(s);
+  return u &&
+    (u.protocol === "https:" ||
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1")
+    ? u.href
+    : null;
 }
 
-function rectsOverlap(a: DOMRect, b: DOMRect, margin = 8): boolean {
-  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0)
-    return false;
-  return !(
-    a.right + margin < b.left ||
-    a.left - margin > b.right ||
-    a.bottom + margin < b.top ||
-    a.top - margin > b.bottom
+function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
+  return (
+    a.width > 0 &&
+    a.height > 0 &&
+    b.width > 0 &&
+    b.height > 0 &&
+    !(
+      a.right + 8 < b.left ||
+      a.left - 8 > b.right ||
+      a.bottom + 8 < b.top ||
+      a.top - 8 > b.bottom
+    )
   );
 }
 
 const GREETING_DISMISS_KEY = "quackback:launcher-greeting-dismissed";
+const store = <T>(fn: () => T): T | null => {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+};
 
 /** Clears the host sessionStorage greeting dismissal flag during logout/teardown. */
 export function clearGreetingDismissed(): void {
-  try {
-    sessionStorage.removeItem(GREETING_DISMISS_KEY);
-  } catch {
-    /* private mode */
-  }
+  store(() => sessionStorage.removeItem(GREETING_DISMISS_KEY));
 }
+
+declare const process: { env: { QUILLS_BROWSER_IIFE?: string } };
 
 export function createLauncher(opts: LauncherOptions): LauncherHandle {
   ensureStyles(opts.placement);
+  const doc = document;
   const listeners = new AbortController();
   const listen = { signal: listeners.signal };
   // Unread counts only need attention while the widget is closed.
@@ -120,36 +136,54 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     text: string;
     onClick: () => void;
     once: boolean;
+    card?: AnnouncementCard;
   } | null = null;
   let localDismissed = false;
-  const contained = Boolean(opts.root);
+  const contained = process.env.QUILLS_BROWSER_IIFE !== "true" && !!opts.root;
   const edge = contained ? "0px" : `${opts.offset?.side ?? 20}px`;
   const bottom = contained ? 0 : (opts.offset?.bottom ?? 20);
-  const greetingDismissed = (): boolean => {
-    if (contained) return localDismissed;
-    try {
-      return sessionStorage.getItem(GREETING_DISMISS_KEY) === "1";
-    } catch {
-      return false;
-    }
-  };
+  const greetingDismissed = (): boolean =>
+    contained
+      ? localDismissed
+      : store(() => sessionStorage.getItem(GREETING_DISMISS_KEY)) === "1";
 
-  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, css: string) => {
-    const n = document.createElement(tag);
-    n.style.cssText = css;
+  const mk = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    css = "",
+    cls = "",
+    text = "",
+  ) => {
+    const n = doc.createElement(tag);
+    if (tag === "button") (n as HTMLButtonElement).type = "button";
+    if (cls) n.className = cls;
+    if (css) n.style.cssText = css;
+    if (text) n.textContent = text;
     return n;
   };
-  const attr = (n: Element, k: string, v: string) => n.setAttribute(k, v);
-  const side = opts.placement === "left" ? "left" : "right";
-  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
-  const flexCenter = "display:flex;align-items:center;justify-content:center";
+  const mkImg = (css = "") => {
+    const i = mk("img", css);
+    i.alt = "";
+    i.referrerPolicy = "no-referrer";
+    return i;
+  };
+  const attr = (n: Element, k: string, v: string | null) =>
+    v === null ? n.removeAttribute(k) : n.setAttribute(k, v);
+  const on = (
+    t: EventTarget,
+    e: string,
+    fn: EventListenerOrEventListenerObject,
+    o: AddEventListenerOptions = listen,
+  ) => t.addEventListener(e, fn, o);
+  const showEl = (n: HTMLElement, visible: boolean, display = "flex") => {
+    n.style.display = visible ? display : "none";
+  };
+  const side = opts.placement;
   const pos = `position:${contained ? "absolute" : "fixed"}`;
   const btn = mk(
     "button",
-    `${pos};bottom:${bottom}px;${side}:${edge};z-index:2147483647;${flexCenter};width:40px;height:40px;padding:0;border:0;border-radius:50%;background-color:${DEFAULT_BG};color:${DEFAULT_FG};font:600 14px ${font};cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.13),0 1px 1.5px rgba(0,0,0,.04),0 8px 16px rgba(0,0,0,.05);opacity:0;transition:opacity 450ms ease,background-color 200ms cubic-bezier(.32,.72,0,1),transform 150ms ease-out`,
+    `${pos};bottom:${bottom}px;${side}:${edge};display:flex;width:40px;height:40px;border-radius:50%;background:${DEFAULT_BG};color:${DEFAULT_FG};opacity:0`,
+    "quackback-launcher",
   );
-  btn.type = "button";
-  btn.className = "quackback-launcher";
   btn.inert = true;
   let copy = launcherCopy(opts.locale ?? navigator.language);
 
@@ -169,165 +203,167 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     "position:relative;display:flex;width:22px;height:22px;flex-shrink:0",
   );
   wrapper.innerHTML = MESSENGER_ICON;
-  btn.appendChild(wrapper);
 
   const labelSpan = mk(
     "span",
     "display:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
   );
-  btn.appendChild(labelSpan);
 
   // Unread-count badge, top-right of the button. High-contrast red (#dc2626 on #fff >= 4.8:1).
-  const badge = mk(
-    "span",
-    `position:absolute;top:-2px;right:-2px;${flexCenter};display:none;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.9);pointer-events:none`,
-  );
+  const badge = mk("span", "display:none", "quackback-u");
   attr(badge, "aria-hidden", "true");
-  btn.appendChild(badge);
+  btn.append(wrapper, labelSpan, badge);
 
   const renderBadge = () => {
-    const show = unreadCount > 0 && !isOpen;
     badge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
-    badge.style.display = show ? "flex" : "none";
+    showEl(badge, unreadCount > 0 && !isOpen);
     syncAriaLabel();
   };
 
-  // Proactive greeting bubble — WCAG 2.2 AA: role="status", dismissible via >=24px button & Escape.
+  // Proactive greeting bubble / rich release card — WCAG 2.2 AA: role="status", dismissible via >=24px button & Escape.
   const bubble = mk(
     "div",
-    `${pos};bottom:${bottom + 64}px;${side}:${edge};z-index:2147483646;display:none;align-items:center;gap:8px;max-width:260px;padding:10px 12px;border-radius:14px;background:#fff;color:#111827;font:13px/1.35 ${font};box-shadow:0 12px 32px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.12)`,
+    `${pos};bottom:${bottom + 64}px;${side}:${edge};display:none`,
+    "quackback-greeting quackback-bubble",
   );
-  bubble.className = "quackback-greeting quackback-bubble";
   attr(bubble, "role", "status");
   attr(bubble, "aria-live", "polite");
-  const bubbleText = mk(
-    "button",
-    "cursor:pointer;flex:1;border:0;background:transparent;color:inherit;font:inherit;text-align:start;padding:2px 0;min-height:24px",
-  );
-  bubbleText.type = "button";
-  bubbleText.addEventListener(
-    "click",
-    () => {
-      const open = announcement?.onClick;
-      if (!open) return opts.onClick();
-      announcement = null;
-      renderGreeting();
-      open();
-    },
-    listen,
-  );
-  // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast (#374151 on #ffffff = 10.3:1).
-  const bubbleClose = mk(
-    "button",
-    `flex-shrink:0;${flexCenter};width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#374151;font-size:16px;line-height:1;cursor:pointer`,
-  );
-  bubbleClose.type = "button";
+  const bubbleText = mk("button");
+  const openAnnouncement = () => {
+    const open = announcement?.onClick;
+    if (!open) return opts.onClick();
+    announcement = null;
+    renderGreeting();
+    open();
+  };
+  on(bubbleText, "click", openAnnouncement);
+
+  // WCAG 2.5.8 target size >= 24x24px (28x28) and >= 4.5:1 contrast.
+  const bubbleClose = mk("button", "width:28px;height:28px", "quackback-x");
   attr(bubbleClose, "aria-label", copy.dismiss);
   bubbleClose.innerHTML = svgIcon(12, "close");
-  const avatar = mk(
-    "img",
+  const avatar = mkImg(
     "order:-1;width:28px;height:28px;border-radius:50%;object-fit:cover;display:none",
   );
-  avatar.alt = "";
-  avatar.referrerPolicy = "no-referrer";
-  avatar.addEventListener(
-    "error",
-    () => {
-      avatar.style.display = "none";
-    },
-    listen,
-  );
+  on(avatar, "error", () => showEl(avatar, false));
+  const fillCard = (c: AnnouncementCard) => {
+    const body = mk("span", "", "quackback-c");
+    const cover = safeIconUrl(c.coverImageUrl);
+    if (cover) {
+      const img = mkImg();
+      img.onerror = () => img.remove();
+      img.src = cover;
+      body.append(img);
+    }
+    const pill = mk("em");
+    pill.append(
+      mk("i", c.categoryColor ? `background:${c.categoryColor}` : ""),
+      c.categoryName || copy.badge,
+    );
+    body.append(pill, mk("b", "", "", c.title));
+    if (c.excerpt) body.append(mk("small", "", "", c.excerpt));
+    const cta = mk("span", "", "quackback-a", c.cta || "Read more");
+    attr(cta, "aria-hidden", "true");
+    const wrap = mk("span");
+    wrap.append(body, cta);
+    bubbleText.replaceChildren(wrap);
+  };
   const renderGreeting = () => {
-    if (!announcement) avatar.style.display = "none";
-    bubbleText.textContent = announcement?.text ?? greetingText ?? "";
-    const show =
+    const card = announcement?.card;
+    bubble.classList.toggle("quackback-card", !!card);
+    attr(bubble, "role", card ? "region" : "status");
+    attr(bubble, "aria-label", card ? card.title : null);
+    attr(bubble, "aria-live", card ? null : "polite");
+    if (card) {
+      showEl(avatar, false);
+      fillCard(card);
+    } else {
+      if (!announcement) showEl(avatar, false);
+      bubbleText.textContent = announcement?.text ?? greetingText ?? "";
+    }
+    showEl(
+      bubble,
       !isHidden &&
-      !isOpen &&
-      (!!announcement || (!!greetingText && !greetingDismissed()));
-    bubble.style.display = show ? "flex" : "none";
+        !isOpen &&
+        (!!announcement || (!!greetingText && !greetingDismissed())),
+    );
   };
   const dismissGreeting = () => {
     if (announcement) {
       announcement = null;
       return renderGreeting();
     }
-    if (contained) {
-      localDismissed = true;
-    } else {
-      try {
-        sessionStorage.setItem(GREETING_DISMISS_KEY, "1");
-      } catch {
-        greetingText = null;
-      }
-    }
+    if (contained) localDismissed = true;
+    else if (
+      store(() => sessionStorage.setItem(GREETING_DISMISS_KEY, "1")) === null
+    )
+      greetingText = null;
     renderGreeting();
   };
-  bubbleClose.addEventListener("click", dismissGreeting, listen);
-  bubble.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        dismissGreeting();
-        btn.focus();
-      }
-    },
-    listen,
-  );
+  on(bubbleClose, "click", dismissGreeting);
+  on(bubble, "keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Escape") {
+      event.stopPropagation();
+      dismissGreeting();
+      btn.focus();
+    }
+  });
+  // Keep bubbleText first and bubbleClose last for existing DOM contracts.
   bubble.append(bubbleText, avatar, bubbleClose);
-  const mount = opts.root ?? document.body;
-  mount.appendChild(bubble);
+  const mount = (contained ? opts.root : null) ?? doc.body;
+  mount.append(bubble);
 
-  btn.addEventListener("click", opts.onClick, listen);
+  on(btn, "click", opts.onClick);
   if (opts.onIntent) {
     const fireIntent = () => opts.onIntent?.();
-    btn.addEventListener("pointerenter", fireIntent, { ...listen, once: true });
-    btn.addEventListener("focus", fireIntent, { ...listen, once: true });
+    const once = { ...listen, once: true };
+    on(btn, "pointerenter", fireIntent, once);
+    on(btn, "focus", fireIntent, once);
   }
 
   // WCAG 1.4.10 / 1.4.13 / 2.4.11: never cover focused host form fields or visible validation errors (#317).
   let occlusionRaf = 0;
   if (!contained) {
+    const occ = "quackback-occluded";
+    const rectOf = (n: Element) => n.getBoundingClientRect();
     const checkOcclusion = (
       target?: EventTarget | null,
       ignoreActiveElement = false,
     ) => {
+      const active = doc.activeElement;
       const el =
         target instanceof Element
           ? target
           : ignoreActiveElement
             ? null
-            : document.activeElement;
-      const btnRect = btn.getBoundingClientRect();
+            : active;
+      const btnRect = rectOf(btn);
       const bubbleRect =
-        bubble.style.display !== "none" ? bubble.getBoundingClientRect() : null;
+        bubble.style.display !== "none" ? rectOf(bubble) : null;
       let hideBtn = false;
       let hideBubble = false;
       const test = (node: Element) => {
         if (btn.contains(node) || bubble.contains(node)) return;
-        const rect = node.getBoundingClientRect();
-        if (rectsOverlap(btnRect, rect)) hideBtn = true;
-        if (bubbleRect && rectsOverlap(bubbleRect, rect)) hideBubble = true;
+        const r = rectOf(node);
+        if (rectsOverlap(btnRect, r)) hideBtn = true;
+        if (bubbleRect && rectsOverlap(bubbleRect, r)) hideBubble = true;
       };
       if (
         el instanceof HTMLElement &&
-        el.matches(
-          'input,textarea,select,[contenteditable=""],[contenteditable="true"]',
-        )
+        (el.isContentEditable || el.matches("input,textarea,select"))
       ) {
         test(el);
       }
-      for (const err of document.querySelectorAll(
+      for (const err of doc.querySelectorAll(
         '[aria-invalid="true"],[role="alert"]',
       )) {
         test(err);
         if (hideBtn && hideBubble) break;
       }
-      const nextHideBtn = hideBtn && !btn.contains(document.activeElement);
-      const nextHideBubble =
-        hideBubble && !bubble.contains(document.activeElement);
-      btn.classList.toggle("quackback-occluded", nextHideBtn);
-      bubble.classList.toggle("quackback-occluded", nextHideBubble);
+      const nextHideBtn = hideBtn && !btn.contains(active);
+      const nextHideBubble = hideBubble && !bubble.contains(active);
+      btn.classList.toggle(occ, nextHideBtn);
+      bubble.classList.toggle(occ, nextHideBubble);
       btn.inert = !revealed || isOpen || nextHideBtn;
       bubble.inert = nextHideBubble;
     };
@@ -339,12 +375,9 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       });
     };
     const passive = { ...listen, passive: true };
-    document.addEventListener(
-      "focusin",
-      (e) => checkOcclusion(e.target),
-      passive,
-    );
-    document.addEventListener(
+    on(doc, "focusin", (e) => checkOcclusion(e.target), passive);
+    on(
+      doc,
       "focusout",
       (e) => {
         const next = (e as FocusEvent).relatedTarget;
@@ -352,8 +385,8 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       },
       passive,
     );
-    addEventListener("scroll", schedule, { ...passive, capture: true });
-    addEventListener("resize", schedule, passive);
+    on(window, "scroll", schedule, { ...passive, capture: true });
+    on(window, "resize", schedule, passive);
   }
 
   let currentIconUrl: string | null = null;
@@ -362,7 +395,11 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
     wrapper.innerHTML = MESSENGER_ICON;
   };
 
-  mount.appendChild(btn);
+  mount.append(btn);
+
+  const syncInert = () => {
+    btn.inert = !revealed || isOpen || isHidden;
+  };
 
   return {
     el: btn,
@@ -370,7 +407,7 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       isOpen = open;
       if (open && announcement?.once) announcement = null;
       btn.style.visibility = open ? "hidden" : "visible";
-      btn.inert = !revealed || open || isHidden;
+      syncInert();
       attr(btn, "aria-expanded", String(open));
       syncAriaLabel();
       renderBadge();
@@ -395,14 +432,13 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       greetingText = next;
       renderGreeting();
     },
-    announce(text, onClick, avatarUrl) {
+    announce(text, onClick, avatarUrl, card) {
       const url = safeIconUrl(avatarUrl);
-      avatar.style.display = url ? "block" : "none";
-      if (url) avatar.src = url;
-      else avatar.removeAttribute("src");
+      showEl(avatar, !!(url && !card), "block");
+      attr(avatar, "src", url);
       announcement =
         text && onClick
-          ? { text, onClick, once: avatarUrl !== undefined }
+          ? { text, onClick, once: avatarUrl !== undefined, card }
           : null;
       renderGreeting();
     },
@@ -410,18 +446,12 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       labelText = text?.trim() ?? "";
       const show = labelText.length > 0;
       labelSpan.textContent = labelText;
-      labelSpan.style.display = show ? "block" : "none";
-      Object.assign(
-        btn.style,
-        show
-          ? {
-              width: "auto",
-              borderRadius: "20px",
-              padding: "0 16px 0 10px",
-              gap: "8px",
-            }
-          : { width: "40px", borderRadius: "50%", padding: "0", gap: "0" },
-      );
+      showEl(labelSpan, show, "block");
+      const s = btn.style;
+      s.width = show ? "auto" : "40px";
+      s.borderRadius = show ? "20px" : "50%";
+      s.padding = show ? "0 16px 0 10px" : "0";
+      s.gap = show ? "8px" : "0";
       syncAriaLabel();
     },
     setIcon(url) {
@@ -432,13 +462,10 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       }
       if (safe === currentIconUrl) return;
       currentIconUrl = safe;
-      const img = mk(
-        "img",
+      const img = mkImg(
         "width:22px;height:22px;object-fit:contain;border-radius:4px;display:block",
       );
-      img.alt = "";
       attr(img, "aria-hidden", "true");
-      img.referrerPolicy = "no-referrer";
       img.onerror = () => {
         if (wrapper.firstChild === img) restoreDefaultIcon();
       };
@@ -449,22 +476,25 @@ export function createLauncher(opts: LauncherOptions): LauncherHandle {
       copy = launcherCopy(locale ?? navigator.language);
       attr(bubbleClose, "aria-label", copy.dismiss);
       syncAriaLabel();
+      if (announcement?.card) renderGreeting();
     },
     setPlacement(s) {
+      ensureStyles(s);
+      const l = s === "left";
       for (const node of [btn, bubble]) {
-        node.style.left = s === "left" ? edge : "";
-        node.style.right = s === "right" ? edge : "";
+        node.style.left = l ? edge : "";
+        node.style.right = l ? "" : edge;
       }
     },
     reveal() {
       revealed = true;
-      btn.inert = isOpen || isHidden;
+      syncInert();
       btn.style.opacity = "1";
     },
     setHidden(hidden) {
       isHidden = hidden;
-      btn.style.display = hidden ? "none" : "flex";
-      btn.inert = !revealed || isOpen || hidden;
+      showEl(btn, !hidden);
+      syncInert();
       renderGreeting();
     },
     remove() {

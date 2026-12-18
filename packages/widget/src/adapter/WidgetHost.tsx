@@ -13,6 +13,7 @@ import { loadArticle, type Surfaces } from "./load.js";
 import { writes } from "./writes.js";
 import { useWidgetSurvey } from "./surveys.js";
 import { useWidgetActivity } from "./activity.js";
+import { useWidgetMyRequests } from "./my-requests.js";
 import { useWidgetContactEmail } from "./contact-email.js";
 import { openPortalSignedIn } from "./portal-link.js";
 import { useUpdatesSubscription } from "./updates-subscription.js";
@@ -34,6 +35,7 @@ type Config = {
   pollIntervalMs: number;
   ai: boolean;
   brandName: string | null;
+  logoUrl: string | null;
   showPoweredBy: boolean;
 };
 type Target = Extract<ParentMessage, { type: "open" }>["target"];
@@ -93,6 +95,7 @@ interface StoredWidgetConfig {
   home?: { greeting: string | null; subtitle: string | null };
   ai?: boolean;
   brandName?: string | null;
+  logoUrl?: string | null;
   showPoweredBy?: boolean;
 }
 
@@ -141,6 +144,7 @@ function buildResolvedConfig(
       pollIntervalMs: Math.max(5000, pollIntervalMs),
       ai: stored.ai === true,
       brandName: stored.brandName ?? null,
+      logoUrl: stored.logoUrl ?? null,
       showPoweredBy: stored.showPoweredBy !== false,
     },
     initialView: params.get("view") ?? (supportOnly ? "chat" : null),
@@ -282,7 +286,12 @@ export function WidgetHost({
     const resumeMatch = /(?:^#|&)quills_resume=([^&]+)/.exec(hash);
     const resumeAbort = new AbortController();
     if (resumeMatch?.[1]) {
-      const resumeToken = decodeURIComponent(resumeMatch[1]);
+      let resumeToken: string | null = null;
+      try {
+        resumeToken = decodeURIComponent(resumeMatch[1]);
+      } catch {
+        resumeToken = null;
+      }
       try {
         window.history.replaceState(
           null,
@@ -292,21 +301,23 @@ export function WidgetHost({
       } catch {
         // ignore sandboxed history errors
       }
-      void api
-        .resumeConversation(resumeToken, resumeAbort.signal)
-        .then((res) => {
-          setActive(true);
-          visitor.resume(res.sessionToken);
-          setPending(
-            navigationFor({
-              view: "messages",
-              conversationId: res.conversationId,
-            }),
-          );
-        })
-        .catch(() => {
-          // expired or invalid token falls back silently
-        });
+      if (resumeToken) {
+        void api
+          .resumeConversation(resumeToken, resumeAbort.signal)
+          .then((res) => {
+            setActive(true);
+            visitor.resume(res.sessionToken);
+            setPending(
+              navigationFor({
+                view: "messages",
+                conversationId: res.conversationId,
+              }),
+            );
+          })
+          .catch(() => {
+            // expired or invalid token falls back silently
+          });
+      }
     }
     return () => {
       resumeAbort.abort();
@@ -397,12 +408,19 @@ export function WidgetHost({
         unread.current.data = count;
         postUnread();
       },
-      announce: (entry, open) =>
+      announce: (entry, open, style) =>
         bridge.current?.post({
           type: "quackback:announce",
           entryId: entry.id,
           title: entry.title,
           open,
+          ...(entry.excerpt && { excerpt: entry.excerpt }),
+          ...(entry.featuredImageUrl && {
+            coverImageUrl: entry.featuredImageUrl,
+          }),
+          ...(entry.category?.name && { categoryName: entry.category.name }),
+          ...(entry.category?.color && { categoryColor: entry.category.color }),
+          ...(style && { style }),
         }),
       expired: visitor.expire,
     },
@@ -415,7 +433,7 @@ export function WidgetHost({
     ready ? visitor.session : null,
     visitor.identified,
     active,
-    ready && config.surfaces.messenger,
+    ready && (config.surfaces.messenger || config.surfaces.changelog),
     (email) =>
       bridge.current?.post({
         type: "quackback:event",
@@ -434,11 +452,18 @@ export function WidgetHost({
     },
     scopedBoardIds,
   });
+  const myRequests = useWidgetMyRequests({
+    api,
+    session: ready ? visitor.session : null,
+    identified: visitor.identified,
+    active,
+    scopedBoardIds,
+  });
 
   const updatesSubscription = useUpdatesSubscription(
     api,
     ready ? visitor.session : null,
-    visitor.identified,
+    visitor.identified || Boolean(contact.contactEmail?.email),
     active && ready && config.surfaces.changelog,
   );
 
@@ -542,6 +567,7 @@ export function WidgetHost({
       })}
       {...survey}
       {...activity}
+      {...myRequests}
       {...contact}
       {...updatesSubscription}
       {...team}
@@ -551,6 +577,8 @@ export function WidgetHost({
             greeting: config.greeting,
             brandName: product?.name ?? config.brandName ?? undefined,
             brandAccent: product?.color,
+            logoUrl: config.logoUrl ?? undefined,
+            aiEnabled: config.ai,
             showPoweredBy: config.showPoweredBy,
           }
         : { showPoweredBy: false })}

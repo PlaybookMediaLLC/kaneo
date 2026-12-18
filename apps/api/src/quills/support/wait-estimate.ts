@@ -54,15 +54,15 @@ export async function getWaitTimeEstimate(
     const [row] = await db
       .select({
         sampleCount: sql<number>`count(*)::int`,
-        p25: sql<
+        p10: sql<
           number | null
-        >`percentile_cont(0.25) within group (order by extract(epoch from (${conversations.firstResponseAt} - ${conversations.createdAt})) / 60.0)`,
+        >`percentile_cont(0.10) within group (order by extract(epoch from (${conversations.firstResponseAt} - ${conversations.createdAt})) / 60.0)`,
         p50: sql<
           number | null
         >`percentile_cont(0.50) within group (order by extract(epoch from (${conversations.firstResponseAt} - ${conversations.createdAt})) / 60.0)`,
-        p75: sql<
+        p90: sql<
           number | null
-        >`percentile_cont(0.75) within group (order by extract(epoch from (${conversations.firstResponseAt} - ${conversations.createdAt})) / 60.0)`,
+        >`percentile_cont(0.90) within group (order by extract(epoch from (${conversations.firstResponseAt} - ${conversations.createdAt})) / 60.0)`,
       })
       .from(conversations)
       .where(
@@ -91,12 +91,12 @@ export async function getWaitTimeEstimate(
   const estimate: WaitTimeEstimate | null =
     stats &&
     stats.sampleCount >= MIN_SAMPLES &&
-    stats.p25 !== null &&
+    stats.p10 !== null &&
     stats.p50 !== null &&
-    stats.p75 !== null
+    stats.p90 !== null
       ? {
           sampleCount: stats.sampleCount,
-          ...formatWaitEstimate(stats.p25, stats.p50, stats.p75),
+          ...formatWaitEstimate(stats.p10, stats.p50, stats.p90),
         }
       : null;
 

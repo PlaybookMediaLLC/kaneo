@@ -10,6 +10,10 @@ import { quillsSchema, workspaceColumn, workspacePolicy } from "../tenancy";
 
 /** The TXT record name that must hold `verification_value` for the domain. */
 export const verificationRecordName = (domain: string) =>
+  `_albus-verification.${domain}`;
+
+/** The pre-rebrand record name; domains verified with it keep passing the check. */
+export const legacyVerificationRecordName = (domain: string) =>
   `_quills-verification.${domain}`;
 
 /**

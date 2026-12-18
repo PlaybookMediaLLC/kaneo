@@ -88,7 +88,30 @@
 		"wipeList": "This deletes the feedback, support, help center, status page and customer data. It also deletes the integrations, webhooks, API keys, OAuth clients, support teams, sending domains, workflows, macros, SLA policies and ticket types. The workspace, its members, projects and tasks stay. You cannot undo this.",
 		"wipeStarted": "The deletion started.",
 		"wipeText": "Delete all feedback, support, help center, status page and customer data of this workspace.",
-		"wipeTitle": "Delete all feedback and support data?"
+		"wipeTitle": "Delete all feedback and support data?",
+		"portable": {
+			"title": "Full portable workspace backup (.zip)",
+			"description": "Download an open-format ZIP archive (NDJSON + Markdown KB + manifest) or schedule recurring S3/R2 exports.",
+			"downloadTitle": "Download full workspace .zip",
+			"downloadDesc": "Includes all portable tables, Markdown KB articles, and attachment bytes (secrets omitted).",
+			"downloadAction": "Download .zip",
+			"exporting": "Exporting…",
+			"scheduleTitle": "Scheduled S3 / R2 backup",
+			"scheduleDesc": "Configure an S3-compatible destination for automated backups.",
+			"cadenceLabel": "Backup cadence",
+			"cadenceDaily": "Daily",
+			"cadenceWeekly": "Weekly",
+			"cadenceMonthly": "Monthly",
+			"endpointLabel": "S3 or R2 destination endpoint",
+			"endpointPlaceholder": "https://account.r2.cloudflarestorage.com",
+			"bucketLabel": "Bucket name",
+			"regionLabel": "Region",
+			"prefixLabel": "Prefix",
+			"accessKeyLabel": "Access Key ID",
+			"secretKeyLabel": "Secret Access Key",
+			"saveSchedule": "Save schedule",
+			"deleteSchedule": "Delete"
+		}
 	},
 	"integrations": {
 		"actions": "Actions for {{name}}",

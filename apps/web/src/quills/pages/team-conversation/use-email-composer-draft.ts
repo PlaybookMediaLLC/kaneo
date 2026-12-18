@@ -12,6 +12,7 @@ export interface UseEmailComposerDraftArgs {
   conversationId: string;
   mailboxId?: string | null;
   defaultTo?: readonly string[];
+  defaultCc?: readonly string[];
   mode: "reply" | "note";
   text: string;
   onHydrateText: (body: string) => void;
@@ -146,6 +147,7 @@ function buildDiscardHandler(opts: {
   hasMailbox: boolean;
   param: { workspaceId: string; conversationId: string };
   defaultTo: readonly string[];
+  defaultCc: readonly string[];
   delMutate: ReturnType<typeof useDeleteConversationDraft>["mutate"];
   setTo: (v: string[]) => void;
   setCc: (v: string[]) => void;
@@ -156,7 +158,7 @@ function buildDiscardHandler(opts: {
   return (onCleared: () => void) => {
     const finish = () => {
       opts.setTo([...opts.defaultTo]);
-      opts.setCc([]);
+      opts.setCc([...opts.defaultCc]);
       opts.setBcc([]);
       opts.lastSavedRef.current = null;
       onCleared();
@@ -169,10 +171,20 @@ function buildDiscardHandler(opts: {
   };
 }
 
-function useRecipientLists(defaultTo: readonly string[]) {
+function useRecipientLists(
+  defaultTo: readonly string[],
+  defaultCc: readonly string[],
+) {
   const [to, setTo] = useState<string[]>(() => [...defaultTo]);
-  const [cc, setCc] = useState<string[]>([]);
+  const [cc, setCc] = useState<string[]>(() => [...defaultCc]);
   const [bcc, setBcc] = useState<string[]>([]);
+  const seededCc = useRef(defaultCc.length > 0);
+  useEffect(() => {
+    if (!seededCc.current && defaultCc.length > 0) {
+      seededCc.current = true;
+      setCc((prev) => (prev.length === 0 ? [...defaultCc] : prev));
+    }
+  }, [defaultCc]);
   return { to, setTo, cc, setCc, bcc, setBcc };
 }
 
@@ -185,7 +197,8 @@ export function useEmailComposerDraft(args: UseEmailComposerDraftArgs) {
   const team = useTeamRuntime();
   const hasMailbox = Boolean(args.mailboxId);
   const defaultTo = args.defaultTo ?? [];
-  const rec = useRecipientLists(defaultTo);
+  const defaultCc = args.defaultCc ?? [];
+  const rec = useRecipientLists(defaultTo, defaultCc);
   const lastSavedRef = useRef<string | null>(null);
   const param = {
     workspaceId: args.workspaceId,
@@ -214,8 +227,7 @@ export function useEmailComposerDraft(args: UseEmailComposerDraftArgs) {
   });
   useAutosaveReplyDraft({
     enabled: isReply && !del.isPending,
-    workspaceId: args.workspaceId,
-    conversationId: args.conversationId,
+    ...param,
     text: args.text,
     lastSavedRef,
     saveMutate: save.mutate,
@@ -225,6 +237,7 @@ export function useEmailComposerDraft(args: UseEmailComposerDraftArgs) {
     hasMailbox,
     param,
     defaultTo,
+    defaultCc,
     delMutate: del.mutate,
     lastSavedRef,
     errorText: t("team-conversations.problem.failed"),

@@ -43,6 +43,7 @@ const ready = () => {
   api.reply(pending);
   api.reply(getSpamFilterConfigFixture.ok({ trustedSenders: ["a.test"] }));
   api.reply(flagged);
+  api.reply({ items: [] });
 };
 
 describe("SettingsConversationsModerationPage", () => {

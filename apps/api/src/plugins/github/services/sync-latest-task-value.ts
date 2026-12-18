@@ -191,20 +191,22 @@ export async function syncLatestTaskValue(
           : undefined;
       const rejected =
         status !== undefined && status >= 400 && status < 500 && status !== 408;
-      await updateExternalLink(link.id, {
-        outbound: {
-          field,
-          value,
-          intentId,
-          pending: false,
-          cancelled: rejected,
-          uncertain: !rejected,
-        },
-      }).catch(() => {});
+      await Promise.resolve(
+        updateExternalLink(link.id, {
+          outbound: {
+            field,
+            value,
+            intentId,
+            pending: false,
+            cancelled: rejected,
+            uncertain: !rejected,
+          },
+        }),
+      ).catch(() => {});
       if (!rejected && binding.integration?.config && (await currentBinding()))
-        await deferTaskSync({ id: link.id, taskId }, binding.integration, [
-          field,
-        ]).catch(() => {});
+        await Promise.resolve(
+          deferTaskSync({ id: link.id, taskId }, binding.integration, [field]),
+        ).catch(() => {});
       throw error;
     }
     if (!(await currentBinding())) return;

@@ -1,10 +1,6 @@
 import { UserPlus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { useListConversationShares } from "../../../hooks/team/use-list-conversation-shares";
-import { useRevokeConversationShare } from "../../../hooks/team/use-revoke-conversation-share";
-import { useShareConversation } from "../../../hooks/team/use-share-conversation";
-import { useTeamRuntime } from "../../../team/runtime";
 import {
   Button,
   Dialog,
@@ -20,9 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
-  toast,
 } from "../../../ui/upstream";
 import type { Teammate } from "../../team-conversations/conversation-list";
+import { useShareDialogState } from "../use-share-conversation-dialog";
 import { ShareConversationRows } from "./share-conversation-rows";
 
 export interface ShareConversationDialogProps {
@@ -34,64 +30,14 @@ export interface ShareConversationDialogProps {
   myPrincipalId: string | null;
 }
 
-function useShareDialogState(
-  {
-    workspaceId,
-    conversationId,
-    open,
-    people,
-    myPrincipalId,
-  }: ShareConversationDialogProps,
-  failMessage: string,
-) {
-  const team = useTeamRuntime();
-  const shares = useListConversationShares(
-    { param: { workspaceId: open ? workspaceId : "", conversationId } },
-    team.viewer,
-  );
-  const addShare = useShareConversation(team.viewer);
-  const revokeShare = useRevokeConversationShare(team.viewer);
-  const candidates = people.filter((person) => person.id !== myPrincipalId);
-  const [selectedId, setSelectedId] = useState(candidates[0]?.id ?? "");
-  const [canReply, setCanReply] = useState(false);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
-  const activeId = selectedId || candidates[0]?.id || "";
-  const failToast = () => toast.error(failMessage);
-  return {
-    shares,
-    candidateItems: candidates.map((p) => ({ value: p.id, label: p.name })),
-    nameById: new Map(people.map((p) => [p.id, p.name])),
-    activeId,
-    setSelectedId,
-    canReply,
-    setCanReply,
-    revokingId,
-    adding: addShare.isPending,
-    handleAdd: () =>
-      addShare.mutate(
-        {
-          param: { workspaceId, conversationId },
-          json: { principalId: activeId, canReply },
-        },
-        { onError: failToast },
-      ),
-    handleRevoke: (shareId: string) => {
-      setRevokingId(shareId);
-      revokeShare.mutate(
-        { param: { workspaceId, conversationId, shareId } },
-        { onError: failToast, onSettled: () => setRevokingId(null) },
-      );
-    },
-  };
-}
-
-/** Owner-only sharing dialog for private mailbox conversations (#301). */
+/** Owner-only sharing dialog for private mailbox conversations supporting teammates and teams (#301). */
 export function ShareConversationDialog(props: ShareConversationDialogProps) {
   const { t } = useTranslation("quills");
   const selectId = useId();
   const state = useShareDialogState(
     props,
     t("team-conversations.problem.failed"),
+    t("team-conversations.mailbox.shareTeamPrefix"),
   );
 
   return (
@@ -113,13 +59,13 @@ export function ShareConversationDialog(props: ShareConversationDialogProps) {
                   htmlFor={selectId}
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  {t("team-conversations.mailbox.shareTeammate")}
+                  {t("team-conversations.mailbox.shareTeammateOrTeam")}
                 </Label>
                 <Select
                   items={state.candidateItems}
-                  value={state.activeId}
+                  value={state.activeTarget}
                   onValueChange={(value) => {
-                    if (value) state.setSelectedId(value);
+                    if (value) state.setSelectedTarget(value);
                   }}
                 >
                   <SelectTrigger id={selectId} size="sm">
@@ -148,7 +94,7 @@ export function ShareConversationDialog(props: ShareConversationDialogProps) {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!state.activeId}
+                  disabled={!state.activeTarget}
                   loading={state.adding}
                   onClick={state.handleAdd}
                 >

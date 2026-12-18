@@ -396,6 +396,7 @@
 		"draftApproved": "AI draft sent to customer.",
 		"draftDismissed": "AI draft dismissed.",
 		"draftFailed": "Could not update AI draft. Please try again.",
-		"citations": "Citations"
+		"citations": "Citations",
+		"arguments": "Action parameters"
 	}
 }

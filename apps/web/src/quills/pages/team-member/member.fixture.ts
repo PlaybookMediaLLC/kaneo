@@ -65,6 +65,8 @@ export function replyMember(api = mockApi()) {
   api.reply(inboxStatuses);
   api.reply(inboxBoards);
   api.reply(memberAttributes);
+  api.reply({ items: [] });
+  api.reply({ items: [] });
   return api;
 }
 

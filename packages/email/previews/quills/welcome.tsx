@@ -8,5 +8,5 @@ export default function Preview(props: ComponentProps<typeof WelcomeEmail>) {
 Preview.PreviewProps = {
   workspaceName: "Acme",
   name: "Alex",
-  dashboardUrl: "https://app.quills.io/acme",
+  dashboardUrl: "https://app.usealbus.app/acme",
 } satisfies ComponentProps<typeof WelcomeEmail>;

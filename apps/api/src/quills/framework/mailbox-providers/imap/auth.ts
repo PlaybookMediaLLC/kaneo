@@ -29,6 +29,11 @@ export interface ImapFetchedMessage {
   oversize?: boolean;
 }
 
+export interface ImapFlagSnapshot {
+  uid: number;
+  flags: Set<string>;
+}
+
 export interface ImapSession {
   list(): Promise<ImapFolderInfo[]>;
   selectFolder(path: string): Promise<ImapFolderStatus>;
@@ -37,6 +42,13 @@ export interface ImapSession {
     range: string,
     maxMessages?: number,
   ): Promise<ImapFetchedMessage[]>;
+  fetchFlags?(
+    path: string,
+    range: string,
+    changedSince?: bigint,
+  ): Promise<ImapFlagSnapshot[]>;
+  searchSince?(path: string, since: Date): Promise<number[]>;
+  searchUidRange?(path: string, range: string): Promise<number[]>;
   moveMessage(fromPath: string, uid: number, toPath: string): Promise<void>;
   setFlags(
     path: string,
@@ -212,30 +224,63 @@ async function fetchImapRange(
   });
 }
 
+async function readImapFolderStatus(
+  client: ImapFlow,
+  path: string,
+): Promise<ImapFolderStatus> {
+  return withMailboxLock(client, path, async () => {
+    const box = client.mailbox;
+    const info = box && typeof box === "object" ? box : null;
+    return {
+      uidValidity: BigInt(info?.uidValidity ?? 0),
+      uidNext: Number(info?.uidNext ?? 1),
+      highestModseq: info?.highestModseq
+        ? BigInt(info.highestModseq)
+        : undefined,
+    };
+  });
+}
+
+async function fetchImapFlags(
+  client: ImapFlow,
+  path: string,
+  range: string,
+  changedSince?: bigint,
+): Promise<ImapFlagSnapshot[]> {
+  return withMailboxLock(client, path, async () => {
+    const out: ImapFlagSnapshot[] = [];
+    for await (const msg of client.fetch(
+      range,
+      { uid: true, flags: true },
+      { uid: true, ...(changedSince ? { changedSince } : {}) },
+    )) {
+      out.push({ uid: msg.uid, flags: new Set(msg.flags ?? []) });
+    }
+    return out;
+  });
+}
+
 function wrapImapFlowClient(client: ImapFlow): ImapSession {
   return {
     async list() {
       const boxes = await client.list();
       return boxes.map((b) => ({ path: b.path, specialUse: b.specialUse }));
     },
-    selectFolder: (path) =>
-      withMailboxLock(client, path, async () => {
-        const box = client.mailbox;
-        return {
-          uidValidity: BigInt(
-            box && typeof box === "object" ? (box.uidValidity ?? 0) : 0,
-          ),
-          uidNext: Number(
-            box && typeof box === "object" ? (box.uidNext ?? 1) : 1,
-          ),
-          highestModseq:
-            box && typeof box === "object" && box.highestModseq
-              ? BigInt(box.highestModseq)
-              : undefined,
-        };
-      }),
+    selectFolder: (path) => readImapFolderStatus(client, path),
     fetchRange: (path, range, maxMessages) =>
       fetchImapRange(client, path, range, maxMessages),
+    fetchFlags: (path, range, changedSince) =>
+      fetchImapFlags(client, path, range, changedSince),
+    searchSince: (path, since) =>
+      withMailboxLock(client, path, async () => {
+        const uids = await client.search({ since }, { uid: true });
+        return Array.isArray(uids) ? uids.sort((a, b) => a - b) : [];
+      }),
+    searchUidRange: (path, range) =>
+      withMailboxLock(client, path, async () => {
+        const uids = await client.search({ uid: range }, { uid: true });
+        return Array.isArray(uids) ? uids.sort((a, b) => a - b) : [];
+      }),
     moveMessage: (fromPath, uid, toPath) =>
       // Always use UID MOVE (never blanket EXPUNGE — #301).
       withMailboxLock(client, fromPath, async () => {

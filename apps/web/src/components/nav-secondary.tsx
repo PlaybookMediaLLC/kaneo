@@ -47,7 +47,7 @@ export function NavSecondary() {
               onClick={() => openSupportWidget({ view: "messages" })}
             >
               <LifeBuoy aria-hidden="true" />
-              <span className="flex-1">Help &amp; Feedback</span>
+              <span className="flex-1">Help &amp; Support</span>
               {unreadCount > 0 ? (
                 <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
                   {unreadCount}

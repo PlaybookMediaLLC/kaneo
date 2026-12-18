@@ -5,6 +5,7 @@ import {
   buildPublishState,
 } from "./changelog-payload.js";
 import {
+  clearableIdArray,
   id,
   page,
   query,
@@ -26,15 +27,6 @@ const idempotencyKeySchema = z
     "Expected an ASCII idempotency key (letters, digits, ., _, :, -)",
   )
   .describe("Retry-safe ASCII idempotency key (8–100 characters)");
-
-const clearableIdArray = (what: string, max: number) =>
-  z
-    .array(id(what))
-    .max(max)
-    .refine(
-      (ids) => new Set(ids).size === ids.length,
-      `Each ${what} ID can appear only once`,
-    );
 
 // Billable AI generation — intentionally NOT marked readOnlyHint.
 function registerDraftChangelogTool({

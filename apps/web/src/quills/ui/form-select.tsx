@@ -31,6 +31,7 @@ export interface FormSelectProps<
   /** An option with a null value is the empty choice, such as "Not set". */
   options: readonly { value: PathValue<T, N>; label: string }[];
   size?: "sm";
+  disabled?: boolean;
 }
 
 /** A coss Select that edits one react-hook-form field, with its label and its error. */
@@ -50,6 +51,7 @@ export function FormSelect<T extends FieldValues, N extends FieldPath<T>>(
             items={props.options}
             value={field.value}
             onValueChange={field.onChange}
+            disabled={props.disabled}
           >
             <SelectTrigger
               ref={field.ref}

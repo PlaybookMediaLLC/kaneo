@@ -1,4 +1,4 @@
-import { Mail, Plus } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { problemOf } from "../../../core/problem-of";
@@ -6,7 +6,6 @@ import { useConnectImapMailbox } from "../../../hooks/team/use-connect-imap-mail
 import { useStartMailboxOAuth } from "../../../hooks/team/use-start-mailbox-oauth";
 import { useTeamRuntime } from "../../../team/runtime";
 import {
-  Button,
   Dialog,
   DialogDescription,
   DialogHeader,
@@ -18,6 +17,8 @@ import {
   toast,
 } from "../../../ui/upstream";
 import { ImapMailboxForm, type ImapMailboxValues } from "./imap-mailbox-form";
+import { M365ConnectDialog } from "./m365-connect-dialog";
+import { MailboxConnectActions } from "./mailbox-connect-actions";
 import { MailboxRow, type MailboxItem } from "./mailbox-row";
 
 export interface ConnectedMailboxesSectionProps {
@@ -43,6 +44,21 @@ function toImapJson(values: ImapMailboxValues) {
   };
 }
 
+function buildOAuthJson(
+  provider: "gmail" | "microsoft365",
+  accountKind: "shared" | "private",
+  extra?: { tenantId?: string; mailboxPath?: string },
+) {
+  const tenantId = extra?.tenantId?.trim() || undefined;
+  const mailboxPath = extra?.mailboxPath?.trim() || undefined;
+  return {
+    provider,
+    accountKind,
+    ...(tenantId ? { tenantId } : {}),
+    ...(mailboxPath ? { mailboxPath } : {}),
+  };
+}
+
 /** Shared and personal connected mailboxes (Gmail, Microsoft 365, IMAP/SMTP). */
 export function ConnectedMailboxesSection({
   workspaceId,
@@ -54,25 +70,33 @@ export function ConnectedMailboxesSection({
   const startOAuth = useStartMailboxOAuth(team.viewer);
   const connectImap = useConnectImapMailbox(team.viewer);
   const [imapOpen, setImapOpen] = useState(false);
+  const [m365Open, setM365Open] = useState(false);
   const [startingProvider, setStartingProvider] = useState<
     "gmail" | "microsoft365" | null
   >(null);
   const canCreateShared = !personalOnly && team.permissions.manageSettings;
   const canConnect = team.permissions.update || team.permissions.manageSettings;
-  const defaultKind: "shared" | "private" = canCreateShared
-    ? "shared"
-    : "private";
+  const [oauthKind, setOauthKind] = useState<"shared" | "private">(
+    canCreateShared ? "shared" : "private",
+  );
+  const effectiveKind = canCreateShared ? oauthKind : "private";
 
-  const launchOAuth = (provider: "gmail" | "microsoft365") => {
+  const launchOAuth = async (
+    provider: "gmail" | "microsoft365",
+    extra?: { tenantId?: string; mailboxPath?: string },
+  ) => {
     setStartingProvider(provider);
-    startOAuth.mutate(
-      { param: { workspaceId }, json: { provider, accountKind: defaultKind } },
-      {
-        onSuccess: (res) => window.location.assign(res.authUrl),
-        onError: () => toast.error(t("settings-conversations.email.failed")),
-        onSettled: () => setStartingProvider(null),
-      },
-    );
+    try {
+      const res = await startOAuth.mutateAsync({
+        param: { workspaceId },
+        json: buildOAuthJson(provider, effectiveKind, extra),
+      });
+      window.location.assign(res.authUrl);
+    } catch {
+      toast.error(t("settings-conversations.email.failed"));
+    } finally {
+      setStartingProvider(null);
+    }
   };
 
   return (
@@ -84,38 +108,20 @@ export function ConnectedMailboxesSection({
       )}
       action={
         canConnect ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={startOAuth.isPending && startingProvider !== "gmail"}
-              loading={startOAuth.isPending && startingProvider === "gmail"}
-              onClick={() => launchOAuth("gmail")}
-            >
-              {t("settings-conversations.email.mailboxes.connectGmail")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={
-                startOAuth.isPending && startingProvider !== "microsoft365"
-              }
-              loading={
-                startOAuth.isPending && startingProvider === "microsoft365"
-              }
-              onClick={() => launchOAuth("microsoft365")}
-            >
-              {t("settings-conversations.email.mailboxes.connectM365")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImapOpen(true)}
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              {t("settings-conversations.email.mailboxes.connectImap")}
-            </Button>
-          </div>
+          <MailboxConnectActions
+            canCreateShared={canCreateShared}
+            effectiveKind={effectiveKind}
+            onKindChange={setOauthKind}
+            oauthPending={startOAuth.isPending}
+            startingProvider={startingProvider}
+            onGmail={() => launchOAuth("gmail")}
+            onM365={() =>
+              effectiveKind === "shared"
+                ? setM365Open(true)
+                : launchOAuth("microsoft365")
+            }
+            onImap={() => setImapOpen(true)}
+          />
         ) : null
       }
     >
@@ -136,6 +142,12 @@ export function ConnectedMailboxesSection({
           />
         )}
       </SettingsCard>
+      <M365ConnectDialog
+        open={m365Open}
+        onOpenChange={setM365Open}
+        loading={startOAuth.isPending && startingProvider === "microsoft365"}
+        onConnect={(opts) => launchOAuth("microsoft365", opts)}
+      />
       <Dialog open={imapOpen} onOpenChange={setImapOpen}>
         <DialogPopup>
           <DialogHeader>

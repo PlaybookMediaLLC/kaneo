@@ -55,7 +55,16 @@ export const QUIET_NOTIFICATION_DEFAULTS: Record<
   },
   ticket_watch: { inApp: true, email: false, push: false, slackDm: false },
   webhook_failing: { inApp: true, email: true, push: false, slackDm: false },
+  mailbox_alert: { inApp: true, email: true, push: false, slackDm: false },
+  ai_budget_alert: { inApp: true, email: true, push: false, slackDm: false },
 };
+
+const IMMEDIATE_EMAIL_TYPES = new Set([
+  "notification_digest",
+  "webhook_failing",
+  "mailbox_alert",
+  "ai_budget_alert",
+]);
 
 export async function readWorkspaceNotificationDefaults(
   db: Database,
@@ -74,6 +83,34 @@ export async function readWorkspaceNotificationDefaults(
       ? (bag.matrix as NotificationMatrix)
       : {};
   return { matrix, digestFrequency: digest };
+}
+
+/**
+ * Returns true when a teammate's effective digest schedule (`hourly` or `daily`)
+ * should replace an immediate per-event email (#321). Operational alerts and the
+ * digest itself are never deferred.
+ */
+export async function shouldDeferEmailToDigest(
+  db: Database,
+  principalId: PrincipalId,
+  type: string,
+): Promise<boolean> {
+  if (IMMEDIATE_EMAIL_TYPES.has(type)) return false;
+  const [prefs] = await db
+    .select({ digestFrequency: notificationPreferences.digestFrequency })
+    .from(notificationPreferences)
+    .where(eq(notificationPreferences.principalId, principalId))
+    .limit(1);
+  if (prefs) {
+    return (
+      prefs.digestFrequency === "hourly" || prefs.digestFrequency === "daily"
+    );
+  }
+  const wsDefaults = await readWorkspaceNotificationDefaults(db);
+  return (
+    wsDefaults.digestFrequency === "hourly" ||
+    wsDefaults.digestFrequency === "daily"
+  );
 }
 
 /**

@@ -9,18 +9,18 @@ export default function Preview(
 
 Preview.PreviewProps = {
   organizationName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
-  myFeedbackUrl: "https://app.quills.io/my-feedback",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
+  myFeedbackUrl: "https://app.usealbus.app/my-feedback",
   items: [
     {
       title: "Add calendar subscriptions",
       status: "Planned",
-      url: "https://app.quills.io/feedback/calendar-subscriptions",
+      url: "https://app.usealbus.app/feedback/calendar-subscriptions",
     },
     {
       title: "Dark mode",
       status: "Complete",
-      url: "https://app.quills.io/feedback/dark-mode",
+      url: "https://app.usealbus.app/feedback/dark-mode",
     },
   ],
 } satisfies ComponentProps<typeof WeeklyDigestEmail>;

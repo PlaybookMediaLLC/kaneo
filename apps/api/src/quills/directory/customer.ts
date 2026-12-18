@@ -188,8 +188,13 @@ export const person = z.object({
 });
 
 /** Lead rows carry a synthetic account email that must never render. */
-export const realEmail = (email: string | null) =>
-  email && !/@anon\.(quills|quackback)\.io$/i.test(email) ? email : null;
+export const realEmail = (email: string | null) => {
+  const trimmed = email?.trim();
+  return trimmed &&
+    !/@anon\.(usealbus\.app|quills\.io|quackback\.io)$/i.test(trimmed)
+    ? trimmed
+    : null;
+};
 
 export function parseMetadata(metadata: string | null) {
   try {

@@ -21,6 +21,7 @@ import {
   StatusBadge,
 } from "../../ui/upstream";
 import { ReviewRow } from "./parts/review-row";
+import { SpamBlocksSection } from "./parts/spam-blocks-section";
 import { SpamPolicy } from "./parts/spam-policy";
 
 export interface SettingsConversationsModerationPageProps {
@@ -120,13 +121,16 @@ export function SettingsConversationsModerationPage({
             </SettingsCard>
           </SettingsSection>
           {manage ? (
-            <SettingsSection
-              title={t("settings-conversations.moderation.spam")}
-            >
-              <TeamStateView loading={spam.isLoading} problem={spam.error}>
-                {config && <SpamPolicy config={config} saveSpam={saveSpam} />}
-              </TeamStateView>
-            </SettingsSection>
+            <>
+              <SettingsSection
+                title={t("settings-conversations.moderation.spam")}
+              >
+                <TeamStateView loading={spam.isLoading} problem={spam.error}>
+                  {config && <SpamPolicy config={config} saveSpam={saveSpam} />}
+                </TeamStateView>
+              </SettingsSection>
+              <SpamBlocksSection workspaceId={workspaceId} />
+            </>
           ) : null}
           <SettingsSection
             title={t("settings-conversations.moderation.flagged")}

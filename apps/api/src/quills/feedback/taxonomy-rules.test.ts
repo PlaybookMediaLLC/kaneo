@@ -197,6 +197,7 @@ describe.skipIf(!url)("Albus taxonomy rules", () => {
       autoSubscribe: true,
       emailsDisabled: false,
       widgetAutoOpen: false,
+      widgetAnnouncementStyle: "card",
     });
     expect(
       (

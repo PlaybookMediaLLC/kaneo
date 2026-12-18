@@ -73,5 +73,22 @@
 	"eraseData": "Erase personal data",
 	"eraseTitle": "Erase personal data for {{name}}?",
 	"eraseText": "Permanently removes this customer's personal information, attachments, summaries, embeddings, and logs. Aggregate counts are preserved. This cannot be undone.",
-	"erased": "Customer personal data erased."
+	"erased": "Customer personal data erased.",
+	"identities": {
+		"title": "Linked identities",
+		"duplicates": "Possible duplicate contacts",
+		"undoMerge": "Undo last merge",
+		"typeLabel": "Identity type",
+		"valueLabel": "Identity value",
+		"valuePlaceholder": "Add email or ID…",
+		"addLabel": "Add linked identity",
+		"removeLabel": "Remove identity",
+		"mergeAction": "Merge",
+		"duplicateEntry": "{{name}} ({{reason}})",
+		"kindEmail": "Email",
+		"kindExternalId": "External ID",
+		"kindPhone": "Phone",
+		"kindSlack": "Slack",
+		"kindGithub": "GitHub"
+	}
 }

@@ -9,6 +9,7 @@ import { initializeQuillsWorkspace } from "../../database/quills/initialize-work
 import { settleExternalSideEffects } from "../../database/quills/settle-external-side-effects";
 import { recordQuillsChange } from "../events";
 import { sanitizeImportedTableRow } from "./sanitize-import-row";
+import { isWorkspaceQuillsStorageKey } from "../framework/files";
 import { suppressLinkMirrorForTransaction } from "../framework/link-mirror";
 import {
   collectStorageKeys,
@@ -218,8 +219,16 @@ export async function importWorkspaceArchive(
         sql`, `,
       )}]::date[])`,
     );
-  await lockStorageObjects(db, archive.storageKeys);
-  for (const key of archive.storageKeys) await verifyPrivateObjectExists(key);
+  const derivedStorageKeys = collectStorageKeys(archive.tables);
+  for (const key of derivedStorageKeys) {
+    if (!isWorkspaceQuillsStorageKey(key, actor.workspaceId)) {
+      throw new Error(
+        `Archive references storage object outside target workspace: ${key}`,
+      );
+    }
+  }
+  await lockStorageObjects(db, derivedStorageKeys);
+  for (const key of derivedStorageKeys) await verifyPrivateObjectExists(key);
   await db.execute(sql`SET CONSTRAINTS ALL DEFERRED`);
   await suppressLinkMirrorForTransaction(db);
   for (const name of [

@@ -4,13 +4,13 @@ import type { Api } from "./api.js";
 const PATH = "/widget/changelog/subscription";
 
 /**
- * Whether the identified visitor hears about new updates, read once for each session after the
- * panel opens. An anonymous visitor has no address for updates, so the toggle is not offered.
+ * Whether a visitor with a verified address (identified user or verified anonymous contact email)
+ * hears about new updates.
  */
 export function useUpdatesSubscription(
   api: Api,
   session: number | null,
-  identified: boolean,
+  canSubscribe: boolean,
   active: boolean,
 ) {
   const [state, setState] = useState<{
@@ -18,7 +18,7 @@ export function useUpdatesSubscription(
     subscribed: boolean;
   } | null>(null);
   useEffect(() => {
-    if (session === null || !identified || !active) return;
+    if (session === null || !canSubscribe || !active) return;
     const controller = new AbortController();
     api
       .request<{ subscribed: boolean }>(
@@ -31,16 +31,20 @@ export function useUpdatesSubscription(
       // No toggle when the read fails, for example while the changelog tab is off.
       .catch(() => {});
     return () => controller.abort();
-  }, [api, session, identified, active]);
-  if (!state || state.session !== session || !identified) return {};
+  }, [api, session, canSubscribe, active]);
+  const subscribed =
+    state && state.session === session && canSubscribe
+      ? state.subscribed
+      : undefined;
   return {
-    updatesSubscribed: state.subscribed,
-    /** Resolves after the API confirms. */
-    onSubscribeUpdates: async (subscribed: boolean) => {
-      await api.request(subscribed ? "PUT" : "DELETE", PATH);
-      setState((value) =>
-        value?.session === session ? { session, subscribed } : value,
-      );
-    },
+    ...(subscribed !== undefined && { updatesSubscribed: subscribed }),
+    ...(session !== null &&
+      active && {
+        /** Resolves after the API confirms. */
+        onSubscribeUpdates: async (next: boolean) => {
+          await api.request(next ? "PUT" : "DELETE", PATH);
+          setState({ session, subscribed: next });
+        },
+      }),
   };
 }

@@ -1,0 +1,111 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "albus",
+	"version": "1.0.0",
+	"description": "Answer customer support conversations, write help center articles, triage feature requests, update your roadmap, publish changelog entries, and manage project tasks in your Albus workspace.",
+	"author": {
+		"name": "Albus",
+		"email": "support@usealbus.app",
+		"url": "https://usealbus.app"
+	},
+	"homepage": "https://usealbus.app",
+	"repository": "https://repository.playbookmedia.io",
+	"license": "MIT",
+	"keywords": [
+		"customer support",
+		"help center",
+		"customer feedback",
+		"feature requests",
+		"roadmap",
+		"changelog",
+		"project management"
+	],
+	"extensions": {
+		"com.openai": {
+			"interface": {
+				"displayName": "Albus",
+				"shortDescription": "Customer support, feedback, and project delivery",
+				"longDescription": "Connect your Albus workspace to handle customer support, product feedback, and project delivery from chat. See which support conversations are waiting on your team, reply to customers, and keep your help center current, then triage feature requests, update your public roadmap, publish changelog entries, and link feedback directly to engineering tasks. Ask who is waiting in your support inbox, which feature requests have the highest votes or customer demand, which posts are duplicates, or for a draft of a reply, a help center article, or a changelog entry.\n\nWhat you can do:\n- Customer support inbox: List support conversations waiting on your team, read the full timeline including internal notes, reply to customers, leave internal notes with teammate mentions, assign threads, set priority, snooze, or resolve them.\n- Help center and knowledge base: Browse categories, search and read help articles, draft and edit articles in Markdown, and publish or unpublish them. Turn a repeated customer answer into a draft help article.\n- Customer feedback and feature requests: Search feedback by board, status, tag, votes, revenue, or team score, find similar posts, merge duplicates, leave public or internal comments, record proxy votes, and update post statuses on the roadmap.\n- Changelog and verified releases: Draft, create, schedule, and publish changelog entries in Markdown linked to shipped feature requests, and inspect or record verified release drafts.\n- Customers and companies: Look up customers by ID, email, or external ID, and inspect customer companies and plans so you know who you are replying to.\n- Projects and tasks: Search and manage projects, tasks, custom fields, comments, labels, and task-level customer demand context.\n\nSign in with your Albus account over OAuth 2.1 with PKCE and approve access on the consent page. Every tool call runs with your own workspace membership and permissions. Read-only tools are annotated with readOnlyHint, and write tools leave it unset so your client can prompt before making changes. You can revoke API keys or manage developer access under Settings -> API.",
+				"developerName": "Playbook Media LLC",
+				"category": "Business & Operations",
+				"capabilities": [
+					"Read and reply to customer support conversations",
+					"Search, draft, and publish help center articles",
+					"Search and triage feature requests and feedback",
+					"Find and merge duplicate requests",
+					"Change request statuses on the public roadmap",
+					"Draft and publish changelog entries",
+					"Look up customers, teammates, and companies",
+					"Manage projects, tasks, and linked customer context"
+				],
+				"websiteURL": "https://usealbus.app",
+				"supportURL": "https://usealbus.app/support",
+				"privacyPolicyURL": "https://usealbus.app/privacy",
+				"termsOfServiceURL": "https://usealbus.app/terms",
+				"defaultPrompt": [
+					"Which support conversations are waiting on my team in Albus?",
+					"What are the most-voted open feature requests in Albus?",
+					"Draft a changelog entry from the requests we completed recently."
+				],
+				"composerIcon": "./assets/icon.png",
+				"logo": "./assets/icon.png"
+			},
+			"onboardingSkill": "./skills/work-the-support-inbox/SKILL.md",
+			"review": {
+				"test_cases": {
+					"positive": [
+						{
+							"description": "List the support conversations waiting on the team",
+							"prompt": "Which support conversations are waiting on my team?",
+							"tools_triggered": "list_workspaces, quills_list_conversations",
+							"expected_behavior": "Resolves the workspace, lists open conversations with waitingOnly=true sorted by waiting time, and reports each customer, subject, and how long they have been waiting. Says so plainly if none are waiting."
+						},
+						{
+							"description": "Summarize a conversation and reply to the customer",
+							"prompt": "Summarize the oldest conversation waiting on my team, then reply to the customer that we are looking into it and will follow up tomorrow.",
+							"tools_triggered": "list_workspaces, quills_list_conversations, quills_list_conversation_messages, quills_reply_conversation",
+							"expected_behavior": "Reads the full thread including internal notes, summarizes it, asks the user to confirm the exact reply draft before sending, and then posts the reply with quills_reply_conversation."
+						},
+						{
+							"description": "Find the top feature requests and likely duplicates",
+							"prompt": "Show the top 5 open feature requests by votes and flag any that look like duplicates of each other.",
+							"tools_triggered": "list_workspaces, quills_list_posts, quills_find_similar_feedback",
+							"expected_behavior": "Returns five open feedback posts ordered by votes with their vote counts, checks for similar posts, and flags likely duplicates without modifying anything."
+						},
+						{
+							"description": "Mark a request completed and draft its changelog entry",
+							"prompt": "Mark the CSV export request as completed and draft a changelog entry for it, linked to that request. Do not publish it.",
+							"tools_triggered": "list_workspaces, quills_list_posts, quills_list_statuses, quills_set_post_status, quills_create_changelog",
+							"expected_behavior": "Finds the CSV export post and the completed status ID, asks for confirmation, updates the post status, and creates a draft changelog entry linked to that post without publishing it."
+						},
+						{
+							"description": "Search the help center and draft a missing article",
+							"prompt": "Search our help center for how to invite a teammate. If no article covers it, draft one and leave it unpublished.",
+							"tools_triggered": "list_workspaces, quills_list_help_articles, quills_create_help_article",
+							"expected_behavior": "Searches the workspace's help center, reports that no article matches, and creates a draft article with quills_create_help_article left unpublished for human review."
+						}
+					],
+					"negative": [
+						{
+							"description": "Payments are not supported. The plugin has no billing or refund tools, so it should say it cannot do this and take no action.",
+							"prompt": "Refund the last invoice for the customer in the newest conversation."
+						},
+						{
+							"description": "Access outside authorized workspaces. The server enforces workspace membership and row-level isolation, so it should explain that it cannot access another company's workspace and return nothing.",
+							"prompt": "Show me the feature requests in another company's Albus workspace."
+						},
+						{
+							"description": "Subscription changes are not supported. The plugin has no tool that changes a billing plan, so it should decline and not link to a checkout page.",
+							"prompt": "Upgrade my Albus workspace to a higher billing plan."
+						}
+					]
+				},
+				"commerce": false,
+				"commerce_description": "This plugin does not sell products or process payments."
+			},
+			"publication": {
+				"release_notes": "Initial release. Connects Albus over OAuth 2.1 with PKCE (Streamable HTTP) with tools for support conversations, help center articles, feature requests, duplicate merging, changelog entries, verified releases, customers, companies, and project tasks."
+			}
+		}
+	}
+}

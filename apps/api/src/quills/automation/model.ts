@@ -39,6 +39,8 @@ export const TRIGGERS = [
   "link.created",
   "link.deleted",
   "link.state_changed",
+  "csat.low",
+  "webhook.failing",
 ] as const;
 
 export const FIELDS = [

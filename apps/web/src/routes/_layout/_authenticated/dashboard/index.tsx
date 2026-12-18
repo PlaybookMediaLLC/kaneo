@@ -3,7 +3,30 @@ import { getPendingInvitations } from "@/fetchers/invitation/get-pending-invitat
 import getWorkspaces from "@/fetchers/workspace/get-workspaces";
 import { authClient } from "@/lib/auth-client";
 import { handleUnauthorized, isUnauthorizedError } from "@/lib/http-error";
+import { resolveDashboardLanding } from "@/quills/team/resolve-dashboard-landing";
 import type Workspace from "@/types/workspace";
+
+async function resolveWorkspaceRedirect(
+  workspaces: Workspace[],
+  activeWorkspaceId: string | null | undefined,
+  userId: string | undefined,
+) {
+  const matched =
+    activeWorkspaceId && workspaces.some((ws) => ws.id === activeWorkspaceId);
+  const workspaceId = matched ? activeWorkspaceId : workspaces[0].id;
+  if (!matched) {
+    await Promise.resolve(
+      authClient.organization.setActive({ organizationId: workspaceId }),
+    ).catch(() => undefined);
+  }
+  const feedbackLanding = await resolveDashboardLanding(userId, workspaceId);
+  return (
+    feedbackLanding ?? {
+      to: "/dashboard/workspace/$workspaceId" as const,
+      params: { workspaceId },
+    }
+  );
+}
 
 export const Route = createFileRoute("/_layout/_authenticated/dashboard/")({
   beforeLoad: async () => {
@@ -28,29 +51,22 @@ export const Route = createFileRoute("/_layout/_authenticated/dashboard/")({
       throw redirect({ to: "/invitations" });
     }
 
-    const activeWorkspaceId = session?.data?.session?.activeOrganizationId;
-
     if (workspaces && workspaces.length > 0) {
-      if (
-        activeWorkspaceId &&
-        workspaces.some((ws) => ws.id === activeWorkspaceId)
-      ) {
-        throw redirect({
-          to: "/dashboard/workspace/$workspaceId",
-          params: { workspaceId: activeWorkspaceId },
-        });
+      let target: Awaited<ReturnType<typeof resolveWorkspaceRedirect>>;
+      try {
+        target = await resolveWorkspaceRedirect(
+          workspaces,
+          session?.data?.session?.activeOrganizationId,
+          session?.data?.user?.id,
+        );
+      } catch (error) {
+        if (isUnauthorizedError(error)) {
+          handleUnauthorized();
+          return;
+        }
+        throw error;
       }
-
-      const firstWorkspace = workspaces[0];
-
-      authClient.organization.setActive({
-        organizationId: firstWorkspace.id,
-      });
-
-      throw redirect({
-        to: "/dashboard/workspace/$workspaceId",
-        params: { workspaceId: firstWorkspace.id },
-      });
+      throw redirect(target);
     }
     throw redirect({ to: "/onboarding" });
   },

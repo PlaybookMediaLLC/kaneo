@@ -44,14 +44,16 @@
     stroke-dasharray: 1;
     animation: art-draw 500ms var(--ease-out) 100ms backwards;
   }
-  .group:hover & > g:nth-child(2) {
-    translate: 0 -1px;
-  }
-  .group:hover & > g:nth-child(3) {
-    translate: 0 -2px;
-  }
-  .group:hover & > g:nth-child(4) {
-    translate: 0 -3px;
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover & > g:nth-child(2) {
+      translate: 0 -1px;
+    }
+    .group:hover & > g:nth-child(3) {
+      translate: 0 -2px;
+    }
+    .group:hover & > g:nth-child(4) {
+      translate: 0 -3px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     & > g,

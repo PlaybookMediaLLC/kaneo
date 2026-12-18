@@ -8095,6 +8095,15 @@
           "widgetAutoOpen": {
             "type": "boolean",
             "description": "The widget opens the newest unread entry on a customer's next visit, once. Off by default."
+          },
+          "widgetAnnouncementStyle": {
+            "type": "string",
+            "enum": [
+              "card",
+              "whisper",
+              "none"
+            ],
+            "description": "How the launcher announces a new unread entry while closed: `card` shows a visual release card, `whisper` shows a single-line title bubble, and `none` stays silent. Defaults to `card`."
           }
         },
         "required": [
@@ -8102,7 +8111,8 @@
           "collaborationDisabled",
           "autoSubscribe",
           "emailsDisabled",
-          "widgetAutoOpen"
+          "widgetAutoOpen",
+          "widgetAnnouncementStyle"
         ]
       },
       "QuillsChangelogEntry": {
@@ -8164,6 +8174,14 @@
             "type": "number",
             "description": "Times customers viewed the entry",
             "example": 860
+          },
+          "featuredImageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional hero/cover image URL (http or https) shown on changelog cards and detail headers. Null when unset.",
+            "example": "https://cdn.example.com/releases/linear-sync.png"
           },
           "createdAt": {
             "type": "string",
@@ -8301,6 +8319,7 @@
           "displayDate",
           "segmentIds",
           "viewCount",
+          "featuredImageUrl",
           "createdAt",
           "updatedAt",
           "author",
@@ -27777,6 +27796,7 @@
                       "👍",
                       "❤️",
                       "🎉",
+                      "🔥",
                       "😄",
                       "😕",
                       "👀",
@@ -29065,6 +29085,41 @@
                           "type": "string",
                           "description": "Entry title",
                           "example": "Dark mode is here"
+                        },
+                        "excerpt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Short plain-text excerpt for visual release cards",
+                          "example": "Connect Linear to create or link issues from feedback."
+                        },
+                        "featuredImageUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Optional cover image URL for visual release cards",
+                          "example": "https://cdn.example.com/releases/linear-sync.png"
+                        },
+                        "category": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "color": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "color"
+                          ],
+                          "description": "Primary changelog category badge, if any"
                         }
                       },
                       "required": [
@@ -29076,12 +29131,22 @@
                     "autoOpen": {
                       "type": "boolean",
                       "description": "Whether to open the widget to `announce` instead of showing its title (changelog setting widgetAutoOpen). False when announce is null."
+                    },
+                    "announcementStyle": {
+                      "type": "string",
+                      "enum": [
+                        "card",
+                        "whisper",
+                        "none"
+                      ],
+                      "description": "Launcher announcement style configured in changelog settings (`card`, `whisper`, or `none`)."
                     }
                   },
                   "required": [
                     "count",
                     "announce",
-                    "autoOpen"
+                    "autoOpen",
+                    "announcementStyle"
                   ]
                 }
               }
@@ -29407,6 +29472,7 @@
                       "👍",
                       "❤️",
                       "🎉",
+                      "🔥",
                       "😄",
                       "😕",
                       "👀",
@@ -29670,6 +29736,14 @@
                             "description": "Date shown for the entry: its display date when set, else when it was published",
                             "example": "2026-11-30T14:05:00.000Z"
                           },
+                          "featuredImageUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Optional hero/cover image URL (http or https) for release cards and detail headers. Null when unset.",
+                            "example": "https://cdn.example.com/releases/linear-sync.png"
+                          },
                           "author": {
                             "type": [
                               "object",
@@ -29759,6 +29833,32 @@
                                   ],
                                   "description": "Public stage of the post's status. Null for a closed status.",
                                   "example": "shipped"
+                                },
+                                "voters": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Voter display name",
+                                        "example": "Alex Morgan"
+                                      },
+                                      "avatarUrl": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "description": "Voter avatar URL (http or https). Null: none.",
+                                        "example": "https://example.com/avatars/alex.png"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "avatarUrl"
+                                    ]
+                                  },
+                                  "description": "Up to three sample voters for avatar stacks. Left out when the post's board hides vote counts."
                                 }
                               },
                               "required": [
@@ -29812,6 +29912,7 @@
                           "content",
                           "locale",
                           "publishedAt",
+                          "featuredImageUrl",
                           "author",
                           "categories",
                           "linkedPosts",
@@ -29947,6 +30048,14 @@
                       "description": "Date shown for the entry: its display date when set, else when it was published",
                       "example": "2026-11-30T14:05:00.000Z"
                     },
+                    "featuredImageUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Optional hero/cover image URL (http or https) for release cards and detail headers. Null when unset.",
+                      "example": "https://cdn.example.com/releases/linear-sync.png"
+                    },
                     "author": {
                       "type": [
                         "object",
@@ -30036,6 +30145,32 @@
                             ],
                             "description": "Public stage of the post's status. Null for a closed status.",
                             "example": "shipped"
+                          },
+                          "voters": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "description": "Voter display name",
+                                  "example": "Alex Morgan"
+                                },
+                                "avatarUrl": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "Voter avatar URL (http or https). Null: none.",
+                                  "example": "https://example.com/avatars/alex.png"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "avatarUrl"
+                              ]
+                            },
+                            "description": "Up to three sample voters for avatar stacks. Left out when the post's board hides vote counts."
                           }
                         },
                         "required": [
@@ -30089,6 +30224,7 @@
                     "content",
                     "locale",
                     "publishedAt",
+                    "featuredImageUrl",
                     "author",
                     "categories",
                     "linkedPosts",
@@ -33219,6 +33355,7 @@
                       "👍",
                       "❤️",
                       "🎉",
+                      "🔥",
                       "😄",
                       "😕",
                       "👀",
@@ -33427,6 +33564,41 @@
                           "type": "string",
                           "description": "Entry title",
                           "example": "Dark mode is here"
+                        },
+                        "excerpt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Short plain-text excerpt for visual release cards",
+                          "example": "Connect Linear to create or link issues from feedback."
+                        },
+                        "featuredImageUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Optional cover image URL for visual release cards",
+                          "example": "https://cdn.example.com/releases/linear-sync.png"
+                        },
+                        "category": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "color": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "color"
+                          ],
+                          "description": "Primary changelog category badge, if any"
                         }
                       },
                       "required": [
@@ -33438,12 +33610,22 @@
                     "autoOpen": {
                       "type": "boolean",
                       "description": "Whether to open the widget to `announce` instead of showing its title (changelog setting widgetAutoOpen). False when announce is null."
+                    },
+                    "announcementStyle": {
+                      "type": "string",
+                      "enum": [
+                        "card",
+                        "whisper",
+                        "none"
+                      ],
+                      "description": "Launcher announcement style configured in changelog settings (`card`, `whisper`, or `none`)."
                     }
                   },
                   "required": [
                     "count",
                     "announce",
-                    "autoOpen"
+                    "autoOpen",
+                    "announcementStyle"
                   ]
                 }
               }
@@ -33779,6 +33961,7 @@
                       "👍",
                       "❤️",
                       "🎉",
+                      "🔥",
                       "😄",
                       "😕",
                       "👀",
@@ -33906,7 +34089,7 @@
           "Widget (public)"
         ],
         "summary": "Get the caller's changelog subscription",
-        "description": "Returns whether the caller gets updates about new changelog entries. subscribed is false for an anonymous visitor. 404 while the widget or the portal's changelog tab is off. Send the widget session token as `Authorization: Bearer <token>`.",
+        "description": "Returns whether the caller gets updates about new changelog entries. subscribed is false for an anonymous visitor without a verified contact email. 404 while the widget or the portal's changelog tab is off. Send the widget session token as `Authorization: Bearer <token>`.",
         "security": [],
         "parameters": [
           {
@@ -33981,7 +34164,7 @@
           "Widget (public)"
         ],
         "summary": "Subscribe the caller to the changelog",
-        "description": "Subscribes the caller to updates about new changelog entries. An explicit subscribe also undoes an earlier unsubscribe; a retry changes nothing. Records no event. Limited to 30 requests per 10 minutes per client IP and workspace. Only a visitor that the host app identified, so updates reach their address. Send the widget session token as `Authorization: Bearer <token>`.",
+        "description": "Subscribes the caller to updates about new changelog entries. An explicit subscribe also undoes an earlier unsubscribe; a retry changes nothing. Records no event. Limited to 30 requests per 10 minutes per client IP and workspace. Requires an identified visitor or an anonymous visitor with a verified contact email, so updates reach a confirmed address. Send the widget session token as `Authorization: Bearer <token>`.",
         "security": [],
         "parameters": [
           {
@@ -34029,7 +34212,7 @@
             }
           },
           "403": {
-            "description": "The account is blocked, a private portal does not admit the caller, or the visitor is anonymous",
+            "description": "The account is blocked, a private portal does not admit the caller, or the visitor is anonymous without a verified contact email",
             "content": {
               "application/json": {
                 "schema": {
@@ -34066,7 +34249,7 @@
           "Widget (public)"
         ],
         "summary": "Unsubscribe the caller from the changelog",
-        "description": "Ends the caller's changelog subscription. Keeps the row with an unsubscribe time, so an import or auto-subscribe never subscribes the caller again. A retry changes nothing; records no event. Send the widget session token as `Authorization: Bearer <token>`; an anonymous visitor gets changed false.",
+        "description": "Ends the caller's changelog subscription. Keeps the row with an unsubscribe time, so an import or auto-subscribe never subscribes the caller again. A retry changes nothing; records no event. Send the widget session token as `Authorization: Bearer <token>`; an anonymous visitor without a verified contact email gets changed false.",
         "security": [],
         "parameters": [
           {
@@ -34279,6 +34462,14 @@
                             "description": "Date shown for the entry: its display date when set, else when it was published",
                             "example": "2026-11-30T14:05:00.000Z"
                           },
+                          "featuredImageUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Optional hero/cover image URL (http or https) for release cards and detail headers. Null when unset.",
+                            "example": "https://cdn.example.com/releases/linear-sync.png"
+                          },
                           "author": {
                             "type": [
                               "object",
@@ -34368,6 +34559,32 @@
                                   ],
                                   "description": "Public stage of the post's status. Null for a closed status.",
                                   "example": "shipped"
+                                },
+                                "voters": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Voter display name",
+                                        "example": "Alex Morgan"
+                                      },
+                                      "avatarUrl": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "description": "Voter avatar URL (http or https). Null: none.",
+                                        "example": "https://example.com/avatars/alex.png"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "avatarUrl"
+                                    ]
+                                  },
+                                  "description": "Up to three sample voters for avatar stacks. Left out when the post's board hides vote counts."
                                 }
                               },
                               "required": [
@@ -34421,6 +34638,7 @@
                           "content",
                           "locale",
                           "publishedAt",
+                          "featuredImageUrl",
                           "author",
                           "categories",
                           "linkedPosts",
@@ -34566,6 +34784,14 @@
                       "description": "Date shown for the entry: its display date when set, else when it was published",
                       "example": "2026-11-30T14:05:00.000Z"
                     },
+                    "featuredImageUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Optional hero/cover image URL (http or https) for release cards and detail headers. Null when unset.",
+                      "example": "https://cdn.example.com/releases/linear-sync.png"
+                    },
                     "author": {
                       "type": [
                         "object",
@@ -34655,6 +34881,32 @@
                             ],
                             "description": "Public stage of the post's status. Null for a closed status.",
                             "example": "shipped"
+                          },
+                          "voters": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "description": "Voter display name",
+                                  "example": "Alex Morgan"
+                                },
+                                "avatarUrl": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "description": "Voter avatar URL (http or https). Null: none.",
+                                  "example": "https://example.com/avatars/alex.png"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "avatarUrl"
+                              ]
+                            },
+                            "description": "Up to three sample voters for avatar stacks. Left out when the post's board hides vote counts."
                           }
                         },
                         "required": [
@@ -34708,6 +34960,7 @@
                     "content",
                     "locale",
                     "publishedAt",
+                    "featuredImageUrl",
                     "author",
                     "categories",
                     "linkedPosts",
@@ -77964,10 +78217,11 @@
                             "type": "string",
                             "enum": [
                               "email_match",
+                              "external_id_match",
                               "name_and_company_match",
                               "name_match"
                             ],
-                            "description": "Why the pair matched. `email_match`: same email; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
+                            "description": "Why the pair matched. `email_match`: same primary or secondary email; `external_id_match`: same external ID; `name_and_company_match`: same name and same company; `name_match`: same name, different or no company.",
                             "example": "email_match"
                           },
                           "confidence": {
@@ -77976,7 +78230,7 @@
                               "high",
                               "medium"
                             ],
-                            "description": "How likely the pair is the same person. `high` for an email match or a name and company match; `medium` for a name match alone.",
+                            "description": "How likely the pair is the same person. `high` for an email, external ID, or name and company match; `medium` for a name match alone.",
                             "example": "high"
                           },
                           "primaryPrincipalId": {
@@ -81756,7 +82010,8 @@
                 "post",
                 "comment",
                 "signal",
-                "survey"
+                "survey",
+                "ai_turn"
               ],
               "description": "Only items of this kind: `conversation`, `ticket`, `post`, `comment`, `signal` or `survey`. Omit for every kind.",
               "example": "ticket"
@@ -81802,9 +82057,10 @@
                               "post",
                               "comment",
                               "signal",
-                              "survey"
+                              "survey",
+                              "ai_turn"
                             ],
-                            "description": "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey.",
+                            "description": "Kind of record. `conversation`: a support conversation the person started; `ticket`: a support ticket they requested; `post`: a feedback post they wrote; `comment`: a comment they wrote on a feedback post; `signal`: a feedback signal captured from them; `survey`: their answer to a survey; `ai_turn`: an AI assistant involvement on one of their conversations.",
                             "example": "conversation"
                           },
                           "id": {
@@ -110004,6 +110260,7 @@
                           "board.settings_updated",
                           "survey.deleted",
                           "settings.ai_budget_updated",
+                          "assistant.budget_exceeded",
                           "settings.ai_provider_keys_updated",
                           "assistant.resolution_feedback_recorded",
                           "help_center.article_freshness_updated",
@@ -110574,6 +110831,7 @@
                         "board.settings_updated",
                         "survey.deleted",
                         "settings.ai_budget_updated",
+                        "assistant.budget_exceeded",
                         "settings.ai_provider_keys_updated",
                         "assistant.resolution_feedback_recorded",
                         "help_center.article_freshness_updated",
@@ -111302,6 +111560,7 @@
                         "board.settings_updated",
                         "survey.deleted",
                         "settings.ai_budget_updated",
+                        "assistant.budget_exceeded",
                         "settings.ai_provider_keys_updated",
                         "assistant.resolution_feedback_recorded",
                         "help_center.article_freshness_updated",
@@ -117651,6 +117910,15 @@
                   "widgetAutoOpen": {
                     "type": "boolean",
                     "description": "The widget opens the newest unread entry on a customer's next visit, once. Off by default."
+                  },
+                  "widgetAnnouncementStyle": {
+                    "type": "string",
+                    "enum": [
+                      "card",
+                      "whisper",
+                      "none"
+                    ],
+                    "description": "How the launcher announces a new unread entry while closed: `card` shows a visual release card, `whisper` shows a single-line title bubble, and `none` stays silent. Defaults to `card`."
                   }
                 }
               }
@@ -118150,6 +118418,15 @@
                     "description": "Date to show readers instead of the publish date, ISO 8601 with a UTC offset. Allowed only on an entry that is published now; it cannot be in the future (400). A date on the same UTC day as the publish date is stored as null. Send null to show the publish date.",
                     "example": "2026-11-15T00:00:00Z"
                   },
+                  "featuredImageUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2048,
+                    "description": "Optional hero/cover image URL (http or https) shown on changelog cards and widget release announcements. Send null to clear.",
+                    "example": "https://cdn.example.com/releases/linear-sync.png"
+                  },
                   "notify": {
                     "type": "boolean",
                     "description": "Whether publishing the entry in this request tells the voters and status followers of its linked posts that their request shipped. Defaults to true. Ignored when the request does not publish the entry. Notices are sent later by a background job, not by this request."
@@ -118494,6 +118771,15 @@
                     "format": "date-time",
                     "description": "Date to show readers instead of the publish date, ISO 8601 with a UTC offset. Allowed only on an entry that is published now; it cannot be in the future (400). A date on the same UTC day as the publish date is stored as null. Send null to show the publish date.",
                     "example": "2026-11-15T00:00:00Z"
+                  },
+                  "featuredImageUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2048,
+                    "description": "Optional hero/cover image URL (http or https) shown on changelog cards and widget release announcements. Send null to clear.",
+                    "example": "https://cdn.example.com/releases/linear-sync.png"
                   },
                   "notify": {
                     "type": "boolean",
@@ -138507,6 +138793,163 @@
         }
       }
     },
+    "/quills/{workspaceId}/tickets/merges": {
+      "get": {
+        "operationId": "listQuillsTicketMerges",
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "List recent ticket merges in the workspace",
+        "description": "Returns up to 50 recent ticket merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent ticket merge records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Merge record ID, a UUID. Use it to undo the merge.",
+                            "example": "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe"
+                          },
+                          "entityKind": {
+                            "type": "string",
+                            "enum": [
+                              "conversation",
+                              "ticket"
+                            ],
+                            "description": "What was merged. `conversation`: a conversation into another; `ticket`: a ticket into another.",
+                            "example": "conversation"
+                          },
+                          "sourceId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that was merged away (the source).",
+                            "example": "conversation_01m8rzbm5kfqfrqfj1rjzd94ch"
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that the source was merged into (the target).",
+                            "example": "conversation_01m8rzbm5kfqfrqfhr5vnf92pk"
+                          },
+                          "crossRequester": {
+                            "type": "boolean",
+                            "description": "Whether the source and target had different requesters.",
+                            "example": false
+                          },
+                          "crossCompany": {
+                            "type": "boolean",
+                            "description": "Whether the source and target belonged to different companies, both known.",
+                            "example": false
+                          },
+                          "notifyRequester": {
+                            "type": "boolean",
+                            "description": "Whether the merge notices in the conversations were posted as customer-visible system messages rather than internal notes. A ticket's own merge note is always internal.",
+                            "example": false
+                          },
+                          "mergedByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who merged. Null when that principal was deleted.",
+                            "example": "principal_01m8rzbm5kfqfrqfhab8sk7x9b"
+                          },
+                          "undoneAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "Time the merge was undone, in ISO 8601 UTC. Null while it's in place.",
+                            "example": null
+                          },
+                          "undoneByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who undid the merge. Null while it's in place or when that principal was deleted.",
+                            "example": null
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the merge, in ISO 8601 UTC.",
+                            "example": "2026-12-16T09:26:53.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityKind",
+                          "sourceId",
+                          "targetId",
+                          "crossRequester",
+                          "crossCompany",
+                          "notifyRequester",
+                          "mergedByPrincipalId",
+                          "undoneAt",
+                          "undoneByPrincipalId",
+                          "createdAt"
+                        ],
+                        "description": "A reversible merge of one conversation or ticket into another, with what's needed to undo it kept on the server."
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/quills/{workspaceId}/tickets/merge/preview": {
       "post": {
         "operationId": "previewQuillsTicketMerge",
@@ -138587,6 +139030,11 @@
                       "description": "Number of ticket-scoped messages and notes that would move to the target.",
                       "example": 4
                     },
+                    "attachmentsToMove": {
+                      "type": "number",
+                      "description": "Number of attachments on source ticket messages that would move to the target.",
+                      "example": 2
+                    },
                     "crossRequester": {
                       "type": "boolean",
                       "description": "Whether any source ticket has a different requester than the target, both set.",
@@ -138594,7 +139042,7 @@
                     },
                     "crossCompany": {
                       "type": "boolean",
-                      "description": "Whether any source ticket's company differs from the target ticket's company, both set.",
+                      "description": "Whether any source ticket's company (or requester's company fallback) differs from the target's, both set.",
                       "example": false
                     },
                     "requiresConfirmation": {
@@ -138607,6 +139055,7 @@
                     "targetTicketId",
                     "sourceCount",
                     "messagesToMove",
+                    "attachmentsToMove",
                     "crossRequester",
                     "crossCompany",
                     "requiresConfirmation"
@@ -157100,6 +157549,163 @@
           },
           "409": {
             "description": "The version is stale or an attribute is archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/conversations/merges": {
+      "get": {
+        "operationId": "listQuillsConversationMerges",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "List recent conversation merges in the workspace",
+        "description": "Returns up to 50 recent conversation merge records, newest first, so teammates can inspect or undo reversible merges. Requires the `read` permission.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent conversation merge records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Merge record ID, a UUID. Use it to undo the merge.",
+                            "example": "3da2c4ff-fd19-41fe-887b-a4abfdcd52fe"
+                          },
+                          "entityKind": {
+                            "type": "string",
+                            "enum": [
+                              "conversation",
+                              "ticket"
+                            ],
+                            "description": "What was merged. `conversation`: a conversation into another; `ticket`: a ticket into another.",
+                            "example": "conversation"
+                          },
+                          "sourceId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that was merged away (the source).",
+                            "example": "conversation_01m8rzbm5kfqfrqfj1rjzd94ch"
+                          },
+                          "targetId": {
+                            "type": "string",
+                            "description": "ID of the conversation or ticket that the source was merged into (the target).",
+                            "example": "conversation_01m8rzbm5kfqfrqfhr5vnf92pk"
+                          },
+                          "crossRequester": {
+                            "type": "boolean",
+                            "description": "Whether the source and target had different requesters.",
+                            "example": false
+                          },
+                          "crossCompany": {
+                            "type": "boolean",
+                            "description": "Whether the source and target belonged to different companies, both known.",
+                            "example": false
+                          },
+                          "notifyRequester": {
+                            "type": "boolean",
+                            "description": "Whether the merge notices in the conversations were posted as customer-visible system messages rather than internal notes. A ticket's own merge note is always internal.",
+                            "example": false
+                          },
+                          "mergedByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who merged. Null when that principal was deleted.",
+                            "example": "principal_01m8rzbm5kfqfrqfhab8sk7x9b"
+                          },
+                          "undoneAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "Time the merge was undone, in ISO 8601 UTC. Null while it's in place.",
+                            "example": null
+                          },
+                          "undoneByPrincipalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Principal ID of the teammate who undid the merge. Null while it's in place or when that principal was deleted.",
+                            "example": null
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Time of the merge, in ISO 8601 UTC.",
+                            "example": "2026-12-16T09:26:53.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityKind",
+                          "sourceId",
+                          "targetId",
+                          "crossRequester",
+                          "crossCompany",
+                          "notifyRequester",
+                          "mergedByPrincipalId",
+                          "undoneAt",
+                          "undoneByPrincipalId",
+                          "createdAt"
+                        ],
+                        "description": "A reversible merge of one conversation or ticket into another, with what's needed to undo it kept on the server."
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
             "content": {
               "application/json": {
                 "schema": {
@@ -187157,7 +187763,7 @@
           "Data transfer and jobs"
         ],
         "summary": "Export the full workspace as a portable .zip archive (NDJSON + Markdown KB + manifest)",
-        "description": "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), and articles/<slug>.md for live KB articles, and returns it inline as base64. Operational tables such as events, jobs and rate limits are left out, and attachment bytes are not included. The request builds the whole archive before it answers. Records a completed export run, which appears in `listQuillsExportRuns` but has no downloadable file, and an `export.finished` event. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
+        "description": "Builds a standard PKZIP archive containing manifest.json, data/<table>.ndjson for every portable table (redacting secrets and omitting scheduled backup credentials), articles/<slug>.md for live KB articles, and bounded attachment bytes from storage when available, returning it inline as base64. Requires an interactive session (API keys are refused) plus the `manage_settings` and `view_revenue` permissions.",
         "parameters": [
           {
             "schema": {
@@ -187331,6 +187937,127 @@
           },
           "403": {
             "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/quills/{workspaceId}/transfer/full-import": {
+      "post": {
+        "operationId": "importQuillsWorkspaceZip",
+        "tags": [
+          "Data transfer and jobs"
+        ],
+        "summary": "Restore a portable workspace .zip archive into this workspace",
+        "description": "Validates and restores a portable workspace .zip archive generated by `exportQuillsWorkspaceZip` into an empty workspace, supporting `dryRun` preview (rolled back via savepoint). Requires an interactive session plus `manage_settings` and `view_revenue`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+              "example": "tz4a98xxat96iws9zmbrgj3a"
+            },
+            "required": true,
+            "description": "ID of the workspace. The caller must be a member with the permission that the action needs.",
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "zipBase64": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 32000000,
+                    "description": "Base64-encoded PKZIP workspace archive."
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "When true, validates and plans the import inside a rolled-back savepoint without committing rows.",
+                    "example": false
+                  }
+                },
+                "required": [
+                  "zipBase64"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Summary of the restored workspace archive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dryRun": {
+                      "type": "boolean"
+                    },
+                    "restoredFileCount": {
+                      "type": "integer"
+                    },
+                    "tablesImported": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "dryRun",
+                    "restoredFileCount",
+                    "tablesImported"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Archive is malformed, invalid, or references disallowed storage keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Target workspace is not empty",
             "content": {
               "application/json": {
                 "schema": {
@@ -189151,7 +189878,9 @@
                       "message.note_created",
                       "link.created",
                       "link.deleted",
-                      "link.state_changed"
+                      "link.state_changed",
+                      "csat.low",
+                      "webhook.failing"
                     ],
                     "description": "The event that starts the workflow. `conversation.status_changed`, `conversation.assigned`, `conversation.priority_changed`, `conversation.attribute_changed` and `conversation.tags_changed`: the conversation's status, assignment, priority, a custom attribute or its tags changed. `message.created`: a new message. `message.note_created`: a new private note. Changes that a workflow run or a scheduled sweep makes never start a run.",
                     "example": "message.created"
@@ -192763,7 +193492,9 @@
                       "message.note_created",
                       "link.created",
                       "link.deleted",
-                      "link.state_changed"
+                      "link.state_changed",
+                      "csat.low",
+                      "webhook.failing"
                     ],
                     "description": "The event that starts the workflow. `conversation.status_changed`, `conversation.assigned`, `conversation.priority_changed`, `conversation.attribute_changed` and `conversation.tags_changed`: the conversation's status, assignment, priority, a custom attribute or its tags changed. `message.created`: a new message. `message.note_created`: a new private note. Changes that a workflow run or a scheduled sweep makes never start a run. Leave it out to keep the current trigger.",
                     "example": "message.created"
@@ -209382,6 +210113,29 @@
                             "description": "One-line description of the action, written when it was proposed",
                             "example": "Close the conversation"
                           },
+                          "args": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "description": "Argument name",
+                                  "example": "status"
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "description": "Redacted argument value, as a string",
+                                  "example": "closed"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "value"
+                              ]
+                            },
+                            "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
+                          },
                           "previewDiff": {
                             "type": [
                               "object",
@@ -209683,6 +210437,29 @@
                       "type": "string",
                       "description": "One-line description of the action, written when it was proposed",
                       "example": "Close the conversation"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Argument name",
+                            "example": "status"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "Redacted argument value, as a string",
+                            "example": "closed"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value"
+                        ]
+                      },
+                      "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
                       "type": [
@@ -209991,6 +210768,29 @@
                           "type": "string",
                           "description": "One-line description of the action, written when it was proposed",
                           "example": "Close the conversation"
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "Argument name",
+                                "example": "status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "Redacted argument value, as a string",
+                                "example": "closed"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ]
+                          },
+                          "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {
                           "type": [
@@ -210621,6 +211421,7 @@
                             "board.settings_updated",
                             "survey.deleted",
                             "settings.ai_budget_updated",
+                            "assistant.budget_exceeded",
                             "settings.ai_provider_keys_updated",
                             "assistant.resolution_feedback_recorded",
                             "help_center.article_freshness_updated",
@@ -210855,6 +211656,29 @@
                       "type": "string",
                       "description": "One-line description of the action, written when it was proposed",
                       "example": "Close the conversation"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Argument name",
+                            "example": "status"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "Redacted argument value, as a string",
+                            "example": "closed"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "value"
+                        ]
+                      },
+                      "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                     },
                     "previewDiff": {
                       "type": [
@@ -211209,6 +212033,29 @@
                           "type": "string",
                           "description": "One-line description of the action, written when it was proposed",
                           "example": "Close the conversation"
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "Argument name",
+                                "example": "status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "description": "Redacted argument value, as a string",
+                                "example": "closed"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ]
+                          },
+                          "description": "Redacted proposed tool arguments shown on the approval card alongside previewDiff."
                         },
                         "previewDiff": {
                           "type": [
@@ -211839,6 +212686,7 @@
                             "board.settings_updated",
                             "survey.deleted",
                             "settings.ai_budget_updated",
+                            "assistant.budget_exceeded",
                             "settings.ai_provider_keys_updated",
                             "assistant.resolution_feedback_recorded",
                             "help_center.article_freshness_updated",

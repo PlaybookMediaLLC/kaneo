@@ -3085,6 +3085,15 @@
 			"toast": {
 				"testEmailSent": "Test-e-mail sendt til {{to}}",
 				"testEmailError": "Test-e-mailen kunne ikke sendes."
+			},
+			"doctor": {
+				"aiProvider": "AI provider",
+				"email": "Outbound email",
+				"inboundEmail": "Inbound email",
+				"pgvector": "PostgreSQL pgvector",
+				"publicUrl": "Public URL",
+				"storage": "Object storage",
+				"title": "First-Run Doctor"
 			}
 		},
 		"adminOverview": {

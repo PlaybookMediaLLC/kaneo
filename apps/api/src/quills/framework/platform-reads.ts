@@ -1120,3 +1120,44 @@ export async function listRunnableMailboxWorkspaces(
   );
   return page.rows.map((r) => r.workspace_id);
 }
+
+/** Loads canonical Kaneo workspace members (plus acting admin if not listed) for portable workspace restore. */
+export async function loadCanonicalWorkspaceMembers(
+  workspaceId: string,
+  actorKaneoUserId?: string | null,
+) {
+  const rows = await platformDb
+    .select({
+      id: userTable.id,
+      name: userTable.name,
+      image: userTable.image,
+    })
+    .from(workspaceUserTable)
+    .innerJoin(userTable, eq(userTable.id, workspaceUserTable.userId))
+    .where(eq(workspaceUserTable.workspaceId, workspaceId))
+    .limit(500);
+  const members = rows.map((r) => ({
+    id: r.id,
+    name: r.name || "Member",
+    image: r.image ?? null,
+  }));
+  if (actorKaneoUserId && !members.some((m) => m.id === actorKaneoUserId)) {
+    const [actorUser] = await platformDb
+      .select({
+        id: userTable.id,
+        name: userTable.name,
+        image: userTable.image,
+      })
+      .from(userTable)
+      .where(eq(userTable.id, actorKaneoUserId))
+      .limit(1);
+    if (actorUser) {
+      members.push({
+        id: actorUser.id,
+        name: actorUser.name || "Admin",
+        image: actorUser.image ?? null,
+      });
+    }
+  }
+  return members;
+}

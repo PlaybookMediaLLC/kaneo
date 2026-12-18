@@ -120,6 +120,22 @@ export interface RequestActivity {
   unread: boolean;
 }
 
+export interface HelpCategory {
+  id: string;
+  slug?: string;
+  name: string;
+  description?: string;
+  icon?: string | null;
+  articleCount: number;
+}
+
+export interface UpdateLinkedPost {
+  id: string;
+  title: string;
+  stage?: FeedbackStatus;
+  voters?: readonly WidgetPerson[];
+}
+
 export interface UpdateEntry {
   id: string;
   title: string;
@@ -130,8 +146,11 @@ export interface UpdateEntry {
   author: string;
   authorRole?: string;
   avatarUrl?: string;
+  featuredImageUrl?: string;
+  categories?: ReadonlyArray<{ id: string; name: string; color: string }>;
   blocks?: readonly ArticleBlock[];
   relatedPostIds?: readonly string[];
+  linkedPosts?: readonly UpdateLinkedPost[];
   requesterCount?: number;
   unread?: boolean;
   reactions?: ReadonlyArray<{
@@ -162,6 +181,8 @@ export interface Conversation {
   assistantPending?: boolean;
   id: string;
   title: string;
+  customerStatus?: string;
+  updatedAt?: string;
   unreadCount?: number;
   articleId?: string;
   messages: ReadonlyArray<{
@@ -207,6 +228,8 @@ export interface SurveyAnswer {
 export interface WidgetViewProps {
   brandName?: string;
   brandAccent?: string;
+  logoUrl?: string;
+  aiEnabled?: boolean;
   /** Set false to hide the "Powered by Quills" footer (white-label). Defaults to true. */
   showPoweredBy?: boolean;
   /** Text direction of the panel; "rtl" for a right-to-left language. Default "ltr". */
@@ -221,9 +244,12 @@ export interface WidgetViewProps {
   tabs?: readonly WidgetTab[];
   feedback?: readonly FeedbackPost[];
   articles?: readonly HelpArticle[];
+  helpCategories?: readonly HelpCategory[];
   updates?: readonly UpdateEntry[];
   conversations?: readonly Conversation[];
   activities?: readonly RequestActivity[];
+  myRequests?: readonly import("./MyRequestsView.js").MyRequestItem[];
+  myReleases?: readonly import("./MyRequestsView.js").MyReleaseUpdate[];
   /** Anonymous visitors only: the "Get replies by email" card in Messages. */
   contactEmail?: ContactEmail;
   /** Mails a code to the address; resolves after the API accepts it. */

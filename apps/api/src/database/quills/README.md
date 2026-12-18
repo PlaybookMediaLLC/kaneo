@@ -340,7 +340,7 @@ TXT record of a stored custom domain (five-second cap) and activates the domain 
 record holds its value. It also verifies custom email sending domains in
 `email_sending_domains` (migration `0071_widget_icon_and_sending_domains`, adding
 `dkim_selector`, `provider`, `provider_region`, `provider_ref`, `failure_reason`, and
-`failing_since`): every domain requires per-row ownership proof via `_quills-mail.<domain>`
+`failing_since`): every domain requires per-row ownership proof via `_albus-mail.<domain>`
 TXT before AWS SES Easy DKIM or DNS-only/SMTP SPF+DKIM checks can mark it `verified`.
 `quills.runnable_workspaces` includes both pending sending domains and periodic re-checks
 of `verified` domains, automatically demoting a domain back to the platform sender

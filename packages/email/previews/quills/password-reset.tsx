@@ -8,5 +8,5 @@ export default function Preview(
 }
 
 Preview.PreviewProps = {
-  resetLink: "https://app.quills.io/reset-password/preview",
+  resetLink: "https://app.usealbus.app/reset-password/preview",
 } satisfies ComponentProps<typeof PasswordResetEmail>;

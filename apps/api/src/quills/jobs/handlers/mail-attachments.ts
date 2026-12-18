@@ -43,7 +43,7 @@ export interface LoadedMailMedia {
 /**
  * Loads attachments and resolves inline images (`#326`) outside any DB transaction:
  * - Raster images `<= 512 KB` (that fit within the remaining budget) are attached with
- *   `disposition: "inline"` and `contentId: "<fileId>@quills"`.
+ *   `disposition: "inline"` and `contentId: "<fileId>@albus"`.
  * - Larger raster images use a long-lived signed `/api/quills-public/{ws}/media/{token}` URL.
  * - Non-raster files (including SVGs) are attached as regular MIME attachments.
  */
@@ -82,7 +82,7 @@ export async function loadMailMedia(
       const content = await read(file.storageKey, left);
       left -= content.length;
       if (isImage) {
-        const contentId = `${file.id}@quills`;
+        const contentId = `${file.id}@albus`;
         attachments.push({
           filename: file.name,
           contentType: file.contentType,

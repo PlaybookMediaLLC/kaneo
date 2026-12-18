@@ -64,7 +64,7 @@ curl -X POST "https://your-instance-host/api/quills/WORKSPACE_ID/support/email-c
 
 Every sending domain requires a unique **per-domain ownership proof** before any provider activation or verification:
 
-- **Ownership TXT (always required):** `_quills-mail.<domain>` → `quills-mail-verify=<unique-token>`
+- **Ownership TXT (always required):** `_albus-mail.<domain>` → `albus-mail-verify=<unique-token>`
 - **AWS SES mode:** Ownership TXT + 3 Easy DKIM `CNAME` records + custom `MAIL FROM` `MX` and SPF `TXT` records.
 - **DNS-only / Self-hosted SMTP mode:** Ownership TXT + domain SPF `TXT` (`v=spf1 ...`) + `<dkimSelector>._domainkey.<domain>` DKIM `TXT` (`v=DKIM1 ...`).
 

@@ -9,9 +9,9 @@ export default function Preview(
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  preferencesUrl: "https://app.quills.io/settings/notifications",
+  preferencesUrl: "https://app.usealbus.app/settings/notifications",
   authorName: "Maya Chen",
   preview:
     "Alex, could you check the customer’s requested launch date?\nWe should confirm the rollout before Friday.",
-  conversationUrl: "https://app.quills.io/conversations/128",
+  conversationUrl: "https://app.usealbus.app/conversations/128",
 } satisfies ComponentProps<typeof NoteMentionEmail>;

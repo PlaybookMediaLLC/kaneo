@@ -267,6 +267,11 @@ const th: Catalog = {
   "Could not connect to a person. Please try again.":
     "ไม่สามารถเชื่อมต่อกับเจ้าหน้าที่ได้ โปรดลองอีกครั้ง",
   Support: "ฝ่ายสนับสนุน",
+  Subscribe: "ติดตาม",
+  Subscribed: "ติดตามแล้ว",
+  Trending: "ยอดนิยม",
+  "Your email": "อีเมลของคุณ",
+  "Filter feedback": "กรองข้อเสนอแนะ",
 };
 
 export default th;

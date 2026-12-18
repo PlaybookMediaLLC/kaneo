@@ -94,7 +94,8 @@
 		"copyEmail": "Copy email",
 		"copied": "Email copied.",
 		"copyFailed": "The email could not be copied.",
-		"profile": "Open the customer profile"
+		"profile": "Open the customer profile",
+		"timeline": "Cross-channel timeline"
 	},
 	"emailSecurity": {
 		"fail": "Failed",
@@ -280,6 +281,7 @@
 		"close": "Close",
 		"reopen": "Reopen",
 		"restore": "Restore from spam",
+		"markSpam": "Mark as spam",
 		"delete": "Delete forever",
 		"confirm": "Permanently delete {{count}} spam conversations? This cannot be undone.",
 		"summary": "{{done}} succeeded, {{failed}} failed",
@@ -367,7 +369,8 @@
 		"share": "Share thread",
 		"shareTitle": "Share private conversation",
 		"shareDescription": "Grant selected teammates access to this private email thread.",
-		"shareTeammate": "Teammate",
+		"shareTeammateOrTeam": "Teammate or team",
+		"shareTeamPrefix": "Team",
 		"shareCanReply": "Allow teammate to reply",
 		"shareAdd": "Add access",
 		"shareRevoke": "Revoke",
@@ -431,5 +434,13 @@
 			"awaiting_confirmation": "Awaiting confirmation",
 			"other": "Team assistance needed"
 		}
+	},
+	"followUpFrom": "Follow-up to closed conversation ",
+	"magicLinks": {
+		"title": "Customer magic links",
+		"create": "Create magic link",
+		"copy": "Copy magic link",
+		"revoke": "Revoke magic link",
+		"expires": "Expires {{date}}"
 	}
 }

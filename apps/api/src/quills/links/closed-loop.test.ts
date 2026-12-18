@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { boards } from "../../database/quills/schema/boards";
 import { conversations } from "../../database/quills/schema/conversation";
 import { events } from "../../database/quills/schema/events";
+import { integrations } from "../../database/quills/schema/integrations";
 import { jobQueue } from "../../database/quills/schema/job-queue";
 import { posts } from "../../database/quills/schema/posts";
 import { projectStatusMap } from "../../database/quills/schema/project-status-map";
@@ -30,7 +31,10 @@ import { harness } from "../jobs/handlers/harness.fixture";
 import { assignWorkspaceEventSeq } from "../jobs/worker";
 import { canonicalizeLinkEndpoints } from "./node-ids";
 import { quillsToTaskDue } from "./quills-to-task-job";
-import { insertWorkItemLink } from "./service";
+import { postExternalLinks } from "../../database/quills/schema/external-links";
+import { recordExternalOutboundSync } from "../../plugins/sync/record-external-outbound";
+import { isEchoOfLastWrite, recordSyncHops } from "./sync-ledger";
+import { insertWorkItemLink, workItemLinkQuillsVisibilitySql } from "./service";
 
 let pool: Pool;
 vi.mock("../../database/index", () => ({
@@ -382,19 +386,92 @@ describe.skipIf(!url)(
       );
       expect(echoJobs).toHaveLength(0);
 
-      // Inbound GitHub webhook echoing our outbound write is suppressed via canonical providerRef
+      // Seed a real integrations + post_external_links row + matching outbound sync_ledger entry with canonical providerRef
+      const echoAt = new Date();
+      const integrationUuid = await h.system(h.a, async (db) => {
+        const [intRow] = await db
+          .insert(integrations)
+          .values({
+            integrationType: "github",
+            config: {},
+          })
+          .returning({ id: integrations.id });
+        await db.insert(postExternalLinks).values({
+          postId: q.postId,
+          integrationType: "github",
+          integrationId: intRow!.id,
+          externalId: ghRef,
+          externalUrl: `https://github.com/acme/repo/issues/1`,
+        });
+        await recordSyncHops(db, [
+          {
+            hopKey: `outbound:github:${ghRef}:${echoAt.toISOString()}`,
+            eventId: `task:${proj.task1}:${echoAt.toISOString()}`,
+            entityType: "gh_issue",
+            entityId: ghRef,
+            entityVersion: echoAt.toISOString(),
+            origin: `github:${ghRef}`,
+            providerRef: `github:${ghRef}`,
+            direction: "outbound",
+            status: "applied",
+          },
+        ]);
+        return intRow!.id;
+      });
+
+      // Inbound GitHub webhook echoing our outbound write is suppressed AND logged as dropped_echo
       const echoResult = await h.system(h.a, (db) =>
         applyInboundExternalStatus(db, {
           providerType: "github",
-          integrationId: "00000000-0000-0000-0000-000000000001",
+          integrationId: integrationUuid,
           externalId: ghRef,
           status: "closed",
-          at: new Date(),
+          at: echoAt,
           config: { statusMappings: { closed: q.openPostStatusId } },
         }),
       );
       expect(echoResult.changed).toHaveLength(0);
       expect(echoResult.changedTickets).toHaveLength(0);
+
+      const droppedRows = await h.system(h.a, (db) =>
+        db
+          .select({ status: syncLedger.status })
+          .from(syncLedger)
+          .where(
+            and(
+              eq(syncLedger.providerRef, `github:${ghRef}`),
+              eq(syncLedger.status, "dropped_echo"),
+            ),
+          ),
+      );
+      expect(droppedRows).toHaveLength(1);
+
+      // A genuine later inbound webhook (different version) DOES update the post AND writes an applied inbound hop
+      const genuineAt = new Date(echoAt.getTime() + 5000);
+      const genuineResult = await h.system(h.a, (db) =>
+        applyInboundExternalStatus(db, {
+          providerType: "github",
+          integrationId: integrationUuid,
+          externalId: ghRef,
+          status: "closed",
+          at: genuineAt,
+          config: { statusMappings: { closed: q.completePostStatusId } },
+        }),
+      );
+      expect(genuineResult.changed).toHaveLength(1);
+      const inboundHops = await h.system(h.a, (db) =>
+        db
+          .select({ status: syncLedger.status })
+          .from(syncLedger)
+          .where(
+            and(
+              eq(syncLedger.providerRef, `github:${ghRef}`),
+              eq(syncLedger.direction, "inbound"),
+              eq(syncLedger.status, "applied"),
+            ),
+          ),
+      );
+      expect(inboundHops.length).toBeGreaterThanOrEqual(1);
     });
 
     it("reconciles drifted tasks after downtime and detaches links to deleted tasks (#1867)", async () => {
@@ -604,6 +681,97 @@ describe.skipIf(!url)(
           .where(eq(events.eventId, eventRow.eventId)),
       );
       expect(sequenced[0]?.seq).not.toBeNull();
+    });
+
+    it("hides work_item_link rows pointing to soft-deleted tickets (#297)", async () => {
+      const proj = await seedProjectWithTwoTasks(h.a);
+      const q = await seedQuillsWorkItems(h.a, h.owner);
+      const created = await h.as(h.a, h.owner, async (db, actor) =>
+        insertWorkItemLink(db, {
+          endpoints: canonicalizeLinkEndpoints({
+            sourceType: "ticket",
+            sourceId: q.ticketId,
+            targetType: "task",
+            targetId: proj.task1,
+            relation: "implements",
+          }),
+          syncMode: "both",
+          actorPrincipalId: actor.principalId,
+          actorType: "user",
+        }),
+      );
+
+      // Visible before soft-delete
+      const before = await h.as(h.a, h.owner, (db, actor) =>
+        db
+          .select({ id: workItemLinks.id })
+          .from(workItemLinks)
+          .where(
+            and(
+              eq(workItemLinks.id, created.row.id),
+              workItemLinkQuillsVisibilitySql(actor.principalId, [
+                proj.projectId,
+              ]),
+            ),
+          ),
+      );
+      expect(before).toHaveLength(1);
+
+      // Soft-delete the ticket -> link is immediately hidden
+      await h.system(h.a, (db) =>
+        db
+          .update(tickets)
+          .set({ deletedAt: new Date() })
+          .where(eq(tickets.id, q.ticketId)),
+      );
+      const after = await h.as(h.a, h.owner, (db, actor) =>
+        db
+          .select({ id: workItemLinks.id })
+          .from(workItemLinks)
+          .where(
+            and(
+              eq(workItemLinks.id, created.row.id),
+              workItemLinkQuillsVisibilitySql(actor.principalId, [
+                proj.projectId,
+              ]),
+            ),
+          ),
+      );
+      expect(after).toHaveLength(0);
+    });
+
+    it("suppresses external webhook echoes across Z vs .000Z ISO timestamp formats (#297)", async () => {
+      const externalId = "acme/repo#42";
+      await recordExternalOutboundSync({
+        workspaceId: h.a,
+        providerType: "github",
+        externalId,
+        entityVersion: "2026-04-01T12:34:56Z",
+        origin: "github",
+        toStatus: "closed",
+      });
+
+      const isEcho = await h.system(h.a, (db) =>
+        isEchoOfLastWrite(db, {
+          entityType: "gh_issue",
+          entityId: externalId,
+          incomingOrigin: "github",
+          incomingVersion: "2026-04-01T12:34:56.000Z",
+          providerRef: `github:${externalId}`,
+        }),
+      );
+      expect(isEcho).toBe(true);
+
+      const isNewer = await h.system(h.a, (db) =>
+        isEchoOfLastWrite(db, {
+          entityType: "gh_issue",
+          entityId: externalId,
+          incomingOrigin: "github",
+          incomingVersion: "2026-04-01T12:35:00Z",
+          providerRef: `github:${externalId}`,
+        }),
+      );
+      expect(isNewer).toBe(false);
     });
   },
 );

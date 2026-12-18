@@ -4,6 +4,7 @@ import type {
 } from "./workflow-api-types";
 
 const CONV = "conversation" as const;
+const CSAT_TRIGGER_PREFIX = "csat" as const;
 const TRIGGER_CREATED = `${CONV}.created` as const;
 export const FIELD_PRODUCT = `${CONV}.product` as const;
 const TRIGGER_STATUS_CHANGED = `${CONV}.status_changed` as const;
@@ -11,6 +12,7 @@ const TRIGGER_ASSIGNED = `${CONV}.assigned` as const;
 const TRIGGER_PRIORITY_CHANGED = `${CONV}.priority_changed` as const;
 const TRIGGER_ATTRIBUTE_CHANGED = `${CONV}.attribute_changed` as const;
 const TRIGGER_TAGS_CHANGED = `${CONV}.tags_changed` as const;
+const TRIGGER_CSAT_LOW = `${CSAT_TRIGGER_PREFIX}.low` as const;
 
 export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
   TRIGGER_STATUS_CHANGED,
@@ -24,6 +26,8 @@ export const WORKFLOW_TRIGGERS: readonly WorkflowTriggerType[] = [
   "link.created",
   "link.deleted",
   "link.state_changed",
+  TRIGGER_CSAT_LOW,
+  "webhook.failing",
 ];
 
 export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
@@ -42,6 +46,8 @@ export const WORKFLOW_TRIGGER_KEYS: Record<WorkflowTriggerType, string> = {
   "link.created": "support-ops.workflows.triggers.link.created",
   "link.deleted": "support-ops.workflows.triggers.link.deleted",
   "link.state_changed": "support-ops.workflows.triggers.link.state_changed",
+  [TRIGGER_CSAT_LOW]: "support-ops.workflows.triggers.csat.low",
+  "webhook.failing": "support-ops.workflows.triggers.webhook.failing",
 };
 
 export const FIELD_STATUS = `${CONV}.status` as const;

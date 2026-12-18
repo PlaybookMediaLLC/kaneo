@@ -290,6 +290,11 @@ const ar: Catalog = {
   "Could not connect to a person. Please try again.":
     "تعذّر الاتصال بشخص. يرجى المحاولة مرة أخرى.",
   Support: "الدعم",
+  Subscribe: "اشتراك",
+  Subscribed: "مشترك",
+  Trending: "الرائج",
+  "Your email": "بريدك الإلكتروني",
+  "Filter feedback": "تصفية الملاحظات",
 };
 
 export default ar;

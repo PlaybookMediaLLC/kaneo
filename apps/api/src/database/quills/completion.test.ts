@@ -63,10 +63,15 @@ vi.mock("../index", () => ({
   ),
 }));
 vi.mock("../../ws", () => ({ broadcastToUserAndWait: vi.fn(async () => {}) }));
-vi.mock("../../storage/s3", () => ({
-  verifyPrivateObjectExists: vi.fn(async () => {}),
-  deleteS3Object: vi.fn(async () => {}),
-}));
+vi.mock("../../storage/s3", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../storage/s3")>();
+  return {
+    ...actual,
+    quillsStorageConfig: vi.fn(() => ({ keyPrefix: "" })),
+    verifyPrivateObjectExists: vi.fn(async () => {}),
+    deleteS3Object: vi.fn(async () => {}),
+  };
+});
 let importedNumber = 0;
 let historicalPartition: string | undefined;
 const url = process.env.QUILLS_TEST_DATABASE_URL;
@@ -669,6 +674,11 @@ describe.skipIf(!url)("Albus completion", () => {
           projects: { [project]: ws + "_project" },
           tasks: { [task]: ws + "_task" },
           teams: { [team]: ws + "_team" },
+          storage: {
+            [storageKey]: `workspace/${ws}/quills/files/imported-file`,
+            [storageKey + "-comment"]:
+              `workspace/${ws}/quills/files/imported-file-comment`,
+          },
         },
         ws,
         members,

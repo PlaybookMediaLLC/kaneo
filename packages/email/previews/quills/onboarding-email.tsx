@@ -7,7 +7,7 @@ export default function Preview(props: ComponentProps<typeof OnboardingEmail>) {
 
 Preview.PreviewProps = {
   workspaceName: "Acme",
-  unsubscribeUrl: "https://app.quills.io/settings/notifications/unsubscribe",
+  unsubscribeUrl: "https://app.usealbus.app/settings/notifications/unsubscribe",
   lang: "en",
   dir: "ltr",
   preview: "Your workspace is ready for its first conversation",
@@ -18,17 +18,17 @@ Preview.PreviewProps = {
   ],
   share: {
     label: "Share your feedback portal",
-    url: "https://app.quills.io/acme",
+    url: "https://app.usealbus.app/acme",
     text: "Tell us what you would like to see next.",
   },
   cta: {
     label: "Open your workspace",
-    url: "https://app.quills.io/acme",
+    url: "https://app.usealbus.app/acme",
   },
   secondary: {
     lead: "Need a hand?",
     label: "Read the getting started guide",
-    url: "https://app.quills.io/help",
+    url: "https://app.usealbus.app/help",
   },
   footer: {
     reason: "You created an Acme workspace.",

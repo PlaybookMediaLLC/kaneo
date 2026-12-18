@@ -14,15 +14,13 @@ import { ConversationListRows } from "./parts/conversation-list-rows";
 import { ConversationProperties } from "./parts/conversation-properties";
 import { MessageList } from "./parts/message-list";
 import { SaveCurrentView } from "./parts/save-current-view";
+import { composerDefaultCc, composerDefaultTo } from "./composer-defaults";
 
 export interface TeamConversationPageProps {
   workspaceId: string;
   params: Record<string, string>;
   search: Record<string, unknown>;
 }
-
-const composerDefaultTo = (email?: string | null) =>
-  email ? [email] : undefined;
 
 /** One conversation (design section 2): the list it came from, the thread with its composer, and the right panel. */
 export function TeamConversationPage(props: TeamConversationPageProps) {
@@ -167,6 +165,10 @@ export function TeamConversationPage(props: TeamConversationPageProps) {
               isEmailChannel={data.channel === "email"}
               mailboxId={data.mailboxId}
               defaultTo={composerDefaultTo(data.visitorEmail)}
+              defaultCc={composerDefaultCc(
+                messages.data?.items,
+                data.visitorEmail,
+              )}
               people={people}
               viewers={viewers}
               onReplyingChange={onReplyingChange}

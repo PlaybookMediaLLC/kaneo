@@ -6,6 +6,7 @@ import { withQuillsSystemWorkspace } from "../../../database/quills/client";
 import { channelAccounts } from "../../../database/quills/schema/channel-accounts";
 import {
   customDomains,
+  legacyVerificationRecordName,
   verificationRecordName,
 } from "../../../database/quills/schema/custom-domains";
 import type { JobQueueRow } from "../../../database/quills/schema/job-queue";
@@ -35,15 +36,26 @@ export async function checkVerificationRecord(
 ): Promise<Outcome> {
   const resolver = new Resolver({ timeout: 2000, tries: 2 });
   const timer = setTimeout(() => resolver.cancel(), 5000);
+  const lookup = async (name: string): Promise<Outcome> => {
+    try {
+      const records = await resolver.resolveTxt(name);
+      return records.some((chunks) => chunks.join("") === value)
+        ? "verified"
+        : "missing";
+    } catch (error) {
+      return ANSWERED.has((error as NodeJS.ErrnoException).code ?? "")
+        ? "missing"
+        : "unanswered";
+    }
+  };
   try {
-    const records = await resolver.resolveTxt(verificationRecordName(domain));
-    return records.some((chunks) => chunks.join("") === value)
-      ? "verified"
-      : "missing";
-  } catch (error) {
-    return ANSWERED.has((error as NodeJS.ErrnoException).code ?? "")
-      ? "missing"
-      : "unanswered";
+    // Domains verified before the Albus rebrand still publish the legacy name.
+    const outcomes = await Promise.all([
+      lookup(verificationRecordName(domain)),
+      lookup(legacyVerificationRecordName(domain)),
+    ]);
+    if (outcomes.includes("verified")) return "verified";
+    return outcomes.includes("unanswered") ? "unanswered" : "missing";
   } finally {
     clearTimeout(timer);
   }

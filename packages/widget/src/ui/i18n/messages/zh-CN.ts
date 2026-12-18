@@ -266,6 +266,11 @@ const zh_CN: Catalog = {
   "Could not connect to a person. Please try again.":
     "无法转接人工客服，请重试。",
   Support: "支持",
+  Subscribe: "订阅",
+  Subscribed: "已订阅",
+  Trending: "热门",
+  "Your email": "你的邮箱",
+  "Filter feedback": "筛选反馈",
 };
 
 export default zh_CN;

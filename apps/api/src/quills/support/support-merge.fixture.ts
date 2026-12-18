@@ -140,3 +140,13 @@ export const undoQuillsTicketMerge = fixture({
   valid: (ids) => ({ params: { mergeId: ids.a.ticketMergeId } }),
   foreign: (ids) => ({ mergeId: ids.b.ticketMergeId }),
 });
+
+export const listQuillsConversationMerges = fixture({
+  seed: seedMerges,
+  valid: () => ({}),
+});
+
+export const listQuillsTicketMerges = fixture({
+  seed: seedMerges,
+  valid: () => ({}),
+});

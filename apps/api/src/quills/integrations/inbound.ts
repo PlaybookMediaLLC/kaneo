@@ -163,6 +163,83 @@ function statusChange(type: string, event: IssueEvent) {
   return null;
 }
 
+function buildInboundWebhookEvents(result: {
+  changed: Array<{ postId: string; statusId: string }>;
+  changedTickets?: Array<{ ticketId: string; statusId: string }>;
+  inbox: {
+    kind: "message" | "edited" | "deleted" | "closed" | "reopened";
+    conversationId: string;
+    messageIds: string[];
+  } | null;
+}) {
+  const postChanges = result.changed.map((change) => ({
+    type: "post.status_changed" as const,
+    entityType: "post" as const,
+    entityId: change.postId,
+    payload: { statusId: change.statusId, source: "integration" },
+  }));
+  const ticketChanges = (result.changedTickets ?? []).map((change) => ({
+    type: "ticket.status_changed" as const,
+    entityType: "ticket" as const,
+    entityId: change.ticketId,
+    payload: { statusId: change.statusId, source: "integration" },
+  }));
+  const linkStateEvent = (
+    sourceType: "post" | "ticket",
+    sourceId: string,
+    statusId: string,
+  ) => ({
+    type: "link.state_changed" as const,
+    entityType: "work_item_link" as const,
+    entityId: sourceId,
+    payload: { sourceType, sourceId, statusId, source: "integration" },
+  });
+  const all = [
+    ...postChanges,
+    ...ticketChanges,
+    ...result.changed.map((c) => linkStateEvent("post", c.postId, c.statusId)),
+    ...(result.changedTickets ?? []).map((c) =>
+      linkStateEvent("ticket", c.ticketId, c.statusId),
+    ),
+    ...buildInboxWebhookEvents(result.inbox),
+  ];
+  return all.length > 0 && all;
+}
+
+function buildInboxWebhookEvents(
+  inbox: {
+    kind: "message" | "edited" | "deleted" | "closed" | "reopened";
+    conversationId: string;
+    messageIds: string[];
+  } | null,
+) {
+  if (!inbox) return [];
+  if (inbox.kind === "closed" || inbox.kind === "reopened") {
+    return [
+      {
+        type: "conversation.status_changed" as const,
+        entityType: "conversation" as const,
+        entityId: inbox.conversationId,
+        payload: {
+          status: inbox.kind === "closed" ? "closed" : "open",
+          source: "github",
+        },
+      },
+    ];
+  }
+  const messageEvent = {
+    message: "message.created",
+    edited: "message.updated",
+    deleted: "message.deleted",
+  } as const;
+  return inbox.messageIds.map((messageId) => ({
+    type: messageEvent[inbox.kind as keyof typeof messageEvent],
+    entityType: "conversation_message" as const,
+    entityId: messageId,
+    payload: { conversationId: inbox.conversationId },
+  }));
+}
+
 const receive = defineQuillsRoute({
   audience: "signed",
   verifier: integrationWebhook,
@@ -259,48 +336,7 @@ const receive = defineQuillsRoute({
     changedTickets: [],
     inbox: null,
   },
-  event: (_input, result) => {
-    const postChanges = result.changed.map((change) => ({
-      type: "post.status_changed" as const,
-      entityType: "post" as const,
-      entityId: change.postId,
-      payload: { statusId: change.statusId, source: "integration" },
-    }));
-    const ticketChanges = (result.changedTickets ?? []).map((change) => ({
-      type: "ticket.status_changed" as const,
-      entityType: "ticket" as const,
-      entityId: change.ticketId,
-      payload: { statusId: change.statusId, source: "integration" },
-    }));
-    const inbox = result.inbox;
-    const messageEvent = {
-      message: "message.created",
-      edited: "message.updated",
-      deleted: "message.deleted",
-    } as const;
-    const inboxChanges = !inbox
-      ? []
-      : inbox.kind === "closed" || inbox.kind === "reopened"
-        ? [
-            {
-              type: "conversation.status_changed" as const,
-              entityType: "conversation" as const,
-              entityId: inbox.conversationId,
-              payload: {
-                status: inbox.kind === "closed" ? "closed" : "open",
-                source: "github",
-              },
-            },
-          ]
-        : inbox.messageIds.map((messageId) => ({
-            type: messageEvent[inbox.kind as keyof typeof messageEvent],
-            entityType: "conversation_message" as const,
-            entityId: messageId,
-            payload: { conversationId: inbox.conversationId },
-          }));
-    const all = [...postChanges, ...ticketChanges, ...inboxChanges];
-    return all.length > 0 && all;
-  },
+  event: (_input, result) => buildInboundWebhookEvents(result),
   handler: async ({ db, params, body, credential }) => {
     const inbox =
       params.type === "github"

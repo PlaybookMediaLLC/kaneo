@@ -1,0 +1,17 @@
+{
+	"name": "albus",
+	"displayName": "Albus",
+	"version": "1.0.0",
+	"description": "Work with your Albus support inbox, help center, feedback boards, roadmap, changelog, and project tasks, and install the Albus widget in an app.",
+	"author": {
+		"name": "Albus",
+		"url": "https://usealbus.app"
+	},
+	"homepage": "https://usealbus.app",
+	"repository": "https://repository.playbookmedia.io",
+	"license": "MIT",
+	"documentationUrl": "https://docs.usealbus.app/core/integrations/mcp",
+	"supportUrl": "https://usealbus.app/support",
+	"privacyPolicyUrl": "https://usealbus.app/privacy",
+	"termsOfServiceUrl": "https://usealbus.app/terms"
+}

@@ -1,5 +1,6 @@
 import { Calendar, Plug } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ContactIdentitiesSection } from "./contact-identities-section";
 import { MemberCompany } from "./member-company";
 import { MemberTraits, type MemberTraitsProps } from "./member-traits";
 
@@ -72,6 +73,10 @@ export function MemberPanel({ workspaceId, member }: MemberPanelProps) {
         companyId={member.companyId}
       />
       <MemberTraits workspaceId={workspaceId} member={member} />
+      <ContactIdentitiesSection
+        workspaceId={workspaceId}
+        principalId={member.principalId}
+      />
     </div>
   );
 }

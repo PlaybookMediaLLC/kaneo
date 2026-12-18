@@ -2999,6 +2999,15 @@
 			"toast": {
 				"testEmailError": "The test email could not be sent.",
 				"testEmailSent": "Test email sent to {{to}}"
+			},
+			"doctor": {
+				"aiProvider": "AI provider",
+				"email": "Outbound email",
+				"inboundEmail": "Inbound email",
+				"pgvector": "PostgreSQL pgvector",
+				"publicUrl": "Public URL",
+				"storage": "Object storage",
+				"title": "First-Run Doctor"
 			}
 		},
 		"adminOverview": {

@@ -32,6 +32,21 @@ import {
   ARROW_COUNTER_CLOCKWISE,
   RECTANGLE,
   CARET_DOWN,
+  BELL,
+  BELL_FILL,
+  FLAME,
+  FILE_TEXT,
+  GEAR,
+  DATABASE,
+  HEADSET,
+  ROBOT,
+  APP_WINDOW,
+  DEVICE_MOBILE,
+  GIFT,
+  ROCKET_LAUNCH,
+  CODE,
+  SHIELD_CHECK,
+  CREDIT_CARD,
 } from "../icons/phosphor.js";
 
 const paths = {
@@ -61,8 +76,25 @@ const paths = {
   undo: ARROW_COUNTER_CLOCKWISE,
   rectangle: RECTANGLE,
   down: CARET_DOWN,
+  bell: BELL,
+  flame: FLAME,
+  "file-text": FILE_TEXT,
+  gear: GEAR,
+  database: DATABASE,
+  headset: HEADSET,
+  robot: ROBOT,
+  "app-window": APP_WINDOW,
+  mobile: DEVICE_MOBILE,
+  gift: GIFT,
+  rocket: ROCKET_LAUNCH,
+  code: CODE,
+  shield: SHIELD_CHECK,
+  "credit-card": CREDIT_CARD,
 };
-const filledPaths: Partial<Record<keyof typeof paths, string>> = {
+
+export type IconName = keyof typeof paths;
+
+const filledPaths: Partial<Record<IconName, string>> = {
   home: HOUSE_FILL,
   messages: CHAT_CIRCLE_FILL,
   help: BOOK_OPEN_FILL,
@@ -70,13 +102,14 @@ const filledPaths: Partial<Record<keyof typeof paths, string>> = {
   updates: MEGAPHONE_FILL,
   inbox: TRAY_FILL,
   support: LIFEBUOY_FILL,
+  bell: BELL_FILL,
 };
 
 export function Icon({
   name,
   weight = "regular",
 }: {
-  name: keyof typeof paths;
+  name: IconName;
   weight?: "regular" | "fill";
 }) {
   return (

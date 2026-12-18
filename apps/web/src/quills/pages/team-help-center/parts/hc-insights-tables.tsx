@@ -19,14 +19,18 @@ import {
 export interface HcInsightsTablesProps {
   terms: ListHelpCenterSearchTermsResponse["terms"];
   articles: ListHelpCenterArticlePerformanceResponse["articles"];
+  zeroClickQueries?: ReadonlyArray<{ query: string; searches: number }>;
   create?: (term: string) => void;
+  onAddSynonym?: (term: string) => void;
   inspect?: (article: { id: string; title: string }) => void;
 }
 
 export function HcInsightsTables({
   terms,
   articles,
+  zeroClickQueries = [],
   create,
+  onAddSynonym,
   inspect,
 }: HcInsightsTablesProps) {
   const { t } = useTranslation("quills");
@@ -54,7 +58,7 @@ export function HcInsightsTables({
                   <TableHead className="h-auto px-0 py-2 text-right">
                     {t("content-admin.hc.insights.colZeroResults")}
                   </TableHead>
-                  {create && (
+                  {(create || onAddSynonym) && (
                     <TableHead scope="col" className="h-auto px-0 py-2">
                       <span className="sr-only">{t("hcInsights.create")}</span>
                     </TableHead>
@@ -73,9 +77,18 @@ export function HcInsightsTables({
                     <TableCell className="px-0 py-2 text-right">
                       {row.zeroResultSearches}
                     </TableCell>
-                    {create && (
-                      <TableCell className="px-0 py-2 text-right">
-                        {row.zeroResultSearches > 0 && (
+                    {(create || onAddSynonym) && (
+                      <TableCell className="space-x-1.5 px-0 py-2 text-right">
+                        {row.zeroResultSearches > 0 && onAddSynonym && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onAddSynonym(row.term)}
+                          >
+                            {t("hcInsights.addSynonym")}
+                          </Button>
+                        )}
+                        {row.zeroResultSearches > 0 && create && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -93,6 +106,37 @@ export function HcInsightsTables({
           )}
         </CardContent>
       </Card>
+      {zeroClickQueries.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("hcInsights.zeroClickTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            {zeroClickQueries.map((item) => (
+              <div
+                key={item.query}
+                className="flex items-center justify-between gap-2"
+              >
+                <span className="truncate">{item.query}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {item.searches}
+                  </span>
+                  {onAddSynonym && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onAddSynonym(item.query)}
+                    >
+                      {t("hcInsights.addSynonym")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <HcPerformance articles={articles} inspect={inspect} />
     </div>
   );

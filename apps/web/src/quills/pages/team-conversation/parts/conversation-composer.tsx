@@ -1,4 +1,5 @@
 import { Trash2, X } from "lucide-react";
+import { useComposerDraftWarnings } from "../use-composer-draft-warnings";
 import { useConversationComposer } from "../use-conversation-composer";
 import type { ThreadViewer } from "../../../core/thread-viewer.type";
 import { AttachmentPicker } from "../../../ui/attachment-picker";
@@ -7,7 +8,7 @@ import { EmojiMenu } from "../../../ui/inbox/emoji-menu";
 import { ReplyGuardrailBanner } from "../../../ui/inbox/reply-guardrail-banner";
 import { ScheduleSendMenu } from "../../../ui/inbox/schedule-send-menu";
 import type { Teammate } from "../../team-conversations/conversation-list";
-import { pastedScreenshots } from "../pasted-screenshots";
+import { collectPastedImages } from "../pasted-screenshots";
 import { FollowUpButton } from "./follow-up-button";
 import { ReplyFollowUps } from "./reply-follow-ups";
 import { MacroSuggestions } from "./macro-suggestions";
@@ -16,7 +17,8 @@ import { MacroActionChips } from "../../settings-conversations-macros/macro-acti
 import { MacroPickerButton } from "./macro-picker-button";
 import { ActionProblem } from "../../../ui/inbox/action-problem";
 import { Button } from "../../../ui/upstream";
-import { RecipientChipInput } from "./recipient-chip-input";
+import { ComposerDraftWarnings } from "./composer-draft-warnings";
+import { EmailRecipientsBar } from "./email-recipients-bar";
 
 export interface ConversationComposerProps {
   workspaceId: string;
@@ -25,6 +27,7 @@ export interface ConversationComposerProps {
   isEmailChannel?: boolean;
   mailboxId?: string | null;
   defaultTo?: readonly string[];
+  defaultCc?: readonly string[];
   people?: readonly Teammate[];
   viewers?: readonly ThreadViewer[];
   onReplyingChange?: (replying: boolean) => void;
@@ -37,30 +40,25 @@ export function ConversationComposer(props: ConversationComposerProps) {
   const c = useConversationComposer(props);
   const { busy, replies, followUps } = c;
   const replying = c.can.reply && c.effectiveMode === "reply";
+  const draftWarnings = useComposerDraftWarnings(
+    props.workspaceId,
+    props.conversationId,
+    c.text,
+    replying,
+  );
 
   return (
     <div className="mx-auto w-full max-w-200 px-4 pb-4">
       {props.isEmailChannel && replying ? (
-        <div className="mb-1.5 overflow-hidden rounded-lg border border-border bg-card">
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.to")}
-            values={c.emailDraft.to}
-            disabled={busy}
-            onChange={c.emailDraft.setTo}
-          />
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.cc")}
-            values={c.emailDraft.cc}
-            disabled={busy}
-            onChange={c.emailDraft.setCc}
-          />
-          <RecipientChipInput
-            label={c.t("team-conversations.mailbox.bcc")}
-            values={c.emailDraft.bcc}
-            disabled={busy}
-            onChange={c.emailDraft.setBcc}
-          />
-        </div>
+        <EmailRecipientsBar
+          to={c.emailDraft.to}
+          cc={c.emailDraft.cc}
+          bcc={c.emailDraft.bcc}
+          disabled={busy}
+          onToChange={c.emailDraft.setTo}
+          onCcChange={c.emailDraft.setCc}
+          onBccChange={c.emailDraft.setBcc}
+        />
       ) : null}
       <Composer
         label={
@@ -74,15 +72,9 @@ export function ConversationComposer(props: ConversationComposerProps) {
         onPaste={
           c.team.permissions.create
             ? (event) => {
-                const pastedImages = pastedScreenshots(
-                  event.clipboardData.items,
-                );
-                if (pastedImages.length > 0) {
-                  if (!event.clipboardData?.getData("text/plain")) {
-                    event.preventDefault();
-                  }
-                  c.setFiles((prev) => [...prev, ...pastedImages].slice(0, 10));
-                }
+                const imgs = collectPastedImages(event);
+                if (imgs.length > 0)
+                  c.setFiles((prev) => [...prev, ...imgs].slice(0, 10));
               }
             : undefined
         }
@@ -135,6 +127,9 @@ export function ConversationComposer(props: ConversationComposerProps) {
               </div>
             ) : null}
             {replying && <ReplyFollowUps followUps={followUps} busy={busy} />}
+            {replying ? (
+              <ComposerDraftWarnings warnings={draftWarnings} />
+            ) : null}
             <ReplyGuardrailBanner
               internalWarning={c.internalWarning}
               confirmingSend={c.pendingConfirm !== null}

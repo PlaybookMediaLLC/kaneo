@@ -27,6 +27,7 @@ function renderShareItem(opts: {
     >
       <span className="truncate">
         {(item.principalId && nameById.get(item.principalId)) ||
+          (item.teamId && nameById.get(item.teamId)) ||
           item.principalId ||
           item.teamId}
       </span>

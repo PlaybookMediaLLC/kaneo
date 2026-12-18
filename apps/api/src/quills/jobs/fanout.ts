@@ -55,6 +55,7 @@ import { updateMailDue } from "./handlers/update-mail";
 import { taskFailureMessages } from "../integrations/post-task";
 import type { TaskFailure } from "../framework/platform-reads";
 import { githubCommentDue } from "./handlers/github-comment";
+import { operationalAlertSubscribers } from "./handlers/operational-alerts";
 import { shippedSubscribers } from "./handlers/shipped-mail";
 import { statusSubscribers } from "./handlers/status-mail";
 import { supportSubscribers } from "./handlers/support-mail";
@@ -167,7 +168,11 @@ export type Subscribers = {
     only?: string,
   ) => Promise<string[]>;
   /** Teammate actions required to receive this notification/mail (defaults to `["read"]`). */
-  requiredActions?: readonly import("../with-quills-request").QuillsAction[];
+  requiredActions?:
+    | readonly import("../with-quills-request").QuillsAction[]
+    | ((
+        event: DeliveryEvent,
+      ) => readonly import("../with-quills-request").QuillsAction[]);
   /**
    * Customers among the recipients are mailed too (no in-app notice). The mail handler decides at
    * send time whether the customer may still see the post (handlers/support-mail.ts), or asks
@@ -551,6 +556,7 @@ export const subscribers: Partial<Record<string, Subscribers>> = {
   ...supportSubscribers,
   ...statusSubscribers,
   ...shippedSubscribers,
+  ...operationalAlertSubscribers,
 };
 
 export async function loadEvent(db: Database, eventId: string) {
@@ -817,6 +823,10 @@ export async function fanOut(workspaceId: string, eventId: string) {
       customers: postId && !post ? [] : customers.map((row) => row.id),
       links: links.map((link) => link.projectId),
       entry,
+      requiredActions:
+        typeof entry?.requiredActions === "function"
+          ? entry.requiredActions(event)
+          : (entry?.requiredActions ?? ["read"]),
       customerNotification:
         Boolean(entry?.notification) &&
         !(
@@ -833,7 +843,7 @@ export async function fanOut(workspaceId: string, eventId: string) {
   const readers = await quillsReaders(
     workspaceId,
     plan.teammates.map((teammate) => teammate.userId!),
-    plan.entry?.requiredActions ?? ["read"],
+    plan.requiredActions,
   );
   const permittedTeammates = plan.teammates.filter((teammate) =>
     readers.has(teammate.userId!),

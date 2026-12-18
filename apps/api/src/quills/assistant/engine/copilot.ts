@@ -13,12 +13,14 @@ import { recordQuillsChange } from "../../events";
 import { runToolLoop, type LoopTool } from "../ai/agent";
 import {
   ACTION_TTL_MS,
+  MAX_BULK_RECORDS,
   MAX_PROPOSED_CHANGES_PER_MESSAGE,
   resolveToolPolicy,
   type AiTool,
   type ToolContext,
   type WriteTool,
 } from "../ai/tool";
+import { parseJson } from "../../settings/area";
 import {
   checkAiBudget,
   countMonthlyAiReplies,
@@ -84,9 +86,13 @@ async function loadCopilotContext(
 ) {
   return withQuillsSystemWorkspace(workspaceId, async (db) => {
     const [row] = await db
-      .select({ config: settings.assistantConfig })
+      .select({
+        config: settings.assistantConfig,
+        featureFlags: settings.featureFlags,
+      })
       .from(settings)
       .limit(1);
+    if (parseJson(row?.featureFlags ?? null).ai === false) return null;
     const config = readConfig(row!.config);
     const guidance = await loadGuidance(db, "copilot");
     const [conversation] = item.conversationId
@@ -220,7 +226,13 @@ export async function answerCopilot(
   };
   const native = offeredTools(toolContext, off);
   // Fixed before the first provider call: a tool result cannot add, remove or change a tool.
-  const connectorTools = await loadConnectorTools(workspaceId);
+  const allConnectorTools = await loadConnectorTools(workspaceId);
+  const connectorTools = new Map(
+    [...allConnectorTools.entries()].filter(
+      ([toolName]) =>
+        !procedureAllowedTools || procedureAllowedTools.has(toolName),
+    ),
+  );
   const tools: LoopTool[] = [
     ...native.map((tool) => ({
       name: tool.name,
@@ -351,6 +363,19 @@ export async function answerCopilot(
         return `Denied: the teammate does not have the ${needs} permission.`;
       }
       if (connector.policy === "approval") {
+        const bulkSize = Math.max(
+          1,
+          ...Object.values(checked).map((v) =>
+            Array.isArray(v) ? v.length : 1,
+          ),
+        );
+        if (bulkSize > MAX_BULK_RECORDS) {
+          record({
+            status: "denied",
+            resultSummary: "Bulk record cap exceeded",
+          });
+          return `Denied: bulk changes are capped at ${MAX_BULK_RECORDS} records per action.`;
+        }
         if (
           proposals.length + autos.length >=
           MAX_PROPOSED_CHANGES_PER_MESSAGE
@@ -359,6 +384,8 @@ export async function answerCopilot(
           return `Denied: at most ${MAX_PROPOSED_CHANGES_PER_MESSAGE} changes may be proposed in one turn.`;
         }
         const summary = summaryOf(connector, checked);
+        const { isSecretArgKey, redactValue } =
+          await import("../pending-actions-schema");
         proposals.push({
           toolName: name,
           args: {
@@ -373,15 +400,16 @@ export async function answerCopilot(
             fields: Object.entries(checked).map(([field, after]) => ({
               field,
               before: null,
-              after:
-                typeof after === "string" ||
-                typeof after === "number" ||
-                typeof after === "boolean" ||
-                after === null
+              after: isSecretArgKey(field)
+                ? "[REDACTED]"
+                : typeof after === "string" ||
+                    typeof after === "number" ||
+                    typeof after === "boolean" ||
+                    after === null
                   ? after
-                  : JSON.stringify(after),
+                  : JSON.stringify(redactValue(after)),
             })),
-            recordCount: 1,
+            recordCount: bulkSize,
           },
           procedureId: activeProcedureId,
         });
@@ -452,15 +480,23 @@ export async function answerCopilot(
       record({ status: "denied", resultSummary: "Change cap reached" });
       return `Denied: at most ${MAX_PROPOSED_CHANGES_PER_MESSAGE} changes may be proposed in one turn.`;
     }
+    const previewDiff = tool.previewDiff
+      ? tool.previewDiff(loadedConversation, args as never)
+      : null;
+    const bulkCount = Math.max(
+      previewDiff?.recordCount ?? 1,
+      ...Object.values(args).map((v) => (Array.isArray(v) ? v.length : 1)),
+    );
+    if (bulkCount > MAX_BULK_RECORDS) {
+      record({ status: "denied", resultSummary: "Bulk record cap exceeded" });
+      return `Denied: bulk actions are limited to ${MAX_BULK_RECORDS} records per action.`;
+    }
     const summary = tool.summary(args as never);
     if (policy === "auto_write") {
       // applyAutoWrites records the call once, with its real outcome.
       autos.push({ tool, args });
       return `Applies when the answer is stored: ${summary}.`;
     }
-    const previewDiff = tool.previewDiff
-      ? tool.previewDiff(loadedConversation, args as never)
-      : null;
     proposals.push({
       toolName: tool.name,
       args,

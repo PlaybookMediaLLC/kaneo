@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { IconButton } from "../ui/inbox/icon-button";
 import {
   Avatar,
   AvatarFallback,
@@ -15,15 +16,21 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../ui/upstream";
-import { IconButton } from "../ui/inbox/icon-button";
+import {
+  resolveSwitchHref,
+  setActiveProduct,
+  splitHref,
+} from "./product-memory";
 import { WorkspaceMenuItems } from "./workspace-menu-items";
 
 export interface WorkspaceSwitcherProps {
   workspaceId: string;
+  userId?: string;
   workspaceName?: string;
   workspaceLogo?: string | null;
   /** The caller's workspace role, shown as a small badge. */
   workspaceRole?: string;
+  onNavigate?: () => void;
 }
 
 const roles: Record<string, string> = {
@@ -32,14 +39,19 @@ const roles: Record<string, string> = {
   member: "team.roles.member",
 };
 
-/** The workspace logo at the top of the rail: switch to another workspace or go back to Kaneo. */
+/** The workspace logo at the top of the rail: switch to another workspace or go back to Projects. */
 export function WorkspaceSwitcher({
   workspaceId,
+  userId,
   workspaceName,
   workspaceLogo,
   workspaceRole: role,
+  onNavigate,
 }: WorkspaceSwitcherProps) {
   const { t } = useTranslation("quills");
+  const projectsTarget = splitHref(
+    resolveSwitchHref(userId, workspaceId, "projects", "feedback"),
+  );
   return (
     <Menu>
       <MenuTrigger
@@ -76,14 +88,17 @@ export function WorkspaceSwitcher({
         <MenuSeparator />
         <MenuGroup>
           <MenuGroupLabel>{t("team.switcher")}</MenuGroupLabel>
-          <WorkspaceMenuItems />
+          <WorkspaceMenuItems onNavigate={onNavigate} />
         </MenuGroup>
         <MenuSeparator />
         <MenuItem
           render={
             <Link
-              to="/dashboard/workspace/$workspaceId"
-              params={{ workspaceId }}
+              {...projectsTarget}
+              onClick={() => {
+                setActiveProduct(userId, workspaceId, "projects");
+                onNavigate?.();
+              }}
             />
           }
         >

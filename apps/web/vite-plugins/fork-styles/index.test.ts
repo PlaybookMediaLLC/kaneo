@@ -51,14 +51,17 @@ describe("isWebEntryCss", () => {
 
   it("ignores fork partials, other CSS files, and TypeScript modules", () => {
     expect(
-      isWebEntryCss(path.resolve(webSrcDir, "styles/fork/index.css"), webSrcDir),
+      isWebEntryCss(
+        path.resolve(webSrcDir, "styles/fork/index.css"),
+        webSrcDir,
+      ),
     ).toBe(false);
     expect(
       isWebEntryCss(path.resolve(webSrcDir, "../public/legal.css"), webSrcDir),
     ).toBe(false);
-    expect(
-      isWebEntryCss(path.resolve(webSrcDir, "main.tsx"), webSrcDir),
-    ).toBe(false);
+    expect(isWebEntryCss(path.resolve(webSrcDir, "main.tsx"), webSrcDir)).toBe(
+      false,
+    );
   });
 
   it("handles Windows-style separators cleanly", () => {

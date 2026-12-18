@@ -127,6 +127,7 @@ describe("ConversationProperties", () => {
       "Conversation",
       "AI summary",
       "Links",
+      "Customer magic links",
       "Customer",
     ]);
   });

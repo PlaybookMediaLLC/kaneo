@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { FeedbackRow } from "./FeedbackRow.js";
 import { Icon } from "./Icon.js";
 import { SearchField } from "./SearchField.js";
 import { feedbackStatusLabels } from "./feedback.js";
@@ -112,34 +113,13 @@ export function FeedbackView({
           </div>
           <div className="qb-feedback-list">
             {filtered.map((post) => (
-              <button
-                type="button"
+              <FeedbackRow
                 key={post.id}
-                className="qb-feedback-row"
-                onClick={() => onOpen(post.id)}
-              >
-                <span className="qb-avatar">{post.author.slice(0, 1)}</span>
-                <span className="qb-feedback-copy">
-                  <strong>{post.title}</strong>
-                  <span>{post.body}</span>
-                  <small>
-                    {post.author}
-                    {post.status && (
-                      <> · {t(feedbackStatusLabels[post.status])}</>
-                    )}
-                    {post.following && ` · ${t("Following")}`}
-                  </small>
-                </span>
-                {post.votes !== undefined && (
-                  <span
-                    className="qb-votes"
-                    aria-label={t("{count} votes", { count: post.votes })}
-                  >
-                    <Icon name="up" />
-                    {post.votes}
-                  </span>
-                )}
-              </button>
+                post={post}
+                onOpen={onOpen}
+                onVote={onVote}
+                offline={offline}
+              />
             ))}
           </div>
           {!filtered.length && (

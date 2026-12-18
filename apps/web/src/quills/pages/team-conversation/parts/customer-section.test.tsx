@@ -40,6 +40,7 @@ describe("CustomerSection", () => {
         ],
       }),
     );
+    api.reply({ items: [] });
     api.reply(
       getUserCompanyFixture.ok({
         company: {

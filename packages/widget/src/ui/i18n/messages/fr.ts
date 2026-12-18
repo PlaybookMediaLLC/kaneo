@@ -290,6 +290,11 @@ const fr: Catalog = {
   "Could not connect to a person. Please try again.":
     "Impossible de contacter une personne. Veuillez réessayer.",
   Support: "Support",
+  Subscribe: "S’abonner",
+  Subscribed: "Abonné",
+  Trending: "Tendances",
+  "Your email": "Votre e-mail",
+  "Filter feedback": "Filtrer les retours",
 };
 
 export default fr;

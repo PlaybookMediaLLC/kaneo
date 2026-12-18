@@ -294,6 +294,11 @@ const ru: Catalog = {
   "Could not connect to a person. Please try again.":
     "Не удалось связаться с оператором. Попробуйте ещё раз.",
   Support: "Поддержка",
+  Subscribe: "Подписаться",
+  Subscribed: "Вы подписаны",
+  Trending: "Популярное",
+  "Your email": "Ваш email",
+  "Filter feedback": "Фильтр отзывов",
 };
 
 export default ru;

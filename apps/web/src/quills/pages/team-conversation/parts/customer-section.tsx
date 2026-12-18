@@ -4,6 +4,7 @@ import { useGetUserCompany } from "../../../hooks/team/use-get-user-company";
 import { useTeamRuntime } from "../../../team/runtime";
 import { PanelSection } from "../../../ui/inbox/panel-section";
 import { PropertyRow } from "../../../ui/inbox/property-row";
+import { CustomerTimelineList } from "./customer-timeline-list";
 
 export interface CustomerSectionProps {
   workspaceId: string;
@@ -11,9 +12,8 @@ export interface CustomerSectionProps {
 }
 
 /**
- * The customer's details: the company, the plan and the MRR, the country, the locale, when
- * they joined, their feedback activity and their attributes. An anonymous visitor without a
- * profile has none, so the section is left out.
+ * The customer's details + unified cross-channel timeline (#309): company, plan, MRR,
+ * feedback activity, attributes, and recent conversations/tickets/posts/AI turns.
  */
 export function CustomerSection(props: CustomerSectionProps) {
   const { t, i18n } = useTranslation("quills");
@@ -34,6 +34,7 @@ export function CustomerSection(props: CustomerSectionProps) {
     team.viewer,
   ).data?.company;
   if (!profile) return null;
+
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 0,
   });
@@ -102,6 +103,7 @@ export function CustomerSection(props: CustomerSectionProps) {
           : String(attribute.value),
     })),
   ];
+
   return (
     <PanelSection title={t("team-conversations.customer.title")}>
       {rows
@@ -111,6 +113,10 @@ export function CustomerSection(props: CustomerSectionProps) {
             <span className="break-words">{row.value}</span>
           </PropertyRow>
         ))}
+      <CustomerTimelineList
+        workspaceId={props.workspaceId}
+        principalId={props.principalId}
+      />
     </PanelSection>
   );
 }

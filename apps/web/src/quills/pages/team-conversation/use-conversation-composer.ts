@@ -241,6 +241,7 @@ export function useConversationComposer(props: ConversationComposerProps) {
     conversationId: props.conversationId,
     mailboxId: props.mailboxId,
     defaultTo: props.defaultTo,
+    defaultCc: props.defaultCc,
     mode: effectiveMode,
     text,
     onHydrateText: setText,

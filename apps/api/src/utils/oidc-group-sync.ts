@@ -1,12 +1,24 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import db from "../database";
 import {
   oidcGroupRoleMappingTable,
+  workspaceRoleTable,
+  workspaceTable,
   workspaceUserTable,
 } from "../database/schema";
+import { clearMemberProjectAccess } from "../project-access/clear-member-project-access";
 import { isOwnerRole } from "../project-access/is-owner-role";
+import { clearMemberItemShares } from "../workspace-members/clear-member-item-shares";
 import { cancelPendingOwnershipTransfersForUser } from "../workspace/ownership-transfer-helpers";
 import { revokeWorkspaceRoleChange } from "../ws";
+
+const BUILTIN_ASSIGNABLE_ROLES = new Set([
+  "admin",
+  "member",
+  "viewer",
+  "limited_collaborator",
+]);
+const RESTRICTED_ROLES = new Set(["limited_collaborator", "viewer"]);
 
 /** Extracts normalized OIDC group names from a standard `groups` / `roles` IdP claim. */
 export function extractOidcGroups(
@@ -39,8 +51,8 @@ export function extractOidcGroups(
 
 /**
  * Pure role resolution helper for OIDC group -> Kaneo workspace role mapping (#306).
- * Picks the highest-priority matching group mapping, or demotes to `fallbackRole` ("member")
- * when the user no longer belongs to any mapped group.
+ * Picks the highest-priority matching group mapping, or returns `fallbackRole`
+ * when the user does not belong to any mapped group.
  */
 export function resolveOidcMappedRole(
   userGroups: readonly string[],
@@ -58,10 +70,70 @@ export function resolveOidcMappedRole(
   return matched[0]?.role ?? fallbackRole;
 }
 
+async function isValidWorkspaceRole(
+  workspaceId: string,
+  role: string,
+): Promise<boolean> {
+  if (!role || role.includes(",") || isOwnerRole(role)) return false;
+  if (BUILTIN_ASSIGNABLE_ROLES.has(role)) return true;
+  const [custom] = await db
+    .select({ id: workspaceRoleTable.id })
+    .from(workspaceRoleTable)
+    .where(
+      and(
+        eq(workspaceRoleTable.workspaceId, workspaceId),
+        eq(workspaceRoleTable.role, role),
+      ),
+    )
+    .limit(1);
+  return Boolean(custom);
+}
+
+async function applyRoleTransition(args: {
+  workspaceId: string;
+  userId: string;
+  previousRole: string;
+  nextRole: string;
+}): Promise<boolean> {
+  const { workspaceId, userId, previousRole, nextRole } = args;
+  const updated = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${`oidc-role:${workspaceId}`}))`,
+    );
+    if (isOwnerRole(previousRole)) {
+      const members = await tx
+        .select({ role: workspaceUserTable.role })
+        .from(workspaceUserTable)
+        .where(eq(workspaceUserTable.workspaceId, workspaceId));
+      if (members.filter((m) => isOwnerRole(m.role)).length <= 1) return false;
+    }
+    await tx
+      .update(workspaceUserTable)
+      .set({ role: nextRole })
+      .where(
+        and(
+          eq(workspaceUserTable.workspaceId, workspaceId),
+          eq(workspaceUserTable.userId, userId),
+        ),
+      );
+    if (nextRole === "limited_collaborator") {
+      await clearMemberProjectAccess(workspaceId, userId, tx);
+    }
+    return true;
+  });
+  if (updated && previousRole === "limited_collaborator") {
+    await clearMemberItemShares(workspaceId, userId);
+  }
+  return updated;
+}
+
 /**
  * Reconciles a user's workspace roles against configured `oidc_group_role_mapping` rules on OIDC
- * sign-in (#306). Supports both promotion and demotion while never demoting the sole workspace
- * owner. Publishes immediate WS revocation whenever a role changes.
+ * sign-in (#306). Supports promotion and demotion while:
+ * - Never escalating restricted roles (`limited_collaborator`, `viewer`) via unmapped fallback
+ * - Skipping archived workspaces and invalid target roles
+ * - Serializing sole-owner protection via a per-workspace advisory lock
+ * - Running role-transition cleanup hooks and publishing immediate WS revocation.
  */
 export async function reconcileOidcGroupRoles(
   userId: string,
@@ -75,7 +147,16 @@ export async function reconcileOidcGroupRoles(
       role: workspaceUserTable.role,
     })
     .from(workspaceUserTable)
-    .where(eq(workspaceUserTable.userId, userId));
+    .innerJoin(
+      workspaceTable,
+      eq(workspaceTable.id, workspaceUserTable.workspaceId),
+    )
+    .where(
+      and(
+        eq(workspaceUserTable.userId, userId),
+        isNull(workspaceTable.archivedAt),
+      ),
+    );
 
   const changes: Array<{
     workspaceId: string;
@@ -96,51 +177,35 @@ export async function reconcileOidcGroupRoles(
 
     if (mappings.length === 0) continue;
 
-    const nextRole = resolveOidcMappedRole(userGroups, mappings, "member");
-    if (
-      nextRole === membership.role ||
-      nextRole.includes(",") ||
-      isOwnerRole(nextRole)
-    ) {
+    // Never silently escalate restricted roles (limited_collaborator / viewer) when unmapped.
+    const fallback = RESTRICTED_ROLES.has(membership.role)
+      ? membership.role
+      : "member";
+    const nextRole = resolveOidcMappedRole(userGroups, mappings, fallback);
+    if (nextRole === membership.role) continue;
+    if (!(await isValidWorkspaceRole(membership.workspaceId, nextRole))) {
       continue;
     }
-
-    // Never demote the sole owner of a workspace.
-    if (isOwnerRole(membership.role) && !isOwnerRole(nextRole)) {
-      const members = await db
-        .select({
-          userId: workspaceUserTable.userId,
-          role: workspaceUserTable.role,
-        })
-        .from(workspaceUserTable)
-        .where(eq(workspaceUserTable.workspaceId, membership.workspaceId));
-      const owners = members.filter((m) => isOwnerRole(m.role));
-      if (owners.length <= 1) continue;
-    }
-
-    await db
-      .update(workspaceUserTable)
-      .set({ role: nextRole })
-      .where(
-        and(
-          eq(workspaceUserTable.workspaceId, membership.workspaceId),
-          eq(workspaceUserTable.userId, userId),
-        ),
-      );
+    const applied = await applyRoleTransition({
+      workspaceId: membership.workspaceId,
+      userId,
+      previousRole: membership.role,
+      nextRole,
+    });
+    if (!applied) continue;
 
     await revokeWorkspaceRoleChange(userId, membership.workspaceId);
+    await cancelPendingOwnershipTransfersForUser(
+      db,
+      membership.workspaceId,
+      userId,
+    );
     changes.push({
       workspaceId: membership.workspaceId,
       previousRole: membership.role,
       nextRole,
     });
   }
-
-  await Promise.all(
-    changes.map((change) =>
-      cancelPendingOwnershipTransfersForUser(db, change.workspaceId, userId),
-    ),
-  );
 
   return changes;
 }

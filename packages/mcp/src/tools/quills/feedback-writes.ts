@@ -200,6 +200,35 @@ function registerUpdatePostTagsTool({
   );
 }
 
+function registerMergePostTool({
+  registerTool,
+  client,
+}: QuillsToolContext): void {
+  registerTool(
+    "quills_merge_post",
+    {
+      description:
+        "Merge a duplicate Albus feedback post into a canonical post. Votes and comments count on the canonical post without notifying voters. Both posts must be visible to the caller and cannot be the same post.",
+      inputSchema: z.object({
+        workspaceId,
+        postId: id("Duplicate post"),
+        canonicalPostId: id("Canonical post"),
+      }),
+    },
+    async ({ workspaceId: ws, postId, canonicalPostId }) => {
+      if (postId === canonicalPostId) {
+        return errorResult("postId and canonicalPostId cannot be the same");
+      }
+      return run(() =>
+        client.json(postPath(ws, postId, "/merge"), {
+          method: "POST",
+          body: JSON.stringify({ canonicalPostId }),
+        }),
+      );
+    },
+  );
+}
+
 export function registerQuillsFeedbackWriteTools(
   context: QuillsToolContext,
 ): void {
@@ -208,4 +237,5 @@ export function registerQuillsFeedbackWriteTools(
   registerAddCommentTool(context);
   registerSetPostStatusTool(context);
   registerUpdatePostTagsTool(context);
+  registerMergePostTool(context);
 }

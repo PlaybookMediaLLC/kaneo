@@ -187,6 +187,65 @@ async function loadArticleFreshness(db: Database, articleIds: string[]) {
  * Flags KB articles as stale when a linked changelog entry or post is published (#314).
  * Never overwrites an existing stale flag.
  */
+const CHANGELOG_STOPWORDS = new Set([
+  "added",
+  "updated",
+  "fixed",
+  "improved",
+  "release",
+  "version",
+  "support",
+  "feature",
+  "changes",
+  "changelog",
+  "update",
+  "new",
+  "with",
+  "from",
+  "that",
+  "this",
+  "your",
+  "into",
+  "more",
+]);
+
+function significantFeatureTerms(title: string): string[] {
+  return [
+    ...new Set(
+      title
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 5 && !CHANGELOG_STOPWORDS.has(w)),
+    ),
+  ].slice(0, 6);
+}
+
+async function findFeatureTitleMatchedArticles(
+  db: Database,
+  changelogTitle: string,
+): Promise<string[]> {
+  const terms = significantFeatureTerms(changelogTitle);
+  if (terms.length === 0) return [];
+  const candidates = await db
+    .select({ id: helpCenterArticles.id, title: helpCenterArticles.title })
+    .from(helpCenterArticles)
+    .where(
+      and(
+        isNotNull(helpCenterArticles.publishedAt),
+        isNull(helpCenterArticles.deletedAt),
+        isNull(helpCenterArticles.staleFlaggedAt),
+      ),
+    )
+    .limit(200);
+  const minMatches = terms.length >= 2 ? 2 : 1;
+  return candidates
+    .filter((art) => {
+      const lower = art.title.toLowerCase();
+      return terms.filter((term) => lower.includes(term)).length >= minMatches;
+    })
+    .map((art) => art.id);
+}
+
 export async function flagLinkedArticlesOnChangelogPublish(
   db: Database,
   changelogId: string,
@@ -211,8 +270,15 @@ export async function flagLinkedArticlesOnChangelogPublish(
     .select({ articleId: kbArticleLinks.articleId })
     .from(kbArticleLinks)
     .where(or(...conditions));
-  const ids = [...new Set(linked.map((row) => row.articleId))];
-  if (!ids.length) return 0;
+  const titleMatched = await findFeatureTitleMatchedArticles(
+    db,
+    changelogTitle,
+  );
+  const ids = new Set<string>([
+    ...linked.map((row) => row.articleId),
+    ...titleMatched,
+  ]);
+  if (!ids.size) return 0;
   const updated = await db
     .update(helpCenterArticles)
     .set({
@@ -223,7 +289,7 @@ export async function flagLinkedArticlesOnChangelogPublish(
     })
     .where(
       and(
-        inArray(helpCenterArticles.id, ids),
+        inArray(helpCenterArticles.id, [...ids] as never[]),
         isNull(helpCenterArticles.deletedAt),
         isNull(helpCenterArticles.staleFlaggedAt),
       ),

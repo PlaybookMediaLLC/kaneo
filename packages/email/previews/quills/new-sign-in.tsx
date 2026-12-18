@@ -11,5 +11,5 @@ Preview.PreviewProps = {
   ipAddress: "192.0.2.10",
   userAgent: "Safari on macOS",
   location: "New York, United States",
-  settingsUrl: "https://app.quills.io/settings/security",
+  settingsUrl: "https://app.usealbus.app/settings/security",
 } satisfies ComponentProps<typeof NewSignInEmail>;

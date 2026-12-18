@@ -6,7 +6,10 @@ import {
   type BaseVariables,
 } from "../../openapi";
 import { principal } from "../../database/quills/schema/auth";
-import { conversations } from "../../database/quills/schema/conversation";
+import {
+  conversationMessages,
+  conversations,
+} from "../../database/quills/schema/conversation";
 import { tickets } from "../../database/quills/schema/tickets";
 import { defineQuillsRoute } from "../framework/define-route";
 import { realConversation } from "../support/conversation-model";
@@ -165,10 +168,35 @@ const getReopenReport = defineQuillsRoute({
       sql`coalesce(${conversations.endReason}, '') <> 'spam'`,
       convTeamFilter,
     );
+    const followUpMetaRows = await db
+      .select({
+        prevId: sql<string>`${conversationMessages.metadata}->>'previousConversationId'`,
+      })
+      .from(conversationMessages)
+      .where(
+        and(
+          sql`${conversationMessages.metadata}->>'systemKind' = 'follow_up_created'`,
+          sql`${conversationMessages.metadata}->>'previousConversationId' is not null`,
+        ),
+      )
+      .limit(1000);
+    const followUpPrevIds = Array.from(
+      new Set(
+        followUpMetaRows
+          .map((r) => r.prevId)
+          .filter((id): id is string =>
+            Boolean(id && /^conversation_[0-9a-z]{26}$/.test(id)),
+          ),
+      ),
+    );
+    const followUpReopenedSql =
+      followUpPrevIds.length > 0
+        ? inArray(conversations.id, followUpPrevIds as never[])
+        : sql`false`;
     const [convSummary] = await db
       .select({
-        resolvedCount: sql<number>`count(*) filter (where ${conversations.resolvedAt} is not null or ${conversations.reopenedCount} > 0)::int`,
-        reopenedCount: sql<number>`count(*) filter (where ${conversations.reopenedCount} > 0)::int`,
+        resolvedCount: sql<number>`count(*) filter (where ${conversations.resolvedAt} is not null or ${conversations.reopenedCount} > 0 or ${followUpReopenedSql})::int`,
+        reopenedCount: sql<number>`count(*) filter (where ${conversations.reopenedCount} > 0 or ${followUpReopenedSql})::int`,
       })
       .from(conversations)
       .innerJoin(principal, eq(principal.id, conversations.visitorPrincipalId))

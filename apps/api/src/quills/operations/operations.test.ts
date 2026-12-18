@@ -89,7 +89,7 @@ describe.skipIf(!url)("Albus operations", () => {
         kind: "portal",
         domain: name,
         active: false,
-        record: { type: "TXT", name: `_quills-verification.${name}` },
+        record: { type: "TXT", name: `_albus-verification.${name}` },
       },
     });
 

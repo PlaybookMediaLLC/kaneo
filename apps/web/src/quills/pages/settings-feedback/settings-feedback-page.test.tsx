@@ -51,6 +51,16 @@ const ready = () => {
       factors: [{ id: "impact", name: "Impact", weight: 3 }],
     }),
   );
+  api.reply({
+    roadmap: true,
+    changelog: true,
+    helpCenter: true,
+    supportInbox: true,
+    supportTickets: true,
+    statusPage: false,
+    surveys: false,
+    ai: true,
+  });
 };
 
 describe("SettingsFeedbackPage", () => {

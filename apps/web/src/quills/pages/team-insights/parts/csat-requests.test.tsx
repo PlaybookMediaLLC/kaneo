@@ -19,7 +19,9 @@ it("keeps sampling and follow-up choices while disabling requests", async () => 
   const view = renderComponent(
     teamElement(<CsatRequests workspaceId="workspace_test_1" />),
   );
-  const toggle = await view.findByRole("switch");
+  const toggle = await view.findByRole("switch", {
+    name: /Ask for a rating/i,
+  });
   fireEvent.click(toggle);
   await waitFor(() =>
     expect(api.calls("getQuillsCsatSettings")).toHaveLength(2),

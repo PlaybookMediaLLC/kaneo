@@ -37,6 +37,7 @@ function answer(showPoweredBy = true, entitled = true) {
   );
   api.reply(getPoweredByFixture.ok({ showPoweredBy }));
   api.reply(listCustomDomainsFixture.ok({ entitled }));
+  api.reply({ brands: [] });
   return api;
 }
 

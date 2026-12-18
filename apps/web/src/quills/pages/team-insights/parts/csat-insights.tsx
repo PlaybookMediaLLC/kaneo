@@ -9,6 +9,7 @@ import { CsatSummary } from "./csat-summary";
 import { CsatBreakdown } from "./csat-breakdown";
 import { CsatResponses } from "./csat-responses";
 import { CsatRequests } from "./csat-requests";
+import { ReopenRateCard } from "./reopen-rate-card";
 
 export type CsatInsightsProps = {
   workspaceId: string;
@@ -60,6 +61,7 @@ export function CsatInsights({ workspaceId, from, to }: CsatInsightsProps) {
           </>
         )}
       </TeamStateView>
+      <ReopenRateCard workspaceId={workspaceId} />
       {team.permissions.manageSettings && (
         <CsatRequests workspaceId={workspaceId} />
       )}
