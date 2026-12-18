@@ -136,6 +136,8 @@
 			"widgetConfigured": "Widget configured — waiting for first visitor"
 		}
 	},
+	"experienceSwitcher": "Switch experience",
+	"projects": "Projects",
 	"support": "Support",
 	"switcher": "Workspaces",
 	"title": "Feedback",
