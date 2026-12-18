@@ -8,6 +8,12 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "../../../ui/upstream";
 
 export interface HcInsightsTablesProps {
@@ -30,39 +36,45 @@ export function HcInsightsTables({
         <CardHeader>
           <CardTitle>{t("content-admin.hc.insights.topTermsTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent>
           {!terms.length ? (
             <p className="text-sm text-muted-foreground">
               {t("hcInsights.noTerms")}
             </p>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="py-2">
+            <Table className="text-left">
+              <TableHeader>
+                <TableRow className="text-xs text-muted-foreground">
+                  <TableHead className="h-auto px-0 py-2">
                     {t("content-admin.hc.insights.colQuery")}
-                  </th>
-                  <th className="py-2 text-right">
+                  </TableHead>
+                  <TableHead className="h-auto px-0 py-2 text-right">
                     {t("content-admin.hc.insights.colSearches")}
-                  </th>
-                  <th className="py-2 text-right">
+                  </TableHead>
+                  <TableHead className="h-auto px-0 py-2 text-right">
                     {t("content-admin.hc.insights.colZeroResults")}
-                  </th>
+                  </TableHead>
                   {create && (
-                    <th className="sr-only">{t("hcInsights.create")}</th>
+                    <TableHead scope="col" className="h-auto px-0 py-2">
+                      <span className="sr-only">{t("hcInsights.create")}</span>
+                    </TableHead>
                   )}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {terms.map((row) => (
-                  <tr key={row.normalizedQuery}>
-                    <td className="max-w-64 break-words py-2">{row.term}</td>
-                    <td className="py-2 text-right">{row.searches}</td>
-                    <td className="py-2 text-right">
+                  <TableRow key={row.normalizedQuery}>
+                    <TableCell className="max-w-64 whitespace-normal break-words px-0 py-2 leading-normal">
+                      {row.term}
+                    </TableCell>
+                    <TableCell className="px-0 py-2 text-right">
+                      {row.searches}
+                    </TableCell>
+                    <TableCell className="px-0 py-2 text-right">
                       {row.zeroResultSearches}
-                    </td>
+                    </TableCell>
                     {create && (
-                      <td className="py-2 text-right">
+                      <TableCell className="px-0 py-2 text-right">
                         {row.zeroResultSearches > 0 && (
                           <Button
                             size="sm"
@@ -72,12 +84,12 @@ export function HcInsightsTables({
                             {t("hcInsights.create")}
                           </Button>
                         )}
-                      </td>
+                      </TableCell>
                     )}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

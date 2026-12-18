@@ -1,7 +1,16 @@
 import { ArrowDown, ArrowUp, Columns2, SlidersHorizontal } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
+  Checkbox,
+  Label,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -26,6 +35,11 @@ export interface CustomizeProps {
 
 export function Customize({ layout, save }: CustomizeProps) {
   const { t } = useTranslation("quills");
+  const focusId = useId();
+  const focusOptions = Object.entries(focuses).map(([key, label]) => ({
+    value: key as Focus,
+    label: t(label),
+  }));
   return (
     <Sheet>
       <SheetTrigger
@@ -46,20 +60,29 @@ export function Customize({ layout, save }: CustomizeProps) {
           <SheetTitle>{t("team.desk.customize")}</SheetTitle>
         </SheetHeader>
         <SheetPanel className="grid content-start gap-5">
-          <label className="grid gap-2 text-sm font-medium">
-            {t("team.desk.focus")}
-            <select
-              className="border rounded-md bg-background p-2"
+          <div className="grid gap-2">
+            <Label htmlFor={focusId}>{t("team.desk.focus")}</Label>
+            <Select
+              items={focusOptions}
               value={layout.focus}
-              onChange={(e) => save(preset(e.target.value as Focus))}
+              onValueChange={(value) => {
+                if (value) save(preset(value as Focus));
+              }}
             >
-              {Object.entries(focuses).map(([key, label]) => (
-                <option value={key} key={key}>
-                  {t(label)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger id={focusId}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {focusOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
           <p className="text-sm text-muted-foreground">
             {t("team.desk.layoutHelp")}
           </p>
@@ -72,20 +95,19 @@ export function Customize({ layout, save }: CustomizeProps) {
               });
               return (
                 <li className="flex items-center gap-1" key={id}>
-                  <label className="flex flex-1 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                  <Label className="flex flex-1 items-center gap-2 font-normal">
+                    <Checkbox
                       checked={!layout.hidden.includes(id)}
                       disabled={
                         !layout.hidden.includes(id) &&
                         layout.hidden.length === layout.order.length - 1
                       }
-                      onChange={() =>
+                      onCheckedChange={() =>
                         save({ ...layout, hidden: toggle(layout.hidden, id) })
                       }
                     />
                     {name}
-                  </label>
+                  </Label>
                   <Button
                     size="icon-sm"
                     variant={small ? "outline" : "ghost"}

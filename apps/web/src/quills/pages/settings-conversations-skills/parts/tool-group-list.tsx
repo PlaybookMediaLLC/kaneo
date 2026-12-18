@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Badge, Checkbox } from "../../../ui/upstream";
+import { Badge, Checkbox, Label } from "../../../ui/upstream";
 import type { SelectableToolOption } from "../skill.type";
 
 export interface ToolGroupListProps {
@@ -38,9 +38,9 @@ export function ToolGroupList({
                 onCheckedChange={(value) => onToggle(tool.name, value === true)}
                 className="mt-0.5"
               />
-              <label
+              <Label
                 htmlFor={controlId}
-                className="min-w-0 flex-1 cursor-pointer"
+                className="block min-w-0 flex-1 cursor-pointer font-normal"
               >
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="font-mono text-xs font-medium">
@@ -55,7 +55,7 @@ export function ToolGroupList({
                 <span className="block text-xs text-muted-foreground">
                   {tool.description}
                 </span>
-              </label>
+              </Label>
             </div>
           );
         })}

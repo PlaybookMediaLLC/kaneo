@@ -11,6 +11,7 @@ import {
   AlertTitle,
   Button,
   Input,
+  Label,
   StatusBadge,
   Textarea,
 } from "../../../ui/upstream";
@@ -121,12 +122,12 @@ export function TranslationSideBySide(props: TranslationSideBySideProps) {
         ) : null}
         <ArticleActionProblem problem={props.problem} />
         <div className="grid gap-1.5">
-          <label
+          <Label
             htmlFor={`hc-tr-title-${props.locale}`}
             className="text-xs font-medium text-muted-foreground"
           >
             {t("team-help-center.translations.titleField")}
-          </label>
+          </Label>
           <Input
             id={`hc-tr-title-${props.locale}`}
             dir="auto"
@@ -137,12 +138,12 @@ export function TranslationSideBySide(props: TranslationSideBySideProps) {
           />
         </div>
         <div className="grid gap-1.5">
-          <label
+          <Label
             htmlFor={`hc-tr-desc-${props.locale}`}
             className="text-xs font-medium text-muted-foreground"
           >
             {t("team-help-center.translations.descriptionField")}
-          </label>
+          </Label>
           <Textarea
             id={`hc-tr-desc-${props.locale}`}
             dir="auto"
@@ -154,12 +155,12 @@ export function TranslationSideBySide(props: TranslationSideBySideProps) {
           />
         </div>
         <div className="grid gap-1.5">
-          <label
+          <Label
             htmlFor={`hc-tr-body-${props.locale}`}
             className="text-xs font-medium text-muted-foreground"
           >
             {t("team-help-center.translations.contentField")}
-          </label>
+          </Label>
           <Textarea
             id={`hc-tr-body-${props.locale}`}
             dir="auto"

@@ -12,6 +12,9 @@ import {
   cn,
   Field,
   FieldLabel,
+  Label,
+  Radio,
+  RadioGroup,
   Textarea,
 } from "./upstream";
 
@@ -35,7 +38,7 @@ export interface SurveyCardProps {
 }
 
 const option =
-  "inline-flex cursor-pointer items-center justify-center rounded-md border border-border py-1.5 text-sm tabular-nums transition-colors hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring motion-reduce:transition-none";
+  "inline-flex cursor-pointer items-center justify-center gap-0 rounded-md border border-border py-1.5 text-sm font-normal tabular-nums transition-colors hover:bg-muted/60 has-data-checked:border-primary has-data-checked:bg-primary has-data-checked:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring motion-reduce:transition-none";
 
 /** One survey question with a score scale, choices or a text answer, and an optional comment. */
 export function SurveyCard({
@@ -102,33 +105,35 @@ export function SurveyCard({
               return (
                 <>
                   {open ? null : (
-                    <div
-                      role="radiogroup"
+                    <RadioGroup
                       aria-labelledby={`${id}-question`}
+                      value={form.watch("answer")}
+                      onValueChange={(value) => {
+                        form.setValue("answer", String(value), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                        setPicked(true);
+                      }}
                       // A scale keeps one row of equal cells, also at phone width.
                       className={
                         scale
                           ? "grid auto-cols-fr grid-flow-col gap-1"
-                          : "flex flex-wrap gap-2"
+                          : "flex flex-row flex-wrap gap-2"
                       }
                     >
                       {answers.map((value) => (
-                        <label
+                        <Label
                           key={value}
                           className={cn(option, !scale && "px-3")}
                         >
-                          <input
-                            type="radio"
-                            className="sr-only"
-                            value={value}
-                            {...form.register("answer", {
-                              onChange: () => setPicked(true),
-                            })}
-                          />
+                          <span className="sr-only">
+                            <Radio value={value} />
+                          </span>
                           {value}
-                        </label>
+                        </Label>
                       ))}
-                    </div>
+                    </RadioGroup>
                   )}
                   <Field className={picked ? undefined : "hidden"}>
                     <FieldLabel htmlFor={`${id}-comment`}>

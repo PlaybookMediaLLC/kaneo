@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogPanel,
   Input,
+  Label,
 } from "../../ui/upstream";
 import type { Editor } from "./source.type";
 import { useDocumentUpload } from "./document-upload";
@@ -132,10 +133,10 @@ export function SourceEditor({ editor, close }: SourceEditorProps) {
               </Button>
             )}
           >
-            {({ register, formState: { errors } }) => (
+            {({ control, register, formState: { errors } }) => (
               <>
                 {editor === "web" ? (
-                  <label>
+                  <Label className="grid gap-1">
                     {t("ai-knowledge.url")}
                     <Input
                       type="url"
@@ -144,10 +145,10 @@ export function SourceEditor({ editor, close }: SourceEditorProps) {
                       aria-invalid={!!errors.url}
                       {...register("url")}
                     />
-                  </label>
+                  </Label>
                 ) : editor === "file" ? (
                   <>
-                    <label>
+                    <Label className="grid gap-1">
                       {t("ai-knowledge.name")}
                       <Input
                         required
@@ -155,8 +156,8 @@ export function SourceEditor({ editor, close }: SourceEditorProps) {
                         aria-invalid={!!errors.title}
                         {...register("title")}
                       />
-                    </label>
-                    <label>
+                    </Label>
+                    <Label className="grid gap-1">
                       {t("ai-knowledge.upload")}
                       <Input
                         type="file"
@@ -166,13 +167,17 @@ export function SourceEditor({ editor, close }: SourceEditorProps) {
                           setFile(event.target.files?.[0] ?? null)
                         }
                       />
-                    </label>
+                    </Label>
                     <p className="text-xs text-muted-foreground">
                       {t("ai-knowledge.limits")}
                     </p>
                   </>
                 ) : (
-                  <SnippetFields register={register} errors={errors} />
+                  <SnippetFields
+                    control={control}
+                    register={register}
+                    errors={errors}
+                  />
                 )}
                 {errors.url && <p role="alert">{t("ai-knowledge.badURL")}</p>}
                 {(errors.title || errors.content || errors.audience) && (

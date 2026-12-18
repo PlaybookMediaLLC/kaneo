@@ -4,6 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useViewPreference } from "../../../team/use-view-preference";
 import type { PostStatusIconProps } from "../../../ui/inbox/post-status-icon";
 import { useListNavigation } from "../../../ui/inbox/use-list-navigation";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../ui/upstream";
 import { type Feedback, columns, keys } from "../feedback-columns";
 import { FeedbackRow } from "./feedback-row";
 import { FeedbackHeader } from "./feedback-header";
@@ -62,57 +69,55 @@ export function FeedbackList({
         setVisible={setVisible}
       />
       {rows.length ? (
-        <div className="overflow-x-auto">
-          <table className="desk-table w-max min-w-full table-fixed text-start text-xs text-muted-foreground [&_th]:h-9 [&_th]:text-start [&_th]:font-medium [&_th:first-child]:w-48 [&_th:not(:first-child,:last-child)]:w-24 [&_th_button]:flex [&_th_button]:items-center [&_th_button]:gap-0.5 [&_th_svg]:size-3 [&_tr]:border-b [&_tr]:border-border/60 [&_td]:h-11 [&_td]:truncate [&_td]:pe-1 [&_tbody_tr]:hover:bg-accent [&_tbody_tr[data-highlight=true]]:bg-accent">
-            <thead>
-              <tr>
-                <th scope="col">{t("team.desk.request")}</th>
-                {shown.map((key) => (
-                  <th
-                    scope="col"
-                    key={key}
-                    aria-sort={
-                      column === key
-                        ? asc
-                          ? "ascending"
-                          : "descending"
-                        : undefined
+        <Table className="desk-table w-max min-w-full table-fixed text-start text-xs text-muted-foreground [&_th]:h-9 [&_th]:px-0 [&_th]:text-start [&_th]:font-medium [&_th:first-child]:w-48 [&_th:not(:first-child,:last-child)]:w-24 [&_th_button]:flex [&_th_button]:items-center [&_th_button]:gap-0.5 [&_th_svg]:size-3 [&_tr]:border-b [&_tr]:border-border/60 [&_td]:h-11 [&_td]:truncate [&_td]:p-0 [&_td]:pe-1 [&_tbody_tr]:hover:bg-accent [&_tbody_tr[data-highlight=true]]:bg-accent">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">{t("team.desk.request")}</TableHead>
+              {shown.map((key) => (
+                <TableHead
+                  scope="col"
+                  key={key}
+                  aria-sort={
+                    column === key
+                      ? asc
+                        ? "ascending"
+                        : "descending"
+                      : undefined
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSort((column === key && !asc ? "+" : "-") + key)
                     }
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSort((column === key && !asc ? "+" : "-") + key)
-                      }
-                    >
-                      {t(columns[key])}
-                      {column === key && sortIcon}
-                    </button>
-                  </th>
-                ))}
-                <th scope="col" className="w-8">
-                  <span className="sr-only">{t("team.desk.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <FeedbackRow
-                  key={row.id}
-                  row={row}
-                  current={feedback.reviewStatusId}
-                  status={status}
-                  shown={shown}
-                  active={active === row.id}
-                  setActive={setActive}
-                  preview={preview}
-                  now={now}
-                  refresh={refresh}
-                />
+                    {t(columns[key])}
+                    {column === key && sortIcon}
+                  </button>
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
+              <TableHead scope="col" className="w-8">
+                <span className="sr-only">{t("team.desk.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <FeedbackRow
+                key={row.id}
+                row={row}
+                current={feedback.reviewStatusId}
+                status={status}
+                shown={shown}
+                active={active === row.id}
+                setActive={setActive}
+                preview={preview}
+                now={now}
+                refresh={refresh}
+              />
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <p className="py-4 text-sm text-muted-foreground">
           {t("team.desk.noFeedback")}

@@ -7,6 +7,8 @@ import { StateView } from "../../../ui/state-view";
 import {
   Button,
   Checkbox,
+  Fieldset,
+  FieldsetLegend,
   Label,
   Sheet,
   SheetContent,
@@ -59,10 +61,10 @@ export function DraftSheet({
             <SheetTitle>{t("team-changelog.draft.open")}</SheetTitle>
           </SheetHeader>
           <SheetPanel>
-            <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">
+            <Fieldset className="grid max-w-none gap-2">
+              <FieldsetLegend className="mb-2 text-sm font-medium">
                 {t("team-changelog.draft.choose")}
-              </legend>
+              </FieldsetLegend>
               {posts.length ? null : (
                 <p className="text-sm text-muted-foreground">
                   {t("team-changelog.draft.none")}
@@ -86,7 +88,7 @@ export function DraftSheet({
                   </Label>
                 </div>
               ))}
-            </fieldset>
+            </Fieldset>
             <ConfirmAction
               labelKey="team-changelog.draft.submit"
               disabled={!chosen.length}

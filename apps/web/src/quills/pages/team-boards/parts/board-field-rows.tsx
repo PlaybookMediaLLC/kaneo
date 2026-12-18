@@ -6,6 +6,7 @@ import {
   Checkbox,
   Field,
   FieldLabel,
+  Fieldset,
   Input,
   Label,
   Textarea,
@@ -58,9 +59,9 @@ export function BoardFieldRows({ form }: BoardFieldRowsProps) {
         const label = form.watch(`customFields.${index}.label`);
         const errors = form.formState.errors.customFields?.[index];
         return (
-          <fieldset
+          <Fieldset
             key={row.id}
-            className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2"
+            className="grid max-w-none gap-3 rounded-lg border border-border p-3 sm:grid-cols-2"
           >
             <Field invalid={Boolean(errors?.label)}>
               <FieldLabel>{t("board-fields.label")}</FieldLabel>
@@ -153,7 +154,7 @@ export function BoardFieldRows({ form }: BoardFieldRowsProps) {
             >
               {t("board-fields.remove", { label: label || index + 1 })}
             </Button>
-          </fieldset>
+          </Fieldset>
         );
       })}
       <Button

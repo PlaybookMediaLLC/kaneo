@@ -1,6 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { FieldToolbar } from "./field-toolbar";
-import { Input, Textarea, Checkbox } from "../../ui/upstream";
+import {
+  Checkbox,
+  Fieldset,
+  FieldsetLegend,
+  Input,
+  Label,
+  Textarea,
+} from "../../ui/upstream";
 
 import type { FieldDraft } from "./ticket-form";
 
@@ -24,8 +31,8 @@ export function FieldEditor({
   const { t } = useTranslation("quills");
   const update = (next: Partial<FieldDraft>) => change({ ...field, ...next });
   return (
-    <fieldset
-      className="grid min-w-0 gap-3 rounded-lg border p-3 text-sm"
+    <Fieldset
+      className="grid min-w-0 max-w-none gap-3 rounded-lg border p-3 text-sm"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -38,9 +45,9 @@ export function FieldEditor({
         move(index, index + (e.key === "ArrowUp" ? -1 : 1));
       }}
     >
-      <legend className="sr-only">
+      <FieldsetLegend className="sr-only">
         {t("ticketForms.field", { count: index + 1 })}
-      </legend>
+      </FieldsetLegend>
       <FieldToolbar
         field={field}
         index={index}
@@ -49,7 +56,7 @@ export function FieldEditor({
         remove={remove}
         change={change}
       />{" "}
-      <label>
+      <Label className="grid gap-1">
         {t("ticketForms.label")}
         <Input
           maxLength={120}
@@ -57,8 +64,8 @@ export function FieldEditor({
           value={field.label}
           onChange={(e) => update({ label: e.target.value })}
         />
-      </label>
-      <label>
+      </Label>
+      <Label className="grid gap-1">
         {t("ticketForms.key")}
         <Input
           required
@@ -67,31 +74,31 @@ export function FieldEditor({
           value={field.key}
           onChange={(e) => update({ key: e.target.value })}
         />
-      </label>
+      </Label>
       {field.type === "select" && (
-        <label>
+        <Label className="grid gap-1">
           {t("ticketForms.options")}
           <Textarea
             required
             value={field.options?.join("\n") ?? ""}
             onChange={(e) => update({ options: e.target.value.split("\n") })}
           />
-        </label>
+        </Label>
       )}
-      <label className="flex items-center gap-2">
+      <Label className="flex items-center gap-2 font-normal">
         <Checkbox
           checked={field.required}
           onCheckedChange={(v) => update({ required: Boolean(v) })}
         />
         {t("ticketForms.required")}
-      </label>
-      <label className="flex items-center gap-2">
+      </Label>
+      <Label className="flex items-center gap-2 font-normal">
         <Checkbox
           checked={field.visibleToCustomer}
           onCheckedChange={(v) => update({ visibleToCustomer: Boolean(v) })}
         />
         {t("ticketForms.show")}
-      </label>
-    </fieldset>
+      </Label>
+    </Fieldset>
   );
 }

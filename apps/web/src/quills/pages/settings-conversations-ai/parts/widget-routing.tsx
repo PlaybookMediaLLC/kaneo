@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import type { UpdateAssistantSettingsRequest } from "../../../api/team/update-assistant-settings";
 import type { GetAssistantSettingsResponse } from "../../../api/team/get-assistant-settings";
 import { SettingSwitchRow } from "../../../ui/setting-switch-row";
@@ -11,7 +12,15 @@ import { useTeamRuntime } from "../../../team/runtime";
 import { TeamStateView } from "../../../team/team-state-view";
 import { FormSelect } from "../../../ui/form-select";
 import { PortalForm } from "../../../ui/portal-form";
-import { Field, FieldError, FieldLabel, Input } from "../../../ui/upstream";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+  Field,
+  FieldError,
+  FieldLabel,
+  Input,
+} from "../../../ui/upstream";
 
 const schema = z.object({
   agentSchedule: z.enum(["always", "outside_office_hours"]),
@@ -24,7 +33,6 @@ export interface WidgetRoutingProps {
   disabled: boolean;
   save: (patch: Patch) => Promise<void>;
 }
-
 function useHandoffTeams(open: boolean, selected: string | null) {
   const { workspaceId, viewer, permissions } = useTeamRuntime();
   const { t } = useTranslation("quills");
@@ -44,7 +52,6 @@ function useHandoffTeams(open: boolean, selected: string | null) {
   );
   return { teams, teamOptions, permissions };
 }
-
 function handoffOptions(
   teams: readonly { id: string; name: string }[],
   selected: string | null,
@@ -57,17 +64,35 @@ function handoffOptions(
   return [{ value: null, label: automatic }, ...options];
 }
 
-function routingValues(agent: WidgetRoutingProps["agent"]) {
-  return {
-    agentSchedule: agent.schedule,
-    agentMaxTurns: agent.maxTurns,
-    agentHandoffTeamId: agent.handoffTeamId,
-  };
+function renderMaxTurnsField(
+  id: string,
+  t: ReturnType<typeof useTranslation<"quills">>["t"],
+  invalid: boolean,
+  inputProps: Record<string, unknown>,
+) {
+  return (
+    <Field invalid={invalid}>
+      <FieldLabel htmlFor={id}>
+        {t("settings-conversations.ai.limit")}
+      </FieldLabel>
+      <Input
+        id={id}
+        type="number"
+        min={1}
+        max={50}
+        aria-describedby={`${id}-hint`}
+        {...inputProps}
+      />
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t("settings-conversations.ai.limitHelp")}
+      </p>
+      {invalid && (
+        <FieldError>{t("settings-conversations.ai.limitHelp")}</FieldError>
+      )}
+    </Field>
+  );
 }
-
-export function WidgetRouting(props: WidgetRoutingProps) {
-  const { agent, disabled, save } = props;
-  const values = routingValues(agent);
+export function WidgetRouting({ agent, disabled, save }: WidgetRoutingProps) {
   const { t } = useTranslation("quills");
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -75,6 +100,11 @@ export function WidgetRouting(props: WidgetRoutingProps) {
     open,
     agent.handoffTeamId,
   );
+  const values = {
+    agentSchedule: agent.schedule,
+    agentMaxTurns: agent.maxTurns,
+    agentHandoffTeamId: agent.handoffTeamId,
+  };
   return (
     <>
       <SettingSwitchRow
@@ -93,91 +123,77 @@ export function WidgetRouting(props: WidgetRoutingProps) {
           save({ agentChannels: enabled ? ["widget"] : [] })
         }
       />
-
       {permissions.manageSettings && (
-        <details
+        <Collapsible
           className="px-4 py-3.5"
-          onToggle={(event) => {
-            if (event.currentTarget.open) setOpen(true);
+          onOpenChange={(next) => {
+            if (next) setOpen(true);
           }}
         >
-          <summary className="cursor-pointer text-sm font-medium">
+          <CollapsibleTrigger className="flex w-full items-center gap-1.5 text-start text-sm font-medium data-panel-open:[&_svg]:rotate-90">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+            />
             {t("settings-conversations.ai.routing")}
-          </summary>
-          {open && (
-            <TeamStateView
-              loading={teams.isPending}
-              problem={teams.error}
-              onRetry={() => void teams.refetch()}
-            >
-              <PortalForm
-                schema={schema}
-                values={values}
-                defaultValues={values}
-                onSubmit={(patch) => problemOf(save(patch))}
-                className="mt-4 max-w-none gap-4 [&_button[type=submit]]:self-end"
-                submitKey="settings-conversations.ai.saveRouting"
+          </CollapsibleTrigger>
+          <CollapsiblePanel keepMounted>
+            {open && (
+              <TeamStateView
+                loading={teams.isPending}
+                problem={teams.error}
+                onRetry={() => void teams.refetch()}
               >
-                {(form) => (
-                  <>
-                    <FormSelect
-                      control={form.control}
-                      name="agentSchedule"
-                      label={t("settings-conversations.ai.schedule")}
-                      options={[
-                        {
-                          value: "always",
-                          label: t("settings-conversations.ai.always"),
-                        },
-                        {
-                          value: "outside_office_hours",
-                          label: t("settings-conversations.ai.outside"),
-                        },
-                      ]}
-                    />
-                    {form.watch("agentSchedule") === "outside_office_hours" && (
-                      <p className="text-xs text-muted-foreground">
-                        {t("settings-conversations.ai.outsideHelp")}
-                      </p>
-                    )}
-                    <Field invalid={!!form.formState.errors.agentMaxTurns}>
-                      <FieldLabel htmlFor={id}>
-                        {t("settings-conversations.ai.limit")}
-                      </FieldLabel>
-                      <Input
-                        id={id}
-                        type="number"
-                        min={1}
-                        max={50}
-                        aria-describedby={`${id}-hint`}
-                        {...form.register("agentMaxTurns", {
-                          valueAsNumber: true,
-                        })}
+                <PortalForm
+                  schema={schema}
+                  values={values}
+                  defaultValues={values}
+                  onSubmit={(patch) => problemOf(save(patch))}
+                  className="mt-4 max-w-none gap-4 [&_button[type=submit]]:self-end"
+                  submitKey="settings-conversations.ai.saveRouting"
+                >
+                  {(form) => (
+                    <>
+                      <FormSelect
+                        control={form.control}
+                        name="agentSchedule"
+                        label={t("settings-conversations.ai.schedule")}
+                        options={[
+                          {
+                            value: "always",
+                            label: t("settings-conversations.ai.always"),
+                          },
+                          {
+                            value: "outside_office_hours",
+                            label: t("settings-conversations.ai.outside"),
+                          },
+                        ]}
                       />
-                      <p
-                        id={`${id}-hint`}
-                        className="text-xs text-muted-foreground"
-                      >
-                        {t("settings-conversations.ai.limitHelp")}
-                      </p>
-                      {form.formState.errors.agentMaxTurns && (
-                        <FieldError>
-                          {t("settings-conversations.ai.limitHelp")}
-                        </FieldError>
+                      {form.watch("agentSchedule") ===
+                        "outside_office_hours" && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("settings-conversations.ai.outsideHelp")}
+                        </p>
                       )}
-                    </Field>
-                    <FormSelect
-                      control={form.control}
-                      name="agentHandoffTeamId"
-                      label={t("settings-conversations.ai.team")}
-                      options={teamOptions}
-                    />
-                  </>
-                )}
-              </PortalForm>
-            </TeamStateView>
-          )}
-        </details>
+                      {renderMaxTurnsField(
+                        id,
+                        t,
+                        !!form.formState.errors.agentMaxTurns,
+                        form.register("agentMaxTurns", { valueAsNumber: true }),
+                      )}
+                      <FormSelect
+                        control={form.control}
+                        name="agentHandoffTeamId"
+                        label={t("settings-conversations.ai.team")}
+                        options={teamOptions}
+                      />
+                    </>
+                  )}
+                </PortalForm>
+              </TeamStateView>
+            )}
+          </CollapsiblePanel>
+        </Collapsible>
       )}
     </>
   );

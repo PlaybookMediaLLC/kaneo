@@ -18,10 +18,9 @@ describe("MeterList", () => {
     expect(
       view.getByRole("heading", { name: "Topics of new posts" }),
     ).toBeInTheDocument();
-    const meter = view.getByLabelText("Exports");
-    expect(meter.tagName).toBe("METER");
-    expect(meter).toHaveAttribute("value", "2");
-    expect(meter).toHaveAttribute("max", "5");
+    const meter = view.getByRole("meter", { name: "Exports" });
+    expect(meter).toHaveAttribute("aria-valuenow", "2");
+    expect(meter).toHaveAttribute("aria-valuemax", "5");
   });
 
   it("says when there is nothing to count", () => {
@@ -36,6 +35,8 @@ describe("MeterList", () => {
     expect(
       view.getByText("No new post has a sentiment yet."),
     ).toBeInTheDocument();
-    expect(view.queryByLabelText("Positive")).not.toBeInTheDocument();
+    expect(
+      view.queryByRole("meter", { name: "Positive" }),
+    ).not.toBeInTheDocument();
   });
 });

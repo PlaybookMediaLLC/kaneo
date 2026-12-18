@@ -24,7 +24,7 @@ it("scales bars to this week's peak and shows vote losses", () => {
   );
   expect(view.getByText("-2")).toBeVisible();
   expect(view.getByText("+1")).toBeVisible();
-  const bars = view.container.querySelectorAll("progress");
-  expect(bars[1]?.max).toBe(6);
-  expect(bars[1]?.value).toBe(2);
+  const bars = view.container.querySelectorAll('[data-slot="progress"]');
+  expect(bars[1]).toHaveAttribute("aria-valuemax", "6");
+  expect(bars[1]).toHaveAttribute("aria-valuenow", "2");
 });

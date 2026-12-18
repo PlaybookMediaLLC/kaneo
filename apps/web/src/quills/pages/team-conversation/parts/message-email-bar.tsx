@@ -1,6 +1,14 @@
 import { emailState } from "../email-state";
 import { IconButton } from "../../../ui/inbox/icon-button";
-import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../../../ui/upstream";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+  StatusBadge,
+  toast,
+} from "../../../ui/upstream";
 import { Ellipsis, Download, RefreshCw, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +18,6 @@ import { openDownload } from "../../../core/open-download";
 import { useReprocessConversationMessage } from "../../../hooks/team/use-reprocess-conversation-message";
 import { useRetryConversationMessageSend } from "../../../hooks/team/use-retry-conversation-message-send";
 import { useTeamRuntime } from "../../../team/runtime";
-import { StatusBadge, toast } from "../../../ui/upstream";
 import { MessageEmailDeliveryBanner } from "./message-email-delivery-banner";
 
 type MessageItem = ListConversationMessagesResponse["items"][number];
@@ -21,27 +28,21 @@ export interface MessageEmailBarProps {
   message: MessageItem;
 }
 
+const RECIPIENT_FIELDS = [
+  ["team-conversations.mailbox.toLabel", "emailTo"],
+  ["team-conversations.mailbox.ccLabel", "emailCc"],
+  ["team-conversations.mailbox.bccLabel", "emailBcc"],
+] as const;
+
 function renderRecipientHeader(
   message: MessageItem,
   t: (k: string, opts?: Record<string, string>) => string,
 ) {
-  const items = [
-    message.emailTo?.length
-      ? t("team-conversations.mailbox.toLabel", {
-          value: message.emailTo.join(", "),
-        })
-      : null,
-    message.emailCc?.length
-      ? t("team-conversations.mailbox.ccLabel", {
-          value: message.emailCc.join(", "),
-        })
-      : null,
-    message.emailBcc?.length
-      ? t("team-conversations.mailbox.bccLabel", {
-          value: message.emailBcc.join(", "),
-        })
-      : null,
-  ].filter(Boolean) as string[];
+  const items = RECIPIENT_FIELDS.flatMap(([key, field]) =>
+    message[field]?.length
+      ? [t(key, { value: message[field].join(", ") })]
+      : [],
+  );
   if (!items.length) return null;
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
@@ -94,15 +95,17 @@ function renderEmailMetaActions(opts: {
         </Menu>
       )}
       {message.hasRawEml && canUpdate ? (
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="xs"
           disabled={reprocessing}
           onClick={opts.onReprocess}
-          className="inline-flex min-h-6 items-center gap-1 py-0.5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+          className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
         >
           <RefreshCw className="size-3" aria-hidden="true" />
           {t("team-conversations.mailbox.reprocess")}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

@@ -2,7 +2,16 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type { GetAssistantBudgetResponse } from "../../../api/team/get-assistant-budget";
 import { teamHref } from "../../../team/team-href";
-import { SettingsCard, SettingsSection } from "../../../ui/upstream";
+import {
+  SettingsCard,
+  SettingsSection,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../ui/upstream";
 
 type TopConversationRow =
   GetAssistantBudgetResponse["usage"]["topConversations"][number] & {
@@ -121,51 +130,51 @@ export function SpendBreakdownTables({
               {t("ai-studio.budget.noUsageYet")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      {table.firstCol}
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-4 py-2 text-right font-medium"
-                    >
-                      {t("ai-studio.budget.colCalls")}
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-4 py-2 text-right font-medium"
-                    >
-                      {t("ai-studio.budget.colTokens")}
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-4 py-2 text-right font-medium"
-                    >
-                      {t("ai-studio.budget.colSpend")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {table.rows.map((row) => (
-                    <tr key={row.key}>
-                      <td className="px-4 py-2">{row.cell}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">
-                        {row.calls.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">
-                        {row.totalTokens.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-2 text-right font-mono text-xs tabular-nums">
-                        {formatUsd(row.spendUsd)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table className="text-left">
+              <TableHeader>
+                <TableRow className="text-xs text-muted-foreground">
+                  <TableHead scope="col" className="h-auto px-4 py-2">
+                    {table.firstCol}
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="h-auto px-4 py-2 text-right"
+                  >
+                    {t("ai-studio.budget.colCalls")}
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="h-auto px-4 py-2 text-right"
+                  >
+                    {t("ai-studio.budget.colTokens")}
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="h-auto px-4 py-2 text-right"
+                  >
+                    {t("ai-studio.budget.colSpend")}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {table.rows.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="whitespace-normal px-4 py-2 leading-normal">
+                      {row.cell}
+                    </TableCell>
+                    <TableCell className="px-4 py-2 text-right tabular-nums">
+                      {row.calls.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="px-4 py-2 text-right tabular-nums">
+                      {row.totalTokens.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="px-4 py-2 text-right font-mono text-xs tabular-nums">
+                      {formatUsd(row.spendUsd)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </SettingsCard>
       ))}

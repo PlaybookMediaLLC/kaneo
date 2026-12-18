@@ -14,8 +14,8 @@ describe("SurveyBars", () => {
       />,
     );
     const bar = view.getByRole("meter", { name: "CSV: 3 of 4" });
-    expect(bar).toHaveAttribute("value", "3");
-    expect(bar).toHaveAttribute("max", "4");
+    expect(bar).toHaveAttribute("aria-valuenow", "3");
+    expect(bar).toHaveAttribute("aria-valuemax", "4");
     expect(view.getByRole("meter", { name: "PDF: 1 of 4" })).toBeVisible();
   });
 
@@ -24,7 +24,7 @@ describe("SurveyBars", () => {
       <SurveyBars rows={[{ label: "0", count: 0 }]} total={0} />,
     );
     expect(view.getByRole("meter", { name: "0: 0 of 0" })).toHaveAttribute(
-      "max",
+      "aria-valuemax",
       "1",
     );
   });

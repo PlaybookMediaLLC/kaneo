@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox } from "../../../ui/upstream";
+import { Button, Checkbox, Label } from "../../../ui/upstream";
 export interface HcPeriodProps {
   days: string;
   setDays: (value: string) => void;
@@ -41,20 +41,20 @@ export function HcPeriod(props: HcPeriodProps) {
         </Button>
       </div>
       <div className="flex flex-wrap gap-4">
-        <label className="flex items-center gap-1.5">
+        <Label className="gap-1.5 font-normal">
           <Checkbox
             checked={props.unanswered}
             onCheckedChange={(value) => props.setUnanswered(Boolean(value))}
           />
           {t("hcInsights.unanswered")}
-        </label>
-        <label className="flex items-center gap-1.5">
+        </Label>
+        <Label className="gap-1.5 font-normal">
           <Checkbox
             checked={props.least}
             onCheckedChange={(value) => props.setLeast(Boolean(value))}
           />
           {t("hcInsights.least")}
-        </label>
+        </Label>
       </div>
       <p className="text-xs text-muted-foreground">{t("hcInsights.history")}</p>
     </div>

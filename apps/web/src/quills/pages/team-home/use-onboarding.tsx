@@ -1,6 +1,11 @@
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../team/runtime";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "../../ui/upstream";
 import { GetStarted } from "./parts/get-started";
 import {
   SetupChecklist,
@@ -44,17 +49,22 @@ export function useOnboarding({
         />
       )}
       {founder && (
-        <details className="group p-4 text-sm [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:gap-1">
-          <summary>
-            <ChevronDown aria-hidden className="size-4" />
+        <Collapsible className="p-4 text-sm">
+          <CollapsibleTrigger className="flex w-full items-center gap-1 text-start data-panel-open:[&_svg]:rotate-180">
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+            />
             {t("team.home.start.title")}
-          </summary>
-          <GetStarted
-            workspaceId={workspaceId}
-            boards={boards.error ? undefined : boards.data?.items}
-            setupState={setup}
-          />
-        </details>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <GetStarted
+              workspaceId={workspaceId}
+              boards={boards.error ? undefined : boards.data?.items}
+              setupState={setup}
+            />
+          </CollapsiblePanel>
+        </Collapsible>
       )}
     </div>
   );

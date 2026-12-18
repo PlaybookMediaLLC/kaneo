@@ -1,5 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { cn } from "../../ui/upstream";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  cn,
+} from "../../ui/upstream";
 import type { OperatorProposalItem } from "./operator-api-types";
 import { formatDiffValue } from "./operator-types";
 
@@ -13,66 +21,66 @@ export function OperatorDiffTable({ diff }: OperatorDiffTableProps) {
   const emptyLabel = t("operator.proposals.diff.emptyValue");
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="rounded-lg border border-border">
       <div className="border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
         {t("operator.proposals.diff.title", {
           count: diff.changedFields.length,
         })}
       </div>
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="w-36 px-3 py-1.5 font-medium">
+      <Table className="text-left text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="h-auto w-36 px-3 py-1.5">
               {t("operator.proposals.diff.fieldHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="h-auto px-3 py-1.5">
               {t("operator.proposals.diff.beforeHeader")}
-            </th>
-            <th scope="col" className="px-3 py-1.5 font-medium">
+            </TableHead>
+            <TableHead scope="col" className="h-auto px-3 py-1.5">
               {t("operator.proposals.diff.afterHeader")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border font-mono">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="font-mono">
           {diff.entries.map((entry) => {
             const beforeText = formatDiffValue(entry.before, emptyLabel);
             const afterText = formatDiffValue(entry.after, emptyLabel);
             const hasRemovedBefore = entry.changed && beforeText !== emptyLabel;
             return (
-              <tr key={entry.field} className="align-top">
-                <td className="px-3 py-2 font-medium text-foreground">
+              <TableRow key={entry.field} className="align-top">
+                <TableCell className="px-3 py-2 align-top font-medium text-foreground">
                   {entry.field}
                   {!entry.changed ? (
                     <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
                       {`(${t("operator.proposals.diff.unchanged")})`}
                     </span>
                   ) : null}
-                </td>
-                <td
+                </TableCell>
+                <TableCell
                   className={cn(
-                    "whitespace-pre-wrap break-words px-3 py-2",
+                    "whitespace-pre-wrap break-words px-3 py-2 align-top leading-normal",
                     hasRemovedBefore
                       ? "bg-destructive/10 text-destructive"
                       : "text-muted-foreground",
                   )}
                 >
                   {hasRemovedBefore ? `- ${beforeText}` : beforeText}
-                </td>
-                <td
+                </TableCell>
+                <TableCell
                   className={cn(
-                    "whitespace-pre-wrap break-words px-3 py-2",
+                    "whitespace-pre-wrap break-words px-3 py-2 align-top leading-normal",
                     entry.changed
                       ? "bg-success/10 text-success-foreground"
                       : "text-muted-foreground",
                   )}
                 >
                   {entry.changed ? `+ ${afterText}` : afterText}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

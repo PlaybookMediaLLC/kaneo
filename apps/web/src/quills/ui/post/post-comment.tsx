@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { relativeTime } from "../../core/relative-time";
 import { MarkdownContent } from "../markdown-content";
 import { PersonAvatar } from "../person-avatar";
-import { cn } from "../upstream";
+import { Button, cn } from "../upstream";
 import { CommentReactions } from "./comment-reactions";
 
 interface CommentItem {
@@ -51,7 +51,7 @@ export interface PostCommentProps {
 
 // A small text action: the touch hitbox gives it a 44 px target on touch screens.
 const action =
-  "relative touch-hitbox rounded-sm text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground";
+  "relative h-auto touch-hitbox p-0 text-xs font-normal text-muted-foreground hover:text-foreground";
 /** The style of a comment's text, for a `body` that replaces it. */
 export const commentText =
   "mt-1 text-sm leading-relaxed [&>*+*]:mt-2 [&_p]:whitespace-pre-line";
@@ -138,32 +138,38 @@ export function PostComment({ comment, ...props }: PostCommentProps) {
               />
             )}
             {props.replyForm ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 className={action}
                 aria-expanded={replying}
                 onClick={() => setReplying(!replying)}
               >
                 {t("post.reply")}
-              </button>
+              </Button>
             ) : null}
             {comment.isAuthor && comment.canEdit && props.onEdit ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 className={action}
                 onClick={() => props.onEdit!(comment.id)}
               >
                 {t("post.editComment")}
-              </button>
+              </Button>
             ) : null}
             {comment.isAuthor && comment.canDelete && props.onDelete ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 className={action}
                 onClick={() => props.onDelete!(comment.id)}
               >
                 {t("post.deleteComment")}
-              </button>
+              </Button>
             ) : null}
           </div>
         )}

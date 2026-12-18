@@ -53,7 +53,29 @@ export {
   FieldDescription,
   FieldError,
 } from "@/components/ui/field";
-export { Fieldset } from "@/components/ui/fieldset";
+export { Fieldset, FieldsetLegend } from "@/components/ui/fieldset";
+export { Radio, RadioGroup } from "@/components/ui/radio-group";
+export { Slider } from "@/components/ui/slider";
+export {
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from "@/components/ui/progress";
+export { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+export {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 export { cn } from "@/lib/cn";
 
 export {

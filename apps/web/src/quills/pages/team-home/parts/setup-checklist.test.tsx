@@ -91,8 +91,8 @@ describe("SetupChecklist", () => {
     expect(
       view.getByRole("heading", { name: "Set up your support desk" }),
     ).toBeVisible();
-    expect(view.getByRole("progressbar")).toHaveAttribute("value", "2");
-    expect(view.getByRole("progressbar")).toHaveAttribute("max", "4");
+    expect(view.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+    expect(view.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "4");
     expect(view.getByText("50%")).toBeVisible();
     expect(view.queryByText("Install the widget")).toBeNull();
     press("View all steps");
@@ -176,7 +176,10 @@ describe("SetupChecklist", () => {
   it("keeps command search outside progress and persists collapse and dismissal per viewer", async () => {
     const first = renderChecklist();
     expect(first.queryByText(/Press ⌘K/)).toBeNull();
-    expect(first.getByRole("progressbar")).toHaveAttribute("max", "4");
+    expect(first.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuemax",
+      "4",
+    );
     press("Set up your support desk");
     first.unmount();
     const view = renderChecklist();

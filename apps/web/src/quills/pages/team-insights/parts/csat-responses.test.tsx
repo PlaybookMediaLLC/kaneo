@@ -2,6 +2,7 @@ import { it, expect } from "vite-plus/test";
 import { renderComponent, teamElement } from "../../../test/render";
 import { fireEvent } from "@testing-library/react";
 import { mockApi } from "../../../test/mock-api";
+import { choose } from "../../../test/actions";
 import { listCsatResponsesFixture } from "../../../api/team/list-csat-responses.fixture";
 import { CsatResponses } from "./csat-responses";
 it("opens the correct conversation and preserves filters across pages", async () => {
@@ -44,9 +45,7 @@ it("opens the correct conversation and preserves filters across pages", async ()
     ),
   );
   await view.findByText(/No responses match/);
-  fireEvent.change(view.getByLabelText("All ratings"), {
-    target: { value: "2" },
-  });
+  await choose("All ratings", "2 out of 5");
   expect(
     await view.findByRole("link", { name: /Please follow up/ }),
   ).toHaveAttribute(

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getMyConversationFile } from "../../../api/support/get-my-conversation-file";
 import { openDownload } from "../../../core/open-download";
+import { Button } from "../../../ui/upstream";
 
 export interface ConversationFileLinkProps {
   workspaceId: string;
@@ -36,14 +37,16 @@ export function ConversationFileLink(props: ConversationFileLinkProps) {
   };
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="link"
+        size="xs"
         disabled={state === "opening"}
         onClick={() => void open()}
-        className="underline disabled:opacity-60"
+        className="h-auto whitespace-normal p-0 text-start font-normal underline"
       >
         {t("conversation.attachment", { name: props.name })}
-      </button>
+      </Button>
       {state === "failed" ? (
         <span role="alert"> {t("conversation.attachmentFailed")}</span>
       ) : null}

@@ -4,6 +4,7 @@ import { readsEnglish } from "../../../core/reader-locale";
 import type { Viewer } from "../../../core/types";
 import { useTranslatePortalContent } from "../../../hooks/feedback/use-translate-portal-content";
 import { MarkdownContent } from "../../../ui/markdown-content";
+import { Button } from "../../../ui/upstream";
 import { useReaderLocale } from "../../../portal/runtime";
 
 export interface TranslatedTextProps {
@@ -56,13 +57,15 @@ export function TranslatedText(props: TranslatedTextProps) {
         className={props.className}
       />
       {locale ? (
-        <button
+        <Button
           type="button"
-          className="relative touch-hitbox justify-self-start rounded-sm text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground"
+          variant="link"
+          size="xs"
+          className="relative h-auto touch-hitbox justify-self-start p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
           onClick={() => setTranslatedFor(on ? null : props.content)}
         >
           {t(on ? "assist.showOriginal" : "assist.translate")}
-        </button>
+        </Button>
       ) : null}
       {on && translation.isFetching ? (
         <p role="status" className="text-xs text-muted-foreground">

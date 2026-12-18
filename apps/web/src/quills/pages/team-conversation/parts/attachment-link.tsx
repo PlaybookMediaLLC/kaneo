@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getFile } from "../../../api/team/get-file";
 import { openDownload } from "../../../core/open-download";
+import { Button } from "../../../ui/upstream";
 
 export interface AttachmentLinkProps {
   workspaceId: string;
@@ -39,15 +40,17 @@ export function AttachmentLink(props: AttachmentLinkProps) {
   };
   return (
     <p className="mt-1 text-xs">
-      <button
+      <Button
         type="button"
+        variant="link"
+        size="xs"
         disabled={state === "opening"}
         onClick={() => void open()}
-        className="inline-flex max-w-full items-center gap-1 rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className="h-auto max-w-full p-0 text-xs font-normal underline underline-offset-2"
       >
         <Paperclip aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="truncate">{label}</span>
-      </button>
+      </Button>
       {state === "failed" ? (
         <span role="alert" className="ms-2">
           {t("team-conversations.attachmentFailed")}

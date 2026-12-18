@@ -11,7 +11,7 @@ it("defaults answers to team-only and requires a nonblank question", async () =>
   const view = renderComponent(
     teamElement(<SourceEditor editor="snippet" close={close} />),
   );
-  expect(await view.findByRole("combobox")).toHaveValue("team");
+  expect(await view.findByRole("combobox")).toHaveTextContent("Team only");
   const input = view.getByLabelText("Question");
   fireEvent.change(input, { target: { value: "  " } });
   fireEvent.change(view.getByLabelText("Answer"), {

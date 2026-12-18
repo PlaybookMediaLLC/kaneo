@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../team/runtime";
 
-import { Button, Input } from "../../ui/upstream";
+import { Button, Input, Label } from "../../ui/upstream";
 import { SettingSelect } from "../../ui/setting-select";
 import { useCreateTicketStatus } from "../../hooks/team/use-create-ticket-status";
 import { useUpdateTicketStatus } from "../../hooks/team/use-update-ticket-status";
@@ -61,17 +61,17 @@ export function StatusEditor({
     >
       {(form) => (
         <>
-          <label>
+          <Label className="grid gap-1">
             {t("ticketForms.name")}
             <Input {...form.register("name")} maxLength={50} required />
-          </label>
+          </Label>
           {form.formState.errors.name?.message && (
             <p role="alert">{form.formState.errors.name.message}</p>
           )}
-          <label>
+          <Label className="grid gap-1">
             {t("ticketForms.color")}
             <Input type="color" {...form.register("color")} />
-          </label>
+          </Label>
           <SettingSelect
             label={t("ticketForms.category")}
             value={category}

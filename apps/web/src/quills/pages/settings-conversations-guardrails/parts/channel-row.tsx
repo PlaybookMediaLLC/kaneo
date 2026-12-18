@@ -1,14 +1,16 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
-  Label,
+  Field,
+  FieldLabel,
   Select,
   SelectContent,
   SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Slider,
 } from "../../../ui/upstream";
 import {
   ASSISTANT_CHANNEL_MODES,
@@ -36,7 +38,6 @@ export function ChannelRow({
   onSave,
 }: ChannelRowProps) {
   const { t } = useTranslation("quills");
-  const id = useId();
   const [mode, setMode] = useState<AssistantChannelMode>(config.mode);
   const [threshold, setThreshold] = useState<number>(
     config.confidenceThreshold,
@@ -114,30 +115,31 @@ export function ChannelRow({
           </Button>
         </div>
       </div>
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-xs">
-          <Label htmlFor={`${id}-threshold`} className="text-xs font-normal">
+      <Field className="gap-1">
+        <div className="flex w-full items-center justify-between text-xs">
+          <FieldLabel className="text-xs font-normal">
             {t("ai-studio.guardrails.channels.confidence")}
-          </Label>
+          </FieldLabel>
           <span className="font-mono font-medium tabular-nums">
             {t("ai-studio.guardrails.channels.confidenceValue", { percent })}
           </span>
         </div>
-        <input
-          id={`${id}-threshold`}
-          type="range"
+        <Slider
           min={0.5}
           max={0.99}
           step={0.01}
+          largeStep={0.05}
+          thumbAlignment="center"
           disabled={!canManage || saving}
           value={threshold}
-          onChange={(e) => setThreshold(Number(e.target.value))}
-          className="h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+          onValueChange={(value) =>
+            setThreshold(Array.isArray(value) ? (value[0] ?? threshold) : value)
+          }
         />
         <p className="text-xs text-muted-foreground">
           {t("ai-studio.guardrails.channels.confidenceHelp")}
         </p>
-      </div>
+      </Field>
     </div>
   );
 }

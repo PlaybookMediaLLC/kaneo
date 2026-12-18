@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Meter, MeterIndicator, MeterTrack } from "../../../ui/upstream";
 
 export interface SurveyBarsProps {
   rows: { label: string; count: number }[];
@@ -16,8 +17,7 @@ export function SurveyBars({ rows, total }: SurveyBarsProps) {
           className="grid grid-cols-[minmax(4rem,12rem)_1fr_3rem] items-center gap-3 text-sm"
         >
           <span className="truncate">{row.label}</span>
-          <meter
-            className="h-2 w-full"
+          <Meter
             min={0}
             max={Math.max(total, 1)}
             value={row.count}
@@ -26,7 +26,11 @@ export function SurveyBars({ rows, total }: SurveyBarsProps) {
               count: row.count,
               total,
             })}
-          />
+          >
+            <MeterTrack className="h-2 rounded-full">
+              <MeterIndicator className="rounded-full" />
+            </MeterTrack>
+          </Meter>
           <span className="text-right tabular-nums text-muted-foreground">
             {row.count}
           </span>

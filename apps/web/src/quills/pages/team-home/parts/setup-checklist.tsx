@@ -156,14 +156,16 @@ export function SetupChecklist({
                 {t(next.labelKey)}
               </Button>
             )}
-            <button
+            <Button
               type="button"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-muted-foreground hover:text-foreground"
               aria-expanded={expanded}
               onClick={() => setMode(expanded ? "next" : "all")}
             >
               {t(expanded ? "team.desk.less" : "team.desk.allSteps")}
-            </button>
+            </Button>
           </div>
         </>
       )}

@@ -1,11 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { ShieldAlert } from "lucide-react";
+import { ChevronRight, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ListConversationMessagesResponse } from "../../../api/team/list-conversation-messages";
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
 import { MessageBubble } from "../../../ui/inbox/message-bubble";
 import { PageContext } from "../../../ui/page-context";
+import {
+  Button,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "../../../ui/upstream";
 import { AssistantSources } from "./assistant-sources";
 import { AttachmentLink } from "./attachment-link";
 import { EmailHtmlBody } from "./email-html-body";
@@ -84,12 +90,18 @@ export function ConversationMessage(props: ConversationMessageProps) {
         <p className="whitespace-pre-wrap">{message.content}</p>
       ) : null}
       {message.fromAssistant && message.citations?.length ? (
-        <details className="mt-1 text-xs">
-          <summary className="cursor-pointer">
+        <Collapsible className="mt-1 text-xs">
+          <CollapsibleTrigger className="inline-flex items-center gap-1 data-panel-open:[&_svg]:rotate-90">
+            <ChevronRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+            />
             {t("team-conversations.agent.sources")}
-          </summary>
-          <AssistantSources sources={message.citations} />
-        </details>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <AssistantSources sources={message.citations} />
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
       {/* A request shared from the right panel is an embed with no text. */}
       {message.embeds
@@ -121,13 +133,15 @@ export function ConversationMessage(props: ConversationMessageProps) {
         </p>
       ) : team.permissions.update && message.senderType !== "system" ? (
         <div className="mt-1 flex justify-end">
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="xs"
             onClick={() => onRedact(message.id)}
-            className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
           >
             {t("team-conversations.redactAction")}
-          </button>
+          </Button>
         </div>
       ) : null}
       {message.senderType === "visitor" ? (

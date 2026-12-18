@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useTeamRuntime } from "../../../team/runtime";
 import { teamHref } from "../../../team/team-href";
+import { Button } from "../../../ui/upstream";
 import type { Feedback } from "../feedback-columns";
 export interface ReadyToAnnounceProps {
   feedback: Feedback;
@@ -17,13 +18,15 @@ export function ReadyToAnnounce({ feedback, open }: ReadyToAnnounceProps) {
       <div className="flex items-center justify-between gap-2 border-b pb-2.5 [&>h2]:text-base [&>h2]:font-semibold">
         <h2 className="text-base font-semibold">{t("team.desk.announce")}</h2>
         {feedback.completeCount > 0 && (
-          <button
+          <Button
             type="button"
-            className="text-sm font-medium text-muted-foreground hover:text-foreground"
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground hover:text-foreground"
             onClick={open}
           >
             {t(permissions.create ? "team.desk.draft" : "team.desk.changes")}
-          </button>
+          </Button>
         )}
       </div>
       <p className="pt-2 text-xs text-muted-foreground">

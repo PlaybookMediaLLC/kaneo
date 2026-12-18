@@ -3,6 +3,11 @@ import { useTranslation } from "react-i18next";
 import type { FetchAdminOverviewResponse } from "../../../api/team/fetch-admin-overview";
 import { teamHref } from "../../../team/team-href";
 import { useTeamRuntime } from "../../../team/runtime";
+import {
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from "../../../ui/upstream";
 
 export interface TrendingProps {
   items: FetchAdminOverviewResponse["momentum"];
@@ -43,12 +48,11 @@ export function Trending({ items }: TrendingProps) {
                 {delta}
               </span>
             </span>
-            <progress
-              aria-hidden
-              value={item.votesLast7d}
-              max={peak}
-              className="h-1 w-full overflow-hidden rounded-full bg-muted accent-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground/70"
-            />
+            <Progress aria-hidden value={item.votesLast7d} max={peak}>
+              <ProgressTrack className="h-1 bg-muted">
+                <ProgressIndicator className="rounded-full bg-foreground/70" />
+              </ProgressTrack>
+            </Progress>
           </Link>
         );
       })}

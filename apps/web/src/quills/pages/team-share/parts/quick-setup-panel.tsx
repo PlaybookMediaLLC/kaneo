@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "../../../ui/upstream";
+import { Button, Input, Textarea } from "../../../ui/upstream";
 
 export interface QuickSetupPanelProps {
   websiteUrl: string;
@@ -22,21 +22,21 @@ export function QuickSetupPanel({
   const { t } = useTranslation("quills");
   return (
     <div className="grid gap-2 border-t border-border pt-3">
-      <input
+      <Input
         type="url"
+        size="sm"
         value={websiteUrl}
         onChange={(e) => onWebsiteChange(e.target.value)}
         placeholder={t("team-share.widget.quickSetupUrlPlaceholder")}
         aria-label={t("team-share.widget.quickSetupUrlLabel")}
-        className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
       />
-      <textarea
+      <Textarea
+        size="sm"
         rows={2}
         value={productDescription}
         onChange={(e) => onDescChange(e.target.value)}
         placeholder={t("team-share.widget.quickSetupDescPlaceholder")}
         aria-label={t("team-share.widget.quickSetupDescLabel")}
-        className="rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
       />
       <div className="flex items-center gap-2">
         <Button size="xs" disabled={running} onClick={onSubmit}>
